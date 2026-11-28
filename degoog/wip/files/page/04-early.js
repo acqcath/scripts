@@ -57,12 +57,15 @@ const glance = () => {
 // in hand when the results arrive, so it's drawn in the same pass; a later answer is dropped, never inserted after
 // the results are on screen. data: undefined = still waiting, null = none.
 const early = new Map();
+// The typo fix is the same for a search on every tab: kept by what was asked, so switching tabs (whose results can
+// come before the new answer) still shows the same line, in the same pass (v108: it went missing after a tab switch)
+const FIXMEM = new Map();
 const ask = (route, key, params) => {
-  const e = { key, data: undefined };
+  const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
 };
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? e.data : undefined; };
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();
@@ -248,7 +251,8 @@ const extras = () => {
           l1.append("Did you mean: ", marked(dym, go(dym, { ct_from: q, ct_acc: "1" })));
           box.append(l1);
         }
-        (document.getElementById("results-main") || list.parentElement).prepend(fadeIn(box));
+        // its own steady line on every tab: no fade, drawn with the results
+        (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
       if (webTab && j.related && j.related.length) {

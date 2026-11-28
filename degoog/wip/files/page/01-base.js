@@ -27,7 +27,7 @@ window.fetch = async (input, init) => {
     if (u.origin === location.origin && u.pathname.startsWith("/api/plugin/")) path = u.pathname + u.search;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
-  if (search) {
+  if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
     const r = await _fetch0(input, init);
     try {
       if (r.ok) {

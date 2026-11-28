@@ -150,8 +150,11 @@ const flagBox = (btn) => {
   const t = document.createElement("textarea");
   t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
   t.placeholder = "Anything else? (optional)"; t.setAttribute("aria-label", "Anything else? (optional)");
+  // Enter sends (a report note is one thought, no new lines); the phone keyboard's key says "send"
+  t.setAttribute("enterkeyhint", "send");
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); } });
   l.append(t);
-  const save = mk("button", "", "Save");
+  const save = mk("button", "", "Send");
   save.type = "submit";
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
@@ -169,10 +172,10 @@ const flagBox = (btn) => {
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     bridge("flag", {}, JSON.stringify({ q: curQ(), type: curType(), cats, note: t.value.trim(), ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean) })).then((j) => {
       save.disabled = false;
-      if (!j) { st.textContent = "Couldn't save. Try again."; return; }
-      t.value = ""; chips.querySelectorAll(".ct-flag-cat").forEach((c) => c.setAttribute("aria-pressed", "false")); st.textContent = "Saved.";
+      if (!j) { st.textContent = "Couldn't send. Try again."; return; }
+      t.value = ""; chips.querySelectorAll(".ct-flag-cat").forEach((c) => c.setAttribute("aria-pressed", "false")); st.textContent = "Sent.";
       setTimeout(() => { if (box.isConnected) close(); }, 1200);
-    }).catch(() => { save.disabled = false; st.textContent = "Couldn't save. Try again."; });
+    }).catch(() => { save.disabled = false; st.textContent = "Couldn't send. Try again."; });
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -210,7 +213,8 @@ const flagBtn = () => {
 };
 // ===== "Fixed" note: the first time degoog is opened anywhere after a release fixed your report =====
 // The server tells each fix once (whichever device asks first), so seeing it on the phone means the PC won't show it.
-// A small note at the bottom for a few seconds (fixed position: nothing on the page moves); a tap closes it.
+// A small note at the bottom (fixed position: nothing on the page moves) with its own × to close it; a tap anywhere on
+// it closes it too, and it goes by itself after 12 s.
 const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   const items = j && Array.isArray(j.items) ? j.items.filter((x) => x && x.what) : [];
   if (!items.length || document.getElementById("ct-fixed")) return;
@@ -218,11 +222,15 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   n.id = "ct-fixed";
   n.setAttribute("role", "status");
   const vers = [...new Set(items.map((x) => x.ver))].join(", ");
-  n.append(mk("b", "", items.length === 1 ? `Fixed in ${vers}` : `${items.length} of your reports fixed (${vers})`));
+  const x = mk("button", "ct-fixed-x", "×");
+  x.type = "button"; x.setAttribute("aria-label", "Dismiss");
+  const hd = mk("div", "ct-fixed-top");
+  hd.append(mk("b", "", items.length === 1 ? `Fixed in ${vers}` : `${items.length} of your reports fixed (${vers})`), x);
+  n.append(hd);
   for (const x of items.slice(0, 3)) n.append(mk("span", "ct-fixed-i", x.what));
   if (items.length > 3) n.append(mk("span", "ct-fixed-i", `+${items.length - 3} more`));
   const close = () => { n.classList.add("ct-out"); setTimeout(() => n.remove(), 300); };
   n.addEventListener("click", close);
-  setTimeout(close, 8000);
+  setTimeout(close, 12000);
   document.body.append(n);
 }).catch(() => {});

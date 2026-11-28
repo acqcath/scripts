@@ -153,14 +153,15 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
     git -C $repo pull -q --ff-only 2>&1 | Out-Null
     $id = if (Test-Path $sessF) { (Get-Content $sessF -Raw).Trim() } else { '' }
-    # no session of its own: the one Claude named in the repo (degoog/reports-session.txt, a session id already public in
-    # commit lines; only the signed-in account can send to it), so reports never wait on the once-a-day start (v107)
+    # the session Claude names in the repo (degoog/reports-session.txt, a session id already public in commit lines; only
+    # the signed-in account can send to it) always wins over the PC's own copy, so Claude can move reports to a new chat (v108)
     $rf = Join-Path $repo 'degoog\reports-session.txt'
-    if ($id -notmatch "^$sessRe$" -and (Test-Path $rf)) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$") { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
+    $deadF = Join-Path $dir 'reports-session-dead.txt'; $dead = if (Test-Path $deadF) { (Get-Content $deadF -Raw).Trim() } else { '' }
+    if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
     if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
     $r = Send-ToSession $id $w.prompt
     # archived or deleted session: start a new standing one and send there
-    if (-not $r.ok -and $r.text -match 'not found|archived') { Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
+    if (-not $r.ok -and $r.text -match 'not found|archived') { Set-Content -Path $deadF -Value $id; Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
     if ($r.ok) {
       # only what this prompt carried is marked sent (a ⚑ saved meanwhile, or one left out to fit, goes next)
       $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }

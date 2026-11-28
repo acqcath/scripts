@@ -82,6 +82,9 @@ Code is split by job into modules that build.py concatenates in NN order into ON
 - Loading placeholders (page/07): `skel` redraws degoog's skeletons from shapes `skelLearn` measured on the last real
   results (localStorage ct-skel, per tab/device/50 px width); Images uses the real grid CSS + measured picture
   shapes; `picLoad`: shimmer until loaded, first 18 pictures eager.
+- Header/page column (v108, custom.css "One rule at every width"): at 768px+ header, tabs and results share one left edge, a gutter growing smoothly with the window (degoog's own formula); never centred (degoog's centered setting is overridden); only the search bar narrows. Check header changes with a width sweep (320-1920 px, mouse + touch) against degoog's real compiled CSS (`npx sass --load-path=<degoog>/src/styles <degoog>/src/styles/style.scss`): the stub page has no base CSS.
+- Early listener (v108, inline.js `early`): a plain script first in <head> reads every /api/search answer (AI scores into `__ctAIW`, image results' page addresses into `__ctIMGU`), so a reload doesn't lose them (the page script runs after degoog's first search). Proxied pictures that fail are retried twice before degoog hides them (page/03).
+- Reports session: degoog/reports-session.txt in the repo always wins over the PC's copy (v108); to move reports to a new chat, put that chat's session id there and merge. A session that answers "not found/archived" is remembered as dead (reports-session-dead.txt) and the PC starts its own.
 - custom.css, vision/app.py (reranker + image AI on the GPU), ctcheck.js (installer self-check table).
 
 ## Build, test, release

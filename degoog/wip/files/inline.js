@@ -23,6 +23,19 @@ const ctUrl = put("ct", `const __PLUGIN_ID__="clean-titles";\n${code}\n`);
 const block = `<script defer src="${pslUrl}" id="ct-psl"></script>\n<script type="module" src="${ctUrl}" id="ct-inline"></script>`;
 const re = /(?:<script defer src="\/public\/ct\/psl\.[0-9a-f]+\.js" id="ct-psl"><\/script>\n)?(?:<script type="module" id="ct-inline">[\s\S]*?\n<\/script>|<script type="module" src="\/public\/ct\/ct\.[0-9a-f]+\.js" id="ct-inline"><\/script>)/;
 h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block + "\n</body>");
+// Early listener (v108): a tiny plain script at the very top of <head>, so it runs before degoog's own scripts and
+// sees the first search's answer even on a reload (the page script runs last and missed it then, so the answer AI's
+// scores and featured snippet went missing after a reload). It keeps the AI's verdicts in the same map the page
+// script reads (globalThis.__ctAIW, __ctPUBW); the page script then skips its own copy of this step.
+const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window);
+var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
+globalThis.__ctEarly=1;window.fetch=function(i,o){var s=false;try{var u=new URL(typeof i==="string"?i:i instanceof URL?i.href:i.url,location.href);s=u.origin===location.origin&&u.pathname==="/api/search";var m=s&&/^(images|videos)$/.test(u.searchParams.get("type")||"")}catch(e){}
+var r=f0(i,o);if(!s)return r;return r.then(function(res){try{if(res.ok)res.clone().json().then(function(j){if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url)});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})}).catch(function(){})}catch(e){}return res})}})();
+`;
+const earlyUrl = put("early", early);
+const eTag = `<script src="${earlyUrl}" id="ct-early"></script>`;
+const eRe = /<script src="\/public\/ct\/early\.[0-9a-f]+\.js" id="ct-early"><\/script>/;
+h = eRe.test(h) ? h.replace(eRe, () => eTag) : h.replace(/<head[^>]*>/, (m) => `${m}\n${eTag}`);
 const pre = `<link rel="modulepreload" href="${ctUrl}" id="ct-pre">`;
 const preRe = /<link rel="modulepreload" href="\/public\/ct\/ct\.[0-9a-f]+\.js" id="ct-pre">/;
 h = preRe.test(h) ? h.replace(preRe, () => pre) : h.replace("</head>", () => `${pre}\n</head>`);

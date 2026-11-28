@@ -166,10 +166,21 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
     box-shadow: -8px 0 24px rgba(0,0,0,.5) !important;
   }
 
-  /* Header: search bar ends at the 44rem content edge; the gear sits right after it, same height, centred on the
-     bar (page controls next to the search they change, not alone in the far corner of a wide screen) */
-  #results-header .results-logo { flex: none !important; width: 6.5rem !important; }
-  #results-header #results-search-bar { flex: none !important; width: 36.75rem !important; max-width: none !important; }
+  /* One rule at every width (as Google, Bing, DuckDuckGo and Brave do it): the header, tabs and results all start at
+     the same left edge, a gutter that grows smoothly with the window (degoog's own results gutter, 1rem at 768px up to
+     9.375rem); never centred, whatever degoog's "centered" setting says, so nothing jumps sideways as the window
+     changes. Header: logo, then the search bar ending at the 44rem content edge, then ⚑ and the gear right after it;
+     when the window is too narrow for that, the search bar narrows (never the logo or the buttons), so nothing
+     overlaps or goes past the edge. */
+  #results-page, #results-page.centered-mode { --ct-gut: clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem); }
+  #results-page :is(#results-header, #results-tabs, #results-meta, #results-layout, #results-tabs + #tools-panel) {
+    width: auto !important; max-width: none !important; margin-inline: 0 !important;
+    padding-inline: var(--ct-gut) !important; box-sizing: border-box !important;
+  }
+  #results-page #results-main { margin-inline: 0 !important; padding-inline: 0 !important; }
+  #results-header { flex-wrap: nowrap !important; }
+  #results-header .results-logo { flex: none !important; width: 6.5rem !important; padding-right: 0 !important; margin-right: 0 !important; }
+  #results-header #results-search-bar { flex: 0 1 36.75rem !important; width: auto !important; min-width: 0 !important; max-width: none !important; }
   #nav-settings-results {
     position: static !important;
     height: 2.75rem !important; width: 2.75rem !important; margin: 0 0 0 .25rem !important; padding: 0 !important;
@@ -199,9 +210,6 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   }
   #results-layout:not(.media-mode) .skeleton-card,
   #results-layout:not(.media-mode) .command-result { max-width: none !important; }
-  #results-page.centered-mode #results-header,
-  #results-page.centered-mode #results-tabs,
-  #results-page.centered-mode #results-layout:not(.media-mode) { max-width: 76rem !important; }
 }
 
 /* Hide the empty info-panel placeholders (results and AI summary still show loading) */
@@ -412,7 +420,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* iPhone: text boxes at 16px so Safari doesn't zoom in when you tap the search bar */
 @media (max-width: 767px) and (pointer: coarse) {
-  :is(input[type="text"], input[type="search"], input:not([type]), textarea:not(#ct-flagbox textarea)) { font-size: 16px !important; }
+  :is(input[type="text"], input[type="search"], input:not([type]), textarea) { font-size: 16px !important; }
   .results-tab { padding-block: 12px !important; }
 }
 
@@ -704,6 +712,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ai-more { display: block; width: auto; margin: 0; border-radius: 0; height: 28px; min-width: 44px; padding: 0; border: 0; background: none; color: var(--text-link); font-size: 18px; line-height: 28px; text-align: left; cursor: pointer; }
 .ct-ai-more:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
 .ct-ai.ct-ai-fail .ct-ai-err { display: block; }
+.ct-ai.ct-ai-fb .ct-ai-err { color: var(--text-primary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ct-ai.ct-ai-fb .ct-ai-label a { color: inherit; text-decoration: none; }
 .ct-ai.ct-ai-fail .ct-ai-more { visibility: hidden; }
 /* The panel over the 3 lines: its own title, sources row, skeleton, buttons and chat hidden until opened */
 #at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 38px; /* spot's margin 16 + label 18 + 4 */ height: 72px; margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
@@ -844,6 +854,15 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #media-preview-info .media-preview-title a.ct-pv-t { color: inherit; text-decoration: none; }
 @media (hover: hover) { #media-preview-info .media-preview-title a.ct-pv-t:hover { text-decoration: underline; } }
 #media-preview-img { cursor: pointer !important; }
+/* Preview (v108, every tab with one, phone and PC): picture, title and site, then "more images", like Google Images;
+   the picture and the title already open the page, so degoog's Visit page / Download buttons and engine tags are gone */
+#media-preview-info :is(.media-preview-actions, .media-preview-engines) { display: none !important; }
+#media-preview-info .media-preview-title { margin: 0 0 4px !important; font-size: 18px !important; line-height: 24px !important; font-weight: 500 !important; color: var(--text-primary) !important; }
+#media-preview-info .media-preview-link { font-size: 13.5px !important; color: var(--text-secondary) !important; text-decoration: none !important; }
+/* PC: the grid makes room for the panel instead of sitting under it (degoog re-flows its columns to the new width) */
+@media (min-width: 768px) {
+  #results-page:has(#media-preview-panel.open) #results-layout.media-mode #results-main { margin-right: max(34vw, 360px) !important; }
+}
 /* Image AI: a card waits (picture hidden, its place kept) until the AI has scored it, at most 0.9 s */
 :is(.image-card, .video-card).ct-vpend img { opacity: 0 !important; }
 :is(.image-card, .video-card) img { transition: opacity .15s ease; }
@@ -901,6 +920,9 @@ img.ct-ld { opacity: 0 !important; }
 /* "Fixed" note (page/06 fixedNote): bottom centre over the page, a few seconds, tap to close */
 #ct-fixed { position: fixed; z-index: 402; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(440px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); font-size: 13.5px; line-height: 19px; color: var(--text-secondary); cursor: pointer; }
 #ct-fixed b { color: var(--text-primary); font-weight: 600; }
+.ct-fixed-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ct-fixed-x { flex: none; width: 32px; height: 32px; margin: -8px -10px -8px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); font-size: 22px; line-height: 1; cursor: pointer; }
+.ct-fixed-x:hover { background: var(--bg-light); color: var(--text-primary); }
 .ct-fixed-i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-fixed-i::before { content: "✓ "; color: var(--primary); }
 #ct-fixed.ct-out { opacity: 0; transition: opacity .3s; }
