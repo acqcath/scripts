@@ -12,16 +12,16 @@ import net from "node:net";
 const [dir, topic, since0, handled, timerMs, mode] = process.argv.slice(2).map((x) => (x === "-" ? "" : x));
 // 15 s: a search, its endless-scroll pages and the page's follow-up calls are done well within it
 const IDLE = 15000;
-let pending = null, since = since0 || "", done = false;
+let pending = null, timerDue = false, since = since0 || "", done = false;
 const out = (o) => { if (done) return; done = true; process.stdout.write(JSON.stringify(o) + "\n"); process.exit(0); };
 const pc = () => { try { return JSON.parse(fs.readFileSync(`${dir}/pc.json`, "utf8")) || {}; } catch { return {}; } };
 let idleT = null;
 const check = () => {
   const p = pc();
   if (mode !== "idle" && p.rev && p.rev !== handled) return out({ kind: "reports", rev: p.rev });
-  if (mode === "idle" || pending) {
+  if (mode === "idle" || pending || timerDue) {
     const left = (p.last || 0) + IDLE - Date.now();
-    if (left <= 0) return out(mode === "idle" ? { kind: "idle" } : { kind: "update", id: pending });
+    if (left <= 0) return out(mode === "idle" ? { kind: "idle" } : pending ? { kind: "update", id: pending } : { kind: "timer" });
     clearTimeout(idleT); idleT = setTimeout(check, left + 50); // a newer search moves pc.json's last: check() re-arms
   }
 };
@@ -36,7 +36,8 @@ const sock = () => {
   c.on("close", () => { if (!done) setTimeout(sock, 5000); });
 };
 sock();
-if (+timerMs > 0) setTimeout(() => out({ kind: "timer" }), Math.min(+timerMs, 2147483000));
+// a retry also waits for 15 s without a search, so it never restarts degoog mid-search
+if (+timerMs > 0) setTimeout(() => { timerDue = true; check(); }, Math.min(+timerMs, 2147483000));
 check();
 // The push ping: one long-lived connection to ntfy.sh (it sends a keepalive every ~45 s); a dropped connection is
 // opened again with since = the last message seen, so a ping sent meanwhile isn't lost

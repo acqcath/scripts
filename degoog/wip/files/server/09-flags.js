@@ -37,19 +37,23 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
 });
 // The prompt the PC job sends into the reports session (on stdin, kept under 60,000 characters: snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
-export const flagPrompt = (flags, issue, max = 60000) => {
+// flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
+// and go in the next send)
+export const flagPick = (flags, issue, max = 60000) => {
   const head = "degoog clean-titles: fix what my degoog reported. Read degoog/wip/QUICKSTART.md in acqcath/scripts first and follow its \"Flags\" steps: " +
     "fix the code so the searches below come out right, add tests, release and merge. " +
     "Put the id of every report the release fixes in degoog/wip/files/fixed.json (id: version), so my degoog tells me once it is in. " +
     "Keep my searches out of the public repo.\n";
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => ({ snap: (f.snap || []).map((x) => (snip || i === fl.length - 1 ? x : { ...x, items: undefined })), id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, cats: f.cats || [], note: f.note, ctx: f.ctx || null, top: (f.top || []).map((r) => (snip ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: r.snippet } : { ai: r.ai ?? null, title: r.title, url: r.url })) })), updateIssue: issue || null });
+  const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
   let fl = (flags || []).slice(-20);
   for (;;) {
-    for (const snip of [true, false]) { const s = head + body(fl, snip); if (s.length <= max || fl.length <= 1) { if (s.length <= max || !snip) return s.slice(0, max); } }
-    if (fl.length <= 1) return (head + body(fl, false)).slice(0, max);
+    for (const snip of [true, false]) { const s = head + body(fl, snip); if (s.length <= max || fl.length <= 1) { if (s.length <= max || !snip) return done(fl, s); } }
+    if (fl.length <= 1) return done(fl, head + body(fl, false));
     fl = fl.slice(1);
   }
 };
+export const flagPrompt = (flags, issue, max = 60000) => flagPick(flags, issue, max).text;
 // The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
 // provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
 const aiAsk = async (messages, maxTokens = 1500) => {

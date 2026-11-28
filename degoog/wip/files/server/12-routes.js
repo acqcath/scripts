@@ -10,8 +10,10 @@ export const routes = [
       const q = String(b.q || "").trim().slice(0, 300);
       if (!q) return jsonOut({ n: flagCount() });
       const F = readFlags(), now = Date.now();
-      F.list.push({ id: now, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap),
-        top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && Number.isFinite(+r.ai) && r.ai !== null ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
+      // ids stay unique even for two saves in the same millisecond
+      const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
+      F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap),
+        top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
       saveFlags(); pcWrite();
       return jsonOut({ n: flagCount() });
@@ -24,16 +26,19 @@ export const routes = [
     async handler(req) {
       const open = flagOpen(), i = flagIssue();
       if (new URL(req.url).searchParams.get("sent") === "1") {
-        const F = readFlags(), now = Date.now();
-        for (const f of open) f.handed = now;
-        if (i) F.issueAt = i.t;
+        // only what the prompt carried (ids=..., issue=1): a ⚑ saved while it was being sent, or one left out to fit,
+        // stays waiting for the next send; no ids = an old job: everything
+        const sp = new URL(req.url).searchParams, F = readFlags(), now = Date.now();
+        const ids = sp.has("ids") ? new Set(String(sp.get("ids")).split(",").filter(Boolean).map(Number)) : null;
+        for (const f of F.list) if (!f.handed && (!ids || ids.has(+f.id))) f.handed = now;
+        if (i && (!ids || sp.get("issue") === "1")) F.issueAt = i.t;
         saveFlags(); pcWrite();
         return jsonOut({ flags: [], issue: "" });
       }
       // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
-      if (new URL(req.url).searchParams.get("prompt") === "1") return jsonOut({ n: open.length + (i ? 1 : 0), issue: !!i, send, prompt: (flagPrompt(open, i ? i.text : "") + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'") });
+      if (new URL(req.url).searchParams.get("prompt") === "1") { const pk = flagPick(open, i ? i.text : ""); return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt: (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'") }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },

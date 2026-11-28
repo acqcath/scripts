@@ -1642,19 +1642,23 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
 });
 // The prompt the PC job sends into the reports session (on stdin, kept under 60,000 characters: snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
-export const flagPrompt = (flags, issue, max = 60000) => {
+// flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
+// and go in the next send)
+export const flagPick = (flags, issue, max = 60000) => {
   const head = "degoog clean-titles: fix what my degoog reported. Read degoog/wip/QUICKSTART.md in acqcath/scripts first and follow its \"Flags\" steps: " +
     "fix the code so the searches below come out right, add tests, release and merge. " +
     "Put the id of every report the release fixes in degoog/wip/files/fixed.json (id: version), so my degoog tells me once it is in. " +
     "Keep my searches out of the public repo.\n";
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => ({ snap: (f.snap || []).map((x) => (snip || i === fl.length - 1 ? x : { ...x, items: undefined })), id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, cats: f.cats || [], note: f.note, ctx: f.ctx || null, top: (f.top || []).map((r) => (snip ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: r.snippet } : { ai: r.ai ?? null, title: r.title, url: r.url })) })), updateIssue: issue || null });
+  const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
   let fl = (flags || []).slice(-20);
   for (;;) {
-    for (const snip of [true, false]) { const s = head + body(fl, snip); if (s.length <= max || fl.length <= 1) { if (s.length <= max || !snip) return s.slice(0, max); } }
-    if (fl.length <= 1) return (head + body(fl, false)).slice(0, max);
+    for (const snip of [true, false]) { const s = head + body(fl, snip); if (s.length <= max || fl.length <= 1) { if (s.length <= max || !snip) return done(fl, s); } }
+    if (fl.length <= 1) return done(fl, head + body(fl, false));
     fl = fl.slice(1);
   }
 };
+export const flagPrompt = (flags, issue, max = 60000) => flagPick(flags, issue, max).text;
 // The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
 // provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
 const aiAsk = async (messages, maxTokens = 1500) => {
@@ -1983,8 +1987,10 @@ export const routes = [
       const q = String(b.q || "").trim().slice(0, 300);
       if (!q) return jsonOut({ n: flagCount() });
       const F = readFlags(), now = Date.now();
-      F.list.push({ id: now, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap),
-        top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && Number.isFinite(+r.ai) && r.ai !== null ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
+      // ids stay unique even for two saves in the same millisecond
+      const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
+      F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap),
+        top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
       saveFlags(); pcWrite();
       return jsonOut({ n: flagCount() });
@@ -1997,16 +2003,19 @@ export const routes = [
     async handler(req) {
       const open = flagOpen(), i = flagIssue();
       if (new URL(req.url).searchParams.get("sent") === "1") {
-        const F = readFlags(), now = Date.now();
-        for (const f of open) f.handed = now;
-        if (i) F.issueAt = i.t;
+        // only what the prompt carried (ids=..., issue=1): a ⚑ saved while it was being sent, or one left out to fit,
+        // stays waiting for the next send; no ids = an old job: everything
+        const sp = new URL(req.url).searchParams, F = readFlags(), now = Date.now();
+        const ids = sp.has("ids") ? new Set(String(sp.get("ids")).split(",").filter(Boolean).map(Number)) : null;
+        for (const f of F.list) if (!f.handed && (!ids || ids.has(+f.id))) f.handed = now;
+        if (i && (!ids || sp.get("issue") === "1")) F.issueAt = i.t;
         saveFlags(); pcWrite();
         return jsonOut({ flags: [], issue: "" });
       }
       // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
-      if (new URL(req.url).searchParams.get("prompt") === "1") return jsonOut({ n: open.length + (i ? 1 : 0), issue: !!i, send, prompt: (flagPrompt(open, i ? i.text : "") + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'") });
+      if (new URL(req.url).searchParams.get("prompt") === "1") { const pk = flagPick(open, i ? i.text : ""); return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt: (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'") }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },
@@ -2425,8 +2434,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v99
-const CT_VER = "v99";
+// clean-titles v100
+const CT_VER = "v100";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8264,13 +8273,21 @@ try {
   $ps1 = Join-Path $env:LOCALAPPDATA 'clean-titles\podman-start.ps1'
   [IO.File]::WriteAllText($ps1, @'
 $l = Join-Path $env:LOCALAPPDATA 'clean-titles\podman-start.txt'
-& podman.exe machine start 2>&1 | Out-Null
-& podman.exe machine ssh 'sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml' 2>&1 | Out-Null
+# at sign-in WSL may not be up yet: try the machine up to 4 times, 20 s apart, and check it really runs
 $bad = @()
+for ($n = 0; $n -lt 4; $n++) {
+  & podman.exe machine start 2>&1 | Out-Null
+  if ("$(& podman.exe machine inspect --format '{{.State}}' 2>$null)".Trim() -eq 'running') { break }
+  Start-Sleep -Seconds 20
+}
+if ("$(& podman.exe machine inspect --format '{{.State}}' 2>$null)".Trim() -ne 'running') { $bad += 'podman machine' }
+& podman.exe machine ssh 'sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml' 2>&1 | Out-Null
 foreach ($i in @(& podman.exe ps -aq --filter status=exited --filter status=created)) {
   $p = & podman.exe inspect $i --format '{{.HostConfig.RestartPolicy.Name}}'
   if ($p -in 'always', 'unless-stopped', 'on-failure') { & podman.exe start $i 2>&1 | Out-Null; if ($LASTEXITCODE -ne 0) { $bad += $i } }
 }
+# degoog itself must be running at the end (also catches a container that lost its restart policy)
+if (-not $bad -and -not (& podman.exe ps -q --filter volume=/app/data)) { $bad += 'degoog (not running)' }
 "$(Get-Date -Format s) started; failed: $($bad -join ',')" | Set-Content $l
 if ($bad) { try { [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; $x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); $tx = $x.GetElementsByTagName('text'); $tx.Item(0).AppendChild($x.CreateTextNode('degoog (podman)')) | Out-Null; $tx.Item(1).AppendChild($x.CreateTextNode('some containers did not start at sign-in: ' + ($bad -join ', '))) | Out-Null; [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x)) } catch {} }
 '@)
@@ -8284,7 +8301,11 @@ if ($bad) { try { [Windows.UI.Notifications.ToastNotificationManager, Windows.UI
 # port forwarding to 127.0.0.1:4444 stuck: tailscale gave 502), set it, start the machine and containers again.
 try {
   $umn = "$(& podman.exe machine inspect --format '{{.UserModeNetworking}}' 2>$null)".Trim()
-  if ($umn -ne 'true') {
+  # tried once by itself only: a failed switch isn't repeated by every auto-update (each try restarts WSL, which also
+  # stops your other WSL distros); running this installer yourself tries again
+  $umnF = Join-Path $env:LOCALAPPDATA 'clean-titles\umn-tried.txt'
+  if ($umn -ne 'true' -and -not ($env:CT_WATCHER -and (Test-Path $umnF))) {
+    Set-Content -Path $umnF -Value (Get-Date -Format s)
     & podman.exe machine stop 2>&1 | Out-Null
     & wsl.exe --shutdown 2>&1 | Out-Null; Start-Sleep 5
     & podman.exe machine set --user-mode-networking=true 2>&1 | Out-Null
@@ -8352,7 +8373,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v99): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v100): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

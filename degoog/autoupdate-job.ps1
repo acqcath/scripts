@@ -24,6 +24,8 @@ function Issue($text) {
   try {
     $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
     if (-not $c) { return }
+    # the same problem again (an hourly retry) keeps the old file, so it isn't sent again
+    if ($text) { $old = (docker exec $c cat /app/data/plugins/clean-titles/update-issue.txt 2>$null | Select-Object -Skip 1 -First 1); if ($old -and ([string]$old).Trim() -eq ($text -split "`n")[0].Trim()) { return } }
     if ($text) { $f = Join-Path $env:TEMP 'ct-issue.txt'; [IO.File]::WriteAllText($f, "$(Get-Date -Format s)`n$text"); docker cp $f "${c}:/app/data/plugins/clean-titles/update-issue.txt" | Out-Null; Remove-Item -Force $f }
     else { docker exec $c rm -f /app/data/plugins/clean-titles/update-issue.txt | Out-Null }
   } catch {}
@@ -90,7 +92,8 @@ function Send-ToSession($id, $text) {
   $res = ((Get-Content $out -Raw -ErrorAction SilentlyContinue) + '' + (Get-Content "$out.err" -Raw -ErrorAction SilentlyContinue))
   Remove-Item -Force $pf, $out, "$out.err" -ErrorAction SilentlyContinue
   $j = $null; foreach ($l in ($res -split "`n")) { if ($l.Trim().StartsWith('{')) { try { $j = $l | ConvertFrom-Json } catch {} } }
-  return @{ ok = [bool]($j -and $j.ok); text = $res.Trim() }
+  # claude -p --output-format json ends with {type: result, is_error: false, ...}; ok kept for other outputs
+  return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim() }
 }
 function SendReportsCore {
   $js = Join-Path $env:TEMP 'ct-flags.js'
@@ -99,7 +102,7 @@ function SendReportsCore {
     if (-not $c) { return }
     [IO.File]::WriteAllText($js, @'
 const port = process.env.DEGOOG_PORT || 4444;
-const q = process.argv[2] === "sent" ? "!cleantitles bridge flags sent=1" : "!cleantitles bridge flags prompt=1";
+const q = process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}` : "!cleantitles bridge flags prompt=1";
 const r = await fetch(`http://127.0.0.1:${port}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
 const j = await r.json();
 process.stdout.write(String(j.html || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
@@ -140,7 +143,9 @@ process.stdout.write(String(j.html || "").replace(/&lt;/g, "<").replace(/&gt;/g,
     # archived or deleted session: start a new standing one and send there
     if (-not $r.ok -and $r.text -match 'not found|archived') { Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
     if ($r.ok) {
-      docker exec $c bun /tmp/ct-flags.js sent | Out-Null
+      # only what this prompt carried is marked sent (a ⚑ saved meanwhile, or one left out to fit, goes next)
+      $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
+      docker exec $c bun /tmp/ct-flags.js sent $ids $iss | Out-Null
       "$(Get-Date -Format s) sent $($w.n) report(s) to $id" | Set-Content -Path $stamp
       Remove-Item (Join-Path $dir 'send-fail.txt') -ErrorAction SilentlyContinue
     } elseif ($id) {
@@ -149,7 +154,7 @@ process.stdout.write(String(j.html || "").replace(/&lt;/g, "<").replace(/&gt;/g,
       if (-not (Test-Path $sf) -or (Get-Item $sf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
         Set-Content -Path $sf -Value (Get-Date -Format s)
         if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Start-Process conhost.exe -ArgumentList 'powershell.exe', '-NoProfile', '-Command', 'claude auth login'; Notify 'degoog: sign in to Claude in the window that just opened (one time), so reports can be sent.' }
-        else { Notify "degoog: reports couldn't be sent to Claude. Details: $log" }
+        else { Notify "degoog: reports couldn't be sent to Claude. Details: $jlog" }
       }
     }
   } catch {
@@ -261,7 +266,7 @@ function Run-Job($sha) {
 # A game or other full-screen app (Windows' own signal, the one that holds back notifications): heavy work waits
 try { Add-Type -Namespace Ct -Name Quns -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
 function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) } catch { return $false } }
-function Wait-NotBusy { $n = 0; while (Busy) { if ($n++ -eq 0) { WLog 'a full-screen app is running: the install waits for it to close' }; Start-Sleep -Seconds 60 } }
+function Wait-NotBusy { $n = 0; while (Busy) { if ($n++ -eq 0) { WLog 'a full-screen app is running: the install waits for it to close' }; Start-Sleep -Seconds 60 }; return ($n -gt 0) }
 function Container {
   try { docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 } catch { $null }
 }
@@ -309,13 +314,14 @@ while ($true) {
     }
     WLog "woke: $($ev.kind)"
     if ($ev.kind -eq 'update') { $since = [string]$ev.id; Set-Content -Path $sinceF -Value $since }
-    if ($ev.kind -ne 'reports') { $sha2 = Main-Sha; if ($sha2) { $sha = $sha2 }; Wait-NotBusy }
+    if ($ev.kind -ne 'reports') { $sha2 = Main-Sha; if ($sha2) { $sha = $sha2 }; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
     $mode = 'wait'
+    $pre = Rev $c
     Run-Job $sha
     # handled = what was waiting after this run (a send that failed doesn't wake it again until a new ⚑); a timer
     # the job didn't move forward is dropped, so neither can repeat in a loop
-    $c2 = Container; $r = if ($c2) { Rev $c2 } else { $null }
-    if ($null -ne $r) { $handled = $r } elseif ($ev.kind -eq 'reports') { $handled = [string]$ev.rev }
+    # (taken from BEFORE the run: a ⚑ saved during the run, or one left out to fit, has a new rev and wakes it at once)
+    if ($null -ne $pre) { $handled = $pre } elseif ($ev.kind -eq 'reports') { $handled = [string]$ev.rev }
     if ($ev.kind -eq 'timer' -and (Ms-Until-Timer) -le 1) { Remove-Item (Join-Path $d 'next-run.txt') -ErrorAction SilentlyContinue }
     # this watcher changed with that version: hand over to the new copy
     if ((Get-FileHash -LiteralPath $self).Hash -ne $selfHash) {
@@ -372,7 +378,7 @@ function Setup-Watcher {
         }
       } }
     }
-  } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "degoog: the update watcher couldn't be set up. Details: $log" }
+  } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "degoog: the update watcher couldn't be set up. Details: $jlog" }
 }
 function SendReports { SendReportsCore; Setup-Watcher }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
@@ -380,7 +386,8 @@ function SendReports { SendReportsCore; Setup-Watcher }
 # 10 min, no reinstall, so degoog isn't restarted again). A failed install is retried after an hour (next-run.txt).
 function Judge($sha, $out) {
   $aiPending = $out -match 'not answering yet|not active yet'
-  if ($out -match 'All PASS \(clean-titles self-check\)') { $ok = $true; Issue '' }
+  if ($out -match 'Podman user-mode networking \(needed for WARP\): NO') { $ok = $true; Issue "podman user-mode networking is off, so WARP passes no traffic (switching it on failed)`n$(Tail $out)" }
+  elseif ($out -match 'All PASS \(clean-titles self-check\)') { $ok = $true; Issue '' }
   elseif ($out -match '(\d+) FAIL \(clean-titles self-check\)') { $ok = $true; Issue "self-check after updating to ${sha}: $($Matches[1]) FAIL`n$(Tail $out)" }
   else { $ok = $false; Issue "the update to $sha didn't finish`n$(Tail $out)" }
   if (-not $ok) { Set-Content -Path $tried -Value "$sha fail $(Get-Date -Format o)"; NextRun (Get-Date).AddMinutes(60) }

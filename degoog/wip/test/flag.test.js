@@ -173,3 +173,27 @@ test("flag: layout snapshots ride along, clipped; the newest report keeps its fu
   expect(j.flags[1].snap[0].items.length).toBe(160);
   expect(j.flags[1].snap[0].bugs[0]).toContain("past the right edge");
 });
+
+test("flag: only the reports a send carried are marked sent; ids stay unique", async () => {
+  process.env.CT_NO_TIMERS = "1";
+  const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const srv = await import("../files/index.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-flags-"));
+  srv._setDegoog({}, dir);
+  const rt = (p) => srv.routes.find((x) => x.path === p);
+  const save = (q, top) => rt("/flag").handler(new Request("http://l/flag", { method: "POST", body: JSON.stringify({ q, top }) }));
+  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
+  await Promise.all([1, 2, 3, 4, 5].map((i) => save("q" + i)));
+  for (let i = 6; i <= 25; i++) await save("q" + i, [{ ai: "", title: "t", url: "https://a.com/" }]);
+  const all = (await flags("")).flags;
+  expect(new Set(all.map((f) => f.id)).size).toBe(25);
+  expect(all[24].top[0].ai).toBe(null);
+  const p = await flags("prompt=1");
+  const ids = p.ids.split(",");
+  expect(ids.length).toBe(20); expect(p.more).toBe(5);
+  await save("late"); // saved while the send runs
+  await flags("sent=1&issue=0&ids=" + p.ids);
+  const left = (await flags("")).flags.map((f) => f.q);
+  expect(left).toEqual(["q1", "q2", "q3", "q4", "q5", "late"].filter((q) => !ids.includes(String(all.find((f) => f.q === q)?.id))));
+  expect(left).toContain("late");
+});
