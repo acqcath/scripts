@@ -153,6 +153,10 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
     git -C $repo pull -q --ff-only 2>&1 | Out-Null
     $id = if (Test-Path $sessF) { (Get-Content $sessF -Raw).Trim() } else { '' }
+    # no session of its own: the one Claude named in the repo (degoog/reports-session.txt, a session id already public in
+    # commit lines; only the signed-in account can send to it), so reports never wait on the once-a-day start (v107)
+    $rf = Join-Path $repo 'degoog\reports-session.txt'
+    if ($id -notmatch "^$sessRe$" -and (Test-Path $rf)) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$") { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
     if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
     $r = Send-ToSession $id $w.prompt
     # archived or deleted session: start a new standing one and send there
