@@ -574,16 +574,24 @@ const _kp = new Map();
 export const kpFor = async (q) => {
   const name = String(q || "").trim().slice(0, 80);
   if (name.length < 2) return null;
-  const key = createHash("sha256").update(`kp\n${name.toLowerCase()}`).digest("hex").slice(0, 24);
+  const key = createHash("sha256").update(`kp2\n${name.toLowerCase()}`).digest("hex").slice(0, 24);
   const hit = _kp.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
   let v = null;
   try {
-    const s = await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "7" });
+    const s = await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "50" });
     const h = s && Array.isArray(s.search) && s.search[0];
-    // Other meanings of the same words (spec 9 meaning line), from the same answer: label + short description
-    const alts = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description)).slice(0, 7).map((x) => ({ label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120) }));
-    const e = h && h.id && await wdGet({ action: "wbgetentities", ids: h.id, props: "claims|sitelinks", sitefilter: "enwiki" });
+    // Meanings of the same words (meaning switcher, spec 9), from the same answer: items whose label or matched alias
+    // IS the search (not just starts with it), that have an English Wikipedia article (one batched sitelinks ask),
+    // in Wikidata's order. No count: the request's page (50, the API's max) is the only bound.
+    const nf = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, "")).join(" ");
+    const want = nf(name);
+    const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
+    const [sl, e] = await Promise.all([
+      cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: cand.map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
+      h && h.id ? wdGet({ action: "wbgetentities", ids: h.id, props: "claims|sitelinks", sitefilter: "enwiki" }) : null,
+    ]);
+    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120) }));
     const ent = e && e.entities && e.entities[h.id];
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
     if (ent) {
@@ -2491,8 +2499,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v104
-const CT_VER = "v104";
+// clean-titles v105
+const CT_VER = "v105";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3798,35 +3806,48 @@ const prodGlance = (p, q) => {
 // Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
 const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
 
-// ----- Meaning line (spec 9): the search's words have several meanings (Wikidata's matches for them), and the
-// results cover just one: "Also: snakes · Monty Python", each a search that adds the word. Results covering two or
-// more meanings (mercury: planet, element, bank) get no line. Never reorders or interleaves results.
-const MEAN_STOP = new Set("about after also american british from into known like main more most other over part such than that their them then there these they this used uses using very were what when where which while with within without world".split(" "));
-const meanWords = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !MEAN_STOP.has(w)).map((w) => w.replace(/(?<=\w{3})s$/, "")));
-const meaningLine = (q, alts, texts) => {
-  const s = String(q || "").trim().toLowerCase();
+// ----- Meaning switcher (spec 9, v105): the search's words name several things (Wikidata items with exactly that
+// name and an English Wikipedia article, server/03 kpFor `alts`) -> one row of chips, each a search for one meaning.
+// The meaning the results are about is marked as the one you're on: when the page's results cover it and no other.
+// Mixed results: nothing marked. Never filters, reorders or learns: a chip is your tap to a new search, and after a
+// switch the row stays (sessionStorage, page/10) with "All meanings" one tap back to the plain search.
+// No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
+const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
+const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
+const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+const meaningSwitch = (q, alts, texts) => {
+  const s = String(q || "").trim();
   if (!s || !Array.isArray(alts) || alts.length < 2) return null;
   const qw = meanWords(s);
-  const sets = alts.map((a) => { const w = meanWords(a.desc); for (const x of meanWords(a.label)) if (!qw.has(x)) w.add(x); for (const x of qw) w.delete(x); return w; });
+  // Each meaning's own words: its description's (+ label words the search lacks), minus the search's and minus any
+  // word another meaning shares (those tell nothing apart)
+  const sets = alts.map((a) => { const w = meanWords(a.desc); for (const x of meanWords(a.label)) w.add(x); for (const x of qw) w.delete(x); return w; });
   const count = new Map();
   for (const w of sets) for (const x of w) count.set(x, (count.get(x) || 0) + 1);
   const own = sets.map((w) => [...w].filter((x) => count.get(x) === 1));
-  const docs = (texts || []).slice(0, 10).map((t) => meanWords(t));
+  const docs = (texts || []).map((t) => meanWords(t));
   const cov = own.map((ws) => docs.filter((d) => ws.some((x) => d.has(x))).length);
   const top = cov.indexOf(Math.max(...cov));
-  if (cov[top] < 3 || cov.some((c, i) => i !== top && c > 0)) return null;
+  const cur = cov[top] > 0 && cov.every((c, i) => i === top || c === 0) ? top : -1;
   const chips = [];
   alts.forEach((a, i) => {
-    if (i === top || !own[i].length || chips.length >= 3) return;
-    const label = String(a.label).trim(), ll = label.toLowerCase();
-    if (ll !== s && ` ${ll.replace(/[^\p{L}\p{N}]+/gu, " ")} `.includes(` ${s.replace(/[^\p{L}\p{N}]+/gu, " ")} `)) { if (!chips.some((c) => c.q === label)) chips.push({ text: label, q: label }); return; }
-    // the description's last own word ("family of snakes" -> "snake", as the search would say it)
-    const dw = String(a.desc).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => own[i].includes(w.replace(/(?<=\w{3})s$/, "")));
-    const w = dw.length ? dw[dw.length - 1] : own[i][0];
-    const nq = `${String(q).trim()} ${w}`;
-    if (!chips.some((c) => c.q === nq)) chips.push({ text: w, q: nq });
+    if (!own[i].length) return;
+    // The chip's word: the last own word of what the thing is, before where it is ("family of snakes" -> "snakes",
+    // "roller coaster at Efteling" -> "coaster", "city in Pennsylvania" -> "city"), as the search would add it
+    const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
+    const head = what.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
+    const w = head.length ? head[head.length - 1] : own[i][0];
+    const nq = i === cur ? s : `${s} ${w}`;
+    if (chips.some((c) => c.text === w || c.q === nq)) return;
+    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
   });
-  return chips.length ? chips : null;
+  return chips.length >= 2 ? chips : null;
+};
+// After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
+const meaningAfter = (chips, base, q) => {
+  const s = String(q || "").trim().toLowerCase();
+  if (!Array.isArray(chips) || !chips.some((c) => String(c.q).toLowerCase() === s)) return null;
+  return [{ text: "All meanings", q: base, cur: false, title: base }, ...chips.map((c) => ({ ...c, q: c.cur ? `${base} ${c.text}` : c.q, cur: false })).map((c) => ({ ...c, cur: String(c.q).toLowerCase() === s }))];
 };
 
 // ----- Images row (spec 12): searches that clearly want pictures, from their words -----
@@ -3981,7 +4002,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningLine, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4096,6 +4117,8 @@ for (const m of ["pushState", "replaceState"]) {
 }
 addEventListener("popstate", (e) => { SG++; SGk = sgKey(e.state) || ""; }, true);
 const searchId = () => `${urlId(location.href)}|${SG}`;
+// A search id as an address (without its "|counter"): parsing the id itself read q as "python|0" (v105 fix)
+const keyURL = (k) => new URL(String(k).replace(/\|\d+$/, ""));
 const sameSearch = (k) => searchId() === k;
 // Same-shape results (spec 8): the search names a type of result (pdf, reddit, docs, recipe, video…) or a site to
 // filter by: a plain list of that type, with no boxes, rows, panels, People also ask or AI on top.
@@ -4338,7 +4361,7 @@ const listPass = () => {
   // Worked out after this pass, so it never holds up drawing.
   if (SEO_ON && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
     LP.seo = true;
-    const q = (() => { try { return new URL(key).searchParams.get("q") || ""; } catch { return ""; } })();
+    const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
     const seoItems = items.map((x) => ({ url: x.url, title: x.title, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
     if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
   }
@@ -4858,7 +4881,7 @@ const early = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "kp") safe("kp", kpPass); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
 };
 const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? e.data : undefined; };
 let earlyFor = "";
@@ -4869,7 +4892,7 @@ const earlyStart = () => {
   early.clear();
   newsPics.clear();
   let u;
-  try { u = new URL(key); } catch { return; }
+  try { u = keyURL(key); } catch { return; }
   const q = (u.searchParams.get("q") || "").trim();
   if (!q) return;
   // !deepl: straight to DeepL with the text (your search box, your action), before anything else is asked
@@ -4892,7 +4915,8 @@ const earlyStart = () => {
     // A team's game (ESPN): short searches made of words only go to this server, which knows the team names
     if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
-    if (!eq && !wq && !cq && (SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) ask("kp", key, { q: CT.kpQuery(q) });
+    // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
     // Images row (spec 12): the image search starts now, in parallel, for clearly visual searches: picture words, or
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
@@ -4936,6 +4960,9 @@ const earlyStart = () => {
     // Top stories: the News search starts now, in parallel, only for a search that looked like news last time
     if (SHOW.news && !shaped(q) && newsy.has(qHash(q))) typeGo("news", "news");
   }
+  // Other tabs: the same Wikidata answer, for the meaning switcher only (cached on the server for 12 h, so a search
+  // already made on Web costs nothing more)
+  else if (Number(u.searchParams.get("page") || 1) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
 };
 
 // Typo fix line above the results, related searches below them (Web tab), and learning from your results
@@ -4960,13 +4987,13 @@ const extras = () => {
   document.querySelectorAll("#ct-fix, #ct-related").forEach((e) => e.remove());
   let q = "", from = "";
   try {
-    const u = new URL(key);
+    const u = keyURL(key);
     q = (u.searchParams.get("q") || "").trim();
     from = (u.searchParams.get("ct_from") || "").trim();
   } catch {}
   if (!q) return;
   const go = (text, extra) => {
-    const u = new URL(key);
+    const u = keyURL(key);
     u.searchParams.set("q", text);
     for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
     for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
@@ -5178,7 +5205,7 @@ document.addEventListener("click", async (e) => {
   if (!list || pref === "normal") return;
   const rows = [...list.querySelectorAll(".result-item")].filter((x) => siteOf(rowHost(x)) === site);
   if (pref === "hide") rows.forEach((x) => { x.style.display = "none"; x.dataset.ctHide = "1"; });
-  else if (pref === "prefer") { const kpEl = [...list.children].find((x) => x.classList.contains("ct-kp")); if (kpEl) kpEl.after(...rows); else list.prepend(...rows); }
+  else if (pref === "prefer") { const kpEl = [...list.children].find((x) => x.classList.contains("ct-kp")); if (kpEl) kpEl.after(...rows); else rows.reverse().forEach((r) => meanTop(list, r)); }
   else list.append(...rows);
 }, true);
 
@@ -5201,7 +5228,7 @@ const paa = () => {
   if (rows.length < 4) return;
   const key = (paaFor = searchId());
   let q = "", page = 1;
-  try { const u = new URL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
+  try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
   const old = document.getElementById("ct-qa");
   if (old) old.remove();
   paaBox = null;
@@ -6332,7 +6359,7 @@ const sidesPass = () => {
     const nd = ready("needs", key);
     if (nd === undefined || !list.querySelector(".result-item")) return;
     SD.asked = true;
-    let pg = 1; try { pg = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+    let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     if (!nd || pg > 1 || !CT.questionStyle(nd)) { SD.done = true; return; }
     const rs = topRes(8);
     SD.rs = rs;
@@ -6482,7 +6509,7 @@ const ansPass = () => {
   if (ansFor !== key) {
     ansFor = key;
     let q = "", page = 1;
-    try { const u = new URL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
+    try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
     aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
     g.querySelectorAll(".ct-ans, .ct-ai").forEach((x) => x.remove());
@@ -6492,7 +6519,7 @@ const ansPass = () => {
   // later than that they're dropped for this page (the server keeps them for the next search)
   if (!ansVal && drawnFor !== key && document.querySelector("#results-list .result-item")) {
     let q = "";
-    try { q = new URL(key).searchParams.get("q") || ""; } catch {}
+    try { q = keyURL(key).searchParams.get("q") || ""; } catch {}
     const j = ready("eol", key), w = ready("wd", key), cm = ready("cmu", key);
     if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
@@ -6501,7 +6528,7 @@ const ansPass = () => {
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
     let pg = 1;
-    try { pg = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+    try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
@@ -6546,7 +6573,7 @@ const onlyPass = () => {
   onlyKey = key;
   document.querySelectorAll(".ct-only").forEach((x) => x.remove());
   let page = 1;
-  try { page = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
   const q = curQ();
   if (page > 1) return;
   const d = CT.onlyLine(q, rows.map((x) => siteOf(rowHost(x))));
@@ -6640,7 +6667,7 @@ const starsPass = () => {
   if (!rows.length) return;
   starsKey = key;
   let page = 1;
-  try { page = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
   if (page > 1 || !starsWanted(curQ())) return;
   const ask = [];
   for (const el of rows) {
@@ -6662,26 +6689,43 @@ const starsPass = () => {
   }).catch(() => {}), 0);
 };
 
-// Meaning line (spec 9): "Also: snakes · Monty Python" above the results when the words have several meanings and
-// the results cover one (CT.meaningLine, from the knowledge panel's answer). Results pass only, never later.
+// Meaning switcher (spec 9, v105): one row of chips when the search's words name several things (CT.meaningSwitch
+// on the kp answer's alts); the meaning the results are about is marked. Every tab, phone and PC, at the very top of
+// the results; drawn before paint only (never moves what's on screen). After a tap, the next page shows the same row
+// with that chip marked and "All meanings" first (sessionStorage ct-mean: this tab of the browser only, never learned).
 let meanKey = "";
+const MEAN_KEY = "ct-mean";
+const meanRow = (chips) => {
+  const row = mk("nav", "ct-mean");
+  row.setAttribute("aria-label", "Meanings");
+  for (const c of chips) {
+    const a = mk(c.cur ? "span" : "a", `ct-mean-a${c.cur ? " ct-mean-cur" : ""}`, c.text);
+    if (c.cur) a.setAttribute("aria-current", "true"); else a.href = goTo(c.q);
+    if (c.title) a.title = c.title;
+    row.append(a);
+  }
+  return row;
+};
+const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.classList.contains("ct-mean")) m.after(el); else list.prepend(el); };
 const meanPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
-  if (!webTab || !list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
-  const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none");
+  if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
+  const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   if (!rows.length) return;
+  const q = curQ();
+  let st = null; try { st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); } catch {}
+  let chips = st && st.base && String(st.base).toLowerCase() !== q.trim().toLowerCase() ? CT.meaningAfter(st.chips, st.base, q) : null;
+  if (!chips) {
+    const d = ready("kp", key);
+    if (d === undefined) return; // still waiting: the next pass before paint tries again
+    meanKey = key;
+    const alts = d && d.kp && d.kp.alts;
+    chips = alts && CT.meaningSwitch(q, alts, rows.map((x) => x.textContent || ""));
+    if (chips) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips })); } catch {}
+  }
   meanKey = key;
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  const d = ready("kp", key), alts = d && d.kp && d.kp.alts;
-  if (!alts) return;
-  const q = curQ();
-  const chips = CT.meaningLine(q, alts, rows.slice(0, 10).map((x) => `${x.querySelector("a.result-title")?.textContent || ""} ${x.querySelector(".result-snippet")?.textContent || ""}`));
-  if (!chips) return;
-  const line = mk("div", "ct-mean");
-  line.append(mk("span", "ct-mean-l", "Also: "));
-  chips.forEach((c, i) => { if (i) line.append(mk("span", "ct-mean-dot", " · ")); const a = mk("a", "ct-mean-a", c.text); a.href = goTo(c.q); line.append(a); });
-  const after = [...list.children].find((x) => x.classList.contains("ct-kp") || x.classList.contains("ct-only"));
-  if (after) after.after(line); else list.prepend(line);
+  if (chips) list.prepend(meanRow(chips));
 };
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====
@@ -6690,8 +6734,8 @@ const meanPass = () => {
 // (no side column). Data: Wikidata/Wikipedia (kp, asked at page load), the top pages' JSON-LD (product) and, for a
 // repo/package/paper among the top results, GitHub/npm/PyPI/OpenAlex (product route's src). People: only those with
 // an English Wikipedia article (public figures). Glance-level only: deeper reading is the source's job.
-const kpWanted = (q) => {
-  if (!webTab || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || AI_WORDS.test(q)) return false;
+const kpWanted = (q, anyTab) => {
+  if ((!webTab && !anyTab) || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || AI_WORDS.test(q)) return false;
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
@@ -6724,7 +6768,7 @@ const kpPass = () => {
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
   if (!list || !webTab || SHOW.kp === false || glanceOn(list)) return;
   const d = ready("kp", key), kp = d && d.kp;
-  if (!kp || !kp.title || !kp.name) return;
+  if (!kp || !kp.title || !kp.name || early.get("kp").meanOnly) return;
   const late = drawnFor === key;
   // Late (after the results are on screen): only in place of the AI spot, so the list moves by the small difference
   // in height instead of the whole card
@@ -6739,7 +6783,7 @@ const kpPass = () => {
   // Its place by worth (M2): the info share x the AI's score for the page it replaces; else on top
   const fit = Math.max(...m.wiki.map((i) => info(rows[i])?.ai).filter((x) => typeof x === "number"));
   const at = !late && isFinite(fit) && byWorth("info", fit);
-  if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); } else list.prepend(card);
+  if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); } else meanTop(list, card);
   if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); } // the card is what's on top now
 };
 
@@ -6756,7 +6800,7 @@ const productPass = () => {
     const nd = ready("needs", key);
     if (nd === undefined || !list.querySelector(".result-item")) return;
     PD.asked = true;
-    let pg = 1; try { pg = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+    let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     if (pg > 1 || shaped()) { PD.done = true; return; }
     const rs = topRes(6), q = curQ();
     bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {
@@ -6769,9 +6813,9 @@ const productPass = () => {
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
-  if (drawnFor !== key) { PD.done = true; list.prepend(card); return; }
+  if (drawnFor !== key) { PD.done = true; meanTop(list, card); return; }
   const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
-  if (v[0] && v[0].getBoundingClientRect().top >= innerHeight) { PD.done = true; list.prepend(card); return; }
+  if (v[0] && v[0].getBoundingClientRect().top >= innerHeight) { PD.done = true; meanTop(list, card); return; }
   const below = v.find((el) => el.getBoundingClientRect().top >= innerHeight);
   if (!below) return; // wait for endless scroll to put a result below the screen
   PD.done = true;
@@ -7821,12 +7865,15 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-qv-more { display: inline-flex; align-items: center; min-height: 36px; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; color: var(--text-link); cursor: pointer; }
 @media (max-width: 767px) and (pointer: coarse) { .ct-qv-more { min-height: 44px; } }
 .result-url-row .ct-stars-l { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-/* Meaning line: one line above the results; each word is a search that adds it */
-.ct-mean { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; margin: 0 0 4px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
-.ct-mean-l { white-space: pre; }
-.ct-mean-a { display: inline-flex; align-items: center; min-height: 32px; color: var(--text-link) !important; text-decoration: none; }
-.ct-mean-a:hover { text-decoration: underline; }
-.ct-mean-dot { white-space: pre; }
+/* Meaning switcher (v105): one row of chips at the top of the results, the same on every tab, phone and PC. One
+   line always (its height is known before it's drawn): more chips than fit scroll sideways, never wrap or cut. */
+#results-list > .ct-mean { grid-column: 1 / -1; }
+.ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 0; }
+.ct-mean::-webkit-scrollbar { display: none; }
+.ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+.ct-mean-a:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
+.ct-mean-cur { color: var(--text-primary) !important; background: var(--bg-light, rgba(127,127,127,.12)); border-color: transparent; font-weight: 500; }
+@media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
 
 /* Site icons are back (user, 2026-11-23): a 16px icon in a fixed box before the site name, from degoog's own
    favicon proxy (your server asks, cached; the browser never contacts the site), a letter tile when a site has none.
@@ -8415,7 +8462,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v104): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v105): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -797,12 +797,15 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-qv-more { display: inline-flex; align-items: center; min-height: 36px; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; color: var(--text-link); cursor: pointer; }
 @media (max-width: 767px) and (pointer: coarse) { .ct-qv-more { min-height: 44px; } }
 .result-url-row .ct-stars-l { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-/* Meaning line: one line above the results; each word is a search that adds it */
-.ct-mean { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; margin: 0 0 4px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
-.ct-mean-l { white-space: pre; }
-.ct-mean-a { display: inline-flex; align-items: center; min-height: 32px; color: var(--text-link) !important; text-decoration: none; }
-.ct-mean-a:hover { text-decoration: underline; }
-.ct-mean-dot { white-space: pre; }
+/* Meaning switcher (v105): one row of chips at the top of the results, the same on every tab, phone and PC. One
+   line always (its height is known before it's drawn): more chips than fit scroll sideways, never wrap or cut. */
+#results-list > .ct-mean { grid-column: 1 / -1; }
+.ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 0; }
+.ct-mean::-webkit-scrollbar { display: none; }
+.ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+.ct-mean-a:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
+.ct-mean-cur { color: var(--text-primary) !important; background: var(--bg-light, rgba(127,127,127,.12)); border-color: transparent; font-weight: 500; }
+@media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
 
 /* Site icons are back (user, 2026-11-23): a 16px icon in a fixed box before the site name, from degoog's own
    favicon proxy (your server asks, cached; the browser never contacts the site), a letter tile when a site has none.

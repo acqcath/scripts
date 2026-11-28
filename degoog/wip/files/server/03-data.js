@@ -368,16 +368,24 @@ const _kp = new Map();
 export const kpFor = async (q) => {
   const name = String(q || "").trim().slice(0, 80);
   if (name.length < 2) return null;
-  const key = createHash("sha256").update(`kp\n${name.toLowerCase()}`).digest("hex").slice(0, 24);
+  const key = createHash("sha256").update(`kp2\n${name.toLowerCase()}`).digest("hex").slice(0, 24);
   const hit = _kp.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
   let v = null;
   try {
-    const s = await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "7" });
+    const s = await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "50" });
     const h = s && Array.isArray(s.search) && s.search[0];
-    // Other meanings of the same words (spec 9 meaning line), from the same answer: label + short description
-    const alts = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description)).slice(0, 7).map((x) => ({ label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120) }));
-    const e = h && h.id && await wdGet({ action: "wbgetentities", ids: h.id, props: "claims|sitelinks", sitefilter: "enwiki" });
+    // Meanings of the same words (meaning switcher, spec 9), from the same answer: items whose label or matched alias
+    // IS the search (not just starts with it), that have an English Wikipedia article (one batched sitelinks ask),
+    // in Wikidata's order. No count: the request's page (50, the API's max) is the only bound.
+    const nf = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, "")).join(" ");
+    const want = nf(name);
+    const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
+    const [sl, e] = await Promise.all([
+      cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: cand.map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
+      h && h.id ? wdGet({ action: "wbgetentities", ids: h.id, props: "claims|sitelinks", sitefilter: "enwiki" }) : null,
+    ]);
+    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120) }));
     const ent = e && e.entities && e.entities[h.id];
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
     if (ent) {
