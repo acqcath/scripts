@@ -18,7 +18,7 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    where it was reported (the user, 2026-11-28).
 2. `updateIssue` = the installer's self-check output after the auto-update: fix the FAIL rows like any other bug.
 3. Checking degoog's health (version, reports waiting, why a send failed): WebFetch
-   `https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h` (v106; the server posts its /status there on
+   `https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h` (v106; no reports session on the PC -> the job uses degoog/reports-session.txt from the repo, v107: put a live session id there; the server posts its /status there on
    every change and every 6 h; last line = now; `job.failed` = the PC job's last send failure, cleared by a good send).
    Never ask the user to run a check, and never load degoog in the Claude app's browser pane: it can't load the
    tailnet address (failed 3x with access granted, 2026-11-28). live-test.ps1 only when the feed shows a PC-side
