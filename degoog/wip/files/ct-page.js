@@ -1,5 +1,5 @@
-// clean-titles v107
-const CT_VER = "v107";
+// clean-titles v108
+const CT_VER = "v108";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1532,7 +1532,7 @@ window.fetch = async (input, init) => {
     if (u.origin === location.origin && u.pathname.startsWith("/api/plugin/")) path = u.pathname + u.search;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
-  if (search) {
+  if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
     const r = await _fetch0(input, init);
     try {
       if (r.ok) {
@@ -2272,7 +2272,12 @@ const card = (el, isImage) => {
   const t = el.querySelector(isImage ? ".image-title" : ".video-title");
   const raw = (src && src.textContent || "").trim();
   const host = raw.toLowerCase().replace(/^www\./, "");
-  const text = t && t.textContent || "";
+  let text = t && t.textContent || "";
+  if (t && !text.trim()) {
+    const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
+    const st = pg ? slugTitle(pg) : "";
+    if (st) { t.textContent = text = st; if (im && !im.alt) im.alt = st; }
+  }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   if (!isImage) { mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
@@ -2286,6 +2291,35 @@ const card = (el, isImage) => {
   }
 };
 
+// A picture that fails through degoog's image proxy (often "busy" when many load at once, e.g. endless scroll's next
+// page loading early) is tried again twice, 1.5 s then 4 s later, before degoog's own error step hides it (v108:
+// image cards vanished one by one until only the "unrelated images" fold was left; the gaps showed as dark holes).
+// Runs in the capture phase, before the picture's own onerror, on every tab (results' thumbnails and icons too).
+document.addEventListener("error", (e) => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.closest("#results-list, #at-a-glance, #media-preview-panel, .image-grid, .video-grid")) return;
+  const src = im.getAttribute("src") || "";
+  if (!/\/proxy\//.test(src)) return;
+  const n = +(im.dataset.ctTry || 0);
+  if (n >= 2) return; // out of tries: degoog's own step (fallback picture, else hide)
+  e.stopPropagation();
+  im.dataset.ctTry = String(n + 1);
+  const base = src.replace(/#ct\d+$/, "");
+  setTimeout(() => { if (im.isConnected) im.setAttribute("src", `${base}#ct${n + 1}`); }, n ? 4000 : 1500);
+}, true);
+// A picture with no title (the engine gave none) gets one from its page's address ("/red-kalimba-17-key" -> "Red
+// kalimba 17 key"), so every card has a title line like the rest; nothing when the address has no words
+const IMGU = globalThis.__ctIMGU || (globalThis.__ctIMGU = new Map());
+const slugTitle = (u) => {
+  let p = "";
+  try { p = decodeURIComponent(new URL(u).pathname); } catch { return ""; }
+  const segs = p.split("/").map((x) => x.replace(/\.[a-z0-9]{2,5}$/i, "")).filter((x) => /[a-z]{3,}/i.test(x));
+  for (const seg of segs.reverse()) {
+    const ws = seg.split(/[-_+.\s]+/).filter((w) => w && !(/\d/.test(w) && /[a-z]/i.test(w) && w.length > 8) && !/^[0-9a-f]{8,}$/i.test(w));
+    if (ws.filter((w) => /^[\p{L}]{2,}$/u.test(w)).length >= 2) { const t = ws.join(" ").toLowerCase(); return t[0].toUpperCase() + t.slice(1); }
+  }
+  return "";
+};
 const SEL = ".result-item, .image-card, .video-card";
 const done = new WeakSet();
 const handle = (el) => {
@@ -2377,12 +2411,15 @@ const glance = () => {
 // in hand when the results arrive, so it's drawn in the same pass; a later answer is dropped, never inserted after
 // the results are on screen. data: undefined = still waiting, null = none.
 const early = new Map();
+// The typo fix is the same for a search on every tab: kept by what was asked, so switching tabs (whose results can
+// come before the new answer) still shows the same line, in the same pass (v108: it went missing after a tab switch)
+const FIXMEM = new Map();
 const ask = (route, key, params) => {
-  const e = { key, data: undefined };
+  const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
 };
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? e.data : undefined; };
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();
@@ -2568,7 +2605,8 @@ const extras = () => {
           l1.append("Did you mean: ", marked(dym, go(dym, { ct_from: q, ct_acc: "1" })));
           box.append(l1);
         }
-        (document.getElementById("results-main") || list.parentElement).prepend(fadeIn(box));
+        // its own steady line on every tab: no fade, drawn with the results
+        (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
       if (webTab && j.related && j.related.length) {
@@ -3060,8 +3098,11 @@ const flagBox = (btn) => {
   const t = document.createElement("textarea");
   t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
   t.placeholder = "Anything else? (optional)"; t.setAttribute("aria-label", "Anything else? (optional)");
+  // Enter sends (a report note is one thought, no new lines); the phone keyboard's key says "send"
+  t.setAttribute("enterkeyhint", "send");
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); } });
   l.append(t);
-  const save = mk("button", "", "Save");
+  const save = mk("button", "", "Send");
   save.type = "submit";
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
@@ -3079,10 +3120,10 @@ const flagBox = (btn) => {
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     bridge("flag", {}, JSON.stringify({ q: curQ(), type: curType(), cats, note: t.value.trim(), ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean) })).then((j) => {
       save.disabled = false;
-      if (!j) { st.textContent = "Couldn't save. Try again."; return; }
-      t.value = ""; chips.querySelectorAll(".ct-flag-cat").forEach((c) => c.setAttribute("aria-pressed", "false")); st.textContent = "Saved.";
+      if (!j) { st.textContent = "Couldn't send. Try again."; return; }
+      t.value = ""; chips.querySelectorAll(".ct-flag-cat").forEach((c) => c.setAttribute("aria-pressed", "false")); st.textContent = "Sent.";
       setTimeout(() => { if (box.isConnected) close(); }, 1200);
-    }).catch(() => { save.disabled = false; st.textContent = "Couldn't save. Try again."; });
+    }).catch(() => { save.disabled = false; st.textContent = "Couldn't send. Try again."; });
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -3120,7 +3161,8 @@ const flagBtn = () => {
 };
 // ===== "Fixed" note: the first time degoog is opened anywhere after a release fixed your report =====
 // The server tells each fix once (whichever device asks first), so seeing it on the phone means the PC won't show it.
-// A small note at the bottom for a few seconds (fixed position: nothing on the page moves); a tap closes it.
+// A small note at the bottom (fixed position: nothing on the page moves) with its own × to close it; a tap anywhere on
+// it closes it too, and it goes by itself after 12 s.
 const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   const items = j && Array.isArray(j.items) ? j.items.filter((x) => x && x.what) : [];
   if (!items.length || document.getElementById("ct-fixed")) return;
@@ -3128,12 +3170,16 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   n.id = "ct-fixed";
   n.setAttribute("role", "status");
   const vers = [...new Set(items.map((x) => x.ver))].join(", ");
-  n.append(mk("b", "", items.length === 1 ? `Fixed in ${vers}` : `${items.length} of your reports fixed (${vers})`));
+  const x = mk("button", "ct-fixed-x", "×");
+  x.type = "button"; x.setAttribute("aria-label", "Dismiss");
+  const hd = mk("div", "ct-fixed-top");
+  hd.append(mk("b", "", items.length === 1 ? `Fixed in ${vers}` : `${items.length} of your reports fixed (${vers})`), x);
+  n.append(hd);
   for (const x of items.slice(0, 3)) n.append(mk("span", "ct-fixed-i", x.what));
   if (items.length > 3) n.append(mk("span", "ct-fixed-i", `+${items.length - 3} more`));
   const close = () => { n.classList.add("ct-out"); setTimeout(() => n.remove(), 300); };
   n.addEventListener("click", close);
-  setTimeout(close, 8000);
+  setTimeout(close, 12000);
   document.body.append(n);
 }).catch(() => {});
 // ----- page/07-layout.js: top gap, loading skeletons in the real shape, picture loading -----
@@ -3800,13 +3846,32 @@ const aiPass = (g, key) => {
   if (!aiVal) return;
   if (!AIS.shape && AIS.got && !n) AIS.fail = true; // ai-summary took its panel away ("hide on error")
   if (AIS.shape && !AIS.asked && document.querySelector("#results-list .result-item")) shapeAsk(g, key);
-  if (!AIS.got && !AIS.t && drawnFor === key) AIS.t = setTimeout(() => { if (!AIS.got && AIS.key === key) { AIS.fail = true; const b = document.querySelector("#at-a-glance > .ct-ai"); if (b) b.classList.add("ct-ai-fail"); } }, 12000);
+  if (!AIS.got && !AIS.t && drawnFor === key) AIS.t = setTimeout(() => { if (!AIS.got && AIS.key === key) { AIS.fail = true; aiPass(g, key); } }, 12000);
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));
   if (!box) { g.style.display = ""; box = aiBox(); g.prepend(box); }
   box.classList.toggle("ct-ai-fail", AIS.fail);
+  if (AIS.fail) aiFb(box);
   box.classList.toggle("ct-ai-open", AIS.open && !AIS.fail);
   box.classList.toggle("ct-shape", !!AIS.shape);
   g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
+};
+// No AI summary (failed or never came): the best sentence from the first results fills the same 3 lines instead of
+// "AI summary unavailable" (same size, so nothing moves); the label names its page. Only that message when none fits.
+const aiFb = (box) => {
+  if (box.dataset.ctFb) return;
+  box.dataset.ctFb = "1";
+  let f = null;
+  try {
+    const q = curQ(), rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
+    f = CT.featuredSnippetAI(q, rs) || CT.featuredSnippet(q, rs);
+  } catch {}
+  if (!f || !f.text) return;
+  const lab = box.querySelector(".ct-ai-label"), err = box.querySelector(".ct-ai-err");
+  if (!lab || !err) return;
+  const l = mk("a", "", f.h); l.href = f.href; l.rel = "noopener";
+  lab.replaceChildren("From ", l);
+  err.textContent = f.text;
+  box.classList.add("ct-ai-fb");
 };
 // The top results as the model sees them (title, snippet, address)
 const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)

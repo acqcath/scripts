@@ -196,7 +196,12 @@ const card = (el, isImage) => {
   const t = el.querySelector(isImage ? ".image-title" : ".video-title");
   const raw = (src && src.textContent || "").trim();
   const host = raw.toLowerCase().replace(/^www\./, "");
-  const text = t && t.textContent || "";
+  let text = t && t.textContent || "";
+  if (t && !text.trim()) {
+    const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
+    const st = pg ? slugTitle(pg) : "";
+    if (st) { t.textContent = text = st; if (im && !im.alt) im.alt = st; }
+  }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   if (!isImage) { mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
@@ -210,6 +215,35 @@ const card = (el, isImage) => {
   }
 };
 
+// A picture that fails through degoog's image proxy (often "busy" when many load at once, e.g. endless scroll's next
+// page loading early) is tried again twice, 1.5 s then 4 s later, before degoog's own error step hides it (v108:
+// image cards vanished one by one until only the "unrelated images" fold was left; the gaps showed as dark holes).
+// Runs in the capture phase, before the picture's own onerror, on every tab (results' thumbnails and icons too).
+document.addEventListener("error", (e) => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.closest("#results-list, #at-a-glance, #media-preview-panel, .image-grid, .video-grid")) return;
+  const src = im.getAttribute("src") || "";
+  if (!/\/proxy\//.test(src)) return;
+  const n = +(im.dataset.ctTry || 0);
+  if (n >= 2) return; // out of tries: degoog's own step (fallback picture, else hide)
+  e.stopPropagation();
+  im.dataset.ctTry = String(n + 1);
+  const base = src.replace(/#ct\d+$/, "");
+  setTimeout(() => { if (im.isConnected) im.setAttribute("src", `${base}#ct${n + 1}`); }, n ? 4000 : 1500);
+}, true);
+// A picture with no title (the engine gave none) gets one from its page's address ("/red-kalimba-17-key" -> "Red
+// kalimba 17 key"), so every card has a title line like the rest; nothing when the address has no words
+const IMGU = globalThis.__ctIMGU || (globalThis.__ctIMGU = new Map());
+const slugTitle = (u) => {
+  let p = "";
+  try { p = decodeURIComponent(new URL(u).pathname); } catch { return ""; }
+  const segs = p.split("/").map((x) => x.replace(/\.[a-z0-9]{2,5}$/i, "")).filter((x) => /[a-z]{3,}/i.test(x));
+  for (const seg of segs.reverse()) {
+    const ws = seg.split(/[-_+.\s]+/).filter((w) => w && !(/\d/.test(w) && /[a-z]/i.test(w) && w.length > 8) && !/^[0-9a-f]{8,}$/i.test(w));
+    if (ws.filter((w) => /^[\p{L}]{2,}$/u.test(w)).length >= 2) { const t = ws.join(" ").toLowerCase(); return t[0].toUpperCase() + t.slice(1); }
+  }
+  return "";
+};
 const SEL = ".result-item, .image-card, .video-card";
 const done = new WeakSet();
 const handle = (el) => {

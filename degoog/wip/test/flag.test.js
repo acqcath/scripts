@@ -53,9 +53,19 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   expect(saved[0].ctx && typeof saved[0].ctx.vw).toBe("number"); expect(Array.isArray(saved[0].ctx.boxes)).toBe(true); expect(saved[0].ctx.load).toBeTruthy(); expect(typeof saved[0].ctx.passes).toBe("object");
   expect(box.querySelector('[aria-pressed="true"]')).toBe(null); // chips reset after Save expect(saved[0].top[0].url).toBe("https://www.nike.com/");
   expect(box.querySelector("a")).toBe(null); // no manual send link: the PC job sends by itself
-  expect(box.textContent).toContain("Saved.");
+  expect(box.textContent).toContain("Sent.");
   expect(flag.textContent).toBe("⚑");
   expect(flag.classList.contains("ct-due")).toBe(false);
+  // Enter in the note sends (no new line), the button says Send
+  expect(box.querySelector(".ct-flag-acts button").textContent).toBe("Send");
+  const ta = box.querySelector("textarea");
+  expect(ta.getAttribute("enterkeyhint")).toBe("send");
+  ta.value = "second one";
+  const ev = new win.KeyboardEvent("keydown", { key: "Enter", cancelable: true, bubbles: true });
+  ta.dispatchEvent(ev);
+  await new Promise((r) => setTimeout(r, 30));
+  expect(ev.defaultPrevented).toBe(true);
+  expect(saved.length).toBe(2); expect(saved[1].note).toBe("second one");
   await win.happyDOM.close();
 });
 

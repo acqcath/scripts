@@ -57,13 +57,32 @@ const aiPass = (g, key) => {
   if (!aiVal) return;
   if (!AIS.shape && AIS.got && !n) AIS.fail = true; // ai-summary took its panel away ("hide on error")
   if (AIS.shape && !AIS.asked && document.querySelector("#results-list .result-item")) shapeAsk(g, key);
-  if (!AIS.got && !AIS.t && drawnFor === key) AIS.t = setTimeout(() => { if (!AIS.got && AIS.key === key) { AIS.fail = true; const b = document.querySelector("#at-a-glance > .ct-ai"); if (b) b.classList.add("ct-ai-fail"); } }, 12000);
+  if (!AIS.got && !AIS.t && drawnFor === key) AIS.t = setTimeout(() => { if (!AIS.got && AIS.key === key) { AIS.fail = true; aiPass(g, key); } }, 12000);
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));
   if (!box) { g.style.display = ""; box = aiBox(); g.prepend(box); }
   box.classList.toggle("ct-ai-fail", AIS.fail);
+  if (AIS.fail) aiFb(box);
   box.classList.toggle("ct-ai-open", AIS.open && !AIS.fail);
   box.classList.toggle("ct-shape", !!AIS.shape);
   g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
+};
+// No AI summary (failed or never came): the best sentence from the first results fills the same 3 lines instead of
+// "AI summary unavailable" (same size, so nothing moves); the label names its page. Only that message when none fits.
+const aiFb = (box) => {
+  if (box.dataset.ctFb) return;
+  box.dataset.ctFb = "1";
+  let f = null;
+  try {
+    const q = curQ(), rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
+    f = CT.featuredSnippetAI(q, rs) || CT.featuredSnippet(q, rs);
+  } catch {}
+  if (!f || !f.text) return;
+  const lab = box.querySelector(".ct-ai-label"), err = box.querySelector(".ct-ai-err");
+  if (!lab || !err) return;
+  const l = mk("a", "", f.h); l.href = f.href; l.rel = "noopener";
+  lab.replaceChildren("From ", l);
+  err.textContent = f.text;
+  box.classList.add("ct-ai-fb");
 };
 // The top results as the model sees them (title, snippet, address)
 const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)
