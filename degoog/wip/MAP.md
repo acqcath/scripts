@@ -176,7 +176,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `doiAsk` :49
   - `doiNames` :56
 
-## server/09-flags.js (129 lines)
+## server/09-flags.js (133 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -187,15 +187,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagCats` :18
   - `flagCtxClean` :21
   - `flagSnapClean` :33
-  - `flagPrompt` :40
-  - `aiAsk` :55
-  - `flagCount` :82
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :83
-  - `flagDue` :85
-  - `fixedNews` :88
-  - `pcWrite` :102
-  - `pcListen` :114
-  - `searchSeen` :124
+  - `flagPick` :42
+  - `flagPrompt` :56
+  - `aiAsk` :59
+  - `flagCount` :86
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :87
+  - `flagDue` :89
+  - `fixedNews` :92
+  - `pcWrite` :106
+  - `pcListen` :118
+  - `searchSeen` :128
 
 ## server/10-needs.js (130 lines)
   - `needsParse` :22
@@ -239,41 +240,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctResults` :71
   - `rankPart` :81
 
-## server/12-routes.js (452 lines)
+## server/12-routes.js (457 lines)
   - route `/flag` :6
-  - route `/flags` :23
-  - route `/fixednews` :43
-  - route `/vis` :53
-  - route `/status` :66
-  - route `/needs` :80
-  - route `/seen` :90
-  - route `/shape` :96
-  - route `/sides` :102
-  - route `/speed` :108
-  - route `/cut` :114
-  - route `/rank` :120
-  - route `/near` :131
-  - route `/fix` :141
-  - route `/qs` :161
-  - route `/relay` :172
-  - route `/sites` :192
-  - route `/why` :210
-  - route `/wd` :215
-  - route `/product` :224
-  - route `/qv` :234
-  - route `/qvs` :242
-  - route `/arch` :251
-  - route `/kp` :259
-  - route `/sports` :267
-  - route `/cmu` :275
-  - route `/eol` :283
-  - route `/aiimg` :293
-  - route `/seo` :303
-  - route `/prefs` :313
-  - route `/perf` :319
-  - route `/learn` :335
-  - route `/yt` :348
-  - route `/hd` :358
+  - route `/flags` :25
+  - route `/fixednews` :48
+  - route `/vis` :58
+  - route `/status` :71
+  - route `/needs` :85
+  - route `/seen` :95
+  - route `/shape` :101
+  - route `/sides` :107
+  - route `/speed` :113
+  - route `/cut` :119
+  - route `/rank` :125
+  - route `/near` :136
+  - route `/fix` :146
+  - route `/qs` :166
+  - route `/relay` :177
+  - route `/sites` :197
+  - route `/why` :215
+  - route `/wd` :220
+  - route `/product` :229
+  - route `/qv` :239
+  - route `/qvs` :247
+  - route `/arch` :256
+  - route `/kp` :264
+  - route `/sports` :272
+  - route `/cmu` :280
+  - route `/eol` :288
+  - route `/aiimg` :298
+  - route `/seo` :308
+  - route `/prefs` :318
+  - route `/perf` :324
+  - route `/learn` :340
+  - route `/yt` :353
+  - route `/hd` :363
 
 ## page/01-base.js (207 lines)
   - `bridge` :3
@@ -631,12 +632,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 
 ## setcss.js (12 lines)
 
-## ct-wait.js (69 lines)
+## ct-wait.js (70 lines)
   - `out` :16
   - `pc` :17
   - `check` :19
   - `sock` :31
-  - `listen` :43
+  - `listen` :44
 
 ## custom.css (927 lines)
 - Catppuccin Mocha colors :1

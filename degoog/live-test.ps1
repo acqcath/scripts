@@ -4,55 +4,55 @@
 & {
 $ProgressPreference = 'SilentlyContinue'
 $rows = New-Object Collections.Generic.List[string]
-function R($n, $ok, $note = '') { $s = if ($ok -eq $true) { 'PASS' } elseif ($ok -eq $false) { 'FAIL' } else { [string]$ok }; $rows.Add(('{0,-34} {1,-5} {2}' -f $n, $s, $note)) }
+function Row($n, $ok, $note = '') { $s = if ($ok -eq $true) { 'PASS' } elseif ($ok -eq $false) { 'FAIL' } else { [string]$ok }; $rows.Add(('{0,-34} {1,-5} {2}' -f $n, $s, $note)) }
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
 $pod = Test-Path (Join-Path $dir 'engine-podman.txt')
 $E = if ($pod) { 'podman' } else { 'docker' }
 Write-Host "[1/4] engine and containers ($E)..."
-R 'Engine' ((& $E version 2>$null | Out-String).Length -gt 0) $E
+Row 'Engine' ((& $E version 2>$null | Out-String).Length -gt 0) $E
 if ($pod) {
-  try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; R 'Podman machine running' ($mi.State -eq 'running') $mi.State; R 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
-  catch { R 'Podman machine' $false $_.Exception.Message }
+  try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; Row 'Podman machine running' ($mi.State -eq 'running') $mi.State; Row 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
+  catch { Row 'Podman machine' $false $_.Exception.Message }
 }
 $c = & $E ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
-R 'degoog container running' ([bool]$c) $c
+Row 'degoog container running' ([bool]$c) $c
 $w = & $E ps -q --filter name=ct-warp 2>$null | Select-Object -First 1
-R 'ct-warp container running' ([bool]$w)
+Row 'ct-warp container running' ([bool]$w)
 foreach ($p in @(@('degoog', $c), @('ct-warp', $w))) {
   if (-not $p[1]) { continue }
   $rp = & $E inspect -f '{{.HostConfig.RestartPolicy.Name}}' $p[1] 2>$null
-  R "$($p[0]) restart policy" ($rp -match 'always|unless-stopped') $rp
+  Row "$($p[0]) restart policy" ($rp -match 'always|unless-stopped') $rp
   $nets = & $E inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' $p[1] 2>$null
-  R "$($p[0]) on ct-net" ([string]$nets -match 'ct-net') (([string]$nets).Trim())
+  Row "$($p[0]) on ct-net" ([string]$nets -match 'ct-net') (([string]$nets).Trim())
 }
 Write-Host '[2/4] ports, Tailscale, watcher...'
 $ls = Get-NetTCPConnection -LocalPort 4444 -State Listen -ErrorAction SilentlyContinue
 $addrs = ($ls | ForEach-Object LocalAddress | Sort-Object -Unique) -join ','
-R 'Port 4444 local only' ([bool]$ls -and -not ($ls | Where-Object { $_.LocalAddress -notin '127.0.0.1', '::1' })) $addrs
-try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 'http://127.0.0.1:4444/'; R 'Local page' ($r.StatusCode -eq 200) $r.StatusCode } catch { R 'Local page' $false $_.Exception.Message }
+Row 'Port 4444 local only' ([bool]$ls -and -not ($ls | Where-Object { $_.LocalAddress -notin '127.0.0.1', '::1' })) $addrs
+try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 'http://127.0.0.1:4444/'; Row 'Local page' ($r.StatusCode -eq 200) $r.StatusCode } catch { Row 'Local page' $false $_.Exception.Message }
 $ts = Get-Command tailscale.exe -ErrorAction SilentlyContinue
 if ($ts) {
   $st = tailscale serve status 2>&1 | Out-String
-  R 'Tailscale serve -> 4444' ($st -match '127\.0\.0\.1:4444')
+  Row 'Tailscale serve -> 4444' ($st -match '127\.0\.0\.1:4444')
   foreach ($h in 'degoog.tigon-cat.ts.net') {
     $t0 = Get-Date
-    try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 "https://$h/"; R "Via Tailscale ($h)" ($r.StatusCode -eq 200) ("{0} in {1:n0} ms" -f $r.StatusCode, ((Get-Date) - $t0).TotalMilliseconds) } catch { R "Via Tailscale ($h)" $false $_.Exception.Message }
+    try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 "https://$h/"; Row "Via Tailscale ($h)" ($r.StatusCode -eq 200) ("{0} in {1:n0} ms" -f $r.StatusCode, ((Get-Date) - $t0).TotalMilliseconds) } catch { Row "Via Tailscale ($h)" $false $_.Exception.Message }
   }
-} else { R 'Tailscale CLI' $false 'tailscale.exe not found' }
+} else { Row 'Tailscale CLI' $false 'tailscale.exe not found' }
 $m = $null
-R 'Watcher running' ([Threading.Mutex]::TryOpenExisting('Local\degoog-clean-titles-watcher', [ref]$m)); if ($m) { $m.Dispose() }
+Row 'Watcher running' ([Threading.Mutex]::TryOpenExisting('Local\degoog-clean-titles-watcher', [ref]$m)); if ($m) { $m.Dispose() }
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'degoog clean-titles watcher.lnk'
-R 'Watcher starts at sign-in' (Test-Path $lnk)
-R 'Old every-minute task gone' (-not (Get-ScheduledTask -TaskName 'degoog clean-titles update' -ErrorAction SilentlyContinue))
-if ($pod) { $rk = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { [string]$_.Value -match 'podman-start' }; R 'Podman starts at sign-in' ([bool]$rk) }
+Row 'Watcher starts at sign-in' (Test-Path $lnk)
+Row 'Old every-minute task gone' (-not (Get-ScheduledTask -TaskName 'degoog clean-titles update' -ErrorAction SilentlyContinue))
+if ($pod) { $rk = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { [string]$_.Value -match 'podman-start' }; Row 'Podman starts at sign-in' ([bool]$rk) }
 $wp = Get-CimInstance Win32_Process -Filter "Name like 'powershell%' or Name like 'pwsh%'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'watcher\.ps1' }
-R 'Watcher process alive' ([bool]$wp) ($(if ($wp) { "pid $(@($wp)[0].ProcessId)" }))
+Row 'Watcher process alive' ([bool]$wp) ($(if ($wp) { "pid $(@($wp)[0].ProcessId)" }))
 $sl = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'ct-wait\.js' }
-R 'Watcher asleep in ct-wait (not polling)' ([bool]$sl)
+Row 'Watcher asleep in ct-wait (not polling)' ([bool]$sl)
 foreach ($f in 'job.txt', 'watcher.txt') {
   $p = Join-Path $dir $f
-  if (Test-Path $p) { $bad = @(Get-Content $p -Tail 30 | Where-Object { $_ -match 'fail|error|could not|exception' } | Select-Object -Last 2); $n = (($bad -join ' | ') -replace '\s+', ' '); if ($n.Length -gt 150) { $n = $n.Substring(0, 150) }; R "$f recent errors" ($bad.Count -eq 0) $n }
-  else { R "$f exists" $false }
+  if (Test-Path $p) { $bad = @(Get-Content $p -Tail 30 | Where-Object { $_ -match 'fail|error|could not|exception' } | Select-Object -Last 2); $n = (($bad -join ' | ') -replace '\s+', ' '); if ($n.Length -gt 150) { $n = $n.Substring(0, 150) }; Row "$f recent errors" ($bad.Count -eq 0) $n }
+  else { Row "$f exists" $false }
 }
 if (-not $c) { Write-Host ($rows -join "`n"); ($rows -join "`n") | Set-Clipboard; return }
 Write-Host '[3/4] status, WARP and odd searches inside degoog (~1-2 min)...'
@@ -65,7 +65,7 @@ const bridge = async (route, qs = "") => { try { const r = await fetch(B + "/api
   try { const p = Bun.spawnSync(["curl", "-s", "-m", "10", "--socks5-hostname", "ct-warp:1080", "https://www.cloudflare.com/cdn-cgi/trace"]); const t = p.stdout.toString(); R("WARP through ct-warp", /warp=(on|plus)/.test(t), (t.match(/warp=\w+/) || [p.stderr.toString().slice(0, 60) || "no answer"])[0]); } catch (e) { R("WARP through ct-warp", false, String(e).slice(0, 60)); }
   const st = await bridge("status"); let S = {}; try { const h = JSON.parse(st.tx).html || ""; S = JSON.parse(h.replace(/&quot;|&#34;/g, '"').replace(/&#x27;/g, "'").replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")); } catch {}
   R("Plugin bridge status", st.s === 200 && !!S.ver, `http ${st.s}`); console.log(`VER ${S.ver || ""}`);
-  R("Page script installed", S.pageMissing === false || S.pageMissing === undefined ? !!S.ver : false, String(S.pageMissing));
+  R("Page script installed", !!S.ver && !S.pageMissing, S.ver || "");
   R("AI (GPU) answering", S.ai === true, S.aiMs !== undefined ? `${S.aiMs} ms` : "");
   R("No reports stuck unsent", (S.flags || 0) === 0, `${S.flags || 0} waiting`);
   R("No update problem waiting", !S.issue, String(S.issue || "").slice(0, 120));
@@ -100,7 +100,7 @@ $null = & $E cp "$env:TEMP\ct-live.js" "${c}:/tmp/ct-live.js"
 $o = & $E exec $c bun /tmp/ct-live.js 2>&1
 $null = & $E exec $c rm -f /tmp/ct-live.js; Remove-Item -Force "$env:TEMP\ct-live.js" -ErrorAction SilentlyContinue
 foreach ($l in $o) { if ([string]$l -match '^VER (\S*)') { $ver = $Matches[1] } else { $rows.Add([string]$l) } }
-try { $cm = Invoke-RestMethod -TimeoutSec 15 'https://api.github.com/repos/acqcath/scripts/commits?path=degoog/wip/files&per_page=1'; $want = [regex]::Match($cm[0].commit.message, 'v\d+').Value; R 'Installed = newest release' ($ver -eq $want) "installed $ver, newest $want" } catch { R 'Installed = newest release' 'SKIP' 'GitHub not reachable' }
+try { $cm = Invoke-RestMethod -TimeoutSec 15 'https://api.github.com/repos/acqcath/scripts/commits?path=degoog/wip/files&per_page=1'; $want = [regex]::Match($cm[0].commit.message, 'v\d+').Value; Row 'Installed = newest release' ($ver -eq $want) "installed $ver, newest $want" } catch { Row 'Installed = newest release' 'SKIP' 'GitHub not reachable' }
 Write-Host '[4/4] full feature self-check (~1-2 min)...'
 try {
   Invoke-RestMethod 'https://api.github.com/repos/acqcath/scripts/contents/degoog/wip/files/ctcheck.js' -Headers @{Accept = 'application/vnd.github.raw'} -OutFile "$env:TEMP\ct-check.js"
@@ -108,7 +108,7 @@ try {
   $k = & $E exec $c bun /tmp/ct-check.js 2>&1
   $null = & $E exec $c rm -f /tmp/ct-check.js
   $rows.Add('--- feature self-check ---'); foreach ($l in $k) { if ([string]$l -match '\S') { $rows.Add([string]$l) } }
-} catch { R 'Feature self-check' $false $_.Exception.Message } finally { Remove-Item -Force "$env:TEMP\ct-check.js" -ErrorAction SilentlyContinue }
+} catch { Row 'Feature self-check' $false $_.Exception.Message } finally { Remove-Item -Force "$env:TEMP\ct-check.js" -ErrorAction SilentlyContinue }
 $txt = "degoog live test $(Get-Date -Format s)`n" + ($rows -join "`n") + "`n$(@($rows | Where-Object { $_ -match '\sFAIL(\s|$)' }).Count) FAIL"
 Write-Host $txt; $txt | Set-Clipboard; Write-Host '(copied to clipboard)'
 }
