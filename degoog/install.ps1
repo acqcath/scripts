@@ -8279,6 +8279,20 @@ if ($bad) { try { [Windows.UI.Notifications.ToastNotificationManager, Windows.UI
   if ((Get-ItemProperty $run -Name 'degoog podman' -ErrorAction SilentlyContinue).'degoog podman' -ne $v) { New-ItemProperty $run -Name 'degoog podman' -Value $v -PropertyType String -Force | Out-Null }
   Write-Host 'Podman (and so degoog) starts when you sign in: yes'
 } catch { Write-Host ('Podman start at sign-in: could not check (' + $_.Exception.Message + ')') }
+# degoog's WARP proxy (ct-warp) needs podman's user-mode networking: on the default WSL network the WireGuard handshake
+# works but no traffic passes (2026-11-28). One-time switch: stop, restart WSL (a plain machine restart left Windows'
+# port forwarding to 127.0.0.1:4444 stuck: tailscale gave 502), set it, start the machine and containers again.
+try {
+  $umn = "$(& podman.exe machine inspect --format '{{.UserModeNetworking}}' 2>$null)".Trim()
+  if ($umn -ne 'true') {
+    & podman.exe machine stop 2>&1 | Out-Null
+    & wsl.exe --shutdown 2>&1 | Out-Null; Start-Sleep 5
+    & podman.exe machine set --user-mode-networking=true 2>&1 | Out-Null
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:LOCALAPPDATA 'clean-titles\podman-start.ps1')
+    $umn = "$(& podman.exe machine inspect --format '{{.UserModeNetworking}}' 2>$null)".Trim()
+  }
+  Write-Host ('Podman user-mode networking (needed for WARP): ' + $(if ($umn -eq 'true') { 'yes' } else { 'NO (' + $umn + ')' }))
+} catch { Write-Host ('Podman user-mode networking: could not check (' + $_.Exception.Message + ')') }
 } else {
 # Faster start after a restart: Docker Desktop (and so degoog) starts as soon as you sign in to Windows. Same switch as
 # Docker Desktop's "Start Docker Desktop when you sign in" (its settings file + the Windows sign-in entry it makes).
