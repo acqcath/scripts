@@ -50,6 +50,7 @@ Code is split by job into modules that build.py concatenates in NN order into ON
 - Endless scroll (v90): the next page starts loading two screens early (custom.css `.degoog-infinite`); nothing
   already on screen changes when a page goes in (page/08 `painted`: sitelinks and boxes never grow from later pages);
   its history rewrite (`loaded`) is never a new search (page/01).
+- Blocks hold only items worth the result they push down (core `blockPick`, v103: no fixed counts; no AI = old caps) and are never stacked (`boxSpot`: a box right under another goes under the next result).
 - Blocks are placed by core `fmtShares`/`boxWorth`/`boxAt`, each block's share by core `blockShare` x fit; fetch gate
   `blockGo` vs `/cut` median (cut.json). Plan + milestones: PLAN.md.
 - Search identity (page/01): `searchId()` = address + a counter bumped by each degoog search start (its history

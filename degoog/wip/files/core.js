@@ -583,6 +583,18 @@ export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["
 export const fmtShares = (p) => { if (!p) return null; const v = Math.max(0, +p.video || 0), i = Math.max(0, +p.image || 0), t = Math.max(0, +p.text || 0), n = v + i + t; return n ? { video: v / n, image: i / n, text: t / n } : null; };
 export const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x) => typeof x === "number").sort((a, b) => b - a).slice(0, 3); return fmt && r.length ? fmt[kind] * (r.reduce((a, b) => a + b, 0) / r.length) : null; };
 // index (in the shown results) to insert the box before; resultRels.length = after the last; never 0 (the top result stays first)
+// What a box holds (user, 2026-11-28: no more than is worth it): every item costs the reader the result it pushes
+// down, so an item stays only while it's worth (share x fit) at least that result's worth (nw); best fit first.
+// Fewer than min (2 for a new box: one item is just a result) = none. No fit scores (no AI) = degoog's order up to cap.
+export const blockPick = (items, share, nw, cap, min = 2) => {
+  const xs = items || [];
+  if (typeof share !== "number" || typeof nw !== "number" || !xs.some((r) => typeof r.ai === "number")) return xs.slice(0, Math.max(0, cap));
+  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai);
+  return k.length >= min ? k : [];
+};
+// Two boxes are never stacked: a box whose spot is right under another one goes under the next result instead
+// (its worth only beats results further down, so it still belongs there). blockAt(i) -> is the spot before result i taken
+export const boxSpot = (i, n, blockBefore) => { while (i < n && blockBefore(i)) i++; return i; };
 export const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; i < resultRels.length; i++) if (typeof resultRels[i] === "number" && fmt.text * resultRels[i] < worth) return i; return resultRels.length; };
 
 // ===== M2: every block on the same scale. A block (forums, top stories, papers) is fetched only when its share for

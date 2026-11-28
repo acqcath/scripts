@@ -2439,8 +2439,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v102
-const CT_VER = "v102";
+// clean-titles v103
+const CT_VER = "v103";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3027,6 +3027,18 @@ const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing
 const fmtShares = (p) => { if (!p) return null; const v = Math.max(0, +p.video || 0), i = Math.max(0, +p.image || 0), t = Math.max(0, +p.text || 0), n = v + i + t; return n ? { video: v / n, image: i / n, text: t / n } : null; };
 const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x) => typeof x === "number").sort((a, b) => b - a).slice(0, 3); return fmt && r.length ? fmt[kind] * (r.reduce((a, b) => a + b, 0) / r.length) : null; };
 // index (in the shown results) to insert the box before; resultRels.length = after the last; never 0 (the top result stays first)
+// What a box holds (user, 2026-11-28: no more than is worth it): every item costs the reader the result it pushes
+// down, so an item stays only while it's worth (share x fit) at least that result's worth (nw); best fit first.
+// Fewer than min (2 for a new box: one item is just a result) = none. No fit scores (no AI) = degoog's order up to cap.
+const blockPick = (items, share, nw, cap, min = 2) => {
+  const xs = items || [];
+  if (typeof share !== "number" || typeof nw !== "number" || !xs.some((r) => typeof r.ai === "number")) return xs.slice(0, Math.max(0, cap));
+  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai);
+  return k.length >= min ? k : [];
+};
+// Two boxes are never stacked: a box whose spot is right under another one goes under the next result instead
+// (its worth only beats results further down, so it still belongs there). blockAt(i) -> is the spot before result i taken
+const boxSpot = (i, n, blockBefore) => { while (i < n && blockBefore(i)) i++; return i; };
 const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; i < resultRels.length; i++) if (typeof resultRels[i] === "number" && fmt.text * resultRels[i] < worth) return i; return resultRels.length; };
 
 // ===== M2: every block on the same scale. A block (forums, top stories, papers) is fetched only when its share for
@@ -3884,7 +3896,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, meaningLine, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, meaningLine, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -5955,10 +5967,13 @@ const groups = () => {
     const base = top.href.split("#")[0];
     const same = rows.filter((r) => r !== top && r.h === top.h && !used(r.el) && !r.video && !r.forum && r.href.split("#")[0] !== base);
     const have = G.sl ? G.sl.children.length : 0;
-    if (same.length && (G.sl || same.length >= 2) && have < 4) {
+    // each sitelink is worth its place only if it fits better than the result it pushes down (no AI: up to 4)
+    const below = rows.find((r) => r !== top && shown(r.el) && !same.includes(r));
+    const keep = same.length ? CT.blockPick(same, 1, below && typeof below.ai === "number" ? below.ai : null, 4 - have, 0) : [];
+    if (keep.length && (G.sl || keep.length >= 2)) {
       if (!G.sl) { G.sl = fadeIn(mk("div", "ct-sl")); top.el.querySelector(".result-body")?.append(G.sl); }
       const brand = top.title.split(/\s[-|·:–—]\s/).pop();
-      for (const r of same.slice(0, 4 - have)) {
+      for (const r of keep) {
         const a = mk("a", "ct-sl-i"); a.href = r.href;
         const t = r.title.split(/\s[-|·:–—]\s/).filter((x) => x !== brand).join(" - ") || r.title;
         a.append(mk("span", "ct-sl-t", t));
@@ -5981,6 +5996,9 @@ const groups = () => {
       c = c.concat(extra.filter((r) => !have.has(r.href.split("#")[0]) && have.add(r.href.split("#")[0])));
     }
     if (!s && c.length < 2) return;
+    // only what's worth the results it pushes down (CT.blockPick); a box already drawn may take more, never fewer
+    c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2);
+    if (!s && c.length < 2) return;
     if (!s) {
       const first = c.find((r) => r.el && r.el.style.display !== "none") || c.find((r) => r.el);
       if (late && !first) return; // nowhere to go below what's on screen
@@ -5990,7 +6008,7 @@ const groups = () => {
       const m = moreBtn(label, tab); if (m) s.append(m);
     }
     const n = s.row.children.length;
-    for (const r of c.slice(0, Math.max(0, max - n))) { s.row.append(build(r)); r.el?.classList.add("ct-grouped"); }
+    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) { s.row.append(build(r)); r.el?.classList.add("ct-grouped"); }
     s.wrap?.upd();
   };
   if (shaped()) return; // a plain list of the type asked for: no boxes or rows
@@ -5999,11 +6017,16 @@ const groups = () => {
   // Without the AI: degoog's own order, as before.
   const needs = ready("needs", key), fmt = CT.fmtShares(needs?.f);
   const bShare = (k) => CT.blockShare(fmt, needs?.b, k);
-  const place = (worth) => {
+  // where a box goes, the worth of the result it pushes down (nw) and its share, for CT.blockPick
+  const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.classList.contains("ct-kp"));
+  const place = (worth, share) => {
     const v = [...list.querySelectorAll(".result-item")].filter((el) => shown(el) && !info(el)?.video && !used(el));
     if (!fmt || worth == null || !v.length) return null;
-    const i = CT.boxAt(fmt, v.map((el) => info(el)?.ai), worth);
-    return i >= v.length ? { after: v[v.length - 1] } : { before: v[i] };
+    const rels = v.map((el) => info(el)?.ai);
+    const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
+    // at the end it pushes down the next page's results, which rank below the last one here
+    const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
+    return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
   };
   const worthOf = (share, rels) => (share == null ? null : CT.boxWorth({ v: share }, rels, "v"));
   // A fetched search's results as box items (same shape as info()), the AI score riding along as ctRel
@@ -6020,12 +6043,12 @@ const groups = () => {
     const ex = G.forum ? [] : fetched("forums", (u, h) => forumName(u, h) || siteName(h));
     const fs = bShare("forums");
     box("forum", (r) => !!r.forum, 4, forumRow, "Discussions and forums", "forums", "More discussions", false,
-      fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai)))), ex);
+      fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs), ex);
   }
   if (SHOW.papers !== false && !G.paper) {
     const ex = fetched("papers", (u, h) => siteName(h));
     const ps = bShare("papers");
-    if (ps != null && ex.length >= 2) box("paper", () => false, 4, forumRow, "Research papers", "science", "More papers", false, place(worthOf(ps, ex.map((r) => r.ai))), ex);
+    if (ps != null && ex.length >= 2) box("paper", () => false, 4, forumRow, "Research papers", "science", "More papers", false, place(worthOf(ps, ex.map((r) => r.ai)), ps), ex);
   }
   // First-screen cutoff sample for the server (M2): the worth of the last result on screen, once per search,
   // measured after this pass is laid out, only while the page is still at the top
@@ -6038,17 +6061,20 @@ const groups = () => {
       if (r && typeof r.ai === "number") bridge("cut", { w: (fmt.text * r.ai).toFixed(4) }).catch(() => {});
     });
   }
-  if (SHOW.video) box("video", (r) => r.video, 8, videoCard, "Videos", "videos", "More videos", true, place(CT.boxWorth(fmt, rows.filter((r) => r.video).map((r) => r.ai), "video")));
+  if (SHOW.video) box("video", (r) => r.video, 8, videoCard, "Videos", "videos", "More videos", true, place(CT.boxWorth(fmt, rows.filter((r) => r.video).map((r) => r.ai), "video"), fmt && fmt.video));
 
   // Images row: drawn after the first result in this same pass, only if the image search is already in hand
   if (!G.img) {
     G.img = true;
     const j = ready("img", key);
-    const at = j && place(CT.boxWorth(fmt, (j.results || []).map((x) => x && x.ctRel), "image"));
+    const at = j && place(CT.boxWorth(fmt, (j.results || []).map((x) => x && x.ctRel), "image"), fmt && fmt.image);
     const t = j && [...list.querySelectorAll(".result-item")].find(shown);
     const th = visThr();
     const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg((() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })())).slice(0, 12) : [];
-    if (t && pics.length >= 4) {
+    // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
+    const keep = at && typeof at.nw === "number" ? new Set(CT.blockPick(pics.map((x) => ({ x, ai: x.ctRel })), at.share, at.nw, pics.length).map((p) => p.x)) : null;
+    if (keep) pics.splice(0, pics.length, ...pics.filter((x) => keep.has(x)));
+    if (t && pics.length >= (keep ? 2 : 4)) {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
       for (const x of pics) {
@@ -6087,16 +6113,18 @@ const groups = () => {
       return { h, href: x.url, title: cleanTitle(String(x.title || ""), x.url) || String(x.title || ""), w, thumb: x.thumbnail || "", fav: favOf(h, x.favicon || ""), ai: x.ctRel };
     // Real News answers carry no date at all (recorded steelers/nvidia: 0 of 55 dated), so undated stories count as
     // current (a News search returns current news) and keep degoog's order; one dated older than fresh() is left out
-    }).filter((r) => r && r.title && (!r.w || fresh(r.w)) && !onPage.has(r.href.split("#")[0]) && !seen.has(r.h) && seen.add(r.h)).slice(0, 8);
-    if (items.length < 3) return;
+    }).filter((r) => r && r.title && (!r.w || fresh(r.w)) && !onPage.has(r.href.split("#")[0]) && !seen.has(r.h) && seen.add(r.h));
     const t = [...list.querySelectorAll(".result-item")].find(shown);
     if (!t) return;
+    const at = place(worthOf(ns, items.map((r) => r.ai)), ns);
+    const got = CT.blockPick(items, at && at.share, at && at.nw, 8);
+    if (got.length < (at && typeof at.nw === "number" ? 2 : 3)) return;
+    items.splice(0, items.length, ...got);
     const s = section("ct-news", "Top stories");
     const [wrap, row] = scroller();
     items.forEach((r) => row.append(storyCard(r)));
     s.append(wrap);
     const m = moreBtn("More news", "news"); if (m) s.append(m);
-    const at = place(worthOf(ns, items.map((r) => r.ai)));
     if (at && at.before) at.before.before(s); else if (at) endOf(at.after).after(s); else t.after(s);
     wrap.upd();
   }
@@ -8381,7 +8409,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v102): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v103): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
