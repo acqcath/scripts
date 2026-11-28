@@ -88,9 +88,10 @@ function Send-ToSession($id, $text) {
   $pf = Join-Path $env:TEMP 'ct-report.txt'; $out = Join-Path $env:TEMP 'ct-claude.txt'
   [IO.File]::WriteAllText($pf, $text, (New-Object Text.UTF8Encoding $false))
   $p = Start-Process claude -ArgumentList '-p', '--cloud', $id, '--output-format', 'json' -WorkingDirectory $dir -NoNewWindow -PassThru -RedirectStandardInput $pf -RedirectStandardOutput $out -RedirectStandardError "$out.err"
-  if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch {} }
+  if (-not $p.WaitForExit(1200000)) { try { $p.Kill() } catch {}; $killed = $true }
   $res = ((Get-Content $out -Raw -ErrorAction SilentlyContinue) + '' + (Get-Content "$out.err" -Raw -ErrorAction SilentlyContinue))
   Remove-Item -Force $pf, $out, "$out.err" -ErrorAction SilentlyContinue
+  if ($killed) { $res = "claude -p gave no answer in 20 min (stopped). $res" }
   $j = $null; foreach ($l in ($res -split "`n")) { if ($l.Trim().StartsWith('{')) { try { $j = $l | ConvertFrom-Json } catch {} } }
   # claude -p --output-format json ends with {type: result, is_error: false, ...}; ok kept for other outputs
   return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim() }
@@ -98,12 +99,15 @@ function Send-ToSession($id, $text) {
 function Short($t) { $t = ([string]$t).Trim() -replace '\s+', ' '; if ($t.Length -gt 240) { $t.Substring(0, 240) + '...' } elseif ($t) { $t } else { '(empty)' } }
 function SendReportsCore {
   $js = Join-Path $env:TEMP 'ct-flags.js'
+  # every failure is logged AND shown on degoog's /status (job.failed), so a check from the phone or Mac sees it (v106);
+  # no " or \ in it: Windows PowerShell mangles those in arguments to programs
+  $why = { param($t) Log $t; if ($c) { docker exec $c bun /tmp/ct-flags.js why (($t -replace '["\\]', "'") -replace '\s+', ' ') 2>&1 | Out-Null } }
   try {
     $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
     if (-not $c) { Log "$(Get-Date -Format s) reports check: no degoog container found (engine $(if ($ctPodman) { 'podman' } else { 'docker' }))"; return }
     [IO.File]::WriteAllText($js, @'
 const port = process.env.DEGOOG_PORT || 4444;
-const q = process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}` : "!cleantitles bridge flags prompt=1";
+const q = process.argv[2] === "why" ? `!cleantitles bridge flags why=${encodeURIComponent(process.argv.slice(3).join(" "))}` : process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}` : "!cleantitles bridge flags prompt=1";
 const r = await fetch(`http://127.0.0.1:${port}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
 const j = await r.json();
 // degoog may escape quotes too: decode every entity it can produce (live-test.ps1 does the same); no html = say why
@@ -117,8 +121,8 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     $raw = ($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
     $w = $null; try { $w = $raw | ConvertFrom-Json -ErrorAction Stop } catch {}
     # every way out says why in job.txt (a silent return left 6 reports waiting with nothing logged, v104)
-    if (-not $w) { Log "$(Get-Date -Format s) reports check: unreadable reply from the server: $(Short $raw) | $(Short ($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | Out-String))"; return }
-    if ($w.err) { Log "$(Get-Date -Format s) reports check: server said $($w.err)"; return }
+    if (-not $w) { & $why "$(Get-Date -Format s) reports check: unreadable reply from the server: $(Short $raw) | $(Short ($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | Out-String))"; return }
+    if ($w.err) { & $why "$(Get-Date -Format s) reports check: server said $($w.err)"; return }
     if (-not $w.n -or -not $w.send) { return } # nothing waiting: the normal case, no line
     Log "$(Get-Date -Format s) $($w.n) report(s) waiting: sending"
     $stamp = Join-Path $dir 'reports-sent.txt'
@@ -143,13 +147,13 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
         }
         if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression 2>&1 | Out-Null } catch {} }
       }
-      if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { Log "$(Get-Date -Format s) reports waiting: git or claude not installed yet"; return }
+      if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { & $why "$(Get-Date -Format s) reports waiting: git or claude not installed yet"; return }
     }
     $repo = Join-Path $dir 'repo'
     if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
     git -C $repo pull -q --ff-only 2>&1 | Out-Null
     $id = if (Test-Path $sessF) { (Get-Content $sessF -Raw).Trim() } else { '' }
-    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if (-not $id) { Log "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
+    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
     $r = Send-ToSession $id $w.prompt
     # archived or deleted session: start a new standing one and send there
     if (-not $r.ok -and $r.text -match 'not found|archived') { Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
@@ -165,7 +169,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id" }
       Remove-Item (Join-Path $dir 'send-fail.txt') -ErrorAction SilentlyContinue
     } else {
-      Log "$(Get-Date -Format s) reports not sent to $(if ($id) { $id } else { 'no session (the old one is gone, a new one did not start)' }): $(Tail $r.text)"
+      & $why "$(Get-Date -Format s) reports not sent to $(if ($id) { $id } else { 'no session (the old one is gone, a new one did not start)' }): $(Tail $r.text)"
       $sf = Join-Path $dir 'send-fail.txt'
       if (-not (Test-Path $sf) -or (Get-Item $sf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
         Set-Content -Path $sf -Value (Get-Date -Format s)
@@ -174,7 +178,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       }
     }
   } catch {
-    Log "reports check failed $(Get-Date -Format s): $($_.Exception.Message)"
+    & $why "reports check failed $(Get-Date -Format s): $($_.Exception.Message)"
   } finally {
     Remove-Item -Force $js -ErrorAction SilentlyContinue
     if ($c) { docker exec $c rm -f /tmp/ct-flags.js 2>&1 | Out-Null }

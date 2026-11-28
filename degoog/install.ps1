@@ -1672,7 +1672,7 @@ const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = s
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
-const FLAG_JOB = { prompt: 0, sent: 0 };
+const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0 }; // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
 export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing what I wanted"], ["outdated", "Outdated"],
   ["order", "Wrong order"], ["layout", "Layout looks off"], ["broken", "Something's broken or slow"]];
@@ -2036,6 +2036,37 @@ const rankPart = async (result, q, rs, type) => {
 };
 
 // ----- server/12-routes.js: routes: the one route table (every /bridge call lands here) -----
+// ----- Status (v106): the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
+// from anywhere with no step for the user (the Claude app's browser pane can't load the tailnet address). Counts,
+// times and error text only, never searches. Posted when it changes (a report saved or sent, a send failing) and
+// every 6 h (ntfy keeps 12 h); read with https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h (last line = now).
+const STATUS_TOPIC = "degoog-ct-status-8ad2948359f5";
+const statusNow = async () => {
+  let ver = "";
+  try { const h = fs.readFileSync(PAGE_FILE, "utf8"); const m = /\/public\/ct\/(ct\.[0-9a-f]+\.js)/.exec(h); ver = (/\/\/ clean-titles (v[\w.-]+)/.exec(m ? fs.readFileSync(`/app/src/public/ct/${m[1]}`, "utf8").slice(0, 80) : h) || [])[1] || ""; } catch {}
+  const t0 = Date.now();
+  let ai = false;
+  try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
+  const i = flagIssue();
+  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+};
+let statusT = 0, statusLast = "";
+const statusPush = async () => {
+  statusT = 0;
+  if (process.env.NODE_ENV === "test") return;
+  try {
+    const st = await statusNow(); delete st.aiMs; delete st.up;
+    st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
+    const txt = JSON.stringify(st);
+    if (txt === statusLast && Date.now() - statusPush.at < 5.5 * 3600e3) return;
+    await fetch(`https://ntfy.sh/${STATUS_TOPIC}`, { method: "POST", body: txt, signal: AbortSignal.timeout(10000) });
+    statusLast = txt; statusPush.at = Date.now();
+  } catch {}
+};
+statusPush.at = 0;
+// a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
+const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
+{ const t = setTimeout(statusSoon, 20000); t.unref && t.unref(); const iv = setInterval(statusSoon, 6 * 3600e3); iv.unref && iv.unref(); }
 export const routes = [
   {
     // ⚑ Save: {q, type, cats, note, ctx, top: [{title, url, snippet}]} is kept until you send -> {n: how many wait}
@@ -2052,7 +2083,7 @@ export const routes = [
       F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
-      saveFlags(); pcWrite();
+      saveFlags(); pcWrite(); statusSoon();
       return jsonOut({ n: flagCount() });
     },
   },
@@ -2062,15 +2093,18 @@ export const routes = [
     path: "/flags",
     async handler(req) {
       const open = flagOpen(), i = flagIssue();
+      // The PC job's reason a send failed (v106): shown on /status, so a check from any device sees it (no PC log)
+      const why = new URL(req.url).searchParams.get("why");
+      if (why !== null) { FLAG_JOB.why = String(why).slice(0, 300); FLAG_JOB.whyAt = Date.now(); statusSoon(); return jsonOut({ ok: true }); }
       if (new URL(req.url).searchParams.get("sent") === "1") {
         // only what the prompt carried (ids=..., issue=1): a ⚑ saved while it was being sent, or one left out to fit,
         // stays waiting for the next send; no ids = an old job: everything
         const sp = new URL(req.url).searchParams, F = readFlags(), now = Date.now();
-        FLAG_JOB.sent = now;
+        FLAG_JOB.sent = now; FLAG_JOB.why = "";
         const ids = sp.has("ids") ? new Set(String(sp.get("ids")).split(",").filter(Boolean).map(Number)) : null;
         for (const f of F.list) if (!f.handed && (!ids || ids.has(+f.id))) f.handed = now;
         if (i && (!ids || sp.get("issue") === "1")) F.issueAt = i.t;
-        saveFlags(); pcWrite();
+        saveFlags(); pcWrite(); statusSoon();
         return jsonOut({ flags: [], issue: "" });
       }
       // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
@@ -2109,13 +2143,7 @@ export const routes = [
     method: "get",
     path: "/status",
     async handler() {
-      let ver = "";
-      try { const h = fs.readFileSync(PAGE_FILE, "utf8"); const m = /\/public\/ct\/(ct\.[0-9a-f]+\.js)/.exec(h); ver = (/\/\/ clean-titles (v[\w.-]+)/.exec(m ? fs.readFileSync(`/app/src/public/ct/${m[1]}`, "utf8").slice(0, 80) : h) || [])[1] || ""; } catch {}
-      const t0 = Date.now();
-      let ai = false;
-      try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
-      const i = flagIssue();
-      return jsonOut({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "" }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+      return jsonOut(await statusNow());
     },
   },
   {
@@ -2499,8 +2527,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v105
-const CT_VER = "v105";
+// clean-titles v106
+const CT_VER = "v106";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8462,7 +8490,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v105): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v106): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -15,7 +15,7 @@ const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = s
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
-const FLAG_JOB = { prompt: 0, sent: 0 };
+const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0 }; // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
 export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing what I wanted"], ["outdated", "Outdated"],
   ["order", "Wrong order"], ["layout", "Layout looks off"], ["broken", "Something's broken or slow"]];

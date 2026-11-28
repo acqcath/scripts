@@ -204,6 +204,17 @@ test("flag: only the reports a send carried are marked sent; ids stay unique", a
   expect(left).toContain("late");
 });
 
+test("flag: the PC job's reason a send failed shows on /status until the next send succeeds (v106)", async () => {
+  const srv = await import("../files/index.js");
+  const rt = (p) => srv.routes.find((x) => x.path === p);
+  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
+  const status = async () => (await (await rt("/status").handler(new Request("http://l/status"))).json());
+  expect((await flags("why=" + encodeURIComponent("reports not sent: claude -p gave no answer in 20 min"))).ok).toBe(true);
+  expect((await status()).job.failed).toMatch(/Z reports not sent: claude -p gave no answer in 20 min$/);
+  await flags("sent=1&issue=0&ids=0");
+  expect((await status()).job.failed).toBeUndefined();
+});
+
 test("flag: handled reports are cleared from the server once their release is installed and told", async () => {
   const srv = await import("../files/index.js");
   const list = [{ id: 1, q: "a" }, { id: 2, q: "b" }, { id: 3, q: "c", handed: 5 }, { id: 4, q: "d" }];

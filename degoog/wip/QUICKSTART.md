@@ -17,7 +17,13 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    If the problem can happen elsewhere too (phone and PC, other tabs, other browsers), fix it there as well, not only
    where it was reported (the user, 2026-11-28).
 2. `updateIssue` = the installer's self-check output after the auto-update: fix the FAIL rows like any other bug.
-3. Live look at the server (degoog.tigon-cat.ts.net, built-in browser): the pane treats it as high-risk, so EVERY
+3. Checking degoog's health (version, reports waiting, why a send failed): WebFetch
+   `https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h` (v106; the server posts its /status there on
+   every change and every 6 h; last line = now; `job.failed` = the PC job's last send failure, cleared by a good send).
+   Never ask the user to run a check, and never load degoog in the Claude app's browser pane: it can't load the
+   tailnet address (failed 3x with access granted, 2026-11-28). live-test.ps1 only when the feed shows a PC-side
+   problem it can't explain. Old notes on the pane, kept for reference:
+   Live look at the server (degoog.tigon-cat.ts.net, built-in browser): the pane treats it as high-risk, so EVERY
    action (each load, each JS call) needs its own approval and "site" access is never saved. Read the code first. If a
    live look is still needed: tabs_context first (free) and reuse a pane tab already on the site, so the look is ONE
    javascript call (1 approval); only if none: one load of a search page, then ONE javascript call that does everything through
