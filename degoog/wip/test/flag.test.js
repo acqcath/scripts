@@ -237,3 +237,18 @@ test("flag: handled reports are cleared from the server once their release is in
   expect(items.map((x) => x.ver)).toEqual(["v101"]); // "-" = handled, nothing to tell
   expect(srv.flagPrune(list).map((f) => f.id)).toEqual([3, 4]);
 });
+
+test("flag: the interaction log (v111) is cleaned, changes only, and rides only on the newest report", async () => {
+  const { flagLogClean, flagPick } = await import("../files/index.js");
+  const g = flagLogClean({ at: 900.4, base: { vv: [664, 0], sc: [12.4, 9] }, ev: [[0, "vv", 664, 0], [5, "vv", 664, 0], [10, "f", "textarea"], [20.6, "sc", 240.4], [30, "d", 10, 20, "button.ct-flag-cat"], [40, "zz", 1], "bad", [50, "m", "#ct-flagbox", 300, 200], [60, "m", "#ct-flagbox", 300, 200], [70, "e", "x".repeat(300)]] });
+  expect(g.ev.map((e) => e[1])).toEqual(["vv", "f", "sc", "d", "m", "e"]); // repeat vv / m dropped, unknown kinds dropped
+  expect(g.ev[2]).toEqual([21, "sc", 240.4]);
+  expect(g.ev[3]).toEqual([30, "d", 10, 20, "button.ct-flag-cat"]); // no empty "near"
+  expect(g.ev[5][2].length).toBe(80);
+  expect(g.base).toEqual({ vv: [664, 0], sc: [12.4, 9] });
+  expect(flagLogClean({ ev: "x" })).toBe(null);
+  const f = (i) => ({ id: i, t: i, q: `q${i}`, type: "web", note: "", top: [], log: g });
+  const j = JSON.parse((({ text }) => text.slice(text.indexOf("{")))(flagPick([f(1), f(2)], "")));
+  expect(j.flags[0].log).toBeUndefined();
+  expect(j.flags[1].log.ev.length).toBe(6);
+});

@@ -1696,6 +1696,24 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
   return { state: String(x.state || "").slice(0, 10), view: String(x.view || "").slice(0, 120), ua: String(x.ua || "").slice(0, 160), gap: Number.isFinite(+x.gap) && x.gap !== null ? Math.round(+x.gap) : null,
     bugs: strs(x.bugs, 30, 200), errors: strs(x.errors, 10, 200), shifts: strs(x.shifts, 8, 300), items: strs(x.items, 160, 140) };
 });
+// The interaction log from the page (v111, page/06 recPush): {at, base: {vv, sc}, ev: [[ms, kind, ...]]}, kinds and
+// fields checked, numbers rounded, text clipped, repeats dropped (changes only), capped at the last 300 entries
+const LOG_K = { vv: "nn", sc: "n", f: "s", b: "s", d: "nnss", c: "s", m: "snn", x: "nsnn", e: "s" };
+export const flagLogClean = (g) => {
+  if (!g || typeof g !== "object" || !Array.isArray(g.ev)) return null;
+  const n = (v) => (Number.isFinite(+v) ? Math.max(-1e6, Math.min(1e6, Math.round(+v * 1000) / 1000)) : 0), out = [];
+  for (const e of g.ev.slice(-600)) {
+    if (!Array.isArray(e) || !LOG_K[e[1]]) continue;
+    const r = [Math.max(0, Math.min(60000, Math.round(+e[0] || 0))), e[1], ...[...LOG_K[e[1]]].map((ty, i) => (ty === "n" ? n(e[i + 2]) : String(e[i + 2] ?? "").slice(0, 80)))];
+    if (e[1] === "d" && !r[5]) r.pop();
+    const p = [...out].reverse().find((x) => x[1] === r[1] && (r[1] !== "m" || x[2] === r[2]));
+    if (p && /^(vv|sc|m)$/.test(r[1]) && p.slice(2).join() === r.slice(2).join()) continue;
+    out.push(r);
+  }
+  const base = {};
+  for (const k of ["vv", "sc"]) if (g.base && Array.isArray(g.base[k])) base[k] = g.base[k].slice(0, 2).map(n);
+  return { at: Math.max(0, Math.min(60000, Math.round(+g.at || 0))), base, ev: out.slice(-300) };
+};
 // The prompt the PC job sends into the reports session (on stdin, kept under 60,000 characters: snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
 // flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
@@ -1704,7 +1722,8 @@ export const flagPick = (flags, issue, max = 60000) => {
   // Kept short (v110: the whole prompt is read on every send): what to do is in QUICKSTART, the report data is
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
-  const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n";
+  const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n"
+    + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
   const REL = new Set(["offtopic", "spam", "missing", "outdated", "order"]);
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
   const snapC = (x, k, keepItems) => { const o = { state: x.state, view: x.view, gap: x.gap }; if (!k) o.ua = ua(x.ua);
@@ -1714,7 +1733,9 @@ export const flagPick = (flags, issue, max = 60000) => {
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = (f.cats || []).some((c) => REL.has(c)) || !(f.cats || []).length && !(f.snap || []).length;
     const o = { id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, note: f.note, ctx: ctxC(f.ctx), snap: (f.snap || []).map((x, k) => snapC(x, k, snip || i === fl.length - 1)),
       top: (f.top || []).map((r) => (snip && rel ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: String(r.snippet || "").slice(0, 160) } : { ai: r.ai ?? null, title: r.title, url: r.url })) };
-    if ((f.cats || []).length) o.cats = f.cats; return o; }), ...(issue ? { updateIssue: issue } : {}) });
+    if ((f.cats || []).length) o.cats = f.cats;
+    // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
+    if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
   let fl = (flags || []).slice(-20);
   for (;;) {
@@ -2057,20 +2078,35 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
-const statusPush = async () => {
+// Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
+// e.g. ntfy's 429, still counted as posted). Shown on /status, in the feed's next post and in the report prompt, and
+// the PC job posts the status itself from Windows when this is set (autoupdate-job.ps1 `PostStatus`).
+const STATUS_ERR = { why: "", at: 0 };
+const statusText = async () => {
+  const st = await statusNow(); delete st.aiMs; delete st.up;
+  st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
+  return JSON.stringify(st);
+};
+const statusPush = async (force) => {
   statusT = 0;
-  if (process.env.NODE_ENV === "test") return;
+  if (process.env.NODE_ENV === "test") return { ok: false, why: "test" };
+  let txt = "";
   try {
-    const st = await statusNow(); delete st.aiMs; delete st.up;
-    st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
-    const txt = JSON.stringify(st);
-    if (txt === statusLast && Date.now() - statusPush.at < 5.5 * 3600e3) return;
-    await fetch(`https://ntfy.sh/${STATUS_TOPIC}`, { method: "POST", body: txt, signal: AbortSignal.timeout(10000) });
-    statusLast = txt; statusPush.at = Date.now();
-  } catch {}
+    txt = await statusText();
+    if (!force && txt === statusLast && Date.now() - statusPush.at < 5.5 * 3600e3) return { ok: true, txt, same: true };
+    const r = await fetch(`https://ntfy.sh/${STATUS_TOPIC}`, { method: "POST", body: txt, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
+    statusLast = txt; statusPush.at = Date.now(); STATUS_ERR.why = ""; STATUS_ERR.at = 0;
+    return { ok: true, txt };
+  } catch (e) {
+    STATUS_ERR.why = String((e && (e.cause && e.cause.code ? `${e.message} (${e.cause.code})` : e.message)) || e).slice(0, 200); STATUS_ERR.at = STATUS_ERR.at || Date.now();
+    // one more try in a minute (a restart's first seconds can lack a network); later changes post again anyway
+    if (!statusPush.retry) { statusPush.retry = setTimeout(() => { statusPush.retry = 0; statusPush(); }, 60000); statusPush.retry.unref && statusPush.retry.unref(); }
+    return { ok: false, txt, why: STATUS_ERR.why };
+  }
 };
 statusPush.at = 0;
 // a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
@@ -2089,7 +2125,7 @@ export const routes = [
       const F = readFlags(), now = Date.now();
       // ids stay unique even for two saves in the same millisecond
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
-      F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap),
+      F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
       saveFlags(); pcWrite(); statusSoon();
@@ -2151,7 +2187,9 @@ export const routes = [
     // {ver, pageMissing, ai, aiMs, flags, timing, issue, up}
     method: "get",
     path: "/status",
-    async handler() {
+    async handler(req) {
+      // ?push=1 (the PC job after each run, v111): post now and say how it went; a failure -> the job posts `txt` itself
+      if (new URL(req.url).searchParams.get("push") === "1") return jsonOut(await statusPush(true));
       return jsonOut(await statusNow());
     },
   },
@@ -2517,7 +2555,7 @@ export default {
   // because iPhone content blockers reject /api/plugin/ addresses. "!cleantitles bridge <route> <query string>"
   async execute(args) {
     const m = /^bridge\s+(\w+)\s*([\s\S]*)$/.exec(String(args || ""));
-    if (m && m[1] !== "flags") try { searchSeen(); } catch {} // a page in use (the PC job's own flags call isn't)
+    if (m && m[1] !== "flags" && m[1] !== "status") try { searchSeen(); } catch {} // a page in use (the PC job's own flags call isn't)
     if (!m) return { title: "Clean Titles & HD Thumbnails", html: INFO_HTML };
     const r = routes.find((x) => x.path === "/" + m[1]);
     if (!r) return { title: "", html: "" };
@@ -2536,8 +2574,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v110
-const CT_VER = "v110";
+// clean-titles v111
+const CT_VER = "v111";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5546,6 +5584,76 @@ const snapName = (n) => {
   const c = typeof n.className === "string" ? n.className.trim().split(/\s+/).filter((x) => x && !/^(degoog|ct-in$)/.test(x)).slice(0, 2).join(".") : "";
   return `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}${c ? "." + c : ""}`;
 };
+// ===== Interaction log (v111): the last 15 s of what happened, sent with each ⚑ as `log`, so a phone bug can be
+// replayed headless (test/headless/replay.cjs) instead of described. Passive listeners that only push a few numbers
+// (no layout reads, except on a tap); cleared when a new search starts. Entries: [ms, kind, ...]:
+// vv h top (visible area) | sc y (page scroll) | f / b name (focus / blur) | d x y name near (finger down; near = the
+// tappable thing within 16 px when the finger missed one) | c name (click) | m name top h (a plugin element moved or
+// changed size) | x v name dy dh (layout shift) | e text (page error). `base` = the visible area and scroll at the window's start.
+const REC = { ev: [], base: {}, sid: "" };
+const recPush = (...a) => {
+  const now = performance.now();
+  // a new search (searchId: address + degoog's search counter) starts a new log; re-read only when either changed
+  if (REC.href !== location.href || REC.sg !== SG) { REC.href = location.href; REC.sg = SG; const sid = searchId(); if (sid !== REC.sid) { REC.sid = sid; REC.ev.length = 0; REC.base = {}; } }
+  const L = REC.ev, last = (k) => { for (let i = L.length - 1; i >= 0; i--) if (L[i][1] === k) return L[i]; return null; };
+  // changes only: the same visible area / scroll / element box twice in a row is one entry
+  if (a[0] === "vv" || a[0] === "sc") { const p = last(a[0]); if (p && p.slice(2).join() === a.slice(1).join()) return; }
+  if (a[0] === "m") { for (let i = L.length - 1; i >= 0; i--) if (L[i][1] === "m" && L[i][2] === a[1]) { if (L[i].slice(3).join() === a.slice(2).join()) return; break; } }
+  L.push([Math.round(now), ...a]);
+  while (L.length && (now - L[0][0] > 15000 || L.length > 600)) { const o = L.shift(); if (o[1] === "vv" || o[1] === "sc") REC.base[o[1]] = o.slice(2); }
+};
+const recDump = () => {
+  const now = Math.round(performance.now()), vv = window.visualViewport;
+  recPush("vv", vv ? Math.round(vv.height) : innerHeight, vv ? Math.round(vv.offsetTop) : 0); recPush("sc", Math.round(scrollY));
+  const t0 = REC.ev.length ? REC.ev[0][0] : now;
+  return { at: now - t0, base: REC.base, ev: REC.ev.map(([t, ...r]) => [t - t0, ...r]) };
+};
+{
+  const vv = window.visualViewport, P = { passive: true, capture: true };
+  const vvRec = () => recPush("vv", Math.round(vv.height), Math.round(vv.offsetTop));
+  if (vv) { vv.addEventListener("resize", vvRec, { passive: true }); vv.addEventListener("scroll", vvRec, { passive: true }); }
+  addEventListener("scroll", () => recPush("sc", Math.round(scrollY)), { passive: true });
+  addEventListener("focusin", (e) => recPush("f", snapName(e.target)), P);
+  addEventListener("focusout", (e) => recPush("b", snapName(e.target)), P);
+  const TAPPABLE = "button, a[href], input, textarea, select, label, summary, [role=button], [tabindex]:not([tabindex='-1'])";
+  addEventListener("pointerdown", (e) => {
+    const t = e.target && e.target.closest ? e.target : null, hit = t && t.closest(TAPPABLE);
+    let near = "";
+    if (t && !hit) for (const [dx, dy] of [[0, -16], [0, 16], [-16, 0], [16, 0]]) { const n = document.elementFromPoint(e.clientX + dx, e.clientY + dy); const h = n && n.closest(TAPPABLE); if (h) { near = snapName(h); break; } }
+    recPush("d", Math.round(e.clientX), Math.round(e.clientY), snapName(hit || t), near);
+  }, P);
+  // a click the ⚑ box eats (it handled the tap on pointerdown) is logged as eaten, not as a click on what's under it
+  addEventListener("click", (e) => recPush("c", performance.now() - flagEat < 600 ? "eaten" : snapName(e.target && e.target.closest ? e.target.closest(TAPPABLE) || e.target : e.target)), P);
+  addEventListener("error", (e) => { if (e instanceof ErrorEvent) recPush("e", String(e.message || "").slice(0, 80)); }, P); // not pictures failing to load
+  // Plugin elements moving or resizing: layout shifts (any cause, the user's own taps included) name them, and the
+  // ⚑ sheet and the fixed note report their own box (they're fixed, so layout shift doesn't see them move)
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) for (const s of (e.sources || []).slice(0, 2)) { const n = snapName(s.node); recPush("x", Math.round(e.value * 1000) / 1000, n, Math.round(s.currentRect.y - s.previousRect.y), Math.round(s.currentRect.height - s.previousRect.height)); } }).observe({ type: "layout-shift" }); } catch {}
+}
+const recBox = (el) => { try { const ro = new ResizeObserver(() => { if (!el.isConnected) { ro.disconnect(); return; } recPush("m", "#" + el.id, Math.round(el.getBoundingClientRect().top), Math.round(el.offsetHeight)); }); ro.observe(el); } catch {} };
+// Bugs read off the log (v111): the page scrolled while the note was being typed, a tap that did nothing or landed
+// on something else than where the finger went down, a tap just beside a button, the gap under the tabs jumping
+const TAPRE = /^(button|a|label|summary)(?=[#.]|$)/;
+const recBugs = (ev, base, end) => {
+  const out = [];
+  let typing = "", y = base && base.sc ? base.sc[0] : 0;
+  for (let i = 0; i < ev.length; i++) {
+    const [t, k, a, b, c, d] = ev[i];
+    if (k === "f") typing = /^textarea|^input/.test(a) ? a : "";
+    else if (k === "b") typing = "";
+    else if (k === "sc") { if (typing && Math.abs(y - a) > 2) out.push(`page scrolled while typing in ${typing}: ${y} -> ${a}`); y = a; }
+    else if (k === "d") {
+      const nx = ev.slice(i + 1).find((x) => x[1] === "c" || x[1] === "d");
+      // anything recorded within 1 s (a click, focus, a box moving, a scroll) = the tap did something
+      const effect = ev.slice(i + 1).some((x) => x[0] - t <= 1000 && x[1] !== "d");
+      if (d) out.push(`tap missed ${d} (finger at ${a},${b} on ${c})`);
+      else if (TAPRE.test(c) && !effect && end - t >= 1000) out.push(`tap on ${c} at ${a},${b} did nothing (no click)`);
+      else if (nx && nx[1] === "c" && nx[2] !== "eaten" && nx[0] - t < 1000 && nx[2] !== c && (TAPRE.test(nx[2]) || TAPRE.test(c))) out.push(`tap went down on ${c} but clicked ${nx[2]} (something moved under the finger)`);
+    }
+    // (the ⚑ sheet moves with the keyboard on purpose: its own check is "not on the visible bottom")
+    else if (k === "x" && Math.abs(c) >= 8 && /results-list|at-a-glance|result-item|ct-/.test(b) && !/ct-flagbox|ct-fixed|^::/.test(b)) out.push(`jump: ${b} moved ${c > 0 ? "+" : ""}${c}px`);
+  }
+  return [...new Set(out)];
+};
 const snapTake = (state) => {
   const out = [], bugs = [], W = innerWidth, H = innerHeight, vv = window.visualViewport;
   const R = (r) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
@@ -5579,6 +5687,17 @@ const snapTake = (state) => {
   if (document.querySelector(".skeleton-card, .ct-skc, .ct-skimg, .skeleton-results") && performance.now() > 8000) bugs.push("loading placeholders still showing");
   const f = document.activeElement;
   if (f && f !== document.body && vv) { const r = f.getBoundingClientRect(); if (r.bottom > vv.offsetTop + vv.height + 1 || r.top < vv.offsetTop - 1) bugs.push(`focused ${snapName(f)} is outside the visible area (keyboard or bars): ${R(r)}, visible ${Math.round(vv.offsetTop)}..${Math.round(vv.offsetTop + vv.height)}`); }
+  // the phone sheet's bottom must sit on the visible area's bottom (the keyboard's top when it's open)
+  const sh = document.getElementById("ct-flagbox");
+  if (sh && vv && TOUCH.matches) { const r = sh.getBoundingClientRect(), vb = vv.offsetTop + vv.height; if (Math.abs(r.bottom - vb) > 2) bugs.push(`report sheet not on the visible bottom: its bottom ${Math.round(r.bottom)}, visible bottom ${Math.round(vb)} (${r.bottom < vb ? "page showing under it" : "cut off"})`); }
+  // a blank band across the visible area: nothing with text or a picture in >=30% of its height (not at the page's end)
+  if (vv && document.querySelector("#results-list > *") && scrollY + innerHeight < document.documentElement.scrollHeight - 50) {
+    const top = vv.offsetTop, bot = top + vv.height, iv = shown.filter(([e, , , t]) => t || /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName)).map(([, r]) => [Math.max(top, r.top), Math.min(bot, r.bottom)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+    let y = top, worst = [0, 0];
+    for (const [a, b] of [...iv, [bot, bot]]) { if (a - y > worst[1] - worst[0]) worst = [y, a]; y = Math.max(y, b); }
+    if (worst[1] - worst[0] >= Math.max(120, 0.3 * vv.height)) bugs.push(`blank area ${Math.round(worst[0])}..${Math.round(worst[1])} of the visible ${Math.round(top)}..${Math.round(bot)}`);
+  }
+  try { for (const b of recBugs(REC.ev, REC.base, performance.now())) bugs.push(b); } catch {}
   const tabs = document.getElementById("results-tabs"), first = document.querySelector("#results-list .result-item .result-url-row, #results-list .image-card, .no-results");
   const gap = tabs && first ? Math.round(first.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom) : null;
   const shifts = SNAP_SHIFT.filter((x) => performance.now() - x.t < 15000).map((x) => `${x.v.toFixed(3)} ${x.src.join(" | ")}`);
@@ -5586,6 +5705,10 @@ const snapTake = (state) => {
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
     ua: navigator.userAgent.slice(0, 160), gap, bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
+// The click that follows a tap the box handled on pointerdown is eaten wherever it lands (v111: Send closes the box
+// on pointerdown, so its click hit the page under the finger, e.g. a result link; found by the headless replay)
+let flagEat = -1e9;
+document.addEventListener("click", (e) => { if (performance.now() - flagEat < 600) { flagEat = -1e9; e.preventDefault(); e.stopPropagation(); } }, true);
 const curType = () => { try { return new URL(location.href).searchParams.get("type") || tabNow || "web"; } catch { return tabNow || "web"; } };
 const flagBox = (btn) => {
   let box = document.getElementById("ct-flagbox");
@@ -5656,15 +5779,13 @@ const flagBox = (btn) => {
   save.type = "submit";
   // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
   // a tap anywhere else in the box only puts the keyboard away, nothing else happens
-  let eat = false;
   box.addEventListener("pointerdown", (e) => {
     if (!typing() || e.target === t) return;
     e.preventDefault();
     if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); }
     else t.blur();
-    eat = true; setTimeout(() => { eat = false; }, 600);
+    flagEat = performance.now();
   });
-  box.addEventListener("click", (e) => { if (eat) { eat = false; e.preventDefault(); e.stopPropagation(); } }, true);
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
   // Which version this page runs (the auto-update installs new ones by itself): quiet, at the row's far end
@@ -5680,7 +5801,8 @@ const flagBox = (btn) => {
     save.disabled = true;
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
-    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean) });
+    let log = null; try { log = recDump(); } catch {}
+    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean), log });
     // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
     // with the note and choices as they were, saying so.
     t.blur(); close();
@@ -5697,7 +5819,7 @@ const flagBox = (btn) => {
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
-  document.body.append(box);
+  document.body.append(box); recBox(box);
   setTimeout(() => document.addEventListener("click", outside, true));
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
@@ -5753,8 +5875,11 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   const close = () => { n.classList.add("ct-out"); setTimeout(() => n.remove(), 300); };
   n.addEventListener("click", close);
   setTimeout(close, 12000);
-  document.body.append(n);
+  document.body.append(n); recBox(n);
 }).catch(() => {});
+// the headless replay (test/headless/replay.cjs) runs the same checks after each replayed step
+globalThis.__ctSnap = (st) => snapTake(st || "replay");
+globalThis.__ctLog = () => recDump();
 // ----- page/07-layout.js: top gap, loading skeletons in the real shape, picture loading -----
 // Gap from the tab row to the first thing under it (answer card, info panel or the first result's source line):
 // measured, so empty or hidden blocks above the results can't add to it; the same on every tab and screen size
@@ -8642,7 +8767,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v110): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v111): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

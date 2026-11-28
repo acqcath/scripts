@@ -183,7 +183,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `doiAsk` :49
   - `doiNames` :56
 
-## server/09-flags.js (150 lines)
+## server/09-flags.js (171 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -194,17 +194,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagCats` :22
   - `flagCtxClean` :25
   - `flagSnapClean` :37
-  - `flagPick` :46
-  - `flagPrompt` :69
-  - `aiAsk` :72
-  - `flagCount` :99
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :100
-  - `flagDue` :102
-  - `fixedNews` :105
-  - `flagPrune` :118
-  - `pcWrite` :123
-  - `pcListen` :135
-  - `searchSeen` :145
+  - `flagLogClean` :45
+  - `flagPick` :64
+  - `flagPrompt` :90
+  - `aiAsk` :93
+  - `flagCount` :120
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :121
+  - `flagDue` :123
+  - `fixedNews` :126
+  - `flagPrune` :139
+  - `pcWrite` :144
+  - `pcListen` :156
+  - `searchSeen` :166
 
 ## server/10-needs.js (130 lines)
   - `needsParse` :22
@@ -248,44 +249,45 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctResults` :71
   - `rankPart` :81
 
-## server/12-routes.js (490 lines)
+## server/12-routes.js (507 lines)
   - `statusNow` :7
-  - `statusPush` :17
-  - `statusSoon` :31
-  - route `/flag` :37
-  - route `/flags` :56
-  - route `/fixednews` :83
-  - route `/vis` :94
-  - route `/status` :107
-  - route `/needs` :115
-  - route `/seen` :125
-  - route `/shape` :131
-  - route `/sides` :137
-  - route `/speed` :143
-  - route `/cut` :149
-  - route `/rank` :155
-  - route `/near` :166
-  - route `/fix` :176
-  - route `/qs` :196
-  - route `/relay` :207
-  - route `/sites` :227
-  - route `/why` :245
-  - route `/wd` :250
-  - route `/product` :259
-  - route `/qv` :272
-  - route `/qvs` :280
-  - route `/arch` :289
-  - route `/kp` :297
-  - route `/sports` :305
-  - route `/cmu` :313
-  - route `/eol` :321
-  - route `/aiimg` :331
-  - route `/seo` :341
-  - route `/prefs` :351
-  - route `/perf` :357
-  - route `/learn` :373
-  - route `/yt` :386
-  - route `/hd` :396
+  - `statusText` :21
+  - `statusPush` :26
+  - `statusSoon` :46
+  - route `/flag` :52
+  - route `/flags` :71
+  - route `/fixednews` :98
+  - route `/vis` :109
+  - route `/status` :122
+  - route `/needs` :132
+  - route `/seen` :142
+  - route `/shape` :148
+  - route `/sides` :154
+  - route `/speed` :160
+  - route `/cut` :166
+  - route `/rank` :172
+  - route `/near` :183
+  - route `/fix` :193
+  - route `/qs` :213
+  - route `/relay` :224
+  - route `/sites` :244
+  - route `/why` :262
+  - route `/wd` :267
+  - route `/product` :276
+  - route `/qv` :289
+  - route `/qvs` :297
+  - route `/arch` :306
+  - route `/kp` :314
+  - route `/sports` :322
+  - route `/cmu` :330
+  - route `/eol` :338
+  - route `/aiimg` :348
+  - route `/seo` :358
+  - route `/prefs` :368
+  - route `/perf` :374
+  - route `/learn` :390
+  - route `/yt` :403
+  - route `/hd` :413
 
 ## page/01-base.js (209 lines)
   - `bridge` :3
@@ -372,18 +374,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (272 lines)
+## page/06-flag.js (359 lines)
   - `flagTop` :5
   - `flagCtx` :20
 - **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :47
   - `snapName` :58
-  - `snapTake` :63
-  - `curType` :103
-  - `flagBox` :104
-  - `flagPlace` :225
-  - `flagBtn` :232
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :249
-  - `fixedNote` :253
+  - `recPush` :70
+  - `recDump` :81
+  - `recBox` :108
+  - `recBugs` :112
+  - `snapTake` :133
+  - `curType` :188
+  - `flagBox` :189
+  - `flagPlace` :309
+  - `flagBtn` :316
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :333
+  - `fixedNote` :337
+  - `globalThis.__ctSnap` :357
+  - `globalThis.__ctLog` :358
 
 ## page/07-layout.js (228 lines)
   - `topGap` :5
