@@ -1,5 +1,5 @@
-// clean-titles v111
-const CT_VER = "v111";
+// clean-titles v112
+const CT_VER = "v112";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -252,6 +252,12 @@ const WEIGHT = { prefer: 0, lower: 2 };
 // items: [{url, title, ...}] in page order. Returns {shown, dups, hidden (Hide pref), capped (past the cap with no
 // result of that site on this page), folds: Map(site -> {after, items})}.
 // Order: dedupe -> site prefs (Hide drops, Prefer up, Lower down, within this page) -> 2 per site, rest folded
+// The first path part of an address when it is the searched-for name (an account or company page on a shared site:
+// github.com/tailscale/... -> "tailscale"), else ""
+const acctOf = (u, nav) => {
+  let p; try { p = new URL(u).pathname.split("/").filter(Boolean).map((x) => decodeURIComponent(x).toLowerCase()); } catch { return ""; }
+  return p[0] && navDist(nav, p[0]) <= 1 ? p[0] : "";
+};
 const planPage = (items, ctx) => {
   const recs = [], dups = [], hidden = [], capped = [];
   for (const it of items) { const r = ctx.add(it); if (r.rec) recs.push(r.rec); else dups.push(it); }
@@ -294,6 +300,20 @@ const planPage = (items, ctx) => {
     if (navSite && alike.has(r.site)) {
       const head = shown.find((x) => x.site === navSite);
       if (head) { if (!folds.has("~alike")) folds.set("~alike", { after: head, items: [], label: "look-alike sites" }); folds.get("~alike").items.push(r); continue; }
+    }
+    // The searched-for thing's own account on another site (github.com/tailscale, x.com/Tailscale): it counts as one
+    // place like the thing's own site, so its first page shows and the rest fold under it ("1 more from
+    // github.com/tailscale") instead of two pages of the same account in a row (v111)
+    const own = navSite && r.site !== navSite && acctOf(r.url, ctx.nav);
+    if (own) {
+      const k = `${r.site}/${own}`, c2 = ctx.count.get(k) || 0;
+      ctx.count.set(k, c2 + 1);
+      if (c2 < 1) { shown.push(r); continue; }
+      const head = [...shown].reverse().find((x) => x.site === r.site && acctOf(x.url, ctx.nav) === own);
+      if (!head) { capped.push(r); continue; }
+      if (!folds.has(k)) folds.set(k, { after: head, items: [], label: k });
+      folds.get(k).items.push(r);
+      continue;
     }
     const c = ctx.count.get(r.site) || 0;
     ctx.count.set(r.site, c + 1);
@@ -1501,7 +1521,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses

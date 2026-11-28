@@ -72,7 +72,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpText` :348
   - `kpFor` :368
 
-## server/04-pages.js (365 lines)
+## server/04-pages.js (367 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -479,7 +479,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :53
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :93
 
-## core.js (623 lines)
+## core.js (643 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -510,61 +510,62 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `onlyQuery` :235
   - `docsFor` :240
   - `hostOf` :247
-  - `planPage` :252
-  - `plainWords` :310
-  - `copyKey` :311
-  - `within` :312
-  - `sameCopy` :313
-  - `bag` :317
-  - `jaccard` :318
-  - `varietyOrder` :319
-- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :333
-  - `unblockText` :338
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :343
-  - `aiTell` :350
-  - `staleBest` :352
-  - `snipWords` :360
-  - `overlap` :367
-  - `seoSigns` :371
-  - `seoVerdict` :396
-- **Paywall tag** :398
-  - `paywalled` :403
-- **Snippet cleanup** :405
-  - `cleanSnippet` :409
-  - `doiPublisher` :419
-  - `tidyText` :427
-  - `dateLabel` :454
-  - `relDate` :461
-- **Patterns ("paste anything")** :472
-  - `upsValid` :474
-  - `isbnValid` :481
-  - `cmuCourse` :488
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :500
-  - `tabLow` :510
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :521
-  - `relToks` :527
-  - `relWords` :529
-  - `relIdent` :534
-  - `relHit` :535
-  - `matchShare` :536
-  - `relJudgeable` :542
-  - `relCore` :546
-  - `related` :553
-  - `topicToks` :559
-  - `topicOf` :560
-  - `tidyTitle` :572
-  - `fmtShares` :583
-  - `boxWorth` :584
-  - `blockPick` :589
-  - `boxSpot` :597
-  - `boxAt` :598
-  - `cutMedian` :604
-  - `blockGo` :605
-  - `blockShare` :608
-- **M4: answer shape and contested check, from the needs call** :609
-  - `shapePick` :611
-  - `questionStyle` :618
-  - `prodShow` :622
+  - `acctOf` :254
+  - `planPage` :258
+  - `plainWords` :330
+  - `copyKey` :331
+  - `within` :332
+  - `sameCopy` :333
+  - `bag` :337
+  - `jaccard` :338
+  - `varietyOrder` :339
+- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :353
+  - `unblockText` :358
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :363
+  - `aiTell` :370
+  - `staleBest` :372
+  - `snipWords` :380
+  - `overlap` :387
+  - `seoSigns` :391
+  - `seoVerdict` :416
+- **Paywall tag** :418
+  - `paywalled` :423
+- **Snippet cleanup** :425
+  - `cleanSnippet` :429
+  - `doiPublisher` :439
+  - `tidyText` :447
+  - `dateLabel` :474
+  - `relDate` :481
+- **Patterns ("paste anything")** :492
+  - `upsValid` :494
+  - `isbnValid` :501
+  - `cmuCourse` :508
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :520
+  - `tabLow` :530
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :541
+  - `relToks` :547
+  - `relWords` :549
+  - `relIdent` :554
+  - `relHit` :555
+  - `matchShare` :556
+  - `relJudgeable` :562
+  - `relCore` :566
+  - `related` :573
+  - `topicToks` :579
+  - `topicOf` :580
+  - `tidyTitle` :592
+  - `fmtShares` :603
+  - `boxWorth` :604
+  - `blockPick` :609
+  - `boxSpot` :617
+  - `boxAt` :618
+  - `cutMedian` :624
+  - `blockGo` :625
+  - `blockShare` :628
+- **M4: answer shape and contested check, from the needs call** :629
+  - `shapePick` :631
+  - `questionStyle` :638
+  - `prodShow` :642
 
 ## answers.js (877 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1

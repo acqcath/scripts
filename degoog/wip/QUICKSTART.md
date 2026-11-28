@@ -14,6 +14,9 @@ hit a problem, `updateIssue`); the server marks them sent. Each report has an `i
 files/fixed.json ({"id": "vNN"}, or "-" when nothing needed changing: cleared with no note); build.py builds it in (CT_FIXED) and the installed version shows the user one
 "Fixed in vNN" note (page/06 `fixedNote`, route `/fixednews`), once, on whichever device opens degoog first, then deletes those reports from the server (`flagPrune`, v101). The job installs Git and the Claude CLI itself. No separate flags repo (the user won't
 create one; add_repo for a new repo is refused): a Report session gets every flag in its prompt.
+0. Reports are one-way (the user, 2026-11-28): never answer one like a question. Fix and release every time; a report framed as a
+   question ("does this order make sense?") means: find what's actually wrong and make it better. Solve the core issue
+   behind the feedback, not the literal suggestion.
 1. Fix each flag at the code level (core.js / files/page / files/server modules, see below: ranking, relevance, junk rules, or the ⚑ box itself),
    add a test from the flag where possible (no searches from flags in this public repo), release, merge.
    If the problem can happen elsewhere too (phone and PC, other tabs, other browsers), fix it there as well, not only
