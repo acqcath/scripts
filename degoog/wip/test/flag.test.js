@@ -197,3 +197,11 @@ test("flag: only the reports a send carried are marked sent; ids stay unique", a
   expect(left).toEqual(["q1", "q2", "q3", "q4", "q5", "late"].filter((q) => !ids.includes(String(all.find((f) => f.q === q)?.id))));
   expect(left).toContain("late");
 });
+
+test("flag: handled reports are cleared from the server once their release is installed and told", async () => {
+  const srv = await import("../files/index.js");
+  const list = [{ id: 1, q: "a" }, { id: 2, q: "b" }, { id: 3, q: "c", handed: 5 }, { id: 4, q: "d" }];
+  const items = srv.fixedNews(list, { 1: "v101", 2: "-" });
+  expect(items.map((x) => x.ver)).toEqual(["v101"]); // "-" = handled, nothing to tell
+  expect(srv.flagPrune(list).map((f) => f.id)).toEqual([3, 4]);
+});

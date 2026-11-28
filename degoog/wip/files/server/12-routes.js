@@ -47,8 +47,9 @@ export const routes = [
     method: "post",
     path: "/fixednews",
     async handler() {
-      const F = readFlags(), items = fixedNews(F.list, CT_FIXED);
-      if (items.length) saveFlags();
+      const F = readFlags(), n0 = F.list.length, items = fixedNews(F.list, CT_FIXED);
+      F.list = flagPrune(F.list);
+      if (items.length || F.list.length !== n0) saveFlags();
       return jsonOut({ items });
     },
   },

@@ -8,9 +8,9 @@ on stdin; `claude --cloud "<task>"` fails from a background job: "requires an in
 %LOCALAPPDATA%\clean-titles\reports-session.txt; `New-ReportsSession` makes it once (at most one try a day) by running
 `claude --cloud` inside `conhost --headless` and reading the id off that console, else in a visible window with a
 notification. Archived/not-found session = a new one. A send marks only the ids its prompt carried (`prompt=1` returns `ids`, `more`; the job sends `sent=1&ids=..&issue=0|1`): anything saved meanwhile or cut to fit keeps a new pc.json rev and goes in the next send (v100). Success = `claude -p` JSON `type: result, is_error: false`. Everything waiting goes as soon as a ⚑ is saved (or the updater
-hit a problem, `updateIssue`); the server marks them sent. Each report has an `id`: put the ids a release fixes in
-files/fixed.json ({"id": "vNN"}); build.py builds it in (CT_FIXED) and the installed version shows the user one
-"Fixed in vNN" note (page/06 `fixedNote`, route `/fixednews`), once, on whichever device opens degoog first. The job installs Git and the Claude CLI itself. No separate flags repo (the user won't
+hit a problem, `updateIssue`); the server marks them sent. Each report has an `id`: put the id of EVERY report handled in
+files/fixed.json ({"id": "vNN"}, or "-" when nothing needed changing: cleared with no note); build.py builds it in (CT_FIXED) and the installed version shows the user one
+"Fixed in vNN" note (page/06 `fixedNote`, route `/fixednews`), once, on whichever device opens degoog first, then deletes those reports from the server (`flagPrune`, v101). The job installs Git and the Claude CLI itself. No separate flags repo (the user won't
 create one; add_repo for a new repo is refused): a Report session gets every flag in its prompt.
 1. Fix each flag at the code level (core.js / files/page / files/server modules, see below: ranking, relevance, junk rules, or the ⚑ box itself),
    add a test from the flag where possible (no searches from flags in this public repo), release, merge.

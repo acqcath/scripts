@@ -1647,7 +1647,7 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
 export const flagPick = (flags, issue, max = 60000) => {
   const head = "degoog clean-titles: fix what my degoog reported. Read degoog/wip/QUICKSTART.md in acqcath/scripts first and follow its \"Flags\" steps: " +
     "fix the code so the searches below come out right, add tests, release and merge. " +
-    "Put the id of every report the release fixes in degoog/wip/files/fixed.json (id: version), so my degoog tells me once it is in. " +
+    "Put the id of EVERY report you handled in degoog/wip/files/fixed.json (id: version that fixes it, or id: - when nothing needed changing), so my degoog tells me once the fix is in and then clears that report from my server. " +
     "Keep my searches out of the public repo.\n";
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => ({ snap: (f.snap || []).map((x) => (snip || i === fl.length - 1 ? x : { ...x, items: undefined })), id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, cats: f.cats || [], note: f.note, ctx: f.ctx || null, top: (f.top || []).map((r) => (snip ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: r.snippet } : { ai: r.ai ?? null, title: r.title, url: r.url })) })), updateIssue: issue || null });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
@@ -1700,10 +1700,14 @@ export const fixedNews = (list, fixed, now = Date.now()) => {
     const ver = fixed && fixed[String(f.id)];
     if (!ver || f.told) continue;
     f.told = now; f.fixed = ver; f.handed = f.handed || now;
+    if (/^-/.test(ver)) continue; // handled without a fix (nothing to change, a duplicate): cleared, no note
     out.push({ ver, what: (f.note || `"${f.q}"`).replace(/\s+/g, " ").trim().slice(0, 140) });
   }
   return out;
 };
+// A report is cleared from the server once it was handled and that release is installed (told above), so recorded
+// searches don't pile up; still waiting, or sent but not handled yet, stays
+export const flagPrune = (list) => (list || []).filter((f) => !f.told);
 // pc.json, which the PC's watcher (../autoupdate-job.ps1 $watcher, through ct-wait.js inside this container) sleeps
 // on: rev = what's waiting to be sent (changes with each new ⚑ or update problem; "" = nothing), last = when the last
 // search ran, so an update never restarts degoog in the middle of a search
@@ -2024,8 +2028,9 @@ export const routes = [
     method: "post",
     path: "/fixednews",
     async handler() {
-      const F = readFlags(), items = fixedNews(F.list, CT_FIXED);
-      if (items.length) saveFlags();
+      const F = readFlags(), n0 = F.list.length, items = fixedNews(F.list, CT_FIXED);
+      F.list = flagPrune(F.list);
+      if (items.length || F.list.length !== n0) saveFlags();
       return jsonOut({ items });
     },
   },
@@ -2434,8 +2439,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v100
-const CT_VER = "v100";
+// clean-titles v101
+const CT_VER = "v101";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8373,7 +8378,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v100): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v101): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
