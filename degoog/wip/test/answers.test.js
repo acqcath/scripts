@@ -193,3 +193,13 @@ test("people also ask: an answer must be about the question's own words, not its
   expect(A.qaAbout("Why do my nostrils feel dry?", "Dry nostrils are common in winter when indoor air is dry")).toBe(true);
   expect(A.QA_LEAD.test("why") && !A.QA_LEAD.test("nose")).toBe(true);
 });
+
+test("featured snippet: why-questions count as questions; a fact must cover everything asked", async () => {
+  const A = await import("../files/answers.js");
+  expect(A.snipQuery("why are they called jaguar cars").subj).toEqual(["called", "jaguar", "car"]);
+  expect(A.snipQuery("how does a heat pump work")).not.toBe(null);
+  const r = [{ title: "Where does the name jaguar come from?", h: "reddit.com", href: "https://reddit.com/x", snippet: "The jaguar is a large cat species and the only living member of the genus Panthera native to the Americas. It is…" }];
+  expect(A.featuredSnippet("what are jaguar cars", r)).toBe(null);
+  r.push({ title: "Jaguar cars", h: "example.com", href: "https://example.com/j", snippet: "Jaguar is a British luxury car brand that makes sports cars, saloons and electric SUVs." });
+  expect(A.featuredSnippet("what are jaguar cars", r).h).toBe("example.com");
+});

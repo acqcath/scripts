@@ -542,7 +542,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questionStyle` :606
   - `prodShow` :610
 
-## answers.js (828 lines)
+## answers.js (831 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -600,17 +600,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `deeplUrl` :689
   - `answer` :699
 - **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :706
-  - `snipStem` :716
-  - `snipQuery` :717
-  - `snipSentences` :726
-  - `HAS_NUM` :749
-  - `HAS_DATE` :750
-  - `mentions` :751
-  - `snipBlocked` :753
-  - `featuredSnippetAI` :771
-  - `featuredSnippet` :786
-  - `qaStem` :820
-  - `qaAbout` :821
+  - `snipStem` :717
+  - `snipQuery` :718
+  - `snipSentences` :727
+  - `HAS_NUM` :750
+  - `HAS_DATE` :751
+  - `mentions` :752
+  - `snipBlocked` :754
+  - `featuredSnippetAI` :772
+  - `featuredSnippet` :787
+  - `qaStem` :823
+  - `qaAbout` :824
 
 ## ctcheck.js (248 lines)
   - `row` :8
