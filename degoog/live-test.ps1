@@ -44,13 +44,18 @@ R 'Watcher running' ([Threading.Mutex]::TryOpenExisting('Local\degoog-clean-titl
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'degoog clean-titles watcher.lnk'
 R 'Watcher starts at sign-in' (Test-Path $lnk)
 R 'Old every-minute task gone' (-not (Get-ScheduledTask -TaskName 'degoog clean-titles update' -ErrorAction SilentlyContinue))
+if ($pod) { $rk = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { [string]$_.Value -match 'podman-start' }; R 'Podman starts at sign-in' ([bool]$rk) }
+$wp = Get-CimInstance Win32_Process -Filter "Name like 'powershell%' or Name like 'pwsh%'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'watcher\.ps1' }
+R 'Watcher process alive' ([bool]$wp) ($(if ($wp) { "pid $(@($wp)[0].ProcessId)" }))
+$sl = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'ct-wait\.js' }
+R 'Watcher asleep in ct-wait (not polling)' ([bool]$sl)
 foreach ($f in 'job.txt', 'watcher.txt') {
   $p = Join-Path $dir $f
   if (Test-Path $p) { $bad = @(Get-Content $p -Tail 30 | Where-Object { $_ -match 'fail|error|could not|exception' } | Select-Object -Last 2); $n = (($bad -join ' | ') -replace '\s+', ' '); if ($n.Length -gt 150) { $n = $n.Substring(0, 150) }; R "$f recent errors" ($bad.Count -eq 0) $n }
   else { R "$f exists" $false }
 }
 if (-not $c) { Write-Host ($rows -join "`n"); ($rows -join "`n") | Set-Clipboard; return }
-Write-Host '[3/4] WARP and odd searches inside degoog (~1-2 min)...'
+Write-Host '[3/4] status, WARP and odd searches inside degoog (~1-2 min)...'
 [IO.File]::WriteAllText("$env:TEMP\ct-live.js", @'
 const P = process.env.DEGOOG_PORT || 4444, B = `http://127.0.0.1:${P}`;
 const out = [], R = (n, ok, note = "") => out.push(`${n.padEnd(34)} ${ok === true ? "PASS" : ok === false ? "FAIL" : ok} ${note}`.trimEnd());
@@ -58,7 +63,12 @@ const get = async (path, ms = 20000) => { const t0 = Date.now(); try { const r =
 const bridge = async (route, qs = "") => { try { const r = await fetch(B + "/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: `!cleantitles bridge ${route} ${qs}` }), signal: AbortSignal.timeout(15000) }); return { s: r.status, tx: await r.text() }; } catch (e) { return { s: 0, tx: String(e) }; } };
 (async () => {
   try { const p = Bun.spawnSync(["curl", "-s", "-m", "10", "--socks5-hostname", "ct-warp:1080", "https://www.cloudflare.com/cdn-cgi/trace"]); const t = p.stdout.toString(); R("WARP through ct-warp", /warp=(on|plus)/.test(t), (t.match(/warp=\w+/) || [p.stderr.toString().slice(0, 60) || "no answer"])[0]); } catch (e) { R("WARP through ct-warp", false, String(e).slice(0, 60)); }
-  const st = await bridge("status"); R("Plugin bridge status", st.s === 200 && /ver/.test(st.tx), `http ${st.s}`);
+  const st = await bridge("status"); let S = {}; try { const h = JSON.parse(st.tx).html || ""; S = JSON.parse(h.replace(/&quot;|&#34;/g, '"').replace(/&#x27;/g, "'").replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")); } catch {}
+  R("Plugin bridge status", st.s === 200 && !!S.ver, `http ${st.s}`); console.log(`VER ${S.ver || ""}`);
+  R("Page script installed", S.pageMissing === false || S.pageMissing === undefined ? !!S.ver : false, String(S.pageMissing));
+  R("AI (GPU) answering", S.ai === true, S.aiMs !== undefined ? `${S.aiMs} ms` : "");
+  R("No reports stuck unsent", (S.flags || 0) === 0, `${S.flags || 0} waiting`);
+  R("No update problem waiting", !S.issue, String(S.issue || "").slice(0, 120));
   const bad = await bridge("no-such-route", "x=%ZZ&<b>=1"); R("Bridge: unknown route survives", bad.s > 0 && bad.s < 500, `http ${bad.s}`);
   const odd = { "normal": "pittsburgh weather", "one letter": "a", "empty": "", "spaces only": "   ", "very long (600 chars)": "why ".repeat(150), "emoji": "🍕 near me", "arabic (RTL)": "مرحبا بالعالم", "japanese": "東京 天気", "html/script": "<script>alert(1)</script> <b>x</b>", "operators": "\"exact phrase\" -minus site:reddit.com", "symbols": "c++ & c# 100% a=b?c#d", "null/escapes": "%00 \\ \u0000 ' \"", "url as query": "https://example.com/a?b=c", "math": "2+2*3", "command-like": "!cleantitles bridge status" };
   for (const [name, q] of Object.entries(odd)) {
@@ -89,8 +99,16 @@ const bridge = async (route, qs = "") => { try { const r = await fetch(B + "/api
 $null = & $E cp "$env:TEMP\ct-live.js" "${c}:/tmp/ct-live.js"
 $o = & $E exec $c bun /tmp/ct-live.js 2>&1
 $null = & $E exec $c rm -f /tmp/ct-live.js; Remove-Item -Force "$env:TEMP\ct-live.js" -ErrorAction SilentlyContinue
-foreach ($l in $o) { $rows.Add([string]$l) }
-Write-Host '[4/4] done'
-$txt = "degoog live test $(Get-Date -Format s)`n" + ($rows -join "`n") + "`n$(@($rows | Where-Object { $_ -match ' FAIL ' }).Count) FAIL"
+foreach ($l in $o) { if ([string]$l -match '^VER (\S*)') { $ver = $Matches[1] } else { $rows.Add([string]$l) } }
+try { $cm = Invoke-RestMethod -TimeoutSec 15 'https://api.github.com/repos/acqcath/scripts/commits?path=degoog/wip/files&per_page=1'; $want = [regex]::Match($cm[0].commit.message, 'v\d+').Value; R 'Installed = newest release' ($ver -eq $want) "installed $ver, newest $want" } catch { R 'Installed = newest release' 'SKIP' 'GitHub not reachable' }
+Write-Host '[4/4] full feature self-check (~1-2 min)...'
+try {
+  Invoke-RestMethod 'https://api.github.com/repos/acqcath/scripts/contents/degoog/wip/files/ctcheck.js' -Headers @{Accept = 'application/vnd.github.raw'} -OutFile "$env:TEMP\ct-check.js"
+  $null = & $E cp "$env:TEMP\ct-check.js" "${c}:/tmp/ct-check.js"
+  $k = & $E exec $c bun /tmp/ct-check.js 2>&1
+  $null = & $E exec $c rm -f /tmp/ct-check.js
+  $rows.Add('--- feature self-check ---'); foreach ($l in $k) { if ([string]$l -match '\S') { $rows.Add([string]$l) } }
+} catch { R 'Feature self-check' $false $_.Exception.Message } finally { Remove-Item -Force "$env:TEMP\ct-check.js" -ErrorAction SilentlyContinue }
+$txt = "degoog live test $(Get-Date -Format s)`n" + ($rows -join "`n") + "`n$(@($rows | Where-Object { $_ -match '\sFAIL(\s|$)' }).Count) FAIL"
 Write-Host $txt; $txt | Set-Clipboard; Write-Host '(copied to clipboard)'
 }
