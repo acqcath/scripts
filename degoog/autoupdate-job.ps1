@@ -95,21 +95,32 @@ function Send-ToSession($id, $text) {
   # claude -p --output-format json ends with {type: result, is_error: false, ...}; ok kept for other outputs
   return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim() }
 }
+function Short($t) { $t = ([string]$t).Trim() -replace '\s+', ' '; if ($t.Length -gt 240) { $t.Substring(0, 240) + '...' } elseif ($t) { $t } else { '(empty)' } }
 function SendReportsCore {
   $js = Join-Path $env:TEMP 'ct-flags.js'
   try {
     $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
-    if (-not $c) { return }
+    if (-not $c) { Log "$(Get-Date -Format s) reports check: no degoog container found (engine $(if ($ctPodman) { 'podman' } else { 'docker' }))"; return }
     [IO.File]::WriteAllText($js, @'
 const port = process.env.DEGOOG_PORT || 4444;
 const q = process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}` : "!cleantitles bridge flags prompt=1";
 const r = await fetch(`http://127.0.0.1:${port}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
 const j = await r.json();
-process.stdout.write(String(j.html || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
+// degoog may escape quotes too: decode every entity it can produce (live-test.ps1 does the same); no html = say why
+if (typeof j.html !== "string") { process.stdout.write(JSON.stringify({ err: `http ${r.status}: ${JSON.stringify(j).slice(0, 200)}` })); process.exit(0); }
+process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
 '@)
     docker cp $js "${c}:/tmp/ct-flags.js" | Out-Null
-    $w = (docker exec $c bun /tmp/ct-flags.js | Out-String) | ConvertFrom-Json
-    if (-not $w -or -not $w.n -or -not $w.send) { return }
+    try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} # no console in a hidden job: fine
+    # stdout is the reply; stderr (engine warnings, bun errors) kept apart so it can't spoil the JSON, logged on failure
+    $all = @(docker exec $c bun /tmp/ct-flags.js 2>&1)
+    $raw = ($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
+    $w = $null; try { $w = $raw | ConvertFrom-Json -ErrorAction Stop } catch {}
+    # every way out says why in job.txt (a silent return left 6 reports waiting with nothing logged, v104)
+    if (-not $w) { Log "$(Get-Date -Format s) reports check: unreadable reply from the server: $(Short $raw) | $(Short ($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | Out-String))"; return }
+    if ($w.err) { Log "$(Get-Date -Format s) reports check: server said $($w.err)"; return }
+    if (-not $w.n -or -not $w.send) { return } # nothing waiting: the normal case, no line
+    Log "$(Get-Date -Format s) $($w.n) report(s) waiting: sending"
     $stamp = Join-Path $dir 'reports-sent.txt'
     $mg = Join-Path $dir 'mingit'
     $env:Path = "$env:Path;$env:USERPROFILE\.local\bin;$env:ProgramFiles\Git\cmd;$mg\cmd"
@@ -145,11 +156,16 @@ process.stdout.write(String(j.html || "").replace(/&lt;/g, "<").replace(/&gt;/g,
     if ($r.ok) {
       # only what this prompt carried is marked sent (a ⚑ saved meanwhile, or one left out to fit, goes next)
       $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
-      docker exec $c bun /tmp/ct-flags.js sent $ids $iss | Out-Null
+      $mk = (docker exec $c bun /tmp/ct-flags.js sent $ids $iss 2>&1 | Out-String)
       "$(Get-Date -Format s) sent $($w.n) report(s) to $id" | Set-Content -Path $stamp
+      # read back: what was sent must no longer be waiting on the server
+      $left = $null; try { $left = (docker exec $c bun /tmp/ct-flags.js 2>$null | Out-String) | ConvertFrom-Json -ErrorAction Stop } catch {}
+      $still = if ($left -and $left.ids) { @(([string]$left.ids -split ',') | Where-Object { $_ -and (",$ids," -like "*,$_,*") }) } else { @() }
+      if ($still.Count -or -not $left) { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id but the server still lists $($still.Count) as waiting; mark reply: $(Short $mk)" }
+      else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id" }
       Remove-Item (Join-Path $dir 'send-fail.txt') -ErrorAction SilentlyContinue
-    } elseif ($id) {
-      Log "$(Get-Date -Format s) reports not sent to ${id}: $(Tail $r.text)"
+    } else {
+      Log "$(Get-Date -Format s) reports not sent to $(if ($id) { $id } else { 'no session (the old one is gone, a new one did not start)' }): $(Tail $r.text)"
       $sf = Join-Path $dir 'send-fail.txt'
       if (-not (Test-Path $sf) -or (Get-Item $sf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
         Set-Content -Path $sf -Value (Get-Date -Format s)

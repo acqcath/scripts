@@ -664,9 +664,29 @@ test("product: JSON-LD read and merged across pages", () => {
   const p = productMerge([shop, maker, other], [0.9, 0.8, 0.2]);
   expect(p.name).toBe("DBR10 Powered Speaker"); // maker page leads
   expect(p.img).toBe("https://usa.yamaha.com/dbr10.jpg");
-  expect(p.price).toEqual({ lo: 299.99, hi: 349.99, cur: "USD", sellers: 1 });
+  expect(p.price).toBeNull(); // v104: stores' prices never shown, and the maker page lists none
+  const makerPriced = productFrom(ld({ "@type": "Product", name: "DBR10 Powered Speaker", brand: "Yamaha", offers: { price: 329, priceCurrency: "USD" } }), "https://usa.yamaha.com/dbr10");
+  expect(productMerge([shop, makerPriced], [0.9, 0.8]).price).toEqual({ lo: 329, hi: 329, cur: "USD", list: true }); // the maker's list price
   expect(p.rating.n).toBe(312);
   expect(p.rel).toMatch(/2016/);
   expect(p.specs[0]).toEqual(["Power", "700 W"]);
   expect(p.from).not.toContain("shop.com"); // a different product stays out
+});
+
+// v104 glance card sources: a top result that is a repo/package/paper
+import { srcKind, srcCard } from "../files/index.js";
+test("glance: repo/package/paper kinds and cards from their APIs", () => {
+  expect(srcKind("https://github.com/oven-sh/bun")).toEqual({ kind: "github", id: "oven-sh/bun" });
+  expect(srcKind("https://github.com/topics/search")).toBeNull();
+  expect(srcKind("https://www.npmjs.com/package/@types/node")).toEqual({ kind: "npm", id: "@types/node" });
+  expect(srcKind("https://pypi.org/project/requests/")).toEqual({ kind: "pypi", id: "requests" });
+  expect(srcKind("https://doi.org/10.1038/nature14539")).toEqual({ kind: "paper", id: "10.1038/nature14539" });
+  expect(srcKind("https://example.com/10.1038/x")).toBeNull();
+  const now = Date.parse("2026-11-28T00:00:00Z");
+  const g = srcCard("github", "oven-sh/bun", { full_name: "oven-sh/bun", description: "Fast JS runtime", stargazers_count: 80000, pushed_at: "2026-11-27T00:00:00Z", language: "Zig", license: { spdx_id: "MIT" }, html_url: "https://github.com/oven-sh/bun" }, {}, now);
+  expect(g.facts.slice(0, 3)).toEqual([{ k: "Stars", v: "80,000" }, { k: "Last update", v: "yesterday" }, { k: "Language", v: "Zig" }]);
+  expect(g.act).toEqual({ t: "Open repo", u: "https://github.com/oven-sh/bun" });
+  expect(srcCard("npm", "x", { name: "left-pad", version: "1.3.0", license: "WTFPL" }, { dl: 1234 }).facts[1]).toEqual({ k: "Weekly downloads", v: "1,234" });
+  expect(srcCard("paper", "10.1/x", { title: "Deep learning", publication_year: 2015, authorships: [{ author: { display_name: "Y. LeCun" } }, { author: { display_name: "Y. Bengio" } }], cited_by_count: 50000, open_access: { is_oa: false } }).what).toBe("Y. LeCun et al., 2015");
+  expect(srcCard("github", "a/b", null)).toBeNull();
 });

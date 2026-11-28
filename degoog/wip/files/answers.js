@@ -646,6 +646,39 @@ export const kpMatch = (title, urls, hosts = []) => {
 // Phone line: up to 3 facts, short ("Born Dec 13, 1989 · Height 330 m (1,083 ft)"); the page drops what doesn't fit
 export const kpLine = (facts) => (facts || []).slice(0, 4).map((f) => `${f.k} ${f.v}`);
 
+// ----- Glance card (v104, the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
+// action + the source. GLANCE_ROWS is that layout's fact slots (4-5 rows in all), not a cutoff on worth.
+export const GLANCE_ROWS = 3;
+const glWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// Facts ranked against the search: words the search adds beyond the thing's name ("tesla ceo", "eiffel tower height")
+// pull the facts whose label or value carries them to the top; the rest keep the source's own order (each type's
+// facts are listed most-decisive first)
+export const glanceFacts = (facts, q, name) => {
+  const nm = new Set(glWords(name)), extra = glWords(q).filter((w) => !nm.has(w) && w.length > 1);
+  const hit = (f) => { const ws = glWords(`${f.k} ${f.v}`); return extra.filter((e) => ws.some((w) => w === e || (e.length >= 4 && (w.startsWith(e) || e.startsWith(w)) && Math.min(w.length, e.length) >= 4))).length; };
+  return (facts || []).filter((f) => f && f.k && f.v).map((f, i) => ({ f, i, h: hit(f) })).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, GLANCE_ROWS).map((x) => x.f);
+};
+const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
+// Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
+export const kpGlance = (kp, q) => {
+  const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
+  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki };
+};
+const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
+// Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
+export const prodGlance = (p, q) => {
+  const facts = [];
+  if (p.price && p.price.list) facts.push({ k: "List price", v: glMoney(p.price.lo, p.price.cur) });
+  if (p.rating && p.rating.v) facts.push({ k: "Rating", v: `${Number(p.rating.v).toFixed(1)} ★${p.rating.n ? ` (${Number(p.rating.n).toLocaleString("en-US")})` : ""}` });
+  if (p.rel) facts.push({ k: "Released", v: p.rel });
+  for (const [k, v] of p.specs || []) facts.push({ k, v });
+  let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
+  const ok = /^https?:\/\//.test(p.url || "");
+  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(facts, q, `${p.brand || ""} ${p.name}`), act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
+};
+// Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
+export const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
+
 // ----- Meaning line (spec 9): the search's words have several meanings (Wikidata's matches for them), and the
 // results cover just one: "Also: snakes · Monty Python", each a search that adds the word. Results covering two or
 // more meanings (mercury: planet, element, bank) get no line. Never reorders or interleaves results.

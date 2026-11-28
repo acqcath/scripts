@@ -29,6 +29,7 @@ export const routes = [
         // only what the prompt carried (ids=..., issue=1): a ⚑ saved while it was being sent, or one left out to fit,
         // stays waiting for the next send; no ids = an old job: everything
         const sp = new URL(req.url).searchParams, F = readFlags(), now = Date.now();
+        FLAG_JOB.sent = now;
         const ids = sp.has("ids") ? new Set(String(sp.get("ids")).split(",").filter(Boolean).map(Number)) : null;
         for (const f of F.list) if (!f.handed && (!ids || ids.has(+f.id))) f.handed = now;
         if (i && (!ids || sp.get("issue") === "1")) F.issueAt = i.t;
@@ -38,7 +39,7 @@ export const routes = [
       // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
-      if (new URL(req.url).searchParams.get("prompt") === "1") { const pk = flagPick(open, i ? i.text : ""); return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt: (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'") }); }
+      if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now(); const pk = flagPick(open, i ? i.text : ""); return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt: (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'") }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },
@@ -77,7 +78,7 @@ export const routes = [
       let ai = false;
       try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
       const i = flagIssue();
-      return jsonOut({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+      return jsonOut({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "" }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
     },
   },
   {
@@ -232,7 +233,10 @@ export const routes = [
     async handler(req) {
       const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").trim().slice(0, 300);
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
-      return jsonOut({ v: q && us.length ? await productFor(q, us) : null });
+      // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
+      if (!q || !us.length) return jsonOut({ v: null, src: null });
+      const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
+      return jsonOut({ v, src });
     },
   },
   {

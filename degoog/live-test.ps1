@@ -67,7 +67,7 @@ const bridge = async (route, qs = "") => { try { const r = await fetch(B + "/api
   R("Plugin bridge status", st.s === 200 && !!S.ver, `http ${st.s}`); console.log(`VER ${S.ver || ""}`);
   R("Page script installed", !!S.ver && !S.pageMissing, S.ver || "");
   R("AI (GPU) answering", S.ai === true, S.aiMs !== undefined ? `${S.aiMs} ms` : "");
-  R("No reports stuck unsent", (S.flags || 0) === 0, `${S.flags || 0} waiting`);
+  R("No reports stuck unsent", (S.flags || 0) === 0, `${S.flags || 0} waiting` + (S.flags ? ` (job asked ${S.job && S.job.prompt || "never"}, marked sent ${S.job && S.job.sent || "never"}; see job.txt)` : ""));
   R("No update problem waiting", !S.issue, String(S.issue || "").slice(0, 120));
   const bad = await bridge("no-such-route", "x=%ZZ&<b>=1"); R("Bridge: unknown route survives", bad.s > 0 && bad.s < 500, `http ${bad.s}`);
   const odd = { "normal": "pittsburgh weather", "one letter": "a", "empty": "", "spaces only": "   ", "very long (600 chars)": "why ".repeat(150), "emoji": "🍕 near me", "arabic (RTL)": "مرحبا بالعالم", "japanese": "東京 天気", "html/script": "<script>alert(1)</script> <b>x</b>", "operators": "\"exact phrase\" -minus site:reddit.com", "symbols": "c++ & c# 100% a=b?c#d", "null/escapes": "%00 \\ \u0000 ' \"", "url as query": "https://example.com/a?b=c", "math": "2+2*3", "command-like": "!cleantitles bridge status" };

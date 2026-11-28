@@ -203,3 +203,17 @@ test("featured snippet: why-questions count as questions; a fact must cover ever
   r.push({ title: "Jaguar cars", h: "example.com", href: "https://example.com/j", snippet: "Jaguar is a British luxury car brand that makes sports cars, saloons and electric SUVs." });
   expect(A.featuredSnippet("what are jaguar cars", r).h).toBe("example.com");
 });
+
+test("glance: facts ranked against the search, the source's order otherwise; kp action is the official site", () => {
+  const facts = [{ k: "Founded", v: "2003" }, { k: "CEO", v: "Elon Musk" }, { k: "Headquarters", v: "Austin, Texas" }, { k: "Founders", v: "Martin Eberhard" }];
+  expect(A.glanceFacts(facts, "tesla", "Tesla").map((f) => f.k)).toEqual(["Founded", "CEO", "Headquarters"]);
+  expect(A.glanceFacts(facts, "tesla headquarters", "Tesla").map((f) => f.k)).toEqual(["Headquarters", "Founded", "CEO"]);
+  expect(A.glanceFacts(facts, "tesla founders", "Tesla")[0].k).toBe("Founders");
+  const g = A.kpGlance({ title: "Tesla, Inc.", name: "Tesla", desc: "american automaker", facts, site: "https://www.tesla.com" }, "tesla");
+  expect(g.what).toBe("American automaker");
+  expect(g.act).toEqual({ t: "Official site", u: "https://www.tesla.com" });
+  expect(g.src.u).toBe("https://en.wikipedia.org/wiki/Tesla%2C_Inc.");
+  const p = A.prodGlance({ name: "DBR10", brand: "Yamaha", url: "https://usa.yamaha.com/dbr10", price: { lo: 329, hi: 329, cur: "USD", list: true }, rating: null, specs: [["Power", "700 W"]], rel: "Jan 21, 2016" }, "yamaha dbr10 release");
+  expect(p.facts.map((f) => f.k)).toEqual(["Released", "List price", "Power"]);
+  expect(p.src.t).toBe("usa.yamaha.com");
+});

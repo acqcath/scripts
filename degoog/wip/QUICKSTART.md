@@ -50,6 +50,15 @@ Code is split by job into modules that build.py concatenates in NN order into ON
 - Endless scroll (v90): the next page starts loading two screens early (custom.css `.degoog-infinite`); nothing
   already on screen changes when a page goes in (page/08 `painted`: sitelinks and boxes never grow from later pages);
   its history rewrite (`loaded`) is never a new search (page/01).
+- Glance card (v104, page/10 `glanceCard`; replaced the knowledge + product panels): name, muted what-it-is, up to
+  `CT.GLANCE_ROWS` facts ranked against the search (`CT.glanceFacts`), one action + source. Top of the list on phone and
+  PC (no side column); a late card only takes the AI spot (kp) or goes in at the first result below the screen
+  (product/src). Data: kp (Wikidata, `site` = action), product JSON-LD (maker's list price only, `listPrice`), and
+  `srcFor` (04-pages: GitHub/npm/PyPI/OpenAlex for a top-3 result that is a repo/package/paper, returned as `src` by
+  route /product). Next in the user's order: meaning switcher, then fact rows.
+- Reports job (v104): every way out of `SendReportsCore` logs a reason to job.txt, success too, and a send is read back
+  (still waiting after the sent mark = logged). Status `job` = when the job last asked/marked; live-test shows it when
+  reports wait. A report whose id is in fixed.json never counts as waiting.
 - Blocks hold only items worth the result they push down (core `blockPick`, v103: no fixed counts; no AI = old caps) and are never stacked (`boxSpot`: a box right under another goes under the next result).
 - Blocks are placed by core `fmtShares`/`boxWorth`/`boxAt`, each block's share by core `blockShare` x fit; fetch gate
   `blockGo` vs `/cut` median (cut.json). Plan + milestones: PLAN.md.

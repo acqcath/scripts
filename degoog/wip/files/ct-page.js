@@ -1,5 +1,5 @@
-// clean-titles v103
-const CT_VER = "v103";
+// clean-titles v104
+const CT_VER = "v104";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1272,6 +1272,39 @@ const kpMatch = (title, urls, hosts = []) => {
 // Phone line: up to 3 facts, short ("Born Dec 13, 1989 · Height 330 m (1,083 ft)"); the page drops what doesn't fit
 const kpLine = (facts) => (facts || []).slice(0, 4).map((f) => `${f.k} ${f.v}`);
 
+// ----- Glance card (v104, the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
+// action + the source. GLANCE_ROWS is that layout's fact slots (4-5 rows in all), not a cutoff on worth.
+const GLANCE_ROWS = 3;
+const glWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// Facts ranked against the search: words the search adds beyond the thing's name ("tesla ceo", "eiffel tower height")
+// pull the facts whose label or value carries them to the top; the rest keep the source's own order (each type's
+// facts are listed most-decisive first)
+const glanceFacts = (facts, q, name) => {
+  const nm = new Set(glWords(name)), extra = glWords(q).filter((w) => !nm.has(w) && w.length > 1);
+  const hit = (f) => { const ws = glWords(`${f.k} ${f.v}`); return extra.filter((e) => ws.some((w) => w === e || (e.length >= 4 && (w.startsWith(e) || e.startsWith(w)) && Math.min(w.length, e.length) >= 4))).length; };
+  return (facts || []).filter((f) => f && f.k && f.v).map((f, i) => ({ f, i, h: hit(f) })).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, GLANCE_ROWS).map((x) => x.f);
+};
+const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
+// Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
+const kpGlance = (kp, q) => {
+  const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
+  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki };
+};
+const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
+// Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
+const prodGlance = (p, q) => {
+  const facts = [];
+  if (p.price && p.price.list) facts.push({ k: "List price", v: glMoney(p.price.lo, p.price.cur) });
+  if (p.rating && p.rating.v) facts.push({ k: "Rating", v: `${Number(p.rating.v).toFixed(1)} ★${p.rating.n ? ` (${Number(p.rating.n).toLocaleString("en-US")})` : ""}` });
+  if (p.rel) facts.push({ k: "Released", v: p.rel });
+  for (const [k, v] of p.specs || []) facts.push({ k, v });
+  let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
+  const ok = /^https?:\/\//.test(p.url || "");
+  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(facts, q, `${p.brand || ""} ${p.name}`), act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
+};
+// Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
+const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
+
 // ----- Meaning line (spec 9): the search's words have several meanings (Wikidata's matches for them), and the
 // results cover just one: "Also: snakes · Monty Python", each a search that adds the word. Results covering two or
 // more meanings (mercury: planet, element, bank) get no line. Never reorders or interleaves results.
@@ -1455,7 +1488,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, meaningLine, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningLine, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4158,156 +4191,98 @@ const meanPass = () => {
   if (after) after.after(line); else list.prepend(line);
 };
 
-// ===== Knowledge panel (spec 3) =====
-// Asked at page load for short name-like searches that get no other answer, no AI and no plain type/site list.
-// Shown only when the results hold the same article (CT.kpMatch); the Wikipedia result itself is then hidden, and
-// degoog's own Wikipedia card is always hidden (CSS): this replaces it, and it arrived late on phones (sidebar on top).
-// Wide screens: a right column top-aligned with the first result, laid out absolutely beside the list, so it moves
-// nothing even when it arrives after the results. Narrower: a compact card (name, type, one line of facts, More ⌄)
-// at the top of the list, drawn only in the pass that draws the results.
-const KP_WIDE = "(min-width: 1180px)";
+// ===== Glance card (v104; replaces the knowledge and product panels) =====
+// One card, the same on phone and PC and on every tab it shows on: name, a muted what-it-is line, a few decision facts
+// ranked against the search (CT.glanceFacts), one action button + the source on the right. At the top of the results
+// (no side column). Data: Wikidata/Wikipedia (kp, asked at page load), the top pages' JSON-LD (product) and, for a
+// repo/package/paper among the top results, GitHub/npm/PyPI/OpenAlex (product route's src). People: only those with
+// an English Wikipedia article (public figures). Glance-level only: deeper reading is the source's job.
 const kpWanted = (q) => {
   if (!webTab || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || AI_WORDS.test(q)) return false;
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
 let kpKey = "";
-const kpCard = (kp, wide) => {
-  const box = mk("aside", `ct-kp${wide ? " ct-kp-wide" : ""}`);
-  box.setAttribute("aria-label", `About ${kp.name}`);
-  const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(kp.title.replace(/ /g, "_"))}`;
-  if (wide && kp.photo) {
-    const ph = mk("div", `ct-kp-photo${kp.type === "person" ? " ct-kp-portrait" : ""}`);
-    const im = new Image(); im.alt = ""; im.decoding = "async"; im.referrerPolicy = "no-referrer";
-    im.onload = () => im.classList.add("ct-on"); im.onerror = () => { ph.style.visibility = "hidden"; };
-    im.src = kp.photo; ph.append(im); box.append(ph);
-  }
+const glanceCard = (g, kind) => {
+  const box = mk("aside", `ct-kp ct-glance ct-gl-${kind}`);
+  box.setAttribute("aria-label", `About ${g.name}`);
   const head = mk("div", "ct-kp-head");
-  const name = mk("a", "ct-kp-name", kp.name); name.href = wiki; name.rel = "noopener";
+  const name = mk(g.link ? "a" : "div", "ct-kp-name", g.name);
+  if (g.link) { name.href = g.link; name.rel = "noopener"; }
   head.append(name);
-  const type = kp.desc ? kp.desc.charAt(0).toUpperCase() + kp.desc.slice(1) : "";
-  if (type) head.append(mk("div", "ct-kp-type", type));
+  if (g.what) head.append(mk("div", "ct-kp-type", g.what));
   box.append(head);
-  const ext = mk("p", "ct-kp-ext", kp.extract || "");
-  const facts = mk("dl", "ct-kp-facts");
-  for (const f of kp.facts || []) { const r = mk("div", "ct-kp-f"); r.append(mk("dt", "", f.k), mk("dd", "", f.v)); facts.append(r); }
-  // Source line; its "Wikipedia" opens the article (the 2-line description is clamped, so the link lives here)
-  const src = mk("div", "ct-kp-src");
-  const wl = mk("a", "ct-kp-wl", "Wikipedia ↗"); wl.href = wiki; wl.rel = "noopener";
-  src.append(wl, " · Wikidata");
-  if (wide) { if (kp.extract) box.append(ext); if (kp.facts && kp.facts.length) box.append(facts); box.append(src); return box; }
-  // Compact: one line of facts that never wraps (fitLine drops whole facts from the end), More ⌄ opens the rest here
-  const line = mk("div", "ct-kp-line ct-fit ct-fit-drop");
-  for (const t of CT.kpLine(kp.facts)) line.append(mk("span", "ct-it", t));
-  if (line.children.length) box.append(line);
-  const more = mk("div", "ct-kp-more");
-  if (kp.extract) more.append(ext);
-  if (kp.facts && kp.facts.length) more.append(facts);
-  more.append(src);
-  more.hidden = true;
-  const b = mk("button", "ct-kp-open", "More ⌄"); b.type = "button"; b.setAttribute("aria-expanded", "false");
-  box.append(more, b);
+  if (g.facts && g.facts.length) {
+    const facts = mk("dl", "ct-gl-facts");
+    for (const f of g.facts) { const r = mk("div", "ct-gl-f"); r.append(mk("dt", "", f.k), mk("dd", "", f.v)); facts.append(r); }
+    box.append(facts);
+  }
+  if (g.act || g.src) {
+    const foot = mk("div", "ct-gl-foot");
+    if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act", g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
+    if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
+    box.append(foot);
+  }
   return box;
 };
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-kp-open");
-  if (!b) return;
-  const more = b.parentElement.querySelector(".ct-kp-more"), open = more.hidden;
-  more.hidden = !open; b.textContent = open ? "Less ⌃" : "More ⌄"; b.setAttribute("aria-expanded", String(open));
-});
+const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance"));
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
-  if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-kp").forEach((x) => x.remove()); }
-  if (!list || !webTab || SHOW.kp === false || [...list.children].find((x) => x.classList.contains("ct-kp"))) return;
+  if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
+  if (!list || !webTab || SHOW.kp === false || glanceOn(list)) return;
   const d = ready("kp", key), kp = d && d.kp;
   if (!kp || !kp.title || !kp.name) return;
-  const late = drawnFor === key, wide = !!(window.matchMedia && matchMedia(KP_WIDE).matches);
-  // Phones: on top of the list. Late (after the results are on screen) only in place of the AI spot, so the list
-  // moves by the small difference in height instead of the whole card
-  const spot = !wide ? document.querySelector("#at-a-glance > .ct-ai") : null;
-  if (late && !wide && !spot) return;
+  const late = drawnFor === key;
+  // Late (after the results are on screen): only in place of the AI spot, so the list moves by the small difference
+  // in height instead of the whole card
+  const spot = document.querySelector("#at-a-glance > .ct-ai");
+  if (late && !spot) return;
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts);
   if (!m.ok) return;
-  if (!late) for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the panel replaces that result (before paint only)
-  const card = kpCard(kp, wide);
-  // Phones: its place by worth (M2): the info share x the AI's score for the page it replaces. PC: the side column.
+  if (!late) for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result (before paint only)
+  const card = glanceCard(CT.kpGlance(kp, curQ()), "kp");
+  // Its place by worth (M2): the info share x the AI's score for the page it replaces; else on top
   const fit = Math.max(...m.wiki.map((i) => info(rows[i])?.ai).filter((x) => typeof x === "number"));
-  const at = !wide && !late && isFinite(fit) && byWorth("info", fit);
+  const at = !late && isFinite(fit) && byWorth("info", fit);
   if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); } else list.prepend(card);
-  if (!wide && aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); } // the panel is what's on top now
-  card.querySelectorAll(".ct-fit").forEach(fitLine);
-  if (fitRO) fitRO.observe(card);
+  if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); } // the card is what's on top now
 };
 
-// Product panel (M6): asked once the results are on the page, when the needs call says a product panel is worth more
-// than the first-screen cutoff (core blockGo, the same rule as the other blocks). The server reads the top results'
-// pages. Wide screens: the right column (under the info panel when there is one), so it moves nothing. Phones: it
-// arrives after the results are on screen, so it goes in at the first result below the screen (moves nothing seen).
+// Product / repo / package / paper card: asked once the results are on the page (every first page: whether there is
+// one is decided by the real signal, product data or an API answer for the top pages). It arrives after the results
+// are drawn, so it goes in before paint only when it can (never pushing seen results): otherwise at the first result
+// below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
-const money = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
-const prodCard = (p, wide) => {
-  const box = mk("aside", `ct-prod${wide ? " ct-prod-wide" : ""}`);
-  box.setAttribute("aria-label", `Product: ${p.name}`);
-  if (p.img) {
-    const ph = mk("div", "ct-prod-photo");
-    const im = new Image(); im.alt = ""; im.decoding = "async"; im.referrerPolicy = "no-referrer";
-    im.onload = () => im.classList.add("ct-on"); im.onerror = () => ph.remove();
-    im.src = p.img; ph.append(im); box.append(ph);
-  }
-  const head = mk("div", "ct-kp-head");
-  const name = mk("a", "ct-kp-name", p.name); if (/^https?:\/\//.test(p.url)) { name.href = p.url; name.rel = "noopener"; }
-  head.append(name);
-  if (p.brand) head.append(mk("div", "ct-kp-type", p.brand));
-  box.append(head);
-  const facts = mk("dl", "ct-kp-facts");
-  const f = (k, v) => { if (!v) return; const r = mk("div", "ct-kp-f"); r.append(mk("dt", "", k), mk("dd", "", v)); facts.append(r); };
-  if (p.price) f("Price", `${money(p.price.lo, p.price.cur)}${p.price.hi > p.price.lo ? ` – ${money(p.price.hi, p.price.cur)}` : ""}${p.price.sellers > 1 ? ` (${p.price.sellers} sellers)` : ""}`);
-  if (p.rating) f("Rating", `${p.rating.v.toFixed(1)} ★${p.rating.n ? ` (${p.rating.n.toLocaleString("en-US")})` : ""}`);
-  f("Released", p.rel);
-  for (const [k, v] of p.specs || []) f(k, v);
-  box.append(facts);
-  if (p.from && p.from.length) box.append(mk("div", "ct-kp-src", `From ${[...new Set(p.from)].slice(0, 4).join(" · ")}`));
-  return box;
-};
 const productPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
-  if (PD.key !== key) { Object.assign(PD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-prod").forEach((x) => x.remove()); }
+  if (PD.key !== key) { Object.assign(PD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-gl-prod").forEach((x) => x.remove()); }
   if (!webTab || SHOW.kp === false || PD.done || !list) return;
   if (!PD.asked) {
     const nd = ready("needs", key);
     if (nd === undefined || !list.querySelector(".result-item")) return;
     PD.asked = true;
     let pg = 1; try { pg = Number(new URL(key).searchParams.get("page") || 1); } catch {}
-    // Asked on every first page (v98, the user: "any time I put the name of a product in"): whether there is a product
-    // is decided by the real signal, product data on the top pages (CT.prodShow), not by the AI's block share, which
-    // judged "yamaha dbr10 release" not worth a panel
     if (pg > 1 || shaped()) { PD.done = true; return; }
-    const rs = topRes(6);
-    bridge("product", { q: curQ(), u: rs.map((r) => r.u).join("|") }).then((j) => {
+    const rs = topRes(6), q = curQ();
+    bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {
       if (PD.key !== key) return;
-      PD.d = CT.prodShow(j && j.v) ? j.v : null;
+      PD.d = j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null;
       if (!PD.d) PD.done = true; else safe("prod", productPass);
     }, () => { PD.done = true; });
     return;
   }
   if (!PD.d) return;
-  const wide = !!(window.matchMedia && matchMedia(KP_WIDE).matches);
-  if (wide) {
-    PD.done = true;
-    const kp = [...list.children].find((x) => x.classList.contains("ct-kp-wide"));
-    if (kp) { kp.append(prodCard(PD.d, true)); return; }
-    const col = mk("aside", "ct-kp ct-kp-wide ct-prod-col");
-    col.append(prodCard(PD.d, true));
-    list.prepend(col);
-    return;
-  }
+  if (glanceOn(list)) { PD.done = true; return; }
+  const card = glanceCard(PD.d, "prod");
+  if (drawnFor !== key) { PD.done = true; list.prepend(card); return; }
   const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
+  if (v[0] && v[0].getBoundingClientRect().top >= innerHeight) { PD.done = true; list.prepend(card); return; }
   const below = v.find((el) => el.getBoundingClientRect().top >= innerHeight);
   if (!below) return; // wait for endless scroll to put a result below the screen
   PD.done = true;
-  below.before(prodCard(PD.d, false));
+  below.before(card);
 };
 addEventListener("scroll", () => { if (PD.d && !PD.done) safe("prod", productPass); }, { passive: true });
 

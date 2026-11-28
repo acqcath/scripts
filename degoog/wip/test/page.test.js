@@ -591,12 +591,9 @@ const aiKeyT = (u) => { try { const x = new URL(u); return (x.host.replace(/^www
   expect(card.querySelector(".ct-kp-name").textContent).toBe("Taylor Swift");
   expect(card.querySelector(".ct-kp-name").getAttribute("href")).toBe("https://en.wikipedia.org/wiki/Taylor_Swift");
   expect(card.querySelector(".ct-kp-type").textContent).toBe("American singer-songwriter (born 1989)");
-  expect([...card.querySelectorAll(".ct-kp-line .ct-it")].map((x) => x.textContent)).toEqual(["Born Dec 13, 1989", "Occupation singer-songwriter, record producer"]);
-  expect(card.querySelector(".ct-kp-more").hidden).toBe(true);
-  expect(card.querySelector(".ct-kp-photo")).toBeNull(); // compact: no photo
-  card.querySelector(".ct-kp-open").click();
-  expect(card.querySelector(".ct-kp-more").hidden).toBe(false);
-  expect(card.querySelector(".ct-kp-src").textContent).toBe("Wikipedia ↗ · Wikidata");
+  expect([...card.querySelectorAll(".ct-gl-f dt")].map((x) => x.textContent)).toEqual(["Born", "Occupation"]);
+  expect(card.querySelector(".ct-gl-src").textContent).toBe("Wikipedia ↗");
+  expect(card.querySelector(".ct-gl-act").textContent).toBe("Read more"); // no official site
   expect(a.errors).toEqual([]);
   // Same answer after the results are on screen: not put on top of them
   const b = await run("taylor swift", { engines: 0, bridge: { kp: { data: { kp }, delay: 60 } } });
