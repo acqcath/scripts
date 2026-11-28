@@ -1689,6 +1689,24 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
   return { state: String(x.state || "").slice(0, 10), view: String(x.view || "").slice(0, 120), ua: String(x.ua || "").slice(0, 160), gap: Number.isFinite(+x.gap) && x.gap !== null ? Math.round(+x.gap) : null,
     bugs: strs(x.bugs, 30, 200), errors: strs(x.errors, 10, 200), shifts: strs(x.shifts, 8, 300), items: strs(x.items, 160, 140) };
 });
+// The interaction log from the page (v111, page/06 recPush): {at, base: {vv, sc}, ev: [[ms, kind, ...]]}, kinds and
+// fields checked, numbers rounded, text clipped, repeats dropped (changes only), capped at the last 300 entries
+const LOG_K = { vv: "nn", sc: "n", f: "s", b: "s", d: "nnss", c: "s", m: "snn", x: "nsnn", e: "s" };
+export const flagLogClean = (g) => {
+  if (!g || typeof g !== "object" || !Array.isArray(g.ev)) return null;
+  const n = (v) => (Number.isFinite(+v) ? Math.max(-1e6, Math.min(1e6, Math.round(+v * 1000) / 1000)) : 0), out = [];
+  for (const e of g.ev.slice(-600)) {
+    if (!Array.isArray(e) || !LOG_K[e[1]]) continue;
+    const r = [Math.max(0, Math.min(60000, Math.round(+e[0] || 0))), e[1], ...[...LOG_K[e[1]]].map((ty, i) => (ty === "n" ? n(e[i + 2]) : String(e[i + 2] ?? "").slice(0, 80)))];
+    if (e[1] === "d" && !r[5]) r.pop();
+    const p = [...out].reverse().find((x) => x[1] === r[1] && (r[1] !== "m" || x[2] === r[2]));
+    if (p && /^(vv|sc|m)$/.test(r[1]) && p.slice(2).join() === r.slice(2).join()) continue;
+    out.push(r);
+  }
+  const base = {};
+  for (const k of ["vv", "sc"]) if (g.base && Array.isArray(g.base[k])) base[k] = g.base[k].slice(0, 2).map(n);
+  return { at: Math.max(0, Math.min(60000, Math.round(+g.at || 0))), base, ev: out.slice(-300) };
+};
 // The prompt the PC job sends into the reports session (on stdin, kept under 60,000 characters: snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
 // flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
@@ -1697,7 +1715,8 @@ export const flagPick = (flags, issue, max = 60000) => {
   // Kept short (v110: the whole prompt is read on every send): what to do is in QUICKSTART, the report data is
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
-  const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n";
+  const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n"
+    + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
   const REL = new Set(["offtopic", "spam", "missing", "outdated", "order"]);
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
   const snapC = (x, k, keepItems) => { const o = { state: x.state, view: x.view, gap: x.gap }; if (!k) o.ua = ua(x.ua);
@@ -1707,7 +1726,9 @@ export const flagPick = (flags, issue, max = 60000) => {
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = (f.cats || []).some((c) => REL.has(c)) || !(f.cats || []).length && !(f.snap || []).length;
     const o = { id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, note: f.note, ctx: ctxC(f.ctx), snap: (f.snap || []).map((x, k) => snapC(x, k, snip || i === fl.length - 1)),
       top: (f.top || []).map((r) => (snip && rel ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: String(r.snippet || "").slice(0, 160) } : { ai: r.ai ?? null, title: r.title, url: r.url })) };
-    if ((f.cats || []).length) o.cats = f.cats; return o; }), ...(issue ? { updateIssue: issue } : {}) });
+    if ((f.cats || []).length) o.cats = f.cats;
+    // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
+    if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
   let fl = (flags || []).slice(-20);
   for (;;) {
@@ -2050,20 +2071,35 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
-const statusPush = async () => {
+// Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
+// e.g. ntfy's 429, still counted as posted). Shown on /status, in the feed's next post and in the report prompt, and
+// the PC job posts the status itself from Windows when this is set (autoupdate-job.ps1 `PostStatus`).
+const STATUS_ERR = { why: "", at: 0 };
+const statusText = async () => {
+  const st = await statusNow(); delete st.aiMs; delete st.up;
+  st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
+  return JSON.stringify(st);
+};
+const statusPush = async (force) => {
   statusT = 0;
-  if (process.env.NODE_ENV === "test") return;
+  if (process.env.NODE_ENV === "test") return { ok: false, why: "test" };
+  let txt = "";
   try {
-    const st = await statusNow(); delete st.aiMs; delete st.up;
-    st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
-    const txt = JSON.stringify(st);
-    if (txt === statusLast && Date.now() - statusPush.at < 5.5 * 3600e3) return;
-    await fetch(`https://ntfy.sh/${STATUS_TOPIC}`, { method: "POST", body: txt, signal: AbortSignal.timeout(10000) });
-    statusLast = txt; statusPush.at = Date.now();
-  } catch {}
+    txt = await statusText();
+    if (!force && txt === statusLast && Date.now() - statusPush.at < 5.5 * 3600e3) return { ok: true, txt, same: true };
+    const r = await fetch(`https://ntfy.sh/${STATUS_TOPIC}`, { method: "POST", body: txt, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
+    statusLast = txt; statusPush.at = Date.now(); STATUS_ERR.why = ""; STATUS_ERR.at = 0;
+    return { ok: true, txt };
+  } catch (e) {
+    STATUS_ERR.why = String((e && (e.cause && e.cause.code ? `${e.message} (${e.cause.code})` : e.message)) || e).slice(0, 200); STATUS_ERR.at = STATUS_ERR.at || Date.now();
+    // one more try in a minute (a restart's first seconds can lack a network); later changes post again anyway
+    if (!statusPush.retry) { statusPush.retry = setTimeout(() => { statusPush.retry = 0; statusPush(); }, 60000); statusPush.retry.unref && statusPush.retry.unref(); }
+    return { ok: false, txt, why: STATUS_ERR.why };
+  }
 };
 statusPush.at = 0;
 // a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
@@ -2082,7 +2118,7 @@ export const routes = [
       const F = readFlags(), now = Date.now();
       // ids stay unique even for two saves in the same millisecond
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
-      F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap),
+      F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
       saveFlags(); pcWrite(); statusSoon();
@@ -2144,7 +2180,9 @@ export const routes = [
     // {ver, pageMissing, ai, aiMs, flags, timing, issue, up}
     method: "get",
     path: "/status",
-    async handler() {
+    async handler(req) {
+      // ?push=1 (the PC job after each run, v111): post now and say how it went; a failure -> the job posts `txt` itself
+      if (new URL(req.url).searchParams.get("push") === "1") return jsonOut(await statusPush(true));
       return jsonOut(await statusNow());
     },
   },
@@ -2510,7 +2548,7 @@ export default {
   // because iPhone content blockers reject /api/plugin/ addresses. "!cleantitles bridge <route> <query string>"
   async execute(args) {
     const m = /^bridge\s+(\w+)\s*([\s\S]*)$/.exec(String(args || ""));
-    if (m && m[1] !== "flags") try { searchSeen(); } catch {} // a page in use (the PC job's own flags call isn't)
+    if (m && m[1] !== "flags" && m[1] !== "status") try { searchSeen(); } catch {} // a page in use (the PC job's own flags call isn't)
     if (!m) return { title: "Clean Titles & HD Thumbnails", html: INFO_HTML };
     const r = routes.find((x) => x.path === "/" + m[1]);
     if (!r) return { title: "", html: "" };

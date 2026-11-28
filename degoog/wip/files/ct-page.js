@@ -1,5 +1,5 @@
-// clean-titles v110
-const CT_VER = "v110";
+// clean-titles v111
+const CT_VER = "v111";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3008,6 +3008,76 @@ const snapName = (n) => {
   const c = typeof n.className === "string" ? n.className.trim().split(/\s+/).filter((x) => x && !/^(degoog|ct-in$)/.test(x)).slice(0, 2).join(".") : "";
   return `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}${c ? "." + c : ""}`;
 };
+// ===== Interaction log (v111): the last 15 s of what happened, sent with each ⚑ as `log`, so a phone bug can be
+// replayed headless (test/headless/replay.cjs) instead of described. Passive listeners that only push a few numbers
+// (no layout reads, except on a tap); cleared when a new search starts. Entries: [ms, kind, ...]:
+// vv h top (visible area) | sc y (page scroll) | f / b name (focus / blur) | d x y name near (finger down; near = the
+// tappable thing within 16 px when the finger missed one) | c name (click) | m name top h (a plugin element moved or
+// changed size) | x v name dy dh (layout shift) | e text (page error). `base` = the visible area and scroll at the window's start.
+const REC = { ev: [], base: {}, sid: "" };
+const recPush = (...a) => {
+  const now = performance.now();
+  // a new search (searchId: address + degoog's search counter) starts a new log; re-read only when either changed
+  if (REC.href !== location.href || REC.sg !== SG) { REC.href = location.href; REC.sg = SG; const sid = searchId(); if (sid !== REC.sid) { REC.sid = sid; REC.ev.length = 0; REC.base = {}; } }
+  const L = REC.ev, last = (k) => { for (let i = L.length - 1; i >= 0; i--) if (L[i][1] === k) return L[i]; return null; };
+  // changes only: the same visible area / scroll / element box twice in a row is one entry
+  if (a[0] === "vv" || a[0] === "sc") { const p = last(a[0]); if (p && p.slice(2).join() === a.slice(1).join()) return; }
+  if (a[0] === "m") { for (let i = L.length - 1; i >= 0; i--) if (L[i][1] === "m" && L[i][2] === a[1]) { if (L[i].slice(3).join() === a.slice(2).join()) return; break; } }
+  L.push([Math.round(now), ...a]);
+  while (L.length && (now - L[0][0] > 15000 || L.length > 600)) { const o = L.shift(); if (o[1] === "vv" || o[1] === "sc") REC.base[o[1]] = o.slice(2); }
+};
+const recDump = () => {
+  const now = Math.round(performance.now()), vv = window.visualViewport;
+  recPush("vv", vv ? Math.round(vv.height) : innerHeight, vv ? Math.round(vv.offsetTop) : 0); recPush("sc", Math.round(scrollY));
+  const t0 = REC.ev.length ? REC.ev[0][0] : now;
+  return { at: now - t0, base: REC.base, ev: REC.ev.map(([t, ...r]) => [t - t0, ...r]) };
+};
+{
+  const vv = window.visualViewport, P = { passive: true, capture: true };
+  const vvRec = () => recPush("vv", Math.round(vv.height), Math.round(vv.offsetTop));
+  if (vv) { vv.addEventListener("resize", vvRec, { passive: true }); vv.addEventListener("scroll", vvRec, { passive: true }); }
+  addEventListener("scroll", () => recPush("sc", Math.round(scrollY)), { passive: true });
+  addEventListener("focusin", (e) => recPush("f", snapName(e.target)), P);
+  addEventListener("focusout", (e) => recPush("b", snapName(e.target)), P);
+  const TAPPABLE = "button, a[href], input, textarea, select, label, summary, [role=button], [tabindex]:not([tabindex='-1'])";
+  addEventListener("pointerdown", (e) => {
+    const t = e.target && e.target.closest ? e.target : null, hit = t && t.closest(TAPPABLE);
+    let near = "";
+    if (t && !hit) for (const [dx, dy] of [[0, -16], [0, 16], [-16, 0], [16, 0]]) { const n = document.elementFromPoint(e.clientX + dx, e.clientY + dy); const h = n && n.closest(TAPPABLE); if (h) { near = snapName(h); break; } }
+    recPush("d", Math.round(e.clientX), Math.round(e.clientY), snapName(hit || t), near);
+  }, P);
+  // a click the ⚑ box eats (it handled the tap on pointerdown) is logged as eaten, not as a click on what's under it
+  addEventListener("click", (e) => recPush("c", performance.now() - flagEat < 600 ? "eaten" : snapName(e.target && e.target.closest ? e.target.closest(TAPPABLE) || e.target : e.target)), P);
+  addEventListener("error", (e) => { if (e instanceof ErrorEvent) recPush("e", String(e.message || "").slice(0, 80)); }, P); // not pictures failing to load
+  // Plugin elements moving or resizing: layout shifts (any cause, the user's own taps included) name them, and the
+  // ⚑ sheet and the fixed note report their own box (they're fixed, so layout shift doesn't see them move)
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) for (const s of (e.sources || []).slice(0, 2)) { const n = snapName(s.node); recPush("x", Math.round(e.value * 1000) / 1000, n, Math.round(s.currentRect.y - s.previousRect.y), Math.round(s.currentRect.height - s.previousRect.height)); } }).observe({ type: "layout-shift" }); } catch {}
+}
+const recBox = (el) => { try { const ro = new ResizeObserver(() => { if (!el.isConnected) { ro.disconnect(); return; } recPush("m", "#" + el.id, Math.round(el.getBoundingClientRect().top), Math.round(el.offsetHeight)); }); ro.observe(el); } catch {} };
+// Bugs read off the log (v111): the page scrolled while the note was being typed, a tap that did nothing or landed
+// on something else than where the finger went down, a tap just beside a button, the gap under the tabs jumping
+const TAPRE = /^(button|a|label|summary)(?=[#.]|$)/;
+const recBugs = (ev, base, end) => {
+  const out = [];
+  let typing = "", y = base && base.sc ? base.sc[0] : 0;
+  for (let i = 0; i < ev.length; i++) {
+    const [t, k, a, b, c, d] = ev[i];
+    if (k === "f") typing = /^textarea|^input/.test(a) ? a : "";
+    else if (k === "b") typing = "";
+    else if (k === "sc") { if (typing && Math.abs(y - a) > 2) out.push(`page scrolled while typing in ${typing}: ${y} -> ${a}`); y = a; }
+    else if (k === "d") {
+      const nx = ev.slice(i + 1).find((x) => x[1] === "c" || x[1] === "d");
+      // anything recorded within 1 s (a click, focus, a box moving, a scroll) = the tap did something
+      const effect = ev.slice(i + 1).some((x) => x[0] - t <= 1000 && x[1] !== "d");
+      if (d) out.push(`tap missed ${d} (finger at ${a},${b} on ${c})`);
+      else if (TAPRE.test(c) && !effect && end - t >= 1000) out.push(`tap on ${c} at ${a},${b} did nothing (no click)`);
+      else if (nx && nx[1] === "c" && nx[2] !== "eaten" && nx[0] - t < 1000 && nx[2] !== c && (TAPRE.test(nx[2]) || TAPRE.test(c))) out.push(`tap went down on ${c} but clicked ${nx[2]} (something moved under the finger)`);
+    }
+    // (the ⚑ sheet moves with the keyboard on purpose: its own check is "not on the visible bottom")
+    else if (k === "x" && Math.abs(c) >= 8 && /results-list|at-a-glance|result-item|ct-/.test(b) && !/ct-flagbox|ct-fixed|^::/.test(b)) out.push(`jump: ${b} moved ${c > 0 ? "+" : ""}${c}px`);
+  }
+  return [...new Set(out)];
+};
 const snapTake = (state) => {
   const out = [], bugs = [], W = innerWidth, H = innerHeight, vv = window.visualViewport;
   const R = (r) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
@@ -3041,6 +3111,17 @@ const snapTake = (state) => {
   if (document.querySelector(".skeleton-card, .ct-skc, .ct-skimg, .skeleton-results") && performance.now() > 8000) bugs.push("loading placeholders still showing");
   const f = document.activeElement;
   if (f && f !== document.body && vv) { const r = f.getBoundingClientRect(); if (r.bottom > vv.offsetTop + vv.height + 1 || r.top < vv.offsetTop - 1) bugs.push(`focused ${snapName(f)} is outside the visible area (keyboard or bars): ${R(r)}, visible ${Math.round(vv.offsetTop)}..${Math.round(vv.offsetTop + vv.height)}`); }
+  // the phone sheet's bottom must sit on the visible area's bottom (the keyboard's top when it's open)
+  const sh = document.getElementById("ct-flagbox");
+  if (sh && vv && TOUCH.matches) { const r = sh.getBoundingClientRect(), vb = vv.offsetTop + vv.height; if (Math.abs(r.bottom - vb) > 2) bugs.push(`report sheet not on the visible bottom: its bottom ${Math.round(r.bottom)}, visible bottom ${Math.round(vb)} (${r.bottom < vb ? "page showing under it" : "cut off"})`); }
+  // a blank band across the visible area: nothing with text or a picture in >=30% of its height (not at the page's end)
+  if (vv && document.querySelector("#results-list > *") && scrollY + innerHeight < document.documentElement.scrollHeight - 50) {
+    const top = vv.offsetTop, bot = top + vv.height, iv = shown.filter(([e, , , t]) => t || /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName)).map(([, r]) => [Math.max(top, r.top), Math.min(bot, r.bottom)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+    let y = top, worst = [0, 0];
+    for (const [a, b] of [...iv, [bot, bot]]) { if (a - y > worst[1] - worst[0]) worst = [y, a]; y = Math.max(y, b); }
+    if (worst[1] - worst[0] >= Math.max(120, 0.3 * vv.height)) bugs.push(`blank area ${Math.round(worst[0])}..${Math.round(worst[1])} of the visible ${Math.round(top)}..${Math.round(bot)}`);
+  }
+  try { for (const b of recBugs(REC.ev, REC.base, performance.now())) bugs.push(b); } catch {}
   const tabs = document.getElementById("results-tabs"), first = document.querySelector("#results-list .result-item .result-url-row, #results-list .image-card, .no-results");
   const gap = tabs && first ? Math.round(first.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom) : null;
   const shifts = SNAP_SHIFT.filter((x) => performance.now() - x.t < 15000).map((x) => `${x.v.toFixed(3)} ${x.src.join(" | ")}`);
@@ -3048,6 +3129,10 @@ const snapTake = (state) => {
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
     ua: navigator.userAgent.slice(0, 160), gap, bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
+// The click that follows a tap the box handled on pointerdown is eaten wherever it lands (v111: Send closes the box
+// on pointerdown, so its click hit the page under the finger, e.g. a result link; found by the headless replay)
+let flagEat = -1e9;
+document.addEventListener("click", (e) => { if (performance.now() - flagEat < 600) { flagEat = -1e9; e.preventDefault(); e.stopPropagation(); } }, true);
 const curType = () => { try { return new URL(location.href).searchParams.get("type") || tabNow || "web"; } catch { return tabNow || "web"; } };
 const flagBox = (btn) => {
   let box = document.getElementById("ct-flagbox");
@@ -3118,15 +3203,13 @@ const flagBox = (btn) => {
   save.type = "submit";
   // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
   // a tap anywhere else in the box only puts the keyboard away, nothing else happens
-  let eat = false;
   box.addEventListener("pointerdown", (e) => {
     if (!typing() || e.target === t) return;
     e.preventDefault();
     if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); }
     else t.blur();
-    eat = true; setTimeout(() => { eat = false; }, 600);
+    flagEat = performance.now();
   });
-  box.addEventListener("click", (e) => { if (eat) { eat = false; e.preventDefault(); e.stopPropagation(); } }, true);
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
   // Which version this page runs (the auto-update installs new ones by itself): quiet, at the row's far end
@@ -3142,7 +3225,8 @@ const flagBox = (btn) => {
     save.disabled = true;
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
-    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean) });
+    let log = null; try { log = recDump(); } catch {}
+    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean), log });
     // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
     // with the note and choices as they were, saying so.
     t.blur(); close();
@@ -3159,7 +3243,7 @@ const flagBox = (btn) => {
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
-  document.body.append(box);
+  document.body.append(box); recBox(box);
   setTimeout(() => document.addEventListener("click", outside, true));
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
@@ -3215,8 +3299,11 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   const close = () => { n.classList.add("ct-out"); setTimeout(() => n.remove(), 300); };
   n.addEventListener("click", close);
   setTimeout(close, 12000);
-  document.body.append(n);
+  document.body.append(n); recBox(n);
 }).catch(() => {});
+// the headless replay (test/headless/replay.cjs) runs the same checks after each replayed step
+globalThis.__ctSnap = (st) => snapTake(st || "replay");
+globalThis.__ctLog = () => recDump();
 // ----- page/07-layout.js: top gap, loading skeletons in the real shape, picture loading -----
 // Gap from the tab row to the first thing under it (answer card, info panel or the first result's source line):
 // measured, so empty or hidden blocks above the results can't add to it; the same on every tab and screen size
