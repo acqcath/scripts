@@ -1,5 +1,5 @@
-// clean-titles v109
-const CT_VER = "v109";
+// clean-titles v110
+const CT_VER = "v110";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3053,13 +3053,22 @@ const flagBox = (btn) => {
   let box = document.getElementById("ct-flagbox");
   // A floating card (popover under the ⚑ on PC, bottom sheet on phone): never pushes the results down
   const close = () => {
-    document.getElementById("ct-flagbox")?.remove(); document.removeEventListener("click", outside, true);
-    btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place);
+    const cur = document.getElementById("ct-flagbox"); if (cur && cur.parentNode) cur.parentNode.removeChild(cur); document.removeEventListener("click", outside, true);
+    btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place); removeEventListener("scroll", place);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
+    document.removeEventListener("touchmove", still, { capture: true }); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
+    safe("gap", topGap); // measured again now the keyboard and the box are gone (never while they're up: v110)
   };
+  // While the note is being typed (phone): the page doesn't scroll (only the note itself, when it's longer than its
+  // box), and the sheet is kept on the keyboard every frame (Safari moves the visible area after the focus event)
+  let rafId = 0;
+  const typing = () => document.activeElement === t;
+  const still = (e) => { if (!typing()) return; if (e.target === t && t.scrollHeight > t.clientHeight) return; e.preventDefault(); };
+  const follow = () => { place(); rafId = typing() ? requestAnimationFrame(follow) : 0; };
   const esc = (e) => { if (e.key === "Escape") { close(); btn.focus(); } };
   const vv = window.visualViewport;
-  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); close(); };
+  // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
+  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
   const place = () => {
     const b = document.getElementById("ct-flagbox");
     if (!b) return;
@@ -3068,7 +3077,10 @@ const flagBox = (btn) => {
     if (TOUCH.matches) {
       b.style.top = b.style.left = "";
       if (vv) {
-        b.style.setProperty("--ct-vis-h", `${Math.round(vv.height)}px`); b.style.setProperty("--ct-vis-b", `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
+        // its bottom on the visible area's bottom, from the layout viewport's top (Safari's fixed elements follow the
+        // layout viewport, not what you see; innerHeight lagged behind the pan, leaving the sheet mid-screen: v110)
+        b.style.top = `${Math.round(vv.offsetTop + vv.height - b.offsetHeight)}px`; b.style.bottom = "auto";
+        b.style.setProperty("--ct-vis-h", `${Math.round(vv.height)}px`);
         // keyboard open: the sheet sits right on it (the home-bar spacing under it left a strip of page showing)
         b.classList.toggle("ct-kb", vv.height < innerHeight * 0.8);
       }
@@ -3104,6 +3116,17 @@ const flagBox = (btn) => {
   l.append(t);
   const save = mk("button", "", "Send");
   save.type = "submit";
+  // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
+  // a tap anywhere else in the box only puts the keyboard away, nothing else happens
+  let eat = false;
+  box.addEventListener("pointerdown", (e) => {
+    if (!typing() || e.target === t) return;
+    e.preventDefault();
+    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); }
+    else t.blur();
+    eat = true; setTimeout(() => { eat = false; }, 600);
+  });
+  box.addEventListener("click", (e) => { if (eat) { eat = false; e.preventDefault(); e.stopPropagation(); } }, true);
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
   // Which version this page runs (the auto-update installs new ones by itself): quiet, at the row's far end
@@ -3115,22 +3138,34 @@ const flagBox = (btn) => {
   box.append(head, chips, l, acts);
   box.addEventListener("submit", (e) => {
     e.preventDefault(); e.stopPropagation();
-    save.disabled = true; st.textContent = "";
-    const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat);
+    if (save.disabled) return;
+    save.disabled = true;
+    const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
-    bridge("flag", {}, JSON.stringify({ q: curQ(), type: curType(), cats, note: t.value.trim(), ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean) })).then((j) => {
-      save.disabled = false;
-      if (!j) { st.textContent = "Couldn't send. Try again."; return; }
-      t.value = ""; chips.querySelectorAll(".ct-flag-cat").forEach((c) => c.setAttribute("aria-pressed", "false")); st.textContent = "Sent.";
-      setTimeout(() => { if (box.isConnected) close(); }, 1200);
-    }).catch(() => { save.disabled = false; st.textContent = "Couldn't send. Try again."; });
+    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean) });
+    // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
+    // with the note and choices as they were, saying so.
+    t.blur(); close();
+    const back = () => {
+      if (document.getElementById("ct-flagbox")) return;
+      flagBox(btn);
+      const b = document.getElementById("ct-flagbox");
+      if (!b) return;
+      b.querySelector("textarea").value = note;
+      for (const c of cats) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
+      const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
+    };
+    bridge("flag", {}, body).then((j) => { if (!j) back(); }).catch(back);
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
   document.body.append(box);
   setTimeout(() => document.addEventListener("click", outside, true));
   place();
-  addEventListener("keydown", esc); addEventListener("resize", place);
+  addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
+  document.addEventListener("touchmove", still, { capture: true, passive: false });
+  t.addEventListener("focus", () => { if (TOUCH.matches && !rafId) follow(); });
+  t.addEventListener("blur", () => setTimeout(place, 50));
   if (vv) { vv.addEventListener("resize", place); vv.addEventListener("scroll", place); }
   if (!TOUCH.matches) t.focus();
 };
@@ -3188,6 +3223,9 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
 let gapEl = null; // what topGap last found highest (the first result's source line, the answer card...)
 const topGap = () => {
   gapEl = null;
+  // Never while the report box is open: the phone keyboard moves and shrinks the visible area mid-measure (v110:
+  // results ended up far below the tabs after a report); measured again when the box closes
+  if (document.getElementById("ct-flagbox")) return;
   const tabs = document.getElementById("results-tabs"), lay = document.getElementById("results-layout");
   if (!tabs || !lay) return;
   // The answer area counts as empty when nothing in it is showing (hidden leftovers otherwise kept degoog's

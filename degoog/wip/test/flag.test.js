@@ -13,7 +13,10 @@ test("flag: prompt fits Claude's link, dropping snippets then older reports, nev
   expect(s).toContain('"q":"q29"');
   expect(JSON.parse(s.slice(s.indexOf("{")))).toBeTruthy();
   const one = flagPrompt([mkF(0)], "");
-  expect(one).toContain('"snippet"');
+  expect(one).toContain('"snippet"'); // no cats and no snapshots: could be about the results
+  const lay = flagPrompt([{ ...mkF(0), cats: ["layout"], snap: [{ state: "closed", ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", items: ["span.logo-d.logo-letter 1,1 2x2 'd'", "div#x 1,1 2x2"], bugs: [] }] }], "");
+  expect(lay).not.toContain('"snippet"'); expect(lay).not.toContain("logo-letter"); expect(lay).not.toContain('"bugs"'); expect(lay).toContain("div#x");
+  expect(lay).toContain("iPhone"); expect(lay.length).toBeLessThan(one.length);
 });
 
 // The ⚑ in the tab row: Save stores; the count shows on the ⚑; Send is a claude.ai/code link with everything waiting
@@ -51,14 +54,15 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   await new Promise((r) => setTimeout(r, 30));
   expect(saved[0].q).toBe("nike shoes"); expect(saved[0].note).toBe("nike.com should be first"); expect(saved[0].cats).toEqual(["order"]);
   expect(saved[0].ctx && typeof saved[0].ctx.vw).toBe("number"); expect(Array.isArray(saved[0].ctx.boxes)).toBe(true); expect(saved[0].ctx.load).toBeTruthy(); expect(typeof saved[0].ctx.passes).toBe("object");
-  expect(box.querySelector('[aria-pressed="true"]')).toBe(null); // chips reset after Save expect(saved[0].top[0].url).toBe("https://www.nike.com/");
+  expect(document.getElementById("ct-flagbox")).toBe(null); // closed the moment Send is tapped expect(saved[0].top[0].url).toBe("https://www.nike.com/");
   expect(box.querySelector("a")).toBe(null); // no manual send link: the PC job sends by itself
-  expect(box.textContent).toContain("Sent.");
   expect(flag.textContent).toBe("⚑");
   expect(flag.classList.contains("ct-due")).toBe(false);
   // Enter in the note sends (no new line), the button says Send
-  expect(box.querySelector(".ct-flag-acts button").textContent).toBe("Send");
-  const ta = box.querySelector("textarea");
+  flag.click();
+  const box2 = document.getElementById("ct-flagbox");
+  expect(box2.querySelector(".ct-flag-acts button").textContent).toBe("Send");
+  const ta = box2.querySelector("textarea");
   expect(ta.getAttribute("enterkeyhint")).toBe("send");
   ta.value = "second one";
   const ev = new win.KeyboardEvent("keydown", { key: "Enter", cancelable: true, bubbles: true });
@@ -66,6 +70,7 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   await new Promise((r) => setTimeout(r, 30));
   expect(ev.defaultPrevented).toBe(true);
   expect(saved.length).toBe(2); expect(saved[1].note).toBe("second one");
+  expect(document.getElementById("ct-flagbox")).toBe(null);
   await win.happyDOM.close();
 });
 
