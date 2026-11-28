@@ -707,6 +707,14 @@ export const meaningSwitch = (q, alts, texts) => {
     if (!own[i].length) return;
     // The chip's word: the last own word of what the thing is, before where it is ("family of snakes" -> "snakes",
     // "roller coaster at Efteling" -> "coaster", "city in Pennsylvania" -> "city"), as the search would add it
+    // Wikipedia's own name for it when it has one in brackets ("Discord (Edwards album)" -> "Edwards album",
+    // "Discord (My Little Pony)" -> "My Little Pony"): a whole name you can read, not a lone word like "edwards" (v113)
+    const par = /\(([^()]{2,40})\)\s*$/.exec(String(a.wiki || ""));
+    if (par) {
+      const t = par[1].trim(), nq = i === cur ? s : `${s} ${t}`;
+      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
+      return;
+    }
     const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
     const head = what.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
     const w = head.length ? head[head.length - 1] : own[i][0];

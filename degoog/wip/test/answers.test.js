@@ -224,3 +224,16 @@ test("glance: facts ranked against the search, the source's order otherwise; kp 
   expect(p.facts.map((f) => f.k)).toEqual(["Released", "List price", "Power"]);
   expect(p.src.t).toBe("usa.yamaha.com");
 });
+
+// v113: chips use Wikipedia's bracketed name when there is one (a readable name, not a lone word)
+test("meaning chips: Wikipedia's bracketed names", () => {
+  const alts = [
+    { label: "Discord", desc: "instant messaging and VoIP social platform", wiki: "Discord (software)" },
+    { label: "Discord", desc: "album by Edwards", wiki: "Discord (Edwards album)" },
+    { label: "Discord", desc: "character in My Little Pony", wiki: "Discord (My Little Pony)" },
+  ];
+  const c = A.meaningSwitch("discord", alts, ["Discord is an instant messaging platform for voice and text chat"]);
+  expect(c.map((x) => x.text)).toEqual(["software", "Edwards album", "My Little Pony"]);
+  expect(c[0].cur).toBe(true);
+  expect(c[1].q).toBe("discord Edwards album");
+});

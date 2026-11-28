@@ -567,7 +567,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questionStyle` :638
   - `prodShow` :642
 
-## answers.js (877 lines)
+## answers.js (885 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -629,22 +629,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `meanFold` :689
   - `meanWords` :690
   - `meaningSwitch` :691
-  - `meaningAfter` :720
-  - `visualQ` :730
-  - `deeplUrl` :735
-  - `answer` :745
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :752
-  - `snipStem` :763
-  - `snipQuery` :764
-  - `snipSentences` :773
-  - `HAS_NUM` :796
-  - `HAS_DATE` :797
-  - `mentions` :798
-  - `snipBlocked` :800
-  - `featuredSnippetAI` :818
-  - `featuredSnippet` :833
-  - `qaStem` :869
-  - `qaAbout` :870
+  - `meaningAfter` :728
+  - `visualQ` :738
+  - `deeplUrl` :743
+  - `answer` :753
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :760
+  - `snipStem` :771
+  - `snipQuery` :772
+  - `snipSentences` :781
+  - `HAS_NUM` :804
+  - `HAS_DATE` :805
+  - `mentions` :806
+  - `snipBlocked` :808
+  - `featuredSnippetAI` :826
+  - `featuredSnippet` :841
+  - `qaStem` :877
+  - `qaAbout` :878
 
 ## ctcheck.js (248 lines)
   - `row` :8

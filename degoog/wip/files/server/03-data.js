@@ -385,7 +385,7 @@ export const kpFor = async (q) => {
       cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: cand.map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
       h && h.id ? wdGet({ action: "wbgetentities", ids: h.id, props: "claims|sitelinks", sitefilter: "enwiki" }) : null,
     ]);
-    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120) }));
+    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120), wiki: String(sl.entities[x.id].sitelinks.enwiki.title || "").slice(0, 120) }));
     const ent = e && e.entities && e.entities[h.id];
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
     if (ent) {

@@ -1,5 +1,5 @@
-// clean-titles v112
-const CT_VER = "v112";
+// clean-titles v113
+const CT_VER = "v113";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1353,6 +1353,14 @@ const meaningSwitch = (q, alts, texts) => {
     if (!own[i].length) return;
     // The chip's word: the last own word of what the thing is, before where it is ("family of snakes" -> "snakes",
     // "roller coaster at Efteling" -> "coaster", "city in Pennsylvania" -> "city"), as the search would add it
+    // Wikipedia's own name for it when it has one in brackets ("Discord (Edwards album)" -> "Edwards album",
+    // "Discord (My Little Pony)" -> "My Little Pony"): a whole name you can read, not a lone word like "edwards" (v113)
+    const par = /\(([^()]{2,40})\)\s*$/.exec(String(a.wiki || ""));
+    if (par) {
+      const t = par[1].trim(), nq = i === cur ? s : `${s} ${t}`;
+      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
+      return;
+    }
     const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
     const head = what.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
     const w = head.length ? head[head.length - 1] : own[i][0];
@@ -3361,7 +3369,7 @@ const topGap = () => {
       if (want) { const next = Math.max(0, Math.round(pad + want.left - tx.left)); if (Math.abs(next - pad) >= 1) nr.style.paddingLeft = `${next}px`; }
     }
   }
-  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = e.getBoundingClientRect();
     if (!(r.height > 0) || r.top >= top) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
