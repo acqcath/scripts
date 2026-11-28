@@ -250,6 +250,9 @@ const KP_TYPES = [
   ["film", ["Q11424", "Q5398426"], [["Released", "P577"], ["Director", "P57"], ["Running time", "P2047"]]],
   ["language", ["Q9143"], [["Designed by", "P287"], ["First appeared", "P571"], ["Latest version", "P348"]]],
   ["animal", ["Q16521"], [["Conservation status", "P141"]]],
+  // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
+  // effects, best-ranked first, labelled as what they are)
+  ["medication", ["Q12140", "Q28885102"], [["Used for", "P2175", 2], ["Side effects", "P1909", 2]]],
 ];
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
@@ -413,7 +416,7 @@ export const kpFor = async (q) => {
         }
         const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
         why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
-        v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, photo: photo && _sign ? _sign(photo) : "", ...(hosts.length ? { hosts } : {}) };
+        v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", ...(hosts.length ? { hosts } : {}) };
       }
     }
     if (alts.length >= 2) v = { ...(v || {}), alts };

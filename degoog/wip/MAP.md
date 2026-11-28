@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (426 lines)
+## server/03-data.js (429 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -63,16 +63,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `semStart` :220
   - `cmuFor` :222
 - **Knowledge panel data (Wikidata + Wikipedia), server part** :242
-  - `kpPlan` :261
-  - `ibDate` :284
-  - `ibTpl` :290
-  - `ibClean` :303
-  - `kpInfobox` :313
-  - `hostOf` :342
-  - `kpText` :345
-  - `kpFor` :365
+  - `kpPlan` :264
+  - `ibDate` :287
+  - `ibTpl` :293
+  - `ibClean` :306
+  - `kpInfobox` :316
+  - `hostOf` :345
+  - `kpText` :348
+  - `kpFor` :368
 
-## server/04-pages.js (324 lines)
+## server/04-pages.js (365 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -97,14 +97,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ldOffers` :196
   - `productFrom` :208
   - `nameKey` :226
-  - `productMerge` :230
-  - `pageHtml` :255
-  - `productFor` :266
-  - `starLine` :294
-  - `qvDomains` :301
-  - `qvBlocked` :302
-  - `qvCount` :304
-  - `starsFor` :310
+  - `listPrice` :232
+  - `productMerge` :233
+  - `pageHtml` :253
+  - `productFor` :264
+  - `starLine` :292
+  - `qvDomains` :299
+  - `qvBlocked` :300
+  - `qvCount` :302
+  - `starsFor` :308
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :323
+  - `srcKind` :326
+  - `ago` :337
+  - `num` :338
+  - `srcCard` :339
+  - `srcFor` :349
 
 ## server/05-sports.js (86 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
@@ -176,28 +183,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `doiAsk` :49
   - `doiNames` :56
 
-## server/09-flags.js (137 lines)
+## server/09-flags.js (141 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
   - `readFlags` :11
   - `saveFlags` :12
   - `flagIssue` :13
-  - `flagOpen` :14
-  - `flagCats` :18
-  - `flagCtxClean` :21
-  - `flagSnapClean` :33
-  - `flagPick` :42
-  - `flagPrompt` :56
-  - `aiAsk` :59
-  - `flagCount` :86
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :87
-  - `flagDue` :89
-  - `fixedNews` :92
-  - `flagPrune` :105
-  - `pcWrite` :110
-  - `pcListen` :122
-  - `searchSeen` :132
+  - `flagOpen` :16
+  - `flagCats` :22
+  - `flagCtxClean` :25
+  - `flagSnapClean` :37
+  - `flagPick` :46
+  - `flagPrompt` :60
+  - `aiAsk` :63
+  - `flagCount` :90
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :91
+  - `flagDue` :93
+  - `fixedNews` :96
+  - `flagPrune` :109
+  - `pcWrite` :114
+  - `pcListen` :126
+  - `searchSeen` :136
 
 ## server/10-needs.js (130 lines)
   - `needsParse` :22
@@ -241,41 +248,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctResults` :71
   - `rankPart` :81
 
-## server/12-routes.js (458 lines)
+## server/12-routes.js (462 lines)
   - route `/flag` :6
   - route `/flags` :25
-  - route `/fixednews` :48
-  - route `/vis` :59
-  - route `/status` :72
-  - route `/needs` :86
-  - route `/seen` :96
-  - route `/shape` :102
-  - route `/sides` :108
-  - route `/speed` :114
-  - route `/cut` :120
-  - route `/rank` :126
-  - route `/near` :137
-  - route `/fix` :147
-  - route `/qs` :167
-  - route `/relay` :178
-  - route `/sites` :198
-  - route `/why` :216
-  - route `/wd` :221
-  - route `/product` :230
-  - route `/qv` :240
-  - route `/qvs` :248
-  - route `/arch` :257
-  - route `/kp` :265
-  - route `/sports` :273
-  - route `/cmu` :281
-  - route `/eol` :289
-  - route `/aiimg` :299
-  - route `/seo` :309
-  - route `/prefs` :319
-  - route `/perf` :325
-  - route `/learn` :341
-  - route `/yt` :354
-  - route `/hd` :364
+  - route `/fixednews` :49
+  - route `/vis` :60
+  - route `/status` :73
+  - route `/needs` :87
+  - route `/seen` :97
+  - route `/shape` :103
+  - route `/sides` :109
+  - route `/speed` :115
+  - route `/cut` :121
+  - route `/rank` :127
+  - route `/near` :138
+  - route `/fix` :148
+  - route `/qs` :168
+  - route `/relay` :179
+  - route `/sites` :199
+  - route `/why` :217
+  - route `/wd` :222
+  - route `/product` :231
+  - route `/qv` :244
+  - route `/qvs` :252
+  - route `/arch` :261
+  - route `/kp` :269
+  - route `/sports` :277
+  - route `/cmu` :285
+  - route `/eol` :293
+  - route `/aiimg` :303
+  - route `/seo` :313
+  - route `/prefs` :323
+  - route `/perf` :329
+  - route `/learn` :345
+  - route `/yt` :358
+  - route `/hd` :368
 
 ## page/01-base.js (207 lines)
   - `bridge` :3
@@ -432,20 +439,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :310
   - `onlyPass` :324
 
-## page/10-panels.js (281 lines)
+## page/10-panels.js (223 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
   - `starsWanted` :71
   - `starsPass` :73
   - `meanPass` :105
-- **Knowledge panel (spec 3)** :124
-  - `kpWanted` :132
-  - `kpCard` :138
-  - `kpPass` :181
-  - `money` :212
-  - `prodCard` :213
-  - `productPass` :237
+- **Glance card (v104; replaces the knowledge and product panels)** :124
+  - `kpWanted` :130
+  - `glanceCard` :136
+  - `glanceOn` :158
+  - `kpPass` :159
+  - `productPass` :188
 
 ## page/11-init.js (137 lines)
   - `tabKind` :2
@@ -544,7 +550,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questionStyle` :618
   - `prodShow` :622
 
-## answers.js (831 lines)
+## answers.js (864 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -596,23 +602,30 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpNorm` :622
   - `kpMatch` :628
   - `kpLine` :647
-  - `meanWords` :653
-  - `meaningLine` :654
-  - `visualQ` :684
-  - `deeplUrl` :689
-  - `answer` :699
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :706
-  - `snipStem` :717
-  - `snipQuery` :718
-  - `snipSentences` :727
-  - `HAS_NUM` :750
-  - `HAS_DATE` :751
-  - `mentions` :752
-  - `snipBlocked` :754
-  - `featuredSnippetAI` :772
-  - `featuredSnippet` :787
-  - `qaStem` :823
-  - `qaAbout` :824
+  - `glWords` :652
+  - `glanceFacts` :656
+  - `capFirst` :661
+  - `kpGlance` :663
+  - `glMoney` :667
+  - `prodGlance` :669
+  - `srcGlance` :680
+  - `meanWords` :686
+  - `meaningLine` :687
+  - `visualQ` :717
+  - `deeplUrl` :722
+  - `answer` :732
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :739
+  - `snipStem` :750
+  - `snipQuery` :751
+  - `snipSentences` :760
+  - `HAS_NUM` :783
+  - `HAS_DATE` :784
+  - `mentions` :785
+  - `snipBlocked` :787
+  - `featuredSnippetAI` :805
+  - `featuredSnippet` :820
+  - `qaStem` :856
+  - `qaAbout` :857
 
 ## ctcheck.js (248 lines)
   - `row` :8
@@ -642,7 +655,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (927 lines)
+## custom.css (906 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -712,25 +725,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - CMU card details :724
 - Sports card :731
 - Knowledge panel (spec 3) :748
-- Wide screens :768
-- Same-shape results (spec 8) :782
-- "Only reddit :784
-- "Open archived copy" :787
-- Images row (spec 12) :791
-- Quick view :799
-- Meaning line :812
-- Site icons are back (user, 2026-11-23) :819
-- Menu lines are tap targets :822
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :825
-- Line breaks that read well, for every piece of text :838
-- Phones :846
-- Image/video preview :852
-- Image AI :856
-- ===== M4 :860
-- CJK opening bracket first in a title or snippet :887
-- Product panel (M6) :890
-- Loading placeholders in the shape of what comes (script :900
-- "Fixed" note (page/06 fixedNote) :919
+- Glance card (v104) :756
+- Same-shape results (spec 8) :770
+- "Only reddit :772
+- "Open archived copy" :775
+- Images row (spec 12) :779
+- Quick view :787
+- Meaning line :800
+- Site icons are back (user, 2026-11-23) :807
+- Menu lines are tap targets :810
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :813
+- Line breaks that read well, for every piece of text :826
+- Phones :834
+- Image/video preview :840
+- Image AI :844
+- ===== M4 :848
+- CJK opening bracket first in a title or snippet :875
+- Loading placeholders in the shape of what comes (script :879
+- "Fixed" note (page/06 fixedNote) :898
 
 ## vision/app.py (191 lines)
   - `load` :21

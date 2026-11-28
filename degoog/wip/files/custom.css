@@ -753,31 +753,19 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-kp-name { display: block; font-size: 20px; line-height: 26px; font-weight: 500; color: var(--text-primary) !important; text-decoration: none; overflow-wrap: anywhere; }
 .ct-kp-name:hover { text-decoration: underline; }
 .ct-kp-type { margin-top: 1px; font-size: 13px; line-height: 18px; color: var(--text-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.ct-kp-line { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
-.ct-kp-ext { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--text-snippet); }
-.ct-kp-wl { color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
-.ct-kp-wl:hover { text-decoration: underline; }
-.ct-kp-facts { margin: 10px 0 0; padding: 0; font-size: 14px; line-height: 20px; }
-.ct-kp-f { display: flex; gap: 6px; padding: 2px 0; }
-.ct-kp-f dt { flex: none; font-weight: 500; color: var(--text-primary); }
-.ct-kp-f dt::after { content: ":"; }
-.ct-kp-f dd { margin: 0; min-width: 0; color: var(--text-snippet); overflow-wrap: anywhere; }
-.ct-kp-src { margin-top: 10px; font-size: 12px; line-height: 16px; color: var(--text-cite); }
-.ct-kp-open { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 -10px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--text-link); cursor: pointer; }
-.ct-kp-more .ct-kp-ext { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-/* Wide screens: right column, top-aligned with the first result, out of the list's flow (moves nothing) */
-.ct-kp-photo { width: 100%; aspect-ratio: 16 / 9; margin-bottom: 12px; border-radius: 12px; overflow: hidden; background: var(--bg-light); }
-.ct-kp-photo.ct-kp-portrait { float: right; width: 96px; height: 120px; aspect-ratio: auto; margin: 0 0 8px 12px; }
-.ct-kp-photo img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
-.ct-kp-photo img.ct-on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .ct-kp-photo img { transition: none; } }
-.ct-kp-wide .ct-kp-ext { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; clear: none; }
-.ct-kp-wide .ct-kp-facts { clear: both; }
-@media (min-width: 1180px) {
-  #results-list:has(> .ct-kp-wide) { position: relative; }
-  .ct-kp-wide { position: absolute; top: 0; left: calc(100% + 40px); width: 320px; margin: 0; }
-}
-@media (max-width: 1179px) { .ct-kp-wide { display: none; } }
+/* Glance card (v104): name, muted what-it-is, label (muted) + value (bold) rows, one action + the source on the
+   right; the same at the top of the results on phone and PC */
+.ct-glance { padding: 12px 16px; border: 1px solid var(--border-light, rgba(127,127,127,.25)); border-radius: 12px; }
+.ct-gl-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 8px 0 0; padding: 0; font-size: 14px; line-height: 20px; }
+.ct-gl-f { display: contents; }
+.ct-gl-f dt { color: var(--text-secondary); }
+.ct-gl-f dd { margin: 0; min-width: 0; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.ct-gl-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.ct-gl-act { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; font-size: 14px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+.ct-gl-act:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
+.ct-gl-src { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--text-cite) !important; text-decoration: none; white-space: nowrap; }
+.ct-gl-src:hover { text-decoration: underline; }
+@media (pointer: coarse) { .ct-gl-act { min-height: 44px; } .ct-gl-src { min-height: 44px; display: inline-flex; align-items: center; } }
 
 /* Same-shape results (spec 8): "PDF" and reply counts sit on the source line like the Paywall word */
 .result-url-row .ct-pdf { color: var(--text-cite); font-weight: 500; }
@@ -887,15 +875,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* CJK opening bracket first in a title or snippet: pulled back by its built-in blank half (script.js hang) */
 .ct-hang { margin-left: -0.5em; }
 
-/* Product panel (M6): the info panel's look; on wide screens in the right column (under the info panel if any) */
-.ct-prod { margin: 8px 0 20px; color: var(--text-primary); }
-.ct-kp-wide > .ct-prod { margin: 0; }
-.ct-kp-wide > .ct-prod:not(:first-child) { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border, rgba(127,127,127,.25)); }
-.ct-prod-photo { width: 100%; aspect-ratio: 4 / 3; margin-bottom: 12px; border-radius: 12px; overflow: hidden; background: rgba(127,127,127,.08); }
-.ct-prod-photo img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .15s; }
-.ct-prod-photo img.ct-on { opacity: 1; }
-.ct-prod:not(.ct-prod-wide) .ct-prod-photo { float: right; width: 88px; aspect-ratio: 1; margin: 0 0 8px 12px; }
-.ct-prod .ct-kp-facts { clear: both; }
 
 /* Loading placeholders in the shape of what comes (script.js skel): measured rows for list tabs, the real grid for
    Images; pictures keep the same shimmer until they've loaded and the image AI answered, then fade in */
