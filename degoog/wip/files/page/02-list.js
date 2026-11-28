@@ -147,7 +147,7 @@ const listPass = () => {
   // Worked out after this pass, so it never holds up drawing.
   if (SEO_ON && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
     LP.seo = true;
-    const q = (() => { try { return new URL(key).searchParams.get("q") || ""; } catch { return ""; } })();
+    const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
     const seoItems = items.map((x) => ({ url: x.url, title: x.title, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
     if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
   }

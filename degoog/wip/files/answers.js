@@ -679,35 +679,48 @@ export const prodGlance = (p, q) => {
 // Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
 export const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
 
-// ----- Meaning line (spec 9): the search's words have several meanings (Wikidata's matches for them), and the
-// results cover just one: "Also: snakes · Monty Python", each a search that adds the word. Results covering two or
-// more meanings (mercury: planet, element, bank) get no line. Never reorders or interleaves results.
-const MEAN_STOP = new Set("about after also american british from into known like main more most other over part such than that their them then there these they this used uses using very were what when where which while with within without world".split(" "));
-const meanWords = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !MEAN_STOP.has(w)).map((w) => w.replace(/(?<=\w{3})s$/, "")));
-export const meaningLine = (q, alts, texts) => {
-  const s = String(q || "").trim().toLowerCase();
+// ----- Meaning switcher (spec 9, v105): the search's words name several things (Wikidata items with exactly that
+// name and an English Wikipedia article, server/03 kpFor `alts`) -> one row of chips, each a search for one meaning.
+// The meaning the results are about is marked as the one you're on: when the page's results cover it and no other.
+// Mixed results: nothing marked. Never filters, reorders or learns: a chip is your tap to a new search, and after a
+// switch the row stays (sessionStorage, page/10) with "All meanings" one tap back to the plain search.
+// No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
+const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
+const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
+const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+export const meaningSwitch = (q, alts, texts) => {
+  const s = String(q || "").trim();
   if (!s || !Array.isArray(alts) || alts.length < 2) return null;
   const qw = meanWords(s);
-  const sets = alts.map((a) => { const w = meanWords(a.desc); for (const x of meanWords(a.label)) if (!qw.has(x)) w.add(x); for (const x of qw) w.delete(x); return w; });
+  // Each meaning's own words: its description's (+ label words the search lacks), minus the search's and minus any
+  // word another meaning shares (those tell nothing apart)
+  const sets = alts.map((a) => { const w = meanWords(a.desc); for (const x of meanWords(a.label)) w.add(x); for (const x of qw) w.delete(x); return w; });
   const count = new Map();
   for (const w of sets) for (const x of w) count.set(x, (count.get(x) || 0) + 1);
   const own = sets.map((w) => [...w].filter((x) => count.get(x) === 1));
-  const docs = (texts || []).slice(0, 10).map((t) => meanWords(t));
+  const docs = (texts || []).map((t) => meanWords(t));
   const cov = own.map((ws) => docs.filter((d) => ws.some((x) => d.has(x))).length);
   const top = cov.indexOf(Math.max(...cov));
-  if (cov[top] < 3 || cov.some((c, i) => i !== top && c > 0)) return null;
+  const cur = cov[top] > 0 && cov.every((c, i) => i === top || c === 0) ? top : -1;
   const chips = [];
   alts.forEach((a, i) => {
-    if (i === top || !own[i].length || chips.length >= 3) return;
-    const label = String(a.label).trim(), ll = label.toLowerCase();
-    if (ll !== s && ` ${ll.replace(/[^\p{L}\p{N}]+/gu, " ")} `.includes(` ${s.replace(/[^\p{L}\p{N}]+/gu, " ")} `)) { if (!chips.some((c) => c.q === label)) chips.push({ text: label, q: label }); return; }
-    // the description's last own word ("family of snakes" -> "snake", as the search would say it)
-    const dw = String(a.desc).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => own[i].includes(w.replace(/(?<=\w{3})s$/, "")));
-    const w = dw.length ? dw[dw.length - 1] : own[i][0];
-    const nq = `${String(q).trim()} ${w}`;
-    if (!chips.some((c) => c.q === nq)) chips.push({ text: w, q: nq });
+    if (!own[i].length) return;
+    // The chip's word: the last own word of what the thing is, before where it is ("family of snakes" -> "snakes",
+    // "roller coaster at Efteling" -> "coaster", "city in Pennsylvania" -> "city"), as the search would add it
+    const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
+    const head = what.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
+    const w = head.length ? head[head.length - 1] : own[i][0];
+    const nq = i === cur ? s : `${s} ${w}`;
+    if (chips.some((c) => c.text === w || c.q === nq)) return;
+    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
   });
-  return chips.length ? chips : null;
+  return chips.length >= 2 ? chips : null;
+};
+// After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
+export const meaningAfter = (chips, base, q) => {
+  const s = String(q || "").trim().toLowerCase();
+  if (!Array.isArray(chips) || !chips.some((c) => String(c.q).toLowerCase() === s)) return null;
+  return [{ text: "All meanings", q: base, cur: false, title: base }, ...chips.map((c) => ({ ...c, q: c.cur ? `${base} ${c.text}` : c.q, cur: false })).map((c) => ({ ...c, cur: String(c.q).toLowerCase() === s }))];
 };
 
 // ----- Images row (spec 12): searches that clearly want pictures, from their words -----

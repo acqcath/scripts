@@ -115,7 +115,7 @@ const sidesPass = () => {
     const nd = ready("needs", key);
     if (nd === undefined || !list.querySelector(".result-item")) return;
     SD.asked = true;
-    let pg = 1; try { pg = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+    let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     if (!nd || pg > 1 || !CT.questionStyle(nd)) { SD.done = true; return; }
     const rs = topRes(8);
     SD.rs = rs;
@@ -265,7 +265,7 @@ const ansPass = () => {
   if (ansFor !== key) {
     ansFor = key;
     let q = "", page = 1;
-    try { const u = new URL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
+    try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
     aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
     g.querySelectorAll(".ct-ans, .ct-ai").forEach((x) => x.remove());
@@ -275,7 +275,7 @@ const ansPass = () => {
   // later than that they're dropped for this page (the server keeps them for the next search)
   if (!ansVal && drawnFor !== key && document.querySelector("#results-list .result-item")) {
     let q = "";
-    try { q = new URL(key).searchParams.get("q") || ""; } catch {}
+    try { q = keyURL(key).searchParams.get("q") || ""; } catch {}
     const j = ready("eol", key), w = ready("wd", key), cm = ready("cmu", key);
     if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
@@ -284,7 +284,7 @@ const ansPass = () => {
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
     let pg = 1;
-    try { pg = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+    try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
@@ -329,7 +329,7 @@ const onlyPass = () => {
   onlyKey = key;
   document.querySelectorAll(".ct-only").forEach((x) => x.remove());
   let page = 1;
-  try { page = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
   const q = curQ();
   if (page > 1) return;
   const d = CT.onlyLine(q, rows.map((x) => siteOf(rowHost(x))));

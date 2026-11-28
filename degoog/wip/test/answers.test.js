@@ -157,16 +157,23 @@ test("images row: clearly visual searches from their words", () => {
   for (const q of ["golden gate bridge", "how to reset airpods", "image processing python", "resize photo", "logo generator", "!images cats", ""]) expect([q, A.visualQ(q)]).toEqual([q, false]);
 });
 
-(HAS_RECS ? test : test.skip)("meaning line: only when the results cover one meaning; tap adds the word", () => {
-  const R = JSON.parse(require("node:zlib").gunzipSync(require("node:fs").readFileSync(new URL("../rec/ct-recordings.json.gz", import.meta.url))));
-  const texts = (q) => R.searches.find((x) => x.q === q && !x.type).results.map((r) => `${r.title} ${r.snippet}`);
+test("meaning switcher: every meaning named, the one the results cover marked, none marked when mixed", () => {
   // Descriptions written the way Wikidata writes them (not fetched here)
-  const python = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Pythonidae", desc: "family of snakes" }, { label: "Monty Python", desc: "British comedy troupe" }];
-  expect(A.meaningLine("python", python, texts("python"))).toEqual([{ text: "snakes", q: "python snakes" }, { text: "Monty Python", q: "Monty Python" }]);
-  const mercury = [{ label: "Mercury", desc: "planet closest to the Sun" }, { label: "mercury", desc: "chemical element with symbol Hg and atomic number 80" }, { label: "Mercury", desc: "American financial technology company" }];
-  expect(A.meaningLine("mercury", mercury, texts("mercury"))).toBeNull(); // results cover the planet, the element and the bank
-  expect(A.meaningLine("python", python.slice(0, 1), texts("python"))).toBeNull();
-  expect(A.meaningLine("python", python, ["a", "b"])).toBeNull();
+  const py = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
+  const lang = Array.from({ length: 6 }, (_, i) => `Python ${i}: a tutorial for the programming language`);
+  expect(A.meaningSwitch("python", py, lang)).toEqual([
+    { text: "language", q: "python", cur: true, title: "Python: general-purpose programming language" },
+    { text: "reptiles", q: "python reptiles", cur: false, title: "Python: genus of reptiles" },
+    { text: "snakes", q: "python snakes", cur: false, title: "Pythonidae: family of snakes" }]);
+  // one result about the snakes among them: mixed, nothing marked, every chip a search
+  const mixed = A.meaningSwitch("python", py, [...lang, "Ball python care: the snake that curls into a ball"]);
+  expect(mixed.map((c) => [c.q, c.cur])).toEqual([["python language", false], ["python reptiles", false], ["python snakes", false]]);
+  expect(A.meaningSwitch("python", py.slice(0, 1), lang)).toBeNull(); // one meaning: nothing to switch
+  expect(A.meaningSwitch("python", py, [])).toHaveLength(3); // no results read yet: the row, nothing marked
+  // after a tap: same row, the chosen one marked, "All meanings" back to the plain search
+  const after = A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "python snakes");
+  expect(after.map((c) => [c.text, c.q, c.cur])).toEqual([["All meanings", "python", false], ["language", "python language", false], ["reptiles", "python reptiles", false], ["snakes", "python snakes", true]]);
+  expect(A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "anything else")).toBeNull();
 });
 
 (HAS_RECS ? test : test.skip)("featured snippet: per-model how-tos get none (airpods), sentence cleanup", async () => {

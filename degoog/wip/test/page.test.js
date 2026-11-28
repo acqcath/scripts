@@ -23,6 +23,7 @@ const run = async (q, opts = {}) => {
   if (!opts.noPsl) win.CT_PSL = PSL;
   if (opts.sites) win.localStorage.setItem("ct-sites", JSON.stringify(opts.sites));
   for (const [k, v] of Object.entries(opts.store || {})) win.localStorage.setItem(k, v);
+  for (const [k, v] of Object.entries(opts.session || {})) if (v != null) win.sessionStorage.setItem(k, v);
   // The server: every bridge call fails, unless the test answers a route (opts.bridge[route] = {data, delay ms})
   win.fetch = async (url, init) => {
     // degoog's Settings routes (site choices): opts.settings(url, body) -> {status, json}
@@ -717,16 +718,28 @@ const aiKeyT = (u) => { try { const x = new URL(u); return (x.host.replace(/^www
   expect(r.errors).toEqual([]);
 });
 
-(HAS_RECS ? test : test.skip)("page: meaning line on real 'python' results (all about the language), none on real 'mercury'", async () => {
-  const alts = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Pythonidae", desc: "family of snakes" }, { label: "Monty Python", desc: "British comedy troupe" }];
-  const a = await run("python", { engines: 40, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
-  const line = a.document.querySelector("#results-list > .ct-mean");
-  expect(line && line.textContent).toBe("Also: snakes · Monty Python");
-  expect(new URL(line.querySelector("a").href).searchParams.get("q")).toBe("python snakes");
-  expect(a.document.querySelectorAll(".ct-kp").length).toBe(0); // alts only: no panel
-  const m = await run("mercury", { engines: 40, bridge: { kp: { data: { kp: { alts: [{ label: "Mercury", desc: "planet closest to the Sun" }, { label: "mercury", desc: "chemical element with symbol Hg" }] } }, delay: 5 } } });
-  expect(m.document.querySelectorAll(".ct-mean").length).toBe(0);
-  expect(a.errors.concat(m.errors)).toEqual([]);
+test("page: meaning switcher at the top on every tab; after a tap the same row with that meaning marked", async () => {
+  const alts = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Python tutorial ${i}`, url: `https://site${i}.com/python-${i}`, snippet: "Learn the programming language step by step.", sources: ["bing"] }));
+  const store = {};
+  const calls = [];
+  const a = await run("python", { res, engines: 40, calls, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
+  const row = a.document.querySelector("#results-list > .ct-mean");
+  expect(row && row === a.document.getElementById("results-list").firstElementChild).toBe(true);
+  expect([...row.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["language", true], ["reptiles", false], ["snakes", false]]);
+  expect(new URL(row.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python reptiles");
+  store["ct-mean"] = a.win.sessionStorage.getItem("ct-mean");
+  // News tab, same search: the row is there too (same data, asked on that tab)
+  const n = await run("python", { res, engines: 40, type: "news", bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
+  expect(n.document.querySelectorAll("#results-list > .ct-mean").length).toBe(1);
+  // after tapping "snakes": the next page shows the same row, "All meanings" first, snakes marked
+  const s2 = await run("python snakes", { res, session: store });
+  const r2 = s2.document.querySelector("#results-list > .ct-mean");
+  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["All meanings", false], ["language", false], ["reptiles", false], ["snakes", true]]);
+  // a search with one meaning: no row
+  const one = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts: alts.slice(0, 1) } }, delay: 5 } } });
+  expect(one.document.querySelectorAll(".ct-mean").length).toBe(0);
+  expect(a.errors.concat(n.errors, s2.errors, one.errors)).toEqual([]);
 });
 
 (HAS_RECS ? test : test.skip)("page: each feature's Settings switch turns it off (instant answers, quick view, paywall word)", async () => {

@@ -329,6 +329,28 @@ test("server: knowledge panel data: type from P31, facts per type with labels, a
   expect(urls.length).toBe(4);
 });
 
+test("meaning switcher data: items named exactly the search, with an English Wikipedia article, in Wikidata's order", async () => {
+  const srv = await import("../files/index.js");
+  const asked = [];
+  srv.default.init({ id: "clean-titles", fetch: async (u) => {
+    const q = new URL(u), a = q.searchParams.get("action");
+    if (a === "wbsearchentities") { asked.push(q.searchParams.get("limit")); return new Response(JSON.stringify({ search: [
+      { id: "Q28865", label: "Python", description: "general-purpose programming language" },
+      { id: "Q271", label: "Python", description: "genus of reptiles" },
+      { id: "Q83", label: "Python Software Foundation", description: "nonprofit organization" },
+      { id: "Q9", label: "Pythonidae", description: "family of snakes", match: { type: "alias", text: "pythons" } },
+      { id: "Q7", label: "Python", description: "village in Nowhere" },
+      { id: "Q5", label: "Python", description: "Wikimedia disambiguation page" }] })); }
+    if (a === "wbgetentities" && q.searchParams.get("props") === "sitelinks") return new Response(JSON.stringify({ entities: { Q28865: { sitelinks: { enwiki: { title: "Python (programming language)" } } }, Q271: { sitelinks: { enwiki: { title: "Python (genus)" } } }, Q9: { sitelinks: { enwiki: { title: "Pythonidae" } } }, Q7: { sitelinks: {} } } }));
+    return new Response("", { status: 404 });
+  } });
+  const kp = await srv.kpFor("python meanings test");
+  expect(kp).toBeNull(); // no item named that
+  const k2 = await srv.kpFor("python");
+  expect(k2.alts.map((x) => x.desc)).toEqual(["general-purpose programming language", "genus of reptiles", "family of snakes"]);
+  expect(asked[0]).toBe("50");
+});
+
 test("Bing suggestions: exponential backoff from 1 minute, capped at 1 hour", async () => {
   const srv = await import("../files/index.js");
   expect([1, 2, 3, 4, 6, 7, 20].map(srv.bingBackoff)).toEqual([60000, 120000, 240000, 480000, 1920000, 3600000, 3600000]);

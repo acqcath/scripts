@@ -111,6 +111,8 @@ for (const m of ["pushState", "replaceState"]) {
 }
 addEventListener("popstate", (e) => { SG++; SGk = sgKey(e.state) || ""; }, true);
 const searchId = () => `${urlId(location.href)}|${SG}`;
+// A search id as an address (without its "|counter"): parsing the id itself read q as "python|0" (v105 fix)
+const keyURL = (k) => new URL(String(k).replace(/\|\d+$/, ""));
 const sameSearch = (k) => searchId() === k;
 // Same-shape results (spec 8): the search names a type of result (pdf, reddit, docs, recipe, video…) or a site to
 // filter by: a plain list of that type, with no boxes, rows, panels, People also ask or AI on top.

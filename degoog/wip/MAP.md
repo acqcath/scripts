@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (429 lines)
+## server/03-data.js (437 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -284,7 +284,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :358
   - route `/hd` :368
 
-## page/01-base.js (207 lines)
+## page/01-base.js (209 lines)
   - `bridge` :3
   - `aiKey` :22
   - `fadeIn` :73
@@ -293,14 +293,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `urlId` :91
   - `sgKey` :100
   - `searchId` :113
-  - `sameSearch` :114
-  - `curQ` :117
-  - `shaped` :118
-  - `nameLike` :127
-  - `stripTail` :128
-  - `cleanTitle` :139
-  - `readQuery` :187
-  - `junk` :199
+  - `keyURL` :115
+  - `sameSearch` :116
+  - `curQ` :119
+  - `shaped` :120
+  - `nameLike` :129
+  - `stripTail` :130
+  - `cleanTitle` :141
+  - `readQuery` :189
+  - `junk` :201
 
 ## page/02-list.js (364 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -342,16 +343,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :215
   - `scan` :224
 
-## page/04-early.js (264 lines)
+## page/04-early.js (268 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
   - `ask` :60
   - `ready` :65
   - `earlyStart` :67
-  - `nearWord` :144
-  - `lower` :155
-  - `extras` :157
+  - `nearWord` :148
+  - `lower` :159
+  - `extras` :161
 
 ## page/05-sites-tools.js (324 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -439,19 +440,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :310
   - `onlyPass` :324
 
-## page/10-panels.js (223 lines)
+## page/10-panels.js (240 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
   - `starsWanted` :71
   - `starsPass` :73
-  - `meanPass` :105
-- **Glance card (v104; replaces the knowledge and product panels)** :124
-  - `kpWanted` :130
-  - `glanceCard` :136
-  - `glanceOn` :158
-  - `kpPass` :159
-  - `productPass` :188
+  - `meanRow` :108
+  - `meanTop` :119
+  - `meanPass` :120
+- **Glance card (v104; replaces the knowledge and product panels)** :141
+  - `kpWanted` :147
+  - `glanceCard` :153
+  - `glanceOn` :175
+  - `kpPass` :176
+  - `productPass` :205
 
 ## page/11-init.js (137 lines)
   - `tabKind` :2
@@ -550,7 +553,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questionStyle` :618
   - `prodShow` :622
 
-## answers.js (864 lines)
+## answers.js (877 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -609,23 +612,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glMoney` :667
   - `prodGlance` :669
   - `srcGlance` :680
-  - `meanWords` :686
-  - `meaningLine` :687
-  - `visualQ` :717
-  - `deeplUrl` :722
-  - `answer` :732
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :739
-  - `snipStem` :750
-  - `snipQuery` :751
-  - `snipSentences` :760
-  - `HAS_NUM` :783
-  - `HAS_DATE` :784
-  - `mentions` :785
-  - `snipBlocked` :787
-  - `featuredSnippetAI` :805
-  - `featuredSnippet` :820
-  - `qaStem` :856
-  - `qaAbout` :857
+  - `meanFold` :689
+  - `meanWords` :690
+  - `meaningSwitch` :691
+  - `meaningAfter` :720
+  - `visualQ` :730
+  - `deeplUrl` :735
+  - `answer` :745
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :752
+  - `snipStem` :763
+  - `snipQuery` :764
+  - `snipSentences` :773
+  - `HAS_NUM` :796
+  - `HAS_DATE` :797
+  - `mentions` :798
+  - `snipBlocked` :800
+  - `featuredSnippetAI` :818
+  - `featuredSnippet` :833
+  - `qaStem` :869
+  - `qaAbout` :870
 
 ## ctcheck.js (248 lines)
   - `row` :8
@@ -655,7 +660,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (906 lines)
+## custom.css (909 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -731,18 +736,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - "Open archived copy" :775
 - Images row (spec 12) :779
 - Quick view :787
-- Meaning line :800
-- Site icons are back (user, 2026-11-23) :807
-- Menu lines are tap targets :810
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :813
-- Line breaks that read well, for every piece of text :826
-- Phones :834
-- Image/video preview :840
-- Image AI :844
-- ===== M4 :848
-- CJK opening bracket first in a title or snippet :875
-- Loading placeholders in the shape of what comes (script :879
-- "Fixed" note (page/06 fixedNote) :898
+- Meaning switcher (v105) :800
+- Site icons are back (user, 2026-11-23) :810
+- Menu lines are tap targets :813
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :816
+- Line breaks that read well, for every piece of text :829
+- Phones :837
+- Image/video preview :843
+- Image AI :847
+- ===== M4 :851
+- CJK opening bracket first in a title or snippet :878
+- Loading placeholders in the shape of what comes (script :882
+- "Fixed" note (page/06 fixedNote) :901
 
 ## vision/app.py (191 lines)
   - `load` :21

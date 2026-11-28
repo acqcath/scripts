@@ -77,7 +77,7 @@ const starsPass = () => {
   if (!rows.length) return;
   starsKey = key;
   let page = 1;
-  try { page = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
   if (page > 1 || !starsWanted(curQ())) return;
   const ask = [];
   for (const el of rows) {
@@ -99,26 +99,43 @@ const starsPass = () => {
   }).catch(() => {}), 0);
 };
 
-// Meaning line (spec 9): "Also: snakes · Monty Python" above the results when the words have several meanings and
-// the results cover one (CT.meaningLine, from the knowledge panel's answer). Results pass only, never later.
+// Meaning switcher (spec 9, v105): one row of chips when the search's words name several things (CT.meaningSwitch
+// on the kp answer's alts); the meaning the results are about is marked. Every tab, phone and PC, at the very top of
+// the results; drawn before paint only (never moves what's on screen). After a tap, the next page shows the same row
+// with that chip marked and "All meanings" first (sessionStorage ct-mean: this tab of the browser only, never learned).
 let meanKey = "";
+const MEAN_KEY = "ct-mean";
+const meanRow = (chips) => {
+  const row = mk("nav", "ct-mean");
+  row.setAttribute("aria-label", "Meanings");
+  for (const c of chips) {
+    const a = mk(c.cur ? "span" : "a", `ct-mean-a${c.cur ? " ct-mean-cur" : ""}`, c.text);
+    if (c.cur) a.setAttribute("aria-current", "true"); else a.href = goTo(c.q);
+    if (c.title) a.title = c.title;
+    row.append(a);
+  }
+  return row;
+};
+const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.classList.contains("ct-mean")) m.after(el); else list.prepend(el); };
 const meanPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
-  if (!webTab || !list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
-  const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none");
+  if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
+  const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   if (!rows.length) return;
+  const q = curQ();
+  let st = null; try { st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); } catch {}
+  let chips = st && st.base && String(st.base).toLowerCase() !== q.trim().toLowerCase() ? CT.meaningAfter(st.chips, st.base, q) : null;
+  if (!chips) {
+    const d = ready("kp", key);
+    if (d === undefined) return; // still waiting: the next pass before paint tries again
+    meanKey = key;
+    const alts = d && d.kp && d.kp.alts;
+    chips = alts && CT.meaningSwitch(q, alts, rows.map((x) => x.textContent || ""));
+    if (chips) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips })); } catch {}
+  }
   meanKey = key;
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  const d = ready("kp", key), alts = d && d.kp && d.kp.alts;
-  if (!alts) return;
-  const q = curQ();
-  const chips = CT.meaningLine(q, alts, rows.slice(0, 10).map((x) => `${x.querySelector("a.result-title")?.textContent || ""} ${x.querySelector(".result-snippet")?.textContent || ""}`));
-  if (!chips) return;
-  const line = mk("div", "ct-mean");
-  line.append(mk("span", "ct-mean-l", "Also: "));
-  chips.forEach((c, i) => { if (i) line.append(mk("span", "ct-mean-dot", " · ")); const a = mk("a", "ct-mean-a", c.text); a.href = goTo(c.q); line.append(a); });
-  const after = [...list.children].find((x) => x.classList.contains("ct-kp") || x.classList.contains("ct-only"));
-  if (after) after.after(line); else list.prepend(line);
+  if (chips) list.prepend(meanRow(chips));
 };
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====
@@ -127,8 +144,8 @@ const meanPass = () => {
 // (no side column). Data: Wikidata/Wikipedia (kp, asked at page load), the top pages' JSON-LD (product) and, for a
 // repo/package/paper among the top results, GitHub/npm/PyPI/OpenAlex (product route's src). People: only those with
 // an English Wikipedia article (public figures). Glance-level only: deeper reading is the source's job.
-const kpWanted = (q) => {
-  if (!webTab || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || AI_WORDS.test(q)) return false;
+const kpWanted = (q, anyTab) => {
+  if ((!webTab && !anyTab) || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || AI_WORDS.test(q)) return false;
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
@@ -161,7 +178,7 @@ const kpPass = () => {
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
   if (!list || !webTab || SHOW.kp === false || glanceOn(list)) return;
   const d = ready("kp", key), kp = d && d.kp;
-  if (!kp || !kp.title || !kp.name) return;
+  if (!kp || !kp.title || !kp.name || early.get("kp").meanOnly) return;
   const late = drawnFor === key;
   // Late (after the results are on screen): only in place of the AI spot, so the list moves by the small difference
   // in height instead of the whole card
@@ -176,7 +193,7 @@ const kpPass = () => {
   // Its place by worth (M2): the info share x the AI's score for the page it replaces; else on top
   const fit = Math.max(...m.wiki.map((i) => info(rows[i])?.ai).filter((x) => typeof x === "number"));
   const at = !late && isFinite(fit) && byWorth("info", fit);
-  if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); } else list.prepend(card);
+  if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); } else meanTop(list, card);
   if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); } // the card is what's on top now
 };
 
@@ -193,7 +210,7 @@ const productPass = () => {
     const nd = ready("needs", key);
     if (nd === undefined || !list.querySelector(".result-item")) return;
     PD.asked = true;
-    let pg = 1; try { pg = Number(new URL(key).searchParams.get("page") || 1); } catch {}
+    let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     if (pg > 1 || shaped()) { PD.done = true; return; }
     const rs = topRes(6), q = curQ();
     bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {
@@ -206,9 +223,9 @@ const productPass = () => {
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
-  if (drawnFor !== key) { PD.done = true; list.prepend(card); return; }
+  if (drawnFor !== key) { PD.done = true; meanTop(list, card); return; }
   const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
-  if (v[0] && v[0].getBoundingClientRect().top >= innerHeight) { PD.done = true; list.prepend(card); return; }
+  if (v[0] && v[0].getBoundingClientRect().top >= innerHeight) { PD.done = true; meanTop(list, card); return; }
   const below = v.find((el) => el.getBoundingClientRect().top >= innerHeight);
   if (!below) return; // wait for endless scroll to put a result below the screen
   PD.done = true;

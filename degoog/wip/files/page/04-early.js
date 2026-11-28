@@ -60,7 +60,7 @@ const early = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "kp") safe("kp", kpPass); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
 };
 const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? e.data : undefined; };
 let earlyFor = "";
@@ -71,7 +71,7 @@ const earlyStart = () => {
   early.clear();
   newsPics.clear();
   let u;
-  try { u = new URL(key); } catch { return; }
+  try { u = keyURL(key); } catch { return; }
   const q = (u.searchParams.get("q") || "").trim();
   if (!q) return;
   // !deepl: straight to DeepL with the text (your search box, your action), before anything else is asked
@@ -94,7 +94,8 @@ const earlyStart = () => {
     // A team's game (ESPN): short searches made of words only go to this server, which knows the team names
     if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
-    if (!eq && !wq && !cq && (SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) ask("kp", key, { q: CT.kpQuery(q) });
+    // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
     // Images row (spec 12): the image search starts now, in parallel, for clearly visual searches: picture words, or
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
@@ -138,6 +139,9 @@ const earlyStart = () => {
     // Top stories: the News search starts now, in parallel, only for a search that looked like news last time
     if (SHOW.news && !shaped(q) && newsy.has(qHash(q))) typeGo("news", "news");
   }
+  // Other tabs: the same Wikidata answer, for the meaning switcher only (cached on the server for 12 h, so a search
+  // already made on Web costs nothing more)
+  else if (Number(u.searchParams.get("page") || 1) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
 };
 
 // Typo fix line above the results, related searches below them (Web tab), and learning from your results
@@ -162,13 +166,13 @@ const extras = () => {
   document.querySelectorAll("#ct-fix, #ct-related").forEach((e) => e.remove());
   let q = "", from = "";
   try {
-    const u = new URL(key);
+    const u = keyURL(key);
     q = (u.searchParams.get("q") || "").trim();
     from = (u.searchParams.get("ct_from") || "").trim();
   } catch {}
   if (!q) return;
   const go = (text, extra) => {
-    const u = new URL(key);
+    const u = keyURL(key);
     u.searchParams.set("q", text);
     for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
     for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);

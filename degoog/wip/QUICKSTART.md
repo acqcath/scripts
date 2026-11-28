@@ -55,7 +55,15 @@ Code is split by job into modules that build.py concatenates in NN order into ON
   PC (no side column); a late card only takes the AI spot (kp) or goes in at the first result below the screen
   (product/src). Data: kp (Wikidata, `site` = action), product JSON-LD (maker's list price only, `listPrice`), and
   `srcFor` (04-pages: GitHub/npm/PyPI/OpenAlex for a top-3 result that is a repo/package/paper, returned as `src` by
-  route /product). Next in the user's order: meaning switcher, then fact rows.
+  route /product).
+- Meaning switcher (v105, page/10 `meanPass`, core `CT.meaningSwitch`/`CT.meaningAfter`): one row of chips at the top of
+  #results-list on every tab (phone + PC; one line, scrolls sideways) when the search names several things: server
+  kpFor `alts` = wbsearchentities (limit 50) items whose label/matched alias IS the search and that have an enwiki
+  article (one batched sitelinks ask). The meaning the page's results cover (and no other) is marked; mixed = none.
+  After a tap, sessionStorage ct-mean redraws the row with that chip marked + "All meanings". Before paint only.
+  Other tabs ask kp too (`meanOnly`: no glance card); so does a search another card answers.
+- Search ids are `address|counter`: parse them with `keyURL(key)` (page/01), never `new URL(key)` (v105: that read
+  q as "python|0", so every early ask got a broken search). Next in the user's order: fact rows.
 - Reports job (v104): every way out of `SendReportsCore` logs a reason to job.txt, success too, and a send is read back
   (still waiting after the sent mark = logged). Status `job` = when the job last asked/marked; live-test shows it when
   reports wait. A report whose id is in fixed.json never counts as waiting.
