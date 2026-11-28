@@ -42,7 +42,7 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
 export const flagPick = (flags, issue, max = 60000) => {
   const head = "degoog clean-titles: fix what my degoog reported. Read degoog/wip/QUICKSTART.md in acqcath/scripts first and follow its \"Flags\" steps: " +
     "fix the code so the searches below come out right, add tests, release and merge. " +
-    "Put the id of every report the release fixes in degoog/wip/files/fixed.json (id: version), so my degoog tells me once it is in. " +
+    "Put the id of EVERY report you handled in degoog/wip/files/fixed.json (id: version that fixes it, or id: - when nothing needed changing), so my degoog tells me once the fix is in and then clears that report from my server. " +
     "Keep my searches out of the public repo.\n";
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => ({ snap: (f.snap || []).map((x) => (snip || i === fl.length - 1 ? x : { ...x, items: undefined })), id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, cats: f.cats || [], note: f.note, ctx: f.ctx || null, top: (f.top || []).map((r) => (snip ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: r.snippet } : { ai: r.ai ?? null, title: r.title, url: r.url })) })), updateIssue: issue || null });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
@@ -95,10 +95,14 @@ export const fixedNews = (list, fixed, now = Date.now()) => {
     const ver = fixed && fixed[String(f.id)];
     if (!ver || f.told) continue;
     f.told = now; f.fixed = ver; f.handed = f.handed || now;
+    if (/^-/.test(ver)) continue; // handled without a fix (nothing to change, a duplicate): cleared, no note
     out.push({ ver, what: (f.note || `"${f.q}"`).replace(/\s+/g, " ").trim().slice(0, 140) });
   }
   return out;
 };
+// A report is cleared from the server once it was handled and that release is installed (told above), so recorded
+// searches don't pile up; still waiting, or sent but not handled yet, stays
+export const flagPrune = (list) => (list || []).filter((f) => !f.told);
 // pc.json, which the PC's watcher (../autoupdate-job.ps1 $watcher, through ct-wait.js inside this container) sleeps
 // on: rev = what's waiting to be sent (changes with each new ⚑ or update problem; "" = nothing), last = when the last
 // search ran, so an update never restarts degoog in the middle of a search

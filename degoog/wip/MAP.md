@@ -176,7 +176,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `doiAsk` :49
   - `doiNames` :56
 
-## server/09-flags.js (133 lines)
+## server/09-flags.js (137 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -194,9 +194,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :87
   - `flagDue` :89
   - `fixedNews` :92
-  - `pcWrite` :106
-  - `pcListen` :118
-  - `searchSeen` :128
+  - `flagPrune` :105
+  - `pcWrite` :110
+  - `pcListen` :122
+  - `searchSeen` :132
 
 ## server/10-needs.js (130 lines)
   - `needsParse` :22
@@ -240,41 +241,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctResults` :71
   - `rankPart` :81
 
-## server/12-routes.js (457 lines)
+## server/12-routes.js (458 lines)
   - route `/flag` :6
   - route `/flags` :25
   - route `/fixednews` :48
-  - route `/vis` :58
-  - route `/status` :71
-  - route `/needs` :85
-  - route `/seen` :95
-  - route `/shape` :101
-  - route `/sides` :107
-  - route `/speed` :113
-  - route `/cut` :119
-  - route `/rank` :125
-  - route `/near` :136
-  - route `/fix` :146
-  - route `/qs` :166
-  - route `/relay` :177
-  - route `/sites` :197
-  - route `/why` :215
-  - route `/wd` :220
-  - route `/product` :229
-  - route `/qv` :239
-  - route `/qvs` :247
-  - route `/arch` :256
-  - route `/kp` :264
-  - route `/sports` :272
-  - route `/cmu` :280
-  - route `/eol` :288
-  - route `/aiimg` :298
-  - route `/seo` :308
-  - route `/prefs` :318
-  - route `/perf` :324
-  - route `/learn` :340
-  - route `/yt` :353
-  - route `/hd` :363
+  - route `/vis` :59
+  - route `/status` :72
+  - route `/needs` :86
+  - route `/seen` :96
+  - route `/shape` :102
+  - route `/sides` :108
+  - route `/speed` :114
+  - route `/cut` :120
+  - route `/rank` :126
+  - route `/near` :137
+  - route `/fix` :147
+  - route `/qs` :167
+  - route `/relay` :178
+  - route `/sites` :198
+  - route `/why` :216
+  - route `/wd` :221
+  - route `/product` :230
+  - route `/qv` :240
+  - route `/qvs` :248
+  - route `/arch` :257
+  - route `/kp` :265
+  - route `/sports` :273
+  - route `/cmu` :281
+  - route `/eol` :289
+  - route `/aiimg` :299
+  - route `/seo` :309
+  - route `/prefs` :319
+  - route `/perf` :325
+  - route `/learn` :341
+  - route `/yt` :354
+  - route `/hd` :364
 
 ## page/01-base.js (207 lines)
   - `bridge` :3
