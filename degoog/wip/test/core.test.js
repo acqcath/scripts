@@ -371,3 +371,18 @@ test("boxes hold only what's worth the results they push down; never stacked", a
   expect(CT.boxSpot(2, 5, (i) => i === 2 || i === 3)).toBe(4);
   expect(CT.boxSpot(4, 5, () => true)).toBe(5);
 });
+
+// v111: the searched-for name's own account on a shared site counts as one place (first shown, the rest folded)
+test("page plan: a name's own account on another site folds like its own site", () => {
+  const r = (url, title) => ({ url, title, snippet: `${title} snippet words here` });
+  const items = [r("https://examplenet.com/", "Examplenet home"), r("https://github.com/examplenet/examplenet", "examplenet/examplenet repo"),
+    r("https://github.com/examplenet", "Examplenet org"), r("https://github.com/someone/other", "Other project"), r("https://news.site.org/a", "Examplenet review")];
+  const p = C.planPage(items, C.listCtx("examplenet", psl));
+  const shown = p.shown.map((x) => x.url);
+  expect(shown).toContain("https://github.com/examplenet/examplenet");
+  expect(shown).not.toContain("https://github.com/examplenet");
+  expect(shown).toContain("https://github.com/someone/other");
+  const f = p.folds.get("github.com/examplenet");
+  expect(f && f.items.map((x) => x.url)).toEqual(["https://github.com/examplenet"]);
+  expect(C.acctOf("https://github.com/someone/examplenet", "examplenet")).toBe("");
+});

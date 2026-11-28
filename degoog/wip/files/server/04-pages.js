@@ -347,8 +347,10 @@ export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
 };
 const _src = new Map();
 export const srcFor = async (urls) => {
-  // the first top result (of 3) that is a repo/package/paper
-  const hit = urls.slice(0, 3).map(srcKind).find(Boolean);
+  // Only when the top result itself is a repo/package/paper: then that is what the search is about. When another page
+  // ranks first (the product's own site for "tailscale"), the search is about that, not its code (v111: the
+  // tailscale/tailscale repo card showed for a plain "tailscale")
+  const hit = srcKind(urls[0] || "");
   if (!hit) return null;
   const key = `${hit.kind}\n${hit.id.toLowerCase()}`, c = _src.get(key);
   if (c && Date.now() - c.t < TTL) return c.v;
