@@ -1,5 +1,5 @@
-// clean-titles v101
-const CT_VER = "v101";
+// clean-titles v102
+const CT_VER = "v102";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1323,11 +1323,12 @@ const answer = (q, now = Date.now(), data = {}) => {
 // (not cut off with "..."), no I/you/we wording, no per-model/version steps, and names the subject (or, for a how-to,
 // comes from a page whose title names it). How much/many/long/tall/old/far and when need a number or date in it.
 // No topic is ever filtered (user's rule): wording and sentence shape are the only tests.
-const SNIP_Q = /^(?:what(?:'s| is| are| was| were| does| do)?|who(?:'s| is| was| are| were)?|when(?: is| was| did| does| do| will)?|where(?: is| was| are| did| does)?|which|how (?:many|much|long|tall|old|far|big|deep|high|heavy|fast|often|to)|is|are|was|were|does|do|did|can|could)\b/i;
+const SNIP_Q = /^(?:what(?:'s| is| are| was| were| does| do)?|who(?:'s| is| was| are| were)?|when(?: is| was| did| does| do| will)?|where(?: is| was| are| did| does)?|which|why|how come|how (?:many|much|long|tall|old|far|big|deep|high|heavy|fast|often|to|does|do|did|is|are|was|were|can)|is|are|was|were|does|do|did|can|could)\b/i;
 const SNIP_NEEDS_NUM = /^(?:how (?:many|much|long|tall|old|far|big|deep|high|heavy|fast|often)|when)\b/i;
-const SNIP_STOP = new Set("a an the of to in on at for by from with and or is are was were be been do does did can could will would how what whats who whos when where which many much long tall old far big deep high heavy fast often there it its this that these those you your i me my we our they them he she his her".split(" "));
+const SNIP_STOP = new Set("why come a an the of to in on at for by from with and or is are was were be been do does did can could will would how what whats who whos when where which many much long tall old far big deep high heavy fast often there it its this that these those you your i me my we our they them he she his her".split(" "));
 const NUM_WORDS = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|million|billion|dozen|half|infinite)\b/i;
-const snipStem = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").replace(/(?<=\w{3})(?:es|s)$/, "");
+// plurals: "games" = "game", "boxes" = "box" (only -ses/-xes/-zes/-ches/-shes lose "es")
+const snipStem = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").replace(/(?<=\w{2}(?:[sxz]|ch|sh))es$|(?<=\w{3})s$/, "");
 const snipQuery = (q) => {
   const s = String(q || "").trim();
   if (!s || s.length > 120 || s.startsWith("!") || !SNIP_Q.test(s)) return null;
@@ -1411,6 +1412,8 @@ const featuredSnippet = (q, results) => {
       const near = mentions(s, sq.subj) + (i > 0 ? mentions(ss[i - 1], sq.subj) : 0);
       if (sq.howto) return near >= need || titleHits >= need;
       if (near < need) return false;
+      // a fact must be about everything asked: each subject word somewhere in its snippet or page title ("what are jaguar cars" never gets a sentence about the cat that only says jaguar)
+      if (mentions(`${r.snippet} ${r.title || ""}`, sq.subj) < sq.subj.length) return false;
       if (sq.when) return HAS_DATE(s);
       if (sq.num) return HAS_NUM(s);
       return true;
