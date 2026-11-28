@@ -183,7 +183,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `doiAsk` :49
   - `doiNames` :56
 
-## server/09-flags.js (141 lines)
+## server/09-flags.js (150 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -195,16 +195,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagCtxClean` :25
   - `flagSnapClean` :37
   - `flagPick` :46
-  - `flagPrompt` :60
-  - `aiAsk` :63
-  - `flagCount` :90
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :91
-  - `flagDue` :93
-  - `fixedNews` :96
-  - `flagPrune` :109
-  - `pcWrite` :114
-  - `pcListen` :126
-  - `searchSeen` :136
+  - `flagPrompt` :69
+  - `aiAsk` :72
+  - `flagCount` :99
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :100
+  - `flagDue` :102
+  - `fixedNews` :105
+  - `flagPrune` :118
+  - `pcWrite` :123
+  - `pcListen` :135
+  - `searchSeen` :145
 
 ## server/10-needs.js (130 lines)
   - `needsParse` :22
@@ -372,7 +372,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (237 lines)
+## page/06-flag.js (272 lines)
   - `flagTop` :5
   - `flagCtx` :20
 - **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :47
@@ -380,25 +380,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snapTake` :63
   - `curType` :103
   - `flagBox` :104
-  - `flagPlace` :190
-  - `flagBtn` :197
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :214
-  - `fixedNote` :218
+  - `flagPlace` :225
+  - `flagBtn` :232
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :249
+  - `fixedNote` :253
 
-## page/07-layout.js (225 lines)
+## page/07-layout.js (228 lines)
   - `topGap` :5
-  - `gapSkip` :56
-- **Loading skeletons in the shape of what comes** :71
-  - `skelGet` :78
-  - `skelPut` :79
-  - `skelKey` :80
-  - `textTop` :83
-  - `skelBlock` :87
-  - `skelShape` :89
-  - `skelLearn` :118
-  - `skel` :149
-  - `picLoad` :203
-  - `noUsage` :217
+  - `gapSkip` :59
+- **Loading skeletons in the shape of what comes** :74
+  - `skelGet` :81
+  - `skelPut` :82
+  - `skelKey` :83
+  - `textTop` :86
+  - `skelBlock` :90
+  - `skelShape` :92
+  - `skelLearn` :121
+  - `skel` :152
+  - `picLoad` :206
+  - `noUsage` :220
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
