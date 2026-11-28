@@ -248,41 +248,44 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctResults` :71
   - `rankPart` :81
 
-## server/12-routes.js (462 lines)
-  - route `/flag` :6
-  - route `/flags` :25
-  - route `/fixednews` :49
-  - route `/vis` :60
-  - route `/status` :73
-  - route `/needs` :87
-  - route `/seen` :97
-  - route `/shape` :103
-  - route `/sides` :109
-  - route `/speed` :115
-  - route `/cut` :121
-  - route `/rank` :127
-  - route `/near` :138
-  - route `/fix` :148
-  - route `/qs` :168
-  - route `/relay` :179
-  - route `/sites` :199
-  - route `/why` :217
-  - route `/wd` :222
-  - route `/product` :231
-  - route `/qv` :244
-  - route `/qvs` :252
-  - route `/arch` :261
-  - route `/kp` :269
-  - route `/sports` :277
-  - route `/cmu` :285
-  - route `/eol` :293
-  - route `/aiimg` :303
-  - route `/seo` :313
-  - route `/prefs` :323
-  - route `/perf` :329
-  - route `/learn` :345
-  - route `/yt` :358
-  - route `/hd` :368
+## server/12-routes.js (490 lines)
+  - `statusNow` :7
+  - `statusPush` :17
+  - `statusSoon` :31
+  - route `/flag` :37
+  - route `/flags` :56
+  - route `/fixednews` :83
+  - route `/vis` :94
+  - route `/status` :107
+  - route `/needs` :115
+  - route `/seen` :125
+  - route `/shape` :131
+  - route `/sides` :137
+  - route `/speed` :143
+  - route `/cut` :149
+  - route `/rank` :155
+  - route `/near` :166
+  - route `/fix` :176
+  - route `/qs` :196
+  - route `/relay` :207
+  - route `/sites` :227
+  - route `/why` :245
+  - route `/wd` :250
+  - route `/product` :259
+  - route `/qv` :272
+  - route `/qvs` :280
+  - route `/arch` :289
+  - route `/kp` :297
+  - route `/sports` :305
+  - route `/cmu` :313
+  - route `/eol` :321
+  - route `/aiimg` :331
+  - route `/seo` :341
+  - route `/prefs` :351
+  - route `/perf` :357
+  - route `/learn` :373
+  - route `/yt` :386
+  - route `/hd` :396
 
 ## page/01-base.js (209 lines)
   - `bridge` :3
