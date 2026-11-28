@@ -665,7 +665,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (931 lines)
+## custom.css (936 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -727,34 +727,34 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Tools :624
 - ⚑ Flag :631
 - Phone (touch) :661
-- ===== Answer card (local answers) :678
-- Featured snippet :692
-- ===== AI summary spot :703
-- The panel over the 3 lines :718
-- Opened with ⌄ (your tap) :726
-- CMU card details :734
-- Sports card :741
-- Knowledge panel (spec 3) :758
-- Glance card (v104) :766
-- Same-shape results (spec 8) :780
-- "Only reddit :782
-- "Open archived copy" :785
-- Images row (spec 12) :789
-- Quick view :797
-- Meaning switcher (v105) :810
-- Site icons are back (user, 2026-11-23) :820
-- Menu lines are tap targets :823
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :826
-- Line breaks that read well, for every piece of text :839
-- Phones :847
-- Image/video preview :853
-- Preview (v108, every tab with one, phone and PC) :857
-- PC :862
-- Image AI :866
-- ===== M4 :870
-- CJK opening bracket first in a title or snippet :897
-- Loading placeholders in the shape of what comes (script :901
-- "Fixed" note (page/06 fixedNote) :920
+- ===== Answer card (local answers) :683
+- Featured snippet :697
+- ===== AI summary spot :708
+- The panel over the 3 lines :723
+- Opened with ⌄ (your tap) :731
+- CMU card details :739
+- Sports card :746
+- Knowledge panel (spec 3) :763
+- Glance card (v104) :771
+- Same-shape results (spec 8) :785
+- "Only reddit :787
+- "Open archived copy" :790
+- Images row (spec 12) :794
+- Quick view :802
+- Meaning switcher (v105) :815
+- Site icons are back (user, 2026-11-23) :825
+- Menu lines are tap targets :828
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :831
+- Line breaks that read well, for every piece of text :844
+- Phones :852
+- Image/video preview :858
+- Preview (v108, every tab with one, phone and PC) :862
+- PC :867
+- Image AI :871
+- ===== M4 :875
+- CJK opening bracket first in a title or snippet :902
+- Loading placeholders in the shape of what comes (script :906
+- "Fixed" note (page/06 fixedNote) :925
 
 ## vision/app.py (191 lines)
   - `load` :21
