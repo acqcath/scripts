@@ -388,7 +388,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `picLoad` :203
   - `noUsage` :217
 
-## page/08-blocks.js (366 lines)
+## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -457,7 +457,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :53
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :93
 
-## core.js (611 lines)
+## core.js (623 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -533,14 +533,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `tidyTitle` :572
   - `fmtShares` :583
   - `boxWorth` :584
-  - `boxAt` :586
-  - `cutMedian` :592
-  - `blockGo` :593
-  - `blockShare` :596
-- **M4: answer shape and contested check, from the needs call** :597
-  - `shapePick` :599
-  - `questionStyle` :606
-  - `prodShow` :610
+  - `blockPick` :589
+  - `boxSpot` :597
+  - `boxAt` :598
+  - `cutMedian` :604
+  - `blockGo` :605
+  - `blockShare` :608
+- **M4: answer shape and contested check, from the needs call** :609
+  - `shapePick` :611
+  - `questionStyle` :618
+  - `prodShow` :622
 
 ## answers.js (831 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1

@@ -359,3 +359,15 @@ test("M4: shape pick and question-style from the needs call", () => {
   expect(C.questionStyle({ n: { question: 0.7, doing: 0.2, knowing: 0.6 } })).toBe(true);
   expect(C.questionStyle({ n: { question: 0.3, doing: 0.8, knowing: 0.6 } })).toBe(false);
 });
+
+test("boxes hold only what's worth the results they push down; never stacked", async () => {
+  const CT = await import("../files/core.js");
+  const it = (ai) => ({ ai });
+  expect(CT.blockPick([it(0.9), it(0.2), it(0.7), it(0.5)], 0.5, 0.3).map((r) => r.ai)).toEqual([0.9, 0.7]); // 0.5*0.5 < 0.3
+  expect(CT.blockPick([it(0.9), it(0.2)], 0.5, 0.3)).toEqual([]); // one worthy item is just a result
+  expect(CT.blockPick([it(0.9), it(0.2)], 0.5, 0.3, 8, 0).length).toBe(1); // a drawn box may take one more
+  expect(CT.blockPick([{}, {}, {}], 0.5, 0.3, 2).length).toBe(2); // no AI scores: degoog's order up to the cap
+  expect(CT.blockPick([it(0.9), it(0.8)], null, null, 1).length).toBe(1);
+  expect(CT.boxSpot(2, 5, (i) => i === 2 || i === 3)).toBe(4);
+  expect(CT.boxSpot(4, 5, () => true)).toBe(5);
+});
