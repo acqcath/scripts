@@ -314,7 +314,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :192
   - `junk` :204
 
-## page/02-list.js (463 lines)
+## page/02-list.js (476 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -322,18 +322,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sitePrefs` :31
   - `tabPass` :38
   - `relPass` :72
-  - `forumPass` :129
-  - `listPass` :152
-  - `foldPass` :205
-  - `canHD` :270
-  - `sizeHint` :282
-  - `lowres` :290
-  - `hdImg` :291
-  - `newsPic` :339
-  - `picKey` :358
-  - `hang` :370
-  - `row` :381
-  - `aiImg` :462
+  - `forumPass` :130
+  - `forumLab` :159
+  - `listPass` :165
+  - `foldPass` :218
+  - `canHD` :283
+  - `sizeHint` :295
+  - `lowres` :303
+  - `hdImg` :304
+  - `newsPic` :352
+  - `picKey` :371
+  - `hang` :383
+  - `row` :394
+  - `aiImg` :475
 
 ## page/03-images.js (287 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -684,101 +685,101 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (966 lines)
+## custom.css (967 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
 - "N more from site :31
-- An opened "N more from site" :40
-- Other versions of one paper ("PDF · HTML · v7 latest") :48
-- Typo fix line above results (Google's "Showing results for") :53
-- Everything the plugin adds enters with degoog's own result fade-in :55
-- Sharp thumbnail laid over the small one :57
-- Related searches under the results :66
-- Google-style images :74
-- Broken or still-loading pictures :80
-- Images :92
-- Images tab :96
-- Cleaner web results :103
-- Titles :115
-- Visited titles :117
-- Descriptions :119
-- Tabs :122
-- Summary box :132
-- Wikipedia card :139
-- Never too long :143
-- Info panel :155
-- Phones :159
-- Hide the empty info-panel placeholders (results and AI summary still show loading) :223
-- Phones :226
-- ===== Tabs ====================================================== :243
-- Images :249
-- First result sits a bit closer to the tabs :256
-- Site icon that failed to load (degoog swaps in a letter) :263
-- Link line stays calm :265
-- Phones :270
-- Thumbnails :284
-- AI summary "Read more" :287
-- Science :290
-- Forums :300
-- News = Google/Apple News cards :312
-- News stories with no picture :375
-- Videos :380
-- ===== Interaction (beyond Google) ================================ :409
-- phones :416
-- ===== Platform polish ============================================ :429
-- Mac :431
-- iPhone :437
-- AI summary :443
-- AI summary sources, Google AI Overview style :446
-- Show less :453
-- Key phrases :460
-- ===== Instant answers (define, time, weather, math, every ! command) ====== :467
-- Time :484
-- Weather :490
-- Math :506
-- Define (def / define word) :516
-- PC :531
-- Result menu :534
-- People also ask :548
-- Sitelinks, Discussions and forums, Videos, Top stories :569
-- Discussions :584
-- no dead strip between a list and its "More …" button :586
-- Videos and Top stories :595
-- Sitelinks :621
-- Narrow windows with a mouse :629
-- Tools :644
-- ⚑ Flag :651
-- eight short choices in an even two-column grid, the same on phone and PC (v117) :673
-- Phone (touch) :684
-- ===== Answer card (local answers) :713
-- Featured snippet :727
-- ===== AI summary spot :738
-- The panel over the 3 lines :753
-- Opened with ⌄ (your tap) :761
-- CMU card details :769
-- Sports card :776
-- Knowledge panel (spec 3) :793
-- Glance card (v104) :801
-- Same-shape results (spec 8) :815
-- "Only reddit :817
-- "Open archived copy" :820
-- Images row (spec 12) :824
-- Quick view :832
-- Meaning switcher (v105) :845
-- Site icons are back (user, 2026-11-23) :855
-- Menu lines are tap targets :858
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :861
-- Line breaks that read well, for every piece of text :874
-- Phones :882
-- Image/video preview :888
-- Preview (v108, every tab with one, phone and PC) :892
-- PC :897
-- Image AI :901
-- ===== M4 :905
-- CJK opening bracket first in a title or snippet :932
-- Loading placeholders in the shape of what comes (script :936
-- "Fixed" note (page/06 fixedNote) :955
+- Opened "N more from …" results sit one level below their first result :40
+- Other versions of one paper ("PDF · HTML · v7 latest") :49
+- Typo fix line above results (Google's "Showing results for") :54
+- Everything the plugin adds enters with degoog's own result fade-in :56
+- Sharp thumbnail laid over the small one :58
+- Related searches under the results :67
+- Google-style images :75
+- Broken or still-loading pictures :81
+- Images :93
+- Images tab :97
+- Cleaner web results :104
+- Titles :116
+- Visited titles :118
+- Descriptions :120
+- Tabs :123
+- Summary box :133
+- Wikipedia card :140
+- Never too long :144
+- Info panel :156
+- Phones :160
+- Hide the empty info-panel placeholders (results and AI summary still show loading) :224
+- Phones :227
+- ===== Tabs ====================================================== :244
+- Images :250
+- First result sits a bit closer to the tabs :257
+- Site icon that failed to load (degoog swaps in a letter) :264
+- Link line stays calm :266
+- Phones :271
+- Thumbnails :285
+- AI summary "Read more" :288
+- Science :291
+- Forums :301
+- News = Google/Apple News cards :313
+- News stories with no picture :376
+- Videos :381
+- ===== Interaction (beyond Google) ================================ :410
+- phones :417
+- ===== Platform polish ============================================ :430
+- Mac :432
+- iPhone :438
+- AI summary :444
+- AI summary sources, Google AI Overview style :447
+- Show less :454
+- Key phrases :461
+- ===== Instant answers (define, time, weather, math, every ! command) ====== :468
+- Time :485
+- Weather :491
+- Math :507
+- Define (def / define word) :517
+- PC :532
+- Result menu :535
+- People also ask :549
+- Sitelinks, Discussions and forums, Videos, Top stories :570
+- Discussions :585
+- no dead strip between a list and its "More …" button :587
+- Videos and Top stories :596
+- Sitelinks :622
+- Narrow windows with a mouse :630
+- Tools :645
+- ⚑ Flag :652
+- eight short choices in an even two-column grid, the same on phone and PC (v117) :674
+- Phone (touch) :685
+- ===== Answer card (local answers) :714
+- Featured snippet :728
+- ===== AI summary spot :739
+- The panel over the 3 lines :754
+- Opened with ⌄ (your tap) :762
+- CMU card details :770
+- Sports card :777
+- Knowledge panel (spec 3) :794
+- Glance card (v104) :802
+- Same-shape results (spec 8) :816
+- "Only reddit :818
+- "Open archived copy" :821
+- Images row (spec 12) :825
+- Quick view :833
+- Meaning switcher (v105) :846
+- Site icons are back (user, 2026-11-23) :856
+- Menu lines are tap targets :859
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :862
+- Line breaks that read well, for every piece of text :875
+- Phones :883
+- Image/video preview :889
+- Preview (v108, every tab with one, phone and PC) :893
+- PC :898
+- Image AI :902
+- ===== M4 :906
+- CJK opening bracket first in a title or snippet :933
+- Loading placeholders in the shape of what comes (script :937
+- "Fixed" note (page/06 fixedNote) :956
 
 ## vision/app.py (191 lines)
   - `load` :21

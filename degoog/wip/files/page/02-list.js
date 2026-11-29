@@ -121,33 +121,46 @@ const relPass = () => {
   row.after(...out);
   b.addEventListener("click", () => { for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el); } row.remove(); }, { once: true });
 };
-// Forums tab: no one community fills the list (v122: r/ProtonMail was 50 of 60): each community's first 3 threads per
-// page show, the rest fold under them ("12 more from r/ProtonMail"), so other forums and Hacker News, Stack Overflow
-// come up; same rule as Web's per-site cap. Uses the same folds (Show less, set in) as Web.
-const forumCap = 3;
+// Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
+// loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
+// it never shows or moves anything. Each tap brings the next 5 in under the community, one level down; no folding
+// back. One line per community for the whole search.
+const forumStep = 5;
 let FP = null;
 const forumPass = () => {
   const list = document.getElementById("results-list");
   if (!list || curType() !== "forums") return;
   const key = searchId();
-  if (!FP || FP.key !== key) FP = { key, seen: new WeakSet() };
-  const fresh = [...list.querySelectorAll(":scope > .result-item")].filter((el) => !FP.seen.has(el) && el.style.display !== "none");
-  if (!fresh.length) return;
-  fresh.forEach((el) => FP.seen.add(el));
-  const groups = new Map();
-  for (const el of fresh) {
+  if (!FP || FP.key !== key) FP = { key, seen: new WeakSet(), groups: new Map() };
+  for (const el of list.querySelectorAll(":scope > .result-item")) {
+    if (FP.seen.has(el)) continue;
+    FP.seen.add(el);
     let u = null; try { u = new URL(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""); } catch { continue; }
     const h = u.hostname.replace(/^www\./, ""), c = forumName(u, h) || h;
-    if (!groups.has(c)) groups.set(c, []);
-    groups.get(c).push(el);
+    const g = FP.groups.get(c);
+    if (!g || !g.first.isConnected) { FP.groups.set(c, { first: el, last: el, els: [], shown: 0, row: null, b: null }); continue; }
+    el.style.display = "none"; el.dataset.ctCap = "1";
+    g.els.push(el);
+    if (!g.row) {
+      g.row = mk("div", "ct-fold"); g.b = mk("button", "ct-fold-b", ""); g.b.type = "button";
+      g.b.append(mk("span", "ct-chev", "⌄")); g.row.append(g.b);
+      g.b.addEventListener("click", () => {
+        const next = g.els.slice(g.shown, g.shown + forumStep);
+        for (const x of next) { g.row.before(x); x.style.display = ""; delete x.dataset.ctCap; x.classList.add("ct-sub"); fadeIn(x); }
+        g.shown += next.length;
+        if (next.length) g.last = next[next.length - 1];
+        forumLab(g);
+      });
+    }
+    if (!g.row.isConnected) g.last.after(g.row);
+    forumLab(g);
   }
-  if (!LP || LP.key !== key) LP = { key, first: fresh[0], ctx: null, pend: [] };
-  for (const [c, els] of groups) {
-    if (els.length <= forumCap) continue;
-    const extra = els.slice(forumCap);
-    extra.forEach((el) => { el.style.display = "none"; el.dataset.ctCap = "1"; });
-    LP.pend.push({ after: els[forumCap - 1], els: extra, label: c, site: c, step: 10 });
-  }
+};
+const forumLab = (g) => {
+  const left = g.els.length - g.shown;
+  g.row.style.display = left ? "" : "none";
+  g.b.firstChild.textContent = left > forumStep ? `${forumStep}+ more from ` : `${left} more from `;
+  g.b.firstChild.textContent += [...FP.groups].find(([, x]) => x === g)[0];
 };
 const listPass = () => {
   if (!webTab) return;
