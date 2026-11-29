@@ -155,10 +155,26 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     $id = if (Test-Path $sessF) { (Get-Content $sessF -Raw).Trim() } else { '' }
     # the session Claude names in the repo (degoog/reports-session.txt, a session id already public in commit lines; only
     # the signed-in account can send to it) always wins over the PC's own copy, so Claude can move reports to a new chat (v108)
-    $rf = Join-Path $repo 'degoog\reports-session.txt'
     $deadF = Join-Path $dir 'reports-session-dead.txt'; $dead = if (Test-Path $deadF) { (Get-Content $deadF -Raw).Trim() } else { '' }
-    if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
-    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
+    # New chat when the reports chat gets long (v124, the user's own rule: a new chat past ~30 messages): every send is
+    # counted per session; at 30 the session is retired (never taken again, not even from the repo) and the next
+    # reports start a fresh one, so one chat never grows until each report costs a lot of tokens
+    $rf = Join-Path $repo 'degoog\reports-session.txt'
+    $oldId = ''; $cntF = Join-Path $dir 'reports-session-sends.txt'; $retF = Join-Path $dir 'reports-session-retired.txt'
+    $retired = if (Test-Path $retF) { @(Get-Content $retF | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { @() }
+    $cnt = if (Test-Path $cntF) { (Get-Content $cntF -Raw).Trim() -split ' ' } else { @('', '0') }
+    # Claude can also ask for a fresh chat from the repo: degoog/reports-session.txt saying "rotate <tag>" retires the
+    # current one once per tag
+    $rot = if (Test-Path $rf) { (Get-Content $rf -Raw).Trim() } else { '' }; $rotF = Join-Path $dir 'reports-session-rotated.txt'
+    $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
+    if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and [int]$cnt[1] -ge 30))) {
+      if ($retired -notcontains $id) { Add-Content -Path $retF -Value $id }; $retired += $id; Log "$(Get-Date -Format s) reports session $id retired ($(if ($rotNew) { 'asked from the repo' } else { "$($cnt[1]) sends" })): starting a new one"
+      Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
+    }
+    if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
+    # a new chat that can't be started yet (one try a day, or a sign-in needed) never holds reports back: they go to the
+    # long one meanwhile
+    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id" }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
     $r = Send-ToSession $id $w.prompt
     # archived or deleted session: start a new standing one and send there
     if (-not $r.ok -and $r.text -match 'not found|archived') { Set-Content -Path $deadF -Value $id; Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
@@ -167,6 +183,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
       $mk = (docker exec $c bun /tmp/ct-flags.js sent $ids $iss 2>&1 | Out-String)
       "$(Get-Date -Format s) sent $($w.n) report(s) to $id" | Set-Content -Path $stamp
+      $n0 = if ($cnt[0] -eq $id) { [int]$cnt[1] } else { 0 }; Set-Content -Path $cntF -Value "$id $($n0 + 1)"
       # read back: what was sent must no longer be waiting on the server
       $left = $null; try { $left = (docker exec $c bun /tmp/ct-flags.js 2>$null | Out-String) | ConvertFrom-Json -ErrorAction Stop } catch {}
       $still = if ($left -and $left.ids) { @(([string]$left.ids -split ',') | Where-Object { $_ -and (",$ids," -like "*,$_,*") }) } else { @() }
