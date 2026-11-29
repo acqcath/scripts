@@ -1,5 +1,5 @@
-// clean-titles v115
-const CT_VER = "v115";
+// clean-titles v116
+const CT_VER = "v116";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2978,6 +2978,27 @@ const tools = () => {
 // ⚑ at the right end of the tab row (phone and PC): "What's wrong? (optional)" + Save keeps the search, your note and
 // its top 10 results on your server. Nothing else shows (no count, no send link): the PC's watcher sends it to the
 // Report session as soon as it's saved. Anything about the box itself goes in the same box.
+// The whole results page in order, one short line per block, as it reads on screen (v116: a report about something
+// below the visible part had nothing to show what it looked like): results with site, title and snippet start,
+// folds, rows and boxes with their heading and size
+const flagPage = () => {
+  const out = [], T = (e, n) => ((e && e.textContent) || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const list = document.getElementById("results-list");
+  for (const el of list ? list.children : []) {
+    if (out.length >= 60) break;
+    if (el.style.display === "none" || !el.getClientRects().length) continue;
+    if (el.classList.contains("result-item")) {
+      const cite = T(el.querySelector("cite"), 40), t = T(el.querySelector("a.result-title"), 70), sn = T(el.querySelector(".result-snippet"), 50);
+      const sl = el.querySelectorAll(".ct-sl-t").length, th = el.querySelector(".result-thumbnail, .result-thumbnail-wrap img") ? " +pic" : "";
+      out.push(`result ${cite} | ${t} | ${sn}${sl ? ` +${sl} sitelinks` : ""}${th}`);
+    } else {
+      const h = T(el.querySelector("h3, .ct-gh, .ct-fold-b, summary, .ct-kp-name, .ct-ans-l, b"), 60) || T(el, 60);
+      const n = el.querySelectorAll("a[href]").length;
+      out.push(`${(el.className || el.tagName).toString().split(" ").filter((c) => c.startsWith("ct-") || c === "result-item").join(".") || el.tagName.toLowerCase()} | ${h}${n > 1 ? ` (${n} links)` : ""}`);
+    }
+  }
+  return out;
+};
 const flagTop = () => {
   const out = [];
   for (const el of document.querySelectorAll("#results-list .result-item, #results-list .image-card, #results-list .video-card")) {
@@ -3259,7 +3280,7 @@ const flagBox = (btn) => {
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
-    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean), log });
+    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
     // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
     // with the note and choices as they were, saying so.
     t.blur(); close();
