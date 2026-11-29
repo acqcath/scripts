@@ -160,6 +160,7 @@ const nearWord = (a, b) => {
   return p[b.length] <= lim;
 };
 const lower = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+const wordsOf = (s) => lower(s).replace(/[^\p{L}\p{N}']+/gu, " ").trim().split(" ").filter(Boolean);
 let extrasFor = "";
 const extras = () => {
   if (extrasFor === searchId()) return;
@@ -182,11 +183,12 @@ const extras = () => {
     return u.toString();
   };
   // What this page's results say: titles, descriptions and site addresses of the first 10 shown
-  const rows = [...list.querySelectorAll(".result-item")].filter((r) => r.style.display !== "none").slice(0, 10);
-  const text = ` ${rows.map((r) => `${r.textContent} ${(r.querySelector("a.result-title") || {}).href || ""}`).join(" ").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ")} `;
+  // (every tab: result rows, image and video cards; v133)
+  const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);
+  const text = ` ${rows.map((r) => `${r.textContent} ${(r.querySelector("a.result-title, a[href]") || {}).href || ""}`).join(" ").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ")} `;
   const count = (w) => text.split(` ${w} `).length - 1;
   if (webTab && rows.length) {
-    const t = rows.map((r) => (r.querySelector("a.result-title") || {}).textContent || "");
+    const t = rows.filter((r) => r.classList.contains("result-item")).map((r) => (r.querySelector("a.result-title") || {}).textContent || "");
     bridge("learn", {}, JSON.stringify({ t })).catch(() => {});
   }
   ((j) => {
@@ -194,8 +196,12 @@ const extras = () => {
       // Fixes that weren't sure before searching, like Google's "Did you mean": offered (never forced) only when
       // the results never use the typed word but clearly use one of its candidates (so names your results
       // know, like "Vitamix", stay as typed). Tap it once and that fix happens by itself from then on
-      let dym = null;
-      if (!from && webTab && j.words && j.words.length) {
+      // One answer per search on every tab (v133: it showed on Web only): the first tab that decides it (Web's
+      // results are the widest signal) is remembered for this search, so the other tabs say the same
+      const dkey = wordsOf(q).join(" ");
+      let dym = null, known = false;
+      try { const v = JSON.parse(sessionStorage.getItem("ct-dym") || "{}")[dkey]; if (typeof v === "string") { dym = v || null; known = true; } } catch {}
+      if (!known && !from && j.words && j.words.length) {
         const out = lower(j.fix || q).split(" ");
         let changed = false;
         const tokens = text.trim().split(" ").length;
@@ -215,7 +221,7 @@ const extras = () => {
         }
         if (changed) dym = out.join(" ");
       }
-      if (!dym && !from && j.dym) dym = lower(j.dym);
+      if (!known && !dym && !from && j.dym) dym = lower(j.dym);
       // Keep words the results do use, written joined to a neighbour ("open ai" when they say "OpenAI")
       if (dym) {
         const qw = lower(j.fix || q).split(" "), dw = dym.split(" ");
@@ -224,15 +230,19 @@ const extras = () => {
           dym = dw.join(" ") === qw.join(" ") ? null : dw.join(" ");
         }
       }
+      // spelling the same words with other punctuation ("sign-in" / "sign in") is no fix (v133)
+      if (dym && wordsOf(dym).join(" ") === dkey) dym = null;
+      if (!known && !from) { try { const m = JSON.parse(sessionStorage.getItem("ct-dym") || "{}"); m[dkey] = dym || ""; const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 50))) delete m[k]; sessionStorage.setItem("ct-dym", JSON.stringify(m)); } catch {} }
       const link = (s, href) => { const a = document.createElement("a"); a.href = href; a.textContent = s; return a; };
       // Like Google: the fixed words in bold italics, the rest plain
       const marked = (s, href) => {
         const a = document.createElement("a");
         a.href = href;
-        const was = new Set(lower(q).split(" "));
+        // a word counts as typed when it matches one of the typed words letter for letter (punctuation aside)
+        const was = new Set(wordsOf(q));
         s.split(" ").forEach((w, k) => {
           if (k) a.append(" ");
-          if (was.has(w)) a.append(w);
+          if (wordsOf(w).every((x) => was.has(x))) a.append(w);
           else { const b = document.createElement("b"), i = document.createElement("i"); i.textContent = w; b.append(i); a.append(b); }
         });
         return a;

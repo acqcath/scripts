@@ -294,25 +294,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :404
   - route `/hd` :414
 
-## page/01-base.js (212 lines)
+## page/01-base.js (213 lines)
   - `bridge` :3
   - `aiKey` :22
-  - `fadeIn` :73
-  - `favOf` :76
-  - `lineUp` :77
-  - `urlId` :91
-  - `sgKey` :100
-  - `searchId` :113
-  - `keyURL` :115
-  - `sameSearch` :116
-  - `curQ` :119
-  - `shaped` :120
-  - `nameLike` :129
-  - `stripTail` :130
-  - `cleanTitle0` :141
-  - `cleanTitle` :185
-  - `readQuery` :192
-  - `junk` :204
+  - `fadeIn` :74
+  - `favOf` :77
+  - `lineUp` :78
+  - `urlId` :92
+  - `sgKey` :101
+  - `searchId` :114
+  - `keyURL` :116
+  - `sameSearch` :117
+  - `curQ` :120
+  - `shaped` :121
+  - `nameLike` :130
+  - `stripTail` :131
+  - `cleanTitle0` :142
+  - `cleanTitle` :186
+  - `readQuery` :193
+  - `junk` :205
 
 ## page/02-list.js (476 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -336,7 +336,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :394
   - `aiImg` :475
 
-## page/03-images.js (290 lines)
+## page/03-images.js (291 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -344,21 +344,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `visAsk` :20
   - `visQueue` :25
   - `visFlush` :35
-  - `visKey` :44
-  - `visRow` :46
-  - `visApply` :51
-  - `mediaRel` :72
-  - `mediaFold` :87
-  - `mediaFoldAdd` :94
-  - `previewPass` :135
-  - `relatedStrip` :149
-  - `relOk` :196
-  - `card` :197
-  - `slugTitle` :248
-  - `handle` :260
-  - `scan` :269
+  - `visKey` :45
+  - `visRow` :47
+  - `visApply` :52
+  - `mediaRel` :73
+  - `mediaFold` :88
+  - `mediaFoldAdd` :95
+  - `previewPass` :136
+  - `relatedStrip` :150
+  - `relOk` :197
+  - `card` :198
+  - `slugTitle` :249
+  - `handle` :261
+  - `scan` :270
 
-## page/04-early.js (272 lines)
+## page/04-early.js (282 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
@@ -367,7 +367,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `earlyStart` :70
   - `nearWord` :151
   - `lower` :162
-  - `extras` :164
+  - `wordsOf` :163
+  - `extras` :165
 
 ## page/05-sites-tools.js (324 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -403,20 +404,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctSnap` :403
   - `globalThis.__ctLog` :404
 
-## page/07-layout.js (236 lines)
+## page/07-layout.js (245 lines)
   - `topGap` :5
   - `gapSkip` :67
 - **Loading skeletons in the shape of what comes** :82
   - `skelGet` :89
   - `skelPut` :90
   - `skelKey` :91
-  - `textTop` :94
-  - `skelBlock` :98
-  - `skelShape` :100
-  - `skelLearn` :129
-  - `skel` :160
-  - `picLoad` :214
-  - `noUsage` :228
+  - `restRect` :97
+  - `textTop` :103
+  - `skelBlock` :107
+  - `skelShape` :109
+  - `skelLearn` :138
+  - `skel` :169
+  - `picLoad` :223
+  - `noUsage` :237
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -479,16 +481,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpPass` :176
   - `productPass` :205
 
-## page/11-init.js (150 lines)
+## page/11-init.js (157 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
   - `globalThis.__ctPass` :32
-  - `enterPass` :38
-  - `safe` :46
-  - `tabRescue` :51
-  - `init` :66
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :106
+  - `enterPass` :42
+  - `safe` :53
+  - `tabRescue` :58
+  - `init` :73
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :113
 
 ## core.js (659 lines)
 - **Sites: registrable domain via the public suffix list** :4
@@ -686,7 +688,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (973 lines)
+## custom.css (978 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -694,95 +696,95 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Opened "N more from …" results sit one level below their first result :40
 - Other versions of one paper ("PDF · HTML · v7 latest") :49
 - Typo fix line above results (Google's "Showing results for") :54
-- Everything the plugin adds enters with degoog's own result fade-in :56
-- Sharp thumbnail laid over the small one :58
-- Related searches under the results :67
-- Google-style images :75
-- Broken or still-loading pictures :81
-- Images :93
-- Images tab :97
-- Cleaner web results :104
-- Titles :116
-- Visited titles :118
-- Descriptions :120
-- Tabs :123
-- Summary box :133
-- Wikipedia card :140
-- Never too long :144
-- Info panel :156
-- Phones :160
-- Hide the empty info-panel placeholders (results and AI summary still show loading) :224
-- Phones :227
-- ===== Tabs ====================================================== :244
-- Images :250
-- First result sits a bit closer to the tabs :257
-- Site icon that failed to load (degoog swaps in a letter) :264
-- Link line stays calm :266
-- Phones :271
-- Thumbnails :285
-- AI summary "Read more" :288
-- Science :291
-- Forums :301
-- News = Google/Apple News cards :313
-- News stories with no picture :376
-- Videos :381
-- ===== Interaction (beyond Google) ================================ :410
-- phones :417
-- ===== Platform polish ============================================ :430
-- Mac :432
-- iPhone :438
-- AI summary :444
-- AI summary sources, Google AI Overview style :447
-- Show less :454
-- Key phrases :461
-- ===== Instant answers (define, time, weather, math, every ! command) ====== :468
-- Time :485
-- Weather :491
-- Math :507
-- Define (def / define word) :517
-- PC :532
-- Result menu :535
-- People also ask :549
-- Sitelinks, Discussions and forums, Videos, Top stories :570
-- Discussions :585
-- no dead strip between a list and its "More …" button :587
-- Videos and Top stories :596
-- Sitelinks :622
-- Narrow windows with a mouse :630
-- Tools :645
-- ⚑ Flag :652
-- eight short choices in an even two-column grid, the same on phone and PC (v117) :674
-- Phone (touch) :685
-- ===== Answer card (local answers) :714
-- Featured snippet :728
-- ===== AI summary spot :739
-- The panel over the 3 lines :754
-- Opened with ⌄ (your tap) :762
-- CMU card details :770
-- Sports card :777
-- Knowledge panel (spec 3) :794
-- Glance card (v104) :802
-- Same-shape results (spec 8) :816
-- "Only reddit :818
-- "Open archived copy" :821
-- Images row (spec 12) :825
-- Quick view :833
-- Meaning switcher (v105) :846
-- Site icons are back (user, 2026-11-23) :856
-- Menu lines are tap targets :859
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :862
-- Line breaks that read well, for every piece of text :875
-- Phones :883
-- Image/video preview :889
-- Preview (v108, every tab with one, phone and PC) :893
-- PC :898
-- Image AI :902
-- v132 :904
-- ===== M4 :909
-- CJK opening bracket first in a title or snippet :936
-- Loading placeholders in the shape of what comes (script :940
-- "Fixed" note (page/06 fixedNote) :959
-- The tab row and the Tools fields under it always sit above the results for taps :970
+- One motion for the whole page (v133, page/11 enterPass) :56
+- Sharp thumbnail laid over the small one :63
+- Related searches under the results :72
+- Google-style images :80
+- Broken or still-loading pictures :86
+- Images :98
+- Images tab :102
+- Cleaner web results :109
+- Titles :121
+- Visited titles :123
+- Descriptions :125
+- Tabs :128
+- Summary box :138
+- Wikipedia card :145
+- Never too long :149
+- Info panel :161
+- Phones :165
+- Hide the empty info-panel placeholders (results and AI summary still show loading) :229
+- Phones :232
+- ===== Tabs ====================================================== :249
+- Images :255
+- First result sits a bit closer to the tabs :262
+- Site icon that failed to load (degoog swaps in a letter) :269
+- Link line stays calm :271
+- Phones :276
+- Thumbnails :290
+- AI summary "Read more" :293
+- Science :296
+- Forums :306
+- News = Google/Apple News cards :318
+- News stories with no picture :381
+- Videos :386
+- ===== Interaction (beyond Google) ================================ :415
+- phones :422
+- ===== Platform polish ============================================ :435
+- Mac :437
+- iPhone :443
+- AI summary :449
+- AI summary sources, Google AI Overview style :452
+- Show less :459
+- Key phrases :466
+- ===== Instant answers (define, time, weather, math, every ! command) ====== :473
+- Time :490
+- Weather :496
+- Math :512
+- Define (def / define word) :522
+- PC :537
+- Result menu :540
+- People also ask :554
+- Sitelinks, Discussions and forums, Videos, Top stories :575
+- Discussions :590
+- no dead strip between a list and its "More …" button :592
+- Videos and Top stories :601
+- Sitelinks :627
+- Narrow windows with a mouse :635
+- Tools :650
+- ⚑ Flag :657
+- eight short choices in an even two-column grid, the same on phone and PC (v117) :679
+- Phone (touch) :690
+- ===== Answer card (local answers) :719
+- Featured snippet :733
+- ===== AI summary spot :744
+- The panel over the 3 lines :759
+- Opened with ⌄ (your tap) :767
+- CMU card details :775
+- Sports card :782
+- Knowledge panel (spec 3) :799
+- Glance card (v104) :807
+- Same-shape results (spec 8) :821
+- "Only reddit :823
+- "Open archived copy" :826
+- Images row (spec 12) :830
+- Quick view :838
+- Meaning switcher (v105) :851
+- Site icons are back (user, 2026-11-23) :861
+- Menu lines are tap targets :864
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :867
+- Line breaks that read well, for every piece of text :880
+- Phones :888
+- Image/video preview :894
+- Preview (v108, every tab with one, phone and PC) :898
+- PC :903
+- Image AI :907
+- v132 :909
+- ===== M4 :914
+- CJK opening bracket first in a title or snippet :941
+- Loading placeholders in the shape of what comes (script :945
+- "Fixed" note (page/06 fixedNote) :964
+- The tab row and the Tools fields under it always sit above the results for taps :975
 
 ## vision/app.py (191 lines)
   - `load` :21

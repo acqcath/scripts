@@ -37,7 +37,7 @@ const topGap = () => {
   }
   let boxTop = Infinity;
   for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
-    const r = e.getBoundingClientRect();
+    const r = restRect(e);
     if (!(r.height > 0) || r.top >= top) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
     // where its result's link line will start
@@ -91,7 +91,16 @@ const skelPut = (k, v) => { const all = skelGet(); all[k] = v; try { localStorag
 const skelKey = (w) => `${curType()}|${PHONE.matches ? "p" : "d"}|${Math.round(w / 50)}`;
 // Where a box's text starts, as topGap measures it (letters, not line spacing), so a placeholder sits exactly where
 // the results will
-const textTop = (e, r = e.getBoundingClientRect()) => {
+// Where a box sits at rest: its rectangle without the entrance animation's rise (v133: everything enters with a 6 px
+// rise, and a gap or a placeholder measured mid-rise came out 6 px off, then moved the page when measured again).
+// Only boxes inside an entering one (.ct-in) pay the style read.
+const restRect = (e) => {
+  const r = e.getBoundingClientRect();
+  let dy = 0;
+  for (let x = e.closest(".ct-in"); x; x = x.parentElement && x.parentElement.closest(".ct-in")) { const t = getComputedStyle(x).transform; if (t && t !== "none") dy += new DOMMatrixReadOnly(t).f; }
+  return dy ? new DOMRect(r.x, r.y - dy, r.width, r.height) : r;
+};
+const textTop = (e, r = restRect(e)) => {
   const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight), fs = parseFloat(cs.fontSize);
   return r.top + parseFloat(cs.paddingTop || 0) + (lh > fs && e.childElementCount === 0 || e.id === "ct-fix" ? (lh - fs) / 2 : 0);
 };
@@ -149,8 +158,8 @@ const skelLearn = () => {
     const lt = list.getBoundingClientRect().top, picks = rows.slice(0, 6), shapes = [];
     for (let i = 0; i < picks.length; i++) {
       const s = skelShape(picks[i]), nx = picks[i + 1];
-      s.gap = nx ? Math.max(0, Math.round(nx.getBoundingClientRect().top - picks[i].getBoundingClientRect().bottom)) : 0;
-      if (i === 0) s.top = Math.round(picks[0].getBoundingClientRect().top - lt);
+      s.gap = nx ? Math.max(0, Math.round(restRect(nx).top - restRect(picks[i]).bottom)) : 0;
+      if (i === 0) s.top = Math.round(restRect(picks[0]).top - lt);
       shapes.push(s);
     }
     skelPut(skelKey(w), { rows: shapes });

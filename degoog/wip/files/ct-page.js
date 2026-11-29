@@ -1,5 +1,5 @@
-// clean-titles v132
-const CT_VER = "v132";
+// clean-titles v133
+const CT_VER = "v133";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1619,7 +1619,8 @@ try {
     return rs(st, t, url);
   };
 } catch {}
-const fadeIn = (e) => { e.classList.add("ct-in"); e.addEventListener("animationend", () => e.classList.remove("ct-in"), { once: true }); return e; };
+// n: its place among what arrives together (custom.css ctEnter: 20 ms apart, the 9th and later together)
+const fadeIn = (e, n = 0) => { if (n) e.style.setProperty("--ct-d", `${Math.min(n, 8) * 20}ms`); e.classList.add("ct-in"); e.addEventListener("animationend", () => { e.classList.remove("ct-in"); e.style.removeProperty("--ct-d"); }, { once: true }); return e; };
 // One icon per site across the page: the first favicon seen for a host is used for every later result from it
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
@@ -1879,7 +1880,7 @@ const relPass = () => {
   const last = fresh[fresh.length - 1];
   last.after(row);
   row.after(...out);
-  b.addEventListener("click", () => { for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el); } row.remove(); }, { once: true });
+  b.addEventListener("click", () => { let n = 0; for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n++); } row.remove(); }, { once: true });
 };
 // Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
 // loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
@@ -1999,7 +2000,7 @@ const foldPass = () => {
       b.firstChild.textContent = lab();
       b.addEventListener("click", () => {
         const next = els.slice(shown, shown + f.step);
-        next.forEach((el) => { el.style.display = ""; delete el.dataset.ctCap; el.classList.add("ct-sub"); fadeIn(el); });
+        next.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctCap; el.classList.add("ct-sub"); fadeIn(el, n); });
         shown += next.length;
         if (shown >= els.length) { row.remove(); return; }
         next[next.length - 1].after(row);
@@ -2272,7 +2273,8 @@ const visFlush = () => {
   if (!batch.length) return;
   let q0 = "";
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
-  const show = () => batch.forEach(([el]) => el.classList.remove("ct-vpend"));
+  // shown cards enter like everything else (page/11 enterPass skips them while they wait)
+  const show = () => { let n = 0; batch.forEach(([el]) => { if (!el.classList.contains("ct-vpend")) return; el.classList.remove("ct-vpend"); if (el.isConnected && el.style.display !== "none" && !ENTERED.has(el)) { ENTERED.add(el); fadeIn(el, n++); } }); };
   const timer = setTimeout(show, 900);
   visAsk(q0, [...new Set(batch.map(([el]) => el.dataset.ctV))]).then(() => { clearTimeout(timer); visApply(); show(); });
 };
@@ -2342,7 +2344,7 @@ const mediaFoldAdd = (kind, out) => {
     const b = mk("button", "ct-fold-b", "");
     b.type = "button"; b.setAttribute("aria-expanded", "false");
     row.append(b);
-    b.addEventListener("click", () => { for (const x of R.out.splice(0)) { x.style.display = ""; delete x.dataset.ctUnrel; fadeIn(x); } row.remove(); R.btn = null; });
+    b.addEventListener("click", () => { let n = 0; for (const x of R.out.splice(0)) { x.style.display = ""; delete x.dataset.ctUnrel; fadeIn(x, n++); } row.remove(); R.btn = null; });
     R.btn = b;
   }
   const w = kind === "video" ? "video" : "image";
@@ -2684,6 +2686,7 @@ const nearWord = (a, b) => {
   return p[b.length] <= lim;
 };
 const lower = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+const wordsOf = (s) => lower(s).replace(/[^\p{L}\p{N}']+/gu, " ").trim().split(" ").filter(Boolean);
 let extrasFor = "";
 const extras = () => {
   if (extrasFor === searchId()) return;
@@ -2706,11 +2709,12 @@ const extras = () => {
     return u.toString();
   };
   // What this page's results say: titles, descriptions and site addresses of the first 10 shown
-  const rows = [...list.querySelectorAll(".result-item")].filter((r) => r.style.display !== "none").slice(0, 10);
-  const text = ` ${rows.map((r) => `${r.textContent} ${(r.querySelector("a.result-title") || {}).href || ""}`).join(" ").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ")} `;
+  // (every tab: result rows, image and video cards; v133)
+  const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);
+  const text = ` ${rows.map((r) => `${r.textContent} ${(r.querySelector("a.result-title, a[href]") || {}).href || ""}`).join(" ").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ")} `;
   const count = (w) => text.split(` ${w} `).length - 1;
   if (webTab && rows.length) {
-    const t = rows.map((r) => (r.querySelector("a.result-title") || {}).textContent || "");
+    const t = rows.filter((r) => r.classList.contains("result-item")).map((r) => (r.querySelector("a.result-title") || {}).textContent || "");
     bridge("learn", {}, JSON.stringify({ t })).catch(() => {});
   }
   ((j) => {
@@ -2718,8 +2722,12 @@ const extras = () => {
       // Fixes that weren't sure before searching, like Google's "Did you mean": offered (never forced) only when
       // the results never use the typed word but clearly use one of its candidates (so names your results
       // know, like "Vitamix", stay as typed). Tap it once and that fix happens by itself from then on
-      let dym = null;
-      if (!from && webTab && j.words && j.words.length) {
+      // One answer per search on every tab (v133: it showed on Web only): the first tab that decides it (Web's
+      // results are the widest signal) is remembered for this search, so the other tabs say the same
+      const dkey = wordsOf(q).join(" ");
+      let dym = null, known = false;
+      try { const v = JSON.parse(sessionStorage.getItem("ct-dym") || "{}")[dkey]; if (typeof v === "string") { dym = v || null; known = true; } } catch {}
+      if (!known && !from && j.words && j.words.length) {
         const out = lower(j.fix || q).split(" ");
         let changed = false;
         const tokens = text.trim().split(" ").length;
@@ -2739,7 +2747,7 @@ const extras = () => {
         }
         if (changed) dym = out.join(" ");
       }
-      if (!dym && !from && j.dym) dym = lower(j.dym);
+      if (!known && !dym && !from && j.dym) dym = lower(j.dym);
       // Keep words the results do use, written joined to a neighbour ("open ai" when they say "OpenAI")
       if (dym) {
         const qw = lower(j.fix || q).split(" "), dw = dym.split(" ");
@@ -2748,15 +2756,19 @@ const extras = () => {
           dym = dw.join(" ") === qw.join(" ") ? null : dw.join(" ");
         }
       }
+      // spelling the same words with other punctuation ("sign-in" / "sign in") is no fix (v133)
+      if (dym && wordsOf(dym).join(" ") === dkey) dym = null;
+      if (!known && !from) { try { const m = JSON.parse(sessionStorage.getItem("ct-dym") || "{}"); m[dkey] = dym || ""; const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 50))) delete m[k]; sessionStorage.setItem("ct-dym", JSON.stringify(m)); } catch {} }
       const link = (s, href) => { const a = document.createElement("a"); a.href = href; a.textContent = s; return a; };
       // Like Google: the fixed words in bold italics, the rest plain
       const marked = (s, href) => {
         const a = document.createElement("a");
         a.href = href;
-        const was = new Set(lower(q).split(" "));
+        // a word counts as typed when it matches one of the typed words letter for letter (punctuation aside)
+        const was = new Set(wordsOf(q));
         s.split(" ").forEach((w, k) => {
           if (k) a.append(" ");
-          if (was.has(w)) a.append(w);
+          if (wordsOf(w).every((x) => was.has(x))) a.append(w);
           else { const b = document.createElement("b"), i = document.createElement("i"); i.textContent = w; b.append(i); a.append(b); }
         });
         return a;
@@ -3314,7 +3326,7 @@ const snapTake = (state) => {
   }
   try { for (const b of recBugs(REC.ev, REC.base, performance.now())) bugs.push(b); } catch {}
   const tabs = document.getElementById("results-tabs"), first = document.querySelector("#results-list .result-item .result-url-row, #results-list .image-card, .no-results");
-  const gap = tabs && first ? Math.round(first.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom) : null;
+  const gap = tabs && first ? Math.round(restRect(first).top - tabs.getBoundingClientRect().bottom) : null;
   const shifts = SNAP_SHIFT.filter((x) => performance.now() - x.t < 15000).map((x) => `${x.v.toFixed(3)} ${x.src.join(" | ")}`);
   const lines = shown.slice(0, 160).map(([e, r, cs, t]) => `${snapName(e)} ${R(r)}${cs.position === "fixed" || cs.position === "sticky" ? " " + cs.position : ""}${t ? ` "${t.slice(0, 50)}"` : ""}`);
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
@@ -3559,7 +3571,7 @@ const topGap = () => {
   }
   let boxTop = Infinity;
   for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
-    const r = e.getBoundingClientRect();
+    const r = restRect(e);
     if (!(r.height > 0) || r.top >= top) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
     // where its result's link line will start
@@ -3613,7 +3625,16 @@ const skelPut = (k, v) => { const all = skelGet(); all[k] = v; try { localStorag
 const skelKey = (w) => `${curType()}|${PHONE.matches ? "p" : "d"}|${Math.round(w / 50)}`;
 // Where a box's text starts, as topGap measures it (letters, not line spacing), so a placeholder sits exactly where
 // the results will
-const textTop = (e, r = e.getBoundingClientRect()) => {
+// Where a box sits at rest: its rectangle without the entrance animation's rise (v133: everything enters with a 6 px
+// rise, and a gap or a placeholder measured mid-rise came out 6 px off, then moved the page when measured again).
+// Only boxes inside an entering one (.ct-in) pay the style read.
+const restRect = (e) => {
+  const r = e.getBoundingClientRect();
+  let dy = 0;
+  for (let x = e.closest(".ct-in"); x; x = x.parentElement && x.parentElement.closest(".ct-in")) { const t = getComputedStyle(x).transform; if (t && t !== "none") dy += new DOMMatrixReadOnly(t).f; }
+  return dy ? new DOMRect(r.x, r.y - dy, r.width, r.height) : r;
+};
+const textTop = (e, r = restRect(e)) => {
   const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight), fs = parseFloat(cs.fontSize);
   return r.top + parseFloat(cs.paddingTop || 0) + (lh > fs && e.childElementCount === 0 || e.id === "ct-fix" ? (lh - fs) / 2 : 0);
 };
@@ -3671,8 +3692,8 @@ const skelLearn = () => {
     const lt = list.getBoundingClientRect().top, picks = rows.slice(0, 6), shapes = [];
     for (let i = 0; i < picks.length; i++) {
       const s = skelShape(picks[i]), nx = picks[i + 1];
-      s.gap = nx ? Math.max(0, Math.round(nx.getBoundingClientRect().top - picks[i].getBoundingClientRect().bottom)) : 0;
-      if (i === 0) s.top = Math.round(picks[0].getBoundingClientRect().top - lt);
+      s.gap = nx ? Math.max(0, Math.round(restRect(nx).top - restRect(picks[i]).bottom)) : 0;
+      if (i === 0) s.top = Math.round(restRect(picks[0]).top - lt);
       shapes.push(s);
     }
     skelPut(skelKey(w), { rows: shapes });
@@ -4772,17 +4793,24 @@ const PASS_MS = new Map();
 let passFor = "", BATCHES = 0;
 const passReset = () => { const id = searchId(); if (id !== passFor) { passFor = id; PASS_MS.clear(); BATCHES = 0; } BATCHES++; };
 globalThis.__ctPass = () => ({ batches: BATCHES, ms: Object.fromEntries(PASS_MS) }); // read by test/headless/run.cjs
-// Everything comes in the same way on every tab (v128): each block of ours that goes in among the results (a fold
-// line, a row, a box, a card) floats in with degoog's own result animation the first time it appears, the same as the
-// results around it, on a new search and on coming back to a tab. The spelling line is the one exception: it stays
-// steady by request. Blocks that open from a tap already float in.
+// One entrance for everything, on every tab (v133; v128 covered only our blocks, so Web's results slid in, other tabs'
+// results and every picture card just appeared): each result, card and block of ours rises 6 px and fades in once,
+// the first time it appears (custom.css ctEnter, one duration and curve for the whole page). What arrives together
+// settles top to bottom, 20 ms apart, the 9th and later together, so a page is in place within ~0.4 s and nothing
+// waits on its neighbours. degoog's own stream class is swapped for ours so a result re-sorted while streaming never
+// replays it. A picture card still waiting for the image AI enters when it's shown (page/03). The spelling line
+// stays steady by request; skeletons and grids (containers) never animate.
 const ENTERED = new WeakSet();
+const ENTER_SEL = "#results-list > *, #results-list :is(.image-card, .video-card), #at-a-glance > *, #sidebar-col > *";
 const enterPass = () => {
-  for (const el of document.querySelectorAll("#results-list > :not(.result-item), #at-a-glance > *, #sidebar-col > *")) {
+  let n = 0;
+  for (const el of document.querySelectorAll(ENTER_SEL)) {
     if (ENTERED.has(el)) continue;
+    if (el.classList.contains("ct-vpend")) continue; // enters when shown
     ENTERED.add(el);
-    if (el.id === "ct-fix" || el.style.display === "none" || el.classList.contains("ct-in") || el.classList.contains("no-results")) continue;
-    fadeIn(el);
+    el.classList.remove("result-stream-in");
+    if (el.id === "ct-fix" || el.style.display === "none" || el.classList.contains("ct-in") || el.classList.contains("no-results") || /skeleton|ct-sk|^(image|video)-grid$|media-scroll-sentinel/.test(el.className)) continue;
+    fadeIn(el, n++);
   }
 };
 const safe = (name, fn) => { const t = performance.now(); try { fn(); } catch (e) { console.error(`clean-titles ${name}:`, e); } PASS_MS.set(name, (PASS_MS.get(name) || 0) + performance.now() - t); };

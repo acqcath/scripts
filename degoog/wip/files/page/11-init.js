@@ -30,17 +30,24 @@ const PASS_MS = new Map();
 let passFor = "", BATCHES = 0;
 const passReset = () => { const id = searchId(); if (id !== passFor) { passFor = id; PASS_MS.clear(); BATCHES = 0; } BATCHES++; };
 globalThis.__ctPass = () => ({ batches: BATCHES, ms: Object.fromEntries(PASS_MS) }); // read by test/headless/run.cjs
-// Everything comes in the same way on every tab (v128): each block of ours that goes in among the results (a fold
-// line, a row, a box, a card) floats in with degoog's own result animation the first time it appears, the same as the
-// results around it, on a new search and on coming back to a tab. The spelling line is the one exception: it stays
-// steady by request. Blocks that open from a tap already float in.
+// One entrance for everything, on every tab (v133; v128 covered only our blocks, so Web's results slid in, other tabs'
+// results and every picture card just appeared): each result, card and block of ours rises 6 px and fades in once,
+// the first time it appears (custom.css ctEnter, one duration and curve for the whole page). What arrives together
+// settles top to bottom, 20 ms apart, the 9th and later together, so a page is in place within ~0.4 s and nothing
+// waits on its neighbours. degoog's own stream class is swapped for ours so a result re-sorted while streaming never
+// replays it. A picture card still waiting for the image AI enters when it's shown (page/03). The spelling line
+// stays steady by request; skeletons and grids (containers) never animate.
 const ENTERED = new WeakSet();
+const ENTER_SEL = "#results-list > *, #results-list :is(.image-card, .video-card), #at-a-glance > *, #sidebar-col > *";
 const enterPass = () => {
-  for (const el of document.querySelectorAll("#results-list > :not(.result-item), #at-a-glance > *, #sidebar-col > *")) {
+  let n = 0;
+  for (const el of document.querySelectorAll(ENTER_SEL)) {
     if (ENTERED.has(el)) continue;
+    if (el.classList.contains("ct-vpend")) continue; // enters when shown
     ENTERED.add(el);
-    if (el.id === "ct-fix" || el.style.display === "none" || el.classList.contains("ct-in") || el.classList.contains("no-results")) continue;
-    fadeIn(el);
+    el.classList.remove("result-stream-in");
+    if (el.id === "ct-fix" || el.style.display === "none" || el.classList.contains("ct-in") || el.classList.contains("no-results") || /skeleton|ct-sk|^(image|video)-grid$|media-scroll-sentinel/.test(el.className)) continue;
+    fadeIn(el, n++);
   }
 };
 const safe = (name, fn) => { const t = performance.now(); try { fn(); } catch (e) { console.error(`clean-titles ${name}:`, e); } PASS_MS.set(name, (PASS_MS.get(name) || 0) + performance.now() - t); };
