@@ -413,6 +413,9 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 .result-item { position: relative !important; isolation: isolate; }
 .result-item::before { content: ""; position: absolute; inset: 0 -16px; z-index: -1; border-radius: 12px; pointer-events: none; transition: background-color .15s; }
 .result-item .result-title::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+/* phones: a result's tap area runs into the page's side margins too, so a tap just past the text's edge still opens it
+   (v122: taps at the right edge landed on nothing) */
+@media (max-width: 767px) and (pointer: coarse) { #results-list > .result-item .result-title::after { left: -16px; right: -16px; } }
 .result-item :is(.result-thumbnail-wrap, .result-actions) { position: relative; z-index: 2; }
 @media (hover: hover) {
   .result-item:hover { background-color: transparent !important; box-shadow: none !important; }

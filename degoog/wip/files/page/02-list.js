@@ -121,6 +121,34 @@ const relPass = () => {
   row.after(...out);
   b.addEventListener("click", () => { for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el); } row.remove(); }, { once: true });
 };
+// Forums tab: no one community fills the list (v122: r/ProtonMail was 50 of 60): each community's first 3 threads per
+// page show, the rest fold under them ("12 more from r/ProtonMail"), so other forums and Hacker News, Stack Overflow
+// come up; same rule as Web's per-site cap. Uses the same folds (Show less, set in) as Web.
+const forumCap = 3;
+let FP = null;
+const forumPass = () => {
+  const list = document.getElementById("results-list");
+  if (!list || curType() !== "forums") return;
+  const key = searchId();
+  if (!FP || FP.key !== key) FP = { key, seen: new WeakSet() };
+  const fresh = [...list.querySelectorAll(":scope > .result-item")].filter((el) => !FP.seen.has(el) && el.style.display !== "none");
+  if (!fresh.length) return;
+  fresh.forEach((el) => FP.seen.add(el));
+  const groups = new Map();
+  for (const el of fresh) {
+    let u = null; try { u = new URL(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""); } catch { continue; }
+    const h = u.hostname.replace(/^www\./, ""), c = forumName(u, h) || h;
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c).push(el);
+  }
+  if (!LP || LP.key !== key) LP = { key, first: fresh[0], ctx: null, pend: [] };
+  for (const [c, els] of groups) {
+    if (els.length <= forumCap) continue;
+    const extra = els.slice(forumCap);
+    extra.forEach((el) => { el.style.display = "none"; el.dataset.ctCap = "1"; });
+    LP.pend.push({ after: els[forumCap - 1], els: extra, label: c, site: c });
+  }
+};
 const listPass = () => {
   if (!webTab) return;
   const list = document.getElementById("results-list");
