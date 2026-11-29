@@ -37,12 +37,13 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13.5px; }
 .ct-fold-b:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .ct-chev { color: var(--text-secondary); }
 .ct-chev-up { display: inline-block; transform: rotate(180deg); }
-/* An opened "N more from site": one level below its site's first result (set in, a thin rule on the left, smaller
-   titles, one-line descriptions), then "Show less" (v120) */
-#results-list > .result-item.ct-sub { margin-left: 8px !important; padding-left: 14px !important; border-left: 2px solid var(--border-light) !important; }
+/* Opened "N more from …" results sit one level below their first result: lined up with its title text (past the
+   icon), smaller titles, one-line descriptions, small pictures; no rule down the side (v126) */
+#results-list > .result-item.ct-sub { margin-left: 24px !important; padding-top: 8px !important; padding-bottom: 8px !important; }
 #results-list > .result-item.ct-sub .result-title { font-size: 16px !important; line-height: 21px !important; }
 #results-list > .result-item.ct-sub .result-snippet { -webkit-line-clamp: 1 !important; }
 #results-list > .result-item.ct-sub .result-thumbnail-wrap { width: 64px !important; height: 64px !important; }
+#results-list > .result-item.ct-sub + .ct-fold, #results-list > .result-item.ct-sub + .ct-fold-less { margin-left: 24px; }
 .ct-fold-less { margin: -4px 0 8px 24px; }
 @media (max-width: 767px) and (pointer: coarse) { .ct-fold-b { min-height: 44px; } }
 /* Other versions of one paper ("PDF · HTML · v7 latest"): small gray line, the links blue */
