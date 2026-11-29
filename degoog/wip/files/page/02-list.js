@@ -146,7 +146,7 @@ const forumPass = () => {
     if (els.length <= forumCap) continue;
     const extra = els.slice(forumCap);
     extra.forEach((el) => { el.style.display = "none"; el.dataset.ctCap = "1"; });
-    LP.pend.push({ after: els[forumCap - 1], els: extra, label: c, site: c });
+    LP.pend.push({ after: els[forumCap - 1], els: extra, label: c, site: c, step: 10 });
   }
 };
 const listPass = () => {
@@ -218,6 +218,22 @@ const foldPass = () => {
     row.append(b);
     f.after.after(row);
     row.after(...els);
+    // Forums (v123): a scroll you keep unrolling. Each tap shows the next 10 (set in under the community's threads, one
+    // level down) and the line moves under them ("10+ more from r/ProtonMail", then the last few); no folding back
+    if (f.step) {
+      let shown = 0;
+      const lab = () => { const left = els.length - shown; return left > f.step ? `${f.step}+ more from ${f.label || f.site}` : `${left} more from ${f.label || f.site}`; };
+      b.firstChild.textContent = lab();
+      b.addEventListener("click", () => {
+        const next = els.slice(shown, shown + f.step);
+        next.forEach((el) => { el.style.display = ""; delete el.dataset.ctCap; el.classList.add("ct-sub"); fadeIn(el); });
+        shown += next.length;
+        if (shown >= els.length) { row.remove(); return; }
+        next[next.length - 1].after(row);
+        b.firstChild.textContent = lab();
+      });
+      continue;
+    }
     // Tap: the folded results open in place under the line, smaller and set in under their site's first result (a
     // level below it, like sitelinks), with "Show less" after the last one to fold them away again, from the top line
     // too (v120: once open they could only be scrolled past)

@@ -313,7 +313,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :189
   - `junk` :201
 
-## page/02-list.js (446 lines)
+## page/02-list.js (462 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -324,15 +324,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `forumPass` :129
   - `listPass` :152
   - `foldPass` :205
-  - `canHD` :254
-  - `sizeHint` :266
-  - `lowres` :274
-  - `hdImg` :275
-  - `newsPic` :323
-  - `picKey` :342
-  - `hang` :354
-  - `row` :365
-  - `aiImg` :445
+  - `canHD` :270
+  - `sizeHint` :282
+  - `lowres` :290
+  - `hdImg` :291
+  - `newsPic` :339
+  - `picKey` :358
+  - `hang` :370
+  - `row` :381
+  - `aiImg` :461
 
 ## page/03-images.js (287 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
