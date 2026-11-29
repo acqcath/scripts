@@ -1,5 +1,5 @@
-// clean-titles v126
-const CT_VER = "v126";
+// clean-titles v127
+const CT_VER = "v127";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3551,8 +3551,10 @@ const topGap = () => {
       if (want) { const next = Math.max(0, Math.round(pad + want.left - tx.left)); if (Math.abs(next - pad) >= 1) nr.style.paddingLeft = `${next}px`; }
     }
   }
+  let boxTop = Infinity;
   for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = e.getBoundingClientRect();
+    if (r.height > 0 && r.top < boxTop) boxTop = r.top;
     if (!(r.height > 0) || r.top >= top) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
     // where its result's link line will start
@@ -3568,7 +3570,9 @@ const topGap = () => {
   // Never more than the gap itself: with nothing above the results the page's own spacing is already ≥ 0, so a bigger
   // push down only comes from a moment when the first results weren't showing (regrouping, the keyboard, endless
   // scroll), which left the whole top blank after scrolling back up or after a report (v115)
-  const next = Math.min(want, Math.round(cur + want - (top - above)));
+  // and never so far up that any box (not just its text) reaches under the tabs: lining up a padded box by its text
+  // ("No results found.") pulled its padding over the tab row, which then took every tap meant for the tabs (v127)
+  const next = Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above))));
   if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
 };
 

@@ -71,13 +71,15 @@ function New-ReportsSession($repo) {
   $got = & $take; if ($got) { return $got }   # e.g. from the visible window of an earlier run
   # at most one attempt a day: a start whose id couldn't be read may still have made a cloud session
   $att = Join-Path $dir 'new-session-attempt.txt'
-  if ((Test-Path $att) -and (Get-Item $att).LastWriteTime -gt (Get-Date).AddHours(-20)) { return $null }
+  # (v127: only after an attempt whose outcome is unknown; one that got its id, e.g. the last chat switch, never
+  # blocks the next switch, which used to keep reports in a long chat for up to 20 h)
+  if ((Test-Path $att) -and (Get-Item $att).LastWriteTime -gt (Get-Date).AddHours(-20) -and -not ((Get-Content $att -Raw) -match '^ok')) { return $null }
   Set-Content -Path $att -Value (Get-Date -Format s)
   [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, $newSessPrompt)
   $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"")
   # headless console: claude sees a real terminal, nothing shows on screen
   try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0 + '200') -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
-  $got = & $take; if ($got) { return $got }
+  $got = & $take; if ($got) { Set-Content -Path $att -Value "ok $(Get-Date -Format s)"; return $got }
   # didn't work hidden (sign-in or a question on screen): the same in a visible window; a later run picks the id up
   Start-Process conhost.exe -ArgumentList (@('powershell.exe') + $args0 + '900')
   Notify "degoog: a Claude window opened to start the reports session. If it asks you to sign in or confirm, do that once; it closes itself."
@@ -174,7 +176,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
     # a new chat that can't be started yet (one try a day, or a sign-in needed) never holds reports back: they go to the
     # long one meanwhile
-    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id" }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
+    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id"; $nf = Join-Path $dir 'reports-rotate-notified.txt'; if (-not ((Test-Path $nf) -and ((Get-Content $nf -Raw).Trim() -eq $id))) { Set-Content -Path $nf -Value $id; Notify "degoog: couldn't start a new chat for your reports yet, so they still go to the old one. It retries by itself; if a Claude window asks you to sign in, do that once." } }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
     $r = Send-ToSession $id $w.prompt
     # archived or deleted session: start a new standing one and send there
     if (-not $r.ok -and $r.text -match 'not found|archived') { Set-Content -Path $deadF -Value $id; Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
