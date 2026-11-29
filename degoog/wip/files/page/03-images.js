@@ -197,6 +197,7 @@ const card = (el, isImage) => {
   const raw = (src && src.textContent || "").trim();
   const host = raw.toLowerCase().replace(/^www\./, "");
   let text = t && t.textContent || "";
+  const raw0 = text.replace(/\s+/g, " ").trim();
   if (t && !text.trim()) {
     const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
     const st = pg ? slugTitle(pg) : "";
@@ -212,6 +213,13 @@ const card = (el, isImage) => {
   if (t && host) {
     const out = cleanTitle(text, `https://${host}/`);
     if (out && out !== text) { t.title = text.trim(); t.textContent = out; }
+  }
+  // Never a card without a title when the picture has one (v118: some cards showed only their site while the preview
+  // showed a title: tidying the title, e.g. one that was only the site's name, left no letters): the page's address
+  // words first, else the title as it came
+  if (t && raw0 && !/[\p{L}\p{N}]/u.test(t.textContent)) {
+    const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
+    t.textContent = (pg && slugTitle(pg)) || raw0;
   }
 };
 
