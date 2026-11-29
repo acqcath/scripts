@@ -1728,7 +1728,7 @@ export const flagPick = (flags, issue, max = 60000) => {
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = (f.cats || []).some((c) => REL.has(c)) || !(f.cats || []).length && !(f.snap || []).length;
     const o = { id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, note: f.note, ctx: ctxC(f.ctx), snap: (f.snap || []).map((x, k) => snapC(x, k, snip || i === fl.length - 1)),
       top: (f.top || []).map((r) => (snip && rel ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: String(r.snippet || "").slice(0, 160) } : { ai: r.ai ?? null, title: r.title, url: r.url })) };
-    if ((f.cats || []).length) o.cats = f.cats;
+    if ((f.cats || []).length) o.cats = f.cats; if ((f.page || []).length && (snip || i === fl.length - 1)) o.page = f.page;
     // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
@@ -2121,6 +2121,7 @@ export const routes = [
       // ids stay unique even for two saves in the same millisecond
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
       F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
+        page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
       saveFlags(); pcWrite(); statusSoon();

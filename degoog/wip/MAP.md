@@ -249,45 +249,45 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctResults` :71
   - `rankPart` :81
 
-## server/12-routes.js (507 lines)
+## server/12-routes.js (508 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
   - `statusSoon` :46
   - route `/flag` :52
-  - route `/flags` :71
-  - route `/fixednews` :98
-  - route `/vis` :109
-  - route `/status` :122
-  - route `/needs` :132
-  - route `/seen` :142
-  - route `/shape` :148
-  - route `/sides` :154
-  - route `/speed` :160
-  - route `/cut` :166
-  - route `/rank` :172
-  - route `/near` :183
-  - route `/fix` :193
-  - route `/qs` :213
-  - route `/relay` :224
-  - route `/sites` :244
-  - route `/why` :262
-  - route `/wd` :267
-  - route `/product` :276
-  - route `/qv` :289
-  - route `/qvs` :297
-  - route `/arch` :306
-  - route `/kp` :314
-  - route `/sports` :322
-  - route `/cmu` :330
-  - route `/eol` :338
-  - route `/aiimg` :348
-  - route `/seo` :358
-  - route `/prefs` :368
-  - route `/perf` :374
-  - route `/learn` :390
-  - route `/yt` :403
-  - route `/hd` :413
+  - route `/flags` :72
+  - route `/fixednews` :99
+  - route `/vis` :110
+  - route `/status` :123
+  - route `/needs` :133
+  - route `/seen` :143
+  - route `/shape` :149
+  - route `/sides` :155
+  - route `/speed` :161
+  - route `/cut` :167
+  - route `/rank` :173
+  - route `/near` :184
+  - route `/fix` :194
+  - route `/qs` :214
+  - route `/relay` :225
+  - route `/sites` :245
+  - route `/why` :263
+  - route `/wd` :268
+  - route `/product` :277
+  - route `/qv` :290
+  - route `/qvs` :298
+  - route `/arch` :307
+  - route `/kp` :315
+  - route `/sports` :323
+  - route `/cmu` :331
+  - route `/eol` :339
+  - route `/aiimg` :349
+  - route `/seo` :359
+  - route `/prefs` :369
+  - route `/perf` :375
+  - route `/learn` :391
+  - route `/yt` :404
+  - route `/hd` :414
 
 ## page/01-base.js (209 lines)
   - `bridge` :3
@@ -374,24 +374,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (364 lines)
-  - `flagTop` :5
-  - `flagCtx` :20
-- **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :47
-  - `snapName` :58
-  - `recPush` :70
-  - `recDump` :81
-  - `recBox` :108
-  - `recBugs` :112
-  - `snapTake` :133
-  - `curType` :188
-  - `flagBox` :189
-  - `flagPlace` :314
-  - `flagBtn` :321
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :338
-  - `fixedNote` :342
-  - `globalThis.__ctSnap` :362
-  - `globalThis.__ctLog` :363
+## page/06-flag.js (385 lines)
+  - `flagPage` :8
+  - `flagTop` :26
+  - `flagCtx` :41
+- **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :68
+  - `snapName` :79
+  - `recPush` :91
+  - `recDump` :102
+  - `recBox` :129
+  - `recBugs` :133
+  - `snapTake` :154
+  - `curType` :209
+  - `flagBox` :210
+  - `flagPlace` :335
+  - `flagBtn` :342
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :359
+  - `fixedNote` :363
+  - `globalThis.__ctSnap` :383
+  - `globalThis.__ctLog` :384
 
 ## page/07-layout.js (231 lines)
   - `topGap` :5
@@ -674,7 +675,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (941 lines)
+## custom.css (945 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -730,40 +731,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - People also ask :532
 - Sitelinks, Discussions and forums, Videos, Top stories :553
 - Discussions :568
-- Videos and Top stories :575
-- Sitelinks :601
-- Narrow windows with a mouse :609
-- Tools :624
-- ⚑ Flag :631
-- Phone (touch) :663
-- ===== Answer card (local answers) :688
-- Featured snippet :702
-- ===== AI summary spot :713
-- The panel over the 3 lines :728
-- Opened with ⌄ (your tap) :736
-- CMU card details :744
-- Sports card :751
-- Knowledge panel (spec 3) :768
-- Glance card (v104) :776
-- Same-shape results (spec 8) :790
-- "Only reddit :792
-- "Open archived copy" :795
-- Images row (spec 12) :799
-- Quick view :807
-- Meaning switcher (v105) :820
-- Site icons are back (user, 2026-11-23) :830
-- Menu lines are tap targets :833
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :836
-- Line breaks that read well, for every piece of text :849
-- Phones :857
-- Image/video preview :863
-- Preview (v108, every tab with one, phone and PC) :867
-- PC :872
-- Image AI :876
-- ===== M4 :880
-- CJK opening bracket first in a title or snippet :907
-- Loading placeholders in the shape of what comes (script :911
-- "Fixed" note (page/06 fixedNote) :930
+- no dead strip between a list and its "More …" button :570
+- Videos and Top stories :579
+- Sitelinks :605
+- Narrow windows with a mouse :613
+- Tools :628
+- ⚑ Flag :635
+- Phone (touch) :667
+- ===== Answer card (local answers) :692
+- Featured snippet :706
+- ===== AI summary spot :717
+- The panel over the 3 lines :732
+- Opened with ⌄ (your tap) :740
+- CMU card details :748
+- Sports card :755
+- Knowledge panel (spec 3) :772
+- Glance card (v104) :780
+- Same-shape results (spec 8) :794
+- "Only reddit :796
+- "Open archived copy" :799
+- Images row (spec 12) :803
+- Quick view :811
+- Meaning switcher (v105) :824
+- Site icons are back (user, 2026-11-23) :834
+- Menu lines are tap targets :837
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :840
+- Line breaks that read well, for every piece of text :853
+- Phones :861
+- Image/video preview :867
+- Preview (v108, every tab with one, phone and PC) :871
+- PC :876
+- Image AI :880
+- ===== M4 :884
+- CJK opening bracket first in a title or snippet :911
+- Loading placeholders in the shape of what comes (script :915
+- "Fixed" note (page/06 fixedNote) :934
 
 ## vision/app.py (191 lines)
   - `load` :21

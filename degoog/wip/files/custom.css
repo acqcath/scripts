@@ -567,6 +567,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-more:hover { background: rgba(69, 71, 90, .35); }
 /* Discussions: rows split by the same thin lines as People also ask */
 .ct-list { border-top: 1px solid rgba(88, 91, 112, .45); }
+/* no dead strip between a list and its "More …" button: the button's tap area takes the 12 px above it (v116: a tap
+   there did nothing) */
+.ct-more { position: relative; }
+.ct-more::before { content: ""; position: absolute; left: 0; right: 0; top: -13px; bottom: 0; }
 .ct-fi { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid rgba(88, 91, 112, .45); text-decoration: none; }
 .ct-ft { font-size: 18px; line-height: 24px; color: var(--text-link); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ct-fi:visited .ct-ft { color: var(--text-link-visited); }

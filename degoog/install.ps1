@@ -1735,7 +1735,7 @@ export const flagPick = (flags, issue, max = 60000) => {
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = (f.cats || []).some((c) => REL.has(c)) || !(f.cats || []).length && !(f.snap || []).length;
     const o = { id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, note: f.note, ctx: ctxC(f.ctx), snap: (f.snap || []).map((x, k) => snapC(x, k, snip || i === fl.length - 1)),
       top: (f.top || []).map((r) => (snip && rel ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: String(r.snippet || "").slice(0, 160) } : { ai: r.ai ?? null, title: r.title, url: r.url })) };
-    if ((f.cats || []).length) o.cats = f.cats;
+    if ((f.cats || []).length) o.cats = f.cats; if ((f.page || []).length && (snip || i === fl.length - 1)) o.page = f.page;
     // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
@@ -2128,6 +2128,7 @@ export const routes = [
       // ids stay unique even for two saves in the same millisecond
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
       F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
+        page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
       saveFlags(); pcWrite(); statusSoon();
@@ -2576,8 +2577,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v115
-const CT_VER = "v115";
+// clean-titles v116
+const CT_VER = "v116";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5556,6 +5557,27 @@ const tools = () => {
 // ⚑ at the right end of the tab row (phone and PC): "What's wrong? (optional)" + Save keeps the search, your note and
 // its top 10 results on your server. Nothing else shows (no count, no send link): the PC's watcher sends it to the
 // Report session as soon as it's saved. Anything about the box itself goes in the same box.
+// The whole results page in order, one short line per block, as it reads on screen (v116: a report about something
+// below the visible part had nothing to show what it looked like): results with site, title and snippet start,
+// folds, rows and boxes with their heading and size
+const flagPage = () => {
+  const out = [], T = (e, n) => ((e && e.textContent) || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const list = document.getElementById("results-list");
+  for (const el of list ? list.children : []) {
+    if (out.length >= 60) break;
+    if (el.style.display === "none" || !el.getClientRects().length) continue;
+    if (el.classList.contains("result-item")) {
+      const cite = T(el.querySelector("cite"), 40), t = T(el.querySelector("a.result-title"), 70), sn = T(el.querySelector(".result-snippet"), 50);
+      const sl = el.querySelectorAll(".ct-sl-t").length, th = el.querySelector(".result-thumbnail, .result-thumbnail-wrap img") ? " +pic" : "";
+      out.push(`result ${cite} | ${t} | ${sn}${sl ? ` +${sl} sitelinks` : ""}${th}`);
+    } else {
+      const h = T(el.querySelector("h3, .ct-gh, .ct-fold-b, summary, .ct-kp-name, .ct-ans-l, b"), 60) || T(el, 60);
+      const n = el.querySelectorAll("a[href]").length;
+      out.push(`${(el.className || el.tagName).toString().split(" ").filter((c) => c.startsWith("ct-") || c === "result-item").join(".") || el.tagName.toLowerCase()} | ${h}${n > 1 ? ` (${n} links)` : ""}`);
+    }
+  }
+  return out;
+};
 const flagTop = () => {
   const out = [];
   for (const el of document.querySelectorAll("#results-list .result-item, #results-list .image-card, #results-list .video-card")) {
@@ -5837,7 +5859,7 @@ const flagBox = (btn) => {
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
-    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), snap: [snap0, snap1].filter(Boolean), log });
+    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
     // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
     // with the note and choices as they were, saying so.
     t.blur(); close();
@@ -7951,6 +7973,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-more:hover { background: rgba(69, 71, 90, .35); }
 /* Discussions: rows split by the same thin lines as People also ask */
 .ct-list { border-top: 1px solid rgba(88, 91, 112, .45); }
+/* no dead strip between a list and its "More …" button: the button's tap area takes the 12 px above it (v116: a tap
+   there did nothing) */
+.ct-more { position: relative; }
+.ct-more::before { content: ""; position: absolute; left: 0; right: 0; top: -13px; bottom: 0; }
 .ct-fi { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid rgba(88, 91, 112, .45); text-decoration: none; }
 .ct-ft { font-size: 18px; line-height: 24px; color: var(--text-link); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ct-fi:visited .ct-ft { color: var(--text-link-visited); }
@@ -8813,7 +8839,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v115): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v116): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
