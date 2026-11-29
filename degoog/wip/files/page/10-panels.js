@@ -172,13 +172,44 @@ const glanceCard = (g, kind) => {
   }
   return box;
 };
+// The card's other meanings (v135): one swipe row under its facts, the shown one marked; a tap swaps the card in place
+// (no new search: its data comes with the first answer or, for the rest, one /kp?id= ask) and is remembered for this
+// search in this browser tab (sessionStorage ct-kpsel). A meaning whose card can't be had opens its search instead.
+const KPSEL = "ct-kpsel";
+const meanStrip = (chips, curId, cards, q) => {
+  const nav = mk("nav", "ct-gl-alts"); nav.setAttribute("aria-label", "Other meanings");
+  for (const c of CT.meaningOrder(chips, curId)) {
+    const cur = c.id === curId, b = mk(cur ? "span" : "a", `ct-mean-a${cur ? " ct-mean-cur" : ""}`, c.text);
+    b.title = c.title || "";
+    if (cur) b.setAttribute("aria-current", "true");
+    else {
+      b.href = goTo(c.q);
+      b.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // a new tab: the plain search
+        e.preventDefault();
+        const box = nav.closest(".ct-glance");
+        const swap = (kp) => {
+          if (!kp || !kp.title || !box || !box.isConnected) { location.href = b.href; return; }
+          cards[c.id] = kp;
+          try { const m = JSON.parse(sessionStorage.getItem(KPSEL) || "{}"); m[q.toLowerCase()] = c.id; sessionStorage.setItem(KPSEL, JSON.stringify(m)); } catch {}
+          const nb = glanceCard(CT.kpGlance(kp, q), "kp"), ns = meanStrip(chips, c.id, cards, q);
+          nb.append(ns); box.replaceWith(nb); fadeIn(nb);
+        };
+        if (cards[c.id]) swap(cards[c.id]);
+        else { b.setAttribute("aria-busy", "true"); bridge("kp", { id: c.id }).then((j) => swap(j && j.kp)).catch(() => { location.href = b.href; }); }
+      });
+    }
+    nav.append(b);
+  }
+  return nav;
+};
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance"));
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
   if (!list || !webTab || SHOW.kp === false || glanceOn(list)) return;
-  const d = ready("kp", key), kp = d && d.kp;
-  if (!kp || !kp.title || !kp.name || early.get("kp").meanOnly) return;
+  const d = ready("kp", key), kp0 = d && d.kp;
+  if (!kp0 || early.get("kp").meanOnly) return;
   const late = drawnFor === key;
   // Late (after the results are on screen): only in place of the AI spot, so the list moves by the small difference
   // in height instead of the whole card
@@ -186,10 +217,21 @@ const kpPass = () => {
   if (late && !spot) return;
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
+  // Which meaning (v135): the one these results are about (CT.meaningPick), not just Wikidata's first item
+  const q = curQ();
+  const cards = { ...(kp0.cards || {}) };
+  if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
+  const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || "")) : null;
+  let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
+  const best = chips && CT.meaningPick(chips, (id) => !!cards[id], mine);
+  const kp = best ? cards[best.id] : kp0;
+  if (!kp || !kp.title || !kp.name) return;
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
-  if (!m.ok) return;
+  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
+  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine))) return;
   if (!late) for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result (before paint only)
-  const card = glanceCard(CT.kpGlance(kp, curQ()), "kp");
+  const card = glanceCard(CT.kpGlance(kp, q), "kp");
+  if (chips) { card.append(meanStrip(chips, kp.qid || (best && best.id), cards, q)); if (!late) document.querySelectorAll(".ct-mean").forEach((x) => x.remove()); } // the row above would repeat it (never removed once on screen)
   // Its place by worth (M2): the info share x the AI's score for the page it replaces; else on top
   const fit = Math.max(...m.wiki.map((i) => info(rows[i])?.ai).filter((x) => typeof x === "number"));
   const at = !late && isFinite(fit) && byWorth("info", fit);

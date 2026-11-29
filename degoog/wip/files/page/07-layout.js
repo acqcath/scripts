@@ -12,6 +12,16 @@ const topGap = () => {
   // The answer area counts as empty when nothing in it is showing (hidden leftovers otherwise kept degoog's
   // "not empty" margin, an extra 24 px gap above the results)
   const g = document.getElementById("at-a-glance");
+  // A box above the results that takes room but shows nothing (an empty or failed panel, one hidden by visibility)
+  // is taken out of the flow, so it never leaves a blank gap under the tabs; it comes back once it has something to
+  // show (v135: a 154 px empty gap above the first result). Placeholders that mean "coming" (skeletons, the AI spot,
+  // the glance card) are never touched.
+  for (const e of [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]) {
+    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
+    const empty = getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"));
+    if (empty && !e.dataset.ctGhost && e.style.display !== "none") { e.dataset.ctGhost = "1"; e.style.display = "none"; }
+    else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
+  }
   if (g) g.classList.toggle("ct-blank", ![...g.children].some((e) => e.getClientRects().length));
   let top = Infinity;
   // Results, pictures and videos: only the first showing one of each list (or picture column) can be the highest, so

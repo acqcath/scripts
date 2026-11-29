@@ -854,6 +854,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 0; }
 .ct-mean::-webkit-scrollbar { display: none; }
 .ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+/* the glance card's meanings (v135): the same chips, one swipe row under the facts */
+.ct-gl-alts { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 12px -16px -4px; padding: 0 16px 4px; scroll-padding-inline: 16px; }
+.ct-gl-alts::-webkit-scrollbar { display: none; }
+.ct-gl-alts .ct-mean-a[aria-busy] { opacity: .6; }
 .ct-mean-a:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
 .ct-mean-cur { color: var(--text-primary) !important; background: var(--bg-light, rgba(127,127,127,.12)); border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }

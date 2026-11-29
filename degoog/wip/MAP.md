@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (437 lines)
+## server/03-data.js (467 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -70,7 +70,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpInfobox` :316
   - `hostOf` :345
   - `kpText` :348
-  - `kpFor` :368
+  - `kpCard` :373
+  - `kpById` :415
+  - `kpFor` :428
 
 ## server/04-pages.js (367 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -384,7 +386,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (405 lines)
+## page/06-flag.js (427 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -396,29 +398,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recBugs` :133
   - `snapTake` :154
   - `curType` :209
-  - `flagBox` :210
-  - `flagPlace` :347
-  - `flagBtn` :362
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :379
-  - `fixedNote` :383
-  - `globalThis.__ctSnap` :403
-  - `globalThis.__ctLog` :404
+  - `flagBox` :211
+  - `flagPlace` :369
+  - `flagBtn` :384
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :401
+  - `fixedNote` :405
+  - `globalThis.__ctSnap` :425
+  - `globalThis.__ctLog` :426
 
-## page/07-layout.js (245 lines)
+## page/07-layout.js (255 lines)
   - `topGap` :5
-  - `gapSkip` :67
-- **Loading skeletons in the shape of what comes** :82
-  - `skelGet` :89
-  - `skelPut` :90
-  - `skelKey` :91
-  - `restRect` :97
-  - `textTop` :103
-  - `skelBlock` :107
-  - `skelShape` :109
-  - `skelLearn` :138
-  - `skel` :169
-  - `picLoad` :223
-  - `noUsage` :237
+  - `gapSkip` :77
+- **Loading skeletons in the shape of what comes** :92
+  - `skelGet` :99
+  - `skelPut` :100
+  - `skelKey` :101
+  - `restRect` :107
+  - `textTop` :113
+  - `skelBlock` :117
+  - `skelShape` :119
+  - `skelLearn` :148
+  - `skel` :179
+  - `picLoad` :233
+  - `noUsage` :247
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -465,7 +467,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :329
   - `onlyPass` :343
 
-## page/10-panels.js (240 lines)
+## page/10-panels.js (282 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -477,9 +479,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Glance card (v104; replaces the knowledge and product panels)** :141
   - `kpWanted` :147
   - `glanceCard` :153
-  - `glanceOn` :175
-  - `kpPass` :176
-  - `productPass` :205
+  - `meanStrip` :179
+  - `glanceOn` :206
+  - `kpPass` :207
+  - `productPass` :247
 
 ## page/11-init.js (157 lines)
   - `tabKind` :2
@@ -581,7 +584,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questionStyle` :654
   - `prodShow` :658
 
-## answers.js (890 lines)
+## answers.js (900 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -643,22 +646,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `meanFold` :694
   - `meanWords` :695
   - `meaningSwitch` :696
-  - `meaningAfter` :733
-  - `visualQ` :743
-  - `deeplUrl` :748
-  - `answer` :758
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :765
-  - `snipStem` :776
-  - `snipQuery` :777
-  - `snipSentences` :786
-  - `HAS_NUM` :809
-  - `HAS_DATE` :810
-  - `mentions` :811
-  - `snipBlocked` :813
-  - `featuredSnippetAI` :831
-  - `featuredSnippet` :846
-  - `qaStem` :882
-  - `qaAbout` :883
+  - `meaningPick` :736
+  - `meaningOrder` :741
+  - `meaningAfter` :743
+  - `visualQ` :753
+  - `deeplUrl` :758
+  - `answer` :768
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :775
+  - `snipStem` :786
+  - `snipQuery` :787
+  - `snipSentences` :796
+  - `HAS_NUM` :819
+  - `HAS_DATE` :820
+  - `mentions` :821
+  - `snipBlocked` :823
+  - `featuredSnippetAI` :841
+  - `featuredSnippet` :856
+  - `qaStem` :892
+  - `qaAbout` :893
 
 ## ctcheck.js (248 lines)
   - `row` :8
@@ -688,7 +693,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (978 lines)
+## custom.css (982 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -770,21 +775,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Images row (spec 12) :830
 - Quick view :838
 - Meaning switcher (v105) :851
-- Site icons are back (user, 2026-11-23) :861
-- Menu lines are tap targets :864
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :867
-- Line breaks that read well, for every piece of text :880
-- Phones :888
-- Image/video preview :894
-- Preview (v108, every tab with one, phone and PC) :898
-- PC :903
-- Image AI :907
-- v132 :909
-- ===== M4 :914
-- CJK opening bracket first in a title or snippet :941
-- Loading placeholders in the shape of what comes (script :945
-- "Fixed" note (page/06 fixedNote) :964
-- The tab row and the Tools fields under it always sit above the results for taps :975
+- the glance card's meanings (v135) :857
+- Site icons are back (user, 2026-11-23) :865
+- Menu lines are tap targets :868
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :871
+- Line breaks that read well, for every piece of text :884
+- Phones :892
+- Image/video preview :898
+- Preview (v108, every tab with one, phone and PC) :902
+- PC :907
+- Image AI :911
+- v132 :913
+- ===== M4 :918
+- CJK opening bracket first in a title or snippet :945
+- Loading placeholders in the shape of what comes (script :949
+- "Fixed" note (page/06 fixedNote) :968
+- The tab row and the Tools fields under it always sit above the results for taps :979
 
 ## vision/app.py (191 lines)
   - `load` :21

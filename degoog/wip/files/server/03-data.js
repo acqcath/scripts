@@ -365,6 +365,66 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   return "";
 }).filter(Boolean).join(", ");
 const _kp = new Map();
+// One meaning's card data (glance card) from its Wikidata item: h = {id, label, description}, ent = the item with
+// claims + enwiki sitelink. Shared by the search's top item, the other likely meanings and a tap on a meaning (v135).
+// Meanings besides the top item whose cards come in the first answer: what a phone's swipe row shows without
+// scrolling (the rest load on tap)
+const KP_MORE = 3;
+const kpCard = async (h, ent) => {
+  let v = null;
+  let plan = kpPlan(ent);
+  if (!plan.type && plan.title && plan.p31.length) {
+    const ps = await Promise.all(plan.p31.slice(0, 3).map((id) => wdGet({ action: "wbgetclaims", entity: id, property: "P279" })));
+    const up = {};
+    plan.p31.slice(0, 3).forEach((id, i) => { up[id] = wdBest(ps[i] && ps[i].claims && ps[i].claims.P279).map(wdValue).filter((x) => x && x.id).map((x) => x.id); });
+    plan = kpPlan(ent, up);
+  }
+  if (!plan.title) why("kp", "no English Wikipedia article");
+  if (plan.title) {
+    const ids = [...new Set(plan.rows.flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 20);
+    const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Manufacturer") || { vals: [] }).vals.find((x) => x.id);
+    const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
+    const [lab, sum, raw, mk] = await Promise.all([
+      ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }) : null,
+      net(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`, { timeout: 3000, max: 200000, accept: "application/json", headers: WD_UA }),
+      prod ? net(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw&section=0`, { timeout: 3000, max: 400000, headers: WD_UA }) : null,
+      maker ? wdGet({ action: "wbgetclaims", entity: maker.id, property: "P856" }) : null,
+    ]);
+    const labels = {};
+    for (const id of ids) { const l = lab && lab.entities && lab.entities[id] && lab.entities[id].labels && lab.entities[id].labels.en; if (l) labels[id] = l.value; }
+    let sj = null;
+    try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
+    let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
+    // Products: the infobox adds what Wikidata lacks (specs, launch price); its official sites back the panel up
+    const hosts = [];
+    if (prod) {
+      const ib = raw && raw.status === 200 ? kpInfobox(raw.text) : [];
+      for (const f of ib) if (!facts.some((x) => x.k === f.k)) facts.push(f);
+      facts.sort((a, b) => KP_ORDER.indexOf(a.k) - KP_ORDER.indexOf(b.k));
+      const ms = mk && mk.claims ? wdBest(mk.claims.P856).map(wdValue).find((x) => typeof x === "string") : "";
+      for (const u of [plan.site, ms]) { const h = u && hostOf(u); if (h && !hosts.includes(h)) hosts.push(h); }
+      if (!ib.length) why("kp-specs", raw ? `infobox ${raw.status === 200 ? "not found" : `http ${raw.status || "no answer"}`}` : "not asked");
+    }
+    const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
+    why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", ...(hosts.length ? { hosts } : {}) };
+  }
+  return v;
+};
+// A meaning tapped in the card's row (v135): the same card, by its Wikidata id
+export const kpById = async (id) => {
+  if (!/^Q\d{1,12}$/.test(String(id || ""))) return null;
+  const key = `kpid\n${id}`, hit = _kp.get(key);
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  let v = null;
+  try {
+    const e = await wdGet({ action: "wbgetentities", ids: id, props: "labels|descriptions|claims|sitelinks", languages: "en", sitefilter: "enwiki" });
+    const ent = e && e.entities && e.entities[id];
+    if (ent) v = await kpCard({ id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
+  } catch (err) { v = why("kp", `by id: ${String(err && err.message || err).slice(0, 80)}`); }
+  _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  return v;
+};
 export const kpFor = async (q) => {
   const name = String(q || "").trim().slice(0, 80);
   if (name.length < 2) return null;
@@ -383,49 +443,19 @@ export const kpFor = async (q) => {
     const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
     const [sl, e] = await Promise.all([
       cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: cand.map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
-      h && h.id ? wdGet({ action: "wbgetentities", ids: h.id, props: "claims|sitelinks", sitefilter: "enwiki" }) : null,
+      h && h.id ? wdGet({ action: "wbgetentities", ids: [...new Set([h.id, ...cand.slice(0, KP_MORE + 1).map((x) => x.id)])].join("|"), props: "claims|sitelinks", sitefilter: "enwiki" }) : null,
     ]);
-    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120), wiki: String(sl.entities[x.id].sitelinks.enwiki.title || "").slice(0, 120) }));
+    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ id: x.id, label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120), wiki: String(sl.entities[x.id].sitelinks.enwiki.title || "").slice(0, 120) }));
     const ent = e && e.entities && e.entities[h.id];
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
-    if (ent) {
-      let plan = kpPlan(ent);
-      if (!plan.type && plan.title && plan.p31.length) {
-        const ps = await Promise.all(plan.p31.slice(0, 3).map((id) => wdGet({ action: "wbgetclaims", entity: id, property: "P279" })));
-        const up = {};
-        plan.p31.slice(0, 3).forEach((id, i) => { up[id] = wdBest(ps[i] && ps[i].claims && ps[i].claims.P279).map(wdValue).filter((x) => x && x.id).map((x) => x.id); });
-        plan = kpPlan(ent, up);
-      }
-      if (!plan.title) why("kp", "no English Wikipedia article");
-      if (plan.title) {
-        const ids = [...new Set(plan.rows.flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 20);
-        const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Manufacturer") || { vals: [] }).vals.find((x) => x.id);
-        const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
-        const [lab, sum, raw, mk] = await Promise.all([
-          ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }) : null,
-          net(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`, { timeout: 3000, max: 200000, accept: "application/json", headers: WD_UA }),
-          prod ? net(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw&section=0`, { timeout: 3000, max: 400000, headers: WD_UA }) : null,
-          maker ? wdGet({ action: "wbgetclaims", entity: maker.id, property: "P856" }) : null,
-        ]);
-        const labels = {};
-        for (const id of ids) { const l = lab && lab.entities && lab.entities[id] && lab.entities[id].labels && lab.entities[id].labels.en; if (l) labels[id] = l.value; }
-        let sj = null;
-        try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
-        let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
-        // Products: the infobox adds what Wikidata lacks (specs, launch price); its official sites back the panel up
-        const hosts = [];
-        if (prod) {
-          const ib = raw && raw.status === 200 ? kpInfobox(raw.text) : [];
-          for (const f of ib) if (!facts.some((x) => x.k === f.k)) facts.push(f);
-          facts.sort((a, b) => KP_ORDER.indexOf(a.k) - KP_ORDER.indexOf(b.k));
-          const ms = mk && mk.claims ? wdBest(mk.claims.P856).map(wdValue).find((x) => typeof x === "string") : "";
-          for (const u of [plan.site, ms]) { const h = u && hostOf(u); if (h && !hosts.includes(h)) hosts.push(h); }
-          if (!ib.length) why("kp-specs", raw ? `infobox ${raw.status === 200 ? "not found" : `http ${raw.status || "no answer"}`}` : "not asked");
-        }
-        const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
-        why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
-        v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", ...(hosts.length ? { hosts } : {}) };
-      }
+    if (ent) v = await kpCard(h, ent);
+    // The next likely meanings' cards come in the same answer (their items were fetched with the top one), so the
+    // page can show the one its results are about before paint, whichever it is (v135)
+    const more = alts.filter((a) => a.id !== (h && h.id) && e && e.entities && e.entities[a.id]).slice(0, KP_MORE);
+    if (more.length) {
+      const got = await Promise.all(more.map((a) => kpCard({ id: a.id, label: a.label, description: a.desc }, e.entities[a.id]).catch(() => null)));
+      const cards = {}; more.forEach((a, i) => { if (got[i] && got[i].title) cards[a.id] = got[i]; });
+      if (Object.keys(cards).length) v = { ...(v || {}), cards };
     }
     if (alts.length >= 2) v = { ...(v || {}), alts };
   } catch (e) { v = why("kp", `error: ${String(e && e.message || e).slice(0, 80)}`); }

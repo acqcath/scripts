@@ -314,8 +314,8 @@ export const routes = [
     method: "get",
     path: "/kp",
     async handler(req) {
-      const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 100);
-      return new Response(JSON.stringify({ kp: await kpFor(q) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100), id = sp.get("id") || "";
+      return new Response(JSON.stringify({ kp: id ? await kpById(id) : await kpFor(q) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     },
   },
   {

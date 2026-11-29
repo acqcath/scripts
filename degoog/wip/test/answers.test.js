@@ -166,7 +166,7 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   // Descriptions written the way Wikidata writes them (not fetched here)
   const py = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
   const lang = Array.from({ length: 6 }, (_, i) => `Python ${i}: a tutorial for the programming language`);
-  expect(A.meaningSwitch("python", py, lang)).toEqual([
+  expect(A.meaningSwitch("python", py, lang)).toMatchObject([
     { text: "language", q: "python", cur: true, title: "Python: general-purpose programming language" },
     { text: "reptiles", q: "python reptiles", cur: false, title: "Python: genus of reptiles" },
     { text: "snakes", q: "python snakes", cur: false, title: "Pythonidae: family of snakes" }]);
@@ -174,6 +174,12 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   const mixed = A.meaningSwitch("python", py, [...lang, "Ball python care: the snake that curls into a ball"]);
   expect(mixed.map((c) => [c.q, c.cur])).toEqual([["python language", false], ["python reptiles", false], ["python snakes", false]]);
   expect(A.meaningSwitch("python", py.slice(0, 1), lang)).toBeNull(); // one meaning: nothing to switch
+  // v135: the card's meaning = the one the results are about (cov), the user's pick first; row: shown one first
+  const ch = [{ id: "Q1", cov: 0 }, { id: "Q2", cov: 3 }, { id: "Q3", cov: 3 }, { id: "Q4", cov: 9 }];
+  expect(A.meaningPick(ch, (id) => id !== "Q4", "").id).toBe("Q2"); // Q4 has no card in hand; tie -> Wikidata order
+  expect(A.meaningPick(ch, () => true, "Q1").id).toBe("Q1");
+  expect(A.meaningPick([{ id: "Q1", cov: 0 }], () => true, "")).toBeNull();
+  expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q4", "Q2", "Q1"]);
   expect(A.meaningSwitch("python", py, [])).toHaveLength(3); // no results read yet: the row, nothing marked
   // after a tap: same row, the chosen one marked, "All meanings" back to the plain search
   const after = A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "python snakes");
