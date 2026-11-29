@@ -170,7 +170,7 @@ const snapTake = (state) => {
     // sticks out past the screen's right edge (and nothing above it scrolls or clips sideways)
     if (r.right > W + 1) { let clip = false; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== "visible") { clip = true; break; } } if (!clip) bugs.push(`past the right edge by ${Math.round(r.right - W)}px: ${snapName(e)}`); }
     // text cut off without an ellipsis meant for it
-    if (txt && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && /hidden|clip/.test(cs.overflow) && cs.textOverflow !== "ellipsis" && !/-webkit-box/.test(cs.display)) bugs.push(`text cut off: ${snapName(e)} "${txt.slice(0, 40)}"`);
+    if (txt && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && /hidden|clip/.test(cs.overflow) && cs.textOverflow !== "ellipsis" && !/-webkit-box/.test(cs.display) && !(parseInt(cs.webkitLineClamp || cs.getPropertyValue("-webkit-line-clamp")) > 0)) bugs.push(`text cut off: ${snapName(e)} "${txt.slice(0, 40)}"`);
     if (e.tagName === "IMG" && e.complete && !e.naturalWidth && e.getAttribute("src")) bugs.push(`picture failed: ${snapName(e)} ${String(e.getAttribute("src")).slice(0, 80)}`);
   }
   // text on top of other text (not one inside the other, not the report box or a note floating over the page)
@@ -225,6 +225,10 @@ const flagBox = (btn) => {
   const still = (e) => { if (!typing()) return; if (e.target === t && t.scrollHeight > t.clientHeight) return; e.preventDefault(); };
   const follow = () => { place(); rafId = typing() ? requestAnimationFrame(follow) : 0; };
   const esc = (e) => { if (e.key === "Escape") { close(); btn.focus(); } };
+  // Leaving Safari for another app and coming back (v122: the sheet came back half in typing mode, the page hidden or
+  // shifted): leaving puts the keyboard away cleanly, and coming back lays the sheet out again from what's on screen.
+  // Declared with the other handlers, before anything can call close() (v131: close() read it too early and threw)
+  const appBack = () => { if (document.visibilityState === "hidden") { if (typing()) t.blur(); } else { place(); setTimeout(place, 300); } };
   const vv = window.visualViewport;
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
   const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
@@ -253,11 +257,13 @@ const flagBox = (btn) => {
     b.style.top = `${Math.round(r.bottom + scrollY + 6)}px`;
     b.style.left = `${Math.round(Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + scrollX)}px`;
   };
-  if (box) { close(); return; }
+  // ⚑ again: the open box closes with its own close() (its own listeners and measurement), never this call's (v131:
+  // this call's close() threw, so the old box's listeners stayed and the top gap was never measured again)
+  if (box) { if (box.ctClose) box.ctClose(); else box.remove(); return; }
   let snap0 = null; try { snap0 = snapTake("closed"); } catch {}
   btn.setAttribute("aria-expanded", "true");
   box = document.createElement("form");
-  box.id = "ct-flagbox";
+  box.id = "ct-flagbox"; box.ctClose = close;
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Report a problem");
   const chips = mk("div", "ct-flag-cats", "");
@@ -326,9 +332,6 @@ const flagBox = (btn) => {
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });
-  // Leaving Safari for another app and coming back (v122: the sheet came back half in typing mode, the page hidden or
-  // shifted): leaving puts the keyboard away cleanly, and coming back lays the sheet out again from what's on screen
-  const appBack = () => { if (document.visibilityState === "hidden") { if (typing()) t.blur(); } else { place(); setTimeout(place, 300); } };
   document.addEventListener("visibilitychange", appBack);
   addEventListener("pageshow", appBack);
   // Safari scrolls the page under the sheet while typing (60 px per line): it goes back where it was when the
