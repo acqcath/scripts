@@ -717,7 +717,7 @@ export const meaningSwitch = (q, alts, texts) => {
     const par = /\(([^()]{2,40})\)\s*$/.exec(String(a.wiki || ""));
     if (par) {
       const t = par[1].trim(), nq = i === cur ? s : `${s} ${t}`;
-      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
+      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
       return;
     }
     const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
@@ -725,10 +725,20 @@ export const meaningSwitch = (q, alts, texts) => {
     const w = head.length ? head[head.length - 1] : own[i][0];
     const nq = i === cur ? s : `${s} ${w}`;
     if (chips.some((c) => c.text === w || c.q === nq)) return;
-    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
+    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
   });
   return chips.length >= 2 ? chips : null;
 };
+// The glance card's meaning (v135): the user's own pick for this search first, else the meaning most of this search's
+// results are about (cov: how many of them use its own words; the engines rank by what people searching it mean),
+// ties in Wikidata's order (its relevance), among the meanings whose card is in hand. Its row: every meaning, the
+// shown one first, the rest most likely first.
+export const meaningPick = (chips, have, mine) => {
+  const ok = (chips || []).filter((c) => c.id && have(c.id));
+  const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => b.cov - a.cov)[0];
+  return best && (best.id === mine || best.cov > 0) ? best : null;
+};
+export const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || b.cov - a.cov);
 // After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
 export const meaningAfter = (chips, base, q) => {
   const s = String(q || "").trim().toLowerCase();

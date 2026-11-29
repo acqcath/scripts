@@ -207,10 +207,15 @@ const snapTake = (state) => {
 let flagEat = -1e9;
 document.addEventListener("click", (e) => { if (performance.now() - flagEat < 600) { flagEat = -1e9; e.preventDefault(); e.stopPropagation(); } }, true);
 const curType = () => { try { return new URL(location.href).searchParams.get("type") || tabNow || "web"; } catch { return tabNow || "web"; } };
+const FLAG_DRAFT = "ct-flagdraft";
 const flagBox = (btn) => {
   let box = document.getElementById("ct-flagbox");
   // A floating card (popover under the ⚑ on PC, bottom sheet on phone): never pushes the results down
+  // The draft (note + chosen chips) outlives closing the box (v135): kept for this search in this browser tab only
+  // (sessionStorage, keyed by the search, so every degoog tab of the same search shares it), gone once sent
+  let keep = () => {};
   const close = () => {
+    try { keep(); } catch {}
     const cur = document.getElementById("ct-flagbox"); if (cur && cur.parentNode) cur.parentNode.removeChild(cur); document.removeEventListener("click", outside, true);
     btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place); removeEventListener("scroll", place);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
@@ -283,11 +288,28 @@ const flagBox = (btn) => {
   t.setAttribute("enterkeyhint", "send");
   t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); } });
   l.append(t);
+  const dk = String(curQ() || "").trim().toLowerCase();
+  const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
+  const was = drafts()[dk];
+  if (was) { t.value = String(was.note || ""); for (const c of was.cats || []) chips.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true"); }
+  let sent = false;
+  keep = () => {
+    const m = drafts(), cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value;
+    if (sent || (!note.trim() && !cats.length)) delete m[dk]; else m[dk] = { note, cats };
+    const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete m[k];
+    try { sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
+  };
   const save = mk("button", "", "Send");
   save.type = "submit";
   // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
   // a tap anywhere else in the box only puts the keyboard away, nothing else happens
   box.addEventListener("pointerdown", (e) => {
+    // a tap just outside the note (its edge, the gap around it) goes to the note (v135: a tap 3 px under it was lost)
+    if (!typing() && e.target !== t && !e.target.closest?.("button, a, input, textarea")) {
+      const r = t.getBoundingClientRect();
+      if (e.clientX > r.left - 16 && e.clientX < r.right + 16 && e.clientY > r.top - 16 && e.clientY < r.bottom + 16) { e.preventDefault(); t.focus(); }
+      return;
+    }
     if (!typing() || e.target === t) return;
     e.preventDefault();
     if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); }
@@ -313,7 +335,7 @@ const flagBox = (btn) => {
     const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
     // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
     // with the note and choices as they were, saying so.
-    t.blur(); close();
+    sent = true; t.blur(); close();
     const back = () => {
       if (document.getElementById("ct-flagbox")) return;
       flagBox(btn);

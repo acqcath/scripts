@@ -1,5 +1,5 @@
-// clean-titles v134
-const CT_VER = "v134";
+// clean-titles v135
+const CT_VER = "v135";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1379,7 +1379,7 @@ const meaningSwitch = (q, alts, texts) => {
     const par = /\(([^()]{2,40})\)\s*$/.exec(String(a.wiki || ""));
     if (par) {
       const t = par[1].trim(), nq = i === cur ? s : `${s} ${t}`;
-      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
+      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
       return;
     }
     const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
@@ -1387,10 +1387,20 @@ const meaningSwitch = (q, alts, texts) => {
     const w = head.length ? head[head.length - 1] : own[i][0];
     const nq = i === cur ? s : `${s} ${w}`;
     if (chips.some((c) => c.text === w || c.q === nq)) return;
-    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}` });
+    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
   });
   return chips.length >= 2 ? chips : null;
 };
+// The glance card's meaning (v135): the user's own pick for this search first, else the meaning most of this search's
+// results are about (cov: how many of them use its own words; the engines rank by what people searching it mean),
+// ties in Wikidata's order (its relevance), among the meanings whose card is in hand. Its row: every meaning, the
+// shown one first, the rest most likely first.
+const meaningPick = (chips, have, mine) => {
+  const ok = (chips || []).filter((c) => c.id && have(c.id));
+  const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => b.cov - a.cov)[0];
+  return best && (best.id === mine || best.cov > 0) ? best : null;
+};
+const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || b.cov - a.cov);
 // After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
 const meaningAfter = (chips, base, q) => {
   const s = String(q || "").trim().toLowerCase();
@@ -1550,7 +1560,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3342,10 +3352,15 @@ const snapTake = (state) => {
 let flagEat = -1e9;
 document.addEventListener("click", (e) => { if (performance.now() - flagEat < 600) { flagEat = -1e9; e.preventDefault(); e.stopPropagation(); } }, true);
 const curType = () => { try { return new URL(location.href).searchParams.get("type") || tabNow || "web"; } catch { return tabNow || "web"; } };
+const FLAG_DRAFT = "ct-flagdraft";
 const flagBox = (btn) => {
   let box = document.getElementById("ct-flagbox");
   // A floating card (popover under the ⚑ on PC, bottom sheet on phone): never pushes the results down
+  // The draft (note + chosen chips) outlives closing the box (v135): kept for this search in this browser tab only
+  // (sessionStorage, keyed by the search, so every degoog tab of the same search shares it), gone once sent
+  let keep = () => {};
   const close = () => {
+    try { keep(); } catch {}
     const cur = document.getElementById("ct-flagbox"); if (cur && cur.parentNode) cur.parentNode.removeChild(cur); document.removeEventListener("click", outside, true);
     btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place); removeEventListener("scroll", place);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
@@ -3418,11 +3433,28 @@ const flagBox = (btn) => {
   t.setAttribute("enterkeyhint", "send");
   t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); } });
   l.append(t);
+  const dk = String(curQ() || "").trim().toLowerCase();
+  const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
+  const was = drafts()[dk];
+  if (was) { t.value = String(was.note || ""); for (const c of was.cats || []) chips.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true"); }
+  let sent = false;
+  keep = () => {
+    const m = drafts(), cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value;
+    if (sent || (!note.trim() && !cats.length)) delete m[dk]; else m[dk] = { note, cats };
+    const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete m[k];
+    try { sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
+  };
   const save = mk("button", "", "Send");
   save.type = "submit";
   // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
   // a tap anywhere else in the box only puts the keyboard away, nothing else happens
   box.addEventListener("pointerdown", (e) => {
+    // a tap just outside the note (its edge, the gap around it) goes to the note (v135: a tap 3 px under it was lost)
+    if (!typing() && e.target !== t && !e.target.closest?.("button, a, input, textarea")) {
+      const r = t.getBoundingClientRect();
+      if (e.clientX > r.left - 16 && e.clientX < r.right + 16 && e.clientY > r.top - 16 && e.clientY < r.bottom + 16) { e.preventDefault(); t.focus(); }
+      return;
+    }
     if (!typing() || e.target === t) return;
     e.preventDefault();
     if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); }
@@ -3448,7 +3480,7 @@ const flagBox = (btn) => {
     const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
     // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
     // with the note and choices as they were, saying so.
-    t.blur(); close();
+    sent = true; t.blur(); close();
     const back = () => {
       if (document.getElementById("ct-flagbox")) return;
       flagBox(btn);
@@ -3551,6 +3583,16 @@ const topGap = () => {
   // The answer area counts as empty when nothing in it is showing (hidden leftovers otherwise kept degoog's
   // "not empty" margin, an extra 24 px gap above the results)
   const g = document.getElementById("at-a-glance");
+  // A box above the results that takes room but shows nothing (an empty or failed panel, one hidden by visibility)
+  // is taken out of the flow, so it never leaves a blank gap under the tabs; it comes back once it has something to
+  // show (v135: a 154 px empty gap above the first result). Placeholders that mean "coming" (skeletons, the AI spot,
+  // the glance card) are never touched.
+  for (const e of [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]) {
+    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
+    const empty = getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"));
+    if (empty && !e.dataset.ctGhost && e.style.display !== "none") { e.dataset.ctGhost = "1"; e.style.display = "none"; }
+    else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
+  }
   if (g) g.classList.toggle("ct-blank", ![...g.children].some((e) => e.getClientRects().length));
   let top = Infinity;
   // Results, pictures and videos: only the first showing one of each list (or picture column) can be the highest, so
@@ -4701,13 +4743,44 @@ const glanceCard = (g, kind) => {
   }
   return box;
 };
+// The card's other meanings (v135): one swipe row under its facts, the shown one marked; a tap swaps the card in place
+// (no new search: its data comes with the first answer or, for the rest, one /kp?id= ask) and is remembered for this
+// search in this browser tab (sessionStorage ct-kpsel). A meaning whose card can't be had opens its search instead.
+const KPSEL = "ct-kpsel";
+const meanStrip = (chips, curId, cards, q) => {
+  const nav = mk("nav", "ct-gl-alts"); nav.setAttribute("aria-label", "Other meanings");
+  for (const c of CT.meaningOrder(chips, curId)) {
+    const cur = c.id === curId, b = mk(cur ? "span" : "a", `ct-mean-a${cur ? " ct-mean-cur" : ""}`, c.text);
+    b.title = c.title || "";
+    if (cur) b.setAttribute("aria-current", "true");
+    else {
+      b.href = goTo(c.q);
+      b.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // a new tab: the plain search
+        e.preventDefault();
+        const box = nav.closest(".ct-glance");
+        const swap = (kp) => {
+          if (!kp || !kp.title || !box || !box.isConnected) { location.href = b.href; return; }
+          cards[c.id] = kp;
+          try { const m = JSON.parse(sessionStorage.getItem(KPSEL) || "{}"); m[q.toLowerCase()] = c.id; sessionStorage.setItem(KPSEL, JSON.stringify(m)); } catch {}
+          const nb = glanceCard(CT.kpGlance(kp, q), "kp"), ns = meanStrip(chips, c.id, cards, q);
+          nb.append(ns); box.replaceWith(nb); fadeIn(nb);
+        };
+        if (cards[c.id]) swap(cards[c.id]);
+        else { b.setAttribute("aria-busy", "true"); bridge("kp", { id: c.id }).then((j) => swap(j && j.kp)).catch(() => { location.href = b.href; }); }
+      });
+    }
+    nav.append(b);
+  }
+  return nav;
+};
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance"));
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
   if (!list || !webTab || SHOW.kp === false || glanceOn(list)) return;
-  const d = ready("kp", key), kp = d && d.kp;
-  if (!kp || !kp.title || !kp.name || early.get("kp").meanOnly) return;
+  const d = ready("kp", key), kp0 = d && d.kp;
+  if (!kp0 || early.get("kp").meanOnly) return;
   const late = drawnFor === key;
   // Late (after the results are on screen): only in place of the AI spot, so the list moves by the small difference
   // in height instead of the whole card
@@ -4715,10 +4788,21 @@ const kpPass = () => {
   if (late && !spot) return;
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
+  // Which meaning (v135): the one these results are about (CT.meaningPick), not just Wikidata's first item
+  const q = curQ();
+  const cards = { ...(kp0.cards || {}) };
+  if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
+  const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || "")) : null;
+  let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
+  const best = chips && CT.meaningPick(chips, (id) => !!cards[id], mine);
+  const kp = best ? cards[best.id] : kp0;
+  if (!kp || !kp.title || !kp.name) return;
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
-  if (!m.ok) return;
+  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
+  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine))) return;
   if (!late) for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result (before paint only)
-  const card = glanceCard(CT.kpGlance(kp, curQ()), "kp");
+  const card = glanceCard(CT.kpGlance(kp, q), "kp");
+  if (chips) { card.append(meanStrip(chips, kp.qid || (best && best.id), cards, q)); if (!late) document.querySelectorAll(".ct-mean").forEach((x) => x.remove()); } // the row above would repeat it (never removed once on screen)
   // Its place by worth (M2): the info share x the AI's score for the page it replaces; else on top
   const fit = Math.max(...m.wiki.map((i) => info(rows[i])?.ai).filter((x) => typeof x === "number"));
   const at = !late && isFinite(fit) && byWorth("info", fit);
