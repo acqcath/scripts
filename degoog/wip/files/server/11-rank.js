@@ -63,9 +63,18 @@ const SPEED = { rank: [], hook: [], gpu: [], queue: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
-globalThis.__ctResults = async (result, query, params) => {
+globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   try { searchSeen(); } catch {}
+  // Never "No results found" just because engines were slow (v127): an empty result where an engine timed out or
+  // errored is asked again once (engines that answered are cached, so only the slow ones run again)
+  try {
+    const bad = (result.engineTimings || []).some((t) => t && t.status && t.status !== "ok");
+    if (hs && Array.isArray(result.results) && !result.results.length && bad) {
+      const r2 = await hs({ query, ...(params || {}) });
+      if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
+    }
+  } catch {}
   try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
 };
 const ctResults = async (result, query, params) => {

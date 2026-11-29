@@ -964,3 +964,6 @@ img.ct-ld { opacity: 0 !important; }
 #ct-fixed.ct-out { opacity: 0; transition: opacity .3s; }
 @media (prefers-reduced-motion: no-preference) { #ct-fixed { animation: ctFixedIn .25s ease-out; } }
 @keyframes ctFixedIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translateX(-50%); } }
+/* The tab row and the Tools fields under it always sit above the results for taps: nothing from the results area can
+   cover them and take their clicks, whatever it is or however it's placed (v127) */
+#results-tabs, #ct-adv { position: relative; z-index: 3; }

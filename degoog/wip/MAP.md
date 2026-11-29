@@ -237,7 +237,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_learnReset` :111
   - `needsFor` :112
 
-## server/11-rank.js (112 lines)
+## server/11-rank.js (121 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -251,8 +251,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :64
   - `rankWait` :65
   - `globalThis.__ctResults` :66
-  - `ctResults` :71
-  - `rankPart` :81
+  - `ctResults` :80
+  - `rankPart` :90
 
 ## server/12-routes.js (508 lines)
   - `statusNow` :7
@@ -403,20 +403,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctSnap` :400
   - `globalThis.__ctLog` :401
 
-## page/07-layout.js (231 lines)
+## page/07-layout.js (235 lines)
   - `topGap` :5
-  - `gapSkip` :62
-- **Loading skeletons in the shape of what comes** :77
-  - `skelGet` :84
-  - `skelPut` :85
-  - `skelKey` :86
-  - `textTop` :89
-  - `skelBlock` :93
-  - `skelShape` :95
-  - `skelLearn` :124
-  - `skel` :155
-  - `picLoad` :209
-  - `noUsage` :223
+  - `gapSkip` :66
+- **Loading skeletons in the shape of what comes** :81
+  - `skelGet` :88
+  - `skelPut` :89
+  - `skelKey` :90
+  - `textTop` :93
+  - `skelBlock` :97
+  - `skelShape` :99
+  - `skelLearn` :128
+  - `skel` :159
+  - `picLoad` :213
+  - `noUsage` :227
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -669,7 +669,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (58 lines)
+## inline.js (65 lines)
   - `put` :11
 
 ## safeoff.js (85 lines)
@@ -685,7 +685,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (967 lines)
+## custom.css (970 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -780,6 +780,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - CJK opening bracket first in a title or snippet :933
 - Loading placeholders in the shape of what comes (script :937
 - "Fixed" note (page/06 fixedNote) :956
+- The tab row and the Tools fields under it always sit above the results for taps :967
 
 ## vision/app.py (191 lines)
   - `load` :21

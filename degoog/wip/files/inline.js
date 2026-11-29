@@ -48,10 +48,17 @@ console.log(`page script: ${ctUrl} (${code.length} chars, cached by the browser)
 try {
   const sf = "/app/src/server/routes/search/search-routes.ts";
   let s = fs.readFileSync(sf, "utf8");
-  if (!s.includes("__ctResults")) {
+  // v127: the hook also gets handleSearch, so a search that came back empty because engines timed out is run again
+  // once (an older 3-argument hook line is upgraded in place)
+  const old = /(__ctResults\?\.\(result, query, (\w+))\)/g;
+  if (s.includes("__ctResults")) {
+    let u = 0;
+    s = s.replace(old, (m, a1, p) => { if (m.includes("handleSearch")) return m; u++; return `${a1}, handleSearch)`; });
+    if (u) { fs.writeFileSync(sf, s); console.log(`results hook: upgraded ${u}`); } else console.log("results hook: in place");
+  } else {
     let n = 0;
-    s = s.replace(/(const result = await handleSearch\(\{ query, \.\.\.(\w+) \}\);)/g, (m, all, p) => { n++; return `${all}\n    try { await (globalThis as any).__ctResults?.(result, query, ${p}); } catch {}`; });
+    s = s.replace(/(const result = await handleSearch\(\{ query, \.\.\.(\w+) \}\);)/g, (m, all, p) => { n++; return `${all}\n    try { await (globalThis as any).__ctResults?.(result, query, ${p}, handleSearch); } catch {}`; });
     if (n) { fs.writeFileSync(sf, s); console.log(`results hook: patched ${n} search routes`); }
     else console.log("results hook: degoog's search route changed, not patched");
-  } else console.log("results hook: in place");
+  }
 } catch (e) { console.log(`results hook: not patched (${e.message})`); }
