@@ -625,8 +625,13 @@ const kpNorm = (t) => String(t || "").toLowerCase().replace(/[_-]+/g, " ").repla
 // Wikipedia result came back in 50 recorded searches; Britannica's article is the same evidence that this meaning
 // is the one the results are about). Returns {ok, wiki: [indices of Wikipedia results]}.
 // hosts: a product's own and its maker's official sites (apple.com for an iPhone): a result there backs it up too
-export const kpMatch = (title, urls, hosts = []) => {
+// An encyclopedia page names the same thing when its address is the title, or the title plus words the thing's own
+// description carries (britannica.com/science/lithium-chemical-element for Lithium, "chemical element with symbol
+// Li": v134, the card never showed there), so a page about another meaning of the name never counts
+export const kpMatch = (title, urls, hosts = [], desc = "") => {
   const t = kpNorm(title), wiki = [];
+  const dw = new Set(kpNorm(desc).split(" ").filter(Boolean));
+  const same = (slug) => { const x = kpNorm(slug); if (x === t) return true; if (!t || !x.startsWith(`${t} `)) return false; const rest = x.slice(t.length + 1).split(" ").filter(Boolean); return rest.length > 0 && rest.every((w) => dw.has(w)); };
   let ok = false;
   if (!t) return { ok, wiki };
   (urls || []).forEach((h, i) => {
@@ -636,10 +641,10 @@ export const kpMatch = (title, urls, hosts = []) => {
     try { path = decodeURIComponent(u.pathname); } catch { path = u.pathname; }
     const host = u.hostname.replace(/^www\./, "");
     let m;
-    if (/^en\.(?:m\.)?wikipedia\.org$/.test(host) && (m = /^\/wiki\/([^/]+)$/.exec(path)) && kpNorm(m[1]) === t) { ok = true; wiki.push(i); }
-    else if (host === "wikiwand.com" && (m = /^\/en\/(?:articles\/)?([^/]+)$/.exec(path)) && kpNorm(m[1]) === t) ok = true;
+    if (/^en\.(?:m\.)?wikipedia\.org$/.test(host) && (m = /^\/wiki\/([^/]+)$/.exec(path)) && same(m[1])) { ok = true; wiki.push(i); }
+    else if (host === "wikiwand.com" && (m = /^\/en\/(?:articles\/)?([^/]+)$/.exec(path)) && same(m[1])) ok = true;
     else if ((hosts || []).some((x) => host === x || host.endsWith(`.${x}`))) ok = true;
-    else if (host === "britannica.com" && (m = /^\/(?:topic|biography|place|science|art|technology|event|animal|plant|money|sports|summary)\/([^/]+)/.exec(path)) && kpNorm(m[1]) === t) ok = true;
+    else if (host === "britannica.com" && (m = /^\/(?:topic|biography|place|science|art|technology|event|animal|plant|money|sports|summary)\/([^/]+)/.exec(path)) && same(m[1])) ok = true;
   });
   return { ok, wiki };
 };

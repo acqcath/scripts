@@ -135,6 +135,11 @@ test("knowledge panel: which searches ask, and the same-article check", () => {
   expect(A.kpMatch("Taylor Swift", urls)).toEqual({ ok: true, wiki: [1] });
   expect(A.kpMatch("Taylor Swift", [urls[0], urls[2]])).toEqual({ ok: true, wiki: [] });
   expect(A.kpMatch("Golden Gate Bridge", ["https://www.wikiwand.com/en/Golden_Gate_Bridge"]).ok).toBe(true);
+  // v134: title + words of the thing's own description count; another meaning of the name doesn't
+  const el = "chemical element with symbol Li and atomic number 3";
+  expect(A.kpMatch("Lithium", ["https://www.britannica.com/science/lithium-chemical-element"], [], el).ok).toBe(true);
+  expect(A.kpMatch("Lithium", ["https://en.wikipedia.org/wiki/Lithium_(medication)"], [], el).ok).toBe(false);
+  expect(A.kpMatch("Lithium", ["https://www.britannica.com/science/lithium-chemical-element"]).ok).toBe(false);
   expect(A.kpMatch("Mercury (planet)", ["https://en.wikipedia.org/wiki/Mercury_(planet)"]).wiki).toEqual([0]);
   expect(A.kpMatch("Jaguar", ["https://www.britannica.com/animal/jaguar-mammal", "https://en.wikipedia.org/wiki/Jaguar_Cars"]).ok).toBe(false);
   expect(A.kpMatch("Spider-Man", ["https://en.wikipedia.org/wiki/Spider-Man%3A_Homecoming", "not a url"]).ok).toBe(false);

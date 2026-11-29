@@ -581,7 +581,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questionStyle` :654
   - `prodShow` :658
 
-## answers.js (885 lines)
+## answers.js (890 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -631,34 +631,34 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sportsAnswer` :597
   - `kpQuery` :613
   - `kpNorm` :622
-  - `kpMatch` :628
-  - `kpLine` :647
-  - `glWords` :652
-  - `glanceFacts` :656
-  - `capFirst` :661
-  - `kpGlance` :663
-  - `glMoney` :667
-  - `prodGlance` :669
-  - `srcGlance` :680
-  - `meanFold` :689
-  - `meanWords` :690
-  - `meaningSwitch` :691
-  - `meaningAfter` :728
-  - `visualQ` :738
-  - `deeplUrl` :743
-  - `answer` :753
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :760
-  - `snipStem` :771
-  - `snipQuery` :772
-  - `snipSentences` :781
-  - `HAS_NUM` :804
-  - `HAS_DATE` :805
-  - `mentions` :806
-  - `snipBlocked` :808
-  - `featuredSnippetAI` :826
-  - `featuredSnippet` :841
-  - `qaStem` :877
-  - `qaAbout` :878
+  - `kpMatch` :631
+  - `kpLine` :652
+  - `glWords` :657
+  - `glanceFacts` :661
+  - `capFirst` :666
+  - `kpGlance` :668
+  - `glMoney` :672
+  - `prodGlance` :674
+  - `srcGlance` :685
+  - `meanFold` :694
+  - `meanWords` :695
+  - `meaningSwitch` :696
+  - `meaningAfter` :733
+  - `visualQ` :743
+  - `deeplUrl` :748
+  - `answer` :758
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :765
+  - `snipStem` :776
+  - `snipQuery` :777
+  - `snipSentences` :786
+  - `HAS_NUM` :809
+  - `HAS_DATE` :810
+  - `mentions` :811
+  - `snipBlocked` :813
+  - `featuredSnippetAI` :831
+  - `featuredSnippet` :846
+  - `qaStem` :882
+  - `qaAbout` :883
 
 ## ctcheck.js (248 lines)
   - `row` :8

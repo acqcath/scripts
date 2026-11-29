@@ -186,7 +186,7 @@ const kpPass = () => {
   if (late && !spot) return;
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
-  const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts);
+  const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
   if (!m.ok) return;
   if (!late) for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result (before paint only)
   const card = glanceCard(CT.kpGlance(kp, curQ()), "kp");
