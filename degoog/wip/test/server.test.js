@@ -721,3 +721,25 @@ test("doiLanding: meta refresh and redirectURL fields", async () => {
   expect(srv.doiLanding('<input type="hidden" name="redirectURL" value="https%3A%2F%2Fwww.sciencedirect.com%2Fscience%2Farticle%2Fpii%2FX">', "https://linkinghub.elsevier.com/")).toBe("https://www.sciencedirect.com/science/article/pii/X");
   expect(srv.doiLanding("<html>no redirect</html>", "https://a.org/")).toBe("");
 });
+
+test("early listener (v137): degoog's stream asks go to the hooked /api/search, replayed as events, kept per search", async () => {
+  const s = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
+  const a = s.indexOf("const early = `") + 15, b = s.indexOf("`;\n", a);
+  const code = eval("`" + s.slice(a, b) + "`");
+  const calls = [];
+  const g = { location: { href: "http://x.test/search?q=hello", origin: "http://x.test" }, window: {} };
+  g.window.fetch = async (u) => { calls.push(String(u)); return new Response(JSON.stringify({ results: [{ url: "https://a.com/x", title: "Hello", ctRel: 0.9 }], ctAi: 1, engineTimings: [{ name: "bing", time: 5, resultCount: 1 }], totalTime: 5, relatedSearches: [] })); };
+  const A = new Map();
+  new Function("location", "window", "globalThis", code)(g.location, g.window, { __ctAIW: A, __ctPUBW: new Map() });
+  const t = await (await g.window.fetch("http://x.test/api/search/stream?q=hello&type=engine%3Aforums", { headers: {} })).text();
+  expect(t.split("\n\n").filter(Boolean).map((x) => x.split("\n")[0])).toEqual(["event: engine-result", "event: results-settled", "event: done"]);
+  expect(JSON.parse(t.split("\n\n")[0].split("\n")[1].slice(6)).results.length).toBe(1);
+  await g.window.fetch("http://x.test/api/search/stream?q=hello&type=engine%3Aforums", { headers: {} });
+  expect(calls).toEqual(["http://x.test/api/search?q=hello&type=engine%3Aforums"]); // second visit: from the page's copy
+  expect(A.get("a.com/x").p).toBe(0.9);
+  await g.window.fetch("http://x.test/api/search/stream?q=bye", { headers: {} });
+  expect(calls.length).toBe(2);
+  // an uploaded picture keeps degoog's own stream
+  await g.window.fetch("http://x.test/api/search/stream", { method: "POST", headers: {}, body: JSON.stringify({ query: "bye", image: "data:x" }) });
+  expect(calls[2]).toBe("http://x.test/api/search/stream");
+});

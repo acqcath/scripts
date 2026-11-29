@@ -27,10 +27,31 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 // sees the first search's answer even on a reload (the page script runs last and missed it then, so the answer AI's
 // scores and featured snippet went missing after a reload). It keeps the AI's verdicts in the same map the page
 // script reads (globalThis.__ctAIW, __ctPUBW); the page script then skips its own copy of this step.
-const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window);
+// v137: every tab gets its results the same way. degoog's page asks /api/search/stream for every search (Web and the
+// engine tabs alike), a route our results hook never sees: no answer-AI scores, no empty retry (Forums came back
+// "No results found" for "hello" when its engines timed out once), and what the page did depended on which earlier
+// /api/search call (a block's or another tab's) had left scores behind. Progressive results are off, so the stream
+// only ever delivered everything at once: it's answered from /api/search (hooked: reranker, retry) and replayed as the
+// same events. Each answer is kept for the current search, so going back to a tab is instant and identical. A search
+// with an uploaded picture, or an /api/search that fails, goes to the real stream. Scores are cleared on a new search,
+// so one search's verdicts never judge another's results.
+const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window),NL=String.fromCharCode(10);
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
-globalThis.__ctEarly=1;window.fetch=function(i,o){var s=false;try{var u=new URL(typeof i==="string"?i:i instanceof URL?i.href:i.url,location.href);s=u.origin===location.origin&&u.pathname==="/api/search";var m=s&&/^(images|videos)$/.test(u.searchParams.get("type")||"")}catch(e){}
-var r=f0(i,o);if(!s)return r;return r.then(function(res){try{if(res.ok)res.clone().json().then(function(j){if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url)});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?"\\n"+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})}).catch(function(){})}catch(e){}return res})}})();
+var C=new Map(),CQ=null;var newQ=function(q){q=String(q==null?"":q).trim().toLowerCase();if(q===CQ)return;CQ=q;C.clear();A.clear()};
+var read=function(j,m){if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url)});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
+var ev=function(n,d){return "event: "+n+NL+"data: "+JSON.stringify(d)+NL+NL};
+var sse=function(t){var j=JSON.parse(t),rs=Array.isArray(j.results)?j.results:[],tm=Array.isArray(j.engineTimings)?j.engineTimings:[],s="";tm.forEach(function(x){s+=ev("engine-result",{engine:x.name,timing:x,results:rs,retry:false,attempt:0})});s+=ev("results-settled",{});s+=ev("done",{totalTime:j.totalTime||0,engineTimings:tm,relatedSearches:j.relatedSearches||[],totalPages:j.totalPages,imageQuery:j.imageQuery,imageQueryError:j.imageQueryError});return new Response(s,{status:200,headers:{"Content-Type":"text/event-stream"}})};
+globalThis.__ctEarly=1;globalThis.__ctStreamSse=sse;window.fetch=function(i,o){var u=null,s=false,st=false,m=false,bd=null;try{u=new URL(typeof i==="string"?i:i instanceof URL?i.href:i.url,location.href);if(u.origin===location.origin){s=u.pathname==="/api/search";st=u.pathname==="/api/search/stream"}m=s&&/^(images|videos)$/.test(u.searchParams.get("type")||"")}catch(e){}
+if(!s&&!st)return f0(i,o);if(st&&typeof i!=="string"&&!(i instanceof URL))st=false;
+if(o&&o.body!=null){if(typeof o.body!=="string")st=false;else{try{bd=JSON.parse(o.body)}catch(e){st=false}}}if(st&&bd&&bd.image)st=false;
+if(s||st)newQ(bd&&bd.query!=null?bd.query:u.searchParams.get("q"));
+if(s){return f0(i,o).then(function(res){try{if(res.ok)res.clone().json().then(function(j){read(j,m)}).catch(function(){})}catch(e){}return res})}
+if(!st)return f0(i,o);
+var key=(bd?"P":"G")+u.search+"|"+(bd?o.body:""),sig=o&&o.signal,hit=C.get(key);
+var a=new URL(u.href);a.pathname="/api/search";
+var h={},oh=o&&o.headers;if(oh){if(typeof oh.forEach==="function")oh.forEach(function(v,n){h[n]=v});else Object.keys(oh).forEach(function(n){h[n]=oh[n]})}
+var p=hit?Promise.resolve(hit):f0(a.href,bd?{method:"POST",headers:h,body:o.body,signal:sig}:{headers:h,signal:sig}).then(function(res){if(!res.ok)throw new Error("search "+res.status);return res.text()}).then(function(t){var j=JSON.parse(t);if(!j||!Array.isArray(j.results))throw new Error("search answer");read(j,false);if(j.results.length){C.set(key,t);if(C.size>40)C.delete(C.keys().next().value)}return t});
+return p.then(sse,function(e){if(sig&&sig.aborted)throw e;return f0(i,o)})}})();
 `;
 const earlyUrl = put("early", early);
 const eTag = `<script src="${earlyUrl}" id="ct-early"></script>`;

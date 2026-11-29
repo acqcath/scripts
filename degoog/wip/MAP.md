@@ -677,7 +677,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (65 lines)
+## inline.js (86 lines)
   - `put` :11
 
 ## safeoff.js (85 lines)
