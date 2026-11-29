@@ -170,7 +170,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `check0` :411
   - `fixFor` :437
 
-## server/08-vision.js (65 lines)
+## server/08-vision.js (96 lines)
   - `vis` :6
   - `visDown` :16
   - `jsonOut` :24
@@ -181,7 +181,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `doiNice` :41
   - `doiPrefixOf` :48
   - `doiAsk` :49
-  - `doiNames` :56
+  - `doihLoad` :61
+  - `doihSave` :62
+  - `doiLanding` :63
+  - `doiHostAsk` :69
+  - `favFor` :83
+  - `doiNames` :87
 
 ## server/09-flags.js (171 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -308,7 +313,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :189
   - `junk` :201
 
-## page/02-list.js (409 lines)
+## page/02-list.js (418 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -326,7 +331,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `picKey` :314
   - `hang` :326
   - `row` :337
-  - `aiImg` :408
+  - `aiImg` :417
 
 ## page/03-images.js (287 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5

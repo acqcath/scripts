@@ -1,5 +1,5 @@
-// clean-titles v120
-const CT_VER = "v120";
+// clean-titles v121
+const CT_VER = "v121";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1567,7 +1567,7 @@ window.fetch = async (input, init) => {
         const j = await r.clone().json();
         if (j && (j.ctAi || j.ctPub) && Array.isArray(j.results)) for (const x of j.results) if (x && x.url) {
           if (typeof x.ctRel === "number") AIW.set(aiKey(x.url), { p: x.ctRel, best: x.ctBest || null });
-          if (x.ctPub) PUBW.set(aiKey(x.url), String(x.ctPub));
+          if (x.ctPub) PUBW.set(aiKey(x.url), String(x.ctPub) + (x.ctFav ? `\n${x.ctFav}` : ""));
         }
         if (AIW.size > 3000) for (const k of [...AIW.keys()].slice(0, 1000)) AIW.delete(k);
       }
@@ -2092,8 +2092,17 @@ const row = (el) => {
   try { site = new URL(el.dataset.resultUrl || a.href).hostname.replace(/^www\./, ""); } catch {}
   // Forum threads (any tab): the community is the source ("r/Jersey", "Stack Overflow"), not repeated in the title,
   // and Reddit's "Archived post. New comments cannot be posted..." filler is dropped from the description
-  const pub = CT.doiPublisher(el.dataset.resultUrl || a.href) || PUBW.get(aiKey(el.dataset.resultUrl || a.href)) || "";
-  if (pub) site = pub; // "Elsevier" instead of doi.org (the address still shows on hover)
+  // doi.org links: the site the DOI leads to and that site's icon (server, v121), like any other result; the address
+  // still shows on hover
+  const [pub, pubFav] = (PUBW.get(aiKey(el.dataset.resultUrl || a.href)) || "").split("\n");
+  if (pub) {
+    site = pub;
+    const fi = el.querySelector(".result-favicon");
+    if (pubFav && fi) {
+      if (fi.tagName === "IMG") fi.src = pubFav;
+      else { const im = mk("img", "result-favicon favicon-hires"); im.alt = ""; im.src = pubFav; fi.replaceWith(im); }
+    }
+  }
   const fn = u ? forumName(u, site) : "";
   if (fn) {
     site = fn;

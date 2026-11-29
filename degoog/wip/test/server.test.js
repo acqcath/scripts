@@ -540,7 +540,8 @@ test("server: DOI publisher names (Crossref prefix list), trending words, slow r
   const real = globalThis.fetch; let ranks = 0;
   globalThis.fetch = async (url) => {
     const u = String(url);
-    if (u.includes("api.crossref.org/prefixes/10.9999")) return new Response(JSON.stringify({ message: { name: "Acme Press Ltd." } }));
+    if (u === "https://doi.org/10.9999/x.1") return new Response("", { status: 302, headers: { location: "https://press.acme.org/article/x1" } });
+    if (u.startsWith("https://press.acme.org/")) return new Response("<html>paper</html>", { status: 200 });
     if (u.includes("/rank")) { ranks++; await new Promise((r) => setTimeout(r, 2200)); return new Response(JSON.stringify({ s: [0.9, 0.1], ms: 2200 })); }
     return new Response("", { status: 404 });
   };
@@ -549,7 +550,7 @@ test("server: DOI publisher names (Crossref prefix list), trending words, slow r
   try {
     const mk = () => ({ results: [{ url: "https://doi.org/10.9999/x.1", title: "A study of kalimba", snippet: "Kalimba tines vibrate." }, { url: "https://example.com/a", title: "B", snippet: "Other." }] });
     const a = mk(); await globalThis.__ctResults(a, "kalimba physics", { type: "science" });
-    expect(a.results[0].ctPub).toBe("Acme Press");
+    expect(a.results[0].ctPub).toBe("press.acme.org"); // the site the DOI leads to (v121)
     expect(a.ctPub).toBe(1);
     expect(a.ctAi).toBeUndefined(); // too slow for this response...
     await new Promise((r) => setTimeout(r, 1000));
@@ -711,4 +712,12 @@ test("glance: repo/package/paper kinds and cards from their APIs", () => {
   expect(srcCard("npm", "x", { name: "left-pad", version: "1.3.0", license: "WTFPL" }, { dl: 1234 }).facts[1]).toEqual({ k: "Weekly downloads", v: "1,234" });
   expect(srcCard("paper", "10.1/x", { title: "Deep learning", publication_year: 2015, authorships: [{ author: { display_name: "Y. LeCun" } }, { author: { display_name: "Y. Bengio" } }], cited_by_count: 50000, open_access: { is_oa: false } }).what).toBe("Y. LeCun et al., 2015");
   expect(srcCard("github", "a/b", null)).toBeNull();
+});
+
+// v121: DOI landing pages that redirect without a 3xx
+test("doiLanding: meta refresh and redirectURL fields", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.doiLanding('<meta http-equiv="refresh" content="0;URL=https://www.sciencedirect.com/science/article/pii/X">', "https://linkinghub.elsevier.com/retrieve/pii/X")).toBe("https://www.sciencedirect.com/science/article/pii/X");
+  expect(srv.doiLanding('<input type="hidden" name="redirectURL" value="https%3A%2F%2Fwww.sciencedirect.com%2Fscience%2Farticle%2Fpii%2FX">', "https://linkinghub.elsevier.com/")).toBe("https://www.sciencedirect.com/science/article/pii/X");
+  expect(srv.doiLanding("<html>no redirect</html>", "https://a.org/")).toBe("");
 });
