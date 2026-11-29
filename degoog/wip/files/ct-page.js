@@ -1,5 +1,5 @@
-// clean-titles v135
-const CT_VER = "v135";
+// clean-titles v136
+const CT_VER = "v136";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3208,7 +3208,20 @@ const flagCtx = () => {
   }
   // the 8 passes that took longest on this search (ms, all runs added up) and how many observer runs it took
   const passes = Object.fromEntries([...PASS_MS].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, Math.round(v * 10) / 10]));
-  return { ver: typeof CT_VER === "string" ? CT_VER : "", vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, phone: PHONE.matches, load, boxes, passes, batches: BATCHES };
+  // Why the page looks the way it does (v135: a report couldn't say whether the engines got a rewritten search, or
+  // why there was no AI spot): the search the engines were given when the typo fixer changed it, the AI spot's
+  // decision, how many results the reranker scored, whether a glance card's data came, boxes taken out as empty
+  const why = {};
+  try {
+    const key = searchId(), fx = ready("fix", key);
+    if (fx) { if (fx.fix) why.searched = fx.fix; if (fx.dym) why.dym = fx.dym; if (fx.via) why.fixVia = fx.via; } else why.fix = fx === null ? "none" : "not in hand";
+    why.ai = { on: !!AI_ON.on, qmark: !!AI_ON.qmark, wanted: !!aiVal, got: !!AIS.got, fail: !!AIS.fail, shape: AIS.shape || "" };
+    const rows = [...document.querySelectorAll("#results-list > .result-item")];
+    why.scored = `${rows.filter((r) => typeof info(r)?.ai === "number").length}/${rows.length}`;
+    const kd = ready("kp", key); why.kp = kd === undefined ? "not in hand" : kd && kd.kp ? (kd.kp.title ? "card" : "meanings only") : "none";
+    const gh = [...document.querySelectorAll("[data-ct-ghost]")].map((e) => e.className || e.id || e.tagName).slice(0, 5); if (gh.length) why.empty = gh;
+  } catch {}
+  return { ver: typeof CT_VER === "string" ? CT_VER : "", vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, phone: PHONE.matches, load, boxes, passes, batches: BATCHES, why };
 };
 // ===== Layout snapshot: what the screen showed, as text, and anything that looks broken (any device) =====
 // No picture (a page can't take one without asking each time, and iPhone can't at all). Instead: every visible
