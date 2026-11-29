@@ -53,13 +53,18 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13.5px; }
 .ct-alts a:hover { text-decoration: underline; }
 /* Typo fix line above results (Google's "Showing results for") */
 #ct-fix { margin: 0 0 18px; padding-left: var(--ct-x, 0px); font-size: 14px; line-height: 21px; color: var(--text-secondary); }
-/* Everything the plugin adds enters with degoog's own result fade-in */
-.ct-in { animation: resultFadeIn .3s ease-out both; }
+/* One motion for the whole page (v133, page/11 enterPass): every result, card and block rises 6 px and fades in, once,
+   in --ct-dur on one decelerating curve (quick start, soft landing: noticed as "arriving", never as movement to
+   follow); a cascade of 20 ms steps (--ct-d) for what arrives together. Pictures inside a box that already entered
+   only fade, same duration and curve. Transform + opacity only: nothing around it moves. */
+:root { --ct-dur: .24s; --ct-ease: cubic-bezier(.2, .8, .2, 1); }
+@keyframes ctEnter { from { opacity: 0; transform: translateY(6px); } }
+.ct-in, .result-stream-in { animation: ctEnter var(--ct-dur) var(--ct-ease) var(--ct-d, 0ms) both !important; }
 /* Sharp thumbnail laid over the small one: same box, opacity only (resultFadeIn also slides, which a picture
    swap must not do), same .3s as the result fade */
-.result-thumbnail-wrap img.ct-hd { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: ctXfade .3s ease-out both; }
+.result-thumbnail-wrap img.ct-hd { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: ctXfade var(--ct-dur) var(--ct-ease) both; }
 @keyframes ctXfade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ct-in, .result-thumbnail-wrap img.ct-hd { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ct-in, .result-stream-in, .result-thumbnail-wrap img.ct-hd { animation: none !important; } }
 #ct-fix a, #ct-fix a :is(b, i) { color: var(--text-link) !important; font-weight: 400; }
 #ct-fix a b { font-weight: 600; }
 #ct-fix .ct-fix-alt { font-size: 13px; color: var(--text-cite); }
@@ -602,7 +607,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-card > :not(.ct-pic) { margin: 0 12px; }
 .ct-pic { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--bg-light); overflow: hidden; }
 .ct-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.ct-pic img.ct-late { opacity: 0; transition: opacity .3s; }
+.ct-pic img.ct-late { opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
 .ct-pic img.ct-late.ct-in { opacity: 1; }
 .ct-play { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(17, 17, 27, .6); }
 .ct-play::after { content: ""; position: absolute; left: 16px; top: 12px; border-style: solid; border-width: 8px 0 8px 12px; border-color: transparent transparent transparent #fff; }
@@ -781,13 +786,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sp-away { flex-direction: row; }
 .ct-sp-team:not(.ct-sp-away) { flex-direction: row-reverse; }
 .ct-sp-logo { display: inline-block; width: 28px; height: 28px; flex: none; }
-.ct-sp-logo img { width: 28px; height: 28px; object-fit: contain; opacity: 0; transition: opacity .3s; }
+.ct-sp-logo img { width: 28px; height: 28px; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
 .ct-sp-logo img.ct-on { opacity: 1; }
 .ct-sp-abbr { font-size: 15px; line-height: 20px; }
 .ct-sp-score { min-width: 1.3em; text-align: center; }
 .ct-sp-dash { color: var(--text-secondary); font-size: 15px; }
 .ct-live-dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #e5484d; vertical-align: middle; }
-@media (prefers-reduced-motion: no-preference) { .ct-live-dot { animation: ctLive 1.6s ease-in-out infinite; } .ct-sp-logo img { transition: opacity .3s; } }
+@media (prefers-reduced-motion: no-preference) { .ct-live-dot { animation: ctLive 1.6s ease-in-out infinite; } .ct-sp-logo img { transition: opacity var(--ct-dur) var(--ct-ease); } }
 @media (prefers-reduced-motion: reduce) { .ct-sp-logo img { transition: none; } }
 @keyframes ctLive { 50% { opacity: .35; } }
 
@@ -826,7 +831,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    load); phone = swipe with the next tile peeking, PC = 6 equal tiles filling the width */
 .ct-imgs .ct-row { grid-auto-columns: max(calc((100% - 50px) / 6), 110px); gap: 10px; }
 .ct-im { display: block; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--bg-light); scroll-snap-align: start; }
-.ct-im img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.ct-im img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
 .ct-im img.ct-on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .ct-im img { transition: none; } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-imgs .ct-row { grid-auto-columns: 42%; gap: 8px; } }
@@ -904,7 +909,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v132: while it waits only the picture's placeholder shows (no title or site line to pop out if it folds) */
 :is(.image-card, .video-card).ct-vpend { visibility: hidden; }
 :is(.image-card, .video-card).ct-vpend :is(.image-thumb-wrap, .video-thumb-wrap) { visibility: visible; }
-:is(.image-card, .video-card) img { transition: opacity .15s ease; }
+:is(.image-card, .video-card) img { transition: opacity var(--ct-dur) var(--ct-ease); }
 
 /* ===== M4: shaped answer in the AI spot (same 122px box; ⌄ opens it), both-sides panel ===== */
 #at-a-glance > .ct-ai.ct-shaped .ct-ai-line { display: none; }
@@ -964,9 +969,9 @@ img.ct-ld { opacity: 0 !important; }
 .ct-fixed-x:hover { background: var(--bg-light); color: var(--text-primary); }
 .ct-fixed-i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-fixed-i::before { content: "✓ "; color: var(--primary); }
-#ct-fixed.ct-out { opacity: 0; transition: opacity .3s; }
-@media (prefers-reduced-motion: no-preference) { #ct-fixed { animation: ctFixedIn .25s ease-out; } }
-@keyframes ctFixedIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translateX(-50%); } }
+#ct-fixed.ct-out { opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
+@media (prefers-reduced-motion: no-preference) { #ct-fixed { animation: ctFixedIn var(--ct-dur) var(--ct-ease); } }
+@keyframes ctFixedIn { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
 /* The tab row and the Tools fields under it always sit above the results for taps: nothing from the results area can
    cover them and take their clicks, whatever it is or however it's placed (v127) */
 #results-tabs, #ct-adv { position: relative; z-index: 3; }

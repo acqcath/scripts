@@ -37,7 +37,8 @@ const visFlush = () => {
   if (!batch.length) return;
   let q0 = "";
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
-  const show = () => batch.forEach(([el]) => el.classList.remove("ct-vpend"));
+  // shown cards enter like everything else (page/11 enterPass skips them while they wait)
+  const show = () => { let n = 0; batch.forEach(([el]) => { if (!el.classList.contains("ct-vpend")) return; el.classList.remove("ct-vpend"); if (el.isConnected && el.style.display !== "none" && !ENTERED.has(el)) { ENTERED.add(el); fadeIn(el, n++); } }); };
   const timer = setTimeout(show, 900);
   visAsk(q0, [...new Set(batch.map(([el]) => el.dataset.ctV))]).then(() => { clearTimeout(timer); visApply(); show(); });
 };
@@ -107,7 +108,7 @@ const mediaFoldAdd = (kind, out) => {
     const b = mk("button", "ct-fold-b", "");
     b.type = "button"; b.setAttribute("aria-expanded", "false");
     row.append(b);
-    b.addEventListener("click", () => { for (const x of R.out.splice(0)) { x.style.display = ""; delete x.dataset.ctUnrel; fadeIn(x); } row.remove(); R.btn = null; });
+    b.addEventListener("click", () => { let n = 0; for (const x of R.out.splice(0)) { x.style.display = ""; delete x.dataset.ctUnrel; fadeIn(x, n++); } row.remove(); R.btn = null; });
     R.btn = b;
   }
   const w = kind === "video" ? "video" : "image";

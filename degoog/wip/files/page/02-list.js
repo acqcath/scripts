@@ -119,7 +119,7 @@ const relPass = () => {
   const last = fresh[fresh.length - 1];
   last.after(row);
   row.after(...out);
-  b.addEventListener("click", () => { for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el); } row.remove(); }, { once: true });
+  b.addEventListener("click", () => { let n = 0; for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n++); } row.remove(); }, { once: true });
 };
 // Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
 // loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
@@ -239,7 +239,7 @@ const foldPass = () => {
       b.firstChild.textContent = lab();
       b.addEventListener("click", () => {
         const next = els.slice(shown, shown + f.step);
-        next.forEach((el) => { el.style.display = ""; delete el.dataset.ctCap; el.classList.add("ct-sub"); fadeIn(el); });
+        next.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctCap; el.classList.add("ct-sub"); fadeIn(el, n); });
         shown += next.length;
         if (shown >= els.length) { row.remove(); return; }
         next[next.length - 1].after(row);

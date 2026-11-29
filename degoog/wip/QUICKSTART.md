@@ -61,6 +61,7 @@ Code is split by job into modules that build.py concatenates in NN order into ON
 - Page speed rules (v89): no layout reads in a pass unless it must measure before paint (topGap); a placement that can
   wait goes in the next frame (⚑ on phones); one-time parsing (public suffix list `PSL()`) at idle before results;
   `gapSkip` skips topGap when a batch only changed things after what it measured (endless-scroll pages, folds).
+- Motion (v133): ONE entrance for every result, card and block on every tab (custom.css `ctEnter`, `--ct-dur`/`--ct-ease`; page/11 `enterPass`, cascade via `fadeIn(el, n)`); pictures only fade with the same tokens; never add another animation or duration. Anything measuring vertical position for layout uses page/07 `restRect` (ignores the rise).
 - Endless scroll (v90): the next page starts loading two screens early (custom.css `.degoog-infinite`); nothing
   already on screen changes when a page goes in (page/08 `painted`: sitelinks and boxes never grow from later pages);
   its history rewrite (`loaded`) is never a new search (page/01).
