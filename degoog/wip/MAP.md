@@ -374,7 +374,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (360 lines)
+## page/06-flag.js (364 lines)
   - `flagTop` :5
   - `flagCtx` :20
 - **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :47
@@ -386,27 +386,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snapTake` :133
   - `curType` :188
   - `flagBox` :189
-  - `flagPlace` :310
-  - `flagBtn` :317
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :334
-  - `fixedNote` :338
-  - `globalThis.__ctSnap` :358
-  - `globalThis.__ctLog` :359
+  - `flagPlace` :314
+  - `flagBtn` :321
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :338
+  - `fixedNote` :342
+  - `globalThis.__ctSnap` :362
+  - `globalThis.__ctLog` :363
 
-## page/07-layout.js (228 lines)
+## page/07-layout.js (231 lines)
   - `topGap` :5
-  - `gapSkip` :59
-- **Loading skeletons in the shape of what comes** :74
-  - `skelGet` :81
-  - `skelPut` :82
-  - `skelKey` :83
-  - `textTop` :86
-  - `skelBlock` :90
-  - `skelShape` :92
-  - `skelLearn` :121
-  - `skel` :152
-  - `picLoad` :206
-  - `noUsage` :220
+  - `gapSkip` :62
+- **Loading skeletons in the shape of what comes** :77
+  - `skelGet` :84
+  - `skelPut` :85
+  - `skelKey` :86
+  - `textTop` :89
+  - `skelBlock` :93
+  - `skelShape` :95
+  - `skelLearn` :124
+  - `skel` :155
+  - `picLoad` :209
+  - `noUsage` :223
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -674,7 +674,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (936 lines)
+## custom.css (941 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -735,35 +735,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Narrow windows with a mouse :609
 - Tools :624
 - ⚑ Flag :631
-- Phone (touch) :661
-- ===== Answer card (local answers) :683
-- Featured snippet :697
-- ===== AI summary spot :708
-- The panel over the 3 lines :723
-- Opened with ⌄ (your tap) :731
-- CMU card details :739
-- Sports card :746
-- Knowledge panel (spec 3) :763
-- Glance card (v104) :771
-- Same-shape results (spec 8) :785
-- "Only reddit :787
-- "Open archived copy" :790
-- Images row (spec 12) :794
-- Quick view :802
-- Meaning switcher (v105) :815
-- Site icons are back (user, 2026-11-23) :825
-- Menu lines are tap targets :828
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :831
-- Line breaks that read well, for every piece of text :844
-- Phones :852
-- Image/video preview :858
-- Preview (v108, every tab with one, phone and PC) :862
-- PC :867
-- Image AI :871
-- ===== M4 :875
-- CJK opening bracket first in a title or snippet :902
-- Loading placeholders in the shape of what comes (script :906
-- "Fixed" note (page/06 fixedNote) :925
+- Phone (touch) :663
+- ===== Answer card (local answers) :688
+- Featured snippet :702
+- ===== AI summary spot :713
+- The panel over the 3 lines :728
+- Opened with ⌄ (your tap) :736
+- CMU card details :744
+- Sports card :751
+- Knowledge panel (spec 3) :768
+- Glance card (v104) :776
+- Same-shape results (spec 8) :790
+- "Only reddit :792
+- "Open archived copy" :795
+- Images row (spec 12) :799
+- Quick view :807
+- Meaning switcher (v105) :820
+- Site icons are back (user, 2026-11-23) :830
+- Menu lines are tap targets :833
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :836
+- Line breaks that read well, for every piece of text :849
+- Phones :857
+- Image/video preview :863
+- Preview (v108, every tab with one, phone and PC) :867
+- PC :872
+- Image AI :876
+- ===== M4 :880
+- CJK opening bracket first in a title or snippet :907
+- Loading placeholders in the shape of what comes (script :911
+- "Fixed" note (page/06 fixedNote) :930
 
 ## vision/app.py (191 lines)
   - `load` :21
