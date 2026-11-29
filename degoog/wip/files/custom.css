@@ -364,6 +364,11 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   }
 }
 
+/* News stories with no picture: their source's icon, centred on the picture's grey (v119) */
+#results-page .result-item .result-item-inner .result-thumbnail-wrap.ct-nopic { display: grid !important; place-items: center; background: var(--bg-light) !important; }
+#results-page .result-item .result-item-inner .result-thumbnail-wrap.ct-nopic img { width: 32px !important; height: 32px !important; object-fit: contain !important; position: static !important; border-radius: 6px; }
+.result-thumbnail-wrap.ct-nopic .ct-nopic-dot { width: 32px; height: 32px; border-radius: 50%; background: var(--border-light); }
+
 /* Videos: Google's sizes, but the thumbnail sits beside the title so rows stay even
    when a video has no description (common in your results; Google always has one) */
 #results-page:is(:has(.results-tab.active[data-type="tab:engine:videos"]), :not(:has(.results-tab.active)):has(.degoog-result--thumb--video)) {

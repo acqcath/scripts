@@ -340,8 +340,16 @@ const flagPlace = () => {
   const f = document.getElementById("ct-flag"), g = document.getElementById("nav-settings-results");
   if (!f || !g) return;
   // phone: the gear is pinned to the header's top right, so ⚑ is pinned just left of it at the same height (same order as PC)
-  if (PHONE.matches) { f.style.top = `${g.offsetTop}px`; f.style.right = `${g.offsetParent ? g.offsetParent.clientWidth - g.offsetLeft : 0}px`; f.style.height = `${g.offsetHeight}px`; }
-  else f.style.top = f.style.right = f.style.height = "";
+  // and both are centred on the logo's row, like the PC header lines them up with the search bar (v119: they sat at
+  // the row's top edge, above the logo's middle)
+  const lg = document.querySelector("#results-header .results-logo");
+  if (PHONE.matches) {
+    g.style.transform = "";
+    const lr = lg && lg.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    const dy = lr && lr.height ? Math.round(lr.top + lr.height / 2 - (gr.top + gr.height / 2)) : 0;
+    if (dy) g.style.transform = `translateY(${dy}px)`;
+    f.style.top = `${g.offsetTop + dy}px`; f.style.right = `${g.offsetParent ? g.offsetParent.clientWidth - g.offsetLeft : 0}px`; f.style.height = `${g.offsetHeight}px`;
+  } else { f.style.top = f.style.right = f.style.height = ""; g.style.transform = ""; }
 };
 const flagBtn = () => {
   const g = document.getElementById("nav-settings-results");
