@@ -637,6 +637,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 @media (max-width: 767px) {
   #ct-flag { position: absolute; width: 2.5rem; height: 2.5rem; }
+  /* the tap area is at least 44x44 whatever height it's drawn at (a 20 px tall ⚑ missed taps just under it: v115) */
+  #ct-flag::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 }
 #ct-flagbox { overscroll-behavior: contain; }
 #ct-flagbox { position: absolute; z-index: 401; box-sizing: border-box; width: 440px; max-width: calc(100vw - 24px); display: grid; gap: 12px; padding: 14px 16px 16px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); font-size: 13.5px; color: var(--text-secondary); }
@@ -668,6 +670,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   #ct-flagbox.ct-kb { padding-bottom: 12px; border-radius: 0; border-width: 0; align-content: start; box-shadow: 0 0 0 100vmax var(--bg); }
   #ct-flagbox::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); pointer-events: none; }
   #ct-flagbox textarea { max-height: 30vh; }
+  html.ct-typing { background: var(--bg) !important; }
+  html.ct-typing body { visibility: hidden; }
+  html.ct-typing #ct-flagbox { visibility: visible; }
 }
 #ct-adv { display: grid; grid-template-columns: max-content minmax(0, 360px); justify-content: start; gap: 8px 16px; align-items: center; padding: 14px 0 16px; font-size: 13.5px; color: var(--text-secondary); }
 #ct-adv label { display: contents; }

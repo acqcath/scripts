@@ -194,6 +194,7 @@ const flagBox = (btn) => {
     btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place); removeEventListener("scroll", place);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
     document.removeEventListener("touchmove", still, { capture: true }); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
+    document.documentElement.classList.remove("ct-typing");
     safe("gap", topGap); // measured again now the keyboard and the box are gone (never while they're up: v110)
   };
   // While the note is being typed (phone): the page doesn't scroll (only the note itself, when it's longer than its
@@ -219,6 +220,9 @@ const flagBox = (btn) => {
       // script lagging behind (it trailed while scrolling).
       const kb = !!vv && typing();
       b.classList.toggle("ct-kb", kb);
+      // and the page itself is hidden while typing (kept in place, so nothing moves): Safari shows the page through its
+      // address bar and the keyboard's bar below the visible area, where no element of ours can paint (v115)
+      document.documentElement.classList.toggle("ct-typing", kb);
       if (kb) {
         b.style.top = `${Math.round(vv.offsetTop)}px`; b.style.height = `${Math.round(vv.height)}px`; b.style.bottom = "auto";
       } else b.style.top = b.style.height = b.style.bottom = "";
