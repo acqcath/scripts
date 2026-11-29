@@ -182,18 +182,42 @@ const foldPass = () => {
     const els = f.els.filter((el) => el.isConnected && !el.classList.contains("ct-grouped"));
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
     const row = mk("div", "ct-fold");
-    const b = mk("button", "ct-fold-b", f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : f.label ? `${els.length} more from ${f.label}` : `${els.length} more from ${f.site}`);
+    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
+    const b = mk("button", "ct-fold-b", label);
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
     b.append(mk("span", "ct-chev", "⌄"));
     row.append(b);
     f.after.after(row);
     row.after(...els);
-    // Tap: the folded results open in place, where the line was
-    b.addEventListener("click", () => {
-      for (const el of els) { el.style.display = ""; delete el.dataset.ctCap; delete el.dataset.ctSim; fadeIn(el); }
-      row.remove();
-    }, { once: true });
+    // Tap: the folded results open in place under the line, smaller and set in under their site's first result (a
+    // level below it, like sitelinks), with "Show less" after the last one to fold them away again, from the top line
+    // too (v120: once open they could only be scrolled past)
+    const keep = els.map((el) => ({ cap: el.dataset.ctCap, sim: el.dataset.ctSim }));
+    const less = mk("div", "ct-fold ct-fold-less");
+    const lb = mk("button", "ct-fold-b", "Show less");
+    lb.type = "button"; lb.append(mk("span", "ct-chev ct-chev-up", "⌄"));
+    less.append(lb);
+    let open = false;
+    const toggle = (fromBottom) => {
+      open = !open;
+      b.setAttribute("aria-expanded", String(open));
+      if (open) {
+        els.forEach((el) => { el.style.display = ""; delete el.dataset.ctCap; delete el.dataset.ctSim; el.classList.add("ct-sub"); fadeIn(el); });
+        els[els.length - 1].after(less);
+        b.firstChild.textContent = `Hide ${els.length} from ${f.label || f.site}`;
+        b.querySelector(".ct-chev").classList.add("ct-chev-up");
+        return;
+      }
+      els.forEach((el, i) => { el.style.display = "none"; el.classList.remove("ct-sub"); if (keep[i].cap) el.dataset.ctCap = keep[i].cap; if (keep[i].sim) el.dataset.ctSim = keep[i].sim; });
+      less.remove();
+      b.firstChild.textContent = label;
+      b.querySelector(".ct-chev").classList.remove("ct-chev-up");
+      // folded from the bottom: the line you return to is put back on screen, so you carry on from there
+      if (fromBottom) { const r = row.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) scrollBy(0, r.top - innerHeight / 3); }
+    };
+    b.addEventListener("click", () => toggle(false));
+    lb.addEventListener("click", () => toggle(true));
   }
 };
 
