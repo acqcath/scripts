@@ -69,11 +69,11 @@ function New-ReportsSession($repo) {
   $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'new-session-prompt.txt'; $of = Join-Path $dir 'new-session-id.txt'
   $take = { if (Test-Path $of) { $i = (Get-Content $of -Raw).Trim(); Remove-Item $of; if ($i -match "^$sessRe$") { Set-Content -Path $sessF -Value $i; Log "$(Get-Date -Format s) reports session created: $i"; return $i } } }
   $got = & $take; if ($got) { return $got }   # e.g. from the visible window of an earlier run
-  # at most one attempt a day: a start whose id couldn't be read may still have made a cloud session
+  # v130: no time guard (it held a long reports chat for up to 20 h): the only wait is a visible start window still
+  # open (sign-in pending; its id is taken above once it closes). A hidden start that lost its id may leave one idle
+  # extra cloud session: harmless, never a reason to wait.
   $att = Join-Path $dir 'new-session-attempt.txt'
-  # (v127: only after an attempt whose outcome is unknown; one that got its id, e.g. the last chat switch, never
-  # blocks the next switch, which used to keep reports in a long chat for up to 20 h)
-  if ((Test-Path $att) -and (Get-Item $att).LastWriteTime -gt (Get-Date).AddHours(-20) -and -not ((Get-Content $att -Raw) -match '^ok')) { return $null }
+  if ((Test-Path $att) -and ((Get-Content $att -Raw) -match '^win (\d+)') -and (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue)) { return $null }
   Set-Content -Path $att -Value (Get-Date -Format s)
   [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, $newSessPrompt)
   $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"")
@@ -81,7 +81,7 @@ function New-ReportsSession($repo) {
   try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0 + '200') -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
   $got = & $take; if ($got) { Set-Content -Path $att -Value "ok $(Get-Date -Format s)"; return $got }
   # didn't work hidden (sign-in or a question on screen): the same in a visible window; a later run picks the id up
-  Start-Process conhost.exe -ArgumentList (@('powershell.exe') + $args0 + '900')
+  $vw = Start-Process conhost.exe -ArgumentList (@('powershell.exe') + $args0 + '900') -PassThru; if ($vw) { Set-Content -Path $att -Value "win $($vw.Id)" }
   Notify "degoog: a Claude window opened to start the reports session. If it asks you to sign in or confirm, do that once; it closes itself."
   Log "$(Get-Date -Format s) reports session: hidden start found no session id, opened a visible window"
   return $null
@@ -174,7 +174,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
     }
     if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
-    # a new chat that can't be started yet (one try a day, or a sign-in needed) never holds reports back: they go to the
+    # a new chat that can't be started yet (a sign-in window still open) never holds reports back: they go to the
     # long one meanwhile
     if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id"; $nf = Join-Path $dir 'reports-rotate-notified.txt'; if (-not ((Test-Path $nf) -and ((Get-Content $nf -Raw).Trim() -eq $id))) { Set-Content -Path $nf -Value $id; Notify "degoog: couldn't start a new chat for your reports yet, so they still go to the old one. It retries by itself; if a Claude window asks you to sign in, do that once." } }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
     $r = Send-ToSession $id $w.prompt
