@@ -901,6 +901,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 /* Image AI: a card waits (picture hidden, its place kept) until the AI has scored it, at most 0.9 s */
 :is(.image-card, .video-card).ct-vpend img { opacity: 0 !important; }
+/* v132: while it waits only the picture's placeholder shows (no title or site line to pop out if it folds) */
+:is(.image-card, .video-card).ct-vpend { visibility: hidden; }
+:is(.image-card, .video-card).ct-vpend :is(.image-thumb-wrap, .video-thumb-wrap) { visibility: visible; }
 :is(.image-card, .video-card) img { transition: opacity .15s ease; }
 
 /* ===== M4: shaped answer in the AI spot (same 122px box; ⌄ opens it), both-sides panel ===== */
