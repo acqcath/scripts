@@ -479,15 +479,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpPass` :176
   - `productPass` :205
 
-## page/11-init.js (137 lines)
+## page/11-init.js (150 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
   - `globalThis.__ctPass` :32
-  - `safe` :33
-  - `tabRescue` :38
-  - `init` :53
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :93
+  - `enterPass` :38
+  - `safe` :46
+  - `tabRescue` :51
+  - `init` :66
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :106
 
 ## core.js (659 lines)
 - **Sites: registrable domain via the public suffix list** :4
