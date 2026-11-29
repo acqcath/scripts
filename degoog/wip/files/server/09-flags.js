@@ -17,8 +17,8 @@ const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_F
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
 const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0 }; // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing what I wanted"], ["outdated", "Outdated"],
-  ["order", "Wrong order"], ["layout", "Layout looks off"], ["broken", "Something's broken or slow"]];
+export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing result"], ["outdated", "Outdated"],
+  ["order", "Wrong order"], ["layout", "Looks off"], ["broken", "Broken"], ["slow", "Slow"]];
 export const flagCats = (a) => { const ok = new Set(FLAG_CATS.map((c) => c[0])); return [...new Set((Array.isArray(a) ? a : []).map(String))].filter((c) => ok.has(c)); };
 // Context sent with each flag, clipped to sane sizes: {vw, vh, dpr, phone, load: {name: ms}, boxes: [{box, n}],
 // passes: {page pass: ms on this search}, batches: observer runs}

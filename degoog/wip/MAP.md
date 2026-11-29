@@ -374,7 +374,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (385 lines)
+## page/06-flag.js (389 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -387,12 +387,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snapTake` :154
   - `curType` :209
   - `flagBox` :210
-  - `flagPlace` :335
-  - `flagBtn` :342
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :359
-  - `fixedNote` :363
-  - `globalThis.__ctSnap` :383
-  - `globalThis.__ctLog` :384
+  - `flagPlace` :339
+  - `flagBtn` :346
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :363
+  - `fixedNote` :367
+  - `globalThis.__ctSnap` :387
+  - `globalThis.__ctLog` :388
 
 ## page/07-layout.js (231 lines)
   - `topGap` :5
@@ -675,7 +675,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (945 lines)
+## custom.css (950 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -737,35 +737,36 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Narrow windows with a mouse :613
 - Tools :628
 - ⚑ Flag :635
-- Phone (touch) :667
-- ===== Answer card (local answers) :692
-- Featured snippet :706
-- ===== AI summary spot :717
-- The panel over the 3 lines :732
-- Opened with ⌄ (your tap) :740
-- CMU card details :748
-- Sports card :755
-- Knowledge panel (spec 3) :772
-- Glance card (v104) :780
-- Same-shape results (spec 8) :794
-- "Only reddit :796
-- "Open archived copy" :799
-- Images row (spec 12) :803
-- Quick view :811
-- Meaning switcher (v105) :824
-- Site icons are back (user, 2026-11-23) :834
-- Menu lines are tap targets :837
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :840
-- Line breaks that read well, for every piece of text :853
-- Phones :861
-- Image/video preview :867
-- Preview (v108, every tab with one, phone and PC) :871
-- PC :876
-- Image AI :880
-- ===== M4 :884
-- CJK opening bracket first in a title or snippet :911
-- Loading placeholders in the shape of what comes (script :915
-- "Fixed" note (page/06 fixedNote) :934
+- eight short choices in an even two-column grid, the same on phone and PC (v117) :657
+- Phone (touch) :668
+- ===== Answer card (local answers) :697
+- Featured snippet :711
+- ===== AI summary spot :722
+- The panel over the 3 lines :737
+- Opened with ⌄ (your tap) :745
+- CMU card details :753
+- Sports card :760
+- Knowledge panel (spec 3) :777
+- Glance card (v104) :785
+- Same-shape results (spec 8) :799
+- "Only reddit :801
+- "Open archived copy" :804
+- Images row (spec 12) :808
+- Quick view :816
+- Meaning switcher (v105) :829
+- Site icons are back (user, 2026-11-23) :839
+- Menu lines are tap targets :842
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :845
+- Line breaks that read well, for every piece of text :858
+- Phones :866
+- Image/video preview :872
+- Preview (v108, every tab with one, phone and PC) :876
+- PC :881
+- Image AI :885
+- ===== M4 :889
+- CJK opening bracket first in a title or snippet :916
+- Loading placeholders in the shape of what comes (script :920
+- "Fixed" note (page/06 fixedNote) :939
 
 ## vision/app.py (191 lines)
   - `load` :21
