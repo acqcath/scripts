@@ -268,6 +268,24 @@ const near = new IntersectionObserver((list) => {
 }, { rootMargin: "800px 0px" });
 
 // A picture's identity: the real address inside degoog's image proxy, without size/quality settings
+const newsPic = (el) => {
+  if (el.dataset.ctNp) return;
+  el.dataset.ctNp = "1";
+  const inner = el.querySelector(".result-item-inner") || el;
+  let w = el.querySelector(".result-thumbnail-wrap");
+  const fav = el.querySelector(".result-favicon")?.getAttribute("src") || "";
+  const tile = () => {
+    if (!w) { w = mk("div", "result-thumbnail-wrap"); inner.prepend(w); }
+    w.removeAttribute("style"); w.classList.add("ct-nopic"); w.replaceChildren();
+    // icon size set on the picture itself: the tab's own picture rules (fill the frame) are more specific than any class
+    if (fav) { const i = mk("img"); i.alt = ""; i.src = fav; i.onerror = () => i.remove(); for (const [k, v] of [["width", "32px"], ["height", "32px"], ["object-fit", "contain"], ["position", "static"], ["border-radius", "6px"]]) i.style.setProperty(k, v, "important"); w.append(i); } else w.append(mk("span", "ct-nopic-dot"));
+  };
+  const im = w && w.querySelector("img");
+  if (!w || !im || w.style.display === "none") { tile(); return; }
+  if (im.complete && im.getAttribute("src") && !im.naturalWidth) { tile(); return; }
+  // failed later (after degoog's own retries and ours): the tile instead, in the same box, so nothing moves
+  new MutationObserver((_, mo) => { if (w.style.display === "none") { mo.disconnect(); tile(); } }).observe(w, { attributes: true, attributeFilter: ["style"] });
+};
 const newsPics = new Map();
 const picKey = (src) => {
   try {
@@ -342,7 +360,10 @@ const row = (el) => {
   if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || cite).after(t); }
   // "PDF" on the source line for PDF files (any search), like the Paywall word
   if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || cite).after(t); }
-  const img = el.querySelector(".result-thumbnail-wrap img");
+  // News: every story is the same card. One with no picture, or whose picture fails, gets its source's icon in the
+  // picture's place (v119: those became a different, plain-list format among the cards)
+  if (/[?&]type=news\b/.test(location.search)) newsPic(el);
+  const img = el.querySelector(".result-thumbnail-wrap:not(.ct-nopic) img");
   // News: the same picture twice is the same story told twice (one site's two write-ups, or a syndicated copy):
   // only the first is shown. Decided here, before paint, from the picture's address (sizes ignored).
   if (img && /[?&]type=news\b/.test(location.search)) {
