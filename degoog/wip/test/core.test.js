@@ -386,3 +386,14 @@ test("page plan: a name's own account on another site folds like its own site", 
   expect(f && f.items.map((x) => x.url)).toEqual(["https://github.com/examplenet"]);
   expect(C.acctOf("https://github.com/someone/examplenet", "examplenet")).toBe("");
 });
+
+// v125: spaces an engine broke into one token are joined back only when the joined form is in the page's address
+test("joinBroken: address-checked joins only", () => {
+  const u = "https://www.reddit.com/r/ProtonMail/wiki/faq";
+  expect(C.tidyTitle("r/ ProtonMail FAQ: Answers", u)).toBe("r/ProtonMail FAQ: Answers");
+  expect(C.tidyText("Visit proton. me today", "https://proton.me/family")).toBe("Visit proton.me today");
+  expect(C.tidyText("follow @ discord now", "https://x.com/discord")).toBe("follow @discord now");
+  expect(C.tidyTitle("Proton Mail plans", "https://protonmail.com/x")).toBe("Proton Mail plans");
+  expect(C.tidyTitle("and/ or something", u)).toBe("and/ or something");
+  expect(C.tidyTitle("r/ ProtonMail FAQ")).toBe("r/ ProtonMail FAQ"); // no address: nothing to judge by
+});

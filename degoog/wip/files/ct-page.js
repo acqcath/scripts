@@ -1,5 +1,5 @@
-// clean-titles v124
-const CT_VER = "v124";
+// clean-titles v125
+const CT_VER = "v125";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -447,13 +447,29 @@ const doiPublisher = (url) => { try { const u = new URL(url); if (!/^(?:dx\.)?do
 // left encoded (&amp;), stray spaces around punctuation (below), runs of the same mark ("!!!!", ">>>>>>", five of
 // the same emoji) shortened to one, "..." as one ellipsis. Works on one text piece at a time (a description keeps its
 // bold words), so it never trims ends; tidyTitle also drops separators left dangling at a title's ends.
-const tidyText = (s0) => {
+// Spaces that engines break into one token ("r/ ProtonMail", "proton. me", "@ discord", "github.com/ owner"), joined
+// back whenever the joined form appears in the page's own address or elsewhere in its result: the address is the
+// ground truth, so this never glues two real words together (no word lists, any site, any joiner). v125.
+const joinBroken = (t, ctx) => {
+  const c = String(ctx || "").toLowerCase();
+  if (!t || !c) return t;
+  let dec = c; try { dec = decodeURIComponent(c); } catch {}
+  const has = (x) => x.length >= 3 && (c.includes(x) || dec.includes(x));
+  return String(t).replace(/([\p{L}\p{N}_][\p{L}\p{N}_.\/@#:-]*[\/.@#:-]|[\/@#])\s+(?=[\p{L}\p{N}_])|(?<=[\p{L}\p{N}_])\s+(?=[\/.@#][\p{L}\p{N}_])/gu, (m, left, off, all) => {
+    const l = left || all.slice(0, off).match(/[\p{L}\p{N}_.\/@#:-]*$/u)[0];
+    const r = all.slice(off + m.length).match(/^[\p{L}\p{N}_.\/@#:-]*/u)[0];
+    const j = (l + r).toLowerCase().replace(/[.:]+$/, "");
+    return has(j) || has(j.replace(/^[@#]+/, "")) ? left || "" : m;
+  });
+};
+const tidyText = (s0, ctx) => {
   let t = String(s0 || "")
     .replace(/&(?:amp|#38);/g, "&").replace(/&(?:quot|#34);/g, '"').replace(/&(?:#39|apos);/g, "'").replace(/&(?:nbsp|#160);/g, " ").replace(/&(?:lt|#60);/g, "<").replace(/&(?:gt|#62);/g, ">")
     .replace(/([!?.,:;~*=_>#<-])\1{3,}/g, (m, c) => (c === "." ? "…" : c === "!" || c === "?" ? c : ""))
     .replace(/(\p{Extended_Pictographic}\uFE0F?)(?:\s*\1){2,}/gu, "$1")
     .replace(/\.\.\./g, "…")
     .replace(/[ \t]{2,}/g, " ");
+  if (ctx) t = joinBroken(t, ctx);
   if (!/\s[,.;:!?)\]%’”]|[(\[“‘]\s|\s'(?:s|t|re|ve|ll|d|m)\b|\sn't\b|"/.test(t)) return t;
   t = t.replace(/(\S)\s+([,;:!?)\]%]+)(?=\s|$|["”’])/g, (m, a, b) => (/\d/.test(a) && b[0] === ":" ? m : `${a}${b}`))
     .replace(/(\S)\s+(\.)(?=\s|$|["”’])/g, "$1$2")
@@ -592,7 +608,7 @@ const topicOf = (rel, words) => {
   const titled = new Set([...dt].filter(([t, n]) => n >= 2 && topic.has(t)).map(([t]) => t));
   return (r) => { const hits = [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))].filter((t) => topic.has(t)); return hits.length >= 2 && hits.some((t) => titled.has(t)); };
 };
-const tidyTitle = (t) => tidyText(t).replace(/^[\s|·•:,;–—-]+|[\s|·•:,;–—-]+$/g, "");
+const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[\s|·•:,;–—-]+$/g, "");
 
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
@@ -1529,7 +1545,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -1671,7 +1687,7 @@ const stripTail = (t) => {
   return t;
 };
 
-const cleanTitle = (raw, href) => {
+const cleanTitle0 = (raw, href) => {
   try {
     const title = String(raw ?? "").replace(/\s+/g, " ").trim();
     if (!title) return raw;
@@ -1713,6 +1729,9 @@ const cleanTitle = (raw, href) => {
     return raw;
   }
 };
+// Every title anywhere (results, rows, boxes, cards) also gets spaces an engine broke into a token joined back, judged
+// against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
+const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 // Dictionary, spelling and grammar pages only when the search is one word or asks about words (Bing adds them for
@@ -2128,7 +2147,7 @@ const row = (el) => {
   let u = null;
   try { u = new URL(a.href); } catch {}
   // Engines leave spaces where they bolded the search words ("slang ?", "\" shit \""): core tidyText, every tab
-  const out = CT.tidyTitle(cleanTitle(text, a.href) || text.replace(/\s+/g, " ").trim());
+  const out = CT.tidyTitle(cleanTitle(text, a.href) || text.replace(/\s+/g, " ").trim(), a.href);
   if (out && out !== text.replace(/\s+/g, " ").trim()) { a.title = text.trim(); a.textContent = out; }
   // Link line: just the site name, like Google on phones (the full address shows on hover)
   const cite = el.querySelector(".result-cite");
@@ -2168,7 +2187,8 @@ const row = (el) => {
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
     if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; n0.data = c.text; }
     // Same stray-space fix in every text piece of the description (bold words stay bold)
-    for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data);
+    const ctxU = el.dataset.resultUrl || el.querySelector("a.result-title")?.href || "";
+    for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
     const label = dRaw ? CT.dateLabel(dRaw) : "";
     if (label && cite) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; cite.after(d); }

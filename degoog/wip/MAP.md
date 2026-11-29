@@ -294,7 +294,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :404
   - route `/hd` :414
 
-## page/01-base.js (209 lines)
+## page/01-base.js (212 lines)
   - `bridge` :3
   - `aiKey` :22
   - `fadeIn` :73
@@ -309,11 +309,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shaped` :120
   - `nameLike` :129
   - `stripTail` :130
-  - `cleanTitle` :141
-  - `readQuery` :189
-  - `junk` :201
+  - `cleanTitle0` :141
+  - `cleanTitle` :185
+  - `readQuery` :192
+  - `junk` :204
 
-## page/02-list.js (462 lines)
+## page/02-list.js (463 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -332,7 +333,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `picKey` :358
   - `hang` :370
   - `row` :381
-  - `aiImg` :461
+  - `aiImg` :462
 
 ## page/03-images.js (287 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -487,7 +488,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :53
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :93
 
-## core.js (643 lines)
+## core.js (659 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -541,39 +542,40 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Snippet cleanup** :425
   - `cleanSnippet` :429
   - `doiPublisher` :439
-  - `tidyText` :447
-  - `dateLabel` :474
-  - `relDate` :481
-- **Patterns ("paste anything")** :492
-  - `upsValid` :494
-  - `isbnValid` :501
-  - `cmuCourse` :508
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :520
-  - `tabLow` :530
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :541
-  - `relToks` :547
-  - `relWords` :549
-  - `relIdent` :554
-  - `relHit` :555
-  - `matchShare` :556
-  - `relJudgeable` :562
-  - `relCore` :566
-  - `related` :573
-  - `topicToks` :579
-  - `topicOf` :580
-  - `tidyTitle` :592
-  - `fmtShares` :603
-  - `boxWorth` :604
-  - `blockPick` :609
-  - `boxSpot` :617
-  - `boxAt` :618
-  - `cutMedian` :624
-  - `blockGo` :625
-  - `blockShare` :628
-- **M4: answer shape and contested check, from the needs call** :629
-  - `shapePick` :631
-  - `questionStyle` :638
-  - `prodShow` :642
+  - `joinBroken` :450
+  - `tidyText` :462
+  - `dateLabel` :490
+  - `relDate` :497
+- **Patterns ("paste anything")** :508
+  - `upsValid` :510
+  - `isbnValid` :517
+  - `cmuCourse` :524
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :536
+  - `tabLow` :546
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :557
+  - `relToks` :563
+  - `relWords` :565
+  - `relIdent` :570
+  - `relHit` :571
+  - `matchShare` :572
+  - `relJudgeable` :578
+  - `relCore` :582
+  - `related` :589
+  - `topicToks` :595
+  - `topicOf` :596
+  - `tidyTitle` :608
+  - `fmtShares` :619
+  - `boxWorth` :620
+  - `blockPick` :625
+  - `boxSpot` :633
+  - `boxAt` :634
+  - `cutMedian` :640
+  - `blockGo` :641
+  - `blockShare` :644
+- **M4: answer shape and contested check, from the needs call** :645
+  - `shapePick` :647
+  - `questionStyle` :654
+  - `prodShow` :658
 
 ## answers.js (885 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1

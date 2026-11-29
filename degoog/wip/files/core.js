@@ -444,13 +444,29 @@ export const doiPublisher = (url) => { try { const u = new URL(url); if (!/^(?:d
 // left encoded (&amp;), stray spaces around punctuation (below), runs of the same mark ("!!!!", ">>>>>>", five of
 // the same emoji) shortened to one, "..." as one ellipsis. Works on one text piece at a time (a description keeps its
 // bold words), so it never trims ends; tidyTitle also drops separators left dangling at a title's ends.
-export const tidyText = (s0) => {
+// Spaces that engines break into one token ("r/ ProtonMail", "proton. me", "@ discord", "github.com/ owner"), joined
+// back whenever the joined form appears in the page's own address or elsewhere in its result: the address is the
+// ground truth, so this never glues two real words together (no word lists, any site, any joiner). v125.
+export const joinBroken = (t, ctx) => {
+  const c = String(ctx || "").toLowerCase();
+  if (!t || !c) return t;
+  let dec = c; try { dec = decodeURIComponent(c); } catch {}
+  const has = (x) => x.length >= 3 && (c.includes(x) || dec.includes(x));
+  return String(t).replace(/([\p{L}\p{N}_][\p{L}\p{N}_.\/@#:-]*[\/.@#:-]|[\/@#])\s+(?=[\p{L}\p{N}_])|(?<=[\p{L}\p{N}_])\s+(?=[\/.@#][\p{L}\p{N}_])/gu, (m, left, off, all) => {
+    const l = left || all.slice(0, off).match(/[\p{L}\p{N}_.\/@#:-]*$/u)[0];
+    const r = all.slice(off + m.length).match(/^[\p{L}\p{N}_.\/@#:-]*/u)[0];
+    const j = (l + r).toLowerCase().replace(/[.:]+$/, "");
+    return has(j) || has(j.replace(/^[@#]+/, "")) ? left || "" : m;
+  });
+};
+export const tidyText = (s0, ctx) => {
   let t = String(s0 || "")
     .replace(/&(?:amp|#38);/g, "&").replace(/&(?:quot|#34);/g, '"').replace(/&(?:#39|apos);/g, "'").replace(/&(?:nbsp|#160);/g, " ").replace(/&(?:lt|#60);/g, "<").replace(/&(?:gt|#62);/g, ">")
     .replace(/([!?.,:;~*=_>#<-])\1{3,}/g, (m, c) => (c === "." ? "…" : c === "!" || c === "?" ? c : ""))
     .replace(/(\p{Extended_Pictographic}\uFE0F?)(?:\s*\1){2,}/gu, "$1")
     .replace(/\.\.\./g, "…")
     .replace(/[ \t]{2,}/g, " ");
+  if (ctx) t = joinBroken(t, ctx);
   if (!/\s[,.;:!?)\]%’”]|[(\[“‘]\s|\s'(?:s|t|re|ve|ll|d|m)\b|\sn't\b|"/.test(t)) return t;
   t = t.replace(/(\S)\s+([,;:!?)\]%]+)(?=\s|$|["”’])/g, (m, a, b) => (/\d/.test(a) && b[0] === ":" ? m : `${a}${b}`))
     .replace(/(\S)\s+(\.)(?=\s|$|["”’])/g, "$1$2")
@@ -589,7 +605,7 @@ export const topicOf = (rel, words) => {
   const titled = new Set([...dt].filter(([t, n]) => n >= 2 && topic.has(t)).map(([t]) => t));
   return (r) => { const hits = [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))].filter((t) => topic.has(t)); return hits.length >= 2 && hits.some((t) => titled.has(t)); };
 };
-export const tidyTitle = (t) => tidyText(t).replace(/^[\s|·•:,;–—-]+|[\s|·•:,;–—-]+$/g, "");
+export const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[\s|·•:,;–—-]+$/g, "");
 
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
