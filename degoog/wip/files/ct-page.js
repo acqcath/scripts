@@ -1,5 +1,5 @@
-// clean-titles v116
-const CT_VER = "v116";
+// clean-titles v117
+const CT_VER = "v117";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -597,8 +597,8 @@ const tidyTitle = (t) => tidyText(t).replace(/^[\s|·•:,;–—-]+|[\s|·•:,
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing what I wanted"], ["outdated", "Outdated"],
-  ["order", "Wrong order"], ["layout", "Layout looks off"], ["broken", "Something's broken or slow"]];
+const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing result"], ["outdated", "Outdated"],
+  ["order", "Wrong order"], ["layout", "Looks off"], ["broken", "Broken"], ["slow", "Slow"]];
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its
@@ -3302,7 +3302,11 @@ const flagBox = (btn) => {
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });
-  t.addEventListener("focus", () => { if (TOUCH.matches && !rafId) follow(); });
+  // Safari scrolls the page under the sheet while typing (60 px per line): it goes back where it was when the
+  // keyboard goes away, so the report never moves your results (v117)
+  let keepY = null;
+  t.addEventListener("focus", () => { if (TOUCH.matches) { if (keepY === null) keepY = scrollY; if (!rafId) follow(); } });
+  t.addEventListener("blur", () => { if (keepY !== null) { const y = keepY; keepY = null; setTimeout(() => scrollTo(0, y), 60); } });
   t.addEventListener("blur", () => setTimeout(place, 50));
   if (vv) { vv.addEventListener("resize", place); vv.addEventListener("scroll", place); }
   if (!TOUCH.matches) t.focus();

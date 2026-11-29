@@ -654,8 +654,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #ct-flagbox textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: 13.5px; color: var(--text-primary); background: var(--bg-light); border: 1px solid var(--border-light); border-radius: 10px; padding: 8px 10px; outline: none; resize: vertical; min-height: 4.2em; }
 #ct-flagbox textarea::placeholder { color: var(--text-secondary); opacity: .8; }
 #ct-flagbox textarea:focus { border-color: var(--primary); }
-.ct-flag-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.ct-flag-cat { font: inherit; font-size: 13px; line-height: 18px; padding: 6px 12px; min-height: 32px; border-radius: 999px; border: 1px solid var(--border-light); background: none; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+/* eight short choices in an even two-column grid, the same on phone and PC (v117) */
+.ct-flag-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ct-flag-cat { font: inherit; font-size: 13px; line-height: 18px; padding: 6px 12px; min-height: 32px; text-align: center; border-radius: 999px; border: 1px solid var(--border-light); background: none; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
 .ct-flag-cat:hover { color: var(--text-primary); }
 .ct-flag-cat[aria-pressed="true"] { background: rgba(205, 214, 244, .14); border-color: var(--primary); color: var(--text-primary); }
 .ct-flag-cat:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -671,7 +672,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
      sheet, never a strip of page (v109) */
   #ct-flagbox { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: none; overflow: visible; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); gap: 14px; }
   .ct-flag-cat { min-height: 36px; padding: 8px 14px; }
-  #ct-flagbox.ct-kb { padding-bottom: 12px; border-radius: 0; border-width: 0; align-content: start; box-shadow: 0 0 0 100vmax var(--bg); }
+  /* typing: the note takes all the room between the choices and Send, and Send sits right above the keyboard, so there
+     is no empty band anywhere (v117) */
+  #ct-flagbox.ct-kb { padding-bottom: 12px; border-radius: 0; border-width: 0; grid-template-rows: auto auto minmax(0, 1fr) auto; align-content: stretch; box-shadow: 0 0 0 100vmax var(--bg); }
+  #ct-flagbox.ct-kb label { min-height: 0; }
+  #ct-flagbox.ct-kb textarea { height: 100%; max-height: none; min-height: 3em; resize: none; }
   #ct-flagbox::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); pointer-events: none; }
   #ct-flagbox textarea { max-height: 30vh; }
   html.ct-typing { background: var(--bg) !important; }

@@ -326,7 +326,11 @@ const flagBox = (btn) => {
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });
-  t.addEventListener("focus", () => { if (TOUCH.matches && !rafId) follow(); });
+  // Safari scrolls the page under the sheet while typing (60 px per line): it goes back where it was when the
+  // keyboard goes away, so the report never moves your results (v117)
+  let keepY = null;
+  t.addEventListener("focus", () => { if (TOUCH.matches) { if (keepY === null) keepY = scrollY; if (!rafId) follow(); } });
+  t.addEventListener("blur", () => { if (keepY !== null) { const y = keepY; keepY = null; setTimeout(() => scrollTo(0, y), 60); } });
   t.addEventListener("blur", () => setTimeout(place, 50));
   if (vv) { vv.addEventListener("resize", place); vv.addEventListener("scroll", place); }
   if (!TOUCH.matches) t.focus();
