@@ -214,7 +214,7 @@ const flagBox = (btn) => {
     const cur = document.getElementById("ct-flagbox"); if (cur && cur.parentNode) cur.parentNode.removeChild(cur); document.removeEventListener("click", outside, true);
     btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place); removeEventListener("scroll", place);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
-    document.removeEventListener("touchmove", still, { capture: true }); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
+    document.removeEventListener("touchmove", still, { capture: true }); document.removeEventListener("visibilitychange", appBack); removeEventListener("pageshow", appBack); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
     document.documentElement.classList.remove("ct-typing");
     safe("gap", topGap); // measured again now the keyboard and the box are gone (never while they're up: v110)
   };
@@ -326,6 +326,11 @@ const flagBox = (btn) => {
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });
+  // Leaving Safari for another app and coming back (v122: the sheet came back half in typing mode, the page hidden or
+  // shifted): leaving puts the keyboard away cleanly, and coming back lays the sheet out again from what's on screen
+  const appBack = () => { if (document.visibilityState === "hidden") { if (typing()) t.blur(); } else { place(); setTimeout(place, 300); } };
+  document.addEventListener("visibilitychange", appBack);
+  addEventListener("pageshow", appBack);
   // Safari scrolls the page under the sheet while typing (60 px per line): it goes back where it was when the
   // keyboard goes away, so the report never moves your results (v117)
   let keepY = null;

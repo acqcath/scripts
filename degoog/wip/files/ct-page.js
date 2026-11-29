@@ -1,5 +1,5 @@
-// clean-titles v121
-const CT_VER = "v121";
+// clean-titles v122
+const CT_VER = "v122";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1862,6 +1862,34 @@ const relPass = () => {
   row.after(...out);
   b.addEventListener("click", () => { for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el); } row.remove(); }, { once: true });
 };
+// Forums tab: no one community fills the list (v122: r/ProtonMail was 50 of 60): each community's first 3 threads per
+// page show, the rest fold under them ("12 more from r/ProtonMail"), so other forums and Hacker News, Stack Overflow
+// come up; same rule as Web's per-site cap. Uses the same folds (Show less, set in) as Web.
+const forumCap = 3;
+let FP = null;
+const forumPass = () => {
+  const list = document.getElementById("results-list");
+  if (!list || curType() !== "forums") return;
+  const key = searchId();
+  if (!FP || FP.key !== key) FP = { key, seen: new WeakSet() };
+  const fresh = [...list.querySelectorAll(":scope > .result-item")].filter((el) => !FP.seen.has(el) && el.style.display !== "none");
+  if (!fresh.length) return;
+  fresh.forEach((el) => FP.seen.add(el));
+  const groups = new Map();
+  for (const el of fresh) {
+    let u = null; try { u = new URL(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""); } catch { continue; }
+    const h = u.hostname.replace(/^www\./, ""), c = forumName(u, h) || h;
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c).push(el);
+  }
+  if (!LP || LP.key !== key) LP = { key, first: fresh[0], ctx: null, pend: [] };
+  for (const [c, els] of groups) {
+    if (els.length <= forumCap) continue;
+    const extra = els.slice(forumCap);
+    extra.forEach((el) => { el.style.display = "none"; el.dataset.ctCap = "1"; });
+    LP.pend.push({ after: els[forumCap - 1], els: extra, label: c, site: c });
+  }
+};
 const listPass = () => {
   if (!webTab) return;
   const list = document.getElementById("results-list");
@@ -3252,7 +3280,7 @@ const flagBox = (btn) => {
     const cur = document.getElementById("ct-flagbox"); if (cur && cur.parentNode) cur.parentNode.removeChild(cur); document.removeEventListener("click", outside, true);
     btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place); removeEventListener("scroll", place);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
-    document.removeEventListener("touchmove", still, { capture: true }); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
+    document.removeEventListener("touchmove", still, { capture: true }); document.removeEventListener("visibilitychange", appBack); removeEventListener("pageshow", appBack); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
     document.documentElement.classList.remove("ct-typing");
     safe("gap", topGap); // measured again now the keyboard and the box are gone (never while they're up: v110)
   };
@@ -3364,6 +3392,11 @@ const flagBox = (btn) => {
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });
+  // Leaving Safari for another app and coming back (v122: the sheet came back half in typing mode, the page hidden or
+  // shifted): leaving puts the keyboard away cleanly, and coming back lays the sheet out again from what's on screen
+  const appBack = () => { if (document.visibilityState === "hidden") { if (typing()) t.blur(); } else { place(); setTimeout(place, 300); } };
+  document.addEventListener("visibilitychange", appBack);
+  addEventListener("pageshow", appBack);
   // Safari scrolls the page under the sheet while typing (60 px per line): it goes back where it was when the
   // keyboard goes away, so the report never moves your results (v117)
   let keepY = null;
@@ -4718,7 +4751,7 @@ const init = () => {
   safe("rel", relPass);
   safe("scan", () => scan(document.body));
   safe("skeleton", () => skel(document.body));
-  safe("extras", extras); safe("groups", groups); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep);
+  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep);
   safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("sides", sidesPass); safe("prod", productPass);
   safe("drawn", markDrawn);
   // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
@@ -4731,7 +4764,7 @@ const init = () => {
     safe("tabs", tabPass);
     safe("rel", relPass);
     for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
-    safe("extras", extras); safe("groups", groups); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("card", glance);
+    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("card", glance);
     safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("sides", sidesPass); safe("prod", productPass);
     safe("drawn", markDrawn); safe("skellearn", skelLearn);
     safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
