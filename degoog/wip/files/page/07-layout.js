@@ -38,12 +38,11 @@ const topGap = () => {
   let boxTop = Infinity;
   for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = e.getBoundingClientRect();
-    if (r.height > 0 && r.top < boxTop) boxTop = r.top;
     if (!(r.height > 0) || r.top >= top) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
     // where its result's link line will start
     const t = e.dataset.ut != null ? r.top + +e.dataset.ut : textTop(e, r);
-    if (t < top) { top = t; gapEl = e; }
+    if (t < top) { top = t; gapEl = e; boxTop = r.top; }
   }
   if (top === Infinity) { gapEl = null; return; }
   const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0;
@@ -54,8 +53,10 @@ const topGap = () => {
   // Never more than the gap itself: with nothing above the results the page's own spacing is already ≥ 0, so a bigger
   // push down only comes from a moment when the first results weren't showing (regrouping, the keyboard, endless
   // scroll), which left the whole top blank after scrolling back up or after a report (v115)
-  // and never so far up that any box (not just its text) reaches under the tabs: lining up a padded box by its text
-  // ("No results found.") pulled its padding over the tab row, which then took every tap meant for the tabs (v127)
+  // and never so far up that the box it lined up (not just its text) reaches under the tabs: lining up a padded box by
+  // its text ("No results found.") pulled its padding over the tab row, which took every tap meant for the tabs (v127).
+  // Only that one box counts: v127 took the highest of every box measured, and one far above (not in the results'
+  // flow) pushed the whole page down by ~1000 px (v129)
   const next = Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above))));
   if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
 };
