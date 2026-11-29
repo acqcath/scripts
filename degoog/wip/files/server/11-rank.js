@@ -66,10 +66,10 @@ export const rankWait = (runs) => { const m = median(runs); return m != null && 
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   try { searchSeen(); } catch {}
-  // Never "No results found" just because engines were slow (v127): an empty result where an engine timed out or
+  // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
   try {
-    const bad = (result.engineTimings || []).some((t) => t && t.status && t.status !== "ok");
+    const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // v137: an error reason with an "ok" status counts too
     if (hs && Array.isArray(result.results) && !result.results.length && bad) {
       const r2 = await hs({ query, ...(params || {}) });
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
