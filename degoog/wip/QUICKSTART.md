@@ -17,6 +17,9 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
 0. Reports are one-way (the user, 2026-11-28): never answer one like a question. Fix and release every time; a report framed as a
    question ("does this order make sense?") means: find what's actually wrong and make it better. Solve the core issue
    behind the feedback, not the literal suggestion.
+   Fix the class, not the instance (the user, 2026-11-29): find the source a symptom comes from and close it for every
+   case and every place it can show up (all tabs, titles/snippets/rows/cards, phone/PC), driven by a real signal (e.g.
+   the page's own address), never a one-off pattern for the example reported.
 1. Fix each flag at the code level (core.js / files/page / files/server modules, see below: ranking, relevance, junk rules, or the ⚑ box itself),
    add a test from the flag where possible (no searches from flags in this public repo), release, merge.
    If the problem can happen elsewhere too (phone and PC, other tabs, other browsers), fix it there as well, not only

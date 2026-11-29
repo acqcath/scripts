@@ -138,7 +138,7 @@ const stripTail = (t) => {
   return t;
 };
 
-const cleanTitle = (raw, href) => {
+const cleanTitle0 = (raw, href) => {
   try {
     const title = String(raw ?? "").replace(/\s+/g, " ").trim();
     if (!title) return raw;
@@ -180,6 +180,9 @@ const cleanTitle = (raw, href) => {
     return raw;
   }
 };
+// Every title anywhere (results, rows, boxes, cards) also gets spaces an engine broke into a token joined back, judged
+// against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
+const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 // Dictionary, spelling and grammar pages only when the search is one word or asks about words (Bing adds them for
