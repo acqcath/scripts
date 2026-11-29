@@ -53,12 +53,43 @@ const doiAsk = async (p) => {
   try { name = doiNice(JSON.parse(r.text).message.name); } catch {}
   if (name) { DOIP.set(p, name); doiSave(); } else DOI_MISS.set(p, Date.now() + 3600000);
 };
+// v121: the address a DOI leads to (sciencedirect.com, onlinelibrary.wiley.com…) with that site's icon, instead of a
+// publisher name with doi.org's icon: each DOI prefix's landing site is found once (doi.org's redirects followed, plus
+// a page that redirects by meta refresh or a "redirectURL" field), kept in doi-hosts.json (prefix and site only).
+const DOIH = new Map();
+let doihLoaded = false;
+const doihLoad = () => { if (doihLoaded) return; doihLoaded = true; try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(`${DIR}/doi-hosts.json`, "utf8")))) if (typeof v === "string" && v) DOIH.set(k, v); } catch {} };
+const doihSave = () => { try { fs.writeFileSync(`${DIR}/doi-hosts.json.tmp`, JSON.stringify(Object.fromEntries(DOIH))); fs.renameSync(`${DIR}/doi-hosts.json.tmp`, `${DIR}/doi-hosts.json`); } catch {} };
+export const doiLanding = (html, base) => {
+  const m = /<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*?url=([^"'>]+)/i.exec(html) || /name=["']redirectURL["'][^>]*value=["']([^"']+)/i.exec(html);
+  if (!m) return "";
+  let u = m[1].trim().replace(/&amp;/g, "&");
+  try { if (/^https?%3A/i.test(u)) u = decodeURIComponent(u); return new URL(u, base).href; } catch { return ""; }
+};
+const doiHostAsk = async (p, url) => {
+  if (DOIH.has(p) || (DOI_MISS.get(`h${p}`) || 0) > Date.now()) return;
+  let u = url, host = "";
+  for (let hop = 0; hop < 7; hop++) {
+    const r = await net(u, { timeout: 3000, redirect: "manual", accept: "text/html", headers: WD_UA, max: 300000 });
+    let next = r.location ? new URL(r.location, u).href : "";
+    if (!next && r.status === 200 && r.text) next = doiLanding(r.text, u);
+    try { const h = new URL(u).hostname.replace(/^www\./, ""); if (!/^(?:dx\.)?doi\.org$/.test(h)) host = h; } catch {}
+    if (!next || next === u) break;
+    u = next;
+  }
+  if (host) { DOIH.set(p, host); doihSave(); } else DOI_MISS.set(`h${p}`, Date.now() + 3600000);
+};
+let FAV = null;
+const favFor = async (host) => {
+  if (FAV === null) { FAV = false; for (const base of [process.env.DEGOOG_SRC, `${process.cwd()}/src`, "/app/src"].filter(Boolean)) { try { const m = await import(`${base}/server/utils/net/proxy-sign.ts`); if (typeof m.buildFaviconUrl === "function") { FAV = m.buildFaviconUrl; break; } } catch {} } }
+  try { return FAV ? FAV(host) || "" : ""; } catch { return ""; }
+};
 const doiNames = async (rs) => {
-  doiLoad();
-  const need = new Set();
-  for (const r of rs) { const p = doiPrefixOf(r.url); if (p && !DOIP.has(p)) need.add(p); }
-  if (need.size) await Promise.race([Promise.all([...need].slice(0, 12).map((p) => doiAsk(p).catch(() => {}))), new Promise((r) => { const t = setTimeout(r, 900); if (t.unref) t.unref(); })]);
+  doihLoad();
+  const need = new Map();
+  for (const r of rs) { const p = doiPrefixOf(r.url); if (p && !DOIH.has(p) && !need.has(p)) need.set(p, r.url); }
+  if (need.size) await Promise.race([Promise.all([...need].slice(0, 12).map(([p, u]) => doiHostAsk(p, u).catch(() => {}))), new Promise((r) => { const t = setTimeout(r, 900); if (t.unref) t.unref(); })]);
   let n = 0;
-  for (const r of rs) { const p = doiPrefixOf(r.url); if (p && DOIP.has(p)) { r.ctPub = DOIP.get(p); n++; } }
+  for (const r of rs) { const p = doiPrefixOf(r.url); if (p && DOIH.has(p)) { const h = DOIH.get(p); r.ctPub = h; const f = await favFor(h); if (f) r.ctFav = f; n++; } }
   return n;
 };

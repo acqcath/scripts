@@ -753,16 +753,16 @@ test("page: meaning switcher at the top on every tab; after a tap the same row w
   expect(a.errors.concat(p.errors)).toEqual([]);
 });
 
-test("page: a doi.org result shows the publisher the server found (any prefix), and the known table still wins", async () => {
+test("page: a doi.org result shows the site the DOI leads to (server), else doi.org", async () => {
   const res = [
     { title: "Kalimba tines and vibration modes", url: "https://doi.org/10.9999/kal.1", snippet: "Tine length sets the pitch.", sources: ["bing"] },
     { title: "Another paper", url: "https://doi.org/10.1016/j.x.2020.1", snippet: "Elsevier prefix is in the page table.", sources: ["bing"] },
     { title: "Unknown prefix, no answer yet", url: "https://doi.org/10.8888/z.2", snippet: "Stays doi.org.", sources: ["bing"] },
   ];
-  const { items, errors } = await run("kalimba physics", { res, type: "science", pubw: [["doi.org/10.9999/kal.1", "Acme Press"], ["doi.org/10.1016/j.x.2020.1", "Elsevier BV"]] });
+  const { items, errors } = await run("kalimba physics", { res, type: "science", pubw: [["doi.org/10.9999/kal.1", "press.acme.org"], ["doi.org/10.1016/j.x.2020.1", "sciencedirect.com"]] });
   expect(errors).toEqual([]);
   const cites = items.map((el) => el.querySelector(".result-cite").textContent.trim());
-  expect(cites).toEqual(["Acme Press", "Elsevier", "doi.org"]);
+  expect(cites).toEqual(["press.acme.org", "sciencedirect.com", "doi.org"]);
 });
 test("page: a tab tapped before degoog can take it is tapped again until it takes it, then stops", async () => {
   const { document, win } = await run("kalimba", { res: [{ title: "Kalimba", url: "https://example.com/k", snippet: "A thumb piano.", sources: ["bing"] }] });

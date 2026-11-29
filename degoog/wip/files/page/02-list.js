@@ -351,8 +351,17 @@ const row = (el) => {
   try { site = new URL(el.dataset.resultUrl || a.href).hostname.replace(/^www\./, ""); } catch {}
   // Forum threads (any tab): the community is the source ("r/Jersey", "Stack Overflow"), not repeated in the title,
   // and Reddit's "Archived post. New comments cannot be posted..." filler is dropped from the description
-  const pub = CT.doiPublisher(el.dataset.resultUrl || a.href) || PUBW.get(aiKey(el.dataset.resultUrl || a.href)) || "";
-  if (pub) site = pub; // "Elsevier" instead of doi.org (the address still shows on hover)
+  // doi.org links: the site the DOI leads to and that site's icon (server, v121), like any other result; the address
+  // still shows on hover
+  const [pub, pubFav] = (PUBW.get(aiKey(el.dataset.resultUrl || a.href)) || "").split("\n");
+  if (pub) {
+    site = pub;
+    const fi = el.querySelector(".result-favicon");
+    if (pubFav && fi) {
+      if (fi.tagName === "IMG") fi.src = pubFav;
+      else { const im = mk("img", "result-favicon favicon-hires"); im.alt = ""; im.src = pubFav; fi.replaceWith(im); }
+    }
+  }
   const fn = u ? forumName(u, site) : "";
   if (fn) {
     site = fn;
