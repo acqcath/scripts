@@ -5,7 +5,8 @@
 // ===== Image AI (ct-vision on the PC's GPU, through this plugin's server) =====
 // Each picture gets a 0..1 "shows the search" score from SigLIP 2. Pictures far below this page's typical score fold
 // (a dick under "kalimba" folds even when its title says kalimba); pictures the words rule folded but the AI sees as
-// on-topic come back. Cards wait for their score (at most 0.9 s, pictures hidden, nothing moves) before they show.
+// on-topic come back. Cards wait for their score (at most 0.9 s: only the picture's placeholder shows, no title) before they show; the
+// score decides only for cards still waiting, never moves one already shown (v132).
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
 // Off for this page when the AI doesn't answer, and for 10 min in this browser (no waiting on a missing AI)
 let VISON = (() => { try { return Date.now() - Number(localStorage.getItem("ct-visoff") || 0) > 600000; } catch { return true; } })();
@@ -45,7 +46,7 @@ const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = ke
 const visRow = () => {
   const th = visThr();
   if (!th) return;
-  for (const a of document.querySelectorAll(".ct-imgs .ct-im[data-ct-v]")) { const p = VS.p.get(a.dataset.ctV); if (typeof p === "number" && p < th.low) a.remove(); }
+  for (const a of document.querySelectorAll(".ct-imgs .ct-im[data-ct-v]")) { const p = VS.p.get(a.dataset.ctV); if (typeof p === "number" && p < th.low && !a.querySelector("img.ct-on")) a.remove(); } // a picture already showing stays (v132)
 };
 const visApply = () => {
   const th = visThr();
@@ -55,7 +56,9 @@ const visApply = () => {
     const fold = [], back = [];
     for (const el of document.querySelectorAll(`.${kind}-card[data-ct-v]`)) {
       const p = VS.p.get(el.dataset.ctV);
-      if (typeof p !== "number" || el.dataset.ctAi) continue;
+      // only a card still waiting decides: one already on screen never leaves or comes back (v132: shown pictures
+      // folded away a moment later when a later batch moved the page's median, so the grid jumped)
+      if (typeof p !== "number" || el.dataset.ctAi || !el.classList.contains("ct-vpend")) continue;
       if (p < th.low && !el.dataset.ctUnrel) fold.push(el);
       else if (p >= th.mid && el.dataset.ctUnrel && R && R.out.includes(el)) back.push(el);
     }

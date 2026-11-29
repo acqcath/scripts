@@ -336,27 +336,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :394
   - `aiImg` :475
 
-## page/03-images.js (287 lines)
+## page/03-images.js (290 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
-  - `origOf` :9
-  - `VISON` :11
-  - `visThr` :13
-  - `visAsk` :19
-  - `visQueue` :24
-  - `visFlush` :34
-  - `visKey` :43
-  - `visRow` :45
-  - `visApply` :50
-  - `mediaRel` :69
-  - `mediaFold` :84
-  - `mediaFoldAdd` :91
-  - `previewPass` :132
-  - `relatedStrip` :146
-  - `relOk` :193
-  - `card` :194
-  - `slugTitle` :245
-  - `handle` :257
-  - `scan` :266
+  - `origOf` :10
+  - `VISON` :12
+  - `visThr` :14
+  - `visAsk` :20
+  - `visQueue` :25
+  - `visFlush` :35
+  - `visKey` :44
+  - `visRow` :46
+  - `visApply` :51
+  - `mediaRel` :72
+  - `mediaFold` :87
+  - `mediaFoldAdd` :94
+  - `previewPass` :135
+  - `relatedStrip` :149
+  - `relOk` :196
+  - `card` :197
+  - `slugTitle` :248
+  - `handle` :260
+  - `scan` :269
 
 ## page/04-early.js (272 lines)
   - `bangFor` :5
@@ -686,7 +686,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (970 lines)
+## custom.css (973 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -777,11 +777,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Preview (v108, every tab with one, phone and PC) :893
 - PC :898
 - Image AI :902
-- ===== M4 :906
-- CJK opening bracket first in a title or snippet :933
-- Loading placeholders in the shape of what comes (script :937
-- "Fixed" note (page/06 fixedNote) :956
-- The tab row and the Tools fields under it always sit above the results for taps :967
+- v132 :904
+- ===== M4 :909
+- CJK opening bracket first in a title or snippet :936
+- Loading placeholders in the shape of what comes (script :940
+- "Fixed" note (page/06 fixedNote) :959
+- The tab row and the Tools fields under it always sit above the results for taps :970
 
 ## vision/app.py (191 lines)
   - `load` :21
