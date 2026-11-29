@@ -374,7 +374,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (359 lines)
+## page/06-flag.js (360 lines)
   - `flagTop` :5
   - `flagCtx` :20
 - **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :47
@@ -386,12 +386,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snapTake` :133
   - `curType` :188
   - `flagBox` :189
-  - `flagPlace` :309
-  - `flagBtn` :316
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :333
-  - `fixedNote` :337
-  - `globalThis.__ctSnap` :357
-  - `globalThis.__ctLog` :358
+  - `flagPlace` :310
+  - `flagBtn` :317
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :334
+  - `fixedNote` :338
+  - `globalThis.__ctSnap` :358
+  - `globalThis.__ctLog` :359
 
 ## page/07-layout.js (228 lines)
   - `topGap` :5

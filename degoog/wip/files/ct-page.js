@@ -1,5 +1,5 @@
-// clean-titles v113
-const CT_VER = "v113";
+// clean-titles v114
+const CT_VER = "v114";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3138,10 +3138,10 @@ const snapTake = (state) => {
   }
   if (document.querySelector(".skeleton-card, .ct-skc, .ct-skimg, .skeleton-results") && performance.now() > 8000) bugs.push("loading placeholders still showing");
   const f = document.activeElement;
-  if (f && f !== document.body && vv) { const r = f.getBoundingClientRect(); if (r.bottom > vv.offsetTop + vv.height + 1 || r.top < vv.offsetTop - 1) bugs.push(`focused ${snapName(f)} is outside the visible area (keyboard or bars): ${R(r)}, visible ${Math.round(vv.offsetTop)}..${Math.round(vv.offsetTop + vv.height)}`); }
+  if (f && f !== document.body && vv) { const r = f.getBoundingClientRect(); const out = (t0) => r.bottom > t0 + vv.height + 1 || r.top < t0 - 1; if (out(vv.offsetTop) && out(0)) bugs.push(`focused ${snapName(f)} is outside the visible area (keyboard or bars): ${R(r)}, visible ${Math.round(vv.offsetTop)}..${Math.round(vv.offsetTop + vv.height)}`); }
   // the phone sheet's bottom must sit on the visible area's bottom (the keyboard's top when it's open)
   const sh = document.getElementById("ct-flagbox");
-  if (sh && vv && TOUCH.matches) { const r = sh.getBoundingClientRect(), vb = vv.offsetTop + vv.height; if (Math.abs(r.bottom - vb) > 2) bugs.push(`report sheet not on the visible bottom: its bottom ${Math.round(r.bottom)}, visible bottom ${Math.round(vb)} (${r.bottom < vb ? "page showing under it" : "cut off"})`); }
+  if (sh && vv && TOUCH.matches) { const r = sh.getBoundingClientRect(), vb = vv.offsetTop + vv.height; if (Math.abs(r.bottom - vb) > 2 && Math.abs(r.bottom - vv.height) > 2) bugs.push(`report sheet not on the visible bottom: its bottom ${Math.round(r.bottom)}, visible bottom ${Math.round(vb)} (${r.bottom < vb ? "page showing under it" : "cut off"})`); }
   // a blank band across the visible area: nothing with text or a picture in >=30% of its height (not at the page's end)
   if (vv && document.querySelector("#results-list > *") && scrollY + innerHeight < document.documentElement.scrollHeight - 50) {
     const top = vv.offsetTop, bot = top + vv.height, iv = shown.filter(([e, , , t]) => t || /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName)).map(([, r]) => [Math.max(top, r.top), Math.min(bot, r.bottom)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
@@ -3188,15 +3188,16 @@ const flagBox = (btn) => {
     // Phone sheet: pinned to the part of the screen that's actually visible (visualViewport), so an open keyboard,
     // the browser's bars or iOS scrolling the page for the focused box never leave a gap or hide part of it
     if (TOUCH.matches) {
-      b.style.top = b.style.left = "";
-      if (vv) {
-        // its bottom on the visible area's bottom, from the layout viewport's top (Safari's fixed elements follow the
-        // layout viewport, not what you see; innerHeight lagged behind the pan, leaving the sheet mid-screen: v110)
-        b.style.top = `${Math.round(vv.offsetTop + vv.height - b.offsetHeight)}px`; b.style.bottom = "auto";
-        b.style.setProperty("--ct-vis-h", `${Math.round(vv.height)}px`);
-        // keyboard open: the sheet sits right on it (the home-bar spacing under it left a strip of page showing)
-        b.classList.toggle("ct-kb", vv.height < innerHeight * 0.8);
-      }
+      b.style.left = "";
+      // Typing: the sheet becomes the whole visible area (from the top of what you see down to the keyboard), and its
+      // colour covers everything around it, so no results show between Send and the keyboard or by Safari's bar
+      // (v114). Not typing: plain CSS bottom: 0, so it stays glued to the bottom while Safari's bars move, with no
+      // script lagging behind (it trailed while scrolling).
+      const kb = !!vv && typing();
+      b.classList.toggle("ct-kb", kb);
+      if (kb) {
+        b.style.top = `${Math.round(vv.offsetTop)}px`; b.style.height = `${Math.round(vv.height)}px`; b.style.bottom = "auto";
+      } else b.style.top = b.style.height = b.style.bottom = "";
       return;
     }
     const r = btn.getBoundingClientRect(), w = b.offsetWidth || 440;
