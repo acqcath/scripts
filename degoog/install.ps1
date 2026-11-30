@@ -2707,8 +2707,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v142
-const CT_VER = "v142";
+// clean-titles v143
+const CT_VER = "v143";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4588,18 +4588,23 @@ const relPass = () => {
     if (!a) continue;
     const r = { title: a.textContent || "", snippet: el.querySelector(".result-snippet")?.textContent || "" };
     const anchor = el.nextElementSibling?.classList.contains("ct-fold"); // a fold's anchor stays put
-    // The answer AI's verdict when it has one (reads meaning, not shared words); the word rule otherwise
+    // A result must name the search (one of its words, or a corrected search's) to stay: the answer AI can only
+    // fold more (below AI_LOW), never keep one that names nothing of the search, and neither can several engines
+    // returning it (v142 ⚑, the user: "fold regardless": ten insurance results in a one-word search went through on
+    // the AI's yes and on two engines each). Results that use other words for the same topic come back in the
+    // second look below (topicOf), so synonyms stay.
     const ai = AIW.get(aiKey(el.dataset.resultUrl || a.href));
     if (ai) r.ai = true;
     const txt = `${el.dataset.resultUrl || a.href} ${r.title} ${r.snippet}`;
     const coreOk = CT.matchShare(core, txt) > 0;
     if (!coreOk) r.core = false;
-    const ok = pos === 0 || (coreOk && (ai ? ai.p >= AI_LOW : CT.related(words, qIdent, txt, el.querySelectorAll(".result-engine-tag").length, pos)));
+    const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
+    const ok = pos === 0 || (coreOk && named && (!ai || ai.p >= AI_LOW));
     if (anchor || ok) RP.rel.push(r);
     else out.push([el, r]);
   }
   // Second look: results that use other words for the same topic as the related ones stay (core topicOf)
-  if (out.length) { const same = CT.topicOf(RP.rel, words); out = out.filter(([, r]) => (r.ai && r.core !== false) || !same(r)); }
+  if (out.length) { const same = CT.topicOf(RP.rel, words); out = out.filter(([, r]) => !same(r)); }
   out = out.map(([el]) => el);
   const shown = fresh.filter((el) => !out.includes(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped"));
   if (!out.length || !shown.length) return;
@@ -9450,7 +9455,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v142): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v143): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -957,3 +957,12 @@ test("Forums never folds unrelated threads (the user, v142)", async () => {
   expect(shown.filter((t) => /insurance/i.test(t)).length).toBe(10);
   expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).not.toContain("unrelated");
 });
+// v143 (the user: "fold regardless"): a result that names nothing of the search folds even when the answer AI says
+// yes and two engines returned it, with no core words to go by (only 4 results). Made-up results.
+test("a result naming nothing of the search folds despite an AI yes and two engines", async () => {
+  const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 14].includes(i));
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const { visible, folds } = await run("qzxqz", { res, aiw });
+  expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["Thing 0", "Thing 4", "Thing 5"]);
+  expect(folds.map((e) => e.textContent).join(" ")).toContain("1 unrelated result");
+});
