@@ -158,19 +158,13 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
       rows.push([`Engine: ${name}`, avgN >= 8 && avgMs <= 2500 ? "GOOD" : avgN === 0 ? "NONE" : "WEAK", `${avgN} results, ${avgMs} ms per search${!avgN && why ? `, ${why}` : ""}`]);
     }
   } catch {}
-  // Wikipedia's API asked directly from this server, the way the Wikipedia engine asks it (its headers, its URL)
+  // Wikipedia's API the way the Wikipedia engine asks it: through WARP (degoog's proxy) with the engine's installed
+  // User-Agent, and with degoog's stock one for comparison; http status says why when it fails
   {
-    const t0 = Date.now();
-    let note = "";
-    let ok = false;
-    try {
-      const r = await fetch("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1", { headers: { "User-Agent": "degoog/1.0 (+https://github.com/degoog-org/degoog)", "Api-User-Agent": "degoog/1.0 (+https://github.com/degoog-org/degoog)" }, signal: AbortSignal.timeout(8000) });
-      const txt = await r.text();
-      let n = -1; try { n = (JSON.parse(txt).query?.search || []).length; } catch {}
-      ok = r.status === 200 && n > 0;
-      note = `http ${r.status}, ${n >= 0 ? `${n} results` : `not JSON: ${txt.slice(0, 40).replace(/\s+/g, " ")}`}, ${Date.now() - t0} ms`;
-    } catch (e) { note = `no answer: ${String(e && e.message || e).slice(0, 50)}`; }
-    rows.push(["Wikipedia API from this server", ok ? "PASS" : "INFO", note]);
+    const UA = (() => { try { const D = process.env.DEGOOG_ENGINES_DIR || `${process.env.DEGOOG_DATA_DIR || "/app/data"}/engines`; for (const d of fs.readdirSync(D)) if (/(?:^|-)wikipedia$/i.test(d)) { const m = /User-Agent["']\s*:\s*["']([^"']+)/i.exec(fs.readFileSync(`${D}/${d}/const/wiki.js`, "utf8")); if (m) return m[1]; } } catch {} return ""; })();
+    const ask = (ua) => { const t0 = Date.now(); try { const p = Bun.spawnSync(["curl", "-s", "-m", "8", "--socks5-hostname", "ct-warp:1080", "-H", `User-Agent: ${ua}`, "-H", `Api-User-Agent: ${ua}`, "-w", "\n%{http_code}", "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1"]); const t = p.stdout.toString(); const i = t.lastIndexOf("\n"); const code = t.slice(i + 1), body = t.slice(0, i); let n = -1; try { n = (JSON.parse(body).query?.search || []).length; } catch {} return { ok: code === "200" && n > 0, s: `http ${code}, ${n >= 0 ? `${n} results` : "not JSON"}, ${Date.now() - t0} ms` }; } catch (e) { return { ok: false, s: String(e).slice(0, 40) }; } };
+    const a = ask(UA || "degoog/1.0 (+https://github.com/degoog-org/degoog)"), b = ask("degoog/1.0 (+https://github.com/degoog-org/degoog)");
+    rows.push(["Wikipedia API via WARP (engine's agent)", a.ok ? "PASS" : "FAIL", `${a.s}; stock agent: ${b.s}`]);
   }
   // Image AI (ct-vision next to degoog): running on the GPU?, how fast, and what it would fold on a test image search
   {
