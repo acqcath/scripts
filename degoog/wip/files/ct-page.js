@@ -1,5 +1,5 @@
-// clean-titles v141
-const CT_VER = "v141";
+// clean-titles v142
+const CT_VER = "v142";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1844,14 +1844,16 @@ const tabPass = () => {
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
 const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (first result always stays)
-let RP = { key: "", n: 0, rel: [], core: null };
+let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
   if (!list) return;
   const fresh = [...list.children].filter((el) => el.classList.contains("result-item") && !relPlanned.has(el));
   if (!fresh.length) return;
   const key = searchId();
-  if (RP.key !== key) RP = { key, n: 0, rel: [], core: null };
+  if (RP.key !== key) RP = { key, n: 0, rel: [], core: null, txt: [] };
+  // Forums: every thread stays (the user, v142); its own fold is per community (forumPass)
+  if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
   const words = [...new Set([...qWords, ...CT.relWords(document.querySelector("#ct-fix a")?.textContent || "")])];
   let q0 = "";
@@ -1859,7 +1861,14 @@ const relPass = () => {
   if (!CT.relJudgeable(q0)) { fresh.forEach((el) => relPlanned.add(el)); return; }
   // The search's core words: those most of the results share ("dbr12" for "using dbr 12 on a pole"). A result needs
   // one of them, even when it shares a common word ("using") or the answer AI gave it a weak yes
-  if (!RP.core) { const txt = fresh.map((el) => `${el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`); if (txt.length >= 5) RP.core = CT.relCore(words, txt); }
+  // Built from every result of this search so far, not one batch, and again while it is still empty: a first batch
+  // that was small or mostly off-topic left the core empty for the whole search, so later off-topic results were
+  // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
+  // property insurance" results in the middle of a one-word search, none folded)
+  if (!RP.core || !RP.core.length) {
+    for (const el of fresh) RP.txt.push(`${el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
+    if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
+  }
   const core = RP.core || [];
   let out = [];
   for (const el of fresh) {
@@ -3633,16 +3642,19 @@ const topGap = () => {
     }
   }
   let boxTop = Infinity;
+  // The results' own top: everything the push moves starts at or under it. A box above it is out of the results' flow
+  // (fixed, absolute, pulled up): pushing the page never moves it, so lining it up pushed the page again on every pass
+  // (v142 ⚑: results ~4000 px under the tabs on a phone after ~20 passes). Such boxes don't count.
+  const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0, layTop = lay.getBoundingClientRect().top;
   for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
-    if (!(r.height > 0) || r.top >= top) continue; // a box's text never starts above its top: no style read needed
+    if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
     // where its result's link line will start
     const t = e.dataset.ut != null ? r.top + +e.dataset.ut : textTop(e, r);
     if (t < top) { top = t; gapEl = e; boxTop = r.top; }
   }
   if (top === Infinity) { gapEl = null; return; }
-  const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0;
   const want = TOUCH.matches ? 16 : 20; // v98: the user found 12/16 too tight ("bump it ever so slightly")
   // measured from whatever sits right above the results: the tab row, or the open Tools fields under it (measuring from
   // the tabs alone pulled the results up under the open fields)
@@ -3654,7 +3666,9 @@ const topGap = () => {
   // its text ("No results found.") pulled its padding over the tab row, which took every tap meant for the tabs (v127).
   // Only that one box counts: v127 took the highest of every box measured, and one far above (not in the results'
   // flow) pushed the whole page down by ~1000 px (v129)
-  const next = Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above))));
+  // Hard limit, whatever was measured: never push the results further than the tab row's bottom plus the gap from
+  // where they'd sit with no push (layTop - cur), so no measurement can ever leave a blank screen under the tabs
+  const next = Math.min(Math.max(want, Math.round(above - (layTop - cur)) + want), Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
   if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
 };
 

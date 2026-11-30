@@ -319,7 +319,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :193
   - `junk` :205
 
-## page/02-list.js (476 lines)
+## page/02-list.js (485 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -327,19 +327,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sitePrefs` :31
   - `tabPass` :38
   - `relPass` :72
-  - `forumPass` :130
-  - `forumLab` :159
-  - `listPass` :165
-  - `foldPass` :218
-  - `canHD` :283
-  - `sizeHint` :295
-  - `lowres` :303
-  - `hdImg` :304
-  - `newsPic` :352
-  - `picKey` :371
-  - `hang` :383
-  - `row` :394
-  - `aiImg` :475
+  - `forumPass` :139
+  - `forumLab` :168
+  - `listPass` :174
+  - `foldPass` :227
+  - `canHD` :292
+  - `sizeHint` :304
+  - `lowres` :312
+  - `hdImg` :313
+  - `newsPic` :361
+  - `picKey` :380
+  - `hang` :392
+  - `row` :403
+  - `aiImg` :484
 
 ## page/03-images.js (291 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -410,21 +410,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctSnap` :438
   - `globalThis.__ctLog` :439
 
-## page/07-layout.js (255 lines)
+## page/07-layout.js (260 lines)
   - `topGap` :5
-  - `gapSkip` :77
-- **Loading skeletons in the shape of what comes** :92
-  - `skelGet` :99
-  - `skelPut` :100
-  - `skelKey` :101
-  - `restRect` :107
-  - `textTop` :113
-  - `skelBlock` :117
-  - `skelShape` :119
-  - `skelLearn` :148
-  - `skel` :179
-  - `picLoad` :233
-  - `noUsage` :247
+  - `gapSkip` :82
+- **Loading skeletons in the shape of what comes** :97
+  - `skelGet` :104
+  - `skelPut` :105
+  - `skelKey` :106
+  - `restRect` :112
+  - `textTop` :118
+  - `skelBlock` :122
+  - `skelShape` :124
+  - `skelLearn` :153
+  - `skel` :184
+  - `picLoad` :238
+  - `noUsage` :252
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3

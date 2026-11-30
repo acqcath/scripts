@@ -68,14 +68,16 @@ const tabPass = () => {
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
 const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (first result always stays)
-let RP = { key: "", n: 0, rel: [], core: null };
+let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
   if (!list) return;
   const fresh = [...list.children].filter((el) => el.classList.contains("result-item") && !relPlanned.has(el));
   if (!fresh.length) return;
   const key = searchId();
-  if (RP.key !== key) RP = { key, n: 0, rel: [], core: null };
+  if (RP.key !== key) RP = { key, n: 0, rel: [], core: null, txt: [] };
+  // Forums: every thread stays (the user, v142); its own fold is per community (forumPass)
+  if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
   const words = [...new Set([...qWords, ...CT.relWords(document.querySelector("#ct-fix a")?.textContent || "")])];
   let q0 = "";
@@ -83,7 +85,14 @@ const relPass = () => {
   if (!CT.relJudgeable(q0)) { fresh.forEach((el) => relPlanned.add(el)); return; }
   // The search's core words: those most of the results share ("dbr12" for "using dbr 12 on a pole"). A result needs
   // one of them, even when it shares a common word ("using") or the answer AI gave it a weak yes
-  if (!RP.core) { const txt = fresh.map((el) => `${el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`); if (txt.length >= 5) RP.core = CT.relCore(words, txt); }
+  // Built from every result of this search so far, not one batch, and again while it is still empty: a first batch
+  // that was small or mostly off-topic left the core empty for the whole search, so later off-topic results were
+  // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
+  // property insurance" results in the middle of a one-word search, none folded)
+  if (!RP.core || !RP.core.length) {
+    for (const el of fresh) RP.txt.push(`${el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
+    if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
+  }
   const core = RP.core || [];
   let out = [];
   for (const el of fresh) {

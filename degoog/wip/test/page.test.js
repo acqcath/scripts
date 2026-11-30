@@ -926,3 +926,34 @@ test("descriptions: one line-count token, 3 lines on phones, one phone size", ()
   expect(phone.length).toBeGreaterThan(3);
   expect([...new Set(phone)]).toEqual(["var(--ct-desc-lh-phone)"]);
 });
+
+// v142 ⚑ (a one-word made-up search): ten off-topic results in the middle of the list, none folded. The core words
+// came from one batch; a first batch with too few results sharing the search word left them empty for the whole
+// search, and the answer AI (which says yes to nearly anything for a made-up word) judged alone. Made-up results.
+const offTopicRes = (q) => {
+  const on = (i) => ({ title: `Thing ${i}`, url: `https://site${i}.example/${q}-${i}`, snippet: `About ${q} number ${i}.`, engines: ["a"] });
+  const off = (i) => ({ title: `Commercial property insurance cost ${i}`, url: `https://ins${i}.example/commercial-insurance`, snippet: `Learn how commercial property insurance rates are calculated ${i}.`, engines: ["a", "b"] });
+  const odd = (i) => ({ title: `Profile ${i}`, url: `https://people${i}.example/profile`, snippet: `See what this person shared ${i}.`, engines: ["a"] });
+  return [on(0), odd(1), odd(2), odd(3), on(4), ...Array.from({ length: 9 }, (_, i) => on(i + 5)), ...Array.from({ length: 10 }, (_, i) => off(i)), ...Array.from({ length: 6 }, (_, i) => on(i + 20))];
+};
+const twoBatches = async (q, type) => {
+  const res = offTopicRes(q), aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const { document, fire } = await run(q, { res: res.slice(0, 5), aiw, type });
+  const L = document.getElementById("results-list"), t = document.createElement("div");
+  t.innerHTML = res.slice(5).map((r, i) => render(TPL, ctx(r, i + 5))).join("");
+  const add = [...t.children]; L.append(...add); fire(add);
+  return { document, shown: [...L.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).map((e) => e.querySelector("a.result-title").textContent) };
+};
+test("unrelated results fold even when the first batch had no shared search word", async () => {
+  const { shown, document } = await twoBatches("qzxqz");
+  expect(shown.filter((t) => /insurance/i.test(t))).toEqual([]);
+  expect(shown).toContain("Thing 25");
+  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).toContain("10 unrelated results");
+});
+test("Forums never folds unrelated threads (the user, v142)", async () => {
+  const res = offTopicRes("qzxqz"), aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const { visible, document } = await run("qzxqz", { res, aiw, type: "forums" });
+  const shown = visible.map((e) => e.querySelector("a.result-title").textContent);
+  expect(shown.filter((t) => /insurance/i.test(t)).length).toBe(10);
+  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).not.toContain("unrelated");
+});

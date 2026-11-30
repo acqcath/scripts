@@ -190,11 +190,26 @@ const page = (q) => {
       if (pm) { r.runs = pm.batches; r.slow = Object.entries(pm.ms).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", "); }
       const file = path.join(out, `${width}-${q.replace(/\W+/g, "_")}.png`);
       await p.screenshot({ path: file, fullPage: false });
-      rows.push({ width, q, results: n, ...r, lost: more.lost, ahead: more.ahead, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
+      // v142 ⚑ (phone: results ~4000 px under the tabs): a box above the results that doesn't move with them (fixed
+      // here; anything out of the results' flow) once made every gap pass push the page down again. Several batches
+      // with such a box in the answer area: how far the results moved down (px; must stay ~0)
+      const gap = await p.evaluate(async () => {
+        const y0 = () => { const f = [...document.querySelectorAll("#results-list .result-item .result-url-row")].find((e) => e.getBoundingClientRect().height > 0); return f ? f.getBoundingClientRect().top + scrollY : 0; };
+        const before = y0();
+        const g = document.getElementById("at-a-glance"), L = document.getElementById("results-list");
+        const x = document.createElement("div"); x.className = "skeleton-card"; x.textContent = "out of flow"; x.style.cssText = "position:fixed;top:0;left:0;height:20px;display:block";
+        document.getElementById("results-layout").prepend(x);
+        for (let i = 0; i < 6; i++) { const d = document.createElement("div"); d.className = "ct-probe"; (g || L).append(d); await new Promise((r) => setTimeout(r, 120)); }
+        const moved = Math.round(y0() - before);
+        x.remove(); document.querySelectorAll(".ct-probe").forEach((d) => d.remove());
+        await new Promise((r) => setTimeout(r, 200));
+        return moved;
+      });
+      rows.push({ width, q, results: n, ...r, gap, lost: more.lost, ahead: more.ahead, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
       await ctxB.close();
     }
   }
   await browser.close();
   console.table(rows);
-  process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost) ? 0 : 1;
+  process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost && !(Math.abs(r.gap) > 8)) ? 0 : 1;
 })();
