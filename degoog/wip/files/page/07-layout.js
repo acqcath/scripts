@@ -46,16 +46,19 @@ const topGap = () => {
     }
   }
   let boxTop = Infinity;
+  // The results' own top: everything the push moves starts at or under it. A box above it is out of the results' flow
+  // (fixed, absolute, pulled up): pushing the page never moves it, so lining it up pushed the page again on every pass
+  // (v142 ⚑: results ~4000 px under the tabs on a phone after ~20 passes). Such boxes don't count.
+  const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0, layTop = lay.getBoundingClientRect().top;
   for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
-    if (!(r.height > 0) || r.top >= top) continue; // a box's text never starts above its top: no style read needed
+    if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
     // where its result's link line will start
     const t = e.dataset.ut != null ? r.top + +e.dataset.ut : textTop(e, r);
     if (t < top) { top = t; gapEl = e; boxTop = r.top; }
   }
   if (top === Infinity) { gapEl = null; return; }
-  const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0;
   const want = TOUCH.matches ? 16 : 20; // v98: the user found 12/16 too tight ("bump it ever so slightly")
   // measured from whatever sits right above the results: the tab row, or the open Tools fields under it (measuring from
   // the tabs alone pulled the results up under the open fields)
@@ -67,7 +70,9 @@ const topGap = () => {
   // its text ("No results found.") pulled its padding over the tab row, which took every tap meant for the tabs (v127).
   // Only that one box counts: v127 took the highest of every box measured, and one far above (not in the results'
   // flow) pushed the whole page down by ~1000 px (v129)
-  const next = Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above))));
+  // Hard limit, whatever was measured: never push the results further than the tab row's bottom plus the gap from
+  // where they'd sit with no push (layTop - cur), so no measurement can ever leave a blank screen under the tabs
+  const next = Math.min(Math.max(want, Math.round(above - (layTop - cur)) + want), Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
   if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
 };
 
