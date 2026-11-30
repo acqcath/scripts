@@ -26,6 +26,22 @@ for (const d of dirs) {
   store[key] = { ...cur, safeSearch: "off" };
   changed.push(`${d.replace(/^degoog-org-official-extensions-/, "")} (was ${cur.safeSearch || "its default"})`);
 }
+// Wikipedia engine's User-Agent (v144): degoog's stock one ("degoog/1.0 (+github)") is shared by every degoog install,
+// and through WARP it also shares Cloudflare's exit addresses; Wikimedia throttles/refuses generic agents from busy
+// shared addresses, so the engine came back with 0 results while the same API answered directly. Our own plugin's
+// Wikipedia asks (unique agent, same WARP) work, so the engine gets a unique agent too. Reapplied on every install
+// (an engine update rewrites the file).
+const WIKI_UA = "degoog-clean-titles/1.0 (+https://github.com/degoog-org/degoog; self-hosted search engine, wikipedia engine)";
+for (const d of dirs) {
+  if (!/(?:^|-)wikipedia$/i.test(d)) continue;
+  const f = path.join(ED, d, "const", "wiki.js");
+  try {
+    const src = fs.readFileSync(f, "utf8");
+    const out = src.replace(/(["'](?:Api-)?User-Agent["']\s*:\s*)(["'])[^"']*\2/gi, (_, k, q) => `${k}${q}${WIKI_UA}${q}`);
+    if (out !== src) { fs.writeFileSync(f, out); console.log("Wikipedia engine: own User-Agent set (OK)"); }
+    else console.log(/User-Agent/i.test(src) ? "Wikipedia engine: User-Agent already set (OK)" : "Wikipedia engine: NOTICE no User-Agent found in const/wiki.js");
+  } catch (e) { console.log(`Wikipedia engine: NOTICE ${String(e && e.message || e).slice(0, 60)}`); }
+}
 // SearXNG engines degoog runs through its compatibility layer: one <code>.py each, settings id searx-<code>-engine;
 // every one has the Safe Search setting (default "moderate" for image/video engines)
 const SX = process.env.DEGOOG_SEARX_ENGINES_DIR || `${DATA}/searx/engines`;
