@@ -1,5 +1,5 @@
-// clean-titles v139
-const CT_VER = "v139";
+// clean-titles v140
+const CT_VER = "v140";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1315,7 +1315,7 @@ const kpLine = (facts) => (facts || []).slice(0, 4).map((f) => `${f.k} ${f.v}`);
 
 // ----- Glance card (v104, the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
 // action + the source. GLANCE_ROWS is that layout's fact slots (4-5 rows in all), not a cutoff on worth.
-const GLANCE_ROWS = 3;
+const GLANCE_ROWS = 4; // v140: a song's artist, album, year and length
 const glWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 // Facts ranked against the search: words the search adds beyond the thing's name ("tesla ceo", "eiffel tower height")
 // pull the facts whose label or value carries them to the top; the rest keep the source's own order (each type's
@@ -1329,7 +1329,7 @@ const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
-  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki };
+  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500) };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -2606,7 +2606,10 @@ const ask = (route, key, params) => {
   early.set(route, e);
   bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
 };
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : e.data) : undefined; };
+// The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
+// hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
+const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? { kp: w.get(n) } : undefined; } catch { return undefined; } };
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : e.data === undefined && route === "kp" ? kpWith(e) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();
@@ -4230,13 +4233,10 @@ const cmuQ = (q) => { const m = /^(\d{2})-?(\d{3})\b/.exec(String(q || "").trim(
 const AI_WORDS = /^(?:why|how (?:does|do|did|is|are|can|come)|explain|what(?:'s| is| are) the (?:difference|best|point)|difference between|should i|is it worth)\b|\b(?:vs\.?|versus|compared? to|comparison|best|pros and cons|worth it|better than|or)\b/i;
 const TYPE_WORDS = /\b(?:pdf|paper|reddit|docs|documentation|recipe|github|lab|lecture|slides|video|videos|youtube|wiki|wikipedia)\b/i;
 const aiWanted = (q) => {
-  if (!AI_ON.on || !q || q.startsWith("!") || (AI_ON.qmark && !q.trim().endsWith("?"))) return false;
-  // Every search gets the AI spot at the top unless something else fills it (an answer, a featured snippet, the
-  // phone's knowledge panel card: they take its place) or the search wants a plain list (type words, site, shape)
-  if (TYPE_WORDS.test(q) || shaped(q) || bangFor(q) || /\bbest buy\b/i.test(q)) return false;
-  if (CT.eolQuery(q) || CT.wdQuery(q)) return false; // a fact or version answer comes first
-  try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
-  return true;
+  if (!AI_ON.on || !q || q.startsWith("!")) return false;
+  // Every Web search gets the spot at the top (v140, the user: something is always there, the AI answer when nothing
+  // else fills it: the glance card, an answer or a featured snippet take its place, in the same pass)
+  return !bangFor(q);
 };
 // The AI spot: label, 3 text lines and the ⌄ line, at its final size before the results are drawn. ai-summary's
 // panel (it comes after the results) stays where degoog put it, so degoog's own panel bookkeeping keeps working
@@ -4275,6 +4275,7 @@ const aiPass = (g, key) => {
   }
   if (!aiVal) return;
   if (!AIS.shape && AIS.got && !n) AIS.fail = true; // ai-summary took its panel away ("hide on error")
+  if (!AIS.shape && !AIS.got && AI_ON.qmark && !curQ().trim().endsWith("?") && drawnFor === key) AIS.fail = true; // it answers only "?" searches: the spot's fallback sentence at once
   if (AIS.shape && !AIS.asked && document.querySelector("#results-list .result-item")) shapeAsk(g, key);
   if (!AIS.got && !AIS.t && drawnFor === key) AIS.t = setTimeout(() => { if (!AIS.got && AIS.key === key) { AIS.fail = true; aiPass(g, key); } }, 12000);
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));
@@ -4734,6 +4735,9 @@ const kpWanted = (q, anyTab) => {
   return true;
 };
 let kpKey = "";
+// The card on screen for this search (v140): its meanings (the row above it), their cards, the meaning shown, the
+// default one ("All meanings": the one most of the results are about) and the user's own pick (if any)
+const GL = { key: "", chips: null, cards: {}, q: "", def: "", pick: "" };
 const glanceCard = (g, kind) => {
   const box = mk("aside", `ct-kp ct-glance ct-gl-${kind}`);
   box.setAttribute("aria-label", `About ${g.name}`);
@@ -4748,78 +4752,113 @@ const glanceCard = (g, kind) => {
     for (const f of g.facts) { const r = mk("div", "ct-gl-f"); r.append(mk("dt", "", f.k), mk("dd", "", f.v)); facts.append(r); }
     box.append(facts);
   }
-  if (g.act || g.src) {
-    const foot = mk("div", "ct-gl-foot");
-    if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act", g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
-    if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
-    box.append(foot);
-  }
+  const foot = mk("div", "ct-gl-foot");
+  if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act", g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
+  if (AI_ON.on) { const k = mk("button", "ct-gl-act ct-gl-ask", "✦ Ask AI"); k.type = "button"; k.addEventListener("click", () => askOpen(box, g)); foot.append(k); }
+  if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
+  if (foot.childElementCount) box.append(foot);
   return box;
 };
-// The card's other meanings (v135): one swipe row under its facts, the shown one marked; a tap swaps the card in place
-// (no new search: its data comes with the first answer or, for the rest, one /kp?id= ask) and is remembered for this
-// search in this browser tab (sessionStorage ct-kpsel). A meaning whose card can't be had opens its search instead.
-const KPSEL = "ct-kpsel";
-const meanStrip = (chips, curId, cards, q) => {
-  const nav = mk("nav", "ct-gl-alts"); nav.setAttribute("aria-label", "Other meanings");
-  for (const c of CT.meaningOrder(chips, curId)) {
-    const cur = c.id === curId, b = mk(cur ? "span" : "a", `ct-mean-a${cur ? " ct-mean-cur" : ""}`, c.text);
-    b.title = c.title || "";
-    if (cur) b.setAttribute("aria-current", "true");
-    else {
-      b.href = goTo(c.q);
-      b.addEventListener("click", (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // a new tab: the plain search
-        e.preventDefault();
-        const box = nav.closest(".ct-glance");
-        const swap = (kp) => {
-          if (!kp || !kp.title || !box || !box.isConnected) { location.href = b.href; return; }
-          cards[c.id] = kp;
-          try { const m = JSON.parse(sessionStorage.getItem(KPSEL) || "{}"); m[q.toLowerCase()] = c.id; sessionStorage.setItem(KPSEL, JSON.stringify(m)); } catch {}
-          const nb = glanceCard(CT.kpGlance(kp, q), "kp"), ns = meanStrip(chips, c.id, cards, q);
-          nb.append(ns); box.replaceWith(nb); fadeIn(nb);
-        };
-        if (cards[c.id]) swap(cards[c.id]);
-        else { b.setAttribute("aria-busy", "true"); bridge("kp", { id: c.id }).then((j) => swap(j && j.kp)).catch(() => { location.href = b.href; }); }
-      });
-    }
-    nav.append(b);
+// Ask AI (v140): a follow-up about what the card shows, right in the card (your tap opens it, so it may grow): the
+// answers stack above one text box; each is written by ai-summary's model from the card's facts and summary, the top
+// results and the earlier turns (server askFor). No answer -> a short line in its place.
+const askOpen = (box, g) => {
+  let f = box.querySelector(".ct-gl-askf");
+  if (!f) {
+    f = mk("form", "ct-gl-askf");
+    const inp = mk("input", "ct-gl-in");
+    Object.assign(inp, { type: "text", name: "a", autocomplete: "off", maxLength: 300, placeholder: `Ask about ${g.name}` });
+    inp.enterKeyHint = "send";
+    inp.setAttribute("aria-label", `Ask AI about ${g.name}`);
+    const go = mk("button", "ct-gl-send", "↑"); go.type = "submit"; go.setAttribute("aria-label", "Ask");
+    f.append(inp, go);
+    const log = mk("div", "ct-gl-log"); log.setAttribute("aria-live", "polite");
+    const hist = [];
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const a = inp.value.trim();
+      if (!a || f.dataset.busy) return;
+      inp.value = ""; f.dataset.busy = "1";
+      const qa = mk("div", "ct-gl-qa"), ans = mk("div", "ct-gl-qt");
+      ans.append(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
+      qa.setAttribute("aria-busy", "true");
+      qa.append(mk("div", "ct-gl-qq", a), ans);
+      log.append(qa);
+      bridge("askai", {}, JSON.stringify({ q: curQ(), a, c: { name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "" }, h: hist, r: topRes(6) }))
+        .then((j) => (j && typeof j.a === "string" ? j.a : null), () => null)
+        .then((t) => {
+          qa.removeAttribute("aria-busy");
+          ans.replaceChildren(t || "AI couldn't answer that right now");
+          if (t) hist.push([a, t]); else ans.classList.add("ct-gl-qerr");
+          delete f.dataset.busy;
+        });
+    });
+    box.append(log, f);
   }
-  return nav;
+  f.querySelector("input").focus({ preventScroll: true });
+};
+// Picks are remembered for this search in this browser tab (sessionStorage ct-kpsel); "All meanings" forgets it
+const KPSEL = "ct-kpsel";
+const kpSel = (q, id) => { try { const m = JSON.parse(sessionStorage.getItem(KPSEL) || "{}"); if (id) m[q.toLowerCase()] = id; else delete m[q.toLowerCase()]; sessionStorage.setItem(KPSEL, JSON.stringify(m)); } catch {} };
+// The meanings row above the card (v140, the user: only there, never repeated inside the card): "All meanings" first,
+// then every meaning (most likely first, a fixed order), the one shown marked. A tap swaps the card in place (no new
+// search: its data came with the first answer or comes from one /kp?id= ask); a meaning whose card can't be had opens
+// its search instead (as does a tap with a modifier, for a new tab).
+const glRow = () => {
+  const chips = [{ text: "All meanings", q: GL.q, id: "", cur: !GL.pick, title: "The meaning most results are about" }, ...CT.meaningOrder(GL.chips, GL.def).map((c) => ({ ...c, cur: !!GL.pick && c.id === GL.pick }))];
+  const row = meanRow(chips);
+  [...row.children].forEach((a, i) => {
+    const c = chips[i];
+    if (c.cur) return;
+    a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); glanceSwap(c.id, a); });
+  });
+  return row;
+};
+const glanceSwap = (id, a) => {
+  const box = document.querySelector("#results-list > .ct-gl-kp"), want = id || GL.def;
+  if (!box || GL.key !== searchId() || !want) { location.href = a.href; return; }
+  const show = (kp) => {
+    if (!kp || !kp.title || !box.isConnected) { location.href = a.href; return; }
+    GL.cards[want] = kp; GL.pick = id; kpSel(GL.q, id);
+    const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp");
+    box.replaceWith(nb); fadeIn(nb);
+    const old = document.querySelector("#results-list > .ct-mean");
+    if (old) { const nr = glRow(); old.replaceWith(nr); nr.scrollLeft = old.scrollLeft; }
+  };
+  if (GL.cards[want]) show(GL.cards[want]);
+  else { a.setAttribute("aria-busy", "true"); bridge("kp", { id: want }).then((j) => show(j && j.kp), () => { location.href = a.href; }); }
 };
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance"));
+// The top spot of Web (v140): the card when there is one, else the AI answer (page/09: its spot is drawn from the
+// first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
+// layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
+// decides the same way.
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
-  if (!list || !webTab || SHOW.kp === false || glanceOn(list)) return;
+  if (!list || !webTab || SHOW.kp === false || glanceOn(list) || drawnFor === key) return;
   const d = ready("kp", key), kp0 = d && d.kp;
-  if (!kp0 || early.get("kp").meanOnly) return;
-  const late = drawnFor === key;
-  // Late (after the results are on screen): only in place of the AI spot, so the list moves by the small difference
-  // in height instead of the whole card
-  const spot = document.querySelector("#at-a-glance > .ct-ai");
-  if (late && !spot) return;
+  if (!kp0 || (early.get("kp") || {}).meanOnly) return;
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
-  // Which meaning (v135): the one these results are about (CT.meaningPick), not just Wikidata's first item
+  // Which meaning (v135): the user's pick for this search, else the one these results are about (CT.meaningPick)
   const q = curQ();
   const cards = { ...(kp0.cards || {}) };
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
   const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || "")) : null;
   let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
-  const best = chips && CT.meaningPick(chips, (id) => !!cards[id], mine);
+  const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine);
   const kp = best ? cards[best.id] : kp0;
   if (!kp || !kp.title || !kp.name) return;
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
   // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
   if (!m.ok && !(best && (best.cov >= 2 || best.id === mine))) return;
-  if (!late) for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result (before paint only)
-  const card = glanceCard(CT.kpGlance(kp, q), "kp");
-  if (chips) { card.append(meanStrip(chips, kp.qid || (best && best.id), cards, q)); if (!late) document.querySelectorAll(".ct-mean").forEach((x) => x.remove()); } // the row above would repeat it (never removed once on screen)
-  // Its place by worth (M2): the info share x the AI's score for the page it replaces; else on top
-  const fit = Math.max(...m.wiki.map((i) => info(rows[i])?.ai).filter((x) => typeof x === "number"));
-  const at = !late && isFinite(fit) && byWorth("info", fit);
-  if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); } else meanTop(list, card);
+  for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
+  const def = (chips && CT.meaningPick(chips, has, "")) || null;
+  Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
+  document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
+  list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
+  if (chips) { list.prepend(glRow()); meanKey = key; }
   if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); } // the card is what's on top now
 };
 

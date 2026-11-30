@@ -11,13 +11,10 @@ const cmuQ = (q) => { const m = /^(\d{2})-?(\d{3})\b/.exec(String(q || "").trim(
 const AI_WORDS = /^(?:why|how (?:does|do|did|is|are|can|come)|explain|what(?:'s| is| are) the (?:difference|best|point)|difference between|should i|is it worth)\b|\b(?:vs\.?|versus|compared? to|comparison|best|pros and cons|worth it|better than|or)\b/i;
 const TYPE_WORDS = /\b(?:pdf|paper|reddit|docs|documentation|recipe|github|lab|lecture|slides|video|videos|youtube|wiki|wikipedia)\b/i;
 const aiWanted = (q) => {
-  if (!AI_ON.on || !q || q.startsWith("!") || (AI_ON.qmark && !q.trim().endsWith("?"))) return false;
-  // Every search gets the AI spot at the top unless something else fills it (an answer, a featured snippet, the
-  // phone's knowledge panel card: they take its place) or the search wants a plain list (type words, site, shape)
-  if (TYPE_WORDS.test(q) || shaped(q) || bangFor(q) || /\bbest buy\b/i.test(q)) return false;
-  if (CT.eolQuery(q) || CT.wdQuery(q)) return false; // a fact or version answer comes first
-  try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
-  return true;
+  if (!AI_ON.on || !q || q.startsWith("!")) return false;
+  // Every Web search gets the spot at the top (v140, the user: something is always there, the AI answer when nothing
+  // else fills it: the glance card, an answer or a featured snippet take its place, in the same pass)
+  return !bangFor(q);
 };
 // The AI spot: label, 3 text lines and the ⌄ line, at its final size before the results are drawn. ai-summary's
 // panel (it comes after the results) stays where degoog put it, so degoog's own panel bookkeeping keeps working
@@ -56,6 +53,7 @@ const aiPass = (g, key) => {
   }
   if (!aiVal) return;
   if (!AIS.shape && AIS.got && !n) AIS.fail = true; // ai-summary took its panel away ("hide on error")
+  if (!AIS.shape && !AIS.got && AI_ON.qmark && !curQ().trim().endsWith("?") && drawnFor === key) AIS.fail = true; // it answers only "?" searches: the spot's fallback sentence at once
   if (AIS.shape && !AIS.asked && document.querySelector("#results-list .result-item")) shapeAsk(g, key);
   if (!AIS.got && !AIS.t && drawnFor === key) AIS.t = setTimeout(() => { if (!AIS.got && AIS.key === key) { AIS.fail = true; aiPass(g, key); } }, 12000);
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));

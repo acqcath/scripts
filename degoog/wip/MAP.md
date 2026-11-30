@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (467 lines)
+## server/03-data.js (485 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -63,16 +63,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `semStart` :220
   - `cmuFor` :222
 - **Knowledge panel data (Wikidata + Wikipedia), server part** :242
-  - `kpPlan` :264
-  - `ibDate` :287
-  - `ibTpl` :293
-  - `ibClean` :306
-  - `kpInfobox` :316
-  - `hostOf` :345
-  - `kpText` :348
-  - `kpCard` :373
-  - `kpById` :415
-  - `kpFor` :428
+  - `kpPlan` :274
+  - `ibDate` :297
+  - `ibTpl` :303
+  - `ibClean` :316
+  - `kpInfobox` :326
+  - `hostOf` :355
+  - `kpText` :358
+  - `kpCard` :384
+  - `kpById` :426
+  - `kpFor` :441
+  - `kpRun` :451
 
 ## server/04-pages.js (367 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -239,7 +240,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_learnReset` :111
   - `needsFor` :112
 
-## server/11-rank.js (121 lines)
+## server/11-rank.js (144 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -248,15 +249,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resIn` :42
   - `cached` :44
   - `shapeFor` :45
-  - `sidesFor` :49
-  - `speedAdd` :63
-  - `median` :64
-  - `rankWait` :65
-  - `globalThis.__ctResults` :66
-  - `ctResults` :80
-  - `rankPart` :90
+  - `askFor` :53
+  - `sidesFor` :65
+  - `speedAdd` :81
+  - `median` :82
+  - `rankWait` :83
+  - `globalThis.__ctResults` :84
+  - `ctResults` :98
+  - `rankPart` :113
 
-## server/12-routes.js (508 lines)
+## server/12-routes.js (514 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -269,32 +271,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/needs` :133
   - route `/seen` :143
   - route `/shape` :149
-  - route `/sides` :155
-  - route `/speed` :161
-  - route `/cut` :167
-  - route `/rank` :173
-  - route `/near` :184
-  - route `/fix` :194
-  - route `/qs` :214
-  - route `/relay` :225
-  - route `/sites` :245
-  - route `/why` :263
-  - route `/wd` :268
-  - route `/product` :277
-  - route `/qv` :290
-  - route `/qvs` :298
-  - route `/arch` :307
-  - route `/kp` :315
-  - route `/sports` :323
-  - route `/cmu` :331
-  - route `/eol` :339
-  - route `/aiimg` :349
-  - route `/seo` :359
-  - route `/prefs` :369
-  - route `/perf` :375
-  - route `/learn` :391
-  - route `/yt` :404
-  - route `/hd` :414
+  - route `/askai` :155
+  - route `/sides` :161
+  - route `/speed` :167
+  - route `/cut` :173
+  - route `/rank` :179
+  - route `/near` :190
+  - route `/fix` :200
+  - route `/qs` :220
+  - route `/relay` :231
+  - route `/sites` :251
+  - route `/why` :269
+  - route `/wd` :274
+  - route `/product` :283
+  - route `/qv` :296
+  - route `/qvs` :304
+  - route `/arch` :313
+  - route `/kp` :321
+  - route `/sports` :329
+  - route `/cmu` :337
+  - route `/eol` :345
+  - route `/aiimg` :355
+  - route `/seo` :365
+  - route `/prefs` :375
+  - route `/perf` :381
+  - route `/learn` :397
+  - route `/yt` :410
+  - route `/hd` :420
 
 ## page/01-base.js (213 lines)
   - `bridge` :3
@@ -360,17 +363,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :261
   - `scan` :270
 
-## page/04-early.js (282 lines)
+## page/04-early.js (285 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
   - `ask` :63
-  - `ready` :68
-  - `earlyStart` :70
-  - `nearWord` :151
-  - `lower` :162
-  - `wordsOf` :163
-  - `extras` :165
+  - `kpWith` :70
+  - `ready` :71
+  - `earlyStart` :73
+  - `nearWord` :154
+  - `lower` :165
+  - `wordsOf` :166
+  - `extras` :168
 
 ## page/05-sites-tools.js (324 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -447,27 +451,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :187
   - `groups` :188
 
-## page/09-answers.js (366 lines)
+## page/09-answers.js (364 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
-  - `aiBox` :29
-  - `aiPass` :42
-  - `aiFb` :71
-  - `topRes` :88
-  - `shapeAsk` :91
-  - `shapeBody` :105
-  - `sidesPass` :129
-  - `ansCard` :171
-  - `livePoll` :234
-  - `fitLine` :253
-  - `endOf` :266
-  - `byWorth` :271
-  - `ansPass` :280
-  - `ansCopy` :329
-  - `onlyPass` :343
+  - `aiBox` :26
+  - `aiPass` :39
+  - `aiFb` :69
+  - `topRes` :86
+  - `shapeAsk` :89
+  - `shapeBody` :103
+  - `sidesPass` :127
+  - `ansCard` :169
+  - `livePoll` :232
+  - `fitLine` :251
+  - `endOf` :264
+  - `byWorth` :269
+  - `ansPass` :278
+  - `ansCopy` :327
+  - `onlyPass` :341
 
-## page/10-panels.js (320 lines)
+## page/10-panels.js (358 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -478,12 +482,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `meanPass` :120
 - **Glance card (v104; replaces the knowledge and product panels)** :141
   - `kpWanted` :147
-  - `glanceCard` :153
-  - `meanStrip` :179
-  - `glanceOn` :206
-  - `kpPass` :207
-  - `productPass` :247
-  - `sideRow` :287
+  - `glanceCard` :156
+  - `askOpen` :180
+  - `kpSel` :217
+  - `glRow` :222
+  - `glanceSwap` :232
+  - `glanceOn` :246
+  - `kpPass` :251
+  - `productPass` :285
+  - `sideRow` :325
 
 ## page/11-init.js (157 lines)
   - `tabKind` :2
@@ -678,7 +685,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (86 lines)
+## inline.js (87 lines)
   - `put` :11
 
 ## safeoff.js (85 lines)
@@ -694,7 +701,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (982 lines)
+## custom.css (994 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - v50 :24
@@ -777,21 +784,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Quick view :838
 - Meaning switcher (v105) :851
 - the glance card's meanings (v135) :857
-- Site icons are back (user, 2026-11-23) :865
-- Menu lines are tap targets :868
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :871
-- Line breaks that read well, for every piece of text :884
-- Phones :892
-- Image/video preview :898
-- Preview (v108, every tab with one, phone and PC) :902
-- PC :907
-- Image AI :911
-- v132 :913
-- ===== M4 :918
-- CJK opening bracket first in a title or snippet :945
-- Loading placeholders in the shape of what comes (script :949
-- "Fixed" note (page/06 fixedNote) :968
-- The tab row and the Tools fields under it always sit above the results for taps :979
+- Ask AI in the glance card (v140) :859
+- Site icons are back (user, 2026-11-23) :877
+- Menu lines are tap targets :880
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :883
+- Line breaks that read well, for every piece of text :896
+- Phones :904
+- Image/video preview :910
+- Preview (v108, every tab with one, phone and PC) :914
+- PC :919
+- Image AI :923
+- v132 :925
+- ===== M4 :930
+- CJK opening bracket first in a title or snippet :957
+- Loading placeholders in the shape of what comes (script :961
+- "Fixed" note (page/06 fixedNote) :980
+- The tab row and the Tools fields under it always sit above the results for taps :991
 
 ## vision/app.py (191 lines)
   - `load` :21

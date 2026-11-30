@@ -855,9 +855,21 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-mean::-webkit-scrollbar { display: none; }
 .ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
 /* the glance card's meanings (v135): the same chips, one swipe row under the facts */
-.ct-gl-alts { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 12px -16px -4px; padding: 0 16px 4px; scroll-padding-inline: 16px; }
-.ct-gl-alts::-webkit-scrollbar { display: none; }
-.ct-gl-alts .ct-mean-a[aria-busy] { opacity: .6; }
+.ct-mean .ct-mean-a[aria-busy] { opacity: .6; }
+/* Ask AI in the glance card (v140): the button sits with the action; answers stack above one text box */
+.ct-gl-ask { margin: 0; background: none; font-family: inherit; cursor: pointer; }
+.ct-gl-log:empty { display: none; }
+.ct-gl-log { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.ct-gl-qq { font-size: 13px; line-height: 18px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ct-gl-qt { font-size: 15px; line-height: 22px; color: var(--text-primary); overflow-wrap: anywhere; text-wrap-style: pretty; }
+.ct-gl-qa[aria-busy] .ct-gl-qt { display: flex; flex-direction: column; justify-content: space-around; height: 44px; }
+.ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 60%; }
+.ct-gl-qerr { color: var(--text-secondary); }
+.ct-gl-askf { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ct-gl-in { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; background: none; color: var(--text-primary); font: inherit; font-size: 16px; }
+.ct-gl-in:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
+.ct-gl-send { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-light, rgba(127,127,127,.12)); color: var(--text-link); font-size: 18px; line-height: 36px; cursor: pointer; }
+@media (pointer: coarse) { .ct-gl-in { height: 44px; border-radius: 22px; } .ct-gl-send { width: 44px; height: 44px; line-height: 44px; } }
 .ct-mean-a:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
 .ct-mean-cur { color: var(--text-primary) !important; background: var(--bg-light, rgba(127,127,127,.12)); border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }

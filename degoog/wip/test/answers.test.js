@@ -223,9 +223,9 @@ test("featured snippet: why-questions count as questions; a fact must cover ever
 });
 
 test("glance: facts ranked against the search, the source's order otherwise; kp action is the official site", () => {
-  const facts = [{ k: "Founded", v: "2003" }, { k: "CEO", v: "Elon Musk" }, { k: "Headquarters", v: "Austin, Texas" }, { k: "Founders", v: "Martin Eberhard" }];
-  expect(A.glanceFacts(facts, "tesla", "Tesla").map((f) => f.k)).toEqual(["Founded", "CEO", "Headquarters"]);
-  expect(A.glanceFacts(facts, "tesla headquarters", "Tesla").map((f) => f.k)).toEqual(["Headquarters", "Founded", "CEO"]);
+  const facts = [{ k: "Founded", v: "2003" }, { k: "CEO", v: "Elon Musk" }, { k: "Headquarters", v: "Austin, Texas" }, { k: "Founders", v: "Martin Eberhard" }, { k: "Employees", v: "140,000" }];
+  expect(A.glanceFacts(facts, "tesla", "Tesla").map((f) => f.k)).toEqual(["Founded", "CEO", "Headquarters", "Founders"]);
+  expect(A.glanceFacts(facts, "tesla headquarters", "Tesla").map((f) => f.k)).toEqual(["Headquarters", "Founded", "CEO", "Founders"]);
   expect(A.glanceFacts(facts, "tesla founders", "Tesla")[0].k).toBe("Founders");
   const g = A.kpGlance({ title: "Tesla, Inc.", name: "Tesla", desc: "american automaker", facts, site: "https://www.tesla.com" }, "tesla");
   expect(g.what).toBe("American automaker");

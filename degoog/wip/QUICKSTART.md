@@ -71,6 +71,7 @@ Code is split by job into modules that build.py concatenates in NN order into ON
   (product/src). Data: kp (Wikidata, `site` = action), product JSON-LD (maker's list price only, `listPrice`), and
   `srcFor` (04-pages: GitHub/npm/PyPI/OpenAlex for a top-3 result that is a repo/package/paper, returned as `src` by
   route /product).
+- Top spot of Web (v140): always filled from first paint: the glance card if kp passes, else the AI spot (page/09 `aiWanted` = every Web search but bangs; qmark mode -> fallback sentence at once). kp data rides with the results (server `ctResults` sets `ctKp` within `KP_WAIT_MS`, `kpFor` shares in-flight runs; inline.js early -> `__ctKPW`; page `ready("kp")` reads it), so the card is decided in the results pass and never drawn late. Facts: KP_TYPES per kind + `KP_ANY` for every other kind (never an empty card). The meanings row above the card swaps it in place (page/10 `glRow`/`glanceSwap`, `GL`); no row inside the card. Ask AI: card button -> server `/askai` (`askFor`, ai-summary's model). build.py copies answers.js `kpQuery` into the server.
 - Meaning switcher (v105, page/10 `meanPass`, core `CT.meaningSwitch`/`CT.meaningAfter`): one row of chips at the top of
   #results-list on every tab (phone + PC; one line, scrolls sideways) when the search names several things: server
   kpFor `alts` = wbsearchentities (limit 50) items whose label/matched alias IS the search and that have an enwiki

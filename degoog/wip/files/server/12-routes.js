@@ -150,6 +150,12 @@ export const routes = [
     async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ a: q ? (await shapeFor(q, String(b.k || ""), resIn(b))) || null : null }); },
   },
   {
+    // Ask AI from the glance card (v140): body {q, a, c, h, r} -> {a: answer text or null}
+    method: "post",
+    path: "/askai",
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await askFor(b)) || null }); },
+  },
+  {
     // Contested check (M4): body {q, r: [{t, s, u}]} -> {d: {split, a: {claim, src}, b: {claim, src}} or null}
     method: "post",
     path: "/sides",
