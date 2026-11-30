@@ -253,7 +253,17 @@ const KP_TYPES = [
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
   // effects, best-ranked first, labelled as what they are)
   ["medication", ["Q12140", "Q28885102"], [["Used for", "P2175", 2], ["Side effects", "P1909", 2]]],
+  // Works (v140, ⚑: "Something" showed no facts: songs, albums, books, games and shows had no type). Songs and
+  // albums: who, on what, when (year: a glance), how long
+  ["song", ["Q7366", "Q134556", "Q105543609", "Q2188189", "Q207628", "Q55850593"], [["Artist", "P175", 2], ["Album", "P361"], ["Released", "P577", 1, "year"], ["Length", "P2047"]]],
+  ["album", ["Q482994", "Q208569", "Q209939", "Q169930", "Q222910", "Q1242743"], [["Artist", "P175", 2], ["Released", "P577", 1, "year"], ["Label", "P264"], ["Genre", "P136"]]],
+  ["book", ["Q7725634", "Q571", "Q8261", "Q47461344", "Q277759"], [["Author", "P50", 2], ["Published", "P577", 1, "year"], ["Genre", "P136"], ["Series", "P179"]]],
+  ["game", ["Q7889"], [["Developer", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3], ["Genre", "P136"]]],
+  ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2], ["Label", "P264"]]],
 ];
+// Any other kind of thing (v140): the at-a-glance facts it has, from the properties most things of that kind are
+// summed up by (who made it, when, what it belongs to, where), in that order, so no kind ends up with an empty card
+const KP_ANY = [["By", "P175|P50|P170|P178|P86|P112", 2], ["Part of", "P361"], ["Released", "P577", 1, "year"], ["Founded", "P571", 1, "year"], ["Length", "P2047"], ["Genre", "P136"], ["Country", "P17"], ["Location", "P131"], ["Headquarters", "P159"]];
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
 const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Discontinued", "P2669|P576"], ["Launch price", "P2284"], ["Manufacturer", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2], ["Predecessor", "P155"], ["Successor", "P156"]]];
@@ -266,10 +276,10 @@ export const kpPlan = (ent, up = {}) => {
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
   const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y))));
   const rows = [];
-  for (const [k, props, max = 1] of t ? t[2] : []) {
+  for (const [k, props, max = 1, fmt = ""] of t ? t[2] : KP_ANY) {
     for (const prop of props.split("|")) {
       const vals = wdBest(cl[prop]).map(wdValue).filter(Boolean).slice(0, max);
-      if (vals.length) { rows.push({ k, prop, vals, max }); break; }
+      if (vals.length) { rows.push({ k, prop, vals, max, ...(fmt ? { fmt } : {}) }); break; }
     }
   }
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
@@ -343,11 +353,11 @@ export const kpInfobox = (wikitext) => {
   return out;
 };
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
-const UNIT_NAME = { Q11573: ["m", 1], Q712226: ["km²", 1], Q25343: ["m²", 1e-6], Q7727: ["min", 1], Q174728: ["cm", 1] };
+const UNIT_NAME = { Q11573: ["m", 1], Q712226: ["km²", 1], Q25343: ["m²", 1e-6], Q7727: ["min", 1], Q11574: ["s", 1], Q174728: ["cm", 1] };
 // One fact's text (labels: {Qid: name}); dates as written, "as of" for population, imperial next to metric
 export const kpText = (row, labels) => row.vals.map((v) => {
   if (v.id) return labels[v.id] || "";
-  if (v.time) { const m = /^([+-]\d+)-(\d{2})-(\d{2})/.exec(v.time); if (!m) return ""; const y = Number(m[1]); if (v.prec <= 9 || m[2] === "00") return String(y); const d = new Date(Date.UTC(2000, +m[2] - 1, +m[3] || 1)); return v.prec === 10 || m[3] === "00" ? `${d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })} ${y}` : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${y}`; }
+  if (v.time) { const m = /^([+-]\d+)-(\d{2})-(\d{2})/.exec(v.time); if (!m) return ""; const y = Number(m[1]); if (v.prec <= 9 || row.fmt === "year" || m[2] === "00") return String(y); const d = new Date(Date.UTC(2000, +m[2] - 1, +m[3] || 1)); return v.prec === 10 || m[3] === "00" ? `${d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })} ${y}` : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${y}`; }
   if (v.amount != null) {
     const n = Number(v.amount);
     if (!Number.isFinite(n)) return "";
@@ -356,6 +366,7 @@ export const kpText = (row, labels) => row.vals.map((v) => {
     if (row.prop === "P2048" && u && u[0] === "m") return `${n.toLocaleString("en-US")} m (${Math.round(n / 0.3048).toLocaleString("en-US")} ft)`;
     if (row.prop === "P2046" && u) { const km2 = u[0] === "km²" ? n : n * u[1]; return `${km2.toLocaleString("en-US", { maximumFractionDigits: 1 })} km² (${(km2 / 2.589988).toLocaleString("en-US", { maximumFractionDigits: 1 })} sq mi)`; }
     if (row.prop === "P2047" && u && u[0] === "min") return `${n} min`;
+    if (row.prop === "P2047" && u && u[0] === "s") { const r = Math.round(n); return r >= 3600 ? `${Math.floor(r / 3600)}:${String(Math.floor(r / 60) % 60).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}` : `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; }
     if (u) return `${n.toLocaleString("en-US")} ${u[0]}`;
     const ul = String(labels[v.unit] || "").toLowerCase();
     if (row.prop === "P2284" && CUR_SYM[ul]) return `${CUR_SYM[ul]}${n.toLocaleString("en-US")}`;
@@ -425,12 +436,19 @@ export const kpById = async (id) => {
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-export const kpFor = async (q) => {
+// The same name asked twice at once (the results hook and the page's own ask, v140) shares one run
+const _kpRun = new Map();
+export const kpFor = (q) => {
   const name = String(q || "").trim().slice(0, 80);
-  if (name.length < 2) return null;
+  if (name.length < 2) return Promise.resolve(null);
   const key = createHash("sha256").update(`kp2\n${name.toLowerCase()}`).digest("hex").slice(0, 24);
   const hit = _kp.get(key);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.v);
+  let run = _kpRun.get(key);
+  if (!run) { run = kpRun(name, key).finally(() => _kpRun.delete(key)); _kpRun.set(key, run); }
+  return run;
+};
+const kpRun = async (name, key) => {
   let v = null;
   try {
     const s = await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "50" });

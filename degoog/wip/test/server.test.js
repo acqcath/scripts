@@ -307,6 +307,14 @@ test("server: knowledge panel data: type from P31, facts per type with labels, a
   const p2 = srv.kpPlan(pgh);
   expect(p2.rows.map((r) => srv.kpText(r, { Q30: "United States" }))).toEqual(["United States", "302,971 (2020)", "151.1 km² (58.3 sq mi)"]);
   expect(srv.kpPlan({ claims: { P31: [item("Q999999")] } }).rows).toEqual([]);
+  // v140 (⚑ 1795999286104): a song gets artist, album, year, length; any unknown kind still gets the facts it has
+  const song = { claims: { P31: [item("Q7366")], P175: [item("Q1299")], P361: [item("Q173643")], P577: [snak({ time: "+1969-10-06T00:00:00Z", precision: 11 })], P2047: [snak({ amount: "+183", unit: "http://www.wikidata.org/entity/Q11574" })] }, sitelinks: { enwiki: { title: "Something (Beatles song)" } } };
+  const ps = srv.kpPlan(song);
+  expect(ps.type).toBe("song");
+  expect(ps.rows.map((r) => [r.k, srv.kpText(r, { Q1299: "The Beatles", Q173643: "Abbey Road" })])).toEqual([["Artist", "The Beatles"], ["Album", "Abbey Road"], ["Released", "1969"], ["Length", "3:03"]]);
+  const odd = srv.kpPlan({ claims: { P31: [item("Q999999")], P170: [item("Q5598")], P571: [snak({ time: "+1642-01-01T00:00:00Z", precision: 9 })] } });
+  expect(odd.rows.map((r) => [r.k, srv.kpText(r, { Q5598: "Rembrandt" })])).toEqual([["By", "Rembrandt"], ["Founded", "1642"]]);
+  expect(srv.kpQuery("something")).toBe("something"); // the server asks for the same names the page does
   // Whole lookup with a fake network: 4 requests on the first search, none on the next
   const urls = [];
   srv.default.init({ id: "clean-titles", signProxyUrl: (u) => `/api/proxy/image?url=${encodeURIComponent(u)}&sig=s`, fetch: async (u) => {

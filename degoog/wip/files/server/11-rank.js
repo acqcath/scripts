@@ -46,6 +46,22 @@ export const shapeFor = (q, k, rs) => (!SHAPE_SYS[k] || rs.length < 2 ? Promise.
   const t = await aiAsk([{ role: "system", content: SHAPE_HEAD + SHAPE_SYS[k] }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 700);
   return t == null ? undefined : shapeParse(k, t, rs.length); // no model answer: not cached
 }));
+// Ask AI from the glance card (v140): a follow-up about the thing the card shows, answered by ai-summary's model
+// from the card's own facts and summary plus the top results. b = {q: search, a: question, c: {name, what, facts,
+// x: summary}, h: [[question, answer]...] earlier turns, r: results} -> text or null (no model)
+const ASK_SYS = "You answer a follow-up question asked from a search engine's info card. Use the card and the search results below first; if they don't settle it, answer from what you know and say you're not sure. Reply in at most 3 short sentences of plain text: no markdown, no lists, no preamble.";
+export const askFor = async (b) => {
+  const a = String(b.a || "").trim().slice(0, 300), c = b.c || {};
+  if (!a) return null;
+  const facts = (Array.isArray(c.facts) ? c.facts : []).slice(0, 8).map((f) => `${String(f && f.k || "").slice(0, 40)}: ${String(f && f.v || "").slice(0, 160)}`).join("\n");
+  const card = `Card: ${String(c.name || "").slice(0, 120)}${c.what ? ` (${String(c.what).slice(0, 160)})` : ""}\n${facts}${c.x ? `\n${String(c.x).slice(0, 1500)}` : ""}`;
+  const rs = resIn(b);
+  const msgs = [{ role: "system", content: ASK_SYS }, { role: "user", content: `Search: ${String(b.q || "").slice(0, 300)}\n\n${card}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }, { role: "assistant", content: "Ready." }];
+  for (const [hq, ha] of (Array.isArray(b.h) ? b.h : []).slice(-4)) if (hq && ha) msgs.push({ role: "user", content: String(hq).slice(0, 300) }, { role: "assistant", content: String(ha).slice(0, 800) });
+  msgs.push({ role: "user", content: a });
+  const t = await aiAsk(msgs, 300);
+  return t == null ? null : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 1200) || null;
+};
 export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cached(`b|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
   const t = await aiAsk([{ role: "system", content: SIDES_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 400);
   return t == null ? undefined : sidesParse(t, rs.length);
@@ -56,6 +72,8 @@ export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cach
 // shares one run (INFL).
 const INFL = new Map();
 const RANK_WAIT_MS = 1600, RANK_RUN_MS = 6000;
+// Wikidata + Wikipedia for a name not yet cached: ~1-2 s through WARP; the reranker's wait runs alongside
+const KP_WAIT_MS = 2200;
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
@@ -85,7 +103,12 @@ const ctResults = async (result, query, params) => {
   if (!rs.length || q.startsWith("!")) return;
   // Publisher names and the reranker run side by side (they used to add up)
   const doi = doiNames(result.results).then((n) => { if (n) result.ctPub = 1; }, () => {});
-  try { await rankPart(result, q, rs, type); } finally { await doi; }
+  // The glance card's data comes with the results (v140): the page has it in the pass that draws them, on a reload and
+  // after a tab switch too, so the top spot is decided before paint (it used to arrive late and the card was skipped).
+  // Asked in parallel with the reranker; a slow Wikidata answer only waits KP_WAIT_MS, then lands in the cache.
+  const kn = type === "web" && Number((params && params.page) || 1) <= 1 ? kpQuery(q) : null;
+  const kpw = kn ? Promise.race([kpFor(kn).then((v) => { if (v) result.ctKp = { n: kn.toLowerCase(), kp: v }; }, () => {}), new Promise((r) => { const t = setTimeout(r, KP_WAIT_MS); if (t.unref) t.unref(); })]) : null;
+  try { await rankPart(result, q, rs, type); } finally { await doi; await kpw; }
 };
 const rankPart = async (result, q, rs, type) => {
   const key = `${type}|${q}|${rs.map((r) => r.url).join("|")}`;
