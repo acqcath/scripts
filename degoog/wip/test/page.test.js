@@ -59,8 +59,10 @@ const run = async (q, opts = {}) => {
     const m = /^!cleantitles bridge (\w+)/.exec(query);
     // Another command (a card the page asks for, like "!weather pittsburgh"): opts.command = {html, delay}
     if (!m && opts.command && query.startsWith("!")) {
-      await new Promise((r) => setTimeout(r, opts.command.delay || 0));
-      return new win.Response(JSON.stringify({ html: opts.command.html }), { status: 200, headers: { "Content-Type": "application/json" } });
+      const cmd = typeof opts.command === "function" ? opts.command(query) : opts.command; // a function: an answer per command
+      if (opts.commands) opts.commands.push(query);
+      await new Promise((r) => setTimeout(r, cmd.delay || 0));
+      return new win.Response(JSON.stringify({ html: cmd.html }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (m && opts.calls) opts.calls.push({ route: m[1], params: new URLSearchParams(query.replace(/^!cleantitles bridge \w+ ?/, "")) });
     const a = m && opts.bridge && opts.bridge[m[1]];
@@ -965,4 +967,26 @@ test("a result naming nothing of the search folds despite an AI yes and two engi
   const { visible, folds } = await run("qzxqz", { res, aiw });
   expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["Thing 0", "Thing 4", "Thing 5"]);
   expect(folds.map((e) => e.textContent).join(" ")).toContain("1 unrelated result");
+});
+
+// v145 ⚑: a card for another place than the search means ("pgh" read as an airport code's city) is asked again for
+// what the results are about, in place. Made-up town names; results all name the same city.
+test("a card about another place than the results is asked again for the results' place, in place", async () => {
+  const card = (city) => ({ html: `<div class="weather-result"><h3 class="weather-location">${city}</h3><p class="weather-temp">60°F</p></div>`, delay: 1 });
+  const commands = [];
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Brookvale, ZZ ${["Weather", "Hourly Weather", "10-Day Forecast", "Weather Conditions"][i % 4]} ${i}`, url: `https://wxsite${i}.com/brookvale`, snippet: "Forecast for Brookvale.", engines: ["a"] }));
+  const { document, win } = await run("weather bvl", { res, engines: 20, commands, command: (q) => card(/brookvale/i.test(q) ? "Brookvale, Zedland" : "Bavlinsk, Elsewhere") });
+  await new Promise((r) => setTimeout(r, 40));
+  expect(commands).toEqual(["!weather bvl", "!weather Brookvale"]);
+  const c = document.querySelector("#at-a-glance .command-result");
+  expect(c.querySelector(".weather-location").textContent).toBe("Brookvale, Zedland");
+  expect(c.style.visibility).toBe("");
+});
+test("a card that names what was asked is never asked again", async () => {
+  const commands = [];
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Brookvale Weather ${i}`, url: `https://wxsite${i}.com/b`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("weather paris", { res, engines: 20, commands, command: { html: '<h3 class="weather-location">Paris, France</h3>', delay: 1 } });
+  await new Promise((r) => setTimeout(r, 40));
+  expect(commands).toEqual(["!weather paris"]);
+  expect(document.querySelector("#at-a-glance .weather-location").textContent).toBe("Paris, France");
 });

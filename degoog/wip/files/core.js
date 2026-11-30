@@ -656,3 +656,28 @@ export const questionStyle = (n) => { const x = n && n.n; return !!x && typeof x
 
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
 export const prodShow = (p) => !!(p && p.name && (p.price || p.rating || p.rel || (p.specs && p.specs.length >= 2)));
+// What the results are about (v145 ⚑ "weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
+// The capitalised word most of the first result titles share (once per title), leaving out words that describe the
+// kind of page (drop: the card's own words, e.g. Weather, Forecast, Hourly) and short ones. null = no clear subject.
+const SUBJ_STOP = new Set("the and for with your from news updates official home page site today latest local current conditions maps map".split(" "));
+export const resultsSubject = (titles, drop) => {
+  const ts = (titles || []).filter(Boolean).slice(0, 10);
+  if (ts.length < 4) return null;
+  const df = new Map(), shown = new Map();
+  for (const t of ts) for (const w of new Set((String(t).match(/\p{Lu}\p{Ll}{2,}/gu) || []))) {
+    const k = w.toLowerCase();
+    if (SUBJ_STOP.has(k) || (drop && drop.test(w))) continue;
+    df.set(k, (df.get(k) || 0) + 1); shown.set(k, w);
+  }
+  let best = null, n = 0;
+  for (const [k, c] of df) if (c > n) { best = k; n = c; }
+  return best && n >= Math.max(3, Math.ceil(ts.length * 0.6)) ? shown.get(best) : null;
+};
+// A card answers something else than the search when its heading names neither what was asked (a word of the card's
+// argument, prefixes count: "paris" in "Paris, France") nor what the results are about
+export const cardOff = (heading, arg, subject) => {
+  const h = String(heading || "").toLowerCase(), words = String(arg || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  if (!h.trim() || !subject) return false;
+  if (h.includes(subject.toLowerCase())) return false;
+  return !words.some((w) => w.length >= 3 && h.split(/[^\p{L}\p{N}]+/u).some((t) => t && (t === w || (w.length >= 4 && t.startsWith(w)))));
+};

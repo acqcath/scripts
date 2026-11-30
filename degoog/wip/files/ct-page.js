@@ -1,5 +1,5 @@
-// clean-titles v144
-const CT_VER = "v144";
+// clean-titles v145
+const CT_VER = "v145";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -659,6 +659,31 @@ const questionStyle = (n) => { const x = n && n.n; return !!x && typeof x.questi
 
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
 const prodShow = (p) => !!(p && p.name && (p.price || p.rating || p.rel || (p.specs && p.specs.length >= 2)));
+// What the results are about (v145 ⚑ "weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
+// The capitalised word most of the first result titles share (once per title), leaving out words that describe the
+// kind of page (drop: the card's own words, e.g. Weather, Forecast, Hourly) and short ones. null = no clear subject.
+const SUBJ_STOP = new Set("the and for with your from news updates official home page site today latest local current conditions maps map".split(" "));
+const resultsSubject = (titles, drop) => {
+  const ts = (titles || []).filter(Boolean).slice(0, 10);
+  if (ts.length < 4) return null;
+  const df = new Map(), shown = new Map();
+  for (const t of ts) for (const w of new Set((String(t).match(/\p{Lu}\p{Ll}{2,}/gu) || []))) {
+    const k = w.toLowerCase();
+    if (SUBJ_STOP.has(k) || (drop && drop.test(w))) continue;
+    df.set(k, (df.get(k) || 0) + 1); shown.set(k, w);
+  }
+  let best = null, n = 0;
+  for (const [k, c] of df) if (c > n) { best = k; n = c; }
+  return best && n >= Math.max(3, Math.ceil(ts.length * 0.6)) ? shown.get(best) : null;
+};
+// A card answers something else than the search when its heading names neither what was asked (a word of the card's
+// argument, prefixes count: "paris" in "Paris, France") nor what the results are about
+const cardOff = (heading, arg, subject) => {
+  const h = String(heading || "").toLowerCase(), words = String(arg || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  if (!h.trim() || !subject) return false;
+  if (h.includes(subject.toLowerCase())) return false;
+  return !words.some((w) => w.length >= 3 && h.split(/[^\p{L}\p{N}]+/u).some((t) => t && (t === w || (w.length >= 4 && t.startsWith(w)))));
+};
 
 // ===== Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns =====
 // answer(q, now) -> null, or { kind, label, value | title + href, detail, copy, swatch? }. Pure: the page draws it in
@@ -1560,7 +1585,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2607,6 +2632,47 @@ const glance = () => {
     .catch(() => cardCache.delete(bang));
 };
 
+// The card must be about what the search is about (v145 ⚑: "weather pgh" showed Pantnagar, India, the airport code's
+// city, above ten Pittsburgh results). Once the results are in, a card with a place/subject heading that names
+// neither what was asked nor what the results agree on (core resultsSubject) is asked again for that subject and
+// filled in place (same card, same size: nothing under it moves); if that answer is wrong too or fails, the card
+// goes (wrong data is worse than none). Every ! card with an argument goes through this, not only weather.
+let cardChecked = "";
+const cardCheck = () => {
+  const g = document.getElementById("at-a-glance"), key = searchId();
+  if (!g || !webTab || cardChecked === key) return;
+  let q = "";
+  try { q = (new URL(location.href).searchParams.get("q") || "").trim(); } catch {}
+  const bang = bangFor(q), m = bang && /^!(\S+)\s+(.+)$/.exec(bang);
+  if (!m) { cardChecked = key; return; }
+  // folded copies and "more from" results count (they say what the search found); unrelated ones don't
+  const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
+  if (titles.length < 4) return; // results still coming
+  cardChecked = key;
+  const c = [...g.querySelectorAll(".command-result")].find((x) => x.style.display !== "none" && x.querySelector("h3, h4"));
+  if (!c) return;
+  const head = c.querySelector(".weather-location, h3, h4")?.textContent || "";
+  const subj = CT.resultsSubject(titles, new RegExp(`^(${m[1]}|${WX.source.replace(/\\b/g, "")}|hourly|daily|radar|day|days|week)$`, "i"));
+  if (!CT.cardOff(head, m[2], subj)) return;
+  const again = `!${m[1]} ${subj}`;
+  c.dataset.ctFixing = "1"; c.style.visibility = "hidden";
+  const done = (html) => {
+    if (!sameSearch(key) || !c.isConnected) return;
+    const t = document.createElement("div"); t.innerHTML = html || "";
+    const h2 = t.querySelector(".weather-location, h3, h4")?.textContent || "";
+    if (!html || CT.cardOff(h2, m[2], subj)) { c.remove(); return; }
+    const inner = c.classList.contains("ct-card") || !c.querySelector(".command-result") ? c : c.querySelector(".command-result");
+    inner.innerHTML = html;
+    inner.querySelectorAll("script").forEach((o) => { const n = document.createElement("script"); n.textContent = o.textContent; o.replaceWith(n); });
+    delete c.dataset.ctFixing; c.style.visibility = "";
+    cardCache.set(bang, html);
+  };
+  fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: again }), cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => done(d && d.html && !/Usage:|not found|could not|no results|error/i.test(d.html.replace(/<[^>]+>/g, " ")) ? d.html : ""))
+    .catch(() => done(""));
+};
+
 // Server answers a page needs for a search (typo fix + related searches, People also ask): asked as soon as the
 // search's address is known (page load or a new search), in parallel with the engines. Used only if the answer is
 // in hand when the results arrive, so it's drawn in the same pass; a later answer is dropped, never inserted after
@@ -3618,7 +3684,7 @@ const topGap = () => {
   // show (v135: a 154 px empty gap above the first result). Placeholders that mean "coming" (skeletons, the AI spot,
   // the glance card) are never touched.
   for (const e of [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]) {
-    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
+    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
     const empty = getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"));
     if (empty && !e.dataset.ctGhost && e.style.display !== "none") { e.dataset.ctGhost = "1"; e.style.display = "none"; }
     else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
@@ -5048,6 +5114,7 @@ const init = () => {
   safe("list", listPass);
   safe("tabs", tabPass);
   safe("rel", relPass);
+  safe("cardcheck", cardCheck);
   safe("scan", () => scan(document.body));
   safe("skeleton", () => skel(document.body));
   safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
@@ -5062,6 +5129,7 @@ const init = () => {
     safe("list", listPass);
     safe("tabs", tabPass);
     safe("rel", relPass);
+    safe("cardcheck", cardCheck);
     for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
     safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
     safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("sides", sidesPass); safe("prod", productPass);

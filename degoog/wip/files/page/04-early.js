@@ -52,6 +52,47 @@ const glance = () => {
     .catch(() => cardCache.delete(bang));
 };
 
+// The card must be about what the search is about (v145 ⚑: "weather pgh" showed Pantnagar, India, the airport code's
+// city, above ten Pittsburgh results). Once the results are in, a card with a place/subject heading that names
+// neither what was asked nor what the results agree on (core resultsSubject) is asked again for that subject and
+// filled in place (same card, same size: nothing under it moves); if that answer is wrong too or fails, the card
+// goes (wrong data is worse than none). Every ! card with an argument goes through this, not only weather.
+let cardChecked = "";
+const cardCheck = () => {
+  const g = document.getElementById("at-a-glance"), key = searchId();
+  if (!g || !webTab || cardChecked === key) return;
+  let q = "";
+  try { q = (new URL(location.href).searchParams.get("q") || "").trim(); } catch {}
+  const bang = bangFor(q), m = bang && /^!(\S+)\s+(.+)$/.exec(bang);
+  if (!m) { cardChecked = key; return; }
+  // folded copies and "more from" results count (they say what the search found); unrelated ones don't
+  const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
+  if (titles.length < 4) return; // results still coming
+  cardChecked = key;
+  const c = [...g.querySelectorAll(".command-result")].find((x) => x.style.display !== "none" && x.querySelector("h3, h4"));
+  if (!c) return;
+  const head = c.querySelector(".weather-location, h3, h4")?.textContent || "";
+  const subj = CT.resultsSubject(titles, new RegExp(`^(${m[1]}|${WX.source.replace(/\\b/g, "")}|hourly|daily|radar|day|days|week)$`, "i"));
+  if (!CT.cardOff(head, m[2], subj)) return;
+  const again = `!${m[1]} ${subj}`;
+  c.dataset.ctFixing = "1"; c.style.visibility = "hidden";
+  const done = (html) => {
+    if (!sameSearch(key) || !c.isConnected) return;
+    const t = document.createElement("div"); t.innerHTML = html || "";
+    const h2 = t.querySelector(".weather-location, h3, h4")?.textContent || "";
+    if (!html || CT.cardOff(h2, m[2], subj)) { c.remove(); return; }
+    const inner = c.classList.contains("ct-card") || !c.querySelector(".command-result") ? c : c.querySelector(".command-result");
+    inner.innerHTML = html;
+    inner.querySelectorAll("script").forEach((o) => { const n = document.createElement("script"); n.textContent = o.textContent; o.replaceWith(n); });
+    delete c.dataset.ctFixing; c.style.visibility = "";
+    cardCache.set(bang, html);
+  };
+  fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: again }), cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => done(d && d.html && !/Usage:|not found|could not|no results|error/i.test(d.html.replace(/<[^>]+>/g, " ")) ? d.html : ""))
+    .catch(() => done(""));
+};
+
 // Server answers a page needs for a search (typo fix + related searches, People also ask): asked as soon as the
 // search's address is known (page load or a new search), in parallel with the engines. Used only if the answer is
 // in hand when the results arrive, so it's drawn in the same pass; a later answer is dropped, never inserted after

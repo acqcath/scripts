@@ -363,18 +363,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :261
   - `scan` :270
 
-## page/04-early.js (285 lines)
+## page/04-early.js (326 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
-  - `ask` :63
-  - `kpWith` :70
-  - `ready` :71
-  - `earlyStart` :73
-  - `nearWord` :154
-  - `lower` :165
-  - `wordsOf` :166
-  - `extras` :168
+  - `cardCheck` :61
+  - `ask` :104
+  - `kpWith` :111
+  - `ready` :112
+  - `earlyStart` :114
+  - `nearWord` :195
+  - `lower` :206
+  - `wordsOf` :207
+  - `extras` :209
 
 ## page/05-sites-tools.js (324 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -492,7 +493,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productPass` :285
   - `sideRow` :325
 
-## page/11-init.js (157 lines)
+## page/11-init.js (159 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
@@ -501,9 +502,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `safe` :53
   - `tabRescue` :58
   - `init` :73
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :113
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :115
 
-## core.js (659 lines)
+## core.js (684 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -591,6 +592,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapePick` :647
   - `questionStyle` :654
   - `prodShow` :658
+  - `resultsSubject` :663
+  - `cardOff` :678
 
 ## answers.js (900 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1

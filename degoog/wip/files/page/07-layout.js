@@ -17,7 +17,7 @@ const topGap = () => {
   // show (v135: a 154 px empty gap above the first result). Placeholders that mean "coming" (skeletons, the AI spot,
   // the glance card) are never touched.
   for (const e of [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]) {
-    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
+    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
     const empty = getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"));
     if (empty && !e.dataset.ctGhost && e.style.display !== "none") { e.dataset.ctGhost = "1"; e.style.display = "none"; }
     else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
