@@ -20,7 +20,9 @@ html:root {
 }
 
 /* DESCRIPTION SIZE: change these two numbers to resize the descriptions on every tab (PC, then iPhone) */
-html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13.5px; }
+/* Lines a description may use (every tab, results and answer blocks): phones get 3 lines of slightly smaller text (v141, ⚑: 2 lines cut most descriptions mid-sentence on a phone) */
+html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px; --ct-desc-lines: 2; }
+@media (max-width: 767px) and (pointer: coarse) { html:root { --ct-desc-lines: 3; } }
 /* v50: dates moved out of the description onto the source line, after the site name ("site · yesterday"):
    one line, never wrapped, same 13px/18px as the site name so the line height never changes */
 .result-url-row .ct-date { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-cite); font-variant-numeric: tabular-nums; }
@@ -113,7 +115,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 .engine-performance-panel { display: none !important; }
 .result-snippet {
   display: -webkit-box !important;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: var(--ct-desc-lines);
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -277,14 +279,14 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 @media (max-width: 767px) and (pointer: coarse) {
   .result-item .result-title { font-size: 18px !important; line-height: 23px !important; margin-top: 5px !important; letter-spacing: -0.1px; }
   /* .result-body raises priority: the shared rule further down would otherwise win on phones too */
-  .result-item .result-body .result-snippet { font-size: var(--ct-desc-phone) !important; line-height: 19px !important; margin-top: 4px !important; color: var(--text-secondary) !important; }
+  .result-item .result-body .result-snippet { font-size: var(--ct-desc-phone) !important; line-height: var(--ct-desc-lh-phone) !important; margin-top: 4px !important; color: var(--text-secondary) !important; }
   /* Web pictures: smaller, top lined up with the title (not the link line), so results stop looking like product ads */
   .result-item .result-item-inner .result-thumbnail-wrap { width: 76px !important; height: 76px !important; margin-top: 22px !important; border-radius: 8px !important; }
   .result-item .result-cite { font-size: 13px !important; color: var(--text-secondary) !important; }
   /* Results 24px apart, no lines (lines made them look like ad units) */
   .result-item { padding-block: 12px !important; }
 }
-.result-item .result-snippet { order: 3 !important; -webkit-line-clamp: 2 !important; margin-top: 3px !important; font-size: var(--ct-desc-pc) !important; line-height: calc(var(--ct-desc-pc) * 1.47) !important; color: var(--text-snippet) !important; }
+.result-item .result-snippet { order: 3 !important; -webkit-line-clamp: var(--ct-desc-lines) !important; margin-top: 3px !important; font-size: var(--ct-desc-pc) !important; line-height: calc(var(--ct-desc-pc) * 1.47) !important; color: var(--text-snippet) !important; }
 .result-insecure-badge { border: 0 !important; background: none !important; padding: 0 !important; color: var(--text-cite) !important; font-size: 12px !important; font-weight: 400 !important; }
 .result-date { color: var(--text-cite) !important; }
 /* Thumbnails: Google's 92px rounded squares (Videos and News set their own) */
@@ -298,7 +300,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   & .results-tab[data-type="tab:engine:science"] { color: var(--text-primary) !important; border-bottom-color: var(--text-primary) !important; }
   & .result-thumbnail-wrap { display: none !important; }
   /* Same source line as Web (colour, size), and long paper titles get 2 lines instead of "…" */
-  & .result-snippet { -webkit-line-clamp: 2 !important; }
+  & .result-snippet { -webkit-line-clamp: var(--ct-desc-lines) !important; }
   & .result-item .result-title { white-space: normal !important; display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical; }
   & .result-insecure-badge { display: none !important; }
 }
@@ -307,7 +309,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 #results-page:is(:has(.results-tab.active[data-type="tab:engine:forums"]), :not(:has(.results-tab.active)):not(:has(.result-item:is([data-result-url*="doi.org/"], [data-result-url*="openalex.org/"], [data-result-url*="semanticscholar.org/"], [data-result-url*="ncbi.nlm.nih.gov/"], [data-result-url*="arxiv.org/"], [data-result-url*="researchhub.com/"]))):has(.result-item:is([data-result-url*="reddit.com/r/"], [data-result-url*="stackoverflow.com/"], [data-result-url*="stackexchange.com/"], [data-result-url*="superuser.com/"], [data-result-url*="serverfault.com/"], [data-result-url*="askubuntu.com/"], [data-result-url*="news.ycombinator.com/"]))) {
   & .results-tab[data-type="tab:engine:forums"] { color: var(--text-primary) !important; border-bottom-color: var(--text-primary) !important; }
   & .result-thumbnail-wrap { display: none !important; }
-  & .result-snippet { -webkit-line-clamp: 2 !important; }
+  & .result-snippet { -webkit-line-clamp: var(--ct-desc-lines) !important; }
   /* Phones: forums keep the tighter 24px gaps (short results read better close together) */
   @media (max-width: 767px) and (pointer: coarse) {
     & .result-item { padding-block: 12px !important; }
@@ -335,7 +337,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   & .result-url-row { order: 0 !important; margin: 0 !important; height: 18px !important; }
   & .result-cite { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .result-title { margin-top: 8px !important; font-size: 18px !important; line-height: 24px !important; font-weight: 500 !important; white-space: normal !important; display: -webkit-box !important; -webkit-line-clamp: 3 !important; -webkit-box-orient: vertical; overflow: hidden; }
-  & .result-snippet { margin-top: 6px !important; font-size: calc(var(--ct-desc-pc) - 1.5px) !important; line-height: calc((var(--ct-desc-pc) - 1.5px) * 1.48) !important; -webkit-line-clamp: 2 !important; }
+  & .result-snippet { margin-top: 6px !important; font-size: calc(var(--ct-desc-pc) - 1.5px) !important; line-height: calc((var(--ct-desc-pc) - 1.5px) * 1.48) !important; -webkit-line-clamp: var(--ct-desc-lines) !important; }
   /* No picture (or one that failed to load: degoog then hides its frame with an inline
      display:none but leaves the img inside): full-width text card */
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) { grid-column: 1 / -1 !important; }
@@ -365,7 +367,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
     & :has(> .result-item) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; margin: 0 !important; max-width: none !important; }
     & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 6px 0 !important; }
     & .result-title { font-size: 18px !important; line-height: 24px !important; }
-    & .result-snippet { font-size: var(--ct-desc-phone) !important; line-height: calc(var(--ct-desc-phone) * 1.44) !important; }
+    & .result-snippet { font-size: var(--ct-desc-phone) !important; line-height: var(--ct-desc-lh-phone) !important; }
     & .result-item-inner { flex-direction: row-reverse !important; align-items: flex-start !important; }
     & .result-thumbnail-wrap { order: 0 !important; flex: none !important; width: 92px !important; height: 92px !important; aspect-ratio: auto !important; border-radius: 8px !important; margin: 16px 16px 16px 0 !important; align-self: flex-start !important; }
     /* Like Google News on phones: source, headline beside the picture, date; no description, so every
@@ -402,7 +404,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
       position: absolute !important; left: 0 !important; top: 12px !important; float: none !important;
       width: 168px !important; height: 94px !important; border-radius: 8px !important; margin: 0 !important;
     }
-    & .result-snippet { -webkit-line-clamp: 2 !important; }
+    & .result-snippet { -webkit-line-clamp: var(--ct-desc-lines) !important; }
   }
   @media (max-width: 767px) and (pointer: coarse) {
     & .result-item:has(.degoog-result--thumb--video) { min-height: 72px !important; padding-left: 140px !important; padding-block: 12px !important; }
@@ -568,7 +570,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-qa-src { display: block; margin: 4px 0 12px; font-size: 21px; line-height: 26px; color: var(--text-link); text-decoration: none; }
 @media (max-width: 767px) and (pointer: coarse) {
   #ct-qa h3 { font-size: 18px; line-height: 23px; }
-  .ct-qa-text { font-size: var(--ct-desc-phone); line-height: 19px; color: var(--text-secondary); }
+  .ct-qa-text { font-size: var(--ct-desc-phone); line-height: var(--ct-desc-lh-phone); color: var(--text-secondary); }
   .ct-qa-src { font-size: 18px; line-height: 23px; margin-top: 5px; }
 }
 
@@ -597,7 +599,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ft { font-size: 18px; line-height: 24px; color: var(--text-link); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ct-fi:visited .ct-ft { color: var(--text-link-visited); }
 .ct-fi:hover .ct-ft { text-decoration: underline; }
-.ct-fs { font-size: var(--ct-desc-pc); line-height: calc(var(--ct-desc-pc) * 1.47); color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ct-fs { font-size: var(--ct-desc-pc); line-height: calc(var(--ct-desc-pc) * 1.47); color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-desc-lines); overflow: hidden; }
 /* Videos and Top stories: a sideways row of News-style tiles, 3 across on PC, swipeable with a peek on phones */
 .ct-rowwrap { position: relative; }
 .ct-row { display: grid; grid-auto-flow: column; grid-auto-columns: max(calc((100% - 24px) / 3), 200px); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -637,7 +639,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (max-width: 767px) and (pointer: coarse) {
   .ct-gh { font-size: 18px; line-height: 23px; }
   .ct-ft { font-size: 16px; line-height: 22px; }
-  .ct-fs { font-size: var(--ct-desc-phone); line-height: 19px; color: var(--text-secondary); }
+  .ct-fs { font-size: var(--ct-desc-phone); line-height: var(--ct-desc-lh-phone); color: var(--text-secondary); }
   .ct-row { grid-auto-columns: 72%; }
   .ct-news .ct-row { grid-auto-columns: 80%; }
   /* Phones: a tappable list with a chevron, like Google mobile */
