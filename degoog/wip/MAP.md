@@ -467,7 +467,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :329
   - `onlyPass` :343
 
-## page/10-panels.js (282 lines)
+## page/10-panels.js (320 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -483,6 +483,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceOn` :206
   - `kpPass` :207
   - `productPass` :247
+  - `sideRow` :287
 
 ## page/11-init.js (157 lines)
   - `tabKind` :2
