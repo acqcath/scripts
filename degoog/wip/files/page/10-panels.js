@@ -279,3 +279,41 @@ addEventListener("scroll", () => { if (PD.d && !PD.done) safe("prod", productPas
 // copy of a tab, no active tab or the wrong one. One tab per kind, exactly one underlined (the one you're on), and
 // Tools then ⚑ last, after every redraw.
 let tabNow = "";
+
+// Sideways rows on a mouse (v139): the meanings row and every other row that scrolls sideways (overflow-x auto, no
+// vertical scroll) scrolls with a plain wheel and with a click-drag, like a trackpad swipe does on the Mac. Found by
+// computed style, not by class, so any such row works. The wheel only takes over while the row can still move that
+// way (at either end the page scrolls as usual); a drag of more than a few pixels never counts as a tap on a chip.
+const sideRow = (t) => {
+  for (let e = t instanceof Element ? t : null; e && e !== document.body; e = e.parentElement) {
+    if (e.scrollWidth <= e.clientWidth + 1) continue;
+    const s = getComputedStyle(e);
+    if (/auto|scroll/.test(s.overflowX) && !/auto|scroll/.test(s.overflowY)) return e;
+  }
+  return null;
+};
+addEventListener("wheel", (ev) => {
+  if (ev.ctrlKey || ev.shiftKey || Math.abs(ev.deltaX) >= Math.abs(ev.deltaY)) return; // trackpad sideways / zoom: the browser's own
+  const row = sideRow(ev.target);
+  if (!row) return;
+  const d = ev.deltaY * (ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? row.clientWidth : 1);
+  const max = row.scrollWidth - row.clientWidth;
+  if ((d > 0 && row.scrollLeft >= max - 1) || (d < 0 && row.scrollLeft <= 0)) return;
+  ev.preventDefault();
+  row.scrollLeft = Math.max(0, Math.min(max, row.scrollLeft + d));
+}, { passive: false });
+let sideDrag = null;
+addEventListener("pointerdown", (ev) => {
+  if (ev.pointerType !== "mouse" || ev.button) return;
+  const row = sideRow(ev.target);
+  sideDrag = row ? { row, x: ev.clientX, left: row.scrollLeft, moved: false } : null;
+});
+addEventListener("pointermove", (ev) => {
+  const g = sideDrag;
+  if (!g || !(ev.buttons & 1)) return;
+  const dx = ev.clientX - g.x;
+  if (!g.moved && Math.abs(dx) < 6) return;
+  g.moved = true; g.row.scrollLeft = g.left - dx; ev.preventDefault();
+});
+addEventListener("click", (ev) => { if (sideDrag && sideDrag.moved) { ev.preventDefault(); ev.stopPropagation(); } sideDrag = null; }, true);
+addEventListener("dragstart", (ev) => { if (sideDrag && sideRow(ev.target)) ev.preventDefault(); }, true); // links would start a native drag
