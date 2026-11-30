@@ -914,3 +914,15 @@ test("page v90: endless scroll's next page never changes what's already on scree
   expect(list.lastElementChild.classList.contains("ct-grouped")).toBe(false);
   expect(errors).toEqual([]);
 });
+
+// v141 ⚑ (phone: "description too short, smaller text, more of it"): every description (results on every tab,
+// featured answer) takes its line count from one token, 3 lines on phones, and phone descriptions share one size.
+test("descriptions: one line-count token, 3 lines on phones, one phone size", () => {
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).toMatch(/@media \(max-width: 767px\) and \(pointer: coarse\) \{ html:root \{ --ct-desc-lines: 3; \} \}/);
+  const fixed = [...css.matchAll(/(\.result-snippet|\.ct-fs)[^{}]*\{[^{}]*-webkit-line-clamp:\s*(\d+)/g)].filter((m) => m[2] !== "1"); // 1 = folded copies (ct-sub), one line on purpose
+  expect(fixed.map((m) => m[0].slice(0, 80))).toEqual([]);
+  const phone = [...css.matchAll(/font-size: var\(--ct-desc-phone\)[^;]*; line-height: ([^;!]+)/g)].map((m) => m[1].trim());
+  expect(phone.length).toBeGreaterThan(3);
+  expect([...new Set(phone)]).toEqual(["var(--ct-desc-lh-phone)"]);
+});
