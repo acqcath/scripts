@@ -397,3 +397,15 @@ test("joinBroken: address-checked joins only", () => {
   expect(C.tidyTitle("and/ or something", u)).toBe("and/ or something");
   expect(C.tidyTitle("r/ ProtonMail FAQ")).toBe("r/ ProtonMail FAQ"); // no address: nothing to judge by
 });
+
+// v145 ⚑: what the results are about, and a card that answers something else
+test("resultsSubject / cardOff", () => {
+  const drop = /^(weather|forecast|hourly|daily|day)$/i;
+  const titles = ["Brookvale Weather News and Updates", "Brookvale, ZZ Hourly Weather", "7-Day Forecast 40.43N 79.98W", "10-Day Weather Forecast for Brookvale, Zedland", "Brookvale, ZZ Weather Forecast, Conditions, and Maps", "Brookvale, ZZ"];
+  expect(C.resultsSubject(titles, drop)).toBe("Brookvale");
+  expect(C.resultsSubject(["Alpha thing", "Beta thing", "Gamma thing", "Delta thing"], drop)).toBe(null);
+  expect(C.cardOff("Bavlinsk, Elsewhere", "bvl", "Brookvale")).toBe(true);
+  expect(C.cardOff("Brookvale, Zedland", "bvl", "Brookvale")).toBe(false);
+  expect(C.cardOff("Paris, France", "paris", "Brookvale")).toBe(false);
+  expect(C.cardOff("Paris, France", "paris tx", null)).toBe(false);
+});
