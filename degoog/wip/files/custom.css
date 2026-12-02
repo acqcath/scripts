@@ -983,11 +983,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-skimg .image-thumb-wrap { width: 100%; }
 :is(.ct-skb, .ct-skb-in, .ct-skt),
 :is(.image-card, .video-card).ct-vpend :is(.image-thumb-wrap, .video-thumb-wrap),
-:is(.image-thumb-wrap, .video-thumb-wrap):has(> img.ct-ld) {
+:is(.image-thumb-wrap, .video-thumb-wrap, .result-thumbnail-wrap):has(img.ct-ld) {
   background: linear-gradient(90deg, var(--bg-light) 25%, var(--bg-hover) 50%, var(--bg-light) 75%) !important;
   background-size: 200% 100% !important; animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 img.ct-ld { opacity: 0 !important; }
+/* A picture tile's frame before (and, on screen, after) its picture arrives: the expected shape, picture whole inside */
+.image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }
+.image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain !important; }
 /* Endless scroll starts the next page two screens before the end of the list instead of 320 px before it, so the
    results are there before you reach them. degoog watches its line under the list (.degoog-infinite) coming near the
    screen: the line's box reaches two screens up (negative margin, same padding: nothing moves, its placeholder still
