@@ -30,13 +30,17 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px;
 @media (max-width: 767px) and (pointer: coarse) { .result-url-row .ct-date { color: var(--text-secondary); } }
 .result-url-row .ct-paywall { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); }
 .result-url-row .ct-paywall::before { content: "·"; margin-right: 4px; }
-/* "N more from site.com ⌄": blue = tappable, underline on hover only; tucked under the site's 2nd result
-   (results carry 12px top/bottom padding, so -8px leaves 4px between) */
-.ct-fold { margin: -8px 0 4px; }
-.ct-fold-img { margin: 4px 0 24px; } /* Images tab: under the grid, left edge with the images */
-.ct-fold-b { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; line-height: 20px; color: var(--text-link); cursor: pointer; }
-.ct-fold-b:hover { text-decoration: underline; }
-.ct-fold-b:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+/* Fold lines ("N more from site.com", "N unrelated results"), v147 ⚑ "make the best design": a soft pill like the
+   chips in Kagi/Arc/Google's mobile refinements instead of a bare blue link. Site folds carry the site's icon; the
+   unrelated fold is outlined and muted (it holds what was set aside). Same pill on every tab. */
+.ct-fold { margin: 0 0 8px; }
+.ct-fold-img { margin: 8px 0 24px; } /* Images tab: under the grid, left edge with the images */
+.ct-fold-b { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 10px; border: 1px solid transparent; border-radius: 999px; background: var(--bg-light); font: inherit; font-size: 13.5px; line-height: 18px; font-weight: 500; color: var(--text-primary); cursor: pointer; }
+.ct-fold-b:hover { background: var(--bg-hover); }
+.ct-fold-b:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ct-fold-ic { order: -1; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; flex: none; }
+.ct-fold-unrel .ct-fold-b, .ct-fold-img .ct-fold-b { background: none; border-color: var(--border-light); color: var(--text-secondary); font-weight: 400; }
+.ct-fold-unrel .ct-fold-b:hover, .ct-fold-img .ct-fold-b:hover { background: var(--bg-light); }
 .ct-chev { color: var(--text-secondary); }
 .ct-chev-up { display: inline-block; transform: rotate(180deg); }
 /* Opened "N more from …" results sit one level below their first result: lined up with its title text (past the
@@ -46,8 +50,10 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px;
 #results-list > .result-item.ct-sub .result-snippet { -webkit-line-clamp: 1 !important; }
 #results-list > .result-item.ct-sub .result-thumbnail-wrap { width: 64px !important; height: 64px !important; }
 #results-list > .result-item.ct-sub + .ct-fold, #results-list > .result-item.ct-sub + .ct-fold-less { margin-left: 24px; }
-.ct-fold-less { margin: -4px 0 8px 24px; }
-@media (max-width: 767px) and (pointer: coarse) { .ct-fold-b { min-height: 44px; } }
+.ct-fold-less { margin: 0 0 8px 24px; }
+.ct-fold-unrel.ct-fold-less { margin-left: 0; }
+/* Phones: 40 px pills with the tap area grown to 44 (margin-free, so spacing stays) */
+@media (max-width: 767px) and (pointer: coarse) { .ct-fold-b { min-height: 40px; padding: 0 14px 0 12px; position: relative; } .ct-fold-b::after { content: ""; position: absolute; inset: -2px 0; } }
 /* Other versions of one paper ("PDF · HTML · v7 latest"): small gray line, the links blue */
 .ct-alts { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--text-cite); white-space: nowrap; overflow: hidden; }
 .ct-alts a { color: var(--text-link); text-decoration: none; }
@@ -562,16 +568,21 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #ct-qa summary::-webkit-details-marker { display: none; }
 #ct-qa summary::after { content: ""; position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary); transform: rotate(45deg); transition: transform .2s, margin-top .2s; }
 #ct-qa details[open] summary::after { transform: rotate(-135deg); margin-top: -1px; }
-.ct-qa-a { padding: 0 0 16px; }
-.ct-qa-text { margin: 0 0 12px; font-size: var(--ct-desc-pc); line-height: calc(var(--ct-desc-pc) * 1.47); color: var(--text-snippet); }
-.ct-qa-site { display: flex; align-items: center; gap: 8px; height: 18px; }
-.ct-qa-site img { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
-.ct-qa-site cite { font-style: normal; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-qa-src { display: block; margin: 4px 0 12px; font-size: 21px; line-height: 26px; color: var(--text-link); text-decoration: none; }
+/* The answer (v147 ⚑ "the answers' UI"): the answer text first, in the main text colour (it IS the answer), then
+   one source row like a sitelink: icon in a soft square, page title over the site name, the whole row tappable */
+.ct-qa-a { padding: 2px 0 16px; }
+.ct-qa-text { margin: 0 0 12px; font-size: var(--ct-desc-pc); line-height: calc(var(--ct-desc-pc) * 1.5); color: var(--text-primary); text-wrap-style: pretty; }
+.ct-qa-src { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-light); color: inherit; text-decoration: none; }
+.ct-qa-src:hover .ct-qa-tt { text-decoration: underline; }
+.ct-qa-ic { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--bg); display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; }
+.ct-qa-ic img { width: 18px; height: 18px; object-fit: contain; }
+.ct-qa-st { min-width: 0; display: flex; flex-direction: column; }
+.ct-qa-tt { font-size: 15px; line-height: 20px; color: var(--text-link); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-qa-st cite { font-style: normal; font-size: 12.5px; line-height: 17px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-qa-a[data-none] { color: var(--text-secondary); font-size: 14px; }
 @media (max-width: 767px) and (pointer: coarse) {
   #ct-qa h3 { font-size: 18px; line-height: 23px; }
-  .ct-qa-text { font-size: var(--ct-desc-phone); line-height: var(--ct-desc-lh-phone); color: var(--text-secondary); }
-  .ct-qa-src { font-size: 18px; line-height: 23px; margin-top: 5px; }
+  .ct-qa-text { font-size: 15px; line-height: 22px; }
 }
 
 /* Sitelinks, Discussions and forums, Videos, Top stories: same family as People also ask (heading, dividers)

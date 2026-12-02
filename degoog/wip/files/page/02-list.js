@@ -126,8 +126,9 @@ const relPass = () => {
   const shown = fresh.filter((el) => !out.includes(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped"));
   if (!out.length || !shown.length) return;
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
-  const row = mk("div", "ct-fold");
-  const b = mk("button", "ct-fold-b", `${out.length} unrelated result${out.length > 1 ? "s" : ""}`);
+  const row = mk("div", "ct-fold ct-fold-unrel");
+  const label = `${out.length} unrelated result${out.length > 1 ? "s" : ""}`;
+  const b = mk("button", "ct-fold-b", label);
   b.type = "button";
   b.setAttribute("aria-expanded", "false");
   b.append(mk("span", "ct-chev", "⌄"));
@@ -135,7 +136,30 @@ const relPass = () => {
   const last = fresh[fresh.length - 1];
   last.after(row);
   row.after(...out);
-  b.addEventListener("click", () => { let n = 0; for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n++); } row.remove(); }, { once: true });
+  // Opens and folds back like the site folds (v147 ⚑): "Hide N unrelated" on the line, "Show less" after the last;
+  // folding from the bottom puts the line back on screen
+  const less = mk("div", "ct-fold ct-fold-unrel ct-fold-less");
+  const lb = mk("button", "ct-fold-b", "Show less");
+  lb.type = "button"; lb.append(mk("span", "ct-chev ct-chev-up", "⌄"));
+  less.append(lb);
+  let open = false;
+  const toggle = (fromBottom) => {
+    open = !open;
+    b.setAttribute("aria-expanded", String(open));
+    b.querySelector(".ct-chev").classList.toggle("ct-chev-up", open);
+    if (open) {
+      out.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n); });
+      out[out.length - 1].after(less);
+      b.firstChild.textContent = `Hide ${out.length} unrelated`;
+      return;
+    }
+    out.forEach((el) => { el.style.display = "none"; el.dataset.ctUnrel = "1"; });
+    less.remove();
+    b.firstChild.textContent = label;
+    if (fromBottom) { const r = row.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) scrollBy(0, r.top - innerHeight / 3); }
+  };
+  b.addEventListener("click", () => toggle(false));
+  lb.addEventListener("click", () => toggle(true));
 };
 // Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
 // loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
@@ -244,6 +268,10 @@ const foldPass = () => {
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
     b.append(mk("span", "ct-chev", "⌄"));
+    // the site's own icon leads the pill (the one its first result already loaded; put first by CSS order, so the
+    // label stays the button's first child, which the toggles rewrite)
+    const fav = !f.sim && f.after.querySelector("img.result-favicon")?.getAttribute("src");
+    if (fav) { const ic = mk("img", "ct-fold-ic"); ic.alt = ""; ic.src = fav; ic.onerror = () => ic.remove(); b.append(ic); }
     row.append(b);
     f.after.after(row);
     row.after(...els);
