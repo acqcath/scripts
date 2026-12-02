@@ -455,7 +455,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :187
   - `groups` :188
 
-## page/09-answers.js (357 lines)
+## page/09-answers.js (369 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -467,12 +467,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeBody` :103
   - `sidesPass` :127
   - `ansCard` :169
-  - `livePoll` :232
-  - `fitLine` :251
-  - `endOf` :264
-  - `ansPass` :269
-  - `ansCopy` :320
-  - `onlyPass` :334
+  - `livePoll` :236
+  - `fitLine` :255
+  - `snipFit` :263
+  - `endOf` :275
+  - `ansPass` :280
+  - `ansCopy` :332
+  - `onlyPass` :346
 
 ## page/10-panels.js (377 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -599,7 +600,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :663
   - `cardOff` :678
 
-## answers.js (900 lines)
+## answers.js (921 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -671,14 +672,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snipStem` :786
   - `snipQuery` :787
   - `snipSentences` :796
-  - `HAS_NUM` :819
-  - `HAS_DATE` :820
-  - `mentions` :821
-  - `snipBlocked` :823
-  - `featuredSnippetAI` :841
-  - `featuredSnippet` :856
-  - `qaStem` :892
-  - `qaAbout` :893
+  - `wholeSentence` :821
+  - `HAS_NUM` :829
+  - `HAS_DATE` :830
+  - `mentions` :831
+  - `snipBlocked` :833
+  - `snipMore` :850
+  - `featuredSnippetAI` :862
+  - `featuredSnippet` :877
+  - `qaStem` :913
+  - `qaAbout` :914
 
 ## ctcheck.js (242 lines)
   - `row` :8
@@ -708,7 +711,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1013 lines)
+## custom.css (1017 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -780,37 +783,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Phone (touch) :703
 - ===== Answer card (local answers) :732
 - Featured snippet :746
-- ===== AI summary spot :757
-- The panel over the 3 lines :772
-- Opened with ⌄ (your tap) :780
-- CMU card details :788
-- Sports card :795
-- Knowledge panel (spec 3) :812
-- Glance card (v104) :820
-- Same-shape results (spec 8) :834
-- "Only reddit :836
-- "Open archived copy" :839
-- Images row (spec 12) :843
-- Quick view :851
-- Meaning switcher (v105) :864
-- the glance card's meanings (v135) :870
-- Ask AI in the glance card (v140) :872
-- Site icons are back (user, 2026-11-23) :890
-- Menu lines are tap targets :893
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :896
-- Line breaks, the middle ground (v146 ⚑) :909
-- Phones :920
-- Image/video preview :926
-- Preview (v108, every tab with one, phone and PC) :930
-- PC :935
-- Image AI :939
-- v132 :941
-- ===== M4 :946
-- CJK opening bracket first in a title or snippet :973
-- Loading placeholders in the shape of what comes (script :977
-- A picture tile's frame before (and, on screen, after) its picture arrives :991
-- "Fixed" note (page/06 fixedNote) :999
-- The tab row and the Tools fields under it always sit above the results for taps :1010
+- v150 :748
+- ===== AI summary spot :761
+- The panel over the 3 lines :776
+- Opened with ⌄ (your tap) :784
+- CMU card details :792
+- Sports card :799
+- Knowledge panel (spec 3) :816
+- Glance card (v104) :824
+- Same-shape results (spec 8) :838
+- "Only reddit :840
+- "Open archived copy" :843
+- Images row (spec 12) :847
+- Quick view :855
+- Meaning switcher (v105) :868
+- the glance card's meanings (v135) :874
+- Ask AI in the glance card (v140) :876
+- Site icons are back (user, 2026-11-23) :894
+- Menu lines are tap targets :897
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :900
+- Line breaks, the middle ground (v146 ⚑) :913
+- Phones :924
+- Image/video preview :930
+- Preview (v108, every tab with one, phone and PC) :934
+- PC :939
+- Image AI :943
+- v132 :945
+- ===== M4 :950
+- CJK opening bracket first in a title or snippet :977
+- Loading placeholders in the shape of what comes (script :981
+- A picture tile's frame before (and, on screen, after) its picture arrives :995
+- "Fixed" note (page/06 fixedNote) :1003
+- The tab row and the Tools fields under it always sit above the results for taps :1014
 
 ## vision/app.py (191 lines)
   - `load` :21

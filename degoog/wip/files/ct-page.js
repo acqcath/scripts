@@ -1,5 +1,5 @@
-// clean-titles v149
-const CT_VER = "v149";
+// clean-titles v150
+const CT_VER = "v150";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1497,9 +1497,19 @@ const snipSentences = (text) => {
     if (/^\.+$/.test(p) || p.length < 25 || p.length > 320) return;
     if (!/^["“(]?[A-Z0-9]/.test(p)) return; // starts mid-sentence
     if (start && (/^[^(]*\)/.test(p) || /^\d/.test(p) && !/^\d[\d,.]* [a-z]/.test(p))) return; // "883–859 B.C.) moved…"
+    if (!wholeSentence(p)) return;
     out.push(p);
   });
   return out;
+};
+// A statement, not a heading or a fragment (v150 ⚑: "4 Learning Disjunctions ." from a PDF's section title held the
+// spot): 4+ words, 2+ of them lower-case (a heading is all capitalised), no space before the full stop (pulled out of a
+// layout, not written as a sentence)
+const wholeSentence = (s) => {
+  const t = String(s || "").trim();
+  if (/\s[.!]["”')\]]?$/.test(t)) return false;
+  const ws = t.match(/[\p{L}][\p{L}\p{N}'’-]*/gu) || [];
+  return ws.length >= 4 && ws.filter((w) => /^\p{Ll}/u.test(w)).length >= 2;
 };
 const PERSONAL = /\b(?:i|i'm|i've|i'd|me|my|mine|we|we're|our|us|you|you're|your|yours)\b/i;
 const PER_MODEL = /\b(?:depending on (?:your|the) (?:model|version)|(?:your|this) model|for (?:older|newer) models?|version \d|model number|firmware)\b/i;
@@ -1522,6 +1532,17 @@ const snipBlocked = (sq, results) => {
   }
   return false;
 };
+// The sentences that follow the picked one in the same snippet (same rules), so every snippet fills the spot's
+// three lines like the AI summary does (v150 ⚑: "snippets should always be same size"); the page shows as many as fit
+const snipMore = (snippet, text) => {
+  const ss = snipSentences(snippet), last = String(text || "").trim();
+  let at = ss.findIndex((x) => x === last || last.endsWith(x));
+  if (at < 0) at = ss.findIndex((x) => x.slice(0, 40) === last.slice(0, 40));
+  if (at < 0) return [];
+  const out = [];
+  for (let k = at + 1; k < ss.length && out.length < 3; k++) { const x = ss[k]; if (PERSONAL.test(x) || PER_MODEL.test(x) || /\?$/.test(x)) break; out.push(x); }
+  return out;
+};
 // The answer AI's pick (server: each top result's best-answering sentence, scored 0..1): the highest-scoring sentence
 // of the first 6 results that passes the same rules as below (no per-model how-to, no "you/your", no question, no
 // video/social site); weak (< 0.5) -> no snippet. null when the AI didn't score these results.
@@ -1535,10 +1556,10 @@ const featuredSnippetAI = (q, results) => {
   for (const r of (results || []).slice(0, 6)) {
     const b = r && r.best;
     if (!b || /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/.test(r.h || "")) continue;
-    if (b.p < min || PERSONAL.test(b.s) || PER_MODEL.test(b.s) || /\?$/.test(b.s)) continue;
+    if (b.p < min || !wholeSentence(b.s) || PERSONAL.test(b.s) || PER_MODEL.test(b.s) || /\?$/.test(b.s)) continue;
     if (!top || b.p > top.b.p) top = { r, b };
   }
-  return top ? { kind: "snippet", text: top.b.s, href: top.r.href, title: top.r.title || "", h: top.r.h || "", p: top.b.p } : null;
+  return top ? { kind: "snippet", text: top.b.s, more: snipMore(top.r.snippet, top.b.s), href: top.r.href, title: top.r.title || "", h: top.r.h || "", p: top.b.p } : null;
 };
 const featuredSnippet = (q, results) => {
   const sq = typeof q === "string" ? snipQuery(q) : q;
@@ -1566,7 +1587,7 @@ const featuredSnippet = (q, results) => {
     let text = ss[at];
     if (sq.howto) { for (let k = at + 1; k < ss.length && k < at + 3 && ok[k]; k++) text += ` ${ss[k]}`; }
     else if (text.length < 70 && ss[at + 1] && ok[at + 1]) text += ` ${ss[at + 1]}`;
-    return { kind: "snippet", text, href: r.href, title: r.title || "", h: r.h || "" };
+    return { kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "" };
   }
   return null;
 };
@@ -1585,7 +1606,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4563,7 +4584,11 @@ const ansCard = (a) => {
   box.append(label);
   if (a.kind === "snippet") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
-    box.append(mk("div", "ct-ans-text", a.text));
+    // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
+    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them)
+    const tx = mk("div", "ct-ans-text ct-snip");
+    [a.text, ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    box.append(tx);
     const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener";
     box.append(t);
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
@@ -4644,7 +4669,14 @@ const fitLine = (line) => {
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
 };
-const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => e.target.querySelectorAll(".ct-fit").forEach(fitLine))) : null;
+const snipFit = (tx) => {
+  const ss = [...tx.querySelectorAll(".ct-snip-s")];
+  tx.classList.remove("ct-clamp");
+  ss.forEach((x) => { x.hidden = false; });
+  for (let k = ss.length - 1; k > 0 && tx.scrollHeight > tx.clientHeight + 1; k--) ss[k].hidden = true;
+  if (tx.scrollHeight > tx.clientHeight + 1) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of line 3
+};
+const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
 // on top (also without the AI, or before the results are on the page)
 // A result's whole group: the result plus what hangs under it (its "N more from…" fold rows and the folded or hidden
@@ -4702,6 +4734,7 @@ const ansPass = () => {
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
   g.style.display = ""; g.prepend(card);
   card.querySelectorAll(".ct-fit").forEach(fitLine);
+  card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)

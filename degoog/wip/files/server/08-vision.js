@@ -29,7 +29,7 @@ const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Typ
 // no AI or too slow -> results go out unchanged and the page uses its word rules. Same search again: from memory.
 const AIC = new Map();
 const stripT = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
-const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x));
+const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // v150: no headings / layout fragments ("4 Learning Disjunctions .")
 const QLIKE = /\?\s*$|^(?:what|whats|what's|how|who|whom|whose|when|where|why|which|is|are|was|were|can|could|does|do|did|should|will|would)\b/i;
 // doi.org results show the publisher, not "doi.org": the page knows ~40 big publishers by DOI prefix; any other prefix
 // is looked up here in Crossref's prefix list (10.xxxx -> owner name), once per prefix, kept in doi-prefixes.json

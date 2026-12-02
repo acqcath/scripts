@@ -745,6 +745,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans-title:visited { color: var(--text-link-visited); }
 /* Featured snippet: the sentence at reading size, then the page's title as its link */
 .ct-ans-text { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--text-primary); overflow-wrap: anywhere; }
+/* v150: a snippet is the AI spot's size (3 lines of 24px), whatever its length: short ones are filled with the next
+   sentences of the same page (page/09 snipFit), a long first sentence is clamped */
+.ct-ans-text.ct-snip { height: 72px; overflow: hidden; }
+.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
 .ct-ans-src { display: inline-block; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-link); text-decoration: none; overflow-wrap: anywhere; }
 .ct-ans-src:visited { color: var(--text-link-visited); }
 .ct-ans-src:hover { text-decoration: underline; }

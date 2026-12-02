@@ -810,9 +810,19 @@ export const snipSentences = (text) => {
     if (/^\.+$/.test(p) || p.length < 25 || p.length > 320) return;
     if (!/^["“(]?[A-Z0-9]/.test(p)) return; // starts mid-sentence
     if (start && (/^[^(]*\)/.test(p) || /^\d/.test(p) && !/^\d[\d,.]* [a-z]/.test(p))) return; // "883–859 B.C.) moved…"
+    if (!wholeSentence(p)) return;
     out.push(p);
   });
   return out;
+};
+// A statement, not a heading or a fragment (v150 ⚑: "4 Learning Disjunctions ." from a PDF's section title held the
+// spot): 4+ words, 2+ of them lower-case (a heading is all capitalised), no space before the full stop (pulled out of a
+// layout, not written as a sentence)
+export const wholeSentence = (s) => {
+  const t = String(s || "").trim();
+  if (/\s[.!]["”')\]]?$/.test(t)) return false;
+  const ws = t.match(/[\p{L}][\p{L}\p{N}'’-]*/gu) || [];
+  return ws.length >= 4 && ws.filter((w) => /^\p{Ll}/u.test(w)).length >= 2;
 };
 const PERSONAL = /\b(?:i|i'm|i've|i'd|me|my|mine|we|we're|our|us|you|you're|your|yours)\b/i;
 const PER_MODEL = /\b(?:depending on (?:your|the) (?:model|version)|(?:your|this) model|for (?:older|newer) models?|version \d|model number|firmware)\b/i;
@@ -835,6 +845,17 @@ const snipBlocked = (sq, results) => {
   }
   return false;
 };
+// The sentences that follow the picked one in the same snippet (same rules), so every snippet fills the spot's
+// three lines like the AI summary does (v150 ⚑: "snippets should always be same size"); the page shows as many as fit
+export const snipMore = (snippet, text) => {
+  const ss = snipSentences(snippet), last = String(text || "").trim();
+  let at = ss.findIndex((x) => x === last || last.endsWith(x));
+  if (at < 0) at = ss.findIndex((x) => x.slice(0, 40) === last.slice(0, 40));
+  if (at < 0) return [];
+  const out = [];
+  for (let k = at + 1; k < ss.length && out.length < 3; k++) { const x = ss[k]; if (PERSONAL.test(x) || PER_MODEL.test(x) || /\?$/.test(x)) break; out.push(x); }
+  return out;
+};
 // The answer AI's pick (server: each top result's best-answering sentence, scored 0..1): the highest-scoring sentence
 // of the first 6 results that passes the same rules as below (no per-model how-to, no "you/your", no question, no
 // video/social site); weak (< 0.5) -> no snippet. null when the AI didn't score these results.
@@ -848,10 +869,10 @@ export const featuredSnippetAI = (q, results) => {
   for (const r of (results || []).slice(0, 6)) {
     const b = r && r.best;
     if (!b || /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/.test(r.h || "")) continue;
-    if (b.p < min || PERSONAL.test(b.s) || PER_MODEL.test(b.s) || /\?$/.test(b.s)) continue;
+    if (b.p < min || !wholeSentence(b.s) || PERSONAL.test(b.s) || PER_MODEL.test(b.s) || /\?$/.test(b.s)) continue;
     if (!top || b.p > top.b.p) top = { r, b };
   }
-  return top ? { kind: "snippet", text: top.b.s, href: top.r.href, title: top.r.title || "", h: top.r.h || "", p: top.b.p } : null;
+  return top ? { kind: "snippet", text: top.b.s, more: snipMore(top.r.snippet, top.b.s), href: top.r.href, title: top.r.title || "", h: top.r.h || "", p: top.b.p } : null;
 };
 export const featuredSnippet = (q, results) => {
   const sq = typeof q === "string" ? snipQuery(q) : q;
@@ -879,7 +900,7 @@ export const featuredSnippet = (q, results) => {
     let text = ss[at];
     if (sq.howto) { for (let k = at + 1; k < ss.length && k < at + 3 && ok[k]; k++) text += ` ${ss[k]}`; }
     else if (text.length < 70 && ss[at + 1] && ok[at + 1]) text += ` ${ss[at + 1]}`;
-    return { kind: "snippet", text, href: r.href, title: r.title || "", h: r.h || "" };
+    return { kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "" };
   }
   return null;
 };
