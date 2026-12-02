@@ -1,5 +1,5 @@
-// clean-titles v147
-const CT_VER = "v147";
+// clean-titles v148
+const CT_VER = "v148";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3884,7 +3884,8 @@ const skelLearn = () => {
     if (!w) return;
     if (imgs.length >= 6) {
       // Picture shapes (height per width of the picture box) of the first 24 pictures, in order
-      const ar = imgs.slice(0, 24).map((e) => { const t = e.querySelector(".image-thumb-wrap") || e, r = t.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? Math.round((r.height / r.width) * 100) / 100 : 0; }).filter((x) => x > 0.2 && x < 4);
+      // (the pictures' own shapes, not their tiles: an on-screen tile keeps its frame's shape, v148)
+      const ar = imgs.slice(0, 24).map((e) => { const im = e.querySelector("img"); if (im && im.naturalWidth > 0) return Math.round((im.naturalHeight / im.naturalWidth) * 100) / 100; const t = e.querySelector(".image-thumb-wrap") || e, r = t.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? Math.round((r.height / r.width) * 100) / 100 : 0; }).filter((x) => x > 0.2 && x < 4);
       if (ar.length >= 6) skelPut(skelKey(w), { ar });
       return;
     }
@@ -3953,6 +3954,16 @@ const skel = (root) => {
 };
 // Pictures shimmer in place (same tile as the placeholder) until they've loaded and the image AI has answered,
 // then fade in; the first screen's pictures load first instead of waiting for the browser's lazy start
+// v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): a picture that
+// hasn't loaded has no height, so its tile was only a title line. Every tile now gets its frame at once: the
+// shape this tab's pictures had last time on this device (skel store), shimmering. When the picture arrives
+// off screen the tile takes its true shape; on screen it keeps the frame (the picture shown whole inside it), so
+// nothing you're looking at moves.
+const frameAR = () => {
+  const w = document.getElementById("results-list")?.clientWidth || innerWidth, t = skelGet()[skelKey(w)];
+  const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 1;
+  return `1 / ${Math.min(1.6, Math.max(0.5, ar)).toFixed(3)}`;
+};
 const picLoad = (el) => {
   const im = el.querySelector("img");
   if (!im) return;
@@ -3961,9 +3972,28 @@ const picLoad = (el) => {
   im.decoding = "async";
   if (im.complete && im.naturalWidth) return;
   im.classList.add("ct-ld");
-  const done = () => im.classList.remove("ct-ld");
+  const wrap = im.closest(".image-thumb-wrap");
+  if (wrap) { wrap.classList.add("ct-frame"); wrap.style.setProperty("--ct-ar", frameAR()); }
+  const done = () => {
+    im.classList.remove("ct-ld");
+    if (!wrap) return;
+    const r = wrap.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) { wrap.classList.remove("ct-frame"); wrap.style.removeProperty("--ct-ar"); }
+  };
   im.addEventListener("load", done, { once: true });
   im.addEventListener("error", done, { once: true });
+};
+// Result thumbnails (Videos, News, Web pictures): their frame has a fixed size already; it shimmers until the
+// picture is in, instead of sitting empty (same tile as everywhere else)
+const thumbLoad = (root) => {
+  for (const im of root.querySelectorAll?.(".result-thumbnail-wrap img:not([data-ct-tl])") || []) {
+    im.dataset.ctTl = "1";
+    if (im.complete && im.naturalWidth) continue;
+    im.classList.add("ct-ld");
+    const done = () => im.classList.remove("ct-ld");
+    im.addEventListener("load", done, { once: true });
+    im.addEventListener("error", done, { once: true });
+  }
 };
 
 // Weather card with no city ("Usage: !weather <city>") is noise: hide it (no default city on purpose)
@@ -5157,6 +5187,7 @@ const init = () => {
   safe("rel", relPass);
   safe("cardcheck", cardCheck);
   safe("scan", () => scan(document.body));
+  safe("thumbs", () => thumbLoad(document.body));
   safe("skeleton", () => skel(document.body));
   safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
   safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("sides", sidesPass); safe("prod", productPass);
@@ -5171,7 +5202,7 @@ const init = () => {
     safe("tabs", tabPass);
     safe("rel", relPass);
     safe("cardcheck", cardCheck);
-    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
+    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
     safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
     safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("sides", sidesPass); safe("prod", productPass);
     safe("drawn", markDrawn); safe("skellearn", skelLearn);

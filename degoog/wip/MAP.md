@@ -411,7 +411,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctSnap` :441
   - `globalThis.__ctLog` :442
 
-## page/07-layout.js (263 lines)
+## page/07-layout.js (293 lines)
   - `topGap` :5
   - `gapSkip` :85
 - **Loading skeletons in the shape of what comes** :100
@@ -423,9 +423,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `skelBlock` :125
   - `skelShape` :127
   - `skelLearn` :156
-  - `skel` :187
-  - `picLoad` :241
-  - `noUsage` :255
+  - `skel` :188
+  - `frameAR` :247
+  - `picLoad` :252
+  - `thumbLoad` :273
+  - `noUsage` :285
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -492,7 +494,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productPass` :285
   - `sideRow` :325
 
-## page/11-init.js (171 lines)
+## page/11-init.js (172 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
@@ -501,7 +503,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `safe` :53
   - `tabRescue` :58
   - `init` :73
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :127
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
 ## core.js (684 lines)
 - **Sites: registrable domain via the public suffix list** :4
@@ -703,7 +705,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1010 lines)
+## custom.css (1013 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -803,8 +805,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - ===== M4 :946
 - CJK opening bracket first in a title or snippet :973
 - Loading placeholders in the shape of what comes (script :977
-- "Fixed" note (page/06 fixedNote) :996
-- The tab row and the Tools fields under it always sit above the results for taps :1007
+- A picture tile's frame before (and, on screen, after) its picture arrives :991
+- "Fixed" note (page/06 fixedNote) :999
+- The tab row and the Tools fields under it always sit above the results for taps :1010
 
 ## vision/app.py (191 lines)
   - `load` :21

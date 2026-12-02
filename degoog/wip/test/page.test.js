@@ -1035,3 +1035,16 @@ test("the unrelated fold opens and folds back", async () => {
   expect(document.querySelector(".ct-fold-less")).toBe(null);
   expect(b.textContent).toContain("2 unrelated results");
 });
+// v148 ⚑: every picture tile has a visible frame while its picture loads (Images grid: the expected shape; result
+// thumbnails on Videos/News/Web: their fixed box shimmers). Made-up pictures.
+test("picture tiles get a loading frame on Images and result thumbnails", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Brookvale bridge photo ${i}`, url: `https://pics${i}.com/brookvale-bridge-${i}`, thumbnail: `https://pics${i}.com/t${i}.jpg` }));
+  const a = await run("brookvale bridge", { res, type: "images" });
+  const wraps = [...a.document.querySelectorAll(".image-card .image-thumb-wrap")];
+  expect(wraps.length).toBe(8);
+  for (const w of wraps) { expect(w.classList.contains("ct-frame")).toBe(true); expect(w.style.getPropertyValue("--ct-ar")).toMatch(/^1 \/ [\d.]+$/); }
+  const vres = Array.from({ length: 4 }, (_, i) => ({ title: `Brookvale bridge video ${i}`, url: `https://vids${i}.com/watch-${i}`, snippet: "x", thumbnail: `https://vids${i}.com/t${i}.jpg`, engines: ["a"] }));
+  const v = await run("brookvale bridge", { res: vres });
+  const ims = [...v.document.querySelectorAll(".result-thumbnail-wrap img")];
+  if (ims.length) expect(ims.every((im) => im.classList.contains("ct-ld"))).toBe(true);
+});
