@@ -248,3 +248,19 @@ test("meaning chips: Wikipedia's bracketed names", () => {
   expect(c[0].cur).toBe(true);
   expect(c[1].q).toBe("discord Edwards album");
 });
+
+// v150 ⚑: a section heading pulled from a PDF is not a sentence; a short pick brings the next sentences of its page
+import { wholeSentence, snipMore, featuredSnippetAI as fsAI } from "../files/answers.js";
+test("snippet: whole sentences only, and the following sentences fill the spot", () => {
+  expect(wholeSentence("3 Learning Monotone Rules .")).toBe(false);
+  expect(wholeSentence("Chapter 2 Kernel Methods And Margins.")).toBe(false);
+  expect(wholeSentence("Paris is the capital of France.")).toBe(true);
+  const snippet = "This part is harder to compute. 3 Learning Monotone Rules . A monotone rule only uses positive literals. It can be learned online with few mistakes.";
+  const rs = [{ title: "Lecture 3: Online Learning", href: "https://uni.example.edu/l3.pdf", h: "uni.example.edu", snippet, best: { s: "3 Learning Monotone Rules .", p: 0.95 } }];
+  expect(fsAI("monotone rules learning", rs)).toBeNull(); // the heading never takes the spot: the AI summary does
+  rs[0].best = { s: "A monotone rule only uses positive literals.", p: 0.95 };
+  const f = fsAI("monotone rules learning", rs);
+  expect(f.text).toBe("A monotone rule only uses positive literals.");
+  expect(f.more).toEqual(["It can be learned online with few mistakes."]);
+  expect(snipMore(snippet, "nothing like it")).toEqual([]);
+});

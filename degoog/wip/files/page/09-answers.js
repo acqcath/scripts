@@ -175,7 +175,11 @@ const ansCard = (a) => {
   box.append(label);
   if (a.kind === "snippet") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
-    box.append(mk("div", "ct-ans-text", a.text));
+    // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
+    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them)
+    const tx = mk("div", "ct-ans-text ct-snip");
+    [a.text, ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    box.append(tx);
     const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener";
     box.append(t);
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
@@ -256,7 +260,14 @@ const fitLine = (line) => {
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
 };
-const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => e.target.querySelectorAll(".ct-fit").forEach(fitLine))) : null;
+const snipFit = (tx) => {
+  const ss = [...tx.querySelectorAll(".ct-snip-s")];
+  tx.classList.remove("ct-clamp");
+  ss.forEach((x) => { x.hidden = false; });
+  for (let k = ss.length - 1; k > 0 && tx.scrollHeight > tx.clientHeight + 1; k--) ss[k].hidden = true;
+  if (tx.scrollHeight > tx.clientHeight + 1) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of line 3
+};
+const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
 // on top (also without the AI, or before the results are on the page)
 // A result's whole group: the result plus what hangs under it (its "N more from…" fold rows and the folded or hidden
@@ -314,6 +325,7 @@ const ansPass = () => {
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
   g.style.display = ""; g.prepend(card);
   card.querySelectorAll(".ct-fit").forEach(fitLine);
+  card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
