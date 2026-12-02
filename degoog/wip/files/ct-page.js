@@ -1,5 +1,5 @@
-// clean-titles v145
-const CT_VER = "v145";
+// clean-titles v146
+const CT_VER = "v146";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1868,7 +1868,7 @@ const tabPass = () => {
 // search (none of its words, one engine only, not an identifier lookup's top 3) goes to the end of the batch it came
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
-const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (first result always stays)
+const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (the first result too, since v146)
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -1915,7 +1915,9 @@ const relPass = () => {
     const coreOk = CT.matchShare(core, txt) > 0;
     if (!coreOk) r.core = false;
     const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
-    const ok = pos === 0 || (coreOk && named && (!ai || ai.p >= AI_LOW));
+    // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
+    // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
+    const ok = coreOk && named && (!ai || ai.p >= AI_LOW);
     if (anchor || ok) RP.rel.push(r);
     else out.push([el, r]);
   }
@@ -3441,7 +3443,7 @@ const snapTake = (state) => {
   const shifts = SNAP_SHIFT.filter((x) => performance.now() - x.t < 15000).map((x) => `${x.v.toFixed(3)} ${x.src.join(" | ")}`);
   const lines = shown.slice(0, 160).map(([e, r, cs, t]) => `${snapName(e)} ${R(r)}${cs.position === "fixed" || cs.position === "sticky" ? " " + cs.position : ""}${t ? ` "${t.slice(0, 50)}"` : ""}`);
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
-    ua: navigator.userAgent.slice(0, 160), gap, bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
+    ua: navigator.userAgent.slice(0, 160), gap, push: (() => { const l = document.getElementById("results-layout"); return l ? parseFloat(l.style.getPropertyValue("--ct-top")) || 0 : null; })(), bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
 // The click that follows a tap the box handled on pointerdown is eaten wherever it lands (v111: Send closes the box
 // on pointerdown, so its click hit the page under the finger, e.g. a result link; found by the headless replay)
@@ -3457,7 +3459,7 @@ const flagBox = (btn) => {
   let keep = () => {};
   const close = () => {
     try { keep(); } catch {}
-    const cur = document.getElementById("ct-flagbox"); if (cur && cur.parentNode) cur.parentNode.removeChild(cur); document.removeEventListener("click", outside, true);
+    const cur = document.getElementById("ct-flagbox"); if (cur && cur.parentNode) cur.parentNode.removeChild(cur); document.removeEventListener("click", outside, true); document.removeEventListener("pointerdown", outDown, true);
     btn.setAttribute("aria-expanded", "false"); removeEventListener("keydown", esc); removeEventListener("resize", place); removeEventListener("scroll", place);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
     document.removeEventListener("touchmove", still, { capture: true }); document.removeEventListener("visibilitychange", appBack); removeEventListener("pageshow", appBack); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
@@ -3477,6 +3479,9 @@ const flagBox = (btn) => {
   const appBack = () => { if (document.visibilityState === "hidden") { if (typing()) t.blur(); } else { place(); setTimeout(place, 300); } };
   const vv = window.visualViewport;
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
+  // A tap outside the box while typing is the keyboard's Done (v146 ⚑): handled where the finger goes down, so the
+  // keyboard goes away at once and nothing under the finger (a link, a result) reacts; the box stays open
+  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
   const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
   const place = () => {
     const b = document.getElementById("ct-flagbox");
@@ -3591,7 +3596,7 @@ const flagBox = (btn) => {
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
   document.body.append(box); recBox(box);
-  setTimeout(() => document.addEventListener("click", outside, true));
+  setTimeout(() => { document.addEventListener("click", outside, true); document.addEventListener("pointerdown", outDown, true); });
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });
@@ -3737,9 +3742,12 @@ const topGap = () => {
   // its text ("No results found.") pulled its padding over the tab row, which took every tap meant for the tabs (v127).
   // Only that one box counts: v127 took the highest of every box measured, and one far above (not in the results'
   // flow) pushed the whole page down by ~1000 px (v129)
-  // Hard limit, whatever was measured: never push the results further than the tab row's bottom plus the gap from
-  // where they'd sit with no push (layTop - cur), so no measurement can ever leave a blank screen under the tabs
-  const next = Math.min(Math.max(want, Math.round(above - (layTop - cur)) + want), Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
+  // Hard limit, whatever was measured (v146, the crux of every blank band under the tabs: v115, v129, v142 and four
+  // reports since): the push down is never more than the gap itself. degoog's own spacing under the tabs is never
+  // below zero, so the most any measurement can legitimately ask for is `want`; everything above that came from a
+  // moment the measurement was wrong (results regrouping or hidden, the keyboard, iOS's bounce at the top, a box out
+  // of the flow, a layout box with no box of its own) and then stayed. Pulling up stays free.
+  const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
   if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
 };
 
@@ -4573,15 +4581,6 @@ const endOf = (el) => {
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
 };
-const byWorth = (kind, fit) => {
-  const list = document.getElementById("results-list"), key = searchId();
-  const needs = ready("needs", key), fmt = CT.fmtShares(needs?.f), share = CT.blockShare(fmt, needs?.b, kind);
-  if (!list || share == null) return null;
-  const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped") && !el.dataset.ctKp);
-  if (!v.length) return null;
-  const i = CT.boxAt(fmt, v.map((el) => info(el)?.ai), share * fit, 0);
-  return i === 0 ? null : i >= v.length ? { after: v[v.length - 1] } : { before: v[i] };
-};
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
@@ -4622,11 +4621,10 @@ const ansPass = () => {
   aiPass(g, key);
   if (!ansVal || g.querySelector(".ct-ans") || document.querySelector("#results-list > .ct-ans")) return;
   const card = ansCard(ansVal);
-  // Its place by worth (M2), when the results are already here (else on top, as before): the answer share x its fit
-  // (the AI's score for a snippet's sentence; an exact answer fits fully). A live score stays on top (its updates find it there).
-  const at = !ansVal.live && byWorth("answer", typeof ansVal.p === "number" ? ansVal.p : 1);
-  if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); }
-  else { g.style.display = ""; g.prepend(card); }
+  // Always the first thing under the tabs (v146 ⚑, the user: "snippet should be top result always, and if no
+  // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
+  // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
+  g.style.display = ""; g.prepend(card);
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   if (fitRO) fitRO.observe(card);
 };
@@ -5136,6 +5134,18 @@ const init = () => {
     safe("drawn", markDrawn); safe("skellearn", skelLearn);
     safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
   }).observe(document.body, { childList: true, subtree: true });
+  // The gap is measured again whenever something above the results changes size without a DOM change (a box
+  // hidden by a style, a picture or font arriving, a card filling in place) and when scrolling ends at the top (iOS
+  // bounces past it): a gap measured once and never again is what stayed on screen after the report box closed
+  // (v146 ⚑: "disappears when I open and close the report"). Before paint, so a changed gap never shows.
+  try {
+    const ro = new ResizeObserver(() => { if (!document.getElementById("ct-flagbox")) safe("gap", topGap); });
+    const watch = () => { for (const id of ["results-tabs", "at-a-glance", "sidebar-col", "ct-fix", "ct-adv"]) { const e = document.getElementById(id); if (e && !e.dataset.ctRo) { e.dataset.ctRo = "1"; ro.observe(e); } } };
+    watch(); new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
+    const atTop = () => { if (scrollY <= 0 && !document.getElementById("ct-flagbox")) safe("gap", topGap); };
+    addEventListener("scrollend", atTop, { passive: true });
+    let st = 0; addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(atTop, 150); }, { passive: true });
+  } catch {}
 };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();

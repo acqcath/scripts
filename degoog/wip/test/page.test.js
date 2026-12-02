@@ -805,14 +805,14 @@ test("page M2: papers fetched only when they could beat the first screen, placed
   expect(b.document.querySelector(".ct-paper")).toBe(null);
 });
 
-test("page M2: the answer card takes its place by worth (a weak answer share sends a snippet below better results)", async () => {
+test("the answer card is always on top, whatever its worth (v146: the user wants the snippet first, the AI summary when there is none)", async () => {
   const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge facts and history ${i + 1}`, url: `https://gg${i}.example.com/golden-gate-${i}`, snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco. It opened in 1937." }));
   const aiw = (p) => res.map((r, i) => [new URL(r.url).hostname + new URL(r.url).pathname, { p: 0.9, best: i === 1 ? { s: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco.", p } : null }]);
   const needs = (answer) => ({ n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer, web: 0.5 }, ms: 5, cut: 9 } });
   const a = await run("what is the golden gate bridge", { res, aiw: aiw(0.92), engines: 40, bridge: { needs: { data: needs(0.1), delay: 5 } } });
   expect(a.errors).toEqual([]);
-  expect(a.document.querySelector("#at-a-glance .ct-ans")).toBe(null);
-  expect(a.document.querySelector("#results-list > .ct-ans")?.textContent || "").toContain("suspension bridge");
+  expect(a.document.querySelector("#results-list > .ct-ans")).toBe(null);
+  expect(a.document.querySelector("#at-a-glance > .ct-ans")?.textContent || "").toContain("suspension bridge");
   const b = await run("what is the golden gate bridge", { res, aiw: aiw(0.92), engines: 40, bridge: { needs: { data: needs(0.9), delay: 5 } } });
   expect(b.document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("suspension bridge");
 });
@@ -989,4 +989,13 @@ test("a card that names what was asked is never asked again", async () => {
   await new Promise((r) => setTimeout(r, 40));
   expect(commands).toEqual(["!weather paris"]);
   expect(document.querySelector("#at-a-glance .weather-location").textContent).toBe("Paris, France");
+});
+// v146 ⚑: the first result is judged like the others (a page about something else, scored ~0 by the answer AI, sat on top)
+test("an unrelated first result folds too", async () => {
+  const res = offTopicRes("qzxqz").filter((r, i) => [14, 0, 4, 5, 6].includes(i));
+  res.sort((a, b) => (/insurance/i.test(a.title) ? -1 : /insurance/i.test(b.title) ? 1 : 0));
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: /insurance/i.test(r.title) ? 0.001 : 0.99, best: null }]);
+  const { visible } = await run("qzxqz", { res, aiw });
+  expect(visible.map((e) => e.querySelector("a.result-title").textContent)[0]).toBe("Thing 0");
+  expect(visible.some((e) => /insurance/i.test(e.textContent))).toBe(false);
 });

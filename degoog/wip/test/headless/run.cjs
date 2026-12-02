@@ -52,6 +52,9 @@ const page = (q) => {
   h = h.replace(/<link[^>]*rel="(?:modulepreload|preload|manifest|icon|search)"[^>]*>/gi, "");
   h = h.replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/gi, (m, href) => (REC.css[href] ? `<style>${REC.css[href]}</style>` : ""));
   h = h.replace(/<style id="degoog-custom-css">[\s\S]*?<\/style>/, () => `<style id="degoog-custom-css">${CSS}</style>`);
+  // CT_BASECSS=<file>: degoog's real compiled CSS (npx sass --load-path=<degoog>/src/styles <degoog>/src/styles/style.scss)
+  // under ours, so the stub page lays out like degoog (gaps, the phone column), not as bare HTML
+  if (process.env.CT_BASECSS) h = h.replace("<head>", () => `<head><style id="ct-basecss">${fs.readFileSync(process.env.CT_BASECSS, "utf8")}</style>`);
   const ai = AI_CASE.test(q) ? `localStorage.setItem("ct-sites-auto", ${JSON.stringify(JSON.stringify({ auto: [], seo: false, ai: { on: true } }))});` : "";
   // A search the user opened the Images tab for (recorded image results exist for it): the images row case
   const qh = (x) => { let h = 2166136261; for (const c of x) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
@@ -205,11 +208,48 @@ const page = (q) => {
         await new Promise((r) => setTimeout(r, 200));
         return moved;
       });
-      rows.push({ width, q, results: n, ...r, gap, lost: more.lost, ahead: more.ahead, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
+      // v146 ⚑ (blank band under the tabs, again, after scrolling, taps and the report box): the gap from the tab row to
+      // the first thing with text or a picture under it, after each thing that once left a band: back to the top after
+      // scrolling down, every fold opened, the results all hidden for a moment (regrouping) then back, the visible
+      // height shrinking and growing (keyboard), an empty box going in and out above the results. Worst value kept.
+      const firstGap = () => p.evaluate(() => {
+        const t = document.getElementById("results-tabs"), lay = document.getElementById("results-layout");
+        if (!t || !lay) return null;
+        let top = Infinity;
+        for (const e of lay.querySelectorAll("*")) {
+          if (!(e.matches("img, svg, video, canvas") || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))) continue;
+          const r = e.getBoundingClientRect();
+          if (r.height > 0 && r.width > 0 && getComputedStyle(e).visibility !== "hidden" && r.top < top) top = r.top;
+        }
+        return top === Infinity ? null : Math.round(top - t.getBoundingClientRect().bottom);
+      });
+      const gaps = [];
+      gaps.push(await firstGap());
+      await p.evaluate(async () => { scrollTo(0, document.documentElement.scrollHeight); await new Promise((r) => setTimeout(r, 300)); scrollTo(0, 0); await new Promise((r) => setTimeout(r, 200)); });
+      gaps.push(await firstGap());
+      await p.evaluate(async () => { for (const b of document.querySelectorAll(".ct-fold-b, .ct-more")) { b.click(); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); await new Promise((r) => setTimeout(r, 200)); });
+      gaps.push(await firstGap());
+      await p.evaluate(async () => {
+        const items = [...document.querySelectorAll("#results-list > *")].filter((e) => e.style.display !== "none");
+        items.forEach((e) => (e.style.display = "none"));
+        const d = document.createElement("div"); d.className = "ct-probe"; document.getElementById("results-list").append(d);
+        await new Promise((r) => setTimeout(r, 120));
+        items.forEach((e) => (e.style.display = "")); d.remove();
+        const g = document.getElementById("at-a-glance"); if (g) { const x = document.createElement("div"); g.append(x); await new Promise((r) => setTimeout(r, 120)); x.remove(); }
+        await new Promise((r) => setTimeout(r, 200));
+      });
+      gaps.push(await firstGap());
+      // a push left over from a wrong measurement (any cause) is undone by the next measurement, never kept
+      await p.evaluate(async () => { const l = document.getElementById("results-layout"); l.style.setProperty("--ct-top", "900px"); const g = document.getElementById("at-a-glance"); if (g) { const x = document.createElement("div"); g.append(x); await new Promise((r) => setTimeout(r, 100)); x.remove(); } await new Promise((r) => setTimeout(r, 200)); });
+      gaps.push(await firstGap());
+      await p.setViewportSize({ width, height: 392 }); await p.waitForTimeout(200); await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(300);
+      gaps.push(await firstGap());
+      const want = width < 768 ? 16 : 20, band = Math.max(...gaps.filter((x) => x != null).map((x) => Math.abs(x - gaps[0])));
+      rows.push({ width, q, results: n, ...r, gap, band, gaps: gaps.join(" "), lost: more.lost, ahead: more.ahead, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
       await ctxB.close();
     }
   }
   await browser.close();
   console.table(rows);
-  process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost && !(Math.abs(r.gap) > 8)) ? 0 : 1;
+  process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost && !(Math.abs(r.gap) > 8) && !(r.band > 8)) ? 0 : 1;
 })();

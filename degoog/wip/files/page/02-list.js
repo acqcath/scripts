@@ -67,7 +67,7 @@ const tabPass = () => {
 // search (none of its words, one engine only, not an identifier lookup's top 3) goes to the end of the batch it came
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
-const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (first result always stays)
+const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (the first result too, since v146)
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -114,7 +114,9 @@ const relPass = () => {
     const coreOk = CT.matchShare(core, txt) > 0;
     if (!coreOk) r.core = false;
     const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
-    const ok = pos === 0 || (coreOk && named && (!ai || ai.p >= AI_LOW));
+    // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
+    // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
+    const ok = coreOk && named && (!ai || ai.p >= AI_LOW);
     if (anchor || ok) RP.rel.push(r);
     else out.push([el, r]);
   }
