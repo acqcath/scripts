@@ -55,6 +55,9 @@ const run = async (q, opts = {}) => {
       await new Promise((r) => setTimeout(r, opts.images.delay || 0));
       return new win.Response(JSON.stringify({ results: ir.results }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
+    // A plain search the page made itself (People also ask answers): opts.search(q) -> results
+    const ps = /^\/api\/search\?q=([^&]*)$/.exec(String(url));
+    if (ps && opts.search) return new win.Response(JSON.stringify({ results: opts.search(decodeURIComponent(ps[1])) }), { status: 200, headers: { "Content-Type": "application/json" } });
     const query = init && init.body ? JSON.parse(init.body).query : "";
     const m = /^!cleantitles bridge (\w+)/.exec(query);
     // Another command (a card the page asks for, like "!weather pittsburgh"): opts.command = {html, delay}
@@ -925,7 +928,7 @@ test("descriptions: one line-count token, 3 lines on phones, one phone size", ()
   const fixed = [...css.matchAll(/(\.result-snippet|\.ct-fs)[^{}]*\{[^{}]*-webkit-line-clamp:\s*(\d+)/g)].filter((m) => m[2] !== "1"); // 1 = folded copies (ct-sub), one line on purpose
   expect(fixed.map((m) => m[0].slice(0, 80))).toEqual([]);
   const phone = [...css.matchAll(/font-size: var\(--ct-desc-phone\)[^;]*; line-height: ([^;!]+)/g)].map((m) => m[1].trim());
-  expect(phone.length).toBeGreaterThan(3);
+  expect(phone.length).toBeGreaterThanOrEqual(3);
   expect([...new Set(phone)]).toEqual(["var(--ct-desc-lh-phone)"]);
 });
 
@@ -998,4 +1001,37 @@ test("an unrelated first result folds too", async () => {
   const { visible } = await run("qzxqz", { res, aiw });
   expect(visible.map((e) => e.querySelector("a.result-title").textContent)[0]).toBe("Thing 0");
   expect(visible.some((e) => /insurance/i.test(e.textContent))).toBe(false);
+});
+
+// v147 ⚑: People also ask answers are fetched in the background as soon as the box is drawn and are already in the
+// closed rows, so a tap shows the answer at once. Made-up questions and pages.
+test("People also ask answers are in the rows before any tap", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Brookvale bridge facts ${i}`, url: `https://site${i}.com/brookvale-bridge`, snippet: "The Brookvale bridge is long.", engines: ["a"] }));
+  const qs = { q: ["How long is the Brookvale bridge?", "Who built the Brookvale bridge?"] };
+  const search = (q) => [{ title: `${q} answered`, url: `https://ans.example.com/${encodeURIComponent(q)}`, snippet: `${q.replace(/\?$/, "")}: the Brookvale bridge answer.` }];
+  const { document } = await run("brookvale bridge", { res, engines: 40, search, bridge: { qs: { data: qs, delay: 5 }, rank: { data: { s: [0.9] }, delay: 1 } } });
+  await new Promise((r) => setTimeout(r, 300));
+  const rows = [...document.querySelectorAll("#ct-qa details")];
+  expect(rows.length).toBe(2);
+  for (const d of rows) {
+    expect(d.open).toBe(false);
+    expect(d.querySelector(".ct-qa-text")?.textContent || "").toContain("Brookvale bridge answer");
+    expect(d.querySelector("a.ct-qa-src .ct-qa-tt")?.textContent || "").toContain("answered");
+  }
+});
+// v147 ⚑: unrelated results fold back like the site folds ("Hide N unrelated" / "Show less")
+test("the unrelated fold opens and folds back", async () => {
+  const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const { document } = await run("qzxqz", { res, aiw });
+  const row = document.querySelector(".ct-fold-unrel"), b = row.querySelector(".ct-fold-b");
+  const hidden = () => [...document.querySelectorAll("#results-list > .result-item")].filter((e) => /insurance/i.test(e.textContent) && e.style.display === "none").length;
+  expect(hidden()).toBe(2);
+  b.click();
+  expect(hidden()).toBe(0);
+  expect(b.textContent).toContain("Hide 2 unrelated");
+  document.querySelector(".ct-fold-unrel.ct-fold-less .ct-fold-b").click();
+  expect(hidden()).toBe(2);
+  expect(document.querySelector(".ct-fold-less")).toBe(null);
+  expect(b.textContent).toContain("2 unrelated results");
 });

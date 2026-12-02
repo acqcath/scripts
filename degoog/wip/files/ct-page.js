@@ -1,5 +1,5 @@
-// clean-titles v146
-const CT_VER = "v146";
+// clean-titles v147
+const CT_VER = "v147";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1927,8 +1927,9 @@ const relPass = () => {
   const shown = fresh.filter((el) => !out.includes(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped"));
   if (!out.length || !shown.length) return;
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
-  const row = mk("div", "ct-fold");
-  const b = mk("button", "ct-fold-b", `${out.length} unrelated result${out.length > 1 ? "s" : ""}`);
+  const row = mk("div", "ct-fold ct-fold-unrel");
+  const label = `${out.length} unrelated result${out.length > 1 ? "s" : ""}`;
+  const b = mk("button", "ct-fold-b", label);
   b.type = "button";
   b.setAttribute("aria-expanded", "false");
   b.append(mk("span", "ct-chev", "⌄"));
@@ -1936,7 +1937,30 @@ const relPass = () => {
   const last = fresh[fresh.length - 1];
   last.after(row);
   row.after(...out);
-  b.addEventListener("click", () => { let n = 0; for (const el of out) { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n++); } row.remove(); }, { once: true });
+  // Opens and folds back like the site folds (v147 ⚑): "Hide N unrelated" on the line, "Show less" after the last;
+  // folding from the bottom puts the line back on screen
+  const less = mk("div", "ct-fold ct-fold-unrel ct-fold-less");
+  const lb = mk("button", "ct-fold-b", "Show less");
+  lb.type = "button"; lb.append(mk("span", "ct-chev ct-chev-up", "⌄"));
+  less.append(lb);
+  let open = false;
+  const toggle = (fromBottom) => {
+    open = !open;
+    b.setAttribute("aria-expanded", String(open));
+    b.querySelector(".ct-chev").classList.toggle("ct-chev-up", open);
+    if (open) {
+      out.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n); });
+      out[out.length - 1].after(less);
+      b.firstChild.textContent = `Hide ${out.length} unrelated`;
+      return;
+    }
+    out.forEach((el) => { el.style.display = "none"; el.dataset.ctUnrel = "1"; });
+    less.remove();
+    b.firstChild.textContent = label;
+    if (fromBottom) { const r = row.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) scrollBy(0, r.top - innerHeight / 3); }
+  };
+  b.addEventListener("click", () => toggle(false));
+  lb.addEventListener("click", () => toggle(true));
 };
 // Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
 // loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
@@ -2045,6 +2069,10 @@ const foldPass = () => {
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
     b.append(mk("span", "ct-chev", "⌄"));
+    // the site's own icon leads the pill (the one its first result already loaded; put first by CSS order, so the
+    // label stays the button's first child, which the toggles rewrite)
+    const fav = !f.sim && f.after.querySelector("img.result-favicon")?.getAttribute("src");
+    if (fav) { const ic = mk("img", "ct-fold-ic"); ic.alt = ""; ic.src = fav; ic.onerror = () => ic.remove(); b.append(ic); }
     row.append(b);
     f.after.after(row);
     row.after(...els);
@@ -3118,14 +3146,23 @@ const paa = () => {
         const body = document.createElement("div");
         body.className = "ct-qa-a";
         d.append(s, body);
-        items.push([d, text]);
-        d.addEventListener("toggle", () => {
-          if (!d.open || body.dataset.done) return;
-          body.dataset.done = "1";
-          body.textContent = "Loading…";
-          get(text).then(own(text)).then((top) => {
+        // The answer is drawn into the closed row as soon as it arrives (v147 ⚑: "load them before I tap, in the
+        // background"): opening shows it at once. Only a tap before it arrived shows the wait.
+        const fill = (top) => {
+            if (body.dataset.done) return;
+            body.dataset.done = "1";
             body.textContent = "";
-            if (!top) { drop(d); return; }
+            // No page answers it: the row goes, but never while it's on screen (nothing you see moves): then it goes
+            // once scrolled away; opened before that, it says so
+            if (!top) {
+              const r = d.getBoundingClientRect();
+              if (r.bottom < 0 || r.top > innerHeight || !("IntersectionObserver" in window)) { drop(d); return; }
+              body.dataset.none = "1";
+              const o = new IntersectionObserver((es) => { if (es.some((e) => !e.isIntersecting) && !d.open) { o.disconnect(); drop(d); } });
+              o.observe(d);
+              d.addEventListener("toggle", () => { if (d.open && body.dataset.none) body.textContent = "No page answers this one directly."; });
+              return;
+            }
             // Same order and look as a result: answer, then site icon + name, then the page title
             const p = document.createElement("p");
             p.className = "ct-qa-text";
@@ -3133,29 +3170,35 @@ const paa = () => {
             const dm = /^([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})\s*(?:\.\.\.|…|·|-|—)\s*/.exec(t);
             if (dm) { t = t.slice(dm[0].length); const ds = document.createElement("span"); ds.className = "result-date"; ds.textContent = `${dm[1]} · `; p.append(ds); }
             p.append(t);
-            const row = document.createElement("div");
-            row.className = "ct-qa-site";
+            // The source: one tappable row (v147 ⚑ "the answers' UI"): icon, then the page title over the site name,
+            // sized like a sitelink, not a second full-size result under the answer
+            const src = document.createElement("a");
+            src.className = "ct-qa-src";
+            src.href = top.url;
             let host = "";
             try { host = new URL(top.url).hostname.replace(/^www\./, ""); } catch {}
-            if (top.favicon) { const ic = document.createElement("img"); ic.src = top.favicon; ic.alt = ""; ic.onerror = () => ic.remove(); row.append(ic); }
+            const ic = document.createElement("span");
+            ic.className = "ct-qa-ic";
+            if (top.favicon) { const im = document.createElement("img"); im.src = top.favicon; im.alt = ""; im.onerror = () => { im.remove(); ic.textContent = (host[0] || "").toUpperCase(); }; ic.append(im); } else ic.textContent = (host[0] || "").toUpperCase();
+            const tx = document.createElement("span");
+            tx.className = "ct-qa-st";
+            const tt = document.createElement("span");
+            tt.className = "ct-qa-tt";
+            tt.textContent = cleanTitle(top.title || top.url, top.url);
             const cite = document.createElement("cite");
             cite.textContent = host;
-            row.append(cite);
-            const a = document.createElement("a");
-            a.className = "ct-qa-src";
-            a.href = top.url;
-            a.textContent = cleanTitle(top.title || top.url, top.url);
-            body.append(p, row, a);
-          });
-        });
+            tx.append(tt, cite);
+            src.append(ic, tx);
+            body.append(p, src);
+        };
+        d.addEventListener("toggle", () => { if (d.open && !body.dataset.done && !body.textContent) body.textContent = "Loading…"; });
+        items.push([d, text, fill]);
         box.append(d);
       }
-      const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => {
-        if (!es.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        for (const [d, text] of items) get(text).then(own(text)).then((top) => { if (!top && !d.open) drop(d); });
-      }, { rootMargin: "600px 0px" }) : null;
-      if (io) io.observe(box);
+      // Every answer is asked for as soon as the box is drawn, in the background (after the page's own work, one
+      // after another so the questions' searches don't all hit the engines at once)
+      const idle = (f) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
+      idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()));
       paaBox = fadeIn(box);
       paaAnchor()?.after(box);
     })(ready("qs", key));

@@ -211,14 +211,23 @@ const paa = () => {
         const body = document.createElement("div");
         body.className = "ct-qa-a";
         d.append(s, body);
-        items.push([d, text]);
-        d.addEventListener("toggle", () => {
-          if (!d.open || body.dataset.done) return;
-          body.dataset.done = "1";
-          body.textContent = "Loading…";
-          get(text).then(own(text)).then((top) => {
+        // The answer is drawn into the closed row as soon as it arrives (v147 ⚑: "load them before I tap, in the
+        // background"): opening shows it at once. Only a tap before it arrived shows the wait.
+        const fill = (top) => {
+            if (body.dataset.done) return;
+            body.dataset.done = "1";
             body.textContent = "";
-            if (!top) { drop(d); return; }
+            // No page answers it: the row goes, but never while it's on screen (nothing you see moves): then it goes
+            // once scrolled away; opened before that, it says so
+            if (!top) {
+              const r = d.getBoundingClientRect();
+              if (r.bottom < 0 || r.top > innerHeight || !("IntersectionObserver" in window)) { drop(d); return; }
+              body.dataset.none = "1";
+              const o = new IntersectionObserver((es) => { if (es.some((e) => !e.isIntersecting) && !d.open) { o.disconnect(); drop(d); } });
+              o.observe(d);
+              d.addEventListener("toggle", () => { if (d.open && body.dataset.none) body.textContent = "No page answers this one directly."; });
+              return;
+            }
             // Same order and look as a result: answer, then site icon + name, then the page title
             const p = document.createElement("p");
             p.className = "ct-qa-text";
@@ -226,29 +235,35 @@ const paa = () => {
             const dm = /^([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})\s*(?:\.\.\.|…|·|-|—)\s*/.exec(t);
             if (dm) { t = t.slice(dm[0].length); const ds = document.createElement("span"); ds.className = "result-date"; ds.textContent = `${dm[1]} · `; p.append(ds); }
             p.append(t);
-            const row = document.createElement("div");
-            row.className = "ct-qa-site";
+            // The source: one tappable row (v147 ⚑ "the answers' UI"): icon, then the page title over the site name,
+            // sized like a sitelink, not a second full-size result under the answer
+            const src = document.createElement("a");
+            src.className = "ct-qa-src";
+            src.href = top.url;
             let host = "";
             try { host = new URL(top.url).hostname.replace(/^www\./, ""); } catch {}
-            if (top.favicon) { const ic = document.createElement("img"); ic.src = top.favicon; ic.alt = ""; ic.onerror = () => ic.remove(); row.append(ic); }
+            const ic = document.createElement("span");
+            ic.className = "ct-qa-ic";
+            if (top.favicon) { const im = document.createElement("img"); im.src = top.favicon; im.alt = ""; im.onerror = () => { im.remove(); ic.textContent = (host[0] || "").toUpperCase(); }; ic.append(im); } else ic.textContent = (host[0] || "").toUpperCase();
+            const tx = document.createElement("span");
+            tx.className = "ct-qa-st";
+            const tt = document.createElement("span");
+            tt.className = "ct-qa-tt";
+            tt.textContent = cleanTitle(top.title || top.url, top.url);
             const cite = document.createElement("cite");
             cite.textContent = host;
-            row.append(cite);
-            const a = document.createElement("a");
-            a.className = "ct-qa-src";
-            a.href = top.url;
-            a.textContent = cleanTitle(top.title || top.url, top.url);
-            body.append(p, row, a);
-          });
-        });
+            tx.append(tt, cite);
+            src.append(ic, tx);
+            body.append(p, src);
+        };
+        d.addEventListener("toggle", () => { if (d.open && !body.dataset.done && !body.textContent) body.textContent = "Loading…"; });
+        items.push([d, text, fill]);
         box.append(d);
       }
-      const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => {
-        if (!es.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        for (const [d, text] of items) get(text).then(own(text)).then((top) => { if (!top && !d.open) drop(d); });
-      }, { rootMargin: "600px 0px" }) : null;
-      if (io) io.observe(box);
+      // Every answer is asked for as soon as the box is drawn, in the background (after the page's own work, one
+      // after another so the questions' searches don't all hit the engines at once)
+      const idle = (f) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
+      idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()));
       paaBox = fadeIn(box);
       paaAnchor()?.after(box);
     })(ready("qs", key));
