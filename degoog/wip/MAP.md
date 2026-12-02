@@ -319,7 +319,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :193
   - `junk` :205
 
-## page/02-list.js (490 lines)
+## page/02-list.js (492 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -327,19 +327,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sitePrefs` :31
   - `tabPass` :38
   - `relPass` :72
-  - `forumPass` :144
-  - `forumLab` :173
-  - `listPass` :179
-  - `foldPass` :232
-  - `canHD` :297
-  - `sizeHint` :309
-  - `lowres` :317
-  - `hdImg` :318
-  - `newsPic` :366
-  - `picKey` :385
-  - `hang` :397
-  - `row` :408
-  - `aiImg` :489
+  - `forumPass` :146
+  - `forumLab` :175
+  - `listPass` :181
+  - `foldPass` :234
+  - `canHD` :299
+  - `sizeHint` :311
+  - `lowres` :319
+  - `hdImg` :320
+  - `newsPic` :368
+  - `picKey` :387
+  - `hang` :399
+  - `row` :410
+  - `aiImg` :491
 
 ## page/03-images.js (291 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -391,7 +391,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :258
   - `tools` :270
 
-## page/06-flag.js (440 lines)
+## page/06-flag.js (443 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -404,28 +404,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snapTake` :167
   - `curType` :222
   - `flagBox` :224
-  - `flagPlace` :382
-  - `flagBtn` :397
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :414
-  - `fixedNote` :418
-  - `globalThis.__ctSnap` :438
-  - `globalThis.__ctLog` :439
+  - `flagPlace` :385
+  - `flagBtn` :400
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :417
+  - `fixedNote` :421
+  - `globalThis.__ctSnap` :441
+  - `globalThis.__ctLog` :442
 
-## page/07-layout.js (260 lines)
+## page/07-layout.js (263 lines)
   - `topGap` :5
-  - `gapSkip` :82
-- **Loading skeletons in the shape of what comes** :97
-  - `skelGet` :104
-  - `skelPut` :105
-  - `skelKey` :106
-  - `restRect` :112
-  - `textTop` :118
-  - `skelBlock` :122
-  - `skelShape` :124
-  - `skelLearn` :153
-  - `skel` :184
-  - `picLoad` :238
-  - `noUsage` :252
+  - `gapSkip` :85
+- **Loading skeletons in the shape of what comes** :100
+  - `skelGet` :107
+  - `skelPut` :108
+  - `skelKey` :109
+  - `restRect` :115
+  - `textTop` :121
+  - `skelBlock` :125
+  - `skelShape` :127
+  - `skelLearn` :156
+  - `skel` :187
+  - `picLoad` :241
+  - `noUsage` :255
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -452,7 +452,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :187
   - `groups` :188
 
-## page/09-answers.js (364 lines)
+## page/09-answers.js (354 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -467,10 +467,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `livePoll` :232
   - `fitLine` :251
   - `endOf` :264
-  - `byWorth` :269
-  - `ansPass` :278
-  - `ansCopy` :327
-  - `onlyPass` :341
+  - `ansPass` :269
+  - `ansCopy` :317
+  - `onlyPass` :331
 
 ## page/10-panels.js (358 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -493,7 +492,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productPass` :285
   - `sideRow` :325
 
-## page/11-init.js (159 lines)
+## page/11-init.js (171 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
@@ -502,7 +501,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `safe` :53
   - `tabRescue` :58
   - `init` :73
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :115
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :127
 
 ## core.js (684 lines)
 - **Sites: registrable domain via the public suffix list** :4
@@ -704,7 +703,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (996 lines)
+## custom.css (999 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -792,18 +791,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Site icons are back (user, 2026-11-23) :879
 - Menu lines are tap targets :882
 - ===== Vertical rhythm (one scale, by how things belong together) ===== :885
-- Line breaks that read well, for every piece of text :898
-- Phones :906
-- Image/video preview :912
-- Preview (v108, every tab with one, phone and PC) :916
-- PC :921
-- Image AI :925
-- v132 :927
-- ===== M4 :932
-- CJK opening bracket first in a title or snippet :959
-- Loading placeholders in the shape of what comes (script :963
-- "Fixed" note (page/06 fixedNote) :982
-- The tab row and the Tools fields under it always sit above the results for taps :993
+- Line breaks, the middle ground (v146 ⚑) :898
+- Phones :909
+- Image/video preview :915
+- Preview (v108, every tab with one, phone and PC) :919
+- PC :924
+- Image AI :928
+- v132 :930
+- ===== M4 :935
+- CJK opening bracket first in a title or snippet :962
+- Loading placeholders in the shape of what comes (script :966
+- "Fixed" note (page/06 fixedNote) :985
+- The tab row and the Tools fields under it always sit above the results for taps :996
 
 ## vision/app.py (191 lines)
   - `load` :21

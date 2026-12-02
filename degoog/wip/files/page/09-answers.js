@@ -266,15 +266,6 @@ const endOf = (el) => {
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
 };
-const byWorth = (kind, fit) => {
-  const list = document.getElementById("results-list"), key = searchId();
-  const needs = ready("needs", key), fmt = CT.fmtShares(needs?.f), share = CT.blockShare(fmt, needs?.b, kind);
-  if (!list || share == null) return null;
-  const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped") && !el.dataset.ctKp);
-  if (!v.length) return null;
-  const i = CT.boxAt(fmt, v.map((el) => info(el)?.ai), share * fit, 0);
-  return i === 0 ? null : i >= v.length ? { after: v[v.length - 1] } : { before: v[i] };
-};
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
@@ -315,11 +306,10 @@ const ansPass = () => {
   aiPass(g, key);
   if (!ansVal || g.querySelector(".ct-ans") || document.querySelector("#results-list > .ct-ans")) return;
   const card = ansCard(ansVal);
-  // Its place by worth (M2), when the results are already here (else on top, as before): the answer share x its fit
-  // (the AI's score for a snippet's sentence; an exact answer fits fully). A live score stays on top (its updates find it there).
-  const at = !ansVal.live && byWorth("answer", typeof ansVal.p === "number" ? ansVal.p : 1);
-  if (at) { if (at.before) at.before.before(card); else endOf(at.after).after(card); }
-  else { g.style.display = ""; g.prepend(card); }
+  // Always the first thing under the tabs (v146 ⚑, the user: "snippet should be top result always, and if no
+  // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
+  // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
+  g.style.display = ""; g.prepend(card);
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   if (fitRO) fitRO.observe(card);
 };

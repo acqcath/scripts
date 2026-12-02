@@ -70,9 +70,12 @@ const topGap = () => {
   // its text ("No results found.") pulled its padding over the tab row, which took every tap meant for the tabs (v127).
   // Only that one box counts: v127 took the highest of every box measured, and one far above (not in the results'
   // flow) pushed the whole page down by ~1000 px (v129)
-  // Hard limit, whatever was measured: never push the results further than the tab row's bottom plus the gap from
-  // where they'd sit with no push (layTop - cur), so no measurement can ever leave a blank screen under the tabs
-  const next = Math.min(Math.max(want, Math.round(above - (layTop - cur)) + want), Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
+  // Hard limit, whatever was measured (v146, the crux of every blank band under the tabs: v115, v129, v142 and four
+  // reports since): the push down is never more than the gap itself. degoog's own spacing under the tabs is never
+  // below zero, so the most any measurement can legitimately ask for is `want`; everything above that came from a
+  // moment the measurement was wrong (results regrouping or hidden, the keyboard, iOS's bounce at the top, a box out
+  // of the flow, a layout box with no box of its own) and then stayed. Pulling up stays free.
+  const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
   if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
 };
 

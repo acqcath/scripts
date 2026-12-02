@@ -730,7 +730,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans.ct-copied .ct-ans-copied { opacity: 1; }
 .ct-ans-value { margin-top: 2px; font-size: 24px; line-height: 32px; color: var(--text-primary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ct-ans-sw { display: inline-block; width: 22px; height: 22px; margin-right: 10px; vertical-align: -3px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
-.ct-ans-title { display: block; margin-top: 2px; font-size: 18px; line-height: 24px; color: var(--text-link); text-decoration: none; text-wrap-style: balance; overflow-wrap: anywhere; }
+.ct-ans-title { display: block; margin-top: 2px; font-size: 18px; line-height: 24px; color: var(--text-link); text-decoration: none; text-wrap-style: pretty; overflow-wrap: anywhere; }
 .ct-ans-title:visited { color: var(--text-link-visited); }
 /* Featured snippet: the sentence at reading size, then the page's title as its link */
 .ct-ans-text { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--text-primary); overflow-wrap: anywhere; }
@@ -895,10 +895,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 :is(.ct-grp, #ct-qa, #ct-related) + :is(.ct-grp, #ct-qa, #ct-related) { margin-top: 12px !important; }
 .ct-gh, #ct-qa h3, #ct-related h3 { margin: 0 0 12px !important; }
 
-/* Line breaks that read well, for every piece of text: anything title-like that wraps is split into even lines
-   (balance), paragraphs avoid ragged and one-word last lines (pretty, where the browser has it). */
-.result-item .result-title, .ct-ct, .ct-ans-text, .ct-ans-title, .ct-gh, #ct-qa summary, .ct-sl-t, .ct-kp :is(h2, h3), .ct-sc .ct-ct { text-wrap-style: balance; }
-.result-snippet, .ct-ans-text, .ct-ai-text, .ct-kp p { text-wrap-style: pretty; }
+/* Line breaks, the middle ground (v146 ⚑): balance squeezed titles into even, narrow lines and pretty pulled
+   descriptions in from the right. Titles and headings only avoid a lone word on their last line (pretty: lines stay
+   full width, only the last break moves); descriptions wrap normally: they end in "…" at their line limit, so a
+   ragged last line never shows, and full-width lines fit the most text. Full paragraphs (answers) keep pretty. */
+.result-item .result-title, .ct-ct, .ct-ans-title, .ct-gh, #ct-qa summary, .ct-sl-t, .ct-kp :is(h2, h3), .ct-sc .ct-ct { text-wrap-style: pretty; }
+.result-snippet, .ct-fs { text-wrap-style: auto; }
+.ct-ans-text, .ct-ai-text, .ct-kp p { text-wrap-style: pretty; }
 /* Long unbroken strings (URLs, hashes, model numbers) wrap inside the column instead of running past it; descriptions
    hyphenate long words on narrow screens so lines stay even instead of ragged */
 .result-item :is(.result-title, .result-snippet), .ct-ct, .ct-ans-text, .ct-kp, .ct-ai-text { overflow-wrap: anywhere; }
