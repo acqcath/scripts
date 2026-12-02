@@ -751,3 +751,28 @@ test("early listener (v137): degoog's stream asks go to the hooked /api/search, 
   await g.window.fetch("http://x.test/api/search/stream", { method: "POST", headers: {}, body: JSON.stringify({ query: "bye", image: "data:x" }) });
   expect(calls[2]).toBe("http://x.test/api/search/stream");
 });
+
+// v149 ⚑: the product card's data comes with the results (ctProd), so the page can put the card on top before paint
+test("server: product card data rides with the results", async () => {
+  const srv = await import("../files/index.js");
+  const real = globalThis.fetch;
+  const ld = (o) => `<html><head><script type="application/ld+json">${JSON.stringify(o)}</script></head></html>`;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.startsWith("https://shop.example.com/")) return new Response(ld({ "@type": "Product", name: "Acme ZX40 Powered Speaker", brand: "Acme", aggregateRating: { ratingValue: 4.7, reviewCount: 312 }, additionalProperty: [{ name: "Power", value: "700", unitText: "W" }, { name: "Woofer", value: "10 in" }] }), { status: 200, headers: { "content-type": "text/html" } });
+    if (u.startsWith("https://forum.example.org/")) return new Response("<html><p>thread</p></html>", { status: 200, headers: { "content-type": "text/html" } });
+    return new Response("", { status: 404 });
+  };
+  const tdir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-prod-"));
+  srv.default.init({ id: "clean-titles", dir: tdir, fetch: globalThis.fetch });
+  try {
+    const result = { results: [{ url: "https://forum.example.org/t/1" }, { url: "https://shop.example.com/zx40" }] };
+    await srv.prodWith(result, "acme zx40", result.results, async () => true);
+    expect(result.ctProd.n).toBe("acme zx40");
+    expect(result.ctProd.v.name).toBe("Acme ZX40 Powered Speaker");
+    expect(result.ctProd.v.specs[0]).toEqual(["Power", "700 W"]);
+    const none = { results: [{ url: "https://forum.example.org/t/2" }] };
+    await srv.prodWith(none, "acme thread", none.results, async () => true);
+    expect(none.ctProd).toBeUndefined(); // no product page among them: nothing sent
+  } finally { globalThis.fetch = real; }
+}, 15000);

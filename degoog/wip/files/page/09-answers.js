@@ -298,7 +298,10 @@ const ansPass = () => {
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
       const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
       const f = CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
-      if (f) ansVal = { ...f, label: `From ${f.h}` };
+      // A search not worded as a question gets a snippet only as the AI's best guess at a sentence; when the
+      // product/repo card's data came with these results, the card (specs, rating, price) is the answer instead
+      // (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot). A question keeps its snippet on top.
+      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) ansVal = { ...f, label: `From ${f.h}` };
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)

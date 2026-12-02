@@ -240,7 +240,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_learnReset` :111
   - `needsFor` :112
 
-## server/11-rank.js (144 lines)
+## server/11-rank.js (156 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -256,7 +256,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rankWait` :83
   - `globalThis.__ctResults` :84
   - `ctResults` :98
-  - `rankPart` :113
+  - `prodWith` :119
+  - `rankPart` :125
 
 ## server/12-routes.js (514 lines)
   - `statusNow` :7
@@ -454,7 +455,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :187
   - `groups` :188
 
-## page/09-answers.js (354 lines)
+## page/09-answers.js (357 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -470,10 +471,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `fitLine` :251
   - `endOf` :264
   - `ansPass` :269
-  - `ansCopy` :317
-  - `onlyPass` :331
+  - `ansCopy` :320
+  - `onlyPass` :334
 
-## page/10-panels.js (358 lines)
+## page/10-panels.js (377 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -491,8 +492,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceSwap` :232
   - `glanceOn` :246
   - `kpPass` :251
-  - `productPass` :285
-  - `sideRow` :325
+  - `prodCard` :285
+  - `prodEarly` :287
+  - `productPass` :295
+  - `sideRow` :344
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -689,7 +692,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (87 lines)
+## inline.js (88 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)
