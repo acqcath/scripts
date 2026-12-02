@@ -108,7 +108,19 @@ const ctResults = async (result, query, params) => {
   // Asked in parallel with the reranker; a slow Wikidata answer only waits KP_WAIT_MS, then lands in the cache.
   const kn = type === "web" && Number((params && params.page) || 1) <= 1 ? kpQuery(q) : null;
   const kpw = kn ? Promise.race([kpFor(kn).then((v) => { if (v) result.ctKp = { n: kn.toLowerCase(), kp: v }; }, () => {}), new Promise((r) => { const t = setTimeout(r, KP_WAIT_MS); if (t.unref) t.unref(); })]) : null;
-  try { await rankPart(result, q, rs, type); } finally { await doi; await kpw; }
+  // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
+  // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
+  // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
+  // reranker already does (they run side by side), a late answer lands in productFor's cache for the page's own ask.
+  const pw = type === "web" && Number((params && params.page) || 1) <= 1 ? prodWith(result, q, rs) : null;
+  try { await rankPart(result, q, rs, type); } finally { await doi; await kpw; await pw; }
+};
+const PROD_WAIT_MS = 1600;
+export const prodWith = (result, q, rs, check = publicUrl) => {
+  const us = rs.map((r) => r && r.url).filter((u) => /^https?:\/\//.test(u || "")).slice(0, 6);
+  if (!us.length) return null;
+  const run = Promise.all([productFor(q, us, check), srcFor(us).catch(() => null)]).then(([v, src]) => { if (v || src) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null }; }, () => {});
+  return Promise.race([run, new Promise((r) => { const t = setTimeout(r, PROD_WAIT_MS); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {
   const key = `${type}|${q}|${rs.map((r) => r.url).join("|")}`;

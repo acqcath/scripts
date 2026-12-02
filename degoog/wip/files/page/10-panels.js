@@ -282,28 +282,47 @@ const kpPass = () => {
 // are drawn, so it goes in before paint only when it can (never pushing seen results): otherwise at the first result
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
+const prodCard = (j, q) => (j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null);
+// v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
+const prodEarly = (key) => {
+  try {
+    const u = keyURL(key), w = globalThis.__ctPRW;
+    if (!w || Number(u.searchParams.get("page") || 1) > 1) return undefined;
+    const q = (u.searchParams.get("q") || "").trim(), j = w.get(q.toLowerCase());
+    return j && !shaped(q) ? prodCard(j, q) || undefined : undefined;
+  } catch { return undefined; }
+};
 const productPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (PD.key !== key) { Object.assign(PD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-gl-prod").forEach((x) => x.remove()); }
   if (!webTab || SHOW.kp === false || PD.done || !list) return;
   if (!PD.asked) {
-    const nd = ready("needs", key);
-    if (nd === undefined || !list.querySelector(".result-item")) return;
-    PD.asked = true;
-    let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
-    if (pg > 1 || shaped()) { PD.done = true; return; }
-    const rs = topRes(6), q = curQ();
-    bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {
-      if (PD.key !== key) return;
-      PD.d = j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null;
-      if (!PD.d) PD.done = true; else safe("prod", productPass);
-    }, () => { PD.done = true; });
-    return;
+    const pe = list.querySelector(".result-item") ? prodEarly(key) : undefined;
+    if (pe) { PD.asked = true; PD.d = pe; }
+    else {
+      const nd = ready("needs", key);
+      if (nd === undefined || !list.querySelector(".result-item")) return;
+      PD.asked = true;
+      let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+      if (pg > 1 || shaped()) { PD.done = true; return; }
+      const rs = topRes(6), q = curQ();
+      bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {
+        if (PD.key !== key) return;
+        PD.d = prodCard(j, q);
+        if (!PD.d) PD.done = true; else safe("prod", productPass);
+      }, () => { PD.done = true; });
+      return;
+    }
   }
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
-  if (drawnFor !== key) { PD.done = true; meanTop(list, card); return; }
+  if (drawnFor !== key) {
+    // In the pass that draws the results it is the top answer (v149): it takes the AI spot, like the knowledge card
+    PD.done = true; meanTop(list, card);
+    if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); }
+    return;
+  }
   const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
   if (v[0] && v[0].getBoundingClientRect().top >= innerHeight) { PD.done = true; meanTop(list, card); return; }
   const below = v.find((el) => el.getBoundingClientRect().top >= innerHeight);

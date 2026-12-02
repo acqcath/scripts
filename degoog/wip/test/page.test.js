@@ -97,6 +97,7 @@ const run = async (q, opts = {}) => {
   });
   globalThis.__ctAIW = win.__ctAIW = opts.aiw ? new Map(opts.aiw) : new Map(); // the page reads globalThis (the window, in a browser)
   globalThis.__ctPUBW = win.__ctPUBW = new Map(opts.pubw || []); // doi.org result -> publisher name from the server
+  globalThis.__ctPRW = win.__ctPRW = new Map(opts.prw || []); // search -> product/repo card data from the server (v149)
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\n}`)(scope);
   const fire = (nodes) => { for (const m of mos) m.cb([{ type: "childList", addedNodes: nodes }], m); };
   const res = opts.res || REC.searches.find((x) => x.q === q && (opts.type ? x.type === opts.type : !x.type || x.type === "web")).results;
@@ -1047,4 +1048,27 @@ test("picture tiles get a loading frame on Images and result thumbnails", async 
   const v = await run("brookvale bridge", { res: vres });
   const ims = [...v.document.querySelectorAll(".result-thumbnail-wrap img")];
   if (ims.length) expect(ims.every((im) => im.classList.contains("ct-ld"))).toBe(true);
+});
+
+// v149 ⚑: a product search whose card data came with the results gets the card on top (specs, rating), not a store's
+// sales sentence picked as a snippet; without the data the snippet still shows (same results, same AI scores)
+test("page: product card data with the results takes the top spot from a non-question snippet", async () => {
+  const res = [
+    { url: "https://forum.example.org/t/zx40-or-zx50", title: "Acme ZX40 or ZX50?", snippet: "Thinking about the Acme ZX40 for small gigs." },
+    { url: "https://shop.example.com/acme-zx40", title: "Acme ZX40 700W 10-inch Powered Speaker", snippet: "Delivering an accurate, controlled performance, the Acme ZX40 is a great speaker for every stage." },
+    { url: "https://acme.example.com/zx40", title: "ZX40 Overview", snippet: "The ZX40 is the most compact model in its series." },
+  ];
+  const best = { s: "Delivering an accurate, controlled performance, the Acme ZX40 is a great speaker for every stage.", p: 0.92 };
+  const aiw = res.map((r, i) => [aiKeyT(r.url), { p: 0.9, best: i === 1 ? best : null }]);
+  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://acme.example.com/zx40", price: null, rating: { v: 4.7, n: 312 }, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "2016-01-21", from: ["acme.example.com", "shop.example.com"] };
+  let { document, errors } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
+  expect(errors).toEqual([]);
+  const first = document.querySelector("#results-list").firstElementChild;
+  expect(first.classList.contains("ct-gl-prod")).toBe(true);
+  expect(first.textContent).toContain("700 W");
+  expect(document.querySelector("#at-a-glance .ct-ans")).toBeNull();
+  expect(document.querySelector("#at-a-glance .ct-ai")).toBeNull();
+  ({ document } = await run("acme zx40", { res, aiw }));
+  expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
+  expect(document.querySelector(".ct-gl-prod")).toBeNull();
 });
