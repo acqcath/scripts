@@ -15,6 +15,10 @@ const bridge = (route, params = {}, body) => {
 };
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
+// Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
+// early listener (inline.js) never takes one for a new search of yours. v155 ⚑: each People also ask answer cleared
+// this search's AI verdicts, and the snippet picked again later fell back to the word rule's (worse) sentence.
+const BG = { headers: { "X-CT-BG": "1" } };
 // The answer AI's verdicts ride along in degoog's own search answers (ctRel per result, ctBest = its best sentence):
 // read here, before degoog draws the results, so relevance and the featured snippet use them in the same pass
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
@@ -27,6 +31,8 @@ window.fetch = async (input, init) => {
     if (u.origin === location.origin && u.pathname.startsWith("/api/plugin/")) path = u.pathname + u.search;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
+  // a background search for another question (People also ask): its verdicts are not about your results (v155)
+  if (search && init === BG) { try { if ((new URL(typeof input === "string" ? input : input.url, location.href).searchParams.get("q") || "").trim().toLowerCase() !== curQ().trim().toLowerCase()) return _fetch0(input, init); } catch {} }
   if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
     const r = await _fetch0(input, init);
     try {

@@ -63,9 +63,31 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - M1 recorder + Settings: page records per search (normalized query, shown order with each result's Google position
   ctPos, which result opened, time away via visibilitychange/pagehide, re-search of the same query, sitting gaps);
   server stores it under /app/data/plugins/clean-titles/personal/ only (never repo/status text; status = counts).
-  Settings: "Personalized results" on/off (default on = shadow until proven). Cheap: one beacon per opened result.
+  Settings: "Personalized results" on/off, default OFF (user 2026-12-03: best experience without giving info, better
+  if they choose to log it locally). Cheap: one beacon per opened result.
+  Same release: EVERY feature that keeps data from searches beyond the open tab moves under this one toggle, and gets a
+  data-free version when it can still work without (inventory of origin/main v156, file:line):
+  - typo fixer learning (server/07 learned.json, own "learn words" switch): fold into the toggle; off = SymSpell
+    dictionary + trends + names only (already works). Remove the separate switch (one place).
+  - unsolved-search layout learning (server/10 learn file, SHOW.learn): toggle; off = the needs call alone.
+  - anti-SEO auto-Lower (server/06 sites-auto.json, page ct-sites-auto): cross-search counts only with the toggle;
+    off = judge each result on this page alone (copy/stale/M3b model) and lower it within this page; nothing kept.
+    Existing auto Lower entries: give back on upgrade when the toggle is off.
+  - first-screen cutoff (server/10 cut.json, median of the last 200 searches): off = derive from this search's own
+    results (no store); on = may keep the history median.
+  - ct-newsy (page/08 localStorage, 12 h of search hashes): toggle; off = the needs call decides News early.
+  - quick-view domain fail counts (server/04 qv-domains.json, reveals domains tapped): off = keep failures in memory
+    for the running process only, never written.
+  - delete all data (personal/, learned.json, learn, cut.json, sites-auto counts, ct-newsy) when the toggle goes off
+    or "Delete all" is tapped.
+  Not personal (stay): ⚑ reports (sent by choice), perf.json/engine health (no searches), skeleton shapes, settings,
+  sessionStorage (dies with the tab).
 - M2 /embed: Qwen3-Embedding-0.6B in vision/app.py (one batched call per search, cached); server stores the
   search's vector with its record; down -> exact normalized match.
+- M2b in-tab context, no storage (user approved 2026-12-03; Bennett et al. SIGIR 2012: session behavior gives most of
+  the gain in longer sessions): this tab's earlier searches (sessionStorage only) pick the meaning of an ambiguous
+  search (meaning switcher + /embed) and a re-search of the same meaning counts as "the last results missed" for the
+  page's own choices. Works with the toggle off.
 - M3 scorer + shadow + replay gate: keep estimate per PERSONAL.md (position baseline from unmoved impressions,
   empirical-Bayes shrinkage URL -> site-in-topic -> site -> baseline, kernel width from own NN distances, sitting gap
   from own gap distribution, dwell 2-component fit gated by BIC), reorder within googleLead tiers only, every "Never"

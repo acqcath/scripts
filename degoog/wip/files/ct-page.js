@@ -1,5 +1,5 @@
-// clean-titles v154
-const CT_VER = "v154";
+// clean-titles v156
+const CT_VER = "v156";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -186,7 +186,7 @@ const capSites = (items, q, psl, cap = 2) => {
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
 // reuse it): listCtx(q, psl, prefs) with prefs = {site: "prefer" | "lower" | "hide"} (missing = normal).
-const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named: namedSites(q, psl), count: new Map(), prefs, cap: 2, docs: docsFor(q), docsDone: false, nav: navName(q), navDone: false });
+const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named: namedSites(q, psl), count: new Map(), prefs, cap: 2, nav: navName(q), navDone: false });
 // ===== Site searches ("asura scans", "asurascaxs") =====
 // A search of 1-3 words whose letters, joined, are a site's name (its domain's first label), allowing 1-2 typos
 // for longer names. The site with that name that has the most results on the page is the one meant: its top result
@@ -236,17 +236,6 @@ const filterSite = (q) => {
 const onlyLine = (q, sites) => { const d = filterSite(q); return d && sites.slice(0, 10).filter((x) => x === d).length < 3 ? d : ""; };
 // The site: search the line runs when tapped: the named word is replaced by the operator
 const onlyQuery = (q, d) => { const w = Object.keys(FILTER_SITE).find((k) => FILTER_SITE[k] === d && new RegExp(`\\b${k}\\b`, "i").test(q)); return `${String(q).replace(w ? new RegExp(`\\s*\\b${w}\\b\\s*`, "i") : /$^/, " ").trim()} site:${d}`; };
-// Programming searches: the official docs result goes first. Keys are words of the search, values host suffixes.
-const DOCS = { react: ["react.dev"], reactjs: ["react.dev"], javascript: ["developer.mozilla.org"], js: ["developer.mozilla.org"], css: ["developer.mozilla.org"], html: ["developer.mozilla.org"], dom: ["developer.mozilla.org"], python: ["docs.python.org"], typescript: ["typescriptlang.org"], ts: ["typescriptlang.org"], rust: ["doc.rust-lang.org", "docs.rs"], golang: ["go.dev", "pkg.go.dev"], nodejs: ["nodejs.org"], node: ["nodejs.org"], kotlin: ["kotlinlang.org"], django: ["docs.djangoproject.com"], flask: ["flask.palletsprojects.com"], vue: ["vuejs.org"], vuejs: ["vuejs.org"], angular: ["angular.dev"], svelte: ["svelte.dev"], nextjs: ["nextjs.org"], tailwind: ["tailwindcss.com"], numpy: ["numpy.org"], pandas: ["pandas.pydata.org"], git: ["git-scm.com"], docker: ["docs.docker.com"], kubernetes: ["kubernetes.io"], postgres: ["postgresql.org"], postgresql: ["postgresql.org"], sqlite: ["sqlite.org"], php: ["php.net"], csharp: ["learn.microsoft.com"], dotnet: ["learn.microsoft.com"], powershell: ["learn.microsoft.com"], bun: ["bun.sh", "bun.com"], deno: ["docs.deno.com"] };
-// Only searches that also look like code (a known API-ish word or camelCase), so "python snake" or "rust removal" don't
-const CODEY = /\p{Ll}\p{Lu}|\b(?:function|method|class|array|map|filter|reduce|string|list|dict|object|async|await|promise|hook|hooks|use\w+|component|props|state|import|export|module|install|syntax|error|exception|loop|for loop|while|lambda|regex|json|api|query|selector|flexbox|grid|type|types|interface|enum|struct|trait|macro|decorator|generator|iterator|cleanup|effect|ref|context|router|config|cli|command|tutorial|docs?|example)\b/u;
-const docsFor = (q) => {
-  const s = String(q || "");
-  const words = s.toLowerCase().split(/[^a-z0-9#]+/).filter(Boolean);
-  const k = words.find((w) => DOCS[w]);
-  if (!k || words.length < 2 || !CODEY.test(s)) return null; // a bare "python" wants python.org, not its docs
-  return DOCS[k];
-};
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ""; } };
 const WEIGHT = { prefer: 0, lower: 2 };
 // items: [{url, title, ...}] in page order. Returns {shown, dups, hidden (Hide pref), capped (past the cap with no
@@ -265,24 +254,19 @@ const planPage = (items, ctx) => {
   const kept = recs.filter((r) => (ctx.prefs[r.site] === "hide" ? (hidden.push(r), false) : true));
   const w = (r) => WEIGHT[ctx.prefs[r.site]] ?? 1;
   kept.sort((a, b) => w(a) - w(b)); // stable: rank order kept inside each group
-  // Programming search: the official docs result goes first (first page only: later pages never move what's above)
-  if (ctx.docs && !ctx.docsDone) {
-    ctx.docsDone = true;
-    const i = kept.findIndex((r) => { const h = hostOf(r.url); return ctx.docs.some((d) => h === d || h.endsWith(`.${d}`)); });
-    if (i > 0 && ctx.prefs[kept[i].site] !== "lower") kept.unshift(kept.splice(i, 1)[0]);
-  }
-  // Site search (first page only): the site meant first, one result of it shown, its look-alikes folded under it
+  // Site search (first page only): one result of the site meant shown, its look-alikes folded under it
   let navSite = "", alike = new Set();
   if (ctx.nav && !ctx.navDone) {
     ctx.navDone = true;
     const m = new Map();
     kept.forEach((r, i) => { const d = navDist(ctx.nav, r.site); if (d <= 2 && ctx.prefs[r.site] !== "lower") { const x = m.get(r.site) || { d, n: 0, i }; x.n++; m.set(r.site, x); } });
-    const best = [...m].sort((a, b) => b[1].n - a[1].n || a[1].d - b[1].d || a[1].i - b[1].i)[0];
+    // The site meant = the matching site ranked highest (Google's order leads, v156): nothing moves; its look-alikes
+    // fold under it and only its first page shows
+    const best = [...m].sort((a, b) => a[1].i - b[1].i)[0];
     if (best) {
       navSite = best[0];
       alike = new Set([...m.keys()].filter((s) => s !== navSite));
       ctx.navSite = navSite;
-      kept.unshift(kept.splice(best[1].i, 1)[0]);
     }
   }
   const shown = [], folds = new Map();
@@ -367,10 +351,6 @@ const unblockText = (block, domain) => {
 // Essay-writing services (contract cheating). From well-known names, not a fetched list.
 const CHEAT_SITES = new Set(["ukessays.com", "essaypro.com", "edubirdie.com", "papersowl.com", "studybay.com", "99papers.com", "grademiners.com", "essayshark.com", "writemypaper4me.org", "myassignmenthelp.com", "paperhelp.org", "speedypaper.com", "essaywriter.org", "ivoryresearch.com", "assignmentexpert.com"]);
 const SEO_BAIT = /\b(?:search volume|keyword difficulty|monthly searches|cpc (?:of|is)|related keywords|keyword ideas for|people also search for|searches per month)\b/i;
-// Phrases that mostly come from text generators; a strong one alone counts, else it takes two
-const AI_STRONG = /\b(?:as an ai(?: language model)?|i hope this helps|delve[sd]? into|in today'?s (?:fast-paced|digital|ever-(?:changing|evolving))|navigat(?:e|ing) the (?:complexities|intricacies)|a testament to)\b/i;
-const AI_WEAK = [/\bin conclusion\b/i, /\bit'?s (?:important|worth) (?:to note|noting)\b/i, /\btapestry\b/i, /\bgame[- ]changer\b/i, /\belevate your\b/i, /\bunlock(?:ing)? the (?:power|potential|secrets)\b/i, /\bwhether you'?re an? [^.]{2,40} or an?\b/i, /\bseamless(?:ly)?\b/i, /\bembark on\b/i, /\bever-evolving\b/i, /\bcomprehensive guide\b/i];
-const aiTell = (t) => AI_STRONG.test(t) || AI_WEAK.filter((r) => r.test(t)).length >= 2;
 // "Best ... 2023" when it's no longer 2023 (from March on, last year's list counts as stale too)
 const staleBest = (title, now) => {
   if (!/\b(?:best|top \d+)\b/i.test(title)) return false;
@@ -402,7 +382,6 @@ const seoSigns = (items, psl, now = Date.now()) => {
     if (CHEAT_SITES.has(d)) add(d, "cheat");
     if (SEO_BAIT.test(text)) add(d, "bait");
     if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
-    if (aiTell(text)) add(d, "ai");
     // Same long title and mostly the same snippet as a result already shown from another site: a copy (the first
     // is taken as the original). Paper hosts are left out: the same paper is often on several of them, all genuine.
     const k = titleKey(title), w = snipWords(it.snippet);
@@ -414,9 +393,10 @@ const seoSigns = (items, psl, now = Date.now()) => {
   }
   return { seen: [...seen], hit };
 };
-// A site is lowered when it showed signs on most searches it was in, after enough searches to tell
-const SEO_MIN = 5;
-const seoVerdict = (t) => !!t && t.seen >= SEO_MIN && t.hits * 2 > t.seen;
+// A site is lowered once its sign rate is above one half with 95% posterior probability (uniform Beta prior, v156:
+// replaces a fixed 5-search minimum). P(rate > 1/2 | h of n) = P(Binomial(n+1, 1/2) <= h): 4 of 4 is enough, 3 of 5 isn't.
+const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
+const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
 
 // ===== Paywall tag =====
 // Sites where most articles need a subscription (hard or tight metered paywalls). Hand-kept, well-known names only;
@@ -1606,7 +1586,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -1625,6 +1605,10 @@ const bridge = (route, params = {}, body) => {
 };
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
+// Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
+// early listener (inline.js) never takes one for a new search of yours. v155 ⚑: each People also ask answer cleared
+// this search's AI verdicts, and the snippet picked again later fell back to the word rule's (worse) sentence.
+const BG = { headers: { "X-CT-BG": "1" } };
 // The answer AI's verdicts ride along in degoog's own search answers (ctRel per result, ctBest = its best sentence):
 // read here, before degoog draws the results, so relevance and the featured snippet use them in the same pass
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
@@ -1637,6 +1621,8 @@ window.fetch = async (input, init) => {
     if (u.origin === location.origin && u.pathname.startsWith("/api/plugin/")) path = u.pathname + u.search;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
+  // a background search for another question (People also ask): its verdicts are not about your results (v155)
+  if (search && init === BG) { try { if ((new URL(typeof input === "string" ? input : input.url, location.href).searchParams.get("q") || "").trim().toLowerCase() !== curQ().trim().toLowerCase()) return _fetch0(input, init); } catch {} }
   if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
     const r = await _fetch0(input, init);
     try {
@@ -2038,7 +2024,6 @@ const listPass = () => {
     let q = "";
     try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
     LP = { key, first: fresh[0], ctx: CT.listCtx(q, PSL(), sitePrefs()), pend: [] };
-    if (SHOW.plain === false) LP.ctx.docs = null; // "official docs first" is part of the plain-lists switch
   }
   const items = [];
   for (const el of fresh) {
@@ -2782,7 +2767,7 @@ const earlyStart = () => {
       if (early.get("img")?.key === key) return;
       const e = { key, data: undefined };
       early.set("img", e);
-      fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`).then((x) => (x.ok ? x.json() : null))
+      fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => {
           e.data = j && Array.isArray(j.results) ? j : null;
           // Image AI scores the row's pictures now, in parallel with the web results
@@ -2794,7 +2779,7 @@ const earlyStart = () => {
       if (early.get(name)?.key === key) return;
       const e = { key, data: undefined };
       early.set(name, e);
-      fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`).then((x) => (x.ok ? x.json() : null))
+      fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => { e.data = j && Array.isArray(j.results) ? j : null; }, () => { e.data = null; });
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
@@ -3142,7 +3127,7 @@ const paa = () => {
       const ans = new Map();
       // The answer: of the question's top 8 results, the passage the answer AI (a reranker on the PC's GPU) says answers it
       // best; too weak an answer = no answer. Without the AI: the first result with a description.
-      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`).then((r) => (r.ok ? r.json() : null))
+      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`, BG).then((r) => (r.ok ? r.json() : null))
         .then(async (sj) => {
           // Only results about the question's own words ("nose", "dry"), not just its question word ("why")
           const c = (sj && Array.isArray(sj.results) ? sj.results : []).filter((x) => x && x.url && x.snippet).slice(0, 8).filter((x) => CT.qaAbout(text, `${x.title || ""} ${x.snippet}`));
@@ -3466,6 +3451,8 @@ const snapTake = (state) => {
   const all = document.body.querySelectorAll("*");
   for (const e of all) {
     if (e.closest("script, style, svg, template")) continue;
+    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
+    const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
     const cs = getComputedStyle(e);
@@ -4688,6 +4675,18 @@ const endOf = (el) => {
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
 };
+// The snippet shown for a search stays that search's snippet (v155 ⚑, the user: "that better persist no matter what"):
+// any later pick for the same words (back/forward, a reload, a redraw, AI verdicts lost meanwhile) shows the same
+// sentence while its page is still among the results. This tab only (sessionStorage), last 100 searches.
+const SNIP_KEY = "ct-snip";
+const snipMem = (q, v) => {
+  const k = String(q || "").trim().toLowerCase();
+  let m = {}; try { m = JSON.parse(sessionStorage.getItem(SNIP_KEY) || "{}") || {}; } catch {}
+  if (v === undefined) return m[k];
+  delete m[k]; m[k] = v;
+  const ks = Object.keys(m); for (const x of ks.slice(0, Math.max(0, ks.length - 100))) delete m[x];
+  try { sessionStorage.setItem(SNIP_KEY, JSON.stringify(m)); } catch {}
+};
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
@@ -4719,11 +4718,12 @@ const ansPass = () => {
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
       const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
-      const f = CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
+      const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
+      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
       // A search not worded as a question gets a snippet only as the AI's best guess at a sentence; when the
       // product/repo card's data came with these results, the card (specs, rating, price) is the answer instead
       // (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot). A question keeps its snippet on top.
-      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) ansVal = { ...f, label: `From ${f.h}` };
+      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
