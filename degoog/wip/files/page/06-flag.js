@@ -172,6 +172,8 @@ const snapTake = (state) => {
   const all = document.body.querySelectorAll("*");
   for (const e of all) {
     if (e.closest("script, style, svg, template")) continue;
+    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
+    const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
     const cs = getComputedStyle(e);
