@@ -60,7 +60,7 @@ Status: the first milestone without [done] is next; all [done] = DONE (last run 
 Each run: read QUICKSTART.md, MAP.md line ranges, this file only. Take the next free version from `git log -3 origin/main`.
 Release from a fresh `origin/main` branch (cherry-pick nothing from here except this file's notes); keep this file
 updated on personal-wip (done / next / decisions / measured minutes) after every milestone.
-- M1 recorder + Settings: page records per search (normalized query, shown order with each result's Google position
+- M1 [done v157, PR #166, 11 min measured 08:43-08:54 UTC 2026-12-03] recorder + Settings: page records per search (normalized query, shown order with each result's Google position
   ctPos, which result opened, time away via visibilitychange/pagehide, re-search of the same query, sitting gaps);
   server stores it under /app/data/plugins/clean-titles/personal/ only (never repo/status text; status = counts).
   Settings: "Personalized results" on/off, default OFF (user 2026-12-03: best experience without giving info, better
@@ -131,6 +131,9 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 
 ## Chain notes
 - pacing: 2026-12-03 01:51 ET the user's session was 81% used (reset 3:40 AM ET), week 21% (reset Wed 12 PM ET), app warned 'run out Saturday'. Log each run's minutes here; cost per run unknown until measured.
+- run log: M1 v157 11 min (08:43-08:54 UTC, 2026-12-03 3:43 AM ET): code read + server/page edits + 2 new tests + headless (4.6 min of it) + release.
+- M1 decisions (mine, unattended): recorder lives server-side in the results hook (`recSearch`: shown order after googleLead + Google position; no extra request) + 2 page beacons via /rec: "o" at click (place among shown results), "b" when the tab comes back (away ms; a background-tab open gets none). Log = personal/log.jsonl, capped at 5 MB (older half dropped). "Delete all" button deferred to M5 (degoog's settings schema has no button type known yet); turning the switch off deletes everything (`persDrop`). Off-mode cutoff: none (every block with a share is fetched; placement already uses the page's own results). Off-mode anti-SEO: a result with a sign on this page gets Lower within the page (never a site the user set). ct-newsy/ct-visual/ct-qvs use sessionStorage when off (KEEP, page/01). On upgrade (default off) all old learned data is deleted and auto-Lowered sites go back to Normal. CMU course cache files left (public data cache, not search history).
+- learned: QUICKSTART "Personalized results (v157)" line says where the gate is; any new search-data feature must check PERSONAL/PERS and be added to persDrop.
 - watchdog: trig_0158nSJP7k7kyNaqu4BvAVQT (hourly; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
@@ -140,11 +143,10 @@ Do first
 2. Sparse clone per degoog/wip/QUICKSTART.md; `git fetch origin personal-wip`; read degoog/wip/PERSONAL.md from FETCH_HEAD (design + "Build chain" milestones + "Chain notes"). Push 403 -> add_repo(acqcath, scripts, access=push).
 3. Take the first milestone not marked [done]. Read only the MAP.md line ranges it needs.
 Work
-- Build it on a fresh branch off origin/main named after the next free version (git log -3 origin/main), tests + headless check per QUICKSTART, release, PR, merge (standing permission). Private data never in the repo or status text.
+- Build it on a fresh branch off origin/main named after the next free version (git log -3 origin/main), tests + headless check per QUICKSTART, release, PR, merge (standing permission). Private data never in the repo or status text. Anything cut gets a row in degoog/wip/CUTS.md in the same commit.
 - On personal-wip: mark the milestone [done] with its version and measured minutes (clock at start and end), add decisions and learned facts, push.
-- Then, if a milestone is left: list_triggers (never more than one pending "degoog-personal run"), create_trigger name "degoog-personal run", run_once_at = now + 1 minute if it is 1-10 AM America/New_York, else now + 5 hours (the user needs ~30% of each daytime usage window; on 2026-12-03 the week was 21% used and the app warned it would run out before the Dec 9 reset, so never more than one run per daytime window), initiation human_request, notifications push on, prompt = this exact text (copy from PERSONAL.md "Run prompt").
+- Then, if a milestone is left: list_triggers (never more than one pending "degoog-personal run"), create_trigger name "degoog-personal run", run_once_at = now + 1 minute if it is 1-10 AM America/New_York, else now + 5 hours (the user needs ~30% of each daytime usage window; on 2026-12-03 the week was 21% used and the app warned it would run out before the Dec 9 reset, so never more than one run per daytime window), initiation human_request, notifications push on, prompt = the exact text of PERSONAL.md "Run prompt".
 - If none is left: confirm the status feed (WebFetch https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h) shows the newest version (if the PC hasn't installed yet, say so), disable the watchdog (id in Chain notes) with update_trigger enabled=false, send a push notification with what shipped.
 - A run that errors twice or ends with no commit: no successor; push notification saying what broke.
-Decided (user): Google's ranking leads; no filter bubble; recorded searches stay private; don't boost Wikipedia; no browser-history import for them (the feature exists); no badges on results.
+Decided (user): Google's ranking leads; no filter bubble; recorded searches stay private; don't boost Wikipedia; no browser-history import for them (the feature exists); no badges on results; best experience with no personal data, personalization (default off, local only) only adds.
 Done when: M1-M8, M2b and M3b [done], merged to main, feed shows the version.
-
