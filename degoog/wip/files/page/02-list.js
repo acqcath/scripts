@@ -216,7 +216,6 @@ const listPass = () => {
     let q = "";
     try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
     LP = { key, first: fresh[0], ctx: CT.listCtx(q, PSL(), sitePrefs()), pend: [] };
-    if (SHOW.plain === false) LP.ctx.docs = null; // "official docs first" is part of the plain-lists switch
   }
   const items = [];
   for (const el of fresh) {

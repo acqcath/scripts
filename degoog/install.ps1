@@ -20,6 +20,8 @@ export const kpQuery = (q) => {
   if (/\p{Ll}\p{Lu}/u.test(s) || s.split(" ").some((w) => /\d\p{L}|\p{L}\d/u.test(w) && !KP_MODEL.test(w))) return null;
   return s;
 };
+export const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
+export const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -1156,10 +1158,9 @@ export const aiStatus = (data) => {
 // ===== Anti-SEO auto-Lower =====
 // Each search's first page sends its signs (core seoSigns: copies, SEO-bait wording, stale "best 20XX" lists, AI
 // tells, essay-writing services). Per site: searches it was in, and how many of those showed a sign. A site with
-// signs on most of at least SEO_MIN searches is set to Lower in degoog's score list, marked auto. Only Lower, ever.
+// sign rate above one half with 95% posterior probability (core seoVerdict, copied in by build.py) is set to Lower in degoog's score list, marked auto. Only Lower, ever.
 // A site you've set yourself is never counted, and changing an auto one yourself stops auto for it for good.
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
-const SEO_MIN = 5;
 let SEO_ON = true;
 const autoFile = () => `${DIR}/sites-auto.json`;
 let AUTO = null;
@@ -1181,6 +1182,15 @@ export const seoReport = (raw) => queueSites(async () => {
   try { lists = dg ? await dg.readDomainLists() : null; } catch {}
   const mine = lists ? sitesFromLists(lists.domainBlockList, lists.domainScoreList) : {};
   const A = readAuto(), lower = [];
+  let gave = false;
+  // v156: counts kept before then included the cut "AI wording" sign: start every site's count over once, and give
+  // back sites it lowered (they re-earn Lower from the signs left). Sites you set or switched off are untouched.
+  if (A._v !== 2 && lists) {
+    const back = Object.keys(A).filter((d) => A[d] && A[d].auto && !A[d].off && mine[d] === "lower");
+    for (const d of Object.keys(A)) if (A[d] && typeof A[d] === "object" && !A[d].off) A[d] = { seen: 0, hits: 0 };
+    if (back.length && dg) { const nx = applySites(lists.domainBlockList, lists.domainScoreList, Object.fromEntries(back.map((d) => [d, "normal"]))); await dg.writeDomainList("domainScoreList", nx.score); lists.domainScoreList = nx.score; for (const d of back) delete mine[d]; gave = true; }
+    A._v = 2;
+  }
   for (const d of new Set(seen)) {
     const t = (A[d] ||= { seen: 0, hits: 0 });
     if (t.off) continue;
@@ -1188,7 +1198,7 @@ export const seoReport = (raw) => queueSites(async () => {
     if (mine[d]) continue; // your own choice: not counted
     t.seen++;
     if (Array.isArray(hit[d]) && hit[d].length) t.hits++;
-    if (t.seen >= SEO_MIN && t.hits * 2 > t.seen) lower.push(d);
+    if (seoVerdict(t)) lower.push(d);
   }
   if (lower.length && dg && lists) {
     const delta = Object.fromEntries(lower.map((d) => [d, "lower"]));
@@ -1200,7 +1210,7 @@ export const seoReport = (raw) => queueSites(async () => {
   const keys = Object.keys(A);
   if (keys.length > 5000) for (const d of keys) if (!A[d].auto && !A[d].off && A[d].hits === 0 && A[d].seen <= 1) delete A[d];
   fs.writeFileSync(autoFile(), JSON.stringify(A));
-  if (lower.length) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
+  if ((lower.length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
 });
 // ----- server/07-typo.js: typo fixer and related searches (word list, trends, learned names, Bing) -----
 // ===== Typo fixing and related searches, without Google =====
@@ -2773,8 +2783,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v155
-const CT_VER = "v155";
+// clean-titles v156
+const CT_VER = "v156";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2961,7 +2971,7 @@ const capSites = (items, q, psl, cap = 2) => {
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
 // reuse it): listCtx(q, psl, prefs) with prefs = {site: "prefer" | "lower" | "hide"} (missing = normal).
-const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named: namedSites(q, psl), count: new Map(), prefs, cap: 2, docs: docsFor(q), docsDone: false, nav: navName(q), navDone: false });
+const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named: namedSites(q, psl), count: new Map(), prefs, cap: 2, nav: navName(q), navDone: false });
 // ===== Site searches ("asura scans", "asurascaxs") =====
 // A search of 1-3 words whose letters, joined, are a site's name (its domain's first label), allowing 1-2 typos
 // for longer names. The site with that name that has the most results on the page is the one meant: its top result
@@ -3011,17 +3021,6 @@ const filterSite = (q) => {
 const onlyLine = (q, sites) => { const d = filterSite(q); return d && sites.slice(0, 10).filter((x) => x === d).length < 3 ? d : ""; };
 // The site: search the line runs when tapped: the named word is replaced by the operator
 const onlyQuery = (q, d) => { const w = Object.keys(FILTER_SITE).find((k) => FILTER_SITE[k] === d && new RegExp(`\\b${k}\\b`, "i").test(q)); return `${String(q).replace(w ? new RegExp(`\\s*\\b${w}\\b\\s*`, "i") : /$^/, " ").trim()} site:${d}`; };
-// Programming searches: the official docs result goes first. Keys are words of the search, values host suffixes.
-const DOCS = { react: ["react.dev"], reactjs: ["react.dev"], javascript: ["developer.mozilla.org"], js: ["developer.mozilla.org"], css: ["developer.mozilla.org"], html: ["developer.mozilla.org"], dom: ["developer.mozilla.org"], python: ["docs.python.org"], typescript: ["typescriptlang.org"], ts: ["typescriptlang.org"], rust: ["doc.rust-lang.org", "docs.rs"], golang: ["go.dev", "pkg.go.dev"], nodejs: ["nodejs.org"], node: ["nodejs.org"], kotlin: ["kotlinlang.org"], django: ["docs.djangoproject.com"], flask: ["flask.palletsprojects.com"], vue: ["vuejs.org"], vuejs: ["vuejs.org"], angular: ["angular.dev"], svelte: ["svelte.dev"], nextjs: ["nextjs.org"], tailwind: ["tailwindcss.com"], numpy: ["numpy.org"], pandas: ["pandas.pydata.org"], git: ["git-scm.com"], docker: ["docs.docker.com"], kubernetes: ["kubernetes.io"], postgres: ["postgresql.org"], postgresql: ["postgresql.org"], sqlite: ["sqlite.org"], php: ["php.net"], csharp: ["learn.microsoft.com"], dotnet: ["learn.microsoft.com"], powershell: ["learn.microsoft.com"], bun: ["bun.sh", "bun.com"], deno: ["docs.deno.com"] };
-// Only searches that also look like code (a known API-ish word or camelCase), so "python snake" or "rust removal" don't
-const CODEY = /\p{Ll}\p{Lu}|\b(?:function|method|class|array|map|filter|reduce|string|list|dict|object|async|await|promise|hook|hooks|use\w+|component|props|state|import|export|module|install|syntax|error|exception|loop|for loop|while|lambda|regex|json|api|query|selector|flexbox|grid|type|types|interface|enum|struct|trait|macro|decorator|generator|iterator|cleanup|effect|ref|context|router|config|cli|command|tutorial|docs?|example)\b/u;
-const docsFor = (q) => {
-  const s = String(q || "");
-  const words = s.toLowerCase().split(/[^a-z0-9#]+/).filter(Boolean);
-  const k = words.find((w) => DOCS[w]);
-  if (!k || words.length < 2 || !CODEY.test(s)) return null; // a bare "python" wants python.org, not its docs
-  return DOCS[k];
-};
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ""; } };
 const WEIGHT = { prefer: 0, lower: 2 };
 // items: [{url, title, ...}] in page order. Returns {shown, dups, hidden (Hide pref), capped (past the cap with no
@@ -3040,24 +3039,19 @@ const planPage = (items, ctx) => {
   const kept = recs.filter((r) => (ctx.prefs[r.site] === "hide" ? (hidden.push(r), false) : true));
   const w = (r) => WEIGHT[ctx.prefs[r.site]] ?? 1;
   kept.sort((a, b) => w(a) - w(b)); // stable: rank order kept inside each group
-  // Programming search: the official docs result goes first (first page only: later pages never move what's above)
-  if (ctx.docs && !ctx.docsDone) {
-    ctx.docsDone = true;
-    const i = kept.findIndex((r) => { const h = hostOf(r.url); return ctx.docs.some((d) => h === d || h.endsWith(`.${d}`)); });
-    if (i > 0 && ctx.prefs[kept[i].site] !== "lower") kept.unshift(kept.splice(i, 1)[0]);
-  }
-  // Site search (first page only): the site meant first, one result of it shown, its look-alikes folded under it
+  // Site search (first page only): one result of the site meant shown, its look-alikes folded under it
   let navSite = "", alike = new Set();
   if (ctx.nav && !ctx.navDone) {
     ctx.navDone = true;
     const m = new Map();
     kept.forEach((r, i) => { const d = navDist(ctx.nav, r.site); if (d <= 2 && ctx.prefs[r.site] !== "lower") { const x = m.get(r.site) || { d, n: 0, i }; x.n++; m.set(r.site, x); } });
-    const best = [...m].sort((a, b) => b[1].n - a[1].n || a[1].d - b[1].d || a[1].i - b[1].i)[0];
+    // The site meant = the matching site ranked highest (Google's order leads, v156): nothing moves; its look-alikes
+    // fold under it and only its first page shows
+    const best = [...m].sort((a, b) => a[1].i - b[1].i)[0];
     if (best) {
       navSite = best[0];
       alike = new Set([...m.keys()].filter((s) => s !== navSite));
       ctx.navSite = navSite;
-      kept.unshift(kept.splice(best[1].i, 1)[0]);
     }
   }
   const shown = [], folds = new Map();
@@ -3142,10 +3136,6 @@ const unblockText = (block, domain) => {
 // Essay-writing services (contract cheating). From well-known names, not a fetched list.
 const CHEAT_SITES = new Set(["ukessays.com", "essaypro.com", "edubirdie.com", "papersowl.com", "studybay.com", "99papers.com", "grademiners.com", "essayshark.com", "writemypaper4me.org", "myassignmenthelp.com", "paperhelp.org", "speedypaper.com", "essaywriter.org", "ivoryresearch.com", "assignmentexpert.com"]);
 const SEO_BAIT = /\b(?:search volume|keyword difficulty|monthly searches|cpc (?:of|is)|related keywords|keyword ideas for|people also search for|searches per month)\b/i;
-// Phrases that mostly come from text generators; a strong one alone counts, else it takes two
-const AI_STRONG = /\b(?:as an ai(?: language model)?|i hope this helps|delve[sd]? into|in today'?s (?:fast-paced|digital|ever-(?:changing|evolving))|navigat(?:e|ing) the (?:complexities|intricacies)|a testament to)\b/i;
-const AI_WEAK = [/\bin conclusion\b/i, /\bit'?s (?:important|worth) (?:to note|noting)\b/i, /\btapestry\b/i, /\bgame[- ]changer\b/i, /\belevate your\b/i, /\bunlock(?:ing)? the (?:power|potential|secrets)\b/i, /\bwhether you'?re an? [^.]{2,40} or an?\b/i, /\bseamless(?:ly)?\b/i, /\bembark on\b/i, /\bever-evolving\b/i, /\bcomprehensive guide\b/i];
-const aiTell = (t) => AI_STRONG.test(t) || AI_WEAK.filter((r) => r.test(t)).length >= 2;
 // "Best ... 2023" when it's no longer 2023 (from March on, last year's list counts as stale too)
 const staleBest = (title, now) => {
   if (!/\b(?:best|top \d+)\b/i.test(title)) return false;
@@ -3177,7 +3167,6 @@ const seoSigns = (items, psl, now = Date.now()) => {
     if (CHEAT_SITES.has(d)) add(d, "cheat");
     if (SEO_BAIT.test(text)) add(d, "bait");
     if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
-    if (aiTell(text)) add(d, "ai");
     // Same long title and mostly the same snippet as a result already shown from another site: a copy (the first
     // is taken as the original). Paper hosts are left out: the same paper is often on several of them, all genuine.
     const k = titleKey(title), w = snipWords(it.snippet);
@@ -3189,9 +3178,10 @@ const seoSigns = (items, psl, now = Date.now()) => {
   }
   return { seen: [...seen], hit };
 };
-// A site is lowered when it showed signs on most searches it was in, after enough searches to tell
-const SEO_MIN = 5;
-const seoVerdict = (t) => !!t && t.seen >= SEO_MIN && t.hits * 2 > t.seen;
+// A site is lowered once its sign rate is above one half with 95% posterior probability (uniform Beta prior, v156:
+// replaces a fixed 5-search minimum). P(rate > 1/2 | h of n) = P(Binomial(n+1, 1/2) <= h): 4 of 4 is enough, 3 of 5 isn't.
+const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
+const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
 
 // ===== Paywall tag =====
 // Sites where most articles need a subscription (hard or tight metered paywalls). Hand-kept, well-known names only;
@@ -4381,7 +4371,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, docsFor, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, SEO_MIN, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4819,7 +4809,6 @@ const listPass = () => {
     let q = "";
     try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
     LP = { key, first: fresh[0], ctx: CT.listCtx(q, PSL(), sitePrefs()), pend: [] };
-    if (SHOW.plain === false) LP.ctx.docs = null; // "official docs first" is part of the plain-lists switch
   }
   const items = [];
   for (const el of fresh) {
@@ -9817,7 +9806,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v155): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v156): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

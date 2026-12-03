@@ -160,13 +160,15 @@ test("anti-SEO signs: copies, bait, stale lists, AI tells, essay sites; not pape
     { url: "https://www.reddit.com/r/keyboards/comments/x/best_keyboard_2023/", title: "Best mechanical keyboard 2023?", snippet: "Looking for one" },
     { url: "https://bestlists.example.com/kb", title: "10 Best Mechanical Keyboards of 2024", snippet: "Our picks" },
     { url: "https://kw.example.net/x", title: "react hooks", snippet: "react hooks has a search volume of 12k and keyword difficulty 40" },
-    { url: "https://ai.example.org/y", title: "React hooks guide", snippet: "In today's fast-paced digital world, we delve into hooks" },
+    { url: "https://ai.example.org/y", title: "React hooks guide", snippet: "In today's fast-paced digital world, we delve into hooks" }, // wording alone is no sign (v156)
     { url: "https://www.ukessays.com/essays/x", title: "Essay", snippet: "x" },
   ], psl, now);
-  expect(r.hit).toEqual({ "mdn2.netlify.app": ["copy"], "example.com": ["stale"], "example.net": ["bait"], "example.org": ["ai"], "ukessays.com": ["cheat"] });
+  expect(r.hit).toEqual({ "mdn2.netlify.app": ["copy"], "example.com": ["stale"], "example.net": ["bait"], "ukessays.com": ["cheat"] });
   expect(r.seen).toContain("thetimenow.com");
-  expect(C.seoVerdict({ seen: 5, hits: 3 })).toBe(true);
-  expect(C.seoVerdict({ seen: 4, hits: 4 })).toBe(false);
+  expect(C.seoVerdict({ seen: 4, hits: 4 })).toBe(true); // 1 - 1/32 = 0.969
+  expect(C.seoVerdict({ seen: 3, hits: 3 })).toBe(false); // 0.9375
+  expect(C.seoVerdict({ seen: 5, hits: 3 })).toBe(false); // 0.656
+  expect(C.seoVerdict({ seen: 9, hits: 8 })).toBe(true);
   expect(C.seoVerdict({ seen: 6, hits: 3 })).toBe(false);
 });
 
@@ -187,16 +189,9 @@ test("same-shape results: type words, filter sites, the Only line, docs first", 
   expect(C.onlyLine("best mechanical keyboard reddit", ["rtings.com", "reddit.com", "nytimes.com", "pcmag.com"])).toBe("reddit.com");
   expect(C.onlyQuery("best mechanical keyboard reddit", "reddit.com")).toBe("best mechanical keyboard site:reddit.com");
   expect(C.onlyQuery("mdn array map", "mozilla.org")).toBe("array map site:mozilla.org");
-  expect(C.docsFor("react useEffect cleanup")).toEqual(["react.dev"]);
-  expect(C.docsFor("python list comprehension")).toEqual(["docs.python.org"]);
-  for (const q of ["python", "python snake", "rust removal", "go", "node"]) expect([q, C.docsFor(q)]).toEqual([q, null]);
-  // planPage: react.dev's page goes first on the first page only, after dedupe
-  const items = ["https://www.reddit.com/r/reactjs/a", "https://stackoverflow.com/q/1", "https://react.dev/reference/react/useEffect", "https://react.dev/learn"].map((url) => ({ url, title: url }));
-  const ctx = C.listCtx("react useEffect cleanup", null, {});
-  expect(C.planPage(items, ctx).shown.map((r) => r.url)[0]).toBe("https://react.dev/reference/react/useEffect");
-  expect(C.planPage([{ url: "https://x.com/a", title: "a" }, { url: "https://react.dev/blog", title: "b" }], ctx).shown[0].url).toBe("https://x.com/a");
-  // Lower wins over docs-first
-  expect(C.planPage(items, C.listCtx("react useEffect cleanup", null, { "react.dev": "lower" })).shown[0].url).toBe("https://www.reddit.com/r/reactjs/a");
+  // v156: no hand-made "official docs first" move: Google's order stands
+  const items = ["https://www.reddit.com/r/reactjs/a", "https://stackoverflow.com/q/1", "https://react.dev/reference/react/useEffect"].map((url) => ({ url, title: url }));
+  expect(C.planPage(items, C.listCtx("react useEffect cleanup", null, {})).shown.map((r) => r.url)).toEqual(items.map((r) => r.url));
 });
 
 test("dedupe: NeurIPS proceedings copies (old nips.cc host, page and its PDF) are one paper", () => {
@@ -285,13 +280,13 @@ test("relevance: core words most results share; a common shared word isn't enoug
   expect(C.relCore(words, texts.slice(0, 3))).toEqual([]);
 });
 
-test("site search: the site meant goes first with one result shown, its other results and look-alikes folded under it", () => {
+test("site search: the highest-ranked matching site is the one meant (nothing moves), one result shown, its other results and look-alikes folded under it", () => {
   const psl = (h) => h.split(".").slice(-2).join(".");
   const it = (u, t) => ({ url: u, title: t });
   const items = [it("https://www.reddit.com/r/mangapiracy/x", "[Asura Scans]"), it("https://asurascans.com/", "Asura Novels"), it("https://asurascans.com/browse", "Browse | Asura Scans"), it("https://asurascans.com/series/a", "A"), it("https://asurascanz.com/", "Asura Scans – Read Comics"), it("https://asurascans.my/", "Asura Scans manhua"), it("https://en.wikipedia.org/wiki/Asura", "Asura")];
   for (const q of ["asura scans", "asurascaxs"]) {
     const p = C.planPage(items, C.listCtx(q, psl));
-    expect([q, p.shown.map((r) => r.url)]).toEqual([q, ["https://asurascans.com/", "https://www.reddit.com/r/mangapiracy/x", "https://en.wikipedia.org/wiki/Asura"]]);
+    expect([q, p.shown.map((r) => r.url)]).toEqual([q, ["https://www.reddit.com/r/mangapiracy/x", "https://asurascans.com/", "https://en.wikipedia.org/wiki/Asura"]]);
     expect(p.folds.get("asurascans.com").items.length).toBe(2);
     expect(p.folds.get("~alike").items.map((r) => r.site)).toEqual(["asurascanz.com", "asurascans.my"]);
   }

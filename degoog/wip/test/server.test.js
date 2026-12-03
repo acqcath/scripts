@@ -83,11 +83,11 @@ test("server: anti-SEO lowers a site with signs on most of 5+ searches; your cho
   srv.default.init({ id: "clean-titles", dir });
   srv.default.configure({});
   const send = async (seen, hit) => { await srv.routes.find((x) => x.path === "/seo").handler(new Request("http://l/seo", { method: "POST", body: JSON.stringify({ seen, hit }) })); await srv._sitesIdle(); };
-  // junk.com: signs on 3 of 5 searches -> Lower after the 5th; ok.com: 1 of 5 -> nothing; mine.com (yours) never counted
-  for (let i = 0; i < 5; i++) await send(["junk.com", "ok.com", "mine.com"], i < 3 ? { "junk.com": ["copy"], "mine.com": ["ai"] } : i === 4 ? { "ok.com": ["stale"] } : {});
+  // junk.com: signs on 4 of 5 searches -> Lower (P(rate > 1/2) = 0.98); ok.com: 1 of 5 -> nothing; mine.com (yours) never counted
+  for (let i = 0; i < 5; i++) await send(["junk.com", "ok.com", "mine.com"], i < 4 ? { "junk.com": ["copy"], "mine.com": ["copy"] } : { "ok.com": ["stale"] });
   expect(lists.domainScoreList).toBe("mine.com|40\njunk.com|-40");
   const auto = JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"));
-  expect(auto["junk.com"]).toEqual({ seen: 5, hits: 3, auto: true });
+  expect(auto["junk.com"]).toEqual({ seen: 4, hits: 4, auto: true });
   expect(auto["mine.com"]).toEqual({ seen: 0, hits: 0 });
   expect(JSON.parse(stored["clean-titles-command"].sites)).toContainEqual({ site: "junk.com", choice: "lower" });
   // You set junk.com to Normal: auto stops for it for good, even with more signs
@@ -97,7 +97,7 @@ test("server: anti-SEO lowers a site with signs on most of 5+ searches; your cho
   expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["junk.com"].off).toBe(true);
   // Switched off in Settings: nothing counted
   srv.default.configure({ autoLower: "false" });
-  await send(["new.com"], { "new.com": ["ai"] });
+  await send(["new.com"], { "new.com": ["copy"] });
   expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["new.com"]).toBeUndefined();
   srv.default.configure({});
 });
