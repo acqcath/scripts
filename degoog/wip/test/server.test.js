@@ -960,3 +960,31 @@ test("M2b: this tab's earlier searches pick the meaning only when they pull towa
   srv._setVis("http://ct-vision:8077");
   fake.stop(true);
 });
+
+// v160 ⚑: a niche subtopic got two off-topic Web results while its Top stories had the right pages
+test("server: thin Web results look wider (plain words + news), keeping only what the reranker finds on topic", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.relaxQ("can acme widget sneaky mode?")).toBe("acme widget sneaky mode");
+  expect(srv.relaxQ("acme widget sneaky mode")).toBe("");
+  expect(srv.relaxQ("how do")).toBe("");
+  const mk = (u, rel) => ({ url: `https://${u}`, title: u, snippet: u, ...(rel == null ? {} : { ctRel: rel }) });
+  const asked = [];
+  const hs = async (p) => { asked.push([p.query, p.type]); return { results: p.type === "news" ? [mk("news.example.com/acme-sneaky", 0.9), mk("junk.example.com/x")] : [mk("guide.example.org/acme-sneaky-mode"), mk("off.example.org/y"), mk("a.example.com/1")] }; };
+  const score = { "https://news.example.com/acme-sneaky": 0.6, "https://guide.example.org/acme-sneaky-mode": 0.8, "https://junk.example.com/x": 0.01, "https://off.example.org/y": 0.0 };
+  const rank = async (t, q, rs) => { rs.forEach((r) => { if (r.url in score) r.ctRel = score[r.url]; }); t.ctAi = 1; };
+  const result = { ctAi: 1, results: [mk("a.example.com/1", 0), mk("b.example.com/2", 0.001)] };
+  await srv.widen(result, "can acme widget sneaky mode?", { type: "web" }, hs, rank);
+  expect(asked).toEqual([["can acme widget sneaky mode?", "news"], ["acme widget sneaky mode", "web"]]);
+  expect(result.results.map((r) => r.url)).toEqual(["https://guide.example.org/acme-sneaky-mode", "https://news.example.com/acme-sneaky", "https://a.example.com/1", "https://b.example.com/2"]);
+  expect(result.results[0].ctWide).toBe(1);
+  // the news search's own score never rides along: only this search's reranker decides
+  expect(result.results[1].ctRel).toBe(0.6);
+  // enough on-topic results, page 2, another tab or no scores: nothing asked
+  for (const [r, p] of [[{ ctAi: 1, results: [mk("a.com/1", 0.5), mk("b.com/2", 0.4), mk("c.com/3", 0.3)] }, { type: "web" }], [{ ctAi: 1, results: [mk("a.com/1", 0)] }, { type: "web", page: 2 }], [{ ctAi: 1, results: [mk("a.com/1", 0)] }, { type: "news" }], [{ results: [mk("a.com/1")] }, { type: "web" }]]) {
+    asked.length = 0;
+    const before = r.results.slice();
+    await srv.widen(r, "acme widget sneaky mode", p, hs, rank);
+    expect(asked).toEqual([]);
+    expect(r.results).toEqual(before);
+  }
+});

@@ -52,7 +52,11 @@ const topGap = () => {
   // (fixed, absolute, pulled up): pushing the page never moves it, so lining it up pushed the page again on every pass
   // (v142 ⚑: results ~4000 px under the tabs on a phone after ~20 passes). Such boxes don't count.
   const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0, layTop = lay.getBoundingClientRect().top;
-  for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  // v160 ⚑: every box at the top of the results list counts, not only the meaning row: a glance card (knowledge,
+  // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
+  // under the header and the tabs. Only the first showing one can be the highest.
+  first(lay.querySelectorAll("#results-list > :not(.result-item)"));
+  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
     if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row

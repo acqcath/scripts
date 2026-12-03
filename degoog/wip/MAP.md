@@ -262,7 +262,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persHas` :230
   - `persSet` :231
 
-## server/11-rank.js (209 lines)
+## server/11-rank.js (255 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -277,16 +277,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :82
   - `rankWait` :83
   - `globalThis.__ctResults` :84
-- **Google's order leads (v153)** :102
-  - `googleLead` :112
-  - `leadStatus` :122
-- **Engine health from your own searches (v152)** :124
-  - `engFailing` :130
-  - `engAdd` :131
-  - `engStatus` :145
-  - `ctResults` :151
-  - `prodWith` :172
-  - `rankPart` :178
+- **Thin Web results look wider (v160)** :102
+  - `relaxQ` :111
+  - `widen` :118
+- **Google's order leads (v153)** :148
+  - `googleLead` :158
+  - `leadStatus` :168
+- **Engine health from your own searches (v152)** :170
+  - `engFailing` :176
+  - `engAdd` :177
+  - `engStatus` :191
+  - `ctResults` :197
+  - `prodWith` :218
+  - `rankPart` :224
 
 ## server/12-routes.js (537 lines)
   - `statusNow` :7
@@ -451,23 +454,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctSnap` :443
   - `globalThis.__ctLog` :444
 
-## page/07-layout.js (295 lines)
+## page/07-layout.js (299 lines)
   - `topGap` :5
-  - `gapSkip` :87
-- **Loading skeletons in the shape of what comes** :102
-  - `skelGet` :109
-  - `skelPut` :110
-  - `skelKey` :111
-  - `restRect` :117
-  - `textTop` :123
-  - `skelBlock` :127
-  - `skelShape` :129
-  - `skelLearn` :158
-  - `skel` :190
-  - `frameAR` :249
-  - `picLoad` :254
-  - `thumbLoad` :275
-  - `noUsage` :287
+  - `gapSkip` :91
+- **Loading skeletons in the shape of what comes** :106
+  - `skelGet` :113
+  - `skelPut` :114
+  - `skelKey` :115
+  - `restRect` :121
+  - `textTop` :127
+  - `skelBlock` :131
+  - `skelShape` :133
+  - `skelLearn` :162
+  - `skel` :194
+  - `frameAR` :253
+  - `picLoad` :258
+  - `thumbLoad` :279
+  - `noUsage` :291
 
 ## page/08-blocks.js (383 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -533,9 +536,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceSwap` :232
   - `glanceOn` :246
   - `kpPass` :251
-  - `prodCard` :288
-  - `prodEarly` :290
-  - `productPass` :298
+  - `prodCard` :289
+  - `prodEarly` :291
+  - `productPass` :299
   - `sideRow` :347
 
 ## page/11-init.js (172 lines)

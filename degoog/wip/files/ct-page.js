@@ -1,5 +1,5 @@
-// clean-titles v159
-const CT_VER = "v159";
+// clean-titles v160
+const CT_VER = "v160";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3837,7 +3837,11 @@ const topGap = () => {
   // (fixed, absolute, pulled up): pushing the page never moves it, so lining it up pushed the page again on every pass
   // (v142 ⚑: results ~4000 px under the tabs on a phone after ~20 passes). Such boxes don't count.
   const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0, layTop = lay.getBoundingClientRect().top;
-  for (const e of [...lay.querySelectorAll("#ct-fix, #results-list > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  // v160 ⚑: every box at the top of the results list counts, not only the meaning row: a glance card (knowledge,
+  // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
+  // under the header and the tabs. Only the first showing one can be the highest.
+  first(lay.querySelectorAll("#results-list > :not(.result-item)"));
+  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
     if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
@@ -5123,7 +5127,8 @@ const kpPass = () => {
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
   list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   if (chips) { list.prepend(glRow()); meanKey = key; }
-  if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); } // the card is what's on top now
+  // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
+  // reserved space for snippet")
 };
 
 // Product / repo / package / paper card: asked once the results are on the page (every first page: whether there is
@@ -5167,9 +5172,8 @@ const productPass = () => {
   if (glanceOn(list)) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
-    // In the pass that draws the results it is the top answer (v149): it takes the AI spot, like the knowledge card
+    // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)
     PD.done = true; meanTop(list, card);
-    if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); }
     return;
   }
   const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));

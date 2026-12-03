@@ -277,7 +277,8 @@ const kpPass = () => {
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
   list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   if (chips) { list.prepend(glRow()); meanKey = key; }
-  if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); } // the card is what's on top now
+  // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
+  // reserved space for snippet")
 };
 
 // Product / repo / package / paper card: asked once the results are on the page (every first page: whether there is
@@ -321,9 +322,8 @@ const productPass = () => {
   if (glanceOn(list)) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
-    // In the pass that draws the results it is the top answer (v149): it takes the AI spot, like the knowledge card
+    // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)
     PD.done = true; meanTop(list, card);
-    if (aiVal) { aiVal = false; document.querySelectorAll("#at-a-glance > .ct-ai").forEach((x) => x.remove()); const g = document.getElementById("at-a-glance"); if (g) aiPass(g, key); }
     return;
   }
   const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
