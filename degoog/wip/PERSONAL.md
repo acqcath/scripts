@@ -74,4 +74,20 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   check, release, confirm the status feed shows the version.
 
 ## Chain notes
-- watchdog: (id below)
+- watchdog: trig_0158nSJP7k7kyNaqu4BvAVQT (hourly; disable with update_trigger enabled=false, never delete)
+
+## Run prompt
+Build the next degoog personalization milestone in GitHub repo acqcath/scripts, unattended (no one to ask: decide, note the decision).
+Do first
+1. Read /areas/degoog.md and /topics/claude-procedures.md (Chaining, Shipping) from memory.
+2. Sparse clone per degoog/wip/QUICKSTART.md; `git fetch origin personal-wip`; read degoog/wip/PERSONAL.md from FETCH_HEAD (design + "Build chain" milestones + "Chain notes"). Push 403 -> add_repo(acqcath, scripts, access=push).
+3. Take the first milestone not marked [done]. Read only the MAP.md line ranges it needs.
+Work
+- Build it on a fresh branch off origin/main named after the next free version (git log -3 origin/main), tests + headless check per QUICKSTART, release, PR, merge (standing permission). Private data never in the repo or status text.
+- On personal-wip: mark the milestone [done] with its version and measured minutes (clock at start and end), add decisions and learned facts, push.
+- Then, if a milestone is left: list_triggers (never more than one pending "degoog-personal run"), create_trigger name "degoog-personal run", run_once_at now + 1 minute, initiation human_request, notifications push on, prompt = this exact text (copy from PERSONAL.md "Run prompt").
+- If none is left: confirm the status feed (WebFetch https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h) shows the newest version (if the PC hasn't installed yet, say so), disable the watchdog (id in Chain notes) with update_trigger enabled=false, send a push notification with what shipped.
+- A run that errors twice or ends with no commit: no successor; push notification saying what broke.
+Decided (user): Google's ranking leads; no filter bubble; recorded searches stay private; don't boost Wikipedia; no browser-history import for them (the feature exists); no badges on results.
+Done when: M1-M5 [done], merged to main, feed shows the version.
+
