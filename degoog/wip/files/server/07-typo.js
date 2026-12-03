@@ -48,10 +48,10 @@ const trendRefresh = async () => {
 };
 const trendSchedule = () => { trendLoad(); const run = () => trendRefresh().catch(() => {}); const a = setTimeout(run, 120000), b = setInterval(run, 12 * 3600000); if (a.unref) a.unref(); if (b.unref) b.unref(); };
 const isName = (w) => NAMES.has(w) || TREND.has(w) || (learned.cap && learned.cap[w] || 0) >= 2;
-// Settings > Clean Titles > "Typo fixer: learn words from my results" (off: nothing about your searches is stored or used)
+// Learning words from your results: part of Settings > Personalized results (M1; off: nothing about your searches is stored or used)
 let LEARN = false;
 // Settings > Clean Titles: which of Sitelinks / Discussions / Videos / Top stories to show (all on unless turned off)
-let SHOW = { learn: true, sl: true, forum: true, video: true, news: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
+let SHOW = { pers: false, sl: true, forum: true, video: true, news: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
 const EMPTY = () => ({ w: {}, b: {}, keep: {}, fix: {}, cap: {} });
 const readLearned = () => { try { learned = Object.assign(EMPTY(), JSON.parse(fs.readFileSync(`${DIR}/learned.json`, "utf8"))); } catch { learned = EMPTY(); } };
 const PAIRS = new Map();

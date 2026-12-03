@@ -13,6 +13,12 @@ const bridge = (route, params = {}, body) => {
     try { return JSON.parse(t.value); } catch { return null; }
   });
 };
+// Personalized results (M1, Settings; default off), as the server last said (ct-show, page/08). Off: nothing about
+// your searches is kept in this browser past the open tab (KEEP = sessionStorage), and what earlier versions kept
+// is deleted; on: localStorage, and the recorder (page/03) sends the results you open to your server.
+const PERS = (() => { try { return !!(JSON.parse(localStorage.getItem("ct-show") || "null") || {}).pers; } catch { return false; } })();
+const KEEP = (() => { try { return PERS ? localStorage : sessionStorage; } catch { return null; } })() || { getItem: () => null, setItem() {}, removeItem() {} };
+if (!PERS) try { for (const k of ["ct-newsy", "ct-visual", "ct-qvs"]) localStorage.removeItem(k); } catch {}
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
 // Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the

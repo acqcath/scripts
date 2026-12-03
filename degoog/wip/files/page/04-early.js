@@ -231,7 +231,7 @@ const extras = () => {
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);
   const text = ` ${rows.map((r) => `${r.textContent} ${(r.querySelector("a.result-title, a[href]") || {}).href || ""}`).join(" ").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ")} `;
   const count = (w) => text.split(` ${w} `).length - 1;
-  if (webTab && rows.length) {
+  if (webTab && rows.length && PERS) { // the typo fixer learns words only with Personalized results on (M1)
     const t = rows.filter((r) => r.classList.contains("result-item")).map((r) => (r.querySelector("a.result-title") || {}).textContent || "");
     bridge("learn", {}, JSON.stringify({ t })).catch(() => {});
   }

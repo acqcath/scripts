@@ -81,7 +81,7 @@ test("server: anti-SEO lowers a site with signs on most of 5+ searches; your cho
   const stored = {};
   srv._setDegoog({ readDomainLists: async () => ({ ...lists }), writeDomainList: async (k, v) => { lists[k] = v; }, setSettings: async (id, v) => { stored[id] = v; } }, dir);
   srv.default.init({ id: "clean-titles", dir });
-  srv.default.configure({});
+  srv.default.configure({ personal: true }); // M1: counting across searches needs Personalized results
   const send = async (seen, hit) => { await srv.routes.find((x) => x.path === "/seo").handler(new Request("http://l/seo", { method: "POST", body: JSON.stringify({ seen, hit }) })); await srv._sitesIdle(); };
   // junk.com: signs on 4 of 5 searches -> Lower (P(rate > 1/2) = 0.98); ok.com: 1 of 5 -> nothing; mine.com (yours) never counted
   for (let i = 0; i < 5; i++) await send(["junk.com", "ok.com", "mine.com"], i < 4 ? { "junk.com": ["copy"], "mine.com": ["copy"] } : { "ok.com": ["stale"] });
@@ -96,10 +96,62 @@ test("server: anti-SEO lowers a site with signs on most of 5+ searches; your cho
   expect(lists.domainScoreList).toBe("mine.com|40");
   expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["junk.com"].off).toBe(true);
   // Switched off in Settings: nothing counted
-  srv.default.configure({ autoLower: "false" });
+  srv.default.configure({ autoLower: "false", personal: true });
   await send(["new.com"], { "new.com": ["copy"] });
   expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["new.com"]).toBeUndefined();
+  // Personalized results off (M1): nothing counted, sites it lowered go back to Normal, the counts are deleted
+  srv.default.configure({ personal: true });
+  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["bait"] });
+  expect(lists.domainScoreList).toBe("mine.com|40\nbait.com|-40");
   srv.default.configure({});
+  await srv._sitesIdle(); await srv._sitesIdle();
+  expect(lists.domainScoreList).toBe("mine.com|40");
+  expect(fs.existsSync(path.join(dir, "sites-auto.json"))).toBe(false);
+  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["bait"] });
+  expect(fs.existsSync(path.join(dir, "sites-auto.json"))).toBe(false);
+});
+
+test("M1: Personalized results recorder keeps searches and opens only when on; off deletes everything it fed", async () => {
+  const srv = await import("../files/index.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-pers-"));
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, dir);
+  srv.default.init({ id: "clean-titles", dir });
+  const res = () => ({ results: [{ url: "https://a.com/x", ctPos: { startpage: 2, bing: 0 } }, { url: "https://b.com/y", ctPos: { bing: 1 } }] });
+  const log = () => { try { return fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+  // Off (the default): nothing kept, no file written
+  srv.default.configure({});
+  expect(srv.recSearch(res(), "Python  Lists!", { page: 1 })).toBe(false);
+  expect(srv.recEvent({ k: "o", q: "python lists", u: "https://a.com/x", i: 0 })).toBe(false);
+  expect(srv.cutAdd(0.3)).toBe(false);
+  expect(srv.cutNow()).toBe(null);
+  expect(fs.existsSync(path.join(dir, "personal"))).toBe(false);
+  // On: a search (normalized words, Google's position per result) and an open + a back
+  srv.default.configure({ personal: true });
+  expect(srv.recSearch(res(), "Python  Lists!", { page: 1 })).toBe(true);
+  expect(srv.recSearch(res(), "!w python", {})).toBe(false);
+  const rt = srv.routes.find((x) => x.path === "/rec");
+  expect((await (await rt.handler(new Request("http://l/rec", { method: "POST", body: JSON.stringify({ k: "o", q: "Python lists", u: "https://a.com/x", i: 0 }) }))).json()).ok).toBe(true);
+  expect(srv.recEvent({ k: "b", q: "python lists", u: "https://a.com/x", away: 4200 })).toBe(true);
+  expect(srv.recEvent({ k: "b", q: "python lists", u: "javascript:1", away: 1 })).toBe(false);
+  expect(srv.recEvent("{bad")).toBe(false);
+  const L = log();
+  expect(L.map((e) => e.k)).toEqual(["s", "o", "b"]);
+  expect(L[0]).toMatchObject({ q: "python lists", tab: "web", page: 1, r: [["https://a.com/x", 2], ["https://b.com/y", null]] });
+  expect(L[1]).toMatchObject({ q: "python lists", u: "https://a.com/x", i: 0 });
+  expect(L[2].away).toBe(4200);
+  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1 });
+  expect(srv.cutAdd(0.3)).toBe(true);
+  expect(fs.existsSync(path.join(dir, "cut.json"))).toBe(true);
+  fs.writeFileSync(path.join(dir, "learned.json"), "{}");
+  fs.writeFileSync(path.join(dir, "learn.json"), "{}");
+  fs.writeFileSync(path.join(dir, "qv-domains.json"), "{}");
+  // Off again: everything it fed is deleted; status keeps counts only (no searches in it)
+  srv.default.configure({});
+  await srv._sitesIdle(); await srv._sitesIdle();
+  for (const f of ["personal", "cut.json", "learned.json", "learn.json", "qv-domains.json"]) expect(fs.existsSync(path.join(dir, f))).toBe(false);
+  expect(srv.persStatus()).toEqual({ on: false, searches: 0, opens: 0, backs: 0 });
+  expect(srv.default.settingsSchema.find((x) => x.key === "personal").default).toBe(false);
+  expect(srv.default.settingsSchema.some((x) => x.key === "learnFromResults" || x.key === "learnLayout")).toBe(false);
 });
 
 test("server: shared fetch helper survives slow, empty, malformed and error answers", async () => {
@@ -612,6 +664,7 @@ test("M2: first-screen cutoff store keeps a running median", async () => {
   const fs2 = await import("node:fs"), os2 = await import("node:os"), path2 = await import("node:path");
   const srv2 = await import("../files/index.js");
   srv2._setDegoog({}, fs2.mkdtempSync(path2.join(os2.tmpdir(), "ct-cut-")));
+  srv2.default.configure({ personal: true }); // M1: kept only with Personalized results on
   srv2._cutReset();
   expect(srv2.cutNow()).toBe(null);
   for (const w of [0.3, 0.1, 0.2]) expect(srv2.cutAdd(w)).toBe(true);
@@ -623,6 +676,7 @@ test("M2: first-screen cutoff store keeps a running median", async () => {
   expect(j.cut).toBeCloseTo(0.25);
   srv2._cutReset();
   expect(srv2.cutNow()).toBeCloseTo(0.25); // read back from cut.json
+  srv2.default.configure({});
 });
 
 test("M4: shaped answers and the contested check are parsed strictly", async () => {

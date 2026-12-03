@@ -5,6 +5,8 @@
 // sign rate above one half with 95% posterior probability (core seoVerdict, copied in by build.py) is set to Lower in degoog's score list, marked auto. Only Lower, ever.
 // A site you've set yourself is never counted, and changing an auto one yourself stops auto for it for good.
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
+// M1 (user 2026-12-03): counting across searches is kept only with Personalized results on (Settings). Off, the page
+// judges each result from its own page alone and lowers it within that page (page/02 listPass); nothing is kept.
 let SEO_ON = true;
 const autoFile = () => `${DIR}/sites-auto.json`;
 let AUTO = null;
@@ -12,7 +14,7 @@ const readAuto = () => { if (AUTO) return AUTO; try { const j = JSON.parse(fs.re
 const autoList = () => Object.keys(readAuto()).filter((d) => AUTO[d].auto && !AUTO[d].off).sort();
 let _seoHour = 0, _seoCount = 0;
 export const seoReport = (raw) => queueSites(async () => {
-  if (!SEO_ON) return;
+  if (!SEO_ON || !PERSONAL) return;
   // At most 300 reports an hour (the bridge needs no sign-in)
   const hr = Math.floor(Date.now() / 3600000);
   if (hr !== _seoHour) { _seoHour = hr; _seoCount = 0; }
@@ -55,4 +57,24 @@ export const seoReport = (raw) => queueSites(async () => {
   if (keys.length > 5000) for (const d of keys) if (!A[d].auto && !A[d].off && A[d].hits === 0 && A[d].seen <= 1) delete A[d];
   fs.writeFileSync(autoFile(), JSON.stringify(A));
   if ((lower.length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
+});
+// Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
+// (your own choices stay), and the counts are deleted
+export const seoGiveBack = () => queueSites(async () => {
+  const A = readAuto(), back = Object.keys(A).filter((d) => A[d] && A[d].auto && !A[d].off);
+  if (back.length) {
+    const dg = await degoog();
+    let lists = null;
+    try { lists = dg ? await dg.readDomainLists() : null; } catch {}
+    if (lists) {
+      const mine = sitesFromLists(lists.domainBlockList, lists.domainScoreList), give = back.filter((d) => mine[d] === "lower");
+      if (give.length) {
+        const nx = applySites(lists.domainBlockList, lists.domainScoreList, Object.fromEntries(give.map((d) => [d, "normal"])));
+        await dg.writeDomainList("domainScoreList", nx.score);
+        const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList));
+      }
+    } else return; // degoog's lists not reachable yet: keep the file, so the sites are given back next time
+  }
+  AUTO = {};
+  try { fs.rmSync(autoFile(), { force: true }); } catch {}
 });
