@@ -21,6 +21,10 @@ data; never a filter bubble; not distracting; Google's (Startpage's) order stays
   Craswell SIGIR 2010) -> for one user it is a kill switch for clear losses, pooled across topics for the global gate.
 - Labels change what people click (Tintarev et al. 2023) -> no badges on results.
 
+## Rule for every feature (user 2026-12-03)
+Best possible experience with no personal data; personalization (logged locally on the PC, private) only adds on top.
+Nothing that works without it may depend on it.
+
 ## Ranking (no fixed numbers in the logic)
 - Start = order after server/11 googleLead (site rules and pictures keep their tiers; reorder within a tier only).
 - Each result's estimated chance of being kept: Google-position baseline (from the user's own keep rate by position on
@@ -66,7 +70,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   empirical-Bayes shrinkage URL -> site-in-topic -> site -> baseline, kernel width from own NN distances, sitting gap
   from own gap distribution, dwell 2-component fit gated by BIC), reorder within googleLead tiers only, every "Never"
   rule; Dou log-replay (only prior history) decides when it turns on; status: replay wins/losses.
-- M3b anti-SEO rebuilt (user 2026-12-03: better, but NEVER from their own clicks or any test on them; this applies to anti-SEO only: personalization keeps its interleaving as designed). Today: snippet
+- M3b anti-SEO rebuilt (user 2026-12-03: better; must be the best it can be with NO personal data, and only get better when the user turns personalization on). Today: snippet
   signs (copy, stale "best 20XX", keyword-bait phrases, essay-mill list) counted per site -> permanent auto-Lower.
   New: (1) replace the bait phrases + essay-mill list with one reranker judgment per result ("mass-produced
   SEO/affiliate content written to rank, not to inform"), run at idle after paint, cached per URL: zero search
@@ -79,7 +83,10 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   snippet-only input (the input degoog has), and say plainly where it doesn't yet. (3) per site,
   posterior over the share of its appearances with signs, recent appearances weighted more (exposure-free: signs are
   read off every appearance, no clicks); Lower at P(share > 1/2) >= 0.95, back to Normal when it drops below
-  (self-reversing). Lowered sites still show. Status: counts only. Nothing reads the recorder for this.
+  (self-reversing). Lowered sites still show. Status: counts only. With personalization OFF nothing reads the recorder.
+  (4) personalization ON only: the user's own quick backs (opened, came back and opened another within the
+  short-dwell component of the M3 dwell fit) add outcome evidence per site, vs their rate at the same Google position,
+  exposure-weighted; the signs' weights are refit on it. Stored with the recorder (local, private).
 - M4 live: team-draft interleaving whenever orders differ; kernel-weighted per-topic + pooled Beta posteriors, off
   wherever Google wins. Result menu (only on a moved result): "Show Google's order", why it moved, "Not for this
   topic". Re-found page offered in the search box suggestions. Headless check on all tabs (cls 0).
