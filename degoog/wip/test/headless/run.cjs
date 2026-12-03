@@ -50,6 +50,10 @@ const CASES = process.env.CT_CASES ? process.env.CT_CASES.split("|") : ["react u
 const TABS = process.env.CT_TABS ? process.env.CT_TABS.split("|") : ["web", "forums", "news", "science"];
 const REC = STUB ? stubRec(CASES) : JSON.parse(zlib.gunzipSync(fs.readFileSync(RECF)));
 const AI_CASE = /^(why|.* vs .*|best laptop)/;
+// Knowledge card data for the card cases (bridge answer; for a named thing it also comes with the results, v140)
+const KPD0 = (q) => (q === "python" ? { kp: { alts: [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }, { label: "Python", desc: "Greek mythological serpent" }, { label: "Python", desc: "roller coaster at Efteling" }, { label: "Python", desc: "air-to-air missile family" }] } } : { kp: q === "golden gate bridge" ? { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge in San Francisco, California, US", extract: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate, the one-mile-wide strait connecting San Francisco Bay and the Pacific Ocean.", facts: [{ k: "Location", v: "San Francisco" }, { k: "Height", v: "227 m (746 ft)" }, { k: "Opened", v: "May 27, 1937" }, { k: "Architect", v: "Irving Morrow" }], photo: "/kp-ggb.png" } : { qid: "Q26876", title: "Taylor Swift", name: "Taylor Swift", type: "person", desc: "American singer-songwriter (born 1989)", extract: "Taylor Alison Swift is an American singer-songwriter. Known for her autobiographical songwriting, artistic versatility and cultural impact, Swift is one of the best-selling music artists of all time.", facts: [{ k: "Born", v: "Dec 13, 1989" }, { k: "Occupation", v: "singer-songwriter, record producer" }], photo: "/kp-ts.png" } });
+// stub results: their site0 stands for the thing's own site (backs the card up, like a Wikipedia result would)
+const KPD = (q) => { const d = KPD0(q); return STUB && d.kp && d.kp.title ? { kp: { ...d.kp, hosts: ["site0-docs.com"] } } : d; };
 // The page as the server sends it, minus every script (degoog's app.js isn't here; results are inserted below),
 // with its stylesheets inlined from the recording and this build's custom CSS
 const page = (q) => {
@@ -64,7 +68,9 @@ const page = (q) => {
   // A search the user opened the Images tab for (recorded image results exist for it): the images row case
   const qh = (x) => { let h = 2166136261; for (const c of x) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
   const vis = REC.searches.some((x) => x.type === "images" && x.q === q) ? `localStorage.setItem("ct-visual", ${JSON.stringify(JSON.stringify({ [qh(q)]: Date.now() }))});` : "";
-  const boot = `<script>window.CT_PSL=${JSON.stringify(PSL)};window.__cls=0;${ai}${vis}</script>`;
+  // v160 ⚑: the card's data with the results (inline.js __ctKPW), so the card goes in on top in the pass that draws them
+  const kd = KPD(q).kp, kpw = kd && kd.title && /^(golden gate bridge|taylor swift)$/.test(q) ? `window.__ctKPW=new Map([[${JSON.stringify(q.toLowerCase())},${JSON.stringify(kd)}]]);` : "";
+  const boot = `<script>window.CT_PSL=${JSON.stringify(PSL)};window.__cls=0;${ai}${vis}${kpw}</script>`;
   const mod = `<script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script>`;
   return h.replace("</body>", () => `${boot}${mod}</body>`);
 };
@@ -86,7 +92,8 @@ const page = (q) => {
         // Bridge answers for network-card cases (CMU), as degoog's /api/command returns them
         const body = r.request().postData() || "";
         const fx = { sports: { g: { state: "in", detail: "Q3 4:12", date: "2026-11-23T18:00Z", league: "NFL", away: { abbr: "CLE", score: "17", record: "3-7", logo: "/logo-cle.png" }, home: { abbr: "PIT", score: "24", winner: false, record: "7-3", logo: "/logo-pit.png" } } }, cmu: { c: { course: { name: "Introduction to Computer Systems", units: "12", prereqs: "15-122 and 21-127" }, fces: [["RAILING, BRIAN", 140, 4.3], ["GIBBONS, PHILLIP", 120, 4.2], ["O'HALLARON, DAVID", 90, 4.5], ["KESDEN, GREGORY", 60, 3.9]].map(([instructor, n, t]) => ({ year: 2026, semester: "spring", instructor, numRespondents: n, responseRate: "55%", hrsPerWeek: 14.3, rating: [0, 0, 0, 0, 0, 0, 0, t, 4.0], location: "Pittsburgh" })) } } };
-        fx.kp = q === "python" ? { kp: { alts: [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }, { label: "Python", desc: "Greek mythological serpent" }, { label: "Python", desc: "roller coaster at Efteling" }, { label: "Python", desc: "air-to-air missile family" }] } } : { kp: q === "golden gate bridge" ? { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge in San Francisco, California, US", extract: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate, the one-mile-wide strait connecting San Francisco Bay and the Pacific Ocean.", facts: [{ k: "Location", v: "San Francisco" }, { k: "Height", v: "227 m (746 ft)" }, { k: "Opened", v: "May 27, 1937" }, { k: "Architect", v: "Irving Morrow" }], photo: "/kp-ggb.png" } : { qid: "Q26876", title: "Taylor Swift", name: "Taylor Swift", type: "person", desc: "American singer-songwriter (born 1989)", extract: "Taylor Alison Swift is an American singer-songwriter. Known for her autobiographical songwriting, artistic versatility and cultural impact, Swift is one of the best-selling music artists of all time.", facts: [{ k: "Born", v: "Dec 13, 1989" }, { k: "Occupation", v: "singer-songwriter, record producer" }], photo: "/kp-ts.png" } };
+        fx.kp = KPD(q);
+        if (/^(golden gate bridge|taylor swift)$/.test(q)) delete fx.sports; // the card cases: the card is the first thing under the tabs
         // CT_FIX=1: the server corrected the search ("Showing results for"), with related searches
         if (process.env.CT_FIX) fx.fix = { fix: q, related: ["one related search", "another related search", "a third one"] };
         const m = /!cleantitles bridge (\w+)/.exec(body);

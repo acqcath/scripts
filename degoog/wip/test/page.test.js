@@ -1120,6 +1120,12 @@ test("page: product card data with the results takes the top spot from a non-que
   ({ document } = await run("acme zx40", { res, aiw }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
+  // v160 ⚑: with the AI summary on, the spot stays reserved above the card (the card no longer takes it away)
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
+  ({ document, errors } = await run("acme zx40", { res, aiw, store, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] }));
+  expect(errors).toEqual([]);
+  expect(document.querySelector("#results-list").firstElementChild.classList.contains("ct-gl-prod")).toBe(true);
+  expect(document.querySelector("#at-a-glance > .ct-ai")).not.toBeNull();
 });
 
 // v155 ⚑: the snippet shown for a search comes back for the same search even when the AI's verdicts are gone

@@ -96,7 +96,53 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
-  try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+  try { await ctResults(result, query, params); await widen(result, query, params, hs); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+};
+
+// ===== Thin Web results look wider (v160) =====
+// A niche subtopic (a game feature asked as a question) got two off-topic Web results while the same search's Top
+// stories had the right pages: the engines' web index matched the question words, not the topic. When the reranker
+// finds fewer than WIDE_MIN results about the search on Web page 1, the same search is asked again in plain words
+// (question words and "?" dropped) and on the news engines, side by side and no longer than WIDE_MS; their results
+// the reranker scores as about the search (≥ WIDE_REL) join the list after the on-topic ones, before the off-topic
+// ones (which the page folds as before). Nothing changes when Web already has enough, or nothing can be scored.
+const WIDE_MIN = 3, WIDE_REL = 0.1, WIDE_MS = 2500, WIDE_MAX = 8;
+const QWORD = /^(?:what|whats|what's|how|who|whom|whose|when|where|why|which|is|are|was|were|can|could|does|do|did|should|will|would|has|have)\s+/i;
+export const relaxQ = (q) => {
+  let s = String(q || "").trim().replace(/[?!.]+$/, "").trim();
+  for (let i = 0; i < 2 && QWORD.test(s); i++) s = s.replace(QWORD, "");
+  s = s.replace(/\s+/g, " ").trim();
+  return s.split(" ").length >= 2 && s.toLowerCase() !== String(q || "").trim().toLowerCase() ? s : "";
+};
+const AI_ON_TOPIC = 0.02; // the page's AI_LOW: below it a result is folded as not about the search
+export const widen = async (result, query, params, hs, rank = rankPart) => {
+  const type = String((params && params.type) || "web");
+  if (!hs || !result || !result.ctAi || type !== "web" || Number((params && params.page) || 1) > 1 || !Array.isArray(result.results)) return;
+  const q = String(query || "").trim().slice(0, 300);
+  if (!q || q.startsWith("!")) return;
+  const on = result.results.filter((r) => r && typeof r.ctRel === "number" && r.ctRel >= AI_ON_TOPIC);
+  if (on.length >= WIDE_MIN) return;
+  const rq = relaxQ(q);
+  const asks = [hs({ query: q, ...(params || {}), type: "news", page: 1 })];
+  if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", page: 1 }));
+  const cap = new Promise((r) => { const t = setTimeout(() => r(null), WIDE_MS); if (t.unref) t.unref(); });
+  const got = await Promise.all(asks.map((p) => Promise.race([Promise.resolve(p).catch(() => null), cap])));
+  const seen = new Set(result.results.map((r) => r && r.url)), extra = [];
+  for (const g of got) for (const x of (g && Array.isArray(g.results) ? g.results : [])) {
+    if (!x || !/^https?:\/\//.test(x.url || "") || seen.has(x.url) || extra.length >= WIDE_MAX * 2) continue;
+    seen.add(x.url);
+    const { ctRel, ctBest, ...rest } = x; // its own search's scores were for other words
+    extra.push(rest);
+  }
+  if (!extra.length) return;
+  const tmp = { results: extra };
+  await rank(tmp, q, extra, "web");
+  if (!tmp.ctAi) return; // not scored: no way to know they're about the search
+  const keep = extra.filter((r) => typeof r.ctRel === "number" && r.ctRel >= WIDE_REL).sort((a, b) => b.ctRel - a.ctRel).slice(0, WIDE_MAX);
+  if (!keep.length) return;
+  for (const r of keep) r.ctWide = 1;
+  const off = result.results.filter((r) => !on.includes(r));
+  result.results = [...on, ...keep, ...off];
 };
 
 // ===== Google's order leads (v153) =====
