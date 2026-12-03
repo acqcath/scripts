@@ -126,6 +126,9 @@ const earlyStart = () => {
   if (dl) { location.replace(dl); return; }
   const from = (u.searchParams.get("ct_from") || "").trim();
   if (u.searchParams.get("type") === "images" && !q.startsWith("!")) visualSeen.add(qHash(q));
+  const prevQs = tabPrev(q); tabAdd(q);
+  // M2b: this tab's earlier searches pick the meaning of a name that has several (in hand by the results pass or unused)
+  const ctxAsk = () => { if (prevQs.length) ask("ctx", key, { q: CT.kpQuery(q), p: JSON.stringify(prevQs) }); };
   ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}) });
   if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
     ask("qs", key, { q });
@@ -142,7 +145,7 @@ const earlyStart = () => {
     if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
-    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; else ctxAsk(); }
     // Images row (spec 12): the image search starts now, in parallel, for clearly visual searches: picture words, or
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split

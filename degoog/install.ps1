@@ -1731,6 +1731,38 @@ export const embFor = async (texts, ms = 1500) => {
   out.m = EMB_M;
   return out;
 };
+// fp16 base64 -> Float32Array (vectors are unit length, so the dot product is the cosine)
+const f16 = (b64) => {
+  const u = new Uint16Array(Uint8Array.from(Buffer.from(b64, "base64")).buffer), o = new Float32Array(u.length);
+  for (let i = 0; i < u.length; i++) {
+    const h = u[i], s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, m = h & 1023;
+    o[i] = e === 0 ? s * m * 2 ** -24 : e === 31 ? (m ? NaN : s * Infinity) : s * (1 + m / 1024) * 2 ** (e - 15);
+  }
+  return o;
+};
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length && i < b.length; i++) s += a[i] * b[i]; return s; };
+// M2b: which meaning this tab's earlier searches point to (nothing stored; works with Personalized results off).
+// For each earlier search (newest first), how much reading it together with this one moves the search toward each
+// meaning ("label: description"): d_i = cos(prev + q, m_i) - cos(q, m_i). Exactly one meaning pulled toward (d > 0)
+// -> that meaning. None -> the earlier search is about something else: the run of related searches ended, stop.
+// Several -> related but just as ambiguous: look one search further back. No thresholds: only signs.
+export const ctxWalk = (dq, dps) => {
+  for (const d of dps) {
+    const up = d.map((x, i) => [x - dq[i], i]).filter(([x]) => x > 0);
+    if (up.length === 1) return up[0][1];
+    if (!up.length) return -1;
+  }
+  return -1;
+};
+export const ctxFor = async (q, prev, alts) => {
+  if (!q || !Array.isArray(prev) || !prev.length || !Array.isArray(alts) || alts.length < 2) return "";
+  const ms = alts.map((a) => `${a.label}: ${a.desc}`), ps = prev.map((p) => `${p}\n${q}`);
+  const e = await embFor([q, ...ps, ...ms].slice(0, 64));
+  if (!e || e.some((x) => !x)) return "";
+  const v = e.map(f16), mv = v.slice(1 + ps.length), cos = (x) => mv.map((m) => dot(x, m));
+  const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
+  return i >= 0 ? String(alts[i].id || "") : "";
+};
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,
@@ -2746,6 +2778,18 @@ export const routes = [
     },
   },
   {
+    // M2b: this tab's earlier searches (newest first, sent by the page, kept nowhere) pick the search's meaning
+    method: "get",
+    path: "/ctx",
+    async handler(req) {
+      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100);
+      let p = []; try { p = JSON.parse(sp.get("p") || "[]"); } catch {}
+      p = Array.isArray(p) ? p.map((x) => String(x || "").slice(0, 200)).filter(Boolean).slice(0, 16) : [];
+      const kp = q && p.length ? await kpFor(q) : null;
+      return jsonOut({ pick: kp && kp.alts ? await ctxFor(q, p, kp.alts.slice(0, 64 - 1 - p.length)) : "" });
+    },
+  },
+  {
     method: "get",
     path: "/sports",
     async handler(req) {
@@ -2945,8 +2989,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v158
-const CT_VER = "v158";
+// clean-titles v159
+const CT_VER = "v159";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4352,6 +4396,16 @@ const meaningPick = (chips, have, mine) => {
   const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => b.cov - a.cov)[0];
   return best && (best.id === mine || best.cov > 0) ? best : null;
 };
+// M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
+// the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
+// again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
+const sameMeaning = (q, prev) => {
+  const a = meanWords(q), b = meanWords(prev);
+  if (!a.size || !b.size) return false;
+  if (a.size === b.size && [...a].every((x) => b.has(x))) return false;
+  const [s, l] = a.size <= b.size ? [a, b] : [b, a];
+  return [...s].every((x) => l.has(x));
+};
 const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || b.cov - a.cov);
 // After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
 const meaningAfter = (chips, base, q) => {
@@ -4533,7 +4587,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4556,6 +4610,18 @@ const bridge = (route, params = {}, body) => {
 const PERS = (() => { try { return !!(JSON.parse(localStorage.getItem("ct-show") || "null") || {}).pers; } catch { return false; } })();
 const KEEP = (() => { try { return PERS ? localStorage : sessionStorage; } catch { return null; } })() || { getItem: () => null, setItem() {}, removeItem() {} };
 if (!PERS) try { for (const k of ["ct-newsy", "ct-visual", "ct-qvs"]) localStorage.removeItem(k); } catch {}
+// M2b: this tab's searches, oldest first (sessionStorage: dies with the tab, nothing sent anywhere but the meaning
+// ask below, kept by the server nowhere). tabPrev() = the ones before the current search, newest first.
+const TABQ = "ct-tabq";
+const tabQs = () => { try { const a = JSON.parse(sessionStorage.getItem(TABQ) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+const tabAdd = (q) => {
+  const s = String(q || "").trim();
+  if (!s || s.startsWith("!")) return;
+  const a = tabQs().filter((x) => x.toLowerCase() !== s.toLowerCase());
+  a.push(s.slice(0, 200));
+  try { sessionStorage.setItem(TABQ, JSON.stringify(a.slice(-16))); } catch {}
+};
+const tabPrev = (q) => { const s = String(q || "").trim().toLowerCase(), a = tabQs(); if (a.length && a[a.length - 1].toLowerCase() === s) a.pop(); return a.reverse(); };
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
 // Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
@@ -5726,6 +5792,9 @@ const earlyStart = () => {
   if (dl) { location.replace(dl); return; }
   const from = (u.searchParams.get("ct_from") || "").trim();
   if (u.searchParams.get("type") === "images" && !q.startsWith("!")) visualSeen.add(qHash(q));
+  const prevQs = tabPrev(q); tabAdd(q);
+  // M2b: this tab's earlier searches pick the meaning of a name that has several (in hand by the results pass or unused)
+  const ctxAsk = () => { if (prevQs.length) ask("ctx", key, { q: CT.kpQuery(q), p: JSON.stringify(prevQs) }); };
   ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}) });
   if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
     ask("qs", key, { q });
@@ -5742,7 +5811,7 @@ const earlyStart = () => {
     if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
-    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; else ctxAsk(); }
     // Images row (spec 12): the image search starts now, in parallel, for clearly visual searches: picture words, or
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
@@ -7703,6 +7772,10 @@ const ansPass = () => {
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
       const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
+      // M2b: this search says the same as the one before it in this tab, in other words: that search's snippet missed,
+      // so its page isn't the snippet again (the same words again keep theirs: v155)
+      const pq = tabPrev(q)[0], miss = pq && CT.sameMeaning(q, pq) && (snipMem(pq) || {}).href;
+      if (miss) for (let i = rs.length - 1; i >= 0; i--) if (aiKey(rs[i].href || "") === aiKey(miss)) rs.splice(i, 1);
       const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
       const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
       // A search not worded as a question gets a snippet only as the AI's best guess at a sentence; when the
@@ -8026,12 +8099,15 @@ const kpPass = () => {
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
   const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || "")) : null;
   let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
-  const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine);
+  // ...then the meaning this tab's earlier searches point to (M2b, /ctx: only when it was in hand by now, never waited for)
+  const cx = ready("ctx", key), ctxId = (!mine && cx && cx.pick) || "";
+  const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine || ctxId);
   const kp = best ? cards[best.id] : kp0;
   if (!kp || !kp.title || !kp.name) return;
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
-  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
-  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine))) return;
+  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
+  // or by your pick / this tab's searches
+  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
@@ -10048,7 +10124,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v158): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v159): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

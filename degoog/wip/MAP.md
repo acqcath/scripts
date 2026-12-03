@@ -174,25 +174,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `check0` :411
   - `fixFor` :437
 
-## server/08-vision.js (115 lines)
+## server/08-vision.js (147 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
   - `embFor` :30
-  - `jsonOut` :43
-  - `stripT` :50
-  - `sentences` :51
-  - `doiLoad` :58
-  - `doiSave` :59
-  - `doiNice` :60
-  - `doiPrefixOf` :67
-  - `doiAsk` :68
-  - `doihLoad` :80
-  - `doihSave` :81
-  - `doiLanding` :82
-  - `doiHostAsk` :88
-  - `favFor` :102
-  - `doiNames` :106
+  - `f16` :44
+  - `dot` :52
+  - `ctxWalk` :58
+  - `ctxFor` :66
+  - `jsonOut` :75
+  - `stripT` :82
+  - `sentences` :83
+  - `doiLoad` :90
+  - `doiSave` :91
+  - `doiNice` :92
+  - `doiPrefixOf` :99
+  - `doiAsk` :100
+  - `doihLoad` :112
+  - `doihSave` :113
+  - `doiLanding` :114
+  - `doiHostAsk` :120
+  - `favFor` :134
+  - `doiNames` :138
 
 ## server/09-flags.js (171 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -284,7 +288,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :172
   - `rankPart` :178
 
-## server/12-routes.js (525 lines)
+## server/12-routes.js (537 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -315,39 +319,43 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/qvs` :305
   - route `/arch` :314
   - route `/kp` :322
-  - route `/sports` :330
-  - route `/cmu` :338
-  - route `/eol` :346
-  - route `/aiimg` :356
-  - route `/seo` :366
-  - route `/rec` :377
-  - route `/prefs` :382
-  - route `/perf` :388
-  - route `/learn` :404
-  - route `/yt` :417
-  - route `/hd` :427
+  - route `/ctx` :331
+  - route `/sports` :342
+  - route `/cmu` :350
+  - route `/eol` :358
+  - route `/aiimg` :368
+  - route `/seo` :378
+  - route `/rec` :389
+  - route `/prefs` :394
+  - route `/perf` :400
+  - route `/learn` :416
+  - route `/yt` :429
+  - route `/hd` :439
 
-## page/01-base.js (225 lines)
+## page/01-base.js (237 lines)
   - `bridge` :3
   - `PERS` :19
   - `KEEP` :20
-  - `aiKey` :32
-  - `fadeIn` :86
-  - `favOf` :89
-  - `lineUp` :90
-  - `urlId` :104
-  - `sgKey` :113
-  - `searchId` :126
-  - `keyURL` :128
-  - `sameSearch` :129
-  - `curQ` :132
-  - `shaped` :133
-  - `nameLike` :142
-  - `stripTail` :143
-  - `cleanTitle0` :154
-  - `cleanTitle` :198
-  - `readQuery` :205
-  - `junk` :217
+  - `tabQs` :25
+  - `tabAdd` :26
+  - `tabPrev` :33
+  - `aiKey` :44
+  - `fadeIn` :98
+  - `favOf` :101
+  - `lineUp` :102
+  - `urlId` :116
+  - `sgKey` :125
+  - `searchId` :138
+  - `keyURL` :140
+  - `sameSearch` :141
+  - `curQ` :144
+  - `shaped` :145
+  - `nameLike` :154
+  - `stripTail` :155
+  - `cleanTitle0` :166
+  - `cleanTitle` :210
+  - `readQuery` :217
+  - `junk` :229
 
 ## page/02-list.js (523 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -395,7 +403,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :288
   - `scan` :297
 
-## page/04-early.js (326 lines)
+## page/04-early.js (329 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
@@ -404,10 +412,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpWith` :111
   - `ready` :112
   - `earlyStart` :114
-  - `nearWord` :195
-  - `lower` :206
-  - `wordsOf` :207
-  - `extras` :209
+  - `nearWord` :198
+  - `lower` :209
+  - `wordsOf` :210
+  - `extras` :212
 
 ## page/05-sites-tools.js (339 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -486,7 +494,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :188
   - `groups` :189
 
-## page/09-answers.js (382 lines)
+## page/09-answers.js (386 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -504,10 +512,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `endOf` :275
   - `snipMem` :284
   - `ansPass` :292
-  - `ansCopy` :345
-  - `onlyPass` :359
+  - `ansCopy` :349
+  - `onlyPass` :363
 
-## page/10-panels.js (377 lines)
+## page/10-panels.js (380 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -525,10 +533,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceSwap` :232
   - `glanceOn` :246
   - `kpPass` :251
-  - `prodCard` :285
-  - `prodEarly` :287
-  - `productPass` :295
-  - `sideRow` :344
+  - `prodCard` :288
+  - `prodEarly` :290
+  - `productPass` :298
+  - `sideRow` :347
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -631,7 +639,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :643
   - `cardOff` :658
 
-## answers.js (921 lines)
+## answers.js (931 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -694,25 +702,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `meanWords` :695
   - `meaningSwitch` :696
   - `meaningPick` :736
-  - `meaningOrder` :741
-  - `meaningAfter` :743
-  - `visualQ` :753
-  - `deeplUrl` :758
-  - `answer` :768
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :775
-  - `snipStem` :786
-  - `snipQuery` :787
-  - `snipSentences` :796
-  - `wholeSentence` :821
-  - `HAS_NUM` :829
-  - `HAS_DATE` :830
-  - `mentions` :831
-  - `snipBlocked` :833
-  - `snipMore` :850
-  - `featuredSnippetAI` :862
-  - `featuredSnippet` :877
-  - `qaStem` :913
-  - `qaAbout` :914
+  - `sameMeaning` :744
+  - `meaningOrder` :751
+  - `meaningAfter` :753
+  - `visualQ` :763
+  - `deeplUrl` :768
+  - `answer` :778
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :785
+  - `snipStem` :796
+  - `snipQuery` :797
+  - `snipSentences` :806
+  - `wholeSentence` :831
+  - `HAS_NUM` :839
+  - `HAS_DATE` :840
+  - `mentions` :841
+  - `snipBlocked` :843
+  - `snipMore` :860
+  - `featuredSnippetAI` :872
+  - `featuredSnippet` :887
+  - `qaStem` :923
+  - `qaAbout` :924
 
 ## ctcheck.js (242 lines)
   - `row` :8

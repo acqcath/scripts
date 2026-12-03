@@ -935,3 +935,28 @@ test("M2: each distinct search gets one meaning vector line (ct-vision /embed), 
   srv._setVis("http://ct-vision:8077");
   fake.stop(true);
 });
+
+test("M2b: this tab's earlier searches pick the meaning only when they pull toward exactly one (signs, no thresholds)", async () => {
+  const srv = await import("../files/index.js");
+  // newest earlier search pulls toward meaning 1 only -> 1
+  expect(srv.ctxWalk([0.5, 0.5], [[0.4, 0.7]])).toBe(1);
+  // newest is about something else (pulls toward none) -> stop, even if an older one would pick
+  expect(srv.ctxWalk([0.5, 0.5], [[0.3, 0.4], [0.9, 0.1]])).toBe(-1);
+  // newest is related but just as ambiguous (pulls toward both) -> the one before decides
+  expect(srv.ctxWalk([0.5, 0.5], [[0.6, 0.6], [0.4, 0.8]])).toBe(1);
+  expect(srv.ctxWalk([0.5, 0.5], [])).toBe(-1);
+  // end to end with a fake ct-vision: 2-d unit vectors in fp16 (snake = x, language = y)
+  const h = (x) => { const b = Buffer.alloc(2); b.writeUInt16LE(x); return b; };
+  const ONE = 0x3c00, ZERO = 0, HALF = 0x3800, S87 = 0x3aee; // 1, 0, 0.5, ~0.866
+  const vec = (a, b) => Buffer.concat([h(a), h(b)]).toString("base64");
+  const V = { "python": vec(S87, HALF), "Python: genus of snakes": vec(ONE, ZERO), "Python: programming language": vec(ZERO, ONE), "pandas dataframe\npython": vec(HALF, S87), "weather\npython": vec(ZERO, ZERO) };
+  const fake = Bun.serve({ port: 0, async fetch(req) { if (req.method !== "POST") return Response.json({ ok: true }); const b = await req.json(); return Response.json({ v: b.q.map((q) => V[q] || vec(ZERO, ZERO)), model: "m" }); } });
+  srv._setVis(`http://localhost:${fake.port}`);
+  const alts = [{ id: "Q1", label: "Python", desc: "genus of snakes" }, { id: "Q2", label: "Python", desc: "programming language" }];
+  expect(await srv.ctxFor("python", ["pandas dataframe"], alts)).toBe("Q2");
+  expect(await srv.ctxFor("python", ["weather"], alts)).toBe("");
+  expect(await srv.ctxFor("python", [], alts)).toBe("");
+  expect(await srv.ctxFor("python", ["pandas dataframe"], alts.slice(0, 1))).toBe("");
+  srv._setVis("http://ct-vision:8077");
+  fake.stop(true);
+});
