@@ -240,7 +240,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_learnReset` :111
   - `needsFor` :112
 
-## server/11-rank.js (156 lines)
+## server/11-rank.js (185 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -255,50 +255,55 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :82
   - `rankWait` :83
   - `globalThis.__ctResults` :84
-  - `ctResults` :98
-  - `prodWith` :119
-  - `rankPart` :125
+- **Engine health from your own searches (v152)** :100
+  - `engFailing` :106
+  - `engAdd` :107
+  - `engStatus` :121
+  - `ctResults` :127
+  - `prodWith` :148
+  - `rankPart` :154
 
-## server/12-routes.js (514 lines)
+## server/12-routes.js (515 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
   - `statusSoon` :46
-  - route `/flag` :52
-  - route `/flags` :72
-  - route `/fixednews` :99
-  - route `/vis` :110
-  - route `/status` :123
-  - route `/needs` :133
-  - route `/seen` :143
-  - route `/shape` :149
-  - route `/askai` :155
-  - route `/sides` :161
-  - route `/speed` :167
-  - route `/cut` :173
-  - route `/rank` :179
-  - route `/near` :190
-  - route `/fix` :200
-  - route `/qs` :220
-  - route `/relay` :231
-  - route `/sites` :251
-  - route `/why` :269
-  - route `/wd` :274
-  - route `/product` :283
-  - route `/qv` :296
-  - route `/qvs` :304
-  - route `/arch` :313
-  - route `/kp` :321
-  - route `/sports` :329
-  - route `/cmu` :337
-  - route `/eol` :345
-  - route `/aiimg` :355
-  - route `/seo` :365
-  - route `/prefs` :375
-  - route `/perf` :381
-  - route `/learn` :397
-  - route `/yt` :410
-  - route `/hd` :420
+  - `globalThis.__ctStatusSoon` :47
+  - route `/flag` :53
+  - route `/flags` :73
+  - route `/fixednews` :100
+  - route `/vis` :111
+  - route `/status` :124
+  - route `/needs` :134
+  - route `/seen` :144
+  - route `/shape` :150
+  - route `/askai` :156
+  - route `/sides` :162
+  - route `/speed` :168
+  - route `/cut` :174
+  - route `/rank` :180
+  - route `/near` :191
+  - route `/fix` :201
+  - route `/qs` :221
+  - route `/relay` :232
+  - route `/sites` :252
+  - route `/why` :270
+  - route `/wd` :275
+  - route `/product` :284
+  - route `/qv` :297
+  - route `/qvs` :305
+  - route `/arch` :314
+  - route `/kp` :322
+  - route `/sports` :330
+  - route `/cmu` :338
+  - route `/eol` :346
+  - route `/aiimg` :356
+  - route `/seo` :366
+  - route `/prefs` :376
+  - route `/perf` :382
+  - route `/learn` :398
+  - route `/yt` :411
+  - route `/hd` :421
 
 ## page/01-base.js (213 lines)
   - `bridge` :3

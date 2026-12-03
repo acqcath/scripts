@@ -37,7 +37,7 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    javascript call (1 approval); only if none: one load of a search page, then ONE javascript call that does everything through
    same-origin fetches (no further loads): status first via the bridge, e.g.
    `const b=(r,p={})=>fetch("/api/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"!cleantitles bridge "+r+" "+new URLSearchParams(p)})}).then(x=>x.json()).then(j=>{const t=document.createElement("textarea");t.innerHTML=j.html;return JSON.parse(t.value)}); await b("status")`
-   -> {ver, pageMissing, ai, flags, issue}. CT_VER is module-scoped (not on window). Max 2 approvals per look (1 with a reused tab); never
+   -> {ver, pageMissing, ai, flags, issue, eng}. `eng` (v152): per engine over its last 50 answers {n, empty, ms, why}; read it first when results look thin (Startpage empty = Google's ranking isn't reaching the user). The feed posts at once when an engine starts or stops answering. CT_VER is module-scoped (not on window). Max 2 approvals per look (1 with a reused tab); never
    a third: ask the user instead. No screenshots.
    No live look right after a merge: the PC installs it as soon as degoog is idle and degoog restarts, so the look fails or shows the old version.
 

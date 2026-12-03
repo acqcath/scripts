@@ -776,3 +776,19 @@ test("server: product card data rides with the results", async () => {
     expect(none.ctProd).toBeUndefined(); // no product page among them: nothing sent
   } finally { globalThis.fetch = real; }
 }, 15000);
+
+// v152: engine health on /status comes from degoog's own engineTimings, per engine, with why an engine came back empty
+test("server: engine health counts which engines answered, and why one didn't", async () => {
+  const srv = await import("../files/index.js");
+  let posted = 0; const was = globalThis.__ctStatusSoon; globalThis.__ctStatusSoon = () => { posted++; };
+  const run = (sp) => globalThis.__ctResults({ results: [], engineTimings: [{ name: "bing", time: 600, resultCount: 9, status: "ok" }, sp] }, "x", { type: "videos" });
+  await run({ name: "startpage", time: 500, resultCount: 10, status: "ok" });
+  await run({ name: "startpage", time: 2000, resultCount: 0, status: "error", errorReason: "captcha" });
+  const e = srv.engStatus();
+  expect(e.bing).toEqual({ n: 2, empty: 0, ms: 600 });
+  expect(e.startpage).toEqual({ n: 2, empty: 1, ms: 500, why: "captcha" });
+  expect(posted).toBe(1); // Startpage starting to fail is posted at once
+  await run({ name: "startpage", time: 2000, resultCount: 0, status: "error", errorReason: "captcha" });
+  expect(posted).toBe(1); // still failing: nothing new to post
+  globalThis.__ctStatusSoon = was;
+});
