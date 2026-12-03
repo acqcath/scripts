@@ -1,6 +1,7 @@
-# Cut features (kept so any can come back)
+# Cut features waiting for the user's OK (kept so any can come back)
 
-Every cut adds a row here in the same commit: what it did, why it went, and how to restore it (the last commit that
+A row stays until the user approves that cut (or approves the cuts and the new version that replaced them); then
+delete the row and keep going (user, 2026-12-03). Every cut adds a row here in the same commit: what it did, why it went, and how to restore it (the last commit that
 still had it: `git show <ref>:degoog/wip/files/<file>`, or revert the cutting commit). Newest first.
 
 | Cut in | What it did | Why | Restore from |
