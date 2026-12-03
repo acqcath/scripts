@@ -50,3 +50,28 @@ data; never a filter bubble; not distracting; Google's (Startpage's) order stays
 - Import browser history (any browser: Chrome-family History, Firefox places.sqlite, Safari History.db incl. iPhone
   via iCloud, Google Takeout JSON) + delete all: Settings. The user declined importing their own history.
 - Storage: /app/data only (never repo, never status feed).
+
+## Build chain (started 2026-12-03, one milestone per run; each = its own version: build, test, PR, merge per QUICKSTART)
+Status: the first milestone without [done] is next; all [done] = DONE (last run disables the watchdog, pushes the user).
+Each run: read QUICKSTART.md, MAP.md line ranges, this file only. Take the next free version from `git log -3 origin/main`.
+Release from a fresh `origin/main` branch (cherry-pick nothing from here except this file's notes); keep this file
+updated on personal-wip (done / next / decisions / measured minutes) after every milestone.
+- M1 recorder + Settings: page records per search (normalized query, shown order with each result's Google position
+  ctPos, which result opened, time away via visibilitychange/pagehide, re-search of the same query, sitting gaps);
+  server stores it under /app/data/plugins/clean-titles/personal/ only (never repo/status text; status = counts).
+  Settings: "Personalized results" on/off (default on = shadow until proven). Cheap: one beacon per opened result.
+- M2 /embed: Qwen3-Embedding-0.6B in vision/app.py (one batched call per search, cached); server stores the
+  search's vector with its record; down -> exact normalized match.
+- M3 scorer + shadow + replay gate: keep estimate per PERSONAL.md (position baseline from unmoved impressions,
+  empirical-Bayes shrinkage URL -> site-in-topic -> site -> baseline, kernel width from own NN distances, sitting gap
+  from own gap distribution, dwell 2-component fit gated by BIC), reorder within googleLead tiers only, every "Never"
+  rule; Dou log-replay (only prior history) decides when it turns on; status: replay wins/losses.
+- M4 live: team-draft interleaving whenever orders differ; kernel-weighted per-topic + pooled Beta posteriors, off
+  wherever Google wins. Result menu (only on a moved result): "Show Google's order", why it moved, "Not for this
+  topic". Re-found page offered in the search box suggestions. Headless check on all tabs (cls 0).
+- M5 import + delete all (Settings): Chrome-family History, Firefox places.sqlite, Safari History.db, Google Takeout
+  JSON; imported visits count only as re-finding/site evidence, never as clicks at a position. Final full headless
+  check, release, confirm the status feed shows the version.
+
+## Chain notes
+- watchdog: (id below)
