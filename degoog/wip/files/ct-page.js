@@ -1,5 +1,5 @@
-// clean-titles v150
-const CT_VER = "v150";
+// clean-titles v151
+const CT_VER = "v151";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3752,9 +3752,11 @@ const topGap = () => {
   // is taken out of the flow, so it never leaves a blank gap under the tabs; it comes back once it has something to
   // show (v135: a 154 px empty gap above the first result). Placeholders that mean "coming" (skeletons, the AI spot,
   // the glance card) are never touched.
-  for (const e of [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]) {
-    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
-    const empty = getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"));
+  // All reads first, then all writes: a style read after a display change forced the browser to restyle once per box
+  const boxes = [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]
+    .filter((e) => !(/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')))
+    .map((e) => [e, getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"))]);
+  for (const [e, empty] of boxes) {
     if (empty && !e.dataset.ctGhost && e.style.display !== "none") { e.dataset.ctGhost = "1"; e.style.display = "none"; }
     else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
   }

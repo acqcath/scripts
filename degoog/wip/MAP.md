@@ -412,23 +412,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctSnap` :441
   - `globalThis.__ctLog` :442
 
-## page/07-layout.js (293 lines)
+## page/07-layout.js (295 lines)
   - `topGap` :5
-  - `gapSkip` :85
-- **Loading skeletons in the shape of what comes** :100
-  - `skelGet` :107
-  - `skelPut` :108
-  - `skelKey` :109
-  - `restRect` :115
-  - `textTop` :121
-  - `skelBlock` :125
-  - `skelShape` :127
-  - `skelLearn` :156
-  - `skel` :188
-  - `frameAR` :247
-  - `picLoad` :252
-  - `thumbLoad` :273
-  - `noUsage` :285
+  - `gapSkip` :87
+- **Loading skeletons in the shape of what comes** :102
+  - `skelGet` :109
+  - `skelPut` :110
+  - `skelKey` :111
+  - `restRect` :117
+  - `textTop` :123
+  - `skelBlock` :127
+  - `skelShape` :129
+  - `skelLearn` :158
+  - `skel` :190
+  - `frameAR` :249
+  - `picLoad` :254
+  - `thumbLoad` :275
+  - `noUsage` :287
 
 ## page/08-blocks.js (382 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3

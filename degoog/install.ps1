@@ -2719,8 +2719,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v150
-const CT_VER = "v150";
+// clean-titles v151
+const CT_VER = "v151";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6473,9 +6473,11 @@ const topGap = () => {
   // is taken out of the flow, so it never leaves a blank gap under the tabs; it comes back once it has something to
   // show (v135: a 154 px empty gap above the first result). Placeholders that mean "coming" (skeletons, the AI spot,
   // the glance card) are never touched.
-  for (const e of [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]) {
-    if (/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')) continue;
-    const empty = getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"));
+  // All reads first, then all writes: a style read after a display change forced the browser to restyle once per box
+  const boxes = [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]
+    .filter((e) => !(/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')))
+    .map((e) => [e, getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"))]);
+  for (const [e, empty] of boxes) {
     if (empty && !e.dataset.ctGhost && e.style.display !== "none") { e.dataset.ctGhost = "1"; e.style.display = "none"; }
     else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
   }
@@ -9712,7 +9714,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v150): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v151): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
