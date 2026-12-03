@@ -66,6 +66,19 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   empirical-Bayes shrinkage URL -> site-in-topic -> site -> baseline, kernel width from own NN distances, sitting gap
   from own gap distribution, dwell 2-component fit gated by BIC), reorder within googleLead tiers only, every "Never"
   rule; Dou log-replay (only prior history) decides when it turns on; status: replay wins/losses.
+- M3b anti-SEO rebuilt on the same data (user asked 2026-12-03: "can be made better"). Today: snippet signs
+  (copy, stale "best 20XX", keyword-bait phrases, essay-mill list) counted per site -> permanent auto-Lower.
+  Problems: hand lists; signs never checked against whether they predict junk; Lower never undone.
+  New: (1) replace the bait phrases + essay-mill list with one reranker judgment per result ("mass-produced
+  SEO/affiliate content written to rank, not to inform"), run at idle after paint, cached per URL: zero search
+  latency. Copy + stale-list stay as features. (2) outcome = the user's own quick backs (opened, came back and opened
+  another within the short-dwell component of the M3 dwell fit; Fox 2005, Kim 2014). (3) per site: quick-back rate vs
+  the user's own rate at the same Google position, exposure-weighted (Joachims 2017); prior mean from a logistic fit
+  of all sites' outcomes on the signs, so a sign that doesn't predict quick backs gets ~0 weight by itself.
+  Lower when P(worse than baseline) >= 0.95; back to Normal when it drops below (self-reversing, unlike today).
+  Until enough outcomes exist the v156 signs-only posterior keeps running. Lowered sites still show (never hidden).
+  Status: counts only (sites lowered, sign weights). Unmeasured: the reranker's zero-shot accuracy on snippets;
+  the fitted weight is the check (near 0 = cut that signal).
 - M4 live: team-draft interleaving whenever orders differ; kernel-weighted per-topic + pooled Beta posteriors, off
   wherever Google wins. Result menu (only on a moved result): "Show Google's order", why it moved, "Not for this
   topic". Re-found page offered in the search box suggestions. Headless check on all tabs (cls 0).
@@ -90,5 +103,5 @@ Work
 - If none is left: confirm the status feed (WebFetch https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h) shows the newest version (if the PC hasn't installed yet, say so), disable the watchdog (id in Chain notes) with update_trigger enabled=false, send a push notification with what shipped.
 - A run that errors twice or ends with no commit: no successor; push notification saying what broke.
 Decided (user): Google's ranking leads; no filter bubble; recorded searches stay private; don't boost Wikipedia; no browser-history import for them (the feature exists); no badges on results.
-Done when: M1-M5 [done], merged to main, feed shows the version.
+Done when: M1-M5 and M3b [done], merged to main, feed shows the version.
 
