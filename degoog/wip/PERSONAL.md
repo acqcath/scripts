@@ -70,9 +70,13 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   signs (copy, stale "best 20XX", keyword-bait phrases, essay-mill list) counted per site -> permanent auto-Lower.
   New: (1) replace the bait phrases + essay-mill list with one reranker judgment per result ("mass-produced
   SEO/affiliate content written to rank, not to inform"), run at idle after paint, cached per URL: zero search
-  latency. Copy + stale-list stay. (2) validate the judgment offline before it counts: on a public labeled set
-  (first look at Bevendorff et al. ECIR 2024 data, github webis-de/ECIR-24; if it has no spam labels, find another
-  public labeled web-spam set); report precision there; below what the copy sign alone gives -> cut it. (3) per site,
+  latency. Copy + stale-list stay. (2) it is never cut: it improves until it beats the best published anti-SEO /
+  web-spam measure (user 2026-12-03). Find public labeled sets + their published baselines first (start: Bevendorff
+  et al. ECIR 2024, github webis-de/ECIR-24; classic WEBSPAM-UK2007 / Castillo et al.; any newer LLM-era SEO-spam
+  benchmark), score ours with the same metric, then improve with public data only: instruction wording, combining
+  it with copy/stale signs in one fitted model, and if needed a small classifier trained on the labeled sets (runs in
+  ct-vision). Report ours vs the best baseline per set in this file; keep iterating across runs until ours wins on
+  snippet-only input (the input degoog has), and say plainly where it doesn't yet. (3) per site,
   posterior over the share of its appearances with signs, recent appearances weighted more (exposure-free: signs are
   read off every appearance, no clicks); Lower at P(share > 1/2) >= 0.95, back to Normal when it drops below
   (self-reversing). Lowered sites still show. Status: counts only. Nothing reads the recorder for this.
