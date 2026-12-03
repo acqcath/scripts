@@ -116,6 +116,19 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   JSON; imported visits count only as re-finding/site evidence, never as clicks at a position. Final full headless
   check, release, confirm the status feed shows the version.
 
+- M6 page understanding (user approved 2026-12-03): one pass per URL at idle after paint, cached, works with
+  personalization off: kind (news/paper/forum/shop...), paywall (the page's own isAccessibleForFree markup when
+  fetched; else model), SEO judgment (M3b), copy-of (embeddings). Replaces the hand lists: tabLow SCHOLAR/SHOP/
+  COMMERCE/PUZZLE/SOCIAL, PAYWALL_SITES, CHEAT_SITES, FORUM_SITE, WIKI_MIRROR, SITE_WORD/FILTER_SITE (site name from
+  the page's own og:site_name/title). Each replacement runs beside the old rule first, compared on public labeled
+  data; switch only where it wins; every removed list gets a CUTS.md row.
+- M7 every fixed number from data: AI_LOW (calibrate the reranker on a public relevance set, fold at the
+  cost-weighted Bayes point), RANK/KP/PROD waits (measured latency), relCore/topicOf shares, copy overlap 0.4,
+  QV_SHOW/KP_MORE/GLANCE_ROWS. Same side-by-side rule; CUTS.md rows for anything removed.
+- M8 every feature proves itself + self-reversing: each rule that moves/folds/adds keeps wins/losses (public tests
+  with personalization off; replay of own searches when on); status feed shows per-feature counts; a loser is
+  flagged (fix or cut, with a CUTS.md row). Learned typo words fade when unused; every auto decision can undo itself.
+
 ## Chain notes
 - pacing: 2026-12-03 01:51 ET the user's session was 81% used (reset 3:40 AM ET), week 21% (reset Wed 12 PM ET), app warned 'run out Saturday'. Log each run's minutes here; cost per run unknown until measured.
 - watchdog: trig_0158nSJP7k7kyNaqu4BvAVQT (hourly; disable with update_trigger enabled=false, never delete)
@@ -133,5 +146,5 @@ Work
 - If none is left: confirm the status feed (WebFetch https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h) shows the newest version (if the PC hasn't installed yet, say so), disable the watchdog (id in Chain notes) with update_trigger enabled=false, send a push notification with what shipped.
 - A run that errors twice or ends with no commit: no successor; push notification saying what broke.
 Decided (user): Google's ranking leads; no filter bubble; recorded searches stay private; don't boost Wikipedia; no browser-history import for them (the feature exists); no badges on results.
-Done when: M1-M5 and M3b [done], merged to main, feed shows the version.
+Done when: M1-M8, M2b and M3b [done], merged to main, feed shows the version.
 
