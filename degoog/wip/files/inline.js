@@ -37,6 +37,8 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 // so one search's verdicts never judge another's results.
 // v140: the glance card's data (ctKp, from the results hook) is kept by name in __ctKPW for the page's ready("kp").
 // v149: the product/repo card's data (ctProd) likewise in __ctPRW (page/10 prodEarly).
+// v155: the page's own background searches carry X-CT-BG: never a new search (no clearing, no address redirect),
+// and one for another query (People also ask) is not read either (its verdicts are for that question, not your results).
 // v154: a search that is one whole web address (Alfred, the phone, degoog's own box) opens that page instead of
 // searching it, like a browser's address bar; Images/Videos keep it as a search; degoog's own pages never redirect.
 const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window),NL=String.fromCharCode(10);
@@ -49,8 +51,9 @@ var go=function(q,t){q=String(q||"").trim();if(/^(images|videos)$/.test(t||"")||
 globalThis.__ctEarly=1;globalThis.__ctStreamSse=sse;window.fetch=function(i,o){var u=null,s=false,st=false,m=false,bd=null;try{u=new URL(typeof i==="string"?i:i instanceof URL?i.href:i.url,location.href);if(u.origin===location.origin){s=u.pathname==="/api/search";st=u.pathname==="/api/search/stream"}m=s&&/^(images|videos)$/.test(u.searchParams.get("type")||"")}catch(e){}
 if(!s&&!st)return f0(i,o);if(st&&typeof i!=="string"&&!(i instanceof URL))st=false;
 if(o&&o.body!=null){if(typeof o.body!=="string")st=false;else{try{bd=JSON.parse(o.body)}catch(e){st=false}}}if(st&&bd&&bd.image)st=false;
-if(s||st){var qq=bd&&bd.query!=null?bd.query:u.searchParams.get("q");if(go(qq,(bd&&bd.type)||u.searchParams.get("type")))return new Promise(function(){});newQ(qq)}
-if(s){return f0(i,o).then(function(res){try{if(res.ok)res.clone().json().then(function(j){read(j,m)}).catch(function(){})}catch(e){}return res})}
+var bg=false;try{var hh=o&&o.headers;bg=!!(hh&&(typeof hh.get==="function"?hh.get("X-CT-BG"):hh["X-CT-BG"]))}catch(e){}var other=false;
+if(s||st){var qq=bd&&bd.query!=null?bd.query:u.searchParams.get("q");if(bg)other=String(qq==null?"":qq).trim().toLowerCase()!==CQ;else{if(go(qq,(bd&&bd.type)||u.searchParams.get("type")))return new Promise(function(){});newQ(qq)}}
+if(s){return f0(i,o).then(function(res){try{if(res.ok&&!other)res.clone().json().then(function(j){read(j,m)}).catch(function(){})}catch(e){}return res})}
 if(!st)return f0(i,o);
 var key=(bd?"P":"G")+u.search+"|"+(bd?o.body:""),sig=o&&o.signal,hit=C.get(key);
 var a=new URL(u.href);a.pathname="/api/search";

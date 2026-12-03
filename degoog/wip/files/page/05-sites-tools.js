@@ -186,7 +186,7 @@ const paa = () => {
       const ans = new Map();
       // The answer: of the question's top 8 results, the passage the answer AI (a reranker on the PC's GPU) says answers it
       // best; too weak an answer = no answer. Without the AI: the first result with a description.
-      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`).then((r) => (r.ok ? r.json() : null))
+      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`, BG).then((r) => (r.ok ? r.json() : null))
         .then(async (sj) => {
           // Only results about the question's own words ("nose", "dry"), not just its question word ("why")
           const c = (sj && Array.isArray(sj.results) ? sj.results : []).filter((x) => x && x.url && x.snippet).slice(0, 8).filter((x) => CT.qaAbout(text, `${x.title || ""} ${x.snippet}`));

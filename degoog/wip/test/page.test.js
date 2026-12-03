@@ -1072,3 +1072,21 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
 });
+
+// v155 ⚑: the snippet shown for a search comes back for the same search even when the AI's verdicts are gone
+test("page: a search keeps the snippet it showed", async () => {
+  const res = [
+    { url: "https://forum.example.org/t/acme-idiom", title: "What does acme idiom mean?", snippet: "Someone asked about this idiom." },
+    { url: "https://qa.example.com/q/1", title: "Usage of acme idiom", snippet: "Taking an acme idiom is a polite way of saying no to a plan. It is common in speech." },
+    { url: "https://dict.example.com/acme-idiom", title: "ACME IDIOM definition", snippet: "An acme idiom is an offer to do something at a later time, when it suits both people better." },
+  ];
+  const good = { s: "An acme idiom is an offer to do something at a later time, when it suits both people better.", p: 0.95 };
+  const aiw = res.map((r, i) => [aiKeyT(r.url), { p: 0.9, best: i === 2 ? good : null }]);
+  const a = await run("acme idiom meaning", { res, aiw });
+  expect(a.document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("later time");
+  const kept = a.win.sessionStorage.getItem("ct-snip");
+  expect(kept).toContain("later time");
+  // Same search again, verdicts lost: without the memory the word rule would pick another sentence
+  const b = await run("acme idiom meaning", { res, session: { "ct-snip": kept } });
+  expect(b.document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("later time");
+});

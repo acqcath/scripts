@@ -813,3 +813,27 @@ test("server: Google's order leads the merge, other engines only fill in", async
   expect(none.results.map((r) => r.url)).toEqual(["x", "y"]);
   expect(srv.googleLead({ results: [R("z", 1, null)] })).toBe(false);
 });
+
+// v155 ⚑: the page's background searches (People also ask answers) never clear this search's AI verdicts or cached
+// answers, and one for another question is not read into them
+test("early listener: background searches keep the page's own search", async () => {
+  const s = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
+  const a = s.indexOf("const early = `") + 15, b = s.indexOf("`;\n", a);
+  const code = eval("`" + s.slice(a, b) + "`");
+  const calls = [];
+  const g = { location: { href: "http://x.test/search?q=acme+idiom", origin: "http://x.test" }, window: {} };
+  g.window.fetch = async (u) => { calls.push(String(u)); const q = new URL(String(u)).searchParams.get("q"); return new Response(JSON.stringify({ results: [{ url: "https://a.com/x", title: "A", ctRel: q === "acme idiom" ? 0.9 : 0.1, ctBest: { s: `For ${q}.`, p: 0.8 } }], ctAi: 1, engineTimings: [] })); };
+  const A = new Map();
+  new Function("location", "window", "globalThis", code)(g.location, g.window, { __ctAIW: A, __ctPUBW: new Map() });
+  await g.window.fetch("http://x.test/api/search/stream?q=acme+idiom", { headers: {} });
+  await new Promise((r) => setTimeout(r, 10));
+  expect(A.get("a.com/x").p).toBe(0.9);
+  await g.window.fetch("http://x.test/api/search?q=what%20is%20an%20acme%20idiom", { headers: { "X-CT-BG": "1" } });
+  await new Promise((r) => setTimeout(r, 10));
+  expect(A.get("a.com/x").p).toBe(0.9); // not cleared, not overwritten by the question's verdict
+  await g.window.fetch("http://x.test/api/search/stream?q=acme+idiom", { headers: {} });
+  expect(calls.filter((c) => c.includes("q=acme")).length).toBe(1); // this search's answer still kept
+  await g.window.fetch("http://x.test/api/search/stream?q=other", { headers: {} });
+  await new Promise((r) => setTimeout(r, 10));
+  expect(A.get("a.com/x").p).toBe(0.1); // a real new search still starts fresh
+});

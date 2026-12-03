@@ -1,5 +1,5 @@
-// clean-titles v154
-const CT_VER = "v154";
+// clean-titles v155
+const CT_VER = "v155";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1625,6 +1625,10 @@ const bridge = (route, params = {}, body) => {
 };
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
+// Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
+// early listener (inline.js) never takes one for a new search of yours. v155 ⚑: each People also ask answer cleared
+// this search's AI verdicts, and the snippet picked again later fell back to the word rule's (worse) sentence.
+const BG = { headers: { "X-CT-BG": "1" } };
 // The answer AI's verdicts ride along in degoog's own search answers (ctRel per result, ctBest = its best sentence):
 // read here, before degoog draws the results, so relevance and the featured snippet use them in the same pass
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
@@ -1637,6 +1641,8 @@ window.fetch = async (input, init) => {
     if (u.origin === location.origin && u.pathname.startsWith("/api/plugin/")) path = u.pathname + u.search;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
+  // a background search for another question (People also ask): its verdicts are not about your results (v155)
+  if (search && init === BG) { try { if ((new URL(typeof input === "string" ? input : input.url, location.href).searchParams.get("q") || "").trim().toLowerCase() !== curQ().trim().toLowerCase()) return _fetch0(input, init); } catch {} }
   if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
     const r = await _fetch0(input, init);
     try {
@@ -2782,7 +2788,7 @@ const earlyStart = () => {
       if (early.get("img")?.key === key) return;
       const e = { key, data: undefined };
       early.set("img", e);
-      fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`).then((x) => (x.ok ? x.json() : null))
+      fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => {
           e.data = j && Array.isArray(j.results) ? j : null;
           // Image AI scores the row's pictures now, in parallel with the web results
@@ -2794,7 +2800,7 @@ const earlyStart = () => {
       if (early.get(name)?.key === key) return;
       const e = { key, data: undefined };
       early.set(name, e);
-      fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`).then((x) => (x.ok ? x.json() : null))
+      fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => { e.data = j && Array.isArray(j.results) ? j : null; }, () => { e.data = null; });
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
@@ -3142,7 +3148,7 @@ const paa = () => {
       const ans = new Map();
       // The answer: of the question's top 8 results, the passage the answer AI (a reranker on the PC's GPU) says answers it
       // best; too weak an answer = no answer. Without the AI: the first result with a description.
-      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`).then((r) => (r.ok ? r.json() : null))
+      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`, BG).then((r) => (r.ok ? r.json() : null))
         .then(async (sj) => {
           // Only results about the question's own words ("nose", "dry"), not just its question word ("why")
           const c = (sj && Array.isArray(sj.results) ? sj.results : []).filter((x) => x && x.url && x.snippet).slice(0, 8).filter((x) => CT.qaAbout(text, `${x.title || ""} ${x.snippet}`));
@@ -3466,6 +3472,8 @@ const snapTake = (state) => {
   const all = document.body.querySelectorAll("*");
   for (const e of all) {
     if (e.closest("script, style, svg, template")) continue;
+    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
+    const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
     const cs = getComputedStyle(e);
@@ -4688,6 +4696,18 @@ const endOf = (el) => {
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
 };
+// The snippet shown for a search stays that search's snippet (v155 ⚑, the user: "that better persist no matter what"):
+// any later pick for the same words (back/forward, a reload, a redraw, AI verdicts lost meanwhile) shows the same
+// sentence while its page is still among the results. This tab only (sessionStorage), last 100 searches.
+const SNIP_KEY = "ct-snip";
+const snipMem = (q, v) => {
+  const k = String(q || "").trim().toLowerCase();
+  let m = {}; try { m = JSON.parse(sessionStorage.getItem(SNIP_KEY) || "{}") || {}; } catch {}
+  if (v === undefined) return m[k];
+  delete m[k]; m[k] = v;
+  const ks = Object.keys(m); for (const x of ks.slice(0, Math.max(0, ks.length - 100))) delete m[x];
+  try { sessionStorage.setItem(SNIP_KEY, JSON.stringify(m)); } catch {}
+};
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
@@ -4719,11 +4739,12 @@ const ansPass = () => {
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
       const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
-      const f = CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
+      const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
+      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
       // A search not worded as a question gets a snippet only as the AI's best guess at a sentence; when the
       // product/repo card's data came with these results, the card (specs, rating, price) is the answer instead
       // (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot). A question keeps its snippet on top.
-      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) ansVal = { ...f, label: `From ${f.h}` };
+      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)

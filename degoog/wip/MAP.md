@@ -308,25 +308,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :411
   - route `/hd` :421
 
-## page/01-base.js (213 lines)
+## page/01-base.js (219 lines)
   - `bridge` :3
-  - `aiKey` :22
-  - `fadeIn` :74
-  - `favOf` :77
-  - `lineUp` :78
-  - `urlId` :92
-  - `sgKey` :101
-  - `searchId` :114
-  - `keyURL` :116
-  - `sameSearch` :117
-  - `curQ` :120
-  - `shaped` :121
-  - `nameLike` :130
-  - `stripTail` :131
-  - `cleanTitle0` :142
-  - `cleanTitle` :186
-  - `readQuery` :193
-  - `junk` :205
+  - `aiKey` :26
+  - `fadeIn` :80
+  - `favOf` :83
+  - `lineUp` :84
+  - `urlId` :98
+  - `sgKey` :107
+  - `searchId` :120
+  - `keyURL` :122
+  - `sameSearch` :123
+  - `curQ` :126
+  - `shaped` :127
+  - `nameLike` :136
+  - `stripTail` :137
+  - `cleanTitle0` :148
+  - `cleanTitle` :192
+  - `readQuery` :199
+  - `junk` :211
 
 ## page/02-list.js (520 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -400,7 +400,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :273
   - `tools` :285
 
-## page/06-flag.js (443 lines)
+## page/06-flag.js (445 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -411,14 +411,14 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recBox` :142
   - `recBugs` :146
   - `snapTake` :167
-  - `curType` :222
-  - `flagBox` :224
-  - `flagPlace` :385
-  - `flagBtn` :400
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :417
-  - `fixedNote` :421
-  - `globalThis.__ctSnap` :441
-  - `globalThis.__ctLog` :442
+  - `curType` :224
+  - `flagBox` :226
+  - `flagPlace` :387
+  - `flagBtn` :402
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :419
+  - `fixedNote` :423
+  - `globalThis.__ctSnap` :443
+  - `globalThis.__ctLog` :444
 
 ## page/07-layout.js (295 lines)
   - `topGap` :5
@@ -463,7 +463,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :187
   - `groups` :188
 
-## page/09-answers.js (369 lines)
+## page/09-answers.js (382 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -479,9 +479,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `fitLine` :255
   - `snipFit` :263
   - `endOf` :275
-  - `ansPass` :280
-  - `ansCopy` :332
-  - `onlyPass` :346
+  - `snipMem` :284
+  - `ansPass` :292
+  - `ansCopy` :345
+  - `onlyPass` :359
 
 ## page/10-panels.js (377 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -703,7 +704,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (109 lines)
+## inline.js (112 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)

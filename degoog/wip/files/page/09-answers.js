@@ -277,6 +277,18 @@ const endOf = (el) => {
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
 };
+// The snippet shown for a search stays that search's snippet (v155 ⚑, the user: "that better persist no matter what"):
+// any later pick for the same words (back/forward, a reload, a redraw, AI verdicts lost meanwhile) shows the same
+// sentence while its page is still among the results. This tab only (sessionStorage), last 100 searches.
+const SNIP_KEY = "ct-snip";
+const snipMem = (q, v) => {
+  const k = String(q || "").trim().toLowerCase();
+  let m = {}; try { m = JSON.parse(sessionStorage.getItem(SNIP_KEY) || "{}") || {}; } catch {}
+  if (v === undefined) return m[k];
+  delete m[k]; m[k] = v;
+  const ks = Object.keys(m); for (const x of ks.slice(0, Math.max(0, ks.length - 100))) delete m[x];
+  try { sessionStorage.setItem(SNIP_KEY, JSON.stringify(m)); } catch {}
+};
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
@@ -308,11 +320,12 @@ const ansPass = () => {
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
       const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
-      const f = CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
+      const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
+      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
       // A search not worded as a question gets a snippet only as the AI's best guess at a sentence; when the
       // product/repo card's data came with these results, the card (specs, rating, price) is the answer instead
       // (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot). A question keeps its snippet on top.
-      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) ansVal = { ...f, label: `From ${f.h}` };
+      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)

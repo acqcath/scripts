@@ -151,7 +151,7 @@ const earlyStart = () => {
       if (early.get("img")?.key === key) return;
       const e = { key, data: undefined };
       early.set("img", e);
-      fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`).then((x) => (x.ok ? x.json() : null))
+      fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => {
           e.data = j && Array.isArray(j.results) ? j : null;
           // Image AI scores the row's pictures now, in parallel with the web results
@@ -163,7 +163,7 @@ const earlyStart = () => {
       if (early.get(name)?.key === key) return;
       const e = { key, data: undefined };
       early.set(name, e);
-      fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`).then((x) => (x.ok ? x.json() : null))
+      fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => { e.data = j && Array.isArray(j.results) ? j : null; }, () => { e.data = null; });
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
