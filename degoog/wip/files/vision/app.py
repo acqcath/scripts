@@ -32,6 +32,18 @@ RERANK = os.environ.get("CT_RERANK_MODEL", "Qwen/Qwen3-Reranker-0.6B")
 from transformers import AutoModelForCausalLM
 rtok = load(AutoTokenizer.from_pretrained, RERANK, padding_side="left")
 rmodel = load(AutoModelForCausalLM.from_pretrained, RERANK, torch_dtype=dtype, low_cpu_mem_usage=True).to(dev).eval()
+# Meaning of a search (personalization's "topic", M2): Qwen3-Embedding reads a search and gives a unit vector; searches
+# that mean the same thing point the same way. Last-token pooling, left padding, the model's own query instruction.
+# Fail-soft: if it can't load, /embed answers 503 and everything else keeps working (callers fall back to exact words).
+EMBED = os.environ.get("CT_EMBED_MODEL", "Qwen/Qwen3-Embedding-0.6B")
+try:
+    etok = load(AutoTokenizer.from_pretrained, EMBED, padding_side="left")
+    emodel = load(AutoModel.from_pretrained, EMBED, torch_dtype=dtype, low_cpu_mem_usage=True).to(dev).eval()
+    E_EOS = etok.convert_tokens_to_ids("<|endoftext|>")
+except Exception:
+    etok = emodel = None
+E_TASK = "Given a web search query, retrieve relevant passages that answer the query"
+E_MAX = 128  # a search is short; longer text is cut
 LOAD_S = round(time.time() - T_BOOT, 1)
 R_YES, R_NO = rtok.convert_tokens_to_ids("yes"), rtok.convert_tokens_to_ids("no")
 R_PRE = rtok.encode('<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be "yes" or "no".<|im_end|>\n<|im_start|>user\n', add_special_tokens=False)
@@ -63,6 +75,16 @@ def rerank(q, docs, tasks=None):
         i = j
     return out
 
+@torch.inference_mode()
+def embed(texts, task=None):
+    # One batched pass; the end-of-text token is appended by hand so pooling reads the same token whatever the
+    # tokenizer version does with special tokens
+    pre = f"Instruct: {task or E_TASK}\nQuery:"
+    ids = etok([pre + t for t in texts], padding=False, truncation=True, max_length=E_MAX - 1, return_attention_mask=False, add_special_tokens=False)["input_ids"]
+    x = etok.pad({"input_ids": [i + [E_EOS] for i in ids]}, padding=True, return_tensors="pt").to(dev)
+    h = emodel(**x).last_hidden_state[:, -1]
+    return torch.nn.functional.normalize(h.float(), dim=-1).cpu()
+
 class LRU(OrderedDict):
     def __init__(self, n): super().__init__(); self.n = n
     def get1(self, k):
@@ -75,6 +97,8 @@ class LRU(OrderedDict):
 
 IMG = LRU(40000)   # url -> unit embedding (cpu fp16), or False when the image can't be read
 TXT = LRU(4000)    # query -> unit embedding
+EMB = LRU(20000)   # (task, text) -> meaning vector (fp16 bytes, base64)
+elock = asyncio.Lock()  # embedding model
 lock = asyncio.Lock()   # image model
 rlock = asyncio.Lock()  # reranker
 http = httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.5), follow_redirects=True, limits=httpx.Limits(max_connections=48),
@@ -134,12 +158,15 @@ async def warm():
         async with lock:
             await asyncio.to_thread(embed_images, [Image.new("RGB", (384, 384))] * 4)
             await asyncio.to_thread(embed_text, "warm up")
+        if emodel is not None:
+            async with elock:
+                await asyncio.to_thread(embed, ["warm up"] * 8)
     except Exception:
         pass
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "device": dev, "gpu": gpu, "model": MODEL, "rerank": RERANK, "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
+    return {"ok": True, "device": dev, "gpu": gpu, "model": MODEL, "rerank": RERANK, "embed": EMBED if emodel is not None else "", "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
 
 @app.post("/score")
 async def score(body: dict):
@@ -184,6 +211,21 @@ async def rank(body: dict):
     t2 = time.perf_counter()
     # ms = whole call; wait = time queued behind other reranker calls; gpu = the model's own time
     return {"s": [round(x, 4) for x in s], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gpu": round((t2 - t1) * 1000)}
+
+@app.post("/embed")
+async def embed_route(body: dict):
+    # {q: [texts], task?} -> {v: [base64 of little-endian fp16 unit vectors], dim, model, ms}; cached by text
+    import base64, numpy as np
+    t0 = time.perf_counter()
+    if emodel is None: return JSONResponse({"error": "no embed model"}, status_code=503)
+    task = str(body.get("task") or "")[:300] or None
+    qs = [str(q)[:400] for q in (body.get("q") or [])][:64]
+    todo = list(dict.fromkeys(q for q in qs if EMB.get1((task, q)) is None))
+    if todo:
+        async with elock:
+            vs = await asyncio.to_thread(embed, todo, task)
+        for q, v in zip(todo, vs): EMB.put((task, q), base64.b64encode(v.numpy().astype("<f2").tobytes()).decode())
+    return {"v": [EMB.get1((task, q)) for q in qs], "dim": int(emodel.config.hidden_size), "model": EMBED, "ms": round((time.perf_counter() - t0) * 1000)}
 
 @app.exception_handler(Exception)
 async def err(_, e):

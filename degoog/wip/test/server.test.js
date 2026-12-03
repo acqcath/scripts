@@ -139,7 +139,7 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
   expect(L[0]).toMatchObject({ q: "python lists", tab: "web", page: 1, r: [["https://a.com/x", 2], ["https://b.com/y", null]] });
   expect(L[1]).toMatchObject({ q: "python lists", u: "https://a.com/x", i: 0 });
   expect(L[2].away).toBe(4200);
-  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1 });
+  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1, vectors: 0 });
   expect(srv.cutAdd(0.3)).toBe(true);
   expect(fs.existsSync(path.join(dir, "cut.json"))).toBe(true);
   fs.writeFileSync(path.join(dir, "learned.json"), "{}");
@@ -149,7 +149,7 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
   srv.default.configure({});
   await srv._sitesIdle(); await srv._sitesIdle();
   for (const f of ["personal", "cut.json", "learned.json", "learn.json", "qv-domains.json"]) expect(fs.existsSync(path.join(dir, f))).toBe(false);
-  expect(srv.persStatus()).toEqual({ on: false, searches: 0, opens: 0, backs: 0 });
+  expect(srv.persStatus()).toEqual({ on: false, searches: 0, opens: 0, backs: 0, vectors: 0 });
   expect(srv.default.settingsSchema.find((x) => x.key === "personal").default).toBe(false);
   expect(srv.default.settingsSchema.some((x) => x.key === "learnFromResults" || x.key === "learnLayout")).toBe(false);
 });
@@ -605,6 +605,7 @@ test("server: DOI publisher names (Crossref prefix list), trending words, slow r
     if (u.includes("/rank")) { ranks++; await new Promise((r) => setTimeout(r, 2200)); return new Response(JSON.stringify({ s: [0.9, 0.1], ms: 2200 })); }
     return new Response("", { status: 404 });
   };
+  srv._setVis("http://ct-vision:8077"); // an earlier test's search may have marked ct-vision down (M2 vectors)
   const tdir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-doi-"));
   srv.default.init({ id: "clean-titles", dir: tdir, fetch: globalThis.fetch });
   try {
@@ -890,4 +891,47 @@ test("early listener: background searches keep the page's own search", async () 
   await g.window.fetch("http://x.test/api/search/stream?q=other", { headers: {} });
   await new Promise((r) => setTimeout(r, 10));
   expect(A.get("a.com/x").p).toBe(0.1); // a real new search still starts fresh
+});
+
+test("M2: each distinct search gets one meaning vector line (ct-vision /embed), cached; down -> none, retried next time", async () => {
+  const srv = await import("../files/index.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-emb-"));
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, dir);
+  srv.default.init({ id: "clean-titles", dir });
+  srv.default.configure({ personal: true });
+  let calls = 0, up = false;
+  const fake = Bun.serve({ port: 0, async fetch(req) {
+    if (req.method !== "POST") return Response.json({ ok: true });
+    if (!up) return new Response("no", { status: 503 });
+    calls++;
+    const b = await req.json();
+    return Response.json({ v: b.q.map((q) => Buffer.from(q.padEnd(8, "x").slice(0, 8)).toString("base64")), model: "Qwen/Qwen3-Embedding-0.6B", dim: 4 });
+  } });
+  srv._setVis(`http://localhost:${fake.port}`);
+  const res = () => ({ results: [{ url: "https://a.com/x", ctPos: { startpage: 1 } }] });
+  const log = () => fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const settle = () => new Promise((r) => setTimeout(r, 120));
+  // ct-vision answers 503 (no embed model): the search is kept, no vector
+  expect(srv.recSearch(res(), "Rust traits", {})).toBe(true); await settle();
+  expect(log().map((e) => e.k)).toEqual(["s"]);
+  up = true;
+  srv._setVis(`http://localhost:${fake.port}`);
+  // Up: the same words get their vector now (retried), once; a repeat search adds no second vector
+  expect(srv.recSearch(res(), "rust  TRAITS", {})).toBe(true); await settle();
+  expect(srv.recSearch(res(), "rust traits", {})).toBe(true); await settle();
+  expect(srv.recSearch(res(), "go generics", {})).toBe(true); await settle();
+  const L = log();
+  expect(L.map((e) => e.k)).toEqual(["s", "s", "e", "s", "s", "e"]);
+  expect(L[2]).toMatchObject({ k: "e", q: "rust traits", m: "Qwen/Qwen3-Embedding-0.6B" });
+  expect(typeof L[2].v).toBe("string");
+  expect(calls).toBe(2);
+  expect(srv.persStatus().vectors).toBe(2);
+  // embFor keeps order, caches, and marks the model
+  const e = await srv.embFor(["go generics", "new one"]);
+  expect(e.length).toBe(2); expect(e.m).toBe("Qwen/Qwen3-Embedding-0.6B"); expect(calls).toBe(3);
+  srv.default.configure({});
+  await srv._sitesIdle(); await srv._sitesIdle();
+  expect(srv.persStatus()).toMatchObject({ on: false, vectors: 0 });
+  srv._setVis("http://ct-vision:8077");
+  fake.stop(true);
 });

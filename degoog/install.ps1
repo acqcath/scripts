@@ -1692,8 +1692,9 @@ export const interceptor = {
 // ----- server/08-vision.js: ct-vision (GPU reranker + image AI) calls, jsonOut, DOI publisher names -----
 // Image AI (ct-vision container next to degoog, SigLIP 2 on the GPU): how well each image shows the search, and which
 // images look alike. Down or missing -> null, and the page just keeps its word rule.
-const VIS = process.env.CT_VISION_URL || "http://ct-vision:8077";
+let VIS = process.env.CT_VISION_URL || "http://ct-vision:8077";
 let visDownUntil = 0;
+export const _setVis = (u) => { VIS = u; visDownUntil = 0; EMBC.clear(); }; // tests
 const vis = async (path, body, ms) => {
   if (Date.now() < visDownUntil) return null;
   try {
@@ -1711,6 +1712,24 @@ const visDown = () => {
     try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(2000) }); if (r.ok) { visDownUntil = 0; clearInterval(visPoll); visPoll = null; } } catch {}
   }, 3000);
   if (visPoll.unref) visPoll.unref();
+};
+// Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
+// memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),
+// with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
+const EMBC = new Map();
+let EMB_M = "";
+export const embFor = async (texts, ms = 1500) => {
+  const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(t));
+  if (want.length) {
+    const j = await vis("/embed", { q: want.slice(0, 64) }, ms);
+    if (!j || !Array.isArray(j.v)) return null;
+    EMB_M = String(j.model || "");
+    want.slice(0, 64).forEach((t, i) => { if (typeof j.v[i] === "string") { EMBC.delete(t); EMBC.set(t, j.v[i]); } });
+    while (EMBC.size > 2000) EMBC.delete(EMBC.keys().next().value);
+  }
+  const out = texts.map((t) => EMBC.get(String(t || "").slice(0, 400)) || null);
+  out.m = EMB_M;
+  return out;
 };
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
@@ -2096,14 +2115,25 @@ export const needsFor = async (q) => {
 let PERSONAL = false;
 const persDir = () => `${DIR}/personal`;
 const persLog = () => `${persDir()}/log.jsonl`;
-const PERS_N = { s: 0, o: 0, b: 0, read: false };
+const PERS_N = { s: 0, o: 0, b: 0, e: 0, read: false };
+// Normalized searches that already have a meaning vector in the log (M2: one "e" line per distinct search, not per
+// search: the vector depends only on the words)
+const PERS_EQ = new Set();
 export const normQ = (q) => String(q || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 200);
 // Google's (Startpage's) position of a merged result (ctPos from inline.js), null when Google didn't have it
 export const gPos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
 const persCount = () => {
   if (PERS_N.read) return PERS_N;
   PERS_N.read = true;
-  try { for (const l of fs.readFileSync(persLog(), "utf8").split("\n")) { const k = l.slice(6, 7); if (l.startsWith('{"k":"') && k in PERS_N) PERS_N[k]++; } } catch {}
+  PERS_EQ.clear();
+  try {
+    for (const l of fs.readFileSync(persLog(), "utf8").split("\n")) {
+      const k = l.slice(6, 7);
+      if (!l.startsWith('{"k":"') || !(k in PERS_N)) continue;
+      PERS_N[k]++;
+      if (k === "e") try { PERS_EQ.add(JSON.parse(l).q); } catch {}
+    }
+  } catch {}
   return PERS_N;
 };
 // The log is capped by its size on disk (a 5 MB file holds ~10,000 searches): past it, the older half goes
@@ -2118,7 +2148,7 @@ const persAppend = (e) => {
     if (fs.statSync(persLog()).size > PERS_MAX) {
       const ls = fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean), keep = ls.slice(ls.length >> 1);
       fs.writeFileSync(`${persLog()}.tmp`, keep.join("\n") + "\n"); fs.renameSync(`${persLog()}.tmp`, persLog());
-      PERS_N.read = false; PERS_N.s = PERS_N.o = PERS_N.b = 0;
+      PERS_N.read = false; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0;
     }
     return true;
   } catch { return false; }
@@ -2131,7 +2161,20 @@ export const recSearch = (result, query, params, now = Date.now()) => {
   const page = Math.max(1, Number((params && params.page) || 1) || 1);
   const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => [String(x.url).slice(0, 500), gPos(x)]);
   if (!r.length) return false;
-  return persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
+  const ok = persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
+  if (ok) persVec(q);
+  return ok;
+};
+// M2: the search's meaning vector (ct-vision /embed, Qwen3-Embedding), written once per distinct search as
+// {k: "e", q, v (base64 fp16), m (model)}. ct-vision down -> no line, and the scorer matches exact normalized words;
+// the next search with those words tries again.
+const persVec = async (q) => {
+  persCount();
+  if (PERS_EQ.has(q)) return false;
+  PERS_EQ.add(q);
+  const e = await embFor([q]);
+  if (!e || !e[0] || !PERSONAL) { PERS_EQ.delete(q); return false; }
+  return persAppend({ k: "e", t: Date.now(), q, v: e[0], m: e.m });
 };
 // From the page: {k: "o", q, u, i} a result opened (i = its place among the shown results), {k: "b", q, u, away}
 // you came back to the results after `away` ms
@@ -2147,12 +2190,12 @@ export const recEvent = (raw, now = Date.now()) => {
   else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
   return persAppend(e);
 };
-export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b }; };
+export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b, vectors: n.e }; };
 // Everything the switch covers, deleted: the recorder, typo words, layout learning, block cutoffs, quick-view
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = 0; PERS_N.read = true;
+  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;
@@ -2902,8 +2945,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v157
-const CT_VER = "v157";
+// clean-titles v158
+const CT_VER = "v158";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9674,6 +9717,18 @@ RERANK = os.environ.get("CT_RERANK_MODEL", "Qwen/Qwen3-Reranker-0.6B")
 from transformers import AutoModelForCausalLM
 rtok = load(AutoTokenizer.from_pretrained, RERANK, padding_side="left")
 rmodel = load(AutoModelForCausalLM.from_pretrained, RERANK, torch_dtype=dtype, low_cpu_mem_usage=True).to(dev).eval()
+# Meaning of a search (personalization's "topic", M2): Qwen3-Embedding reads a search and gives a unit vector; searches
+# that mean the same thing point the same way. Last-token pooling, left padding, the model's own query instruction.
+# Fail-soft: if it can't load, /embed answers 503 and everything else keeps working (callers fall back to exact words).
+EMBED = os.environ.get("CT_EMBED_MODEL", "Qwen/Qwen3-Embedding-0.6B")
+try:
+    etok = load(AutoTokenizer.from_pretrained, EMBED, padding_side="left")
+    emodel = load(AutoModel.from_pretrained, EMBED, torch_dtype=dtype, low_cpu_mem_usage=True).to(dev).eval()
+    E_EOS = etok.convert_tokens_to_ids("<|endoftext|>")
+except Exception:
+    etok = emodel = None
+E_TASK = "Given a web search query, retrieve relevant passages that answer the query"
+E_MAX = 128  # a search is short; longer text is cut
 LOAD_S = round(time.time() - T_BOOT, 1)
 R_YES, R_NO = rtok.convert_tokens_to_ids("yes"), rtok.convert_tokens_to_ids("no")
 R_PRE = rtok.encode('<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be "yes" or "no".<|im_end|>\n<|im_start|>user\n', add_special_tokens=False)
@@ -9705,6 +9760,16 @@ def rerank(q, docs, tasks=None):
         i = j
     return out
 
+@torch.inference_mode()
+def embed(texts, task=None):
+    # One batched pass; the end-of-text token is appended by hand so pooling reads the same token whatever the
+    # tokenizer version does with special tokens
+    pre = f"Instruct: {task or E_TASK}\nQuery:"
+    ids = etok([pre + t for t in texts], padding=False, truncation=True, max_length=E_MAX - 1, return_attention_mask=False, add_special_tokens=False)["input_ids"]
+    x = etok.pad({"input_ids": [i + [E_EOS] for i in ids]}, padding=True, return_tensors="pt").to(dev)
+    h = emodel(**x).last_hidden_state[:, -1]
+    return torch.nn.functional.normalize(h.float(), dim=-1).cpu()
+
 class LRU(OrderedDict):
     def __init__(self, n): super().__init__(); self.n = n
     def get1(self, k):
@@ -9717,6 +9782,8 @@ class LRU(OrderedDict):
 
 IMG = LRU(40000)   # url -> unit embedding (cpu fp16), or False when the image can't be read
 TXT = LRU(4000)    # query -> unit embedding
+EMB = LRU(20000)   # (task, text) -> meaning vector (fp16 bytes, base64)
+elock = asyncio.Lock()  # embedding model
 lock = asyncio.Lock()   # image model
 rlock = asyncio.Lock()  # reranker
 http = httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.5), follow_redirects=True, limits=httpx.Limits(max_connections=48),
@@ -9776,12 +9843,15 @@ async def warm():
         async with lock:
             await asyncio.to_thread(embed_images, [Image.new("RGB", (384, 384))] * 4)
             await asyncio.to_thread(embed_text, "warm up")
+        if emodel is not None:
+            async with elock:
+                await asyncio.to_thread(embed, ["warm up"] * 8)
     except Exception:
         pass
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "device": dev, "gpu": gpu, "model": MODEL, "rerank": RERANK, "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
+    return {"ok": True, "device": dev, "gpu": gpu, "model": MODEL, "rerank": RERANK, "embed": EMBED if emodel is not None else "", "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
 
 @app.post("/score")
 async def score(body: dict):
@@ -9827,6 +9897,21 @@ async def rank(body: dict):
     # ms = whole call; wait = time queued behind other reranker calls; gpu = the model's own time
     return {"s": [round(x, 4) for x in s], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gpu": round((t2 - t1) * 1000)}
 
+@app.post("/embed")
+async def embed_route(body: dict):
+    # {q: [texts], task?} -> {v: [base64 of little-endian fp16 unit vectors], dim, model, ms}; cached by text
+    import base64, numpy as np
+    t0 = time.perf_counter()
+    if emodel is None: return JSONResponse({"error": "no embed model"}, status_code=503)
+    task = str(body.get("task") or "")[:300] or None
+    qs = [str(q)[:400] for q in (body.get("q") or [])][:64]
+    todo = list(dict.fromkeys(q for q in qs if EMB.get1((task, q)) is None))
+    if todo:
+        async with elock:
+            vs = await asyncio.to_thread(embed, todo, task)
+        for q, v in zip(todo, vs): EMB.put((task, q), base64.b64encode(v.numpy().astype("<f2").tobytes()).decode())
+    return {"v": [EMB.get1((task, q)) for q in qs], "dim": int(emodel.config.hidden_size), "model": EMBED, "ms": round((time.perf_counter() - t0) * 1000)}
+
 @app.exception_handler(Exception)
 async def err(_, e):
     return JSONResponse({"error": type(e).__name__}, status_code=500)
@@ -9852,7 +9937,7 @@ for i in $(docker images ct-vision --format '{{.Repository}}:{{.Tag}}'); do [ "$
 echo "ct-vision ready: $TAG"
 
 '@).Replace("`r", ""))
-[IO.File]::WriteAllText("$vd\tag", "fc5aa733e07a")
+[IO.File]::WriteAllText("$vd\tag", "48ef4cec79e9")
 if ($ctPodman) {
 # Faster start after a restart: at sign-in the podman machine starts, the GPU list for containers is refreshed (driver
 # updates), and every container with a restart policy starts again (podman has no always-on daemon to do it)
@@ -9963,7 +10048,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v157): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v158): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

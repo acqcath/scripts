@@ -174,23 +174,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `check0` :411
   - `fixFor` :437
 
-## server/08-vision.js (96 lines)
-  - `vis` :6
-  - `visDown` :16
-  - `jsonOut` :24
-  - `stripT` :31
-  - `sentences` :32
-  - `doiLoad` :39
-  - `doiSave` :40
-  - `doiNice` :41
-  - `doiPrefixOf` :48
-  - `doiAsk` :49
-  - `doihLoad` :61
-  - `doihSave` :62
-  - `doiLanding` :63
-  - `doiHostAsk` :69
-  - `favFor` :83
-  - `doiNames` :87
+## server/08-vision.js (115 lines)
+  - `_setVis` :6
+  - `vis` :7
+  - `visDown` :17
+  - `embFor` :30
+  - `jsonOut` :43
+  - `stripT` :50
+  - `sentences` :51
+  - `doiLoad` :58
+  - `doiSave` :59
+  - `doiNice` :60
+  - `doiPrefixOf` :67
+  - `doiAsk` :68
+  - `doihLoad` :80
+  - `doihSave` :81
+  - `doiLanding` :82
+  - `doiHostAsk` :88
+  - `favFor` :102
+  - `doiNames` :106
 
 ## server/09-flags.js (171 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -216,7 +218,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pcListen` :156
   - `searchSeen` :166
 
-## server/10-needs.js (214 lines)
+## server/10-needs.js (238 lines)
   - `needsParse` :22
   - `cutFile` :34
   - `readCuts` :36
@@ -243,17 +245,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :133
   - `persDir` :141
   - `persLog` :142
-  - `normQ` :144
-  - `gPos` :146
-  - `persCount` :147
-  - `persAppend` :155
-  - `recSearch` :171
-  - `recEvent` :182
-  - `persStatus` :194
-  - `rmf` :197
-  - `persDrop` :198
-  - `persHas` :206
-  - `persSet` :207
+  - `normQ` :147
+  - `gPos` :149
+  - `persCount` :150
+  - `persAppend` :166
+  - `recSearch` :182
+  - `persVec` :196
+  - `recEvent` :206
+  - `persStatus` :218
+  - `rmf` :221
+  - `persDrop` :222
+  - `persHas` :230
+  - `persSet` :231
 
 ## server/11-rank.js (209 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -845,23 +848,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - "Fixed" note (page/06 fixedNote) :1007
 - The tab row and the Tools fields under it always sit above the results for taps :1018
 
-## vision/app.py (191 lines)
+## vision/app.py (233 lines)
   - `load` :21
-  - `rerank` :44
-  - `fetch` :84
-  - `embed_images` :94
-  - `embed_text` :103
-  - `ensure` :111
-  - `warm` :129
-  - route GET `/health` :140
-  - `health` :141
-  - route POST `/score` :144
-  - `score` :145
-  - route POST `/near` :161
-  - `near` :162
-  - route POST `/rank` :172
-  - `rank` :173
-  - `err` :189
+  - `rerank` :56
+  - `embed` :79
+  - `fetch` :108
+  - `embed_images` :118
+  - `embed_text` :127
+  - `ensure` :135
+  - `warm` :153
+  - route GET `/health` :167
+  - `health` :168
+  - route POST `/score` :171
+  - `score` :172
+  - route POST `/near` :188
+  - `near` :189
+  - route POST `/rank` :199
+  - `rank` :200
+  - route POST `/embed` :215
+  - `embed_route` :216
+  - `err` :231
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release ping, a saved ⚑ or next-run.txt; installs after degoog is unused for 15 s and no game runs; sends reports (Issue() puts update problems on the server)
