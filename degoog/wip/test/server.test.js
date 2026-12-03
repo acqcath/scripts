@@ -792,3 +792,24 @@ test("server: engine health counts which engines answered, and why one didn't", 
   expect(posted).toBe(1); // still failing: nothing new to post
   globalThis.__ctStatusSoon = was;
 });
+
+// v153: Google's (Startpage's) order leads; agreement between engines never beats it; site rules and pictures still win
+test("server: Google's order leads the merge, other engines only fill in", async () => {
+  const srv = await import("../files/index.js");
+  const R = (url, score, ctPos, extra = {}) => ({ url, score, ctBase: score, ctPos, ...extra });
+  const res = { results: [
+    R("a", 23, { Bing: 1, Startpage: 4 }),       // two engines agree: degoog's #1
+    R("b", 18, { Bing: 0 }),                     // Bing only
+    R("c", 10, { Startpage: 0 }),                // Google's #1 explainer
+    R("d", 9, { Startpage: 1, Wikipedia: 0 }),
+    R("e", 30, { Bing: 5 }, { ctBase: 5 }),      // a preferred site (rule +25)
+    R("f", -40, { Startpage: 2 }, { ctBase: 8 }), // a lowered site
+    R("p", 1, { "Startpage Images": 0 }, { visual: true }),
+  ] };
+  expect(srv.googleLead(res)).toBe(true);
+  expect(res.results.map((r) => r.url)).toEqual(["p", "e", "c", "d", "a", "b", "f"]);
+  const none = { results: [R("x", 5, { Bing: 1 }), R("y", 9, { Bing: 0 })] };
+  expect(srv.googleLead(none)).toBe(false); // Google didn't answer: degoog's order stays
+  expect(none.results.map((r) => r.url)).toEqual(["x", "y"]);
+  expect(srv.googleLead({ results: [R("z", 1, null)] })).toBe(false);
+});

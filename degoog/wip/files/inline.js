@@ -85,3 +85,21 @@ try {
     else console.log("results hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`results hook: not patched (${e.message})`); }
+// Google's order (v153): degoog's merge adds 10..1 per engine plus 5 for every extra engine that has a result, so two
+// engines agreeing on a so-so page beat Google's (Startpage's) top explainer. Each merged result now carries where
+// every engine put it (ctPos) and its score before site rules (ctBase); the results hook (server/11 googleLead) puts
+// Google's order first. Idempotent; when degoog's merge code changes nothing is patched and degoog's order stays.
+try {
+  const sf = "/app/src/server/search/scoring.ts";
+  let s = fs.readFileSync(sf, "utf8");
+  if (s.includes("ctPos")) console.log("google order: in place");
+  else {
+    const a = "existing.score += positionScore + 5;", b = "score: positionScore,", c = "scored.sort(compareScored);";
+    if ([a, b, c].every((x) => s.split(x).length === 2)) {
+      s = s.replace(a, () => `${a} { const ctP = ((existing as any).ctPos ||= {}); if (!(r.source in ctP)) ctP[r.source] = i; }`)
+        .replace(b, () => `${b} ...({ ctPos: { [r.source]: i } } as any),`)
+        .replace(c, () => `for (const x of scored) (x as any).ctBase = x.score; ${c}`);
+      fs.writeFileSync(sf, s); console.log("google order: patched");
+    } else console.log("google order: degoog's merge changed, not patched");
+  }
+} catch (e) { console.log(`google order: not patched (${e.message})`); }

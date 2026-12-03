@@ -240,7 +240,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_learnReset` :111
   - `needsFor` :112
 
-## server/11-rank.js (185 lines)
+## server/11-rank.js (209 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -255,13 +255,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :82
   - `rankWait` :83
   - `globalThis.__ctResults` :84
-- **Engine health from your own searches (v152)** :100
-  - `engFailing` :106
-  - `engAdd` :107
-  - `engStatus` :121
-  - `ctResults` :127
-  - `prodWith` :148
-  - `rankPart` :154
+- **Google's order leads (v153)** :101
+  - `googleLead` :111
+  - `leadStatus` :122
+- **Engine health from your own searches (v152)** :124
+  - `engFailing` :130
+  - `engAdd` :131
+  - `engStatus` :145
+  - `ctResults` :151
+  - `prodWith` :172
+  - `rankPart` :178
 
 ## server/12-routes.js (515 lines)
   - `statusNow` :7
@@ -700,7 +703,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (88 lines)
+## inline.js (106 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)

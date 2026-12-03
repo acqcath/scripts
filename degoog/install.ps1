@@ -2144,8 +2144,32 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     }
   } catch {}
   try { engAdd(result.engineTimings); } catch {}
+  try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
 };
+
+// ===== Google's order leads (v153) =====
+// The user wants Google's big-data ranking, not degoog's vote count: Google (Startpage) found the right explainer
+// first while degoog's merge (+5 for each extra engine that has a result) let pages two engines agreed on outrank it.
+// With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
+// Google's order; the other engines' results only fill in after them, in degoog's order. Site rules still win (a
+// preferred site above, a lowered one below: ctBase = score before them), pictures stay first as degoog has them, and
+// a search Google didn't answer keeps degoog's order. The answer AI only folds off-topic results (page relPass),
+// it never reorders.
+const GOOGLE = /startpage|google/i;
+const LEAD = { n: 0, led: 0 };
+export const googleLead = (result) => {
+  const rs = result && result.results;
+  if (!Array.isArray(rs) || rs.length < 2) return false;
+  const gpos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
+  const ks = rs.map((r, i) => ({ r, i, g: gpos(r) }));
+  if (!ks.some((x) => x.g != null)) return false;
+  const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
+  ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || tier(a.r) - tier(b.r) || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
+  result.results = ks.map((x) => x.r);
+  return true;
+};
+export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
 
 // ===== Engine health from your own searches (v152) =====
 // Which engines actually answered each search, from degoog's own engineTimings ({name, time, resultCount, status,
@@ -2245,7 +2269,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -2749,8 +2773,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v152
-const CT_VER = "v152";
+// clean-titles v153
+const CT_VER = "v153";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8213,6 +8237,24 @@ try {
     else console.log("results hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`results hook: not patched (${e.message})`); }
+// Google's order (v153): degoog's merge adds 10..1 per engine plus 5 for every extra engine that has a result, so two
+// engines agreeing on a so-so page beat Google's (Startpage's) top explainer. Each merged result now carries where
+// every engine put it (ctPos) and its score before site rules (ctBase); the results hook (server/11 googleLead) puts
+// Google's order first. Idempotent; when degoog's merge code changes nothing is patched and degoog's order stays.
+try {
+  const sf = "/app/src/server/search/scoring.ts";
+  let s = fs.readFileSync(sf, "utf8");
+  if (s.includes("ctPos")) console.log("google order: in place");
+  else {
+    const a = "existing.score += positionScore + 5;", b = "score: positionScore,", c = "scored.sort(compareScored);";
+    if ([a, b, c].every((x) => s.split(x).length === 2)) {
+      s = s.replace(a, () => `${a} { const ctP = ((existing as any).ctPos ||= {}); if (!(r.source in ctP)) ctP[r.source] = i; }`)
+        .replace(b, () => `${b} ...({ ctPos: { [r.source]: i } } as any),`)
+        .replace(c, () => `for (const x of scored) (x as any).ctBase = x.score; ${c}`);
+      fs.writeFileSync(sf, s); console.log("google order: patched");
+    } else console.log("google order: degoog's merge changed, not patched");
+  }
+} catch (e) { console.log(`google order: not patched (${e.message})`); }
 
 '@)
 [IO.File]::WriteAllText("$t\psl.enc", @'
@@ -9744,7 +9786,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v152): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v153): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
