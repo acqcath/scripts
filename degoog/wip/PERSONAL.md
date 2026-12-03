@@ -74,6 +74,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   check, release, confirm the status feed shows the version.
 
 ## Chain notes
+- pacing: 2026-12-03 01:51 ET the user's session was 81% used (reset 3:40 AM ET), week 21% (reset Wed 12 PM ET), app warned 'run out Saturday'. Log each run's minutes here; cost per run unknown until measured.
 - watchdog: trig_0158nSJP7k7kyNaqu4BvAVQT (hourly; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
@@ -85,7 +86,7 @@ Do first
 Work
 - Build it on a fresh branch off origin/main named after the next free version (git log -3 origin/main), tests + headless check per QUICKSTART, release, PR, merge (standing permission). Private data never in the repo or status text.
 - On personal-wip: mark the milestone [done] with its version and measured minutes (clock at start and end), add decisions and learned facts, push.
-- Then, if a milestone is left: list_triggers (never more than one pending "degoog-personal run"), create_trigger name "degoog-personal run", run_once_at now + 1 minute, initiation human_request, notifications push on, prompt = this exact text (copy from PERSONAL.md "Run prompt").
+- Then, if a milestone is left: list_triggers (never more than one pending "degoog-personal run"), create_trigger name "degoog-personal run", run_once_at = now + 1 minute if it is 1-10 AM America/New_York, else now + 5 hours (the user needs ~30% of each daytime usage window; on 2026-12-03 the week was 21% used and the app warned it would run out before the Dec 9 reset, so never more than one run per daytime window), initiation human_request, notifications push on, prompt = this exact text (copy from PERSONAL.md "Run prompt").
 - If none is left: confirm the status feed (WebFetch https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h) shows the newest version (if the PC hasn't installed yet, say so), disable the watchdog (id in Chain notes) with update_trigger enabled=false, send a push notification with what shipped.
 - A run that errors twice or ends with no commit: no successor; push notification saying what broke.
 Decided (user): Google's ranking leads; no filter bubble; recorded searches stay private; don't boost Wikipedia; no browser-history import for them (the feature exists); no badges on results.
