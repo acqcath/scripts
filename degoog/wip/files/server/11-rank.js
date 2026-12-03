@@ -94,8 +94,32 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     }
   } catch {}
   try { engAdd(result.engineTimings); } catch {}
+  try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
 };
+
+// ===== Google's order leads (v153) =====
+// The user wants Google's big-data ranking, not degoog's vote count: Google (Startpage) found the right explainer
+// first while degoog's merge (+5 for each extra engine that has a result) let pages two engines agreed on outrank it.
+// With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
+// Google's order; the other engines' results only fill in after them, in degoog's order. Site rules still win (a
+// preferred site above, a lowered one below: ctBase = score before them), pictures stay first as degoog has them, and
+// a search Google didn't answer keeps degoog's order. The answer AI only folds off-topic results (page relPass),
+// it never reorders.
+const GOOGLE = /startpage|google/i;
+const LEAD = { n: 0, led: 0 };
+export const googleLead = (result) => {
+  const rs = result && result.results;
+  if (!Array.isArray(rs) || rs.length < 2) return false;
+  const gpos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
+  const ks = rs.map((r, i) => ({ r, i, g: gpos(r) }));
+  if (!ks.some((x) => x.g != null)) return false;
+  const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
+  ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || tier(a.r) - tier(b.r) || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
+  result.results = ks.map((x) => x.r);
+  return true;
+};
+export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
 
 // ===== Engine health from your own searches (v152) =====
 // Which engines actually answered each search, from degoog's own engineTimings ({name, time, resultCount, status,
