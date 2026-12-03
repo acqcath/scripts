@@ -82,7 +82,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
     or "Delete all" is tapped.
   Not personal (stay): ⚑ reports (sent by choice), perf.json/engine health (no searches), skeleton shapes, settings,
   sessionStorage (dies with the tab).
-- M2 /embed: Qwen3-Embedding-0.6B in vision/app.py (one batched call per search, cached); server stores the
+- M2 [done v158, PR #167, 9.5 min measured 09:21-09:30 UTC 2026-12-03] /embed: Qwen3-Embedding-0.6B in vision/app.py (one batched call per search, cached); server stores the
   search's vector with its record; down -> exact normalized match.
 - M2b in-tab context, no storage (user approved 2026-12-03; Bennett et al. SIGIR 2012: session behavior gives most of
   the gain in longer sessions): this tab's earlier searches (sessionStorage only) pick the meaning of an ambiguous
@@ -134,6 +134,10 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - run log: M1 v157 11 min (08:43-08:54 UTC, 2026-12-03 3:43 AM ET): code read + server/page edits + 2 new tests + headless (4.6 min of it) + release.
 - M1 decisions (mine, unattended): recorder lives server-side in the results hook (`recSearch`: shown order after googleLead + Google position; no extra request) + 2 page beacons via /rec: "o" at click (place among shown results), "b" when the tab comes back (away ms; a background-tab open gets none). Log = personal/log.jsonl, capped at 5 MB (older half dropped). "Delete all" button deferred to M5 (degoog's settings schema has no button type known yet); turning the switch off deletes everything (`persDrop`). Off-mode cutoff: none (every block with a share is fetched; placement already uses the page's own results). Off-mode anti-SEO: a result with a sign on this page gets Lower within the page (never a site the user set). ct-newsy/ct-visual/ct-qvs use sessionStorage when off (KEEP, page/01). On upgrade (default off) all old learned data is deleted and auto-Lowered sites go back to Normal. CMU course cache files left (public data cache, not search history).
 - learned: QUICKSTART "Personalized results (v157)" line says where the gate is; any new search-data feature must check PERSONAL/PERS and be added to persDrop.
+- run log: M2 v158 9.5 min (09:21-09:30 UTC): app.py embed + server embFor/persVec + 2 tests + headless (4.6 min) + release.
+- M2 decisions (mine, unattended): vector stored once per distinct normalized search ({k:"e", q, v base64 fp16 1024-d, m model}), not per search: it depends only on the words (saves ~2.7 KB per repeat). Query-side instruction for every text (searches vs searches = symmetric). Scorer (M3) must ignore e lines whose m differs from the newest model. Embed model load is fail-soft (503), so a failed download can't take down the reranker. Server LRU 2,000 texts, ct-vision LRU 20,000.
+- learned: test/rerank_equiv.py fails before comparing (old copy run without R_TOK); rerank() was untouched. A server test that makes ct-vision calls marks it down for later tests: reset with srv._setVis("http://ct-vision:8077"). Fake ct-vision must answer GET /health.
+- user 2026-12-03 04:25 ET (live, mid-run): "just do all of it" -> each run builds milestones back to back in one session until done or the session gets long; then the successor (Run prompt).
 - watchdog: trig_0158nSJP7k7kyNaqu4BvAVQT (hourly; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
@@ -141,11 +145,11 @@ Build the next degoog personalization milestone in GitHub repo acqcath/scripts, 
 Do first
 1. Read /areas/degoog.md and /topics/claude-procedures.md (Chaining, Shipping) from memory.
 2. Sparse clone per degoog/wip/QUICKSTART.md; `git fetch origin personal-wip`; read degoog/wip/PERSONAL.md from FETCH_HEAD (design + "Build chain" milestones + "Chain notes"). Push 403 -> add_repo(acqcath, scripts, access=push).
-3. Take the first milestone not marked [done]. Read only the MAP.md line ranges it needs.
+3. Take the first milestone not marked [done]. Read only the MAP.md line ranges it needs. Then keep going: the next milestone in the same session, one after another (the user, 2026-12-03: "just do all of it"), until all are done or the session gets long (heavy tool output); only then hand off to a successor.
 Work
 - Build it on a fresh branch off origin/main named after the next free version (git log -3 origin/main), tests + headless check per QUICKSTART, release, PR, merge (standing permission). Private data never in the repo or status text. Anything cut gets a row in degoog/wip/CUTS.md in the same commit.
-- On personal-wip: mark the milestone [done] with its version and measured minutes (clock at start and end), add decisions and learned facts, push.
-- Then, if a milestone is left: list_triggers (never more than one pending "degoog-personal run"), create_trigger name "degoog-personal run", run_once_at = now + 1 minute if it is 1-10 AM America/New_York, else now + 5 hours (the user needs ~30% of each daytime usage window; on 2026-12-03 the week was 21% used and the app warned it would run out before the Dec 9 reset, so never more than one run per daytime window), initiation human_request, notifications push on, prompt = the exact text of PERSONAL.md "Run prompt".
+- After each milestone, on personal-wip: mark it [done] with its version and measured minutes (clock at start and end), add decisions and learned facts, push.
+- Stopping with a milestone left: list_triggers (never more than one pending "degoog-personal run"), create_trigger name "degoog-personal run", run_once_at = now + 1 minute if it is 1-10 AM America/New_York, else now + 5 hours (the user needs ~30% of each daytime usage window; on 2026-12-03 the week was 21% used and the app warned it would run out before the Dec 9 reset, so never more than one run per daytime window), initiation human_request, notifications push on, prompt = the exact text of PERSONAL.md "Run prompt".
 - If none is left: confirm the status feed (WebFetch https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h) shows the newest version (if the PC hasn't installed yet, say so), disable the watchdog (id in Chain notes) with update_trigger enabled=false, send a push notification with what shipped.
 - A run that errors twice or ends with no commit: no successor; push notification saying what broke.
 Decided (user): Google's ranking leads; no filter bubble; recorded searches stay private; don't boost Wikipedia; no browser-history import for them (the feature exists); no badges on results; best experience with no personal data, personalization (default off, local only) only adds.
