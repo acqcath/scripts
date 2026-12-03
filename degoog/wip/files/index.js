@@ -13,6 +13,8 @@ export const kpQuery = (q) => {
   if (/\p{Ll}\p{Lu}/u.test(s) || s.split(" ").some((w) => /\d\p{L}|\p{L}\d/u.test(w) && !KP_MODEL.test(w))) return null;
   return s;
 };
+export const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
+export const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -1149,10 +1151,9 @@ export const aiStatus = (data) => {
 // ===== Anti-SEO auto-Lower =====
 // Each search's first page sends its signs (core seoSigns: copies, SEO-bait wording, stale "best 20XX" lists, AI
 // tells, essay-writing services). Per site: searches it was in, and how many of those showed a sign. A site with
-// signs on most of at least SEO_MIN searches is set to Lower in degoog's score list, marked auto. Only Lower, ever.
+// sign rate above one half with 95% posterior probability (core seoVerdict, copied in by build.py) is set to Lower in degoog's score list, marked auto. Only Lower, ever.
 // A site you've set yourself is never counted, and changing an auto one yourself stops auto for it for good.
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
-const SEO_MIN = 5;
 let SEO_ON = true;
 const autoFile = () => `${DIR}/sites-auto.json`;
 let AUTO = null;
@@ -1174,6 +1175,15 @@ export const seoReport = (raw) => queueSites(async () => {
   try { lists = dg ? await dg.readDomainLists() : null; } catch {}
   const mine = lists ? sitesFromLists(lists.domainBlockList, lists.domainScoreList) : {};
   const A = readAuto(), lower = [];
+  let gave = false;
+  // v156: counts kept before then included the cut "AI wording" sign: start every site's count over once, and give
+  // back sites it lowered (they re-earn Lower from the signs left). Sites you set or switched off are untouched.
+  if (A._v !== 2 && lists) {
+    const back = Object.keys(A).filter((d) => A[d] && A[d].auto && !A[d].off && mine[d] === "lower");
+    for (const d of Object.keys(A)) if (A[d] && typeof A[d] === "object" && !A[d].off) A[d] = { seen: 0, hits: 0 };
+    if (back.length && dg) { const nx = applySites(lists.domainBlockList, lists.domainScoreList, Object.fromEntries(back.map((d) => [d, "normal"]))); await dg.writeDomainList("domainScoreList", nx.score); lists.domainScoreList = nx.score; for (const d of back) delete mine[d]; gave = true; }
+    A._v = 2;
+  }
   for (const d of new Set(seen)) {
     const t = (A[d] ||= { seen: 0, hits: 0 });
     if (t.off) continue;
@@ -1181,7 +1191,7 @@ export const seoReport = (raw) => queueSites(async () => {
     if (mine[d]) continue; // your own choice: not counted
     t.seen++;
     if (Array.isArray(hit[d]) && hit[d].length) t.hits++;
-    if (t.seen >= SEO_MIN && t.hits * 2 > t.seen) lower.push(d);
+    if (seoVerdict(t)) lower.push(d);
   }
   if (lower.length && dg && lists) {
     const delta = Object.fromEntries(lower.map((d) => [d, "lower"]));
@@ -1193,7 +1203,7 @@ export const seoReport = (raw) => queueSites(async () => {
   const keys = Object.keys(A);
   if (keys.length > 5000) for (const d of keys) if (!A[d].auto && !A[d].off && A[d].hits === 0 && A[d].seen <= 1) delete A[d];
   fs.writeFileSync(autoFile(), JSON.stringify(A));
-  if (lower.length) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
+  if ((lower.length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
 });
 // ----- server/07-typo.js: typo fixer and related searches (word list, trends, learned names, Bing) -----
 // ===== Typo fixing and related searches, without Google =====
