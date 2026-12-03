@@ -140,14 +140,25 @@ export const needsFor = async (q) => {
 let PERSONAL = false;
 const persDir = () => `${DIR}/personal`;
 const persLog = () => `${persDir()}/log.jsonl`;
-const PERS_N = { s: 0, o: 0, b: 0, read: false };
+const PERS_N = { s: 0, o: 0, b: 0, e: 0, read: false };
+// Normalized searches that already have a meaning vector in the log (M2: one "e" line per distinct search, not per
+// search: the vector depends only on the words)
+const PERS_EQ = new Set();
 export const normQ = (q) => String(q || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 200);
 // Google's (Startpage's) position of a merged result (ctPos from inline.js), null when Google didn't have it
 export const gPos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
 const persCount = () => {
   if (PERS_N.read) return PERS_N;
   PERS_N.read = true;
-  try { for (const l of fs.readFileSync(persLog(), "utf8").split("\n")) { const k = l.slice(6, 7); if (l.startsWith('{"k":"') && k in PERS_N) PERS_N[k]++; } } catch {}
+  PERS_EQ.clear();
+  try {
+    for (const l of fs.readFileSync(persLog(), "utf8").split("\n")) {
+      const k = l.slice(6, 7);
+      if (!l.startsWith('{"k":"') || !(k in PERS_N)) continue;
+      PERS_N[k]++;
+      if (k === "e") try { PERS_EQ.add(JSON.parse(l).q); } catch {}
+    }
+  } catch {}
   return PERS_N;
 };
 // The log is capped by its size on disk (a 5 MB file holds ~10,000 searches): past it, the older half goes
@@ -162,7 +173,7 @@ const persAppend = (e) => {
     if (fs.statSync(persLog()).size > PERS_MAX) {
       const ls = fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean), keep = ls.slice(ls.length >> 1);
       fs.writeFileSync(`${persLog()}.tmp`, keep.join("\n") + "\n"); fs.renameSync(`${persLog()}.tmp`, persLog());
-      PERS_N.read = false; PERS_N.s = PERS_N.o = PERS_N.b = 0;
+      PERS_N.read = false; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0;
     }
     return true;
   } catch { return false; }
@@ -175,7 +186,20 @@ export const recSearch = (result, query, params, now = Date.now()) => {
   const page = Math.max(1, Number((params && params.page) || 1) || 1);
   const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => [String(x.url).slice(0, 500), gPos(x)]);
   if (!r.length) return false;
-  return persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
+  const ok = persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
+  if (ok) persVec(q);
+  return ok;
+};
+// M2: the search's meaning vector (ct-vision /embed, Qwen3-Embedding), written once per distinct search as
+// {k: "e", q, v (base64 fp16), m (model)}. ct-vision down -> no line, and the scorer matches exact normalized words;
+// the next search with those words tries again.
+const persVec = async (q) => {
+  persCount();
+  if (PERS_EQ.has(q)) return false;
+  PERS_EQ.add(q);
+  const e = await embFor([q]);
+  if (!e || !e[0] || !PERSONAL) { PERS_EQ.delete(q); return false; }
+  return persAppend({ k: "e", t: Date.now(), q, v: e[0], m: e.m });
 };
 // From the page: {k: "o", q, u, i} a result opened (i = its place among the shown results), {k: "b", q, u, away}
 // you came back to the results after `away` ms
@@ -191,12 +215,12 @@ export const recEvent = (raw, now = Date.now()) => {
   else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
   return persAppend(e);
 };
-export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b }; };
+export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b, vectors: n.e }; };
 // Everything the switch covers, deleted: the recorder, typo words, layout learning, block cutoffs, quick-view
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = 0; PERS_N.read = true;
+  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;

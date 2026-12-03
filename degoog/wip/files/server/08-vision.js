@@ -1,8 +1,9 @@
 // ----- server/08-vision.js: ct-vision (GPU reranker + image AI) calls, jsonOut, DOI publisher names -----
 // Image AI (ct-vision container next to degoog, SigLIP 2 on the GPU): how well each image shows the search, and which
 // images look alike. Down or missing -> null, and the page just keeps its word rule.
-const VIS = process.env.CT_VISION_URL || "http://ct-vision:8077";
+let VIS = process.env.CT_VISION_URL || "http://ct-vision:8077";
 let visDownUntil = 0;
+export const _setVis = (u) => { VIS = u; visDownUntil = 0; EMBC.clear(); }; // tests
 const vis = async (path, body, ms) => {
   if (Date.now() < visDownUntil) return null;
   try {
@@ -20,6 +21,24 @@ const visDown = () => {
     try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(2000) }); if (r.ok) { visDownUntil = 0; clearInterval(visPoll); visPoll = null; } } catch {}
   }, 3000);
   if (visPoll.unref) visPoll.unref();
+};
+// Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
+// memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),
+// with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
+const EMBC = new Map();
+let EMB_M = "";
+export const embFor = async (texts, ms = 1500) => {
+  const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(t));
+  if (want.length) {
+    const j = await vis("/embed", { q: want.slice(0, 64) }, ms);
+    if (!j || !Array.isArray(j.v)) return null;
+    EMB_M = String(j.model || "");
+    want.slice(0, 64).forEach((t, i) => { if (typeof j.v[i] === "string") { EMBC.delete(t); EMBC.set(t, j.v[i]); } });
+    while (EMBC.size > 2000) EMBC.delete(EMBC.keys().next().value);
+  }
+  const out = texts.map((t) => EMBC.get(String(t || "").slice(0, 400)) || null);
+  out.m = EMB_M;
+  return out;
 };
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
