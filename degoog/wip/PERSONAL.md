@@ -66,7 +66,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   empirical-Bayes shrinkage URL -> site-in-topic -> site -> baseline, kernel width from own NN distances, sitting gap
   from own gap distribution, dwell 2-component fit gated by BIC), reorder within googleLead tiers only, every "Never"
   rule; Dou log-replay (only prior history) decides when it turns on; status: replay wins/losses.
-- M3b anti-SEO rebuilt (user 2026-12-03: better, but NEVER from their own clicks or any test on them). Today: snippet
+- M3b anti-SEO rebuilt (user 2026-12-03: better, but NEVER from their own clicks or any test on them; this applies to anti-SEO only: personalization keeps its interleaving as designed). Today: snippet
   signs (copy, stale "best 20XX", keyword-bait phrases, essay-mill list) counted per site -> permanent auto-Lower.
   New: (1) replace the bait phrases + essay-mill list with one reranker judgment per result ("mass-produced
   SEO/affiliate content written to rank, not to inform"), run at idle after paint, cached per URL: zero search
