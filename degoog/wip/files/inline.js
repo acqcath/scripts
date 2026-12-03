@@ -37,16 +37,19 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 // so one search's verdicts never judge another's results.
 // v140: the glance card's data (ctKp, from the results hook) is kept by name in __ctKPW for the page's ready("kp").
 // v149: the product/repo card's data (ctProd) likewise in __ctPRW (page/10 prodEarly).
+// v154: a search that is one whole web address (Alfred, the phone, degoog's own box) opens that page instead of
+// searching it, like a browser's address bar; Images/Videos keep it as a search; degoog's own pages never redirect.
 const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window),NL=String.fromCharCode(10);
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
 var C=new Map(),CQ=null;var newQ=function(q){q=String(q==null?"":q).trim().toLowerCase();if(q===CQ)return;CQ=q;C.clear();A.clear()};
 var read=function(j,m){if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url)});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
 var ev=function(n,d){return "event: "+n+NL+"data: "+JSON.stringify(d)+NL+NL};
 var sse=function(t){var j=JSON.parse(t),rs=Array.isArray(j.results)?j.results:[],tm=Array.isArray(j.engineTimings)?j.engineTimings:[],s="";tm.forEach(function(x){s+=ev("engine-result",{engine:x.name,timing:x,results:rs,retry:false,attempt:0})});s+=ev("results-settled",{});s+=ev("done",{totalTime:j.totalTime||0,engineTimings:tm,relatedSearches:j.relatedSearches||[],totalPages:j.totalPages,imageQuery:j.imageQuery,imageQueryError:j.imageQueryError});return new Response(s,{status:200,headers:{"Content-Type":"text/event-stream"}})};
+var go=function(q,t){q=String(q||"").trim();if(/^(images|videos)$/.test(t||"")||!/^https?:\\/\\/\\S+$/i.test(q))return false;try{var x=new URL(q);if(x.host===location.host)return false;location.replace(x.href);return true}catch(e){return false}};try{var L=new URL(location.href);go(L.searchParams.get("q"),L.searchParams.get("type"))}catch(e){}
 globalThis.__ctEarly=1;globalThis.__ctStreamSse=sse;window.fetch=function(i,o){var u=null,s=false,st=false,m=false,bd=null;try{u=new URL(typeof i==="string"?i:i instanceof URL?i.href:i.url,location.href);if(u.origin===location.origin){s=u.pathname==="/api/search";st=u.pathname==="/api/search/stream"}m=s&&/^(images|videos)$/.test(u.searchParams.get("type")||"")}catch(e){}
 if(!s&&!st)return f0(i,o);if(st&&typeof i!=="string"&&!(i instanceof URL))st=false;
 if(o&&o.body!=null){if(typeof o.body!=="string")st=false;else{try{bd=JSON.parse(o.body)}catch(e){st=false}}}if(st&&bd&&bd.image)st=false;
-if(s||st)newQ(bd&&bd.query!=null?bd.query:u.searchParams.get("q"));
+if(s||st){var qq=bd&&bd.query!=null?bd.query:u.searchParams.get("q");if(go(qq,(bd&&bd.type)||u.searchParams.get("type")))return new Promise(function(){});newQ(qq)}
 if(s){return f0(i,o).then(function(res){try{if(res.ok)res.clone().json().then(function(j){read(j,m)}).catch(function(){})}catch(e){}return res})}
 if(!st)return f0(i,o);
 var key=(bd?"P":"G")+u.search+"|"+(bd?o.body:""),sig=o&&o.signal,hit=C.get(key);
