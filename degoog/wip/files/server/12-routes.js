@@ -11,7 +11,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -372,6 +372,12 @@ export const routes = [
     },
   },
   {
+    // Personalized results (M1): a result opened / back on the results, from the page; kept only when it's on
+    method: "post",
+    path: "/rec",
+    async handler(req) { let t = ""; try { t = await req.text(); } catch {} return jsonOut({ ok: t.length < 4000 && recEvent(t) }); },
+  },
+  {
     method: "get",
     path: "/prefs",
     handler: () => new Response(JSON.stringify(SHOW), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }),
@@ -459,20 +465,24 @@ export default {
     { key: "showImagesRow", label: "Images row", type: "toggle", default: true, description: "A row of pictures for searches that clearly want them (one extra Images search, usually from degoog's cache)." },
     { key: "plainLists", label: "Plain lists for type and site searches", type: "toggle", default: true, description: "Searches naming a type (pdf, reddit, recipe…) or a site get a plain list, official docs first for programming." },
     { key: "showPaywall", label: "Paywall tag", type: "toggle", default: true, description: "The word \"Paywall\" on results from subscription sites." },
-    { key: "learnLayout", label: "Learn the layout from searches", type: "toggle", default: true, description: "Kept on this server only: when a search didn't give you what you needed (you searched again for the same thing), the kinds of boxes that did solve similar searches move up. Layout only, never sites or viewpoints." },
     { key: "showQuickView", label: "Quick view", type: "toggle", default: true, description: "In each result's menu: the page's recipe, steps, facts or first paragraphs, read by your server when you tap." },
     { key: "showStars", label: "Ratings on recipe and review results", type: "toggle", default: true, description: "Rating and time on the first results' source line (your server reads those pages after the results are drawn)." },
     { key: "showArchive", label: "Archived copy", type: "toggle", default: true, description: "In each result's menu: open a saved copy (archive.today, Wayback Machine, Ghostarchive), looked up when you tap." },
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Prefer: moved up, no 2-per-site limit. Lower: moved down. Hide: never shown. Same list as Prefer / Normal / Lower / Hide in each result's menu, kept in degoog's own block and score lists.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["prefer", "normal", "lower", "hide"], optionLabels: ["Prefer", "Normal", "Lower", "Hide"], default: "prefer" }] },
-    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Sites that show copy, SEO-bait, stale \"best 20XX\" or AI-written signs on most searches they're in (at least 5) are set to Lower, marked auto in the result menu. Only Lower, never Hide, and your own choice for a site always wins. Keeps only site names and two counts." },
-    { key: "learnFromResults", label: "Typo fixer: learn words from my results", type: "toggle", description: "Only for typo fixing. On: keeps counts of words and names seen in your result titles, plus the Did you mean fixes you tap or turn down, so names and new words stop being corrected. No list of your searches is kept. Stays on this server. Off: nothing is stored." },
+    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, SEO bait or stale \"best 20XX\" lists move down on that page. With Personalized results on, a site that shows these signs on most searches it's in is also set to Lower, marked auto in the result menu. Only Lower, never Hide, and your own choice for a site always wins." },
+    { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
   ],
   configure(s) {
     sitesFromSettings(s ? s.sites : undefined);
     SEO_ON = !(s && (s.autoLower === false || s.autoLower === "false"));
     const off = (k) => !!s && (s[k] === false || s[k] === "false");
-    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), learn: !off("learnLayout") };
-    const on = !!s && (s.learnFromResults === true || s.learnFromResults === "true");
+    // Personalized results (M1): one switch for everything that keeps data from your searches, default off
+    const on = !!s && (s.personal === true || s.personal === "true");
+    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on };
+    // Off deletes what it fed (also once after the upgrade: the old switches' data and the auto-Lowered sites);
+    // a moment later, so degoog has finished loading the plugin
+    if (process.env.CT_NO_TIMERS) persSet(on).catch(() => {});
+    else { PERSONAL = on; const t = setTimeout(() => persSet(on).catch(() => {}), 2000); if (t.unref) t.unref(); }
     if (on === LEARN) return;
     LEARN = on;
     if (on) { if (loaded) readLearned(); } else { dirty = false; learned = EMPTY(); }

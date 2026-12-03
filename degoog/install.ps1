@@ -1001,14 +1001,17 @@ export const starLine = (v) => {
   return [r, v.kind === "recipe" ? f["Total time"] || "" : ""].filter(Boolean).join(" · ");
 };
 let _qd = null;
-const qvDomains = () => { if (!_qd) { try { _qd = JSON.parse(fs.readFileSync(`${DIR}/qv-domains.json`, "utf8")) || {}; } catch { _qd = {}; } } return _qd; };
+const qvDomains = () => { if (!_qd) { if (!PERSONAL) { _qd = {}; return _qd; } try { _qd = JSON.parse(fs.readFileSync(`${DIR}/qv-domains.json`, "utf8")) || {}; } catch { _qd = {}; } } return _qd; };
 export const qvBlocked = (d) => { const c = qvDomains()[d]; return !!c && c.fail >= 3 && !c.ok; };
 let _qdT = 0;
 const qvCount = (d, ok) => {
   const m = qvDomains(), c = m[d] || (m[d] = { ok: 0, fail: 0 });
   if (ok) c.ok++; else c.fail++;
   const ks = Object.keys(m); if (ks.length > 2000) delete m[ks[0]];
-  clearTimeout(_qdT); _qdT = setTimeout(() => { try { fs.writeFileSync(`${DIR}/qv-domains.json`, JSON.stringify(m)); } catch {} }, 2000);
+  // Which sites you opened in quick view: written to disk only with Personalized results on (M1); off, this
+  // process alone remembers the failures
+  if (!PERSONAL) return;
+  clearTimeout(_qdT); _qdT = setTimeout(() => { if (PERSONAL) try { fs.writeFileSync(`${DIR}/qv-domains.json`, JSON.stringify(m)); } catch {} }, 2000);
 };
 export const starsFor = async (urls, check = publicUrl) => {
   const out = {};
@@ -1161,6 +1164,8 @@ export const aiStatus = (data) => {
 // sign rate above one half with 95% posterior probability (core seoVerdict, copied in by build.py) is set to Lower in degoog's score list, marked auto. Only Lower, ever.
 // A site you've set yourself is never counted, and changing an auto one yourself stops auto for it for good.
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
+// M1 (user 2026-12-03): counting across searches is kept only with Personalized results on (Settings). Off, the page
+// judges each result from its own page alone and lowers it within that page (page/02 listPass); nothing is kept.
 let SEO_ON = true;
 const autoFile = () => `${DIR}/sites-auto.json`;
 let AUTO = null;
@@ -1168,7 +1173,7 @@ const readAuto = () => { if (AUTO) return AUTO; try { const j = JSON.parse(fs.re
 const autoList = () => Object.keys(readAuto()).filter((d) => AUTO[d].auto && !AUTO[d].off).sort();
 let _seoHour = 0, _seoCount = 0;
 export const seoReport = (raw) => queueSites(async () => {
-  if (!SEO_ON) return;
+  if (!SEO_ON || !PERSONAL) return;
   // At most 300 reports an hour (the bridge needs no sign-in)
   const hr = Math.floor(Date.now() / 3600000);
   if (hr !== _seoHour) { _seoHour = hr; _seoCount = 0; }
@@ -1211,6 +1216,26 @@ export const seoReport = (raw) => queueSites(async () => {
   if (keys.length > 5000) for (const d of keys) if (!A[d].auto && !A[d].off && A[d].hits === 0 && A[d].seen <= 1) delete A[d];
   fs.writeFileSync(autoFile(), JSON.stringify(A));
   if ((lower.length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
+});
+// Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
+// (your own choices stay), and the counts are deleted
+export const seoGiveBack = () => queueSites(async () => {
+  const A = readAuto(), back = Object.keys(A).filter((d) => A[d] && A[d].auto && !A[d].off);
+  if (back.length) {
+    const dg = await degoog();
+    let lists = null;
+    try { lists = dg ? await dg.readDomainLists() : null; } catch {}
+    if (lists) {
+      const mine = sitesFromLists(lists.domainBlockList, lists.domainScoreList), give = back.filter((d) => mine[d] === "lower");
+      if (give.length) {
+        const nx = applySites(lists.domainBlockList, lists.domainScoreList, Object.fromEntries(give.map((d) => [d, "normal"])));
+        await dg.writeDomainList("domainScoreList", nx.score);
+        const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList));
+      }
+    } else return; // degoog's lists not reachable yet: keep the file, so the sites are given back next time
+  }
+  AUTO = {};
+  try { fs.rmSync(autoFile(), { force: true }); } catch {}
 });
 // ----- server/07-typo.js: typo fixer and related searches (word list, trends, learned names, Bing) -----
 // ===== Typo fixing and related searches, without Google =====
@@ -1262,10 +1287,10 @@ const trendRefresh = async () => {
 };
 const trendSchedule = () => { trendLoad(); const run = () => trendRefresh().catch(() => {}); const a = setTimeout(run, 120000), b = setInterval(run, 12 * 3600000); if (a.unref) a.unref(); if (b.unref) b.unref(); };
 const isName = (w) => NAMES.has(w) || TREND.has(w) || (learned.cap && learned.cap[w] || 0) >= 2;
-// Settings > Clean Titles > "Typo fixer: learn words from my results" (off: nothing about your searches is stored or used)
+// Learning words from your results: part of Settings > Personalized results (M1; off: nothing about your searches is stored or used)
 let LEARN = false;
 // Settings > Clean Titles: which of Sitelinks / Discussions / Videos / Top stories to show (all on unless turned off)
-let SHOW = { learn: true, sl: true, forum: true, video: true, news: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
+let SHOW = { pers: false, sl: true, forum: true, video: true, news: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
 const EMPTY = () => ({ w: {}, b: {}, keep: {}, fix: {}, cap: {} });
 const readLearned = () => { try { learned = Object.assign(EMPTY(), JSON.parse(fs.readFileSync(`${DIR}/learned.json`, "utf8"))); } catch { learned = EMPTY(); } };
 const PAIRS = new Map();
@@ -1965,8 +1990,10 @@ export const needsParse = (s) => {
 const cutFile = () => `${DIR}/cut.json`;
 let CUTS = null;
 const readCuts = () => { if (CUTS) return CUTS; try { const j = JSON.parse(fs.readFileSync(cutFile(), "utf8")); CUTS = Array.isArray(j) ? j.filter((x) => typeof x === "number") : []; } catch { CUTS = []; } return CUTS; };
-export const cutAdd = (w) => { w = +w; if (!Number.isFinite(w) || w < 0 || w > 1) return false; const c = readCuts(); c.push(Math.round(w * 1e4) / 1e4); if (c.length > 200) c.splice(0, c.length - 200); try { fs.writeFileSync(`${cutFile()}.tmp`, JSON.stringify(c)); fs.renameSync(`${cutFile()}.tmp`, cutFile()); } catch {} return true; };
-export const cutNow = () => { const v = [...readCuts()].sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+// M1: kept only with Personalized results on; off, no cutoff is kept and every block with a share is fetched, then
+// placed (or left out) by this search's own results (page/08 place: worth of the results it would push down)
+export const cutAdd = (w) => { if (!PERSONAL) return false; w = +w; if (!Number.isFinite(w) || w < 0 || w > 1) return false; const c = readCuts(); c.push(Math.round(w * 1e4) / 1e4); if (c.length > 200) c.splice(0, c.length - 200); try { fs.writeFileSync(`${cutFile()}.tmp`, JSON.stringify(c)); fs.renameSync(`${cutFile()}.tmp`, cutFile()); } catch {} return true; };
+export const cutNow = () => { if (!PERSONAL) return null; const v = [...readCuts()].sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 export const _cutReset = () => { CUTS = null; };
 const NEEDC = new Map(), NEEDI = new Map();
 
@@ -2037,7 +2064,7 @@ export const learnOpen = (q, kind) => {
   for (let i = L.log.length - 1; i >= Math.max(0, L.log.length - 5); i--) if (L.log[i].q.toLowerCase() === q.toLowerCase()) { L.log[i].open = kind; learnSave(); return true; }
   return false;
 };
-const SHOW_LEARN = () => SHOW.learn !== false;
+const SHOW_LEARN = () => PERSONAL; // M1: part of Personalized results (its own switch is gone)
 export const learnNudge = (n) => (n ? nudgeNeeds(n, learnLoad().stat[needsKey(n)]) : n);
 export const _learnReset = (x) => { UNS = x || { log: [], stat: {} }; };
 export const needsFor = async (q) => {
@@ -2058,6 +2085,88 @@ export const needsFor = async (q) => {
   return run;
 };
 
+
+// ===== Personalized results (M1, user 2026-12-03): one Settings switch, default OFF =====
+// Off: nothing about your searches is kept beyond the open tab, and every feature works from the page in hand
+// (typo fixer: dictionary + trends + names; layout: the needs call alone; anti-SEO: this page's own signs, lowered
+// within this page; block cutoff: none kept; quick view: failures remembered by the running process only).
+// On: the recorder below keeps, on this server only (never the repo or the status feed, which gets counts):
+// each search (normalized words, tab, page, the shown order with each result's Google position) and each result
+// opened (its place, and how long you were away when you came back). Turning it off deletes everything it fed.
+let PERSONAL = false;
+const persDir = () => `${DIR}/personal`;
+const persLog = () => `${persDir()}/log.jsonl`;
+const PERS_N = { s: 0, o: 0, b: 0, read: false };
+export const normQ = (q) => String(q || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 200);
+// Google's (Startpage's) position of a merged result (ctPos from inline.js), null when Google didn't have it
+export const gPos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
+const persCount = () => {
+  if (PERS_N.read) return PERS_N;
+  PERS_N.read = true;
+  try { for (const l of fs.readFileSync(persLog(), "utf8").split("\n")) { const k = l.slice(6, 7); if (l.startsWith('{"k":"') && k in PERS_N) PERS_N[k]++; } } catch {}
+  return PERS_N;
+};
+// The log is capped by its size on disk (a 5 MB file holds ~10,000 searches): past it, the older half goes
+const PERS_MAX = 5 * 1024 * 1024;
+const persAppend = (e) => {
+  if (!PERSONAL) return false;
+  try {
+    fs.mkdirSync(persDir(), { recursive: true });
+    persCount();
+    fs.appendFileSync(persLog(), JSON.stringify(e) + "\n");
+    PERS_N[e.k]++;
+    if (fs.statSync(persLog()).size > PERS_MAX) {
+      const ls = fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean), keep = ls.slice(ls.length >> 1);
+      fs.writeFileSync(`${persLog()}.tmp`, keep.join("\n") + "\n"); fs.renameSync(`${persLog()}.tmp`, persLog());
+      PERS_N.read = false; PERS_N.s = PERS_N.o = PERS_N.b = 0;
+    }
+    return true;
+  } catch { return false; }
+};
+// One search as shown: the order after googleLead (what the page draws), each result's Google position
+export const recSearch = (result, query, params, now = Date.now()) => {
+  if (!PERSONAL || !result || !Array.isArray(result.results)) return false;
+  const q = normQ(query);
+  if (!q || String(query).trim().startsWith("!")) return false;
+  const page = Math.max(1, Number((params && params.page) || 1) || 1);
+  const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => [String(x.url).slice(0, 500), gPos(x)]);
+  if (!r.length) return false;
+  return persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
+};
+// From the page: {k: "o", q, u, i} a result opened (i = its place among the shown results), {k: "b", q, u, away}
+// you came back to the results after `away` ms
+export const recEvent = (raw, now = Date.now()) => {
+  if (!PERSONAL) return false;
+  let j = null;
+  try { j = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return false; }
+  if (!j || (j.k !== "o" && j.k !== "b")) return false;
+  const q = normQ(j.q), u = String(j.u || "").slice(0, 500);
+  if (!q || !/^https?:\/\//.test(u)) return false;
+  const e = { k: j.k, t: now, q, u };
+  if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); }
+  else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
+  return persAppend(e);
+};
+export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b }; };
+// Everything the switch covers, deleted: the recorder, typo words, layout learning, block cutoffs, quick-view
+// failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
+const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
+export const persDrop = async () => {
+  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = 0; PERS_N.read = true;
+  rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
+  rmf(learnFile()); UNS = null;
+  rmf(cutFile()); CUTS = null;
+  rmf(`${DIR}/qv-domains.json`);
+  await seoGiveBack();
+};
+const persHas = () => [persDir(), `${DIR}/learned.json`, learnFile(), cutFile(), `${DIR}/qv-domains.json`, autoFile()].some((f) => fs.existsSync(f));
+export const persSet = (on) => {
+  on = !!on;
+  const was = PERSONAL;
+  PERSONAL = on;
+  if (!on && (was || persHas())) return persDrop();
+  return Promise.resolve();
+};
 // ----- server/11-rank.js: answer shape + contested check (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk) =====
 // The needs call picks the shape (s: steps / compare / timeline / chart / plain); /shape asks the model to answer
@@ -2155,6 +2264,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   } catch {}
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
+  try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
   try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
 };
 
@@ -2171,8 +2281,7 @@ const LEAD = { n: 0, led: 0 };
 export const googleLead = (result) => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
-  const gpos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
-  const ks = rs.map((r, i) => ({ r, i, g: gpos(r) }));
+  const ks = rs.map((r, i) => ({ r, i, g: gPos(r) }));
   if (!ks.some((x) => x.g != null)) return false;
   const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || tier(a.r) - tier(b.r) || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
@@ -2279,7 +2388,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -2640,6 +2749,12 @@ export const routes = [
     },
   },
   {
+    // Personalized results (M1): a result opened / back on the results, from the page; kept only when it's on
+    method: "post",
+    path: "/rec",
+    async handler(req) { let t = ""; try { t = await req.text(); } catch {} return jsonOut({ ok: t.length < 4000 && recEvent(t) }); },
+  },
+  {
     method: "get",
     path: "/prefs",
     handler: () => new Response(JSON.stringify(SHOW), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }),
@@ -2727,20 +2842,24 @@ export default {
     { key: "showImagesRow", label: "Images row", type: "toggle", default: true, description: "A row of pictures for searches that clearly want them (one extra Images search, usually from degoog's cache)." },
     { key: "plainLists", label: "Plain lists for type and site searches", type: "toggle", default: true, description: "Searches naming a type (pdf, reddit, recipe…) or a site get a plain list, official docs first for programming." },
     { key: "showPaywall", label: "Paywall tag", type: "toggle", default: true, description: "The word \"Paywall\" on results from subscription sites." },
-    { key: "learnLayout", label: "Learn the layout from searches", type: "toggle", default: true, description: "Kept on this server only: when a search didn't give you what you needed (you searched again for the same thing), the kinds of boxes that did solve similar searches move up. Layout only, never sites or viewpoints." },
     { key: "showQuickView", label: "Quick view", type: "toggle", default: true, description: "In each result's menu: the page's recipe, steps, facts or first paragraphs, read by your server when you tap." },
     { key: "showStars", label: "Ratings on recipe and review results", type: "toggle", default: true, description: "Rating and time on the first results' source line (your server reads those pages after the results are drawn)." },
     { key: "showArchive", label: "Archived copy", type: "toggle", default: true, description: "In each result's menu: open a saved copy (archive.today, Wayback Machine, Ghostarchive), looked up when you tap." },
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Prefer: moved up, no 2-per-site limit. Lower: moved down. Hide: never shown. Same list as Prefer / Normal / Lower / Hide in each result's menu, kept in degoog's own block and score lists.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["prefer", "normal", "lower", "hide"], optionLabels: ["Prefer", "Normal", "Lower", "Hide"], default: "prefer" }] },
-    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Sites that show copy, SEO-bait, stale \"best 20XX\" or AI-written signs on most searches they're in (at least 5) are set to Lower, marked auto in the result menu. Only Lower, never Hide, and your own choice for a site always wins. Keeps only site names and two counts." },
-    { key: "learnFromResults", label: "Typo fixer: learn words from my results", type: "toggle", description: "Only for typo fixing. On: keeps counts of words and names seen in your result titles, plus the Did you mean fixes you tap or turn down, so names and new words stop being corrected. No list of your searches is kept. Stays on this server. Off: nothing is stored." },
+    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, SEO bait or stale \"best 20XX\" lists move down on that page. With Personalized results on, a site that shows these signs on most searches it's in is also set to Lower, marked auto in the result menu. Only Lower, never Hide, and your own choice for a site always wins." },
+    { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
   ],
   configure(s) {
     sitesFromSettings(s ? s.sites : undefined);
     SEO_ON = !(s && (s.autoLower === false || s.autoLower === "false"));
     const off = (k) => !!s && (s[k] === false || s[k] === "false");
-    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), learn: !off("learnLayout") };
-    const on = !!s && (s.learnFromResults === true || s.learnFromResults === "true");
+    // Personalized results (M1): one switch for everything that keeps data from your searches, default off
+    const on = !!s && (s.personal === true || s.personal === "true");
+    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on };
+    // Off deletes what it fed (also once after the upgrade: the old switches' data and the auto-Lowered sites);
+    // a moment later, so degoog has finished loading the plugin
+    if (process.env.CT_NO_TIMERS) persSet(on).catch(() => {});
+    else { PERSONAL = on; const t = setTimeout(() => persSet(on).catch(() => {}), 2000); if (t.unref) t.unref(); }
     if (on === LEARN) return;
     LEARN = on;
     if (on) { if (loaded) readLearned(); } else { dirty = false; learned = EMPTY(); }
@@ -2783,8 +2902,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v156
-const CT_VER = "v156";
+// clean-titles v157
+const CT_VER = "v157";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4388,6 +4507,12 @@ const bridge = (route, params = {}, body) => {
     try { return JSON.parse(t.value); } catch { return null; }
   });
 };
+// Personalized results (M1, Settings; default off), as the server last said (ct-show, page/08). Off: nothing about
+// your searches is kept in this browser past the open tab (KEEP = sessionStorage), and what earlier versions kept
+// is deleted; on: localStorage, and the recorder (page/03) sends the results you open to your server.
+const PERS = (() => { try { return !!(JSON.parse(localStorage.getItem("ct-show") || "null") || {}).pers; } catch { return false; } })();
+const KEEP = (() => { try { return PERS ? localStorage : sessionStorage; } catch { return null; } })() || { getItem: () => null, setItem() {}, removeItem() {} };
+if (!PERS) try { for (const k of ["ct-newsy", "ct-visual", "ct-qvs"]) localStorage.removeItem(k); } catch {}
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
 // Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
@@ -4816,13 +4941,17 @@ const listPass = () => {
     const a = el.querySelector("a.result-title");
     if (a) items.push({ el, url: el.dataset.resultUrl || a.href, title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
-  // Anti-SEO: the first page's results (as degoog ranked them) go to the server, which adds the signs up per site.
-  // Worked out after this pass, so it never holds up drawing.
+  // Anti-SEO. Personalized results on: the first page's results (as degoog ranked them) go to the server, which adds
+  // the signs up per site (worked out after this pass, so it never holds up drawing). Off (M1): nothing is sent or
+  // kept; each result with a sign on this page moves down within this page, like Lower (never a site you set).
   if (SEO_ON && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
     LP.seo = true;
     const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
     const seoItems = items.map((x) => ({ url: x.url, title: x.title, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
-    if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
+    if (q && !q.startsWith("!") && seoItems.length >= 5) {
+      if (PERS) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
+      else try { const r = CT.seoSigns(seoItems, PSL()); for (const [d, why] of Object.entries(r.hit)) if (why.length && !LP.ctx.prefs[d]) LP.ctx.prefs[d] = "lower"; } catch {}
+    }
   }
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
@@ -5235,8 +5364,35 @@ document.addEventListener("click", (e) => {
   const a = e.target?.closest?.("a[href]");
   if (!a || !/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
   const hit = SEEN_KIND.find(([sel]) => a.closest(sel));
-  if (hit) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
+  if (hit && PERS) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
 }, true);
+// Personalized results recorder (M1; on only): a result you open (its address and place among the shown results)
+// and, if you come back to this tab, how long you were away. One request each; the server keeps them (never the
+// repo or the status feed). A link opened in a background tab gets no "back" (this tab never left).
+const REC_KEY = "ct-rec";
+const recBack = () => {
+  let p = null;
+  try { p = JSON.parse(sessionStorage.getItem(REC_KEY) || "null"); sessionStorage.removeItem(REC_KEY); } catch {}
+  if (p && p.h && p.q && p.u) bridge("rec", {}, JSON.stringify({ k: "b", q: p.q, u: p.u, away: Math.max(0, Date.now() - p.h) })).catch(() => {});
+};
+const recLeft = () => { try { const p = JSON.parse(sessionStorage.getItem(REC_KEY) || "null"); if (p && !p.h) { p.h = Date.now(); sessionStorage.setItem(REC_KEY, JSON.stringify(p)); } } catch {} };
+if (PERS) {
+  document.addEventListener("click", (e) => {
+    const a = e.target?.closest?.("a[href]"), it = a && a.closest(".result-item");
+    if (!it || !/^https?:/.test(a.href) || !it.closest("#results-list")) return;
+    const q = curQ(), u = it.dataset.resultUrl || a.href;
+    if (!q || q.startsWith("!")) return;
+    const shownR = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"));
+    let tab = "web";
+    try { tab = new URL(location.href).searchParams.get("type") || "web"; } catch {}
+    bridge("rec", {}, JSON.stringify({ k: "o", q, u, i: Math.max(0, shownR.indexOf(it)), tab })).catch(() => {});
+    try { sessionStorage.setItem(REC_KEY, JSON.stringify({ q, u, t: Date.now() })); } catch {}
+  }, true);
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? recLeft() : recBack()));
+  addEventListener("pagehide", recLeft);
+  addEventListener("pageshow", recBack);
+  recBack(); // back in this tab after the page had gone (a new load of the results)
+}
 document.addEventListener("click", (e) => {
   if (!e.target?.closest?.("#media-preview-img")) return;
   const a = document.querySelector("#media-preview-info .media-preview-link");
@@ -5632,7 +5788,7 @@ const extras = () => {
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);
   const text = ` ${rows.map((r) => `${r.textContent} ${(r.querySelector("a.result-title, a[href]") || {}).href || ""}`).join(" ").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ")} `;
   const count = (w) => text.split(` ${w} `).length - 1;
-  if (webTab && rows.length) {
+  if (webTab && rows.length && PERS) { // the typo fixer learns words only with Personalized results on (M1)
     const t = rows.filter((r) => r.classList.contains("result-item")).map((r) => (r.querySelector("a.result-title") || {}).textContent || "");
     bridge("learn", {}, JSON.stringify({ t })).catch(() => {});
   }
@@ -6855,13 +7011,14 @@ const fresh = (w) => !!w && Date.now() - w.t < (w.exact ? 2 : 3) * 864e5;
 // 50 recorded web searches: only steelers and taylor swift pass. v49's rule (2+ sites dated within 2-3 days) also
 // fired on time in tokyo, days until christmas and 100 usd to eur (pages stamped with today's date).
 const hot = (rows) => new Set(rows.filter((r) => r.w && r.w.exact && Date.now() - r.w.t < 864e5).map((r) => r.h)).size >= 3;
-// Searches that looked like news, kept in this browser as a short hash of the search (not the words) for 12 h,
+// Searches that looked like news, kept as a short hash of the search (not the words) for 12 h (in this tab only
+// unless Personalized results is on: KEEP, page/01),
 // the same time degoog keeps engine answers. Only these start a News search early on the next visit.
 const NEWSY_KEY = "ct-newsy";
 const qHash = (q) => { let h = 2166136261; for (const c of String(q).trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
 const hashStore = (KEY) => {
   let m = {};
-  try { const c = JSON.parse(localStorage.getItem(KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {}
+  try { const c = JSON.parse(KEEP.getItem(KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {}
   const now = Date.now();
   for (const k of Object.keys(m)) if (!(now - m[k] < 432e5)) delete m[k];
   return {
@@ -6869,7 +7026,7 @@ const hashStore = (KEY) => {
     add: (h) => {
       m[h] = Date.now();
       const ks = Object.keys(m); if (ks.length > 300) ks.sort((a, b) => m[a] - m[b]).slice(0, ks.length - 300).forEach((k) => delete m[k]);
-      try { localStorage.setItem(KEY, JSON.stringify(m)); } catch {}
+      try { KEEP.setItem(KEY, JSON.stringify(m)); } catch {}
     },
   };
 };
@@ -6982,7 +7139,7 @@ let G = { key: "" };
 // the results (v49 waited for the server, which could rebuild the list after it was on screen): the last answer is
 // kept in this browser (switch values only), and a change applies from the next page load. Missing = on.
 const SHOW_KEY = "ct-show";
-let SHOW = { sl: true, forum: true, video: true, news: true, papers: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
+let SHOW = { pers: false, sl: true, forum: true, video: true, news: true, papers: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
 try { const c = JSON.parse(localStorage.getItem(SHOW_KEY) || "null"); if (c && typeof c === "object") SHOW = { ...SHOW, ...c }; } catch {}
 bridge("prefs", {}).then((j) => { if (j && typeof j === "object") try { localStorage.setItem(SHOW_KEY, JSON.stringify(j)); } catch {} }).catch(() => {});
 const used = (el) => el.classList.contains("ct-grouped");
@@ -7103,7 +7260,7 @@ const groups = () => {
   }
   // First-screen cutoff sample for the server (M2): the worth of the last result on screen, once per search,
   // measured after this pass is laid out, only while the page is still at the top
-  if (fmt && !G.cut) {
+  if (fmt && !G.cut && PERS) { // kept only with Personalized results on (M1)
     G.cut = true;
     requestAnimationFrame(() => {
       if (scrollY > 40 || searchId() !== key) return;
@@ -7628,10 +7785,10 @@ document.addEventListener("click", async (e) => {
 }, true);
 
 // Inline "4.8 ★ · 45 min" on the source line of first-screen results for recipe and review searches (spec 11).
-// Drawn before paint from this browser's copy (ct-qvs, 12 h); results not in it are asked for after the results are
+// Drawn before paint from this browser's copy (ct-qvs, 12 h; this tab only unless Personalized results is on); results not in it are asked for after the results are
 // drawn (server reads their pages, skipping sites that block it) and kept for the next visit: never inserted late.
 const QVS_KEY = "ct-qvs";
-const qvs = (() => { let m = {}; try { const c = JSON.parse(localStorage.getItem(QVS_KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {} const now = Date.now(); for (const k of Object.keys(m)) if (!(now - m[k][1] < 432e5)) delete m[k]; return m; })();
+const qvs = (() => { let m = {}; try { const c = JSON.parse(KEEP.getItem(QVS_KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {} const now = Date.now(); for (const k of Object.keys(m)) if (!(now - m[k][1] < 432e5)) delete m[k]; return m; })();
 const starsWanted = (q) => CT.shapeOf(q) === "recipe" || /\b(?:reviews?|rating|ratings|rated)\b/i.test(q);
 let starsKey = "";
 const starsPass = () => {
@@ -7659,7 +7816,7 @@ const starsPass = () => {
     if (!j || !j.s || typeof j.s !== "object") return;
     for (const [u, t] of Object.entries(j.s)) if (typeof t === "string" && t.length < 60) qvs[qHash(u)] = [t, Date.now()];
     const ks = Object.keys(qvs); if (ks.length > 500) ks.sort((a, b) => qvs[a][1] - qvs[b][1]).slice(0, ks.length - 500).forEach((k) => delete qvs[k]);
-    try { localStorage.setItem(QVS_KEY, JSON.stringify(qvs)); } catch {}
+    try { KEEP.setItem(QVS_KEY, JSON.stringify(qvs)); } catch {}
   }).catch(() => {}), 0);
 };
 
@@ -9806,7 +9963,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v156): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v157): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -64,10 +64,10 @@ document.addEventListener("click", async (e) => {
 }, true);
 
 // Inline "4.8 ★ · 45 min" on the source line of first-screen results for recipe and review searches (spec 11).
-// Drawn before paint from this browser's copy (ct-qvs, 12 h); results not in it are asked for after the results are
+// Drawn before paint from this browser's copy (ct-qvs, 12 h; this tab only unless Personalized results is on); results not in it are asked for after the results are
 // drawn (server reads their pages, skipping sites that block it) and kept for the next visit: never inserted late.
 const QVS_KEY = "ct-qvs";
-const qvs = (() => { let m = {}; try { const c = JSON.parse(localStorage.getItem(QVS_KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {} const now = Date.now(); for (const k of Object.keys(m)) if (!(now - m[k][1] < 432e5)) delete m[k]; return m; })();
+const qvs = (() => { let m = {}; try { const c = JSON.parse(KEEP.getItem(QVS_KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {} const now = Date.now(); for (const k of Object.keys(m)) if (!(now - m[k][1] < 432e5)) delete m[k]; return m; })();
 const starsWanted = (q) => CT.shapeOf(q) === "recipe" || /\b(?:reviews?|rating|ratings|rated)\b/i.test(q);
 let starsKey = "";
 const starsPass = () => {
@@ -95,7 +95,7 @@ const starsPass = () => {
     if (!j || !j.s || typeof j.s !== "object") return;
     for (const [u, t] of Object.entries(j.s)) if (typeof t === "string" && t.length < 60) qvs[qHash(u)] = [t, Date.now()];
     const ks = Object.keys(qvs); if (ks.length > 500) ks.sort((a, b) => qvs[a][1] - qvs[b][1]).slice(0, ks.length - 500).forEach((k) => delete qvs[k]);
-    try { localStorage.setItem(QVS_KEY, JSON.stringify(qvs)); } catch {}
+    try { KEEP.setItem(QVS_KEY, JSON.stringify(qvs)); } catch {}
   }).catch(() => {}), 0);
 };
 

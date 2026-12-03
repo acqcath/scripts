@@ -1,5 +1,5 @@
-// clean-titles v156
-const CT_VER = "v156";
+// clean-titles v157
+const CT_VER = "v157";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1603,6 +1603,12 @@ const bridge = (route, params = {}, body) => {
     try { return JSON.parse(t.value); } catch { return null; }
   });
 };
+// Personalized results (M1, Settings; default off), as the server last said (ct-show, page/08). Off: nothing about
+// your searches is kept in this browser past the open tab (KEEP = sessionStorage), and what earlier versions kept
+// is deleted; on: localStorage, and the recorder (page/03) sends the results you open to your server.
+const PERS = (() => { try { return !!(JSON.parse(localStorage.getItem("ct-show") || "null") || {}).pers; } catch { return false; } })();
+const KEEP = (() => { try { return PERS ? localStorage : sessionStorage; } catch { return null; } })() || { getItem: () => null, setItem() {}, removeItem() {} };
+if (!PERS) try { for (const k of ["ct-newsy", "ct-visual", "ct-qvs"]) localStorage.removeItem(k); } catch {}
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
 // Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
@@ -2031,13 +2037,17 @@ const listPass = () => {
     const a = el.querySelector("a.result-title");
     if (a) items.push({ el, url: el.dataset.resultUrl || a.href, title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
-  // Anti-SEO: the first page's results (as degoog ranked them) go to the server, which adds the signs up per site.
-  // Worked out after this pass, so it never holds up drawing.
+  // Anti-SEO. Personalized results on: the first page's results (as degoog ranked them) go to the server, which adds
+  // the signs up per site (worked out after this pass, so it never holds up drawing). Off (M1): nothing is sent or
+  // kept; each result with a sign on this page moves down within this page, like Lower (never a site you set).
   if (SEO_ON && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
     LP.seo = true;
     const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
     const seoItems = items.map((x) => ({ url: x.url, title: x.title, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
-    if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
+    if (q && !q.startsWith("!") && seoItems.length >= 5) {
+      if (PERS) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
+      else try { const r = CT.seoSigns(seoItems, PSL()); for (const [d, why] of Object.entries(r.hit)) if (why.length && !LP.ctx.prefs[d]) LP.ctx.prefs[d] = "lower"; } catch {}
+    }
   }
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
@@ -2450,8 +2460,35 @@ document.addEventListener("click", (e) => {
   const a = e.target?.closest?.("a[href]");
   if (!a || !/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
   const hit = SEEN_KIND.find(([sel]) => a.closest(sel));
-  if (hit) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
+  if (hit && PERS) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
 }, true);
+// Personalized results recorder (M1; on only): a result you open (its address and place among the shown results)
+// and, if you come back to this tab, how long you were away. One request each; the server keeps them (never the
+// repo or the status feed). A link opened in a background tab gets no "back" (this tab never left).
+const REC_KEY = "ct-rec";
+const recBack = () => {
+  let p = null;
+  try { p = JSON.parse(sessionStorage.getItem(REC_KEY) || "null"); sessionStorage.removeItem(REC_KEY); } catch {}
+  if (p && p.h && p.q && p.u) bridge("rec", {}, JSON.stringify({ k: "b", q: p.q, u: p.u, away: Math.max(0, Date.now() - p.h) })).catch(() => {});
+};
+const recLeft = () => { try { const p = JSON.parse(sessionStorage.getItem(REC_KEY) || "null"); if (p && !p.h) { p.h = Date.now(); sessionStorage.setItem(REC_KEY, JSON.stringify(p)); } } catch {} };
+if (PERS) {
+  document.addEventListener("click", (e) => {
+    const a = e.target?.closest?.("a[href]"), it = a && a.closest(".result-item");
+    if (!it || !/^https?:/.test(a.href) || !it.closest("#results-list")) return;
+    const q = curQ(), u = it.dataset.resultUrl || a.href;
+    if (!q || q.startsWith("!")) return;
+    const shownR = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"));
+    let tab = "web";
+    try { tab = new URL(location.href).searchParams.get("type") || "web"; } catch {}
+    bridge("rec", {}, JSON.stringify({ k: "o", q, u, i: Math.max(0, shownR.indexOf(it)), tab })).catch(() => {});
+    try { sessionStorage.setItem(REC_KEY, JSON.stringify({ q, u, t: Date.now() })); } catch {}
+  }, true);
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? recLeft() : recBack()));
+  addEventListener("pagehide", recLeft);
+  addEventListener("pageshow", recBack);
+  recBack(); // back in this tab after the page had gone (a new load of the results)
+}
 document.addEventListener("click", (e) => {
   if (!e.target?.closest?.("#media-preview-img")) return;
   const a = document.querySelector("#media-preview-info .media-preview-link");
@@ -2847,7 +2884,7 @@ const extras = () => {
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);
   const text = ` ${rows.map((r) => `${r.textContent} ${(r.querySelector("a.result-title, a[href]") || {}).href || ""}`).join(" ").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ")} `;
   const count = (w) => text.split(` ${w} `).length - 1;
-  if (webTab && rows.length) {
+  if (webTab && rows.length && PERS) { // the typo fixer learns words only with Personalized results on (M1)
     const t = rows.filter((r) => r.classList.contains("result-item")).map((r) => (r.querySelector("a.result-title") || {}).textContent || "");
     bridge("learn", {}, JSON.stringify({ t })).catch(() => {});
   }
@@ -4070,13 +4107,14 @@ const fresh = (w) => !!w && Date.now() - w.t < (w.exact ? 2 : 3) * 864e5;
 // 50 recorded web searches: only steelers and taylor swift pass. v49's rule (2+ sites dated within 2-3 days) also
 // fired on time in tokyo, days until christmas and 100 usd to eur (pages stamped with today's date).
 const hot = (rows) => new Set(rows.filter((r) => r.w && r.w.exact && Date.now() - r.w.t < 864e5).map((r) => r.h)).size >= 3;
-// Searches that looked like news, kept in this browser as a short hash of the search (not the words) for 12 h,
+// Searches that looked like news, kept as a short hash of the search (not the words) for 12 h (in this tab only
+// unless Personalized results is on: KEEP, page/01),
 // the same time degoog keeps engine answers. Only these start a News search early on the next visit.
 const NEWSY_KEY = "ct-newsy";
 const qHash = (q) => { let h = 2166136261; for (const c of String(q).trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
 const hashStore = (KEY) => {
   let m = {};
-  try { const c = JSON.parse(localStorage.getItem(KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {}
+  try { const c = JSON.parse(KEEP.getItem(KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {}
   const now = Date.now();
   for (const k of Object.keys(m)) if (!(now - m[k] < 432e5)) delete m[k];
   return {
@@ -4084,7 +4122,7 @@ const hashStore = (KEY) => {
     add: (h) => {
       m[h] = Date.now();
       const ks = Object.keys(m); if (ks.length > 300) ks.sort((a, b) => m[a] - m[b]).slice(0, ks.length - 300).forEach((k) => delete m[k]);
-      try { localStorage.setItem(KEY, JSON.stringify(m)); } catch {}
+      try { KEEP.setItem(KEY, JSON.stringify(m)); } catch {}
     },
   };
 };
@@ -4197,7 +4235,7 @@ let G = { key: "" };
 // the results (v49 waited for the server, which could rebuild the list after it was on screen): the last answer is
 // kept in this browser (switch values only), and a change applies from the next page load. Missing = on.
 const SHOW_KEY = "ct-show";
-let SHOW = { sl: true, forum: true, video: true, news: true, papers: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
+let SHOW = { pers: false, sl: true, forum: true, video: true, news: true, papers: true, ans: true, kp: true, img: true, qv: true, arch: true, mean: true, stars: true, plain: true, pw: true };
 try { const c = JSON.parse(localStorage.getItem(SHOW_KEY) || "null"); if (c && typeof c === "object") SHOW = { ...SHOW, ...c }; } catch {}
 bridge("prefs", {}).then((j) => { if (j && typeof j === "object") try { localStorage.setItem(SHOW_KEY, JSON.stringify(j)); } catch {} }).catch(() => {});
 const used = (el) => el.classList.contains("ct-grouped");
@@ -4318,7 +4356,7 @@ const groups = () => {
   }
   // First-screen cutoff sample for the server (M2): the worth of the last result on screen, once per search,
   // measured after this pass is laid out, only while the page is still at the top
-  if (fmt && !G.cut) {
+  if (fmt && !G.cut && PERS) { // kept only with Personalized results on (M1)
     G.cut = true;
     requestAnimationFrame(() => {
       if (scrollY > 40 || searchId() !== key) return;
@@ -4843,10 +4881,10 @@ document.addEventListener("click", async (e) => {
 }, true);
 
 // Inline "4.8 ★ · 45 min" on the source line of first-screen results for recipe and review searches (spec 11).
-// Drawn before paint from this browser's copy (ct-qvs, 12 h); results not in it are asked for after the results are
+// Drawn before paint from this browser's copy (ct-qvs, 12 h; this tab only unless Personalized results is on); results not in it are asked for after the results are
 // drawn (server reads their pages, skipping sites that block it) and kept for the next visit: never inserted late.
 const QVS_KEY = "ct-qvs";
-const qvs = (() => { let m = {}; try { const c = JSON.parse(localStorage.getItem(QVS_KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {} const now = Date.now(); for (const k of Object.keys(m)) if (!(now - m[k][1] < 432e5)) delete m[k]; return m; })();
+const qvs = (() => { let m = {}; try { const c = JSON.parse(KEEP.getItem(QVS_KEY) || "{}"); if (c && typeof c === "object") m = c; } catch {} const now = Date.now(); for (const k of Object.keys(m)) if (!(now - m[k][1] < 432e5)) delete m[k]; return m; })();
 const starsWanted = (q) => CT.shapeOf(q) === "recipe" || /\b(?:reviews?|rating|ratings|rated)\b/i.test(q);
 let starsKey = "";
 const starsPass = () => {
@@ -4874,7 +4912,7 @@ const starsPass = () => {
     if (!j || !j.s || typeof j.s !== "object") return;
     for (const [u, t] of Object.entries(j.s)) if (typeof t === "string" && t.length < 60) qvs[qHash(u)] = [t, Date.now()];
     const ks = Object.keys(qvs); if (ks.length > 500) ks.sort((a, b) => qvs[a][1] - qvs[b][1]).slice(0, ks.length - 500).forEach((k) => delete qvs[k]);
-    try { localStorage.setItem(QVS_KEY, JSON.stringify(qvs)); } catch {}
+    try { KEEP.setItem(QVS_KEY, JSON.stringify(qvs)); } catch {}
   }).catch(() => {}), 0);
 };
 

@@ -221,13 +221,14 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
 
 (HAS_RECS ? test : test.skip)("page: Top stories only for news-like results, drawn before paint, never inserted later", async () => {
   // Not news-like (v49's rule fired here): nothing remembered, no News search
-  const calm = await run("time in tokyo", { news: {} });
+  const pers = { "ct-show": JSON.stringify({ pers: true }) }; // M1: kept past the tab only with Personalized results on
+  const calm = await run("time in tokyo", { news: {}, store: pers });
   expect(calm.win.localStorage.getItem("ct-newsy")).toBeNull();
   // First visit to a news-like search: no News search was started, so nothing is added; the search is remembered
-  const a = await run("steelers", { news: {} });
+  const a = await run("steelers", { news: {}, store: pers });
   expect(a.errors).toEqual([]);
   expect(!!a.document.querySelector(".ct-news")).toBe(false);
-  const store = { "ct-newsy": a.win.localStorage.getItem("ct-newsy") };
+  const store = { ...pers, "ct-newsy": a.win.localStorage.getItem("ct-newsy") };
   expect(store["ct-newsy"]).not.toContain("steelers"); // a hash, not the words
   // Next visit: the News search starts at page load; in hand before the results -> drawn in the same pass
   const b = await run("steelers", { news: { delay: 0 }, store, engines: 20 });
@@ -299,7 +300,7 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
 
 (HAS_RECS ? test : test.skip)("page: anti-SEO signs go to the server once per search, after the pass; auto-lowered sites say so in the menu", async () => {
   const calls = [];
-  const { document, errors } = await run("mdn array map", { calls, store: { "ct-sites-auto": JSON.stringify({ auto: ["w3schools.com"], seo: true }) }, sites: { "w3schools.com": "lower" } });
+  const { document, errors } = await run("mdn array map", { calls, store: { "ct-show": JSON.stringify({ pers: true }), "ct-sites-auto": JSON.stringify({ auto: ["w3schools.com"], seo: true }) }, sites: { "w3schools.com": "lower" } });
   expect(calls.filter((c) => c.route === "seo").length).toBe(0); // not inside the pass
   await new Promise((r) => setTimeout(r, 10));
   const seo = calls.filter((c) => c.route === "seo");
@@ -794,7 +795,7 @@ test("page M2: papers fetched only when they could beat the first screen, placed
   const papers = [0, 1, 2].map((i) => ({ title: `Off-target effects of CRISPR-Cas9 study ${i + 1}`, url: `https://journal${i}.example.org/crispr-off-target-${i}`, snippet: "We measure crispr off target effects genome wide.", ctRel: 0.95 }));
   const needs = (cut) => ({ n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0.1, news: 0.1, papers: 0.9, info: 0.1, answer: 0.1, web: 0.3 }, ms: 5, cut } });
   const calls = [], typedCalls = [];
-  const { document, errors } = await run("crispr off target effects study", { res, aiw, engines: 60, calls, typedCalls, bridge: { needs: { data: needs(0.5), delay: 5 }, cut: { data: { cut: 0.5 }, delay: 1 } }, typed: { science: { results: papers, delay: 5 } } });
+  const { document, errors } = await run("crispr off target effects study", { res, aiw, engines: 60, calls, typedCalls, store: { "ct-show": JSON.stringify({ pers: true }) }, bridge: { needs: { data: needs(0.5), delay: 5 }, cut: { data: { cut: 0.5 }, delay: 1 } }, typed: { science: { results: papers, delay: 5 } } });
   expect(errors).toEqual([]);
   expect(typedCalls).toEqual(["science"]);
   const s = document.querySelector(".ct-paper");
@@ -807,6 +808,11 @@ test("page M2: papers fetched only when they could beat the first screen, placed
   const b = await run("crispr off target effects study", { res, aiw, engines: 60, typedCalls: t2, bridge: { needs: { data: needs(5), delay: 5 } }, typed: { science: { results: papers, delay: 5 } } });
   expect(t2).toEqual([]); // 1 x 0.9 / 0.3 = 3 can't beat a cutoff of 5: never fetched
   expect(b.document.querySelector(".ct-paper")).toBe(null);
+  // Personalized results off (M1): no cutoff sample is sent (the server keeps none)
+  const c3 = [];
+  await run("crispr off target effects study", { res, aiw, engines: 60, calls: c3, bridge: { needs: { data: needs(null), delay: 5 } }, typed: { science: { results: papers, delay: 5 } } });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(c3.some((c) => c.route === "cut")).toBe(false);
 });
 
 test("the answer card is always on top, whatever its worth (v146: the user wants the snippet first, the AI summary when there is none)", async () => {
@@ -863,8 +869,9 @@ test("page M4: both-sides panel only below the screen, only for a real split", a
 test("page M5: opening a result sends only its block kind (no address) for the learning log", async () => {
   const res = Array.from({ length: 4 }, (_, i) => ({ title: `Rust ownership explained clearly ${i + 1}`, url: `https://rs${i}.example.com/own-${i}`, snippet: "Ownership rules in Rust explained with examples." }));
   const calls = [];
-  const a = await run("rust ownership", { res, calls, engines: 40 });
-  const link = a.document.querySelector("#results-list .result-item a[href^='http']");
+  const a = await run("rust ownership", { res, calls, engines: 40, store: { "ct-show": JSON.stringify({ pers: true }) } });
+  const links = [...a.document.querySelectorAll("#results-list .result-item a.result-title")];
+  const link = links[1];
   link.addEventListener("click", (e) => e.preventDefault());
   link.click();
   await new Promise((r) => setTimeout(r, 10));
@@ -872,6 +879,48 @@ test("page M5: opening a result sends only its block kind (no address) for the l
   expect(c && c.params.get("k")).toBe("web");
   expect(c.params.get("q")).toBe("rust ownership");
   expect([...c.params.keys()].some((k) => /url|href|u$/.test(k))).toBe(false);
+  // M1 recorder (Personalized results on): the result opened and its place; coming back sends how long you were away
+  const o = calls.filter((x) => x.route === "rec").map((x) => JSON.parse(x.params.get("__body")));
+  expect(o).toEqual([{ k: "o", q: "rust ownership", u: "https://rs1.example.com/own-1", i: 1, tab: "web" }]);
+  Object.defineProperty(a.document, "visibilityState", { value: "hidden", configurable: true });
+  a.document.dispatchEvent(new a.win.Event("visibilitychange"));
+  Object.defineProperty(a.document, "visibilityState", { value: "visible", configurable: true });
+  a.document.dispatchEvent(new a.win.Event("visibilitychange"));
+  await new Promise((r) => setTimeout(r, 10));
+  const b = calls.filter((x) => x.route === "rec").map((x) => JSON.parse(x.params.get("__body")));
+  expect(b.length).toBe(2);
+  expect(b[1]).toMatchObject({ k: "b", q: "rust ownership", u: "https://rs1.example.com/own-1" });
+  expect(b[1].away).toBeGreaterThanOrEqual(0);
+  // Off (the default): nothing about the search leaves the page, nothing kept past the tab
+  const c2 = [];
+  const off = await run("rust ownership", { res, calls: c2, engines: 40, store: { "ct-newsy": "{}", "ct-qvs": "{}" } });
+  const l2 = off.document.querySelector("#results-list .result-item a.result-title");
+  l2.addEventListener("click", (e) => e.preventDefault());
+  l2.click();
+  await new Promise((r) => setTimeout(r, 10));
+  expect(c2.some((x) => ["rec", "seen", "learn", "cut", "seo"].includes(x.route))).toBe(false);
+  expect(off.win.localStorage.getItem("ct-newsy")).toBe(null);
+  expect(off.win.localStorage.getItem("ct-qvs")).toBe(null);
+});
+
+test("page M1: anti-SEO with Personalized results off judges this page alone: a stale list moves down here, nothing sent", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: i === 1 ? "The 10 Best Rust Books of 2019 ranked" : `Rust book chapter on ownership ${i + 1}`, url: `https://rb${i}.example.com/rust-${i}`, snippet: "Learn Rust ownership with examples and exercises." }));
+  const calls = [];
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: true }) };
+  const a = await run("rust books", { res, calls, store, engines: 40 });
+  await new Promise((r) => setTimeout(r, 10));
+  expect(a.errors).toEqual([]);
+  const order = [...a.document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
+  expect(order[order.length - 1]).toBe("https://rb1.example.com/rust-1");
+  expect(order[0]).toBe("https://rb0.example.com/rust-0");
+  expect(calls.some((c) => c.route === "seo")).toBe(false);
+  // On: the server counts it (sent after the pass), the page leaves the order to the server's lists
+  const c2 = [];
+  const b = await run("rust books", { res, calls: c2, store: { ...store, "ct-show": JSON.stringify({ pers: true }) }, engines: 40 });
+  await new Promise((r) => setTimeout(r, 10));
+  expect(c2.filter((c) => c.route === "seo").length).toBe(1);
+  const o2 = [...b.document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
+  expect(o2[1]).toBe("https://rb1.example.com/rust-1");
 });
 
 test("page: News -> Web -> News again shows News's results (switching tabs fast left the list empty)", async () => {

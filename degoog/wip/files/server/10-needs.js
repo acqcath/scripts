@@ -34,8 +34,10 @@ export const needsParse = (s) => {
 const cutFile = () => `${DIR}/cut.json`;
 let CUTS = null;
 const readCuts = () => { if (CUTS) return CUTS; try { const j = JSON.parse(fs.readFileSync(cutFile(), "utf8")); CUTS = Array.isArray(j) ? j.filter((x) => typeof x === "number") : []; } catch { CUTS = []; } return CUTS; };
-export const cutAdd = (w) => { w = +w; if (!Number.isFinite(w) || w < 0 || w > 1) return false; const c = readCuts(); c.push(Math.round(w * 1e4) / 1e4); if (c.length > 200) c.splice(0, c.length - 200); try { fs.writeFileSync(`${cutFile()}.tmp`, JSON.stringify(c)); fs.renameSync(`${cutFile()}.tmp`, cutFile()); } catch {} return true; };
-export const cutNow = () => { const v = [...readCuts()].sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+// M1: kept only with Personalized results on; off, no cutoff is kept and every block with a share is fetched, then
+// placed (or left out) by this search's own results (page/08 place: worth of the results it would push down)
+export const cutAdd = (w) => { if (!PERSONAL) return false; w = +w; if (!Number.isFinite(w) || w < 0 || w > 1) return false; const c = readCuts(); c.push(Math.round(w * 1e4) / 1e4); if (c.length > 200) c.splice(0, c.length - 200); try { fs.writeFileSync(`${cutFile()}.tmp`, JSON.stringify(c)); fs.renameSync(`${cutFile()}.tmp`, cutFile()); } catch {} return true; };
+export const cutNow = () => { if (!PERSONAL) return null; const v = [...readCuts()].sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 export const _cutReset = () => { CUTS = null; };
 const NEEDC = new Map(), NEEDI = new Map();
 
@@ -106,7 +108,7 @@ export const learnOpen = (q, kind) => {
   for (let i = L.log.length - 1; i >= Math.max(0, L.log.length - 5); i--) if (L.log[i].q.toLowerCase() === q.toLowerCase()) { L.log[i].open = kind; learnSave(); return true; }
   return false;
 };
-const SHOW_LEARN = () => SHOW.learn !== false;
+const SHOW_LEARN = () => PERSONAL; // M1: part of Personalized results (its own switch is gone)
 export const learnNudge = (n) => (n ? nudgeNeeds(n, learnLoad().stat[needsKey(n)]) : n);
 export const _learnReset = (x) => { UNS = x || { log: [], stat: {} }; };
 export const needsFor = async (q) => {
@@ -127,3 +129,85 @@ export const needsFor = async (q) => {
   return run;
 };
 
+
+// ===== Personalized results (M1, user 2026-12-03): one Settings switch, default OFF =====
+// Off: nothing about your searches is kept beyond the open tab, and every feature works from the page in hand
+// (typo fixer: dictionary + trends + names; layout: the needs call alone; anti-SEO: this page's own signs, lowered
+// within this page; block cutoff: none kept; quick view: failures remembered by the running process only).
+// On: the recorder below keeps, on this server only (never the repo or the status feed, which gets counts):
+// each search (normalized words, tab, page, the shown order with each result's Google position) and each result
+// opened (its place, and how long you were away when you came back). Turning it off deletes everything it fed.
+let PERSONAL = false;
+const persDir = () => `${DIR}/personal`;
+const persLog = () => `${persDir()}/log.jsonl`;
+const PERS_N = { s: 0, o: 0, b: 0, read: false };
+export const normQ = (q) => String(q || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 200);
+// Google's (Startpage's) position of a merged result (ctPos from inline.js), null when Google didn't have it
+export const gPos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
+const persCount = () => {
+  if (PERS_N.read) return PERS_N;
+  PERS_N.read = true;
+  try { for (const l of fs.readFileSync(persLog(), "utf8").split("\n")) { const k = l.slice(6, 7); if (l.startsWith('{"k":"') && k in PERS_N) PERS_N[k]++; } } catch {}
+  return PERS_N;
+};
+// The log is capped by its size on disk (a 5 MB file holds ~10,000 searches): past it, the older half goes
+const PERS_MAX = 5 * 1024 * 1024;
+const persAppend = (e) => {
+  if (!PERSONAL) return false;
+  try {
+    fs.mkdirSync(persDir(), { recursive: true });
+    persCount();
+    fs.appendFileSync(persLog(), JSON.stringify(e) + "\n");
+    PERS_N[e.k]++;
+    if (fs.statSync(persLog()).size > PERS_MAX) {
+      const ls = fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean), keep = ls.slice(ls.length >> 1);
+      fs.writeFileSync(`${persLog()}.tmp`, keep.join("\n") + "\n"); fs.renameSync(`${persLog()}.tmp`, persLog());
+      PERS_N.read = false; PERS_N.s = PERS_N.o = PERS_N.b = 0;
+    }
+    return true;
+  } catch { return false; }
+};
+// One search as shown: the order after googleLead (what the page draws), each result's Google position
+export const recSearch = (result, query, params, now = Date.now()) => {
+  if (!PERSONAL || !result || !Array.isArray(result.results)) return false;
+  const q = normQ(query);
+  if (!q || String(query).trim().startsWith("!")) return false;
+  const page = Math.max(1, Number((params && params.page) || 1) || 1);
+  const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => [String(x.url).slice(0, 500), gPos(x)]);
+  if (!r.length) return false;
+  return persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
+};
+// From the page: {k: "o", q, u, i} a result opened (i = its place among the shown results), {k: "b", q, u, away}
+// you came back to the results after `away` ms
+export const recEvent = (raw, now = Date.now()) => {
+  if (!PERSONAL) return false;
+  let j = null;
+  try { j = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return false; }
+  if (!j || (j.k !== "o" && j.k !== "b")) return false;
+  const q = normQ(j.q), u = String(j.u || "").slice(0, 500);
+  if (!q || !/^https?:\/\//.test(u)) return false;
+  const e = { k: j.k, t: now, q, u };
+  if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); }
+  else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
+  return persAppend(e);
+};
+export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b }; };
+// Everything the switch covers, deleted: the recorder, typo words, layout learning, block cutoffs, quick-view
+// failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
+const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
+export const persDrop = async () => {
+  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = 0; PERS_N.read = true;
+  rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
+  rmf(learnFile()); UNS = null;
+  rmf(cutFile()); CUTS = null;
+  rmf(`${DIR}/qv-domains.json`);
+  await seoGiveBack();
+};
+const persHas = () => [persDir(), `${DIR}/learned.json`, learnFile(), cutFile(), `${DIR}/qv-domains.json`, autoFile()].some((f) => fs.existsSync(f));
+export const persSet = (on) => {
+  on = !!on;
+  const was = PERSONAL;
+  PERSONAL = on;
+  if (!on && (was || persHas())) return persDrop();
+  return Promise.resolve();
+};

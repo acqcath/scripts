@@ -75,7 +75,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpFor` :441
   - `kpRun` :451
 
-## server/04-pages.js (367 lines)
+## server/04-pages.js (370 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -108,13 +108,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `qvDomains` :299
   - `qvBlocked` :300
   - `qvCount` :302
-  - `starsFor` :308
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :323
-  - `srcKind` :326
-  - `ago` :337
-  - `num` :338
-  - `srcCard` :339
-  - `srcFor` :349
+  - `starsFor` :311
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :326
+  - `srcKind` :329
+  - `ago` :340
+  - `num` :341
+  - `srcCard` :342
+  - `srcFor` :352
 
 ## server/05-sports.js (86 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
@@ -129,12 +129,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Will ai-summary answer? (so the page reserves its spot only when the summary is sure to come)** :73
   - `aiStatus` :76
 
-## server/06-seo.js (59 lines)
+## server/06-seo.js (81 lines)
 - **Anti-SEO auto-Lower** :2
-  - `autoFile` :9
-  - `readAuto` :11
-  - `autoList` :12
-  - `seoReport` :14
+  - `autoFile` :11
+  - `readAuto` :13
+  - `autoList` :14
+  - `seoReport` :16
+  - `seoGiveBack` :63
 
 ## server/07-typo.js (453 lines)
 - **Typo fixing and related searches, without Google** :2
@@ -215,30 +216,44 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pcListen` :156
   - `searchSeen` :166
 
-## server/10-needs.js (130 lines)
+## server/10-needs.js (214 lines)
   - `needsParse` :22
   - `cutFile` :34
   - `readCuts` :36
-  - `cutAdd` :37
-  - `cutNow` :38
-  - `_cutReset` :39
-- **Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints** :42
-  - `topOf` :44
-  - `needsKey` :45
-  - `learnFactors` :50
-  - `nudgeNeeds` :55
-  - `learnFile` :72
-  - `learnLoad` :74
-  - `learnSave` :76
-  - `learnWindow` :78
-  - `sameParse` :82
-  - `credit` :83
-  - `learnSearch` :85
-  - `learnOpen` :103
-  - `SHOW_LEARN` :109
-  - `learnNudge` :110
-  - `_learnReset` :111
-  - `needsFor` :112
+  - `cutAdd` :39
+  - `cutNow` :40
+  - `_cutReset` :41
+- **Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints** :44
+  - `topOf` :46
+  - `needsKey` :47
+  - `learnFactors` :52
+  - `nudgeNeeds` :57
+  - `learnFile` :74
+  - `learnLoad` :76
+  - `learnSave` :78
+  - `learnWindow` :80
+  - `sameParse` :84
+  - `credit` :85
+  - `learnSearch` :87
+  - `learnOpen` :105
+  - `SHOW_LEARN` :111
+  - `learnNudge` :112
+  - `_learnReset` :113
+  - `needsFor` :114
+- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :133
+  - `persDir` :141
+  - `persLog` :142
+  - `normQ` :144
+  - `gPos` :146
+  - `persCount` :147
+  - `persAppend` :155
+  - `recSearch` :171
+  - `recEvent` :182
+  - `persStatus` :194
+  - `rmf` :197
+  - `persDrop` :198
+  - `persHas` :206
+  - `persSet` :207
 
 ## server/11-rank.js (209 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -255,8 +270,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :82
   - `rankWait` :83
   - `globalThis.__ctResults` :84
-- **Google's order leads (v153)** :101
-  - `googleLead` :111
+- **Google's order leads (v153)** :102
+  - `googleLead` :112
   - `leadStatus` :122
 - **Engine health from your own searches (v152)** :124
   - `engFailing` :130
@@ -266,7 +281,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :172
   - `rankPart` :178
 
-## server/12-routes.js (515 lines)
+## server/12-routes.js (525 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -302,33 +317,36 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/eol` :346
   - route `/aiimg` :356
   - route `/seo` :366
-  - route `/prefs` :376
-  - route `/perf` :382
-  - route `/learn` :398
-  - route `/yt` :411
-  - route `/hd` :421
+  - route `/rec` :377
+  - route `/prefs` :382
+  - route `/perf` :388
+  - route `/learn` :404
+  - route `/yt` :417
+  - route `/hd` :427
 
-## page/01-base.js (219 lines)
+## page/01-base.js (225 lines)
   - `bridge` :3
-  - `aiKey` :26
-  - `fadeIn` :80
-  - `favOf` :83
-  - `lineUp` :84
-  - `urlId` :98
-  - `sgKey` :107
-  - `searchId` :120
-  - `keyURL` :122
-  - `sameSearch` :123
-  - `curQ` :126
-  - `shaped` :127
-  - `nameLike` :136
-  - `stripTail` :137
-  - `cleanTitle0` :148
-  - `cleanTitle` :192
-  - `readQuery` :199
-  - `junk` :211
+  - `PERS` :19
+  - `KEEP` :20
+  - `aiKey` :32
+  - `fadeIn` :86
+  - `favOf` :89
+  - `lineUp` :90
+  - `urlId` :104
+  - `sgKey` :113
+  - `searchId` :126
+  - `keyURL` :128
+  - `sameSearch` :129
+  - `curQ` :132
+  - `shaped` :133
+  - `nameLike` :142
+  - `stripTail` :143
+  - `cleanTitle0` :154
+  - `cleanTitle` :198
+  - `readQuery` :205
+  - `junk` :217
 
-## page/02-list.js (519 lines)
+## page/02-list.js (523 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -339,18 +357,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `forumPass` :170
   - `forumLab` :199
   - `listPass` :205
-  - `foldPass` :257
-  - `canHD` :326
-  - `sizeHint` :338
-  - `lowres` :346
-  - `hdImg` :347
-  - `newsPic` :395
-  - `picKey` :414
-  - `hang` :426
-  - `row` :437
-  - `aiImg` :518
+  - `foldPass` :261
+  - `canHD` :330
+  - `sizeHint` :342
+  - `lowres` :350
+  - `hdImg` :351
+  - `newsPic` :399
+  - `picKey` :418
+  - `hang` :430
+  - `row` :441
+  - `aiImg` :522
 
-## page/03-images.js (291 lines)
+## page/03-images.js (318 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -364,13 +382,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mediaRel` :73
   - `mediaFold` :88
   - `mediaFoldAdd` :95
-  - `previewPass` :136
-  - `relatedStrip` :150
-  - `relOk` :197
-  - `card` :198
-  - `slugTitle` :249
-  - `handle` :261
-  - `scan` :270
+  - `recBack` :133
+  - `recLeft` :138
+  - `previewPass` :163
+  - `relatedStrip` :177
+  - `relOk` :224
+  - `card` :225
+  - `slugTitle` :276
+  - `handle` :288
+  - `scan` :297
 
 ## page/04-early.js (326 lines)
   - `bangFor` :5
@@ -438,7 +458,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :275
   - `noUsage` :287
 
-## page/08-blocks.js (382 lines)
+## page/08-blocks.js (383 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -447,21 +467,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ago` :40
   - `fresh` :51
   - `hot` :55
-  - `qHash` :59
-  - `hashStore` :60
-  - `info` :78
-  - `mk` :101
-  - `favImg` :102
-  - `moreBtn` :109
-  - `scroller` :118
-  - `section` :130
-  - `forumRow` :133
-  - `siteName` :146
-  - `videoCard` :147
-  - `storyCard` :169
-  - `used` :186
-  - `shown` :187
-  - `groups` :188
+  - `qHash` :60
+  - `hashStore` :61
+  - `info` :79
+  - `mk` :102
+  - `favImg` :103
+  - `moreBtn` :110
+  - `scroller` :119
+  - `section` :131
+  - `forumRow` :134
+  - `siteName` :147
+  - `videoCard` :148
+  - `storyCard` :170
+  - `used` :187
+  - `shown` :188
+  - `groups` :189
 
 ## page/09-answers.js (382 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2

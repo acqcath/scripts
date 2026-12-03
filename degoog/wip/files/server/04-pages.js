@@ -296,14 +296,17 @@ export const starLine = (v) => {
   return [r, v.kind === "recipe" ? f["Total time"] || "" : ""].filter(Boolean).join(" · ");
 };
 let _qd = null;
-const qvDomains = () => { if (!_qd) { try { _qd = JSON.parse(fs.readFileSync(`${DIR}/qv-domains.json`, "utf8")) || {}; } catch { _qd = {}; } } return _qd; };
+const qvDomains = () => { if (!_qd) { if (!PERSONAL) { _qd = {}; return _qd; } try { _qd = JSON.parse(fs.readFileSync(`${DIR}/qv-domains.json`, "utf8")) || {}; } catch { _qd = {}; } } return _qd; };
 export const qvBlocked = (d) => { const c = qvDomains()[d]; return !!c && c.fail >= 3 && !c.ok; };
 let _qdT = 0;
 const qvCount = (d, ok) => {
   const m = qvDomains(), c = m[d] || (m[d] = { ok: 0, fail: 0 });
   if (ok) c.ok++; else c.fail++;
   const ks = Object.keys(m); if (ks.length > 2000) delete m[ks[0]];
-  clearTimeout(_qdT); _qdT = setTimeout(() => { try { fs.writeFileSync(`${DIR}/qv-domains.json`, JSON.stringify(m)); } catch {} }, 2000);
+  // Which sites you opened in quick view: written to disk only with Personalized results on (M1); off, this
+  // process alone remembers the failures
+  if (!PERSONAL) return;
+  clearTimeout(_qdT); _qdT = setTimeout(() => { if (PERSONAL) try { fs.writeFileSync(`${DIR}/qv-domains.json`, JSON.stringify(m)); } catch {} }, 2000);
 };
 export const starsFor = async (urls, check = publicUrl) => {
   const out = {};

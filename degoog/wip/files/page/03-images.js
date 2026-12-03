@@ -124,8 +124,35 @@ document.addEventListener("click", (e) => {
   const a = e.target?.closest?.("a[href]");
   if (!a || !/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
   const hit = SEEN_KIND.find(([sel]) => a.closest(sel));
-  if (hit) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
+  if (hit && PERS) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
 }, true);
+// Personalized results recorder (M1; on only): a result you open (its address and place among the shown results)
+// and, if you come back to this tab, how long you were away. One request each; the server keeps them (never the
+// repo or the status feed). A link opened in a background tab gets no "back" (this tab never left).
+const REC_KEY = "ct-rec";
+const recBack = () => {
+  let p = null;
+  try { p = JSON.parse(sessionStorage.getItem(REC_KEY) || "null"); sessionStorage.removeItem(REC_KEY); } catch {}
+  if (p && p.h && p.q && p.u) bridge("rec", {}, JSON.stringify({ k: "b", q: p.q, u: p.u, away: Math.max(0, Date.now() - p.h) })).catch(() => {});
+};
+const recLeft = () => { try { const p = JSON.parse(sessionStorage.getItem(REC_KEY) || "null"); if (p && !p.h) { p.h = Date.now(); sessionStorage.setItem(REC_KEY, JSON.stringify(p)); } } catch {} };
+if (PERS) {
+  document.addEventListener("click", (e) => {
+    const a = e.target?.closest?.("a[href]"), it = a && a.closest(".result-item");
+    if (!it || !/^https?:/.test(a.href) || !it.closest("#results-list")) return;
+    const q = curQ(), u = it.dataset.resultUrl || a.href;
+    if (!q || q.startsWith("!")) return;
+    const shownR = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"));
+    let tab = "web";
+    try { tab = new URL(location.href).searchParams.get("type") || "web"; } catch {}
+    bridge("rec", {}, JSON.stringify({ k: "o", q, u, i: Math.max(0, shownR.indexOf(it)), tab })).catch(() => {});
+    try { sessionStorage.setItem(REC_KEY, JSON.stringify({ q, u, t: Date.now() })); } catch {}
+  }, true);
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? recLeft() : recBack()));
+  addEventListener("pagehide", recLeft);
+  addEventListener("pageshow", recBack);
+  recBack(); // back in this tab after the page had gone (a new load of the results)
+}
 document.addEventListener("click", (e) => {
   if (!e.target?.closest?.("#media-preview-img")) return;
   const a = document.querySelector("#media-preview-info .media-preview-link");

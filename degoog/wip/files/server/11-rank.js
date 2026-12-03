@@ -95,6 +95,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   } catch {}
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
+  try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
   try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
 };
 
@@ -111,8 +112,7 @@ const LEAD = { n: 0, led: 0 };
 export const googleLead = (result) => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
-  const gpos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
-  const ks = rs.map((r, i) => ({ r, i, g: gpos(r) }));
+  const ks = rs.map((r, i) => ({ r, i, g: gPos(r) }));
   if (!ks.some((x) => x.g != null)) return false;
   const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || tier(a.r) - tier(b.r) || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
