@@ -41,6 +41,8 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    a third: ask the user instead. No screenshots.
    No live look right after a merge: the PC installs it as soon as degoog is idle and degoog restarts, so the look fails or shows the old version.
 
+Cut features: **[CUTS.md](CUTS.md)**. Any cut (feature, rule, list, sign) adds its row there in the same commit (the user wants to be able to go back).
+
 Where code lives: **[MAP.md](MAP.md)** (every section, function and route with file:line; rebuilt by build.py). Read
 only those lines (`sed -n A,Bp files/x.js`).
 
