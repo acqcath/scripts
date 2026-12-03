@@ -719,7 +719,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1017 lines)
+## custom.css (1021 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -736,93 +736,94 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Broken or still-loading pictures :94
 - Images :106
 - Images tab :110
-- Cleaner web results :117
-- Titles :129
-- Visited titles :131
-- Descriptions :133
-- Tabs :136
-- Summary box :146
-- Wikipedia card :153
-- Never too long :157
-- Info panel :169
-- Phones :173
-- Hide the empty info-panel placeholders (results and AI summary still show loading) :237
-- Phones :240
-- ===== Tabs ====================================================== :257
-- Images :263
-- First result sits a bit closer to the tabs :270
-- Site icon that failed to load (degoog swaps in a letter) :277
-- Link line stays calm :279
-- Phones :284
-- Thumbnails :298
-- AI summary "Read more" :301
-- Science :304
-- Forums :314
-- News = Google/Apple News cards :326
-- News stories with no picture :389
-- Videos :394
-- ===== Interaction (beyond Google) ================================ :423
-- phones :430
-- ===== Platform polish ============================================ :443
-- Mac :445
-- iPhone :451
-- AI summary :457
-- AI summary sources, Google AI Overview style :460
-- Show less :467
-- Key phrases :474
-- ===== Instant answers (define, time, weather, math, every ! command) ====== :481
-- Time :498
-- Weather :504
-- Math :520
-- Define (def / define word) :530
-- PC :545
-- Result menu :548
-- People also ask :562
-- The answer (v147 ⚑ "the answers' UI") :571
-- Sitelinks, Discussions and forums, Videos, Top stories :588
-- Discussions :603
-- no dead strip between a list and its "More …" button :605
-- Videos and Top stories :614
-- Sitelinks :640
-- Narrow windows with a mouse :648
-- Tools :663
-- ⚑ Flag :670
-- eight short choices in an even two-column grid, the same on phone and PC (v117) :692
-- Phone (touch) :703
-- ===== Answer card (local answers) :732
-- Featured snippet :746
-- v150 :748
-- ===== AI summary spot :761
-- The panel over the 3 lines :776
-- Opened with ⌄ (your tap) :784
-- CMU card details :792
-- Sports card :799
-- Knowledge panel (spec 3) :816
-- Glance card (v104) :824
-- Same-shape results (spec 8) :838
-- "Only reddit :840
-- "Open archived copy" :843
-- Images row (spec 12) :847
-- Quick view :855
-- Meaning switcher (v105) :868
-- the glance card's meanings (v135) :874
-- Ask AI in the glance card (v140) :876
-- Site icons are back (user, 2026-11-23) :894
-- Menu lines are tap targets :897
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :900
-- Line breaks, the middle ground (v146 ⚑) :913
-- Phones :924
-- Image/video preview :930
-- Preview (v108, every tab with one, phone and PC) :934
-- PC :939
-- Image AI :943
-- v132 :945
-- ===== M4 :950
-- CJK opening bracket first in a title or snippet :977
-- Loading placeholders in the shape of what comes (script :981
-- A picture tile's frame before (and, on screen, after) its picture arrives :995
-- "Fixed" note (page/06 fixedNote) :1003
-- The tab row and the Tools fields under it always sit above the results for taps :1014
+- v153 ⚑ :115
+- Cleaner web results :121
+- Titles :133
+- Visited titles :135
+- Descriptions :137
+- Tabs :140
+- Summary box :150
+- Wikipedia card :157
+- Never too long :161
+- Info panel :173
+- Phones :177
+- Hide the empty info-panel placeholders (results and AI summary still show loading) :241
+- Phones :244
+- ===== Tabs ====================================================== :261
+- Images :267
+- First result sits a bit closer to the tabs :274
+- Site icon that failed to load (degoog swaps in a letter) :281
+- Link line stays calm :283
+- Phones :288
+- Thumbnails :302
+- AI summary "Read more" :305
+- Science :308
+- Forums :318
+- News = Google/Apple News cards :330
+- News stories with no picture :393
+- Videos :398
+- ===== Interaction (beyond Google) ================================ :427
+- phones :434
+- ===== Platform polish ============================================ :447
+- Mac :449
+- iPhone :455
+- AI summary :461
+- AI summary sources, Google AI Overview style :464
+- Show less :471
+- Key phrases :478
+- ===== Instant answers (define, time, weather, math, every ! command) ====== :485
+- Time :502
+- Weather :508
+- Math :524
+- Define (def / define word) :534
+- PC :549
+- Result menu :552
+- People also ask :566
+- The answer (v147 ⚑ "the answers' UI") :575
+- Sitelinks, Discussions and forums, Videos, Top stories :592
+- Discussions :607
+- no dead strip between a list and its "More …" button :609
+- Videos and Top stories :618
+- Sitelinks :644
+- Narrow windows with a mouse :652
+- Tools :667
+- ⚑ Flag :674
+- eight short choices in an even two-column grid, the same on phone and PC (v117) :696
+- Phone (touch) :707
+- ===== Answer card (local answers) :736
+- Featured snippet :750
+- v150 :752
+- ===== AI summary spot :765
+- The panel over the 3 lines :780
+- Opened with ⌄ (your tap) :788
+- CMU card details :796
+- Sports card :803
+- Knowledge panel (spec 3) :820
+- Glance card (v104) :828
+- Same-shape results (spec 8) :842
+- "Only reddit :844
+- "Open archived copy" :847
+- Images row (spec 12) :851
+- Quick view :859
+- Meaning switcher (v105) :872
+- the glance card's meanings (v135) :878
+- Ask AI in the glance card (v140) :880
+- Site icons are back (user, 2026-11-23) :898
+- Menu lines are tap targets :901
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :904
+- Line breaks, the middle ground (v146 ⚑) :917
+- Phones :928
+- Image/video preview :934
+- Preview (v108, every tab with one, phone and PC) :938
+- PC :943
+- Image AI :947
+- v132 :949
+- ===== M4 :954
+- CJK opening bracket first in a title or snippet :981
+- Loading placeholders in the shape of what comes (script :985
+- A picture tile's frame before (and, on screen, after) its picture arrives :999
+- "Fixed" note (page/06 fixedNote) :1007
+- The tab row and the Tools fields under it always sit above the results for taps :1018
 
 ## vision/app.py (191 lines)
   - `load` :21

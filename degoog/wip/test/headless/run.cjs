@@ -123,6 +123,18 @@ const page = (q) => {
         new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__cls += e.value; window.__shifts.push(`${Math.round(e.startTime - t0)}ms ${e.value.toFixed(5)} ${e.sources.map((s) => `${name(s.node)} ${s.previousRect.y}->${s.currentRect.y} h${s.previousRect.height}->${s.currentRect.height}`).join(" | ")}`); } }).observe({ type: "layout-shift" });
         return document.querySelectorAll("#results-list .result-item").length;
       }, html);
+      // degoog's own glance placeholder (search-utils _showGlanceSkeleton on the slot stream's "pending"), then its sweep
+      // when no panel came (clear): v153 ⚑, it showed 4 grey lines under the tabs and the results jumped ~160 px up
+      await p.evaluate(async (ai) => {
+        const g = document.getElementById("at-a-glance");
+        if (!g) return;
+        const sk = document.createElement("div");
+        sk.className = "glance-box";
+        sk.innerHTML = '<div class="skeleton-glance">' + ["title", "snippet", "snippet", "snippet-short"].map((v) => `<div class="skeleton-line skeleton-line--${v}"></div>`).join("") + "</div>";
+        g.append(sk);
+        await new Promise((r) => setTimeout(r, 300));
+        if (!ai) sk.remove();
+      }, AI_CASE.test(q));
       if (AI_CASE.test(q)) await p.evaluate(async () => {
         await new Promise((r) => setTimeout(r, 300));
         const g = document.getElementById("at-a-glance");

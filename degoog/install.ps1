@@ -8377,6 +8377,10 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px;
 #results-layout.media-mode #image-filters-bar { display: none !important; }
 #results-layout { margin-top: var(--ct-top, 0px) !important; }
 html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
+/* v153 ⚑: degoog's own glance placeholder (4 grey lines it draws while a slot panel is "pending", then clears when none
+   comes) never shows, on any tab: on Web our AI spot already holds the space at its final size, elsewhere it was a box
+   that vanished and pulled every result ~160 px up. ai-summary's own skeleton inside its panel is not this one. */
+#at-a-glance > .glance-box:has(> .skeleton-glance) { display: none !important; }
 #results-layout.media-mode #results-main { max-width: none !important; }
 
 /* Cleaner web results */
