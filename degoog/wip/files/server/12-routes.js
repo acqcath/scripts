@@ -326,6 +326,18 @@ export const routes = [
     },
   },
   {
+    // M2b: this tab's earlier searches (newest first, sent by the page, kept nowhere) pick the search's meaning
+    method: "get",
+    path: "/ctx",
+    async handler(req) {
+      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100);
+      let p = []; try { p = JSON.parse(sp.get("p") || "[]"); } catch {}
+      p = Array.isArray(p) ? p.map((x) => String(x || "").slice(0, 200)).filter(Boolean).slice(0, 16) : [];
+      const kp = q && p.length ? await kpFor(q) : null;
+      return jsonOut({ pick: kp && kp.alts ? await ctxFor(q, p, kp.alts.slice(0, 64 - 1 - p.length)) : "" });
+    },
+  },
+  {
     method: "get",
     path: "/sports",
     async handler(req) {

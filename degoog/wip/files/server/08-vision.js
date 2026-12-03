@@ -40,6 +40,38 @@ export const embFor = async (texts, ms = 1500) => {
   out.m = EMB_M;
   return out;
 };
+// fp16 base64 -> Float32Array (vectors are unit length, so the dot product is the cosine)
+const f16 = (b64) => {
+  const u = new Uint16Array(Uint8Array.from(Buffer.from(b64, "base64")).buffer), o = new Float32Array(u.length);
+  for (let i = 0; i < u.length; i++) {
+    const h = u[i], s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, m = h & 1023;
+    o[i] = e === 0 ? s * m * 2 ** -24 : e === 31 ? (m ? NaN : s * Infinity) : s * (1 + m / 1024) * 2 ** (e - 15);
+  }
+  return o;
+};
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length && i < b.length; i++) s += a[i] * b[i]; return s; };
+// M2b: which meaning this tab's earlier searches point to (nothing stored; works with Personalized results off).
+// For each earlier search (newest first), how much reading it together with this one moves the search toward each
+// meaning ("label: description"): d_i = cos(prev + q, m_i) - cos(q, m_i). Exactly one meaning pulled toward (d > 0)
+// -> that meaning. None -> the earlier search is about something else: the run of related searches ended, stop.
+// Several -> related but just as ambiguous: look one search further back. No thresholds: only signs.
+export const ctxWalk = (dq, dps) => {
+  for (const d of dps) {
+    const up = d.map((x, i) => [x - dq[i], i]).filter(([x]) => x > 0);
+    if (up.length === 1) return up[0][1];
+    if (!up.length) return -1;
+  }
+  return -1;
+};
+export const ctxFor = async (q, prev, alts) => {
+  if (!q || !Array.isArray(prev) || !prev.length || !Array.isArray(alts) || alts.length < 2) return "";
+  const ms = alts.map((a) => `${a.label}: ${a.desc}`), ps = prev.map((p) => `${p}\n${q}`);
+  const e = await embFor([q, ...ps, ...ms].slice(0, 64));
+  if (!e || e.some((x) => !x)) return "";
+  const v = e.map(f16), mv = v.slice(1 + ps.length), cos = (x) => mv.map((m) => dot(x, m));
+  const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
+  return i >= 0 ? String(alts[i].id || "") : "";
+};
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,

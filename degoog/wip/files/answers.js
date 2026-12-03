@@ -738,6 +738,16 @@ export const meaningPick = (chips, have, mine) => {
   const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => b.cov - a.cov)[0];
   return best && (best.id === mine || best.cov > 0) ? best : null;
 };
+// M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
+// the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
+// again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
+export const sameMeaning = (q, prev) => {
+  const a = meanWords(q), b = meanWords(prev);
+  if (!a.size || !b.size) return false;
+  if (a.size === b.size && [...a].every((x) => b.has(x))) return false;
+  const [s, l] = a.size <= b.size ? [a, b] : [b, a];
+  return [...s].every((x) => l.has(x));
+};
 export const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || b.cov - a.cov);
 // After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
 export const meaningAfter = (chips, base, q) => {

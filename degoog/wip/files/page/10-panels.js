@@ -262,12 +262,15 @@ const kpPass = () => {
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
   const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || "")) : null;
   let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
-  const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine);
+  // ...then the meaning this tab's earlier searches point to (M2b, /ctx: only when it was in hand by now, never waited for)
+  const cx = ready("ctx", key), ctxId = (!mine && cx && cx.pick) || "";
+  const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine || ctxId);
   const kp = best ? cards[best.id] : kp0;
   if (!kp || !kp.title || !kp.name) return;
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
-  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
-  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine))) return;
+  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
+  // or by your pick / this tab's searches
+  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });

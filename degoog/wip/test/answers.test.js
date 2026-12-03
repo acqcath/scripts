@@ -264,3 +264,10 @@ test("snippet: whole sentences only, and the following sentences fill the spot",
   expect(f.more).toEqual(["It can be learned online with few mistakes."]);
   expect(snipMore(snippet, "nothing like it")).toEqual([]);
 });
+
+test("M2b: sameMeaning = a re-search in other words (one's words inside the other's), not the same words again", () => {
+  expect(A.sameMeaning("sort a list in python descending", "python sort list")).toBe(true);
+  expect(A.sameMeaning("python sort lists", "python list sort")).toBe(false); // same words: a repeat keeps its snippet
+  expect(A.sameMeaning("python snake", "python sort list")).toBe(false);
+  expect(A.sameMeaning("the", "python")).toBe(false);
+});

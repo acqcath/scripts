@@ -19,6 +19,18 @@ const bridge = (route, params = {}, body) => {
 const PERS = (() => { try { return !!(JSON.parse(localStorage.getItem("ct-show") || "null") || {}).pers; } catch { return false; } })();
 const KEEP = (() => { try { return PERS ? localStorage : sessionStorage; } catch { return null; } })() || { getItem: () => null, setItem() {}, removeItem() {} };
 if (!PERS) try { for (const k of ["ct-newsy", "ct-visual", "ct-qvs"]) localStorage.removeItem(k); } catch {}
+// M2b: this tab's searches, oldest first (sessionStorage: dies with the tab, nothing sent anywhere but the meaning
+// ask below, kept by the server nowhere). tabPrev() = the ones before the current search, newest first.
+const TABQ = "ct-tabq";
+const tabQs = () => { try { const a = JSON.parse(sessionStorage.getItem(TABQ) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+const tabAdd = (q) => {
+  const s = String(q || "").trim();
+  if (!s || s.startsWith("!")) return;
+  const a = tabQs().filter((x) => x.toLowerCase() !== s.toLowerCase());
+  a.push(s.slice(0, 200));
+  try { sessionStorage.setItem(TABQ, JSON.stringify(a.slice(-16))); } catch {}
+};
+const tabPrev = (q) => { const s = String(q || "").trim().toLowerCase(), a = tabQs(); if (a.length && a[a.length - 1].toLowerCase() === s) a.pop(); return a.reverse(); };
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
 // Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
