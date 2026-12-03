@@ -43,6 +43,11 @@ const PNG = (() => {
 // CT_CASES="a|b" picks other recorded searches (answer card, AI spot...). AI-worded ones get ai-summary "set up" and
 // a panel arriving 300 ms after the results (then its text 300 ms later), like degoog's slot stream.
 const CASES = process.env.CT_CASES ? process.env.CT_CASES.split("|") : ["react useEffect cleanup", "attention is all you need pdf", "how to reset airpods", "best mechanical keyboard reddit", "apple support"];
+// Tabs checked (CT_TABS="web|news" to narrow): every tab whose results use degoog's result markup, so the stub's results
+// are what that tab really shows. Forums, News and Science run their own passes (grouping per community, news cards,
+// folds) on that markup; Images and Videos draw their own cards from templates the stub doesn't have, so they'd only be
+// checking made-up markup and are left out.
+const TABS = process.env.CT_TABS ? process.env.CT_TABS.split("|") : ["web", "forums", "news", "science"];
 const REC = STUB ? stubRec(CASES) : JSON.parse(zlib.gunzipSync(fs.readFileSync(RECF)));
 const AI_CASE = /^(why|.* vs .*|best laptop)/;
 // The page as the server sends it, minus every script (degoog's app.js isn't here; results are inserted below),
@@ -67,7 +72,7 @@ const page = (q) => {
   const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
   const rows = [];
   for (const width of [390, 1280]) {
-    for (const q of CASES) {
+    for (const tab of TABS) for (const q of CASES) {
       const ctxB = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
       const p = await ctxB.newPage();
       const errors = [];
@@ -88,7 +93,7 @@ const page = (q) => {
         if (u.pathname === "/api/command" && m && fx[m[1]]) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ html: JSON.stringify(fx[m[1]]).replace(/&/g, "&amp;").replace(/</g, "&lt;") }) });
         return r.fulfill({ status: 404, body: "" }); // bridge, commands, fonts: unavailable
       });
-      await p.goto(`https://degoog.local/search?q=${encodeURIComponent(q)}`);
+      await p.goto(`https://degoog.local/search?q=${encodeURIComponent(q)}${tab === "web" ? "" : `&type=${tab}`}`);
       const res = REC.searches.find((x) => x.q === q && !x.type).results;
       // The first 20 results come with the search; the rest arrive as endless scroll's page 2 (below)
       const html = res.slice(0, 20).map((r, i) => render(TPL, ctx(r, i))).join("");
@@ -96,13 +101,13 @@ const page = (q) => {
       // Results view on (app.js would do this), then the one insert degoog makes
       // CT_HEADER=1: degoog's header (logo, search bar, gear) and tab row from its own templates, which app.js
       // would render (the recorded page has them empty), to check the header layout
-      if (process.env.CT_HEADER) await p.evaluate(({ hdr, q }) => {
+      if (process.env.CT_HEADER) await p.evaluate(({ hdr, q, tab }) => {
         const h = document.getElementById("results-header"); if (h) h.innerHTML = hdr;
         const i = document.getElementById("results-search-input"); if (i) i.value = q;
         const c = document.getElementById("results-search-clear-btn"); if (c) c.style.display = "";
         const t = document.getElementById("results-tabs");
-        if (t) t.innerHTML = ["Web", "Images", "Videos", "Forums", "News", "Science"].map((x, k) => `<div class="results-tab degoog-tab${k ? "" : " active"}" data-type="${k ? `tab:engine:${x.toLowerCase()}` : "web"}">${x}</div>`).join("") + '<div class="tools-wrap" id="tools-bar" style="display:none"></div>';
-      }, { hdr: fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8"), q });
+        if (t) t.innerHTML = ["Web", "Images", "Videos", "Forums", "News", "Science"].map((x, k) => { const type = k ? `tab:engine:${x.toLowerCase()}` : "web"; return `<div class="results-tab degoog-tab${(k ? x.toLowerCase() : "web") === tab ? " active" : ""}" data-type="${type}">${x}</div>`; }).join("") + '<div class="tools-wrap" id="tools-bar" style="display:none"></div>';
+      }, { hdr: fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8"), q, tab });
       const n = await p.evaluate(async (html) => {
         document.querySelectorAll("#results-page, #search-results, .results-page").forEach((e) => { e.style.display = ""; e.hidden = false; });
         document.body.classList.add("has-results");
@@ -245,7 +250,7 @@ const page = (q) => {
       await p.setViewportSize({ width, height: 392 }); await p.waitForTimeout(200); await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(300);
       gaps.push(await firstGap());
       const want = width < 768 ? 16 : 20, band = Math.max(...gaps.filter((x) => x != null).map((x) => Math.abs(x - gaps[0])));
-      rows.push({ width, q, results: n, ...r, gap, band, gaps: gaps.join(" "), lost: more.lost, ahead: more.ahead, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
+      rows.push({ width, tab, q, results: n, ...r, gap, band, gaps: gaps.join(" "), lost: more.lost, ahead: more.ahead, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
       await ctxB.close();
     }
   }
