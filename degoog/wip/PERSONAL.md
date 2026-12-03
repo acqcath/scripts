@@ -84,7 +84,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   sessionStorage (dies with the tab).
 - M2 [done v158, PR #167, 9.5 min measured 09:21-09:30 UTC 2026-12-03] /embed: Qwen3-Embedding-0.6B in vision/app.py (one batched call per search, cached); server stores the
   search's vector with its record; down -> exact normalized match.
-- M2b in-tab context, no storage (user approved 2026-12-03; Bennett et al. SIGIR 2012: session behavior gives most of
+- M2b [done v159, PR #168, 9 min measured 09:30-09:39 UTC 2026-12-03] in-tab context, no storage (user approved 2026-12-03; Bennett et al. SIGIR 2012: session behavior gives most of
   the gain in longer sessions): this tab's earlier searches (sessionStorage only) pick the meaning of an ambiguous
   search (meaning switcher + /embed) and a re-search of the same meaning counts as "the last results missed" for the
   page's own choices. Works with the toggle off.
@@ -138,6 +138,8 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - M2 decisions (mine, unattended): vector stored once per distinct normalized search ({k:"e", q, v base64 fp16 1024-d, m model}), not per search: it depends only on the words (saves ~2.7 KB per repeat). Query-side instruction for every text (searches vs searches = symmetric). Scorer (M3) must ignore e lines whose m differs from the newest model. Embed model load is fail-soft (503), so a failed download can't take down the reranker. Server LRU 2,000 texts, ct-vision LRU 20,000.
 - learned: test/rerank_equiv.py fails before comparing (old copy run without R_TOK); rerank() was untouched. A server test that makes ct-vision calls marks it down for later tests: reset with srv._setVis("http://ct-vision:8077"). Fake ct-vision must answer GET /health.
 - user 2026-12-03 04:25 ET (live, mid-run): "just do all of it" -> each run builds milestones back to back in one session until done or the session gets long; then the successor (Run prompt).
+- run log: M2b v159 9 min (09:30-09:39 UTC). Two milestones in one session: 18.5 min total; stopped after 2 because each call in a long context costs more than a fresh run (credits), overnight successor at +1 min.
+- M2b decisions (mine, unattended): meaning pick = server /ctx: for each earlier tab search (newest first, up to 16), d_i = cos(emb(prev+"\n"+q), meaning_i) - cos(emb(q), meaning_i); exactly one d>0 -> that meaning; none -> stop (unrelated); several -> look further back. Only signs, no thresholds. Used after the user's own pick, only if in hand by the results pass (never waited for; zero shift); the card may show on that evidence alone (like the user's pick). "Same meaning" re-search = word rule (answers.js sameMeaning: one's content words inside the other's, not identical words) -- an embedding threshold would be a fixed number; M7 may calibrate one on a public reformulation set. Effect of a re-search: the previous search's snippet page is not the snippet again (the page's own choice). Not done: demoting results shown and skipped in the previous search (Shokouhi et al. SIGIR 2013) -- that reorders Google, so it belongs to M3/M4 behind their proof gates. Searches sent to /ctx sit only in the server's in-memory embedding LRU (never written).
 - watchdog: trig_0158nSJP7k7kyNaqu4BvAVQT (hourly; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
