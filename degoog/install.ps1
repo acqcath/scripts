@@ -2143,8 +2143,37 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
+  try { engAdd(result.engineTimings); } catch {}
   try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
 };
+
+// ===== Engine health from your own searches (v152) =====
+// Which engines actually answered each search, from degoog's own engineTimings ({name, time, resultCount, status,
+// errorReason}): no extra requests and nothing about the searches themselves. Kept per engine over its last 50 answers,
+// shown on /status as eng: {name: {n, empty, ms, why}} so a dropped engine (Startpage blocked through WARP, a
+// captcha, a timeout) is visible from the status feed instead of silently leaving one engine's results.
+const ENG = new Map(); // name -> [{ok, ms, why}], newest last
+const engFailing = () => [...ENG].filter(([, a]) => a.length && !a[a.length - 1].ok).map(([n]) => n).sort().join(",");
+const engAdd = (timings) => {
+  if (!Array.isArray(timings) || !timings.length) return;
+  const before = engFailing();
+  for (const t of timings) {
+    if (!t || !t.name) continue;
+    const why = t.errorReason || (t.status && t.status !== "ok" ? String(t.status) : "");
+    const a = ENG.get(t.name) || [];
+    a.push({ ok: !why && +t.resultCount > 0, ms: +t.time || 0, why: String(why).slice(0, 80) });
+    if (a.length > 50) a.shift();
+    ENG.set(t.name, a);
+  }
+  // An engine starting or stopping to answer is news: the status feed gets it now, not at the next 6-hourly post
+  if (engFailing() !== before) globalThis.__ctStatusSoon?.();
+};
+export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) => [n, {
+  n: a.length,
+  empty: a.filter((x) => !x.ok).length,
+  ms: median(a.filter((x) => x.ok).map((x) => x.ms)),
+  ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
+}]));
 const ctResults = async (result, query, params) => {
   const type = String((params && params.type) || "web");
   if (!result || !Array.isArray(result.results) || !query || type === "videos") return;
@@ -2216,7 +2245,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -2249,6 +2278,7 @@ const statusPush = async (force) => {
 statusPush.at = 0;
 // a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
 const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
+globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering
 { const t = setTimeout(statusSoon, 20000); t.unref && t.unref(); const iv = setInterval(statusSoon, 6 * 3600e3); iv.unref && iv.unref(); }
 export const routes = [
   {
@@ -2719,8 +2749,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v151
-const CT_VER = "v151";
+// clean-titles v152
+const CT_VER = "v152";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9714,7 +9744,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v151): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v152): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

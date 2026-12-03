@@ -93,8 +93,37 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
+  try { engAdd(result.engineTimings); } catch {}
   try { await ctResults(result, query, params); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
 };
+
+// ===== Engine health from your own searches (v152) =====
+// Which engines actually answered each search, from degoog's own engineTimings ({name, time, resultCount, status,
+// errorReason}): no extra requests and nothing about the searches themselves. Kept per engine over its last 50 answers,
+// shown on /status as eng: {name: {n, empty, ms, why}} so a dropped engine (Startpage blocked through WARP, a
+// captcha, a timeout) is visible from the status feed instead of silently leaving one engine's results.
+const ENG = new Map(); // name -> [{ok, ms, why}], newest last
+const engFailing = () => [...ENG].filter(([, a]) => a.length && !a[a.length - 1].ok).map(([n]) => n).sort().join(",");
+const engAdd = (timings) => {
+  if (!Array.isArray(timings) || !timings.length) return;
+  const before = engFailing();
+  for (const t of timings) {
+    if (!t || !t.name) continue;
+    const why = t.errorReason || (t.status && t.status !== "ok" ? String(t.status) : "");
+    const a = ENG.get(t.name) || [];
+    a.push({ ok: !why && +t.resultCount > 0, ms: +t.time || 0, why: String(why).slice(0, 80) });
+    if (a.length > 50) a.shift();
+    ENG.set(t.name, a);
+  }
+  // An engine starting or stopping to answer is news: the status feed gets it now, not at the next 6-hourly post
+  if (engFailing() !== before) globalThis.__ctStatusSoon?.();
+};
+export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) => [n, {
+  n: a.length,
+  empty: a.filter((x) => !x.ok).length,
+  ms: median(a.filter((x) => x.ok).map((x) => x.ms)),
+  ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
+}]));
 const ctResults = async (result, query, params) => {
   const type = String((params && params.type) || "web");
   if (!result || !Array.isArray(result.results) || !query || type === "videos") return;
