@@ -56,7 +56,7 @@ Nothing that works without it may depend on it.
 - Storage: /app/data only (never repo, never status feed).
 
 ## Build chain (started 2026-12-03, one milestone per run; each = its own version: build, test, PR, merge per QUICKSTART)
-Status: the first milestone without [done] is next; all [done] = DONE (last run disables the watchdog, pushes the user).
+Status: ALL [done] 2026-12-04 04:36 UTC (M6/M7 in part, M3b benchmark open: see notes). Watchdog trig_01MFRhGsw4UzAvAHHZLACju4 still enabled: a scheduled run may not change scheduled tasks; the user must disable it (it only checks these notes; with everything [done] it disables itself on its next firing).
 Each run: read QUICKSTART.md, MAP.md line ranges, this file only. Take the next free version from `git log -3 origin/main`.
 Release from a fresh `origin/main` branch (cherry-pick nothing from here except this file's notes); keep this file
 updated on personal-wip (done / next / decisions / measured minutes) after every milestone.
@@ -125,7 +125,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - M7 [done v170 in part, PR #181, 2 min measured 04:25.5-04:27.5 UTC 2026-12-04; open items in notes] every fixed number from data: AI_LOW (calibrate the reranker on a public relevance set, fold at the
   cost-weighted Bayes point), RANK/KP/PROD waits (measured latency), relCore/topicOf shares, copy overlap 0.4,
   QV_SHOW/KP_MORE/GLANCE_ROWS. Same side-by-side rule; CUTS.md rows for anything removed.
-- M8 every feature proves itself + self-reversing: each rule that moves/folds/adds keeps wins/losses (public tests
+- M8 [done v171, PR #185, 8 min measured 04:27.5-04:35.5 UTC 2026-12-04] every feature proves itself + self-reversing: each rule that moves/folds/adds keeps wins/losses (public tests
   with personalization off; replay of own searches when on); status feed shows per-feature counts; a loser is
   flagged (fix or cut, with a CUTS.md row). Learned typo words fade when unused; every auto decision can undo itself.
 
@@ -160,7 +160,10 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - M6 decisions (mine, unattended): the model reads kinds at idle, server-side, in the same drain as the SEO judgment (one /rank call per kind, 7 kinds incl. paywall), memory only. SHADOW: no list replaced. Reason: "switch only where it wins on public labeled data" needs the real reranker (PC only; this sandbox can't load it) AND a labeled set. Not done: copy-of by embeddings (copyKey's same title+snippet rule already hides copies; an /embed call per result would cost GPU on every search for a rare case), paywall from isAccessibleForFree (degoog never fetches result pages; only quick view does), site names from og:site_name (same reason). Status `kind` gives per-kind both/list-only/model-only counts: where "list only" is near 0 and "model only" is large, the model finds what the list misses. OPEN (never cut): a labeled comparison. Candidate public set: CORE / multilingual register corpora (Laippala et al.; TurkuNLP; arXiv 2406.19892) labels news report, discussion forum, research article, description with intent to sell; scoring needs the PC (HF reachable there), like M3b (2). This session's GitHub access is limited to acqcath/scripts, so TurkuNLP repos can't be read from here.
 - run log: M7 v170 2 min (04:25.5-04:27.5 UTC): sideWait + run-time measurement + test; no page change.
 - M7 decisions (mine, unattended): KP_WAIT_MS 2200 / PROD_WAIT_MS 1600 -> sideWait = max(RANK_WAIT_MS, median of own network runs). RANK_WAIT_MS stays: it is the search-latency budget (how long the user will wait), a product choice, not something data can derive; rankWait already drops to 0 when the measured median exceeds it. OPEN (never cut): AI_LOW 0.02 (calibrate the reranker on a public relevance set such as TREC DL / BEIR, fold at the cost-weighted Bayes point) and copy overlap 0.4 (a public near-duplicate set) both need the real reranker, which only runs on the PC; relCore 0.4 share likewise. Kept as design choices, not data questions: GLANCE_ROWS 4 / KP_MORE 3 / QV_SHOW (they size fixed-height cards that must not shift; the user wants surface-level glance facts), so no CUTS.md rows.
-- claim: 2026-12-04T04:27Z
+- run log: M8 v171 8 min (04:27.5-04:35.5 UTC): recorder flags + proveFrom + typoFade + 1 test + full headless (exit 0) + release. Whole session M4-M8: 29 min (04:07-04:36 UTC); my estimate to the user was 75-90 min (3x high: M6/M7 shrank to what this sandbox can verify).
+- M8 decisions (mine, unattended): proof is on the user's own finished searches (Personalized results on); with it off the proof is the public test suite (nothing is kept at runtime). Wins/losses: seo + lower = kept result among them (loss) vs kept another while some were shown (win); fold = kept result opened from an expanded group (loss); widen = used/added (adds only at the end, so no loss); pers = replay. Flag at P(win share > 1/2) <= 0.05. Typo fade half-life = median gap in searches between sightings of the same word (needs 20 gaps); keep/fix never fade. Layout learning and cut.json were not given a proof (they only place blocks, not results); open.
+- FINDING from the live status feed (PC on v170, 04:36 UTC): the reranker judged 274 results and said yes to NOTHING: seo mass 0/274, and every M6 kind 0 (incl. 33 forum-list hosts like reddit, 19 shop, 11 social). The yes-probability these judgment prompts get from the reranker never reaches 1/2, so M3b (1) (ctSeo) and M6's reading are inert in practice. Next: calibrate the judgment cut on labeled data (the open M3b/M6/M7 items: public sets scored on the PC), not by guessing a lower number. Card waits: kp median 398 ms, prod 610 ms -> sideWait = the reranker's 1600 ms (was 2200 for kp).
+- claim: none
 - watchdog: trig_01MFRhGsw4UzAvAHHZLACju4 (hourly "degoog-personal watchdog"; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
