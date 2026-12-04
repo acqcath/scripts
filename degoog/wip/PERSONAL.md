@@ -146,7 +146,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - learned: log `r` entries are now [url, gPos, tier?] (tier only when not 1); M4 must write [url, gPos, tier, 1] for entries it moved (persModel skips them). Status keys: pers.replay, pers.live (not "on": that is the switch). Release numbers can be taken mid-run by other chats: re-fetch main right before the branch, and if `checkout -B` aborts, the commit lands on a detached HEAD (diff it onto the new main with git apply --3way, rebuild generated files).
 - M3b scouting (2026-12-04 00:40 UTC, for the next run): this sandbox cannot run the real reranker (huggingface.co blocked; only tiny random-config models), so "ours" can only be scored on the PC: ship an idle-time eval in ct-vision/server that fetches a public labeled set from GitHub raw, scores it with the real model, and posts metrics only to the status feed; the next run reads the feed and iterates. github.com/webis-de/ecir24-seo-spam-in-search-engines has no labeled pages (crawler + product-queries.txt + analysis; data sits on webis.de/zenodo, not reachable from the shell): look for a labeled set hosted on GitHub (or one WebFetch can reach) first.
 - stopped after M3 (one milestone, ~20 min, two headless runs): context was getting heavy; successor at +1 min.
-- claim: none
+- claim: 2026-12-04T03:04Z
 - watchdog: trig_01MFRhGsw4UzAvAHHZLACju4 (hourly "degoog-personal watchdog"; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
