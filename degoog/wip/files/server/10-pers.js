@@ -87,7 +87,7 @@ const pav = (ys, ws) => {
 // ----- History: the log read into finished searches ("units") -----
 // lines -> { units: [{t, q, r: [[u, g, tier?, moved?]], kept: url|null, sit}], vec: Map q -> Float32Array, gapCut, dwellCut }
 export const persHistory = (lines) => {
-  const S = [], O = [], B = [], V = new Map(), X = [];
+  const S = [], O = [], B = [], V = new Map(), X = [], I = [];
   let model = "";
   for (const e of lines) if (e && e.k === "e" && e.m) model = e.m; // the newest model's vectors only
   for (const e of lines) {
@@ -96,6 +96,7 @@ export const persHistory = (lines) => {
     else if (e.k === "o") O.push(e);
     else if (e.k === "b") B.push(e);
     else if (e.k === "x" && e.q) X.push(e.q);
+    else if (e.k === "i" && e.q && e.u) I.push(e); // M5: imported (search words -> page opened)
     else if (e.k === "e" && e.v && (e.m || "") === model) try { V.set(e.q, f16(e.v)); } catch {}
   }
   S.sort((a, b) => a.t - b.t);
@@ -137,7 +138,7 @@ export const persHistory = (lines) => {
     });
     u.done = !!u.opens.length;
   });
-  return { units, vec: V, gapCut, dwellCut, veto: X };
+  return { units, vec: V, gapCut, dwellCut, veto: X, imports: I };
 };
 
 // ----- Model: counts over a set of finished units -----
@@ -171,6 +172,11 @@ export const persModel = (H, upto = H.units.length) => {
   const raw = pg.map((g) => pooled * shrink(g.k, g.e, mp, 1));
   const base = pav(raw, np.map((n) => n || 0));
   const baseAt = (p) => (base.length ? base[Math.min(p, base.length - 1)] : 0);
+  // M5: imported pairs: page-level (re-finding) evidence only, marked p = -1 (expected rate = the baseline at the
+  // page's place on the page being ordered), never for the position baseline or a site's lift; only those before
+  // the units in play (replay never sees the future)
+  const tMax = upto < H.units.length ? H.units[upto].t : Infinity;
+  for (const x of H.imports || []) if (x.t < tMax) { if (!url.has(x.u)) url.set(x.u, []); url.get(x.u).push([-1, -1, 1, x.q]); }
   const sg = [...site].map(([h, a]) => ({ h, k: a.reduce((s, x) => s + x[2], 0), e: a.reduce((s, x) => s + baseAt(x[1]), 0) }));
   const mSite = ebStrength(sg);
   const siteLift = new Map(sg.map((g) => [g.h, shrink(g.k, g.e, mSite, 1)]));
@@ -183,12 +189,14 @@ const persWeights = (M, q, ctx, vq0) => {
   const vq = vq0 || M.vec.get(q), h = M.h, w = new Map();
   const K = (a, b) => Math.exp(-(((1 - dot(a, b)) / h) ** 2) / 2);
   const cs = vq && h ? (ctx || []).filter((c) => c !== q && M.vec.has(c)).map((c) => [M.vec.get(c), K(vq, M.vec.get(c))]) : [];
-  return (ui) => {
-    if (w.has(ui)) return w.get(ui);
-    const u = M.units[ui], vu = M.vec.get(u.q);
-    let x = u.q === q ? 1 : 0;
+  // by search words (units and imported pairs alike)
+  return (ui, qq) => {
+    const uq = ui >= 0 ? M.units[ui].q : qq;
+    if (w.has(uq)) return w.get(uq);
+    const vu = M.vec.get(uq);
+    let x = uq === q ? 1 : 0;
     if (vq && vu && h) { x = Math.max(x, K(vq, vu)); for (const [vc, a] of cs) x = Math.max(x, a * K(vc, vu)); }
-    w.set(ui, x);
+    w.set(uq, x);
     return x;
   };
 };
@@ -198,12 +206,12 @@ export const persOrder = (M, q, rs, ctx = [], split = false, vq = null) => {
   const idx = rs.map((_, i) => i);
   if (!M || !M.K || split) return { order: idx, moved: false }; // split: credible sources disagree -> Google's order
   const W = persWeights(M, q, ctx, vq);
-  const tk = (a) => { let k = 0, e = 0; for (const [ui, p, kept] of a) { const w = W(ui); k += w * kept; e += w * M.baseAt(p); } return { k, e }; };
+  const tk = (a, at) => { let k = 0, e = 0; for (const [ui, p, kept, qq] of a) { const w = W(ui, qq); k += w * kept; e += w * M.baseAt(p < 0 ? at : p); } return { k, e }; };
   const hosts = [...new Set(rs.map((x) => persHost(x[0])))];
   const stG = hosts.map((h) => ({ h, ...tk(M.site.get(h) || []) }));
   const mST = ebStrength(stG);
   const stLift = new Map(stG.map((g) => [g.h, shrink(g.k, g.e, mST, M.siteLift.get(g.h) ?? 1)]));
-  const uG = rs.map((x) => ({ u: x[0], ...tk(M.url.get(x[0]) || []) }));
+  const uG = rs.map((x, i) => ({ u: x[0], ...tk(M.url.get(x[0]) || [], i) }));
   const mU = ebStrength(uG);
   const est = rs.map((x, i) => M.baseAt(i) * shrink(uG[i].k, uG[i].e, mU, stLift.get(persHost(x[0])) ?? 1));
   // Wikipedia keeps its own place (never boosted, user 2026-12-03); the rest are sorted around it
@@ -271,7 +279,8 @@ const quickHas = (S, d) => { if (S.has(d)) return true; for (const h of S) if (h
 export const persQuick = () => (PERSONAL && PQUICK.size ? { has: (d) => quickHas(PQUICK, d) } : { has: () => false });
 export const _persQuickSet = (a) => { PQUICK = new Set(a || []); };
 const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
-const persLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
+const persLines = () => persLogLines().concat(histLines());
+const persLogLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
 let PRUN = null;
 export const persShadow = () => {
   if (!PERSONAL) return Promise.resolve(null);
@@ -332,6 +341,10 @@ const persLiveModel = (H) => {
     if (!u.kept) continue;
     const k = `${u.q}\n${u.kept}`, x = kept.get(k) || { q: u.q, u: u.kept, n: 0, t: 0 };
     x.n++; x.t = Math.max(x.t, u.t); kept.set(k, x);
+  }
+  for (const i of H.imports || []) {
+    const k = `${i.q}\n${i.u}`, x = kept.get(k) || { q: i.q, u: i.u, n: 0, t: 0 };
+    x.n++; x.t = Math.max(x.t, i.t); kept.set(k, x);
   }
   const refind = new Map();
   for (const x of kept.values()) if (x.n >= 2) { const y = refind.get(x.q); if (!y || x.t > y.t) refind.set(x.q, x); }

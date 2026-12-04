@@ -2064,6 +2064,121 @@ const searchSeen = () => {
   if (Date.now() - _pcAt >= 5000) return pcWrite();
   if (!_pcT) { _pcT = setTimeout(() => { _pcT = null; pcWrite(); }, 5000); if (_pcT.unref) _pcT.unref(); }
 };
+// ----- server/10-hist.js: browser history import + delete all (M5 of degoog/wip/PERSONAL.md) -----
+
+// ===== Import browser history (Settings > Browser history; Personalized results on only) =====
+// Reads a history file the user picks: Chrome-family `History` (Chrome, Edge, Brave, Opera, Vivaldi, Arc), Firefox
+// `places.sqlite`, Safari `History.db` (a Mac's, which holds the iPhone's too with iCloud Safari), Google Takeout
+// (My Activity > Search `MyActivity.json`, or Chrome `BrowserHistory.json`). Kept: only (search words -> page opened
+// from that search) pairs, in personal/import.jsonl. They count as re-finding evidence (the same words led to the same
+// page) and for the search box's re-found pages, never as a click at a place in a results list (no impression was
+// seen) and never for a site's overall lift (only the pages you picked are in a history, not the ones you passed over:
+// counting them would lift every site you ever visited).
+// Pairing: a visit whose referring visit was a search page (Chrome/Firefox from_visit); without referrers (Safari,
+// Takeout) the first page opened after a search and before the next one, within the gap between visits that a
+// 2-component fit of the file's own gaps puts inside one sitting (no such split: no pairing, nothing guessed).
+const HIST_IMP = () => `${persDir()}/import.jsonl`;
+const HIST_MAX = 2 * 1024 * 1024; // the newest pairs that fit (~14,000)
+const SE_HOST = /(^|\.)(google|bing|duckduckgo|startpage|ecosia|yahoo|yandex|baidu|kagi|qwant|brave)\.[a-z.]+$/;
+export const histSearchQ = (u) => {
+  try {
+    const x = new URL(u);
+    if (!/^https?:$/.test(x.protocol) || x.pathname === "/url") return null;
+    const q = x.searchParams.get("q") ?? x.searchParams.get("query") ?? x.searchParams.get("p");
+    if (q && q.trim() && (SE_HOST.test(x.hostname) || /\/search\b/.test(x.pathname))) return q.trim();
+  } catch {}
+  return null;
+};
+const unwrap = (u) => { try { const x = new URL(u); if (x.pathname === "/url" && SE_HOST.test(x.hostname)) return x.searchParams.get("q") || x.searchParams.get("url") || u; } catch {} return u; };
+// visits [{id?, t (ms), u, from?}] -> pairs [{t, q, u}]
+export const histPairs = (visits) => {
+  const vs = visits.filter((v) => v && v.u && typeof v.t === "number" && /^https?:\/\//.test(v.u)).sort((a, b) => a.t - b.t);
+  const byId = new Map(vs.filter((v) => v.id != null).map((v) => [v.id, v]));
+  const hasFrom = vs.some((v) => v.from);
+  const gm = hasFrom ? null : mix2(vs.slice(1).map((v, i) => v.t - vs[i].t).filter((d) => d > 0).map((d) => Math.log(Math.max(d, 1))));
+  const cut = gm ? Math.exp(gm.cut) : null;
+  const out = [];
+  let last = null, used = false;
+  for (const v of vs) {
+    const q = histSearchQ(v.u);
+    if (q) { last = { q, t: v.t }; used = false; continue; }
+    if (hasFrom) {
+      const f = v.from && byId.get(v.from), fq = f && histSearchQ(f.u);
+      if (fq) out.push({ t: v.t, q: normQ(fq), u: v.u });
+    } else if (last && !used && cut != null && v.t - last.t <= cut) { out.push({ t: v.t, q: normQ(last.q), u: v.u }); used = true; }
+  }
+  return out.filter((p) => p.q && !histSearchQ(p.u));
+};
+const histRead = async (buf) => {
+  const head = new TextDecoder().decode(buf.slice(0, 16));
+  if (head.startsWith("SQLite format 3")) {
+    const { Database } = await import("bun:sqlite");
+    fs.mkdirSync(persDir(), { recursive: true });
+    const f = `${persDir()}/import.tmp.sqlite`;
+    fs.writeFileSync(f, buf);
+    let db = null;
+    try {
+      db = new Database(f, { readonly: true });
+      const T = new Set(db.query("select name from sqlite_master where type='table'").all().map((r) => r.name));
+      if (T.has("visits") && T.has("urls")) // Chrome family: microseconds since 1601
+        return { kind: "chrome", v: db.query("select v.id id, v.from_visit fr, v.visit_time t, u.url u from visits v join urls u on u.id = v.url").all().map((r) => ({ id: r.id, from: r.fr || null, t: r.t / 1000 - 11644473600000, u: r.u })) };
+      if (T.has("moz_historyvisits") && T.has("moz_places")) // Firefox: microseconds since 1970
+        return { kind: "firefox", v: db.query("select v.id id, v.from_visit fr, v.visit_date t, p.url u from moz_historyvisits v join moz_places p on p.id = v.place_id").all().map((r) => ({ id: r.id, from: r.fr || null, t: r.t / 1000, u: r.u })) };
+      if (T.has("history_visits") && T.has("history_items")) // Safari: seconds since 2001
+        return { kind: "safari", v: db.query("select v.visit_time t, i.url u from history_visits v join history_items i on i.id = v.history_item").all().map((r) => ({ t: (r.t + 978307200) * 1000, u: r.u })) };
+      return null;
+    } finally { try { db && db.close(); } catch {} rmf(f); }
+  }
+  let j = null;
+  try { j = JSON.parse(new TextDecoder().decode(buf)); } catch { return null; }
+  if (j && Array.isArray(j["Browser History"])) // Takeout Chrome: no referrers
+    return { kind: "takeout-chrome", v: j["Browser History"].map((x) => ({ t: Number(x.time_usec) / 1000, u: x.url })) };
+  if (Array.isArray(j)) { // Takeout My Activity: "Searched for …" and "Visited …" (google.com/url wrappers), no referrers
+    const v = [];
+    for (const x of j) {
+      const t = Date.parse(x && x.time), u = x && x.titleUrl;
+      if (!u || !(t > 0)) continue;
+      v.push({ t, u: unwrap(u) });
+    }
+    return { kind: "takeout-activity", v };
+  }
+  return null;
+};
+// -> {ok, kind, pairs} ; nothing is kept with Personalized results off
+export const histImport = async (buf) => {
+  if (!PERSONAL) return { ok: false, why: "off" };
+  let r = null;
+  try { r = await histRead(buf); } catch { r = null; }
+  if (!r) return { ok: false, why: "format" };
+  const ps = histPairs(r.v);
+  const old = histLines(), seen = new Set(old.map((p) => `${p.t}|${p.q}|${p.u}`));
+  const all = old.concat(ps.filter((p) => !seen.has(`${p.t}|${p.q}|${p.u}`)).map((p) => ({ k: "i", t: Math.round(p.t), q: p.q, u: String(p.u).slice(0, 500) }))).sort((a, b) => a.t - b.t);
+  const ls = all.map((p) => JSON.stringify(p));
+  let size = 0, from = ls.length;
+  while (from > 0 && size + ls[from - 1].length + 1 <= HIST_MAX) size += ls[--from].length + 1;
+  fs.mkdirSync(persDir(), { recursive: true });
+  fs.writeFileSync(`${HIST_IMP()}.tmp`, ls.slice(from).join("\n") + (ls.length > from ? "\n" : ""));
+  fs.renameSync(`${HIST_IMP()}.tmp`, HIST_IMP());
+  persShadowSoon();
+  return { ok: true, kind: r.kind, pairs: ps.length, kept: ls.length - from };
+};
+const histLines = () => { try { return fs.readFileSync(HIST_IMP(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
+export const histCount = () => histLines().length;
+// The page Settings links to: import a file, delete everything kept
+export const histPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Browser history</title>
+<style>:root{color-scheme:light dark;--fg:#1f1f1f;--mut:#5f6368;--bg:#fff;--line:#dadce0;--acc:#1a73e8;--bad:#c5221f}@media (prefers-color-scheme:dark){:root{--fg:#e8eaed;--mut:#9aa0a6;--bg:#202124;--line:#3c4043;--acc:#8ab4f8;--bad:#f28b82}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px}h1{font-size:20px;margin:0 0 4px}p,li{color:var(--mut)}h2{font-size:16px;margin:24px 0 4px}
+button,label.b{display:inline-block;font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--acc);cursor:pointer}button.del{color:var(--bad)}#st{min-height:1.5em;color:var(--fg)}input[type=file]{display:none}</style></head><body><main>
+<h1>Browser history</h1><p id="n"></p>
+<h2>Import</h2><p>Only searches and the page you opened from each are kept, on this server, to bring back pages you return to. Nothing leaves it.</p>
+<ul><li>Chrome, Edge, Brave, Arc: the <b>History</b> file in your profile folder (close the browser first, or copy the file)</li><li>Firefox: <b>places.sqlite</b> in your profile folder</li><li>Safari on a Mac (iPhone history too, with iCloud Safari): <b>~/Library/Safari/History.db</b></li><li>Google Takeout: <b>My Activity/Search/MyActivity.json</b> or Chrome <b>BrowserHistory.json</b></li></ul>
+<label class="b">Choose a file<input type="file" id="f"></label>
+<h2>Delete all</h2><p>Deletes everything Personalized results kept: your searches, imported history, learned words and site counts. The switch stays as it is.</p>
+<button class="del" id="d">Delete all</button><p id="st" role="status"></p>
+<script>const st=document.getElementById("st"),n=document.getElementById("n");
+const load=()=>fetch("history.json",{cache:"no-store"}).then(r=>r.json()).then(j=>{n.textContent=j.on?(j.searches+" searches recorded, "+j.imported+" imported"):"Personalized results is off in Settings: nothing is kept, so there is nothing to import into or delete.";document.getElementById("f").disabled=!j.on;}).catch(()=>{});load();
+document.getElementById("f").onchange=async e=>{const f=e.target.files[0];if(!f)return;st.textContent="Reading "+f.name+"…";try{const j=await (await fetch("import",{method:"POST",headers:{"X-CT":"1"},body:f})).json();st.textContent=j.ok?("Imported "+j.pairs+" searches with the page opened ("+j.kind+")."):j.why==="off"?"Turn on Personalized results in Settings first.":"That file isn't a history file this can read.";}catch{st.textContent="The import failed.";}e.target.value="";load();};
+document.getElementById("d").onclick=async()=>{if(!confirm("Delete everything Personalized results kept?"))return;try{await fetch("delete",{method:"POST",headers:{"X-CT":"1"}});st.textContent="Deleted.";}catch{st.textContent="Delete failed.";}load();};</script></main></body></html>`;
 // ----- server/10-needs.js: what a search needs (one batched reranker pass), block cutoffs, unsolved-search learning -----
 // ===== What a search needs (user, 2026-11-26): ONE batched reranker pass per search, before the results arrive, so
 // the page can fetch and place blocks (Videos, Images, Forums, Top stories, Papers, info panel, answer card) on one
@@ -2396,7 +2511,7 @@ const pav = (ys, ws) => {
 // ----- History: the log read into finished searches ("units") -----
 // lines -> { units: [{t, q, r: [[u, g, tier?, moved?]], kept: url|null, sit}], vec: Map q -> Float32Array, gapCut, dwellCut }
 export const persHistory = (lines) => {
-  const S = [], O = [], B = [], V = new Map(), X = [];
+  const S = [], O = [], B = [], V = new Map(), X = [], I = [];
   let model = "";
   for (const e of lines) if (e && e.k === "e" && e.m) model = e.m; // the newest model's vectors only
   for (const e of lines) {
@@ -2405,6 +2520,7 @@ export const persHistory = (lines) => {
     else if (e.k === "o") O.push(e);
     else if (e.k === "b") B.push(e);
     else if (e.k === "x" && e.q) X.push(e.q);
+    else if (e.k === "i" && e.q && e.u) I.push(e); // M5: imported (search words -> page opened)
     else if (e.k === "e" && e.v && (e.m || "") === model) try { V.set(e.q, f16(e.v)); } catch {}
   }
   S.sort((a, b) => a.t - b.t);
@@ -2446,7 +2562,7 @@ export const persHistory = (lines) => {
     });
     u.done = !!u.opens.length;
   });
-  return { units, vec: V, gapCut, dwellCut, veto: X };
+  return { units, vec: V, gapCut, dwellCut, veto: X, imports: I };
 };
 
 // ----- Model: counts over a set of finished units -----
@@ -2480,6 +2596,11 @@ export const persModel = (H, upto = H.units.length) => {
   const raw = pg.map((g) => pooled * shrink(g.k, g.e, mp, 1));
   const base = pav(raw, np.map((n) => n || 0));
   const baseAt = (p) => (base.length ? base[Math.min(p, base.length - 1)] : 0);
+  // M5: imported pairs: page-level (re-finding) evidence only, marked p = -1 (expected rate = the baseline at the
+  // page's place on the page being ordered), never for the position baseline or a site's lift; only those before
+  // the units in play (replay never sees the future)
+  const tMax = upto < H.units.length ? H.units[upto].t : Infinity;
+  for (const x of H.imports || []) if (x.t < tMax) { if (!url.has(x.u)) url.set(x.u, []); url.get(x.u).push([-1, -1, 1, x.q]); }
   const sg = [...site].map(([h, a]) => ({ h, k: a.reduce((s, x) => s + x[2], 0), e: a.reduce((s, x) => s + baseAt(x[1]), 0) }));
   const mSite = ebStrength(sg);
   const siteLift = new Map(sg.map((g) => [g.h, shrink(g.k, g.e, mSite, 1)]));
@@ -2492,12 +2613,14 @@ const persWeights = (M, q, ctx, vq0) => {
   const vq = vq0 || M.vec.get(q), h = M.h, w = new Map();
   const K = (a, b) => Math.exp(-(((1 - dot(a, b)) / h) ** 2) / 2);
   const cs = vq && h ? (ctx || []).filter((c) => c !== q && M.vec.has(c)).map((c) => [M.vec.get(c), K(vq, M.vec.get(c))]) : [];
-  return (ui) => {
-    if (w.has(ui)) return w.get(ui);
-    const u = M.units[ui], vu = M.vec.get(u.q);
-    let x = u.q === q ? 1 : 0;
+  // by search words (units and imported pairs alike)
+  return (ui, qq) => {
+    const uq = ui >= 0 ? M.units[ui].q : qq;
+    if (w.has(uq)) return w.get(uq);
+    const vu = M.vec.get(uq);
+    let x = uq === q ? 1 : 0;
     if (vq && vu && h) { x = Math.max(x, K(vq, vu)); for (const [vc, a] of cs) x = Math.max(x, a * K(vc, vu)); }
-    w.set(ui, x);
+    w.set(uq, x);
     return x;
   };
 };
@@ -2507,12 +2630,12 @@ export const persOrder = (M, q, rs, ctx = [], split = false, vq = null) => {
   const idx = rs.map((_, i) => i);
   if (!M || !M.K || split) return { order: idx, moved: false }; // split: credible sources disagree -> Google's order
   const W = persWeights(M, q, ctx, vq);
-  const tk = (a) => { let k = 0, e = 0; for (const [ui, p, kept] of a) { const w = W(ui); k += w * kept; e += w * M.baseAt(p); } return { k, e }; };
+  const tk = (a, at) => { let k = 0, e = 0; for (const [ui, p, kept, qq] of a) { const w = W(ui, qq); k += w * kept; e += w * M.baseAt(p < 0 ? at : p); } return { k, e }; };
   const hosts = [...new Set(rs.map((x) => persHost(x[0])))];
   const stG = hosts.map((h) => ({ h, ...tk(M.site.get(h) || []) }));
   const mST = ebStrength(stG);
   const stLift = new Map(stG.map((g) => [g.h, shrink(g.k, g.e, mST, M.siteLift.get(g.h) ?? 1)]));
-  const uG = rs.map((x) => ({ u: x[0], ...tk(M.url.get(x[0]) || []) }));
+  const uG = rs.map((x, i) => ({ u: x[0], ...tk(M.url.get(x[0]) || [], i) }));
   const mU = ebStrength(uG);
   const est = rs.map((x, i) => M.baseAt(i) * shrink(uG[i].k, uG[i].e, mU, stLift.get(persHost(x[0])) ?? 1));
   // Wikipedia keeps its own place (never boosted, user 2026-12-03); the rest are sorted around it
@@ -2580,7 +2703,8 @@ const quickHas = (S, d) => { if (S.has(d)) return true; for (const h of S) if (h
 export const persQuick = () => (PERSONAL && PQUICK.size ? { has: (d) => quickHas(PQUICK, d) } : { has: () => false });
 export const _persQuickSet = (a) => { PQUICK = new Set(a || []); };
 const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
-const persLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
+const persLines = () => persLogLines().concat(histLines());
+const persLogLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
 let PRUN = null;
 export const persShadow = () => {
   if (!PERSONAL) return Promise.resolve(null);
@@ -2641,6 +2765,10 @@ const persLiveModel = (H) => {
     if (!u.kept) continue;
     const k = `${u.q}\n${u.kept}`, x = kept.get(k) || { q: u.q, u: u.kept, n: 0, t: 0 };
     x.n++; x.t = Math.max(x.t, u.t); kept.set(k, x);
+  }
+  for (const i of H.imports || []) {
+    const k = `${i.q}\n${i.u}`, x = kept.get(k) || { q: i.q, u: i.u, n: 0, t: 0 };
+    x.n++; x.t = Math.max(x.t, i.t); kept.set(k, x);
   }
   const refind = new Map();
   for (const x of kept.values()) if (x.n >= 2) { const y = refind.get(x.q); if (!y || x.t > y.t) refind.set(x.q, x); }
@@ -3422,6 +3550,28 @@ export const routes = [
     },
   },
   {
+    // M5: Settings > Browser history links here: import a history file, delete everything Personalized results kept
+    method: "get",
+    path: "/history",
+    handler: () => new Response(histPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
+  },
+  {
+    method: "get",
+    path: "/history.json",
+    handler: () => jsonOut({ on: PERSONAL, searches: persCount().s, imported: PERSONAL ? histCount() : 0 }),
+  },
+  {
+    method: "post",
+    path: "/import",
+    // X-CT required: a custom header needs a CORS preflight, so another website can't post here from your browser
+    async handler(req) { if (!req.headers.get("X-CT")) return jsonOut({ ok: false }); let b = null; try { b = new Uint8Array(await req.arrayBuffer()); } catch {} return jsonOut(b && b.length ? await histImport(b) : { ok: false, why: "format" }); },
+  },
+  {
+    method: "post",
+    path: "/delete",
+    async handler(req) { if (!req.headers.get("X-CT")) return jsonOut({ ok: false }); await persDrop(); return jsonOut({ ok: true }); },
+  },
+  {
     // M4: a page you kept twice for these words, for the search box's suggestions while you type them (on only)
     method: "get",
     path: "/refind",
@@ -3527,6 +3677,7 @@ export default {
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Prefer: moved up, no 2-per-site limit. Lower: moved down. Hide: never shown. Same list as Prefer / Normal / Lower / Hide in each result's menu, kept in degoog's own block and score lists.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["prefer", "normal", "lower", "hide"], optionLabels: ["Prefer", "Normal", "Lower", "Hide"], default: "prefer" }] },
     { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, stale \"best 20XX\" lists, or that the AI model judged mass-produced SEO content (checked after the search, so it never slows one) move down on that page. With Personalized results on, a site that shows these signs on most of its recent appearances is also set to Lower, marked auto in the result menu, and goes back to Normal by itself when it stops. Only Lower, never Hide, and your own choice for a site always wins." },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
+    { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],
   configure(s) {
     sitesFromSettings(s ? s.sites : undefined);
