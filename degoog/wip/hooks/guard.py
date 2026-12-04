@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Repo guard for every Claude session in acqcath/scripts (wired in .claude/settings.json as a PreToolUse hook on Bash).
+# Also run by release.sh itself (v184): hooks don't load in claude.ai chats, so the release route carries the check.
 # Code, not a reminder: a release or merge that skips these is BLOCKED (exit 2; the reason goes back to Claude).
 #  1. Big work gate (the user, 2026-12-04): every degoog version release needs its line in degoog/wip/GATE.md first.
 #  2. Hand-off (QUICKSTART rule 000): one merged release per session; the next release is blocked until a new session.

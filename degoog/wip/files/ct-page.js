@@ -1,5 +1,5 @@
-// clean-titles v183
-const CT_VER = "v183";
+// clean-titles v184
+const CT_VER = "v184";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1511,6 +1511,32 @@ const snipQuery = (q) => {
   if (!subj.length) return null;
   return { q: s, subj, howto: /^how to\b/i.test(s), num: SNIP_NEEDS_NUM.test(s), when: /^when\b/i.test(s) };
 };
+// v184 (the user: "better snippet format"): the words a reader scans for are bold, as on Google's snippets: the
+// search's own words (same stem test as snipQuery, any wording, not only questions) and, when the search asks how
+// much/many/long/... or when, the first number or date in the text (the answer). -> [[text, bold], ...]
+const snipMarks = (q, text) => {
+  const t = String(text || ""), s = String(q || "").trim();
+  if (!t || !s || s.startsWith("!")) return [[t, false]];
+  const subj = new Set(s.split(/\s+/).map(snipStem).filter((w) => w.length >= 3 && !SNIP_STOP.has(w)));
+  const spans = [];
+  for (const m of t.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) if (subj.has(snipStem(m[0]))) spans.push([m.index, m.index + m[0].length]);
+  if (SNIP_NEEDS_NUM.test(s)) {
+    const date = /\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? \d{3,4}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|\d{3,4}(?: (?:BC|BCE|AD|CE))?)\b/;
+    const money = /^how much\b/i.test(s) && /(?:\$|€|£|¥)\s?\d[\d,.]*(?:\s?(?:million|billion|k)\b)?|\d[\d,.]*\s?(?:USD|EUR|GBP|dollars|euros|pounds)\b/.exec(t);
+    const n = /^when\b/i.test(s) ? date.exec(t) : money || new RegExp(String.raw`(?:\b(?:about|around|over|under|nearly|almost|approximately) )?(?:\$|€|£)?(?:\d[\d,.]*\d|\d|${NUM_WORDS.source})(?:[ -](?:\d[\d,.]*|million|billion|thousand|hundred)\b)*(?:\s?(?:%|[a-zA-Z]+\b\.?))?`, "i").exec(t);
+    if (n) spans.push([n.index, n.index + n[0].trimEnd().length]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const out = []; let at = 0;
+  for (const [a, b] of spans) { if (a < at) { if (b > at && out.length && out[out.length - 1][1]) { out[out.length - 1][0] += t.slice(at, b); at = b; } continue; }
+    if (a > at) out.push([t.slice(at, a), false]);
+    if (out.length && out[out.length - 1][1] && a === at) out[out.length - 1][0] += t.slice(a, b); else out.push([t.slice(a, b), true]);
+    at = b; }
+  if (at < t.length) out.push([t.slice(at), false]);
+  // two bold words with only a space between read as one phrase
+  for (let i = out.length - 2; i > 0; i--) if (!out[i][1] && /^\s+$/.test(out[i][0]) && out[i - 1][1] && out[i + 1][1]) { out[i - 1][0] += out[i][0] + out[i + 1][0]; out.splice(i, 2); }
+  return out.length ? out : [[t, false]];
+};
 // A snippet -> its whole sentences (leading date / "N days ago" / "..." taken off; a first piece that starts
 // mid-sentence and the last piece cut off by "..." are dropped)
 const snipSentences = (text) => {
@@ -1676,7 +1702,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4981,7 +5007,10 @@ const snipBody = (tx, a) => {
     if (a.x) tx.append(" ", mk("span", "ct-snip-s", a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")));
     return;
   }
-  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+  // v184: the search's words (and, for how much/many/when, the answer's number or date) in bold (CT.snipMarks)
+  const q = a.kind === "snippet" ? curQ() : "";
+  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); const sp = mk("span", "ct-snip-s");
+    for (const [t, b] of CT.snipMarks(q, x)) sp.append(b ? mk("b", "", t) : t); tx.append(sp); });
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet

@@ -2038,11 +2038,17 @@ export const flagLogClean = (g) => {
   for (const k of ["vv", "sc"]) if (g.base && Array.isArray(g.base[k])) base[k] = g.base[k].slice(0, 2).map(n);
   return { at: Math.max(0, Math.min(60000, Math.round(+g.at || 0))), base, ev: out.slice(-300) };
 };
-// The prompt the PC job sends into the reports session (on stdin, kept under 60,000 characters: snippets and the
+// The prompt the PC job sends into the reports session (on stdin, kept under 30,000 characters (v184): snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
 // flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
 // and go in the next send)
-export const flagPick = (flags, issue, max = 60000) => {
+// v184 (the user: "concise yet extensive and efficient with tokens"): nothing the page sent is dropped from the newest
+// report, only repeats: the open-box snapshot carries just the items that differ from the closed one (`itemsNew`; the
+// rest = same as closed), addresses lose https://, www. and tracking parameters, a result already in `page` keeps
+// only its address and AI score in `top`, empty/zero context fields go, times are to the minute. 30,000-character cap
+// (was 60,000): older reports lose items, page and snippets first, the newest always stays whole.
+const flagUrl = (u) => String(u || "").replace(/^https?:\/\/(?:www\.)?/, "").replace(/([?&])(?:utm_\w+|fbclid|gclid|msclkid|ref|ref_src|si)=[^&#]*&?/g, "$1").replace(/[?&]$/, "");
+export const flagPick = (flags, issue, max = 30000) => {
   // Kept short (v110: the whole prompt is read on every send): what to do is in QUICKSTART, the report data is
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
@@ -2050,14 +2056,23 @@ export const flagPick = (flags, issue, max = 60000) => {
     + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
   const REL = new Set(["offtopic", "spam", "missing", "outdated", "order"]);
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
-  const snapC = (x, k, keepItems) => { const o = { state: x.state, view: x.view, gap: x.gap }; if (!k) o.ua = ua(x.ua);
+  const its = (x) => (x.items || []).filter((t) => !/^span\.logo-\w+\.logo-letter /.test(t));
+  const snapC = (x, k, keepItems, prev) => { const o = { state: x.state, view: x.view }; if (x.gap != null) o.gap = x.gap; if (!k) o.ua = ua(x.ua);
     for (const f of ["bugs", "errors", "shifts"]) if (x[f] && x[f].length) o[f] = x[f];
-    if (keepItems) o.items = (x.items || []).filter((t) => !/^span\.logo-\w+\.logo-letter /.test(t)); return o; };
-  const ctxC = (c) => { if (!c) return null; const { load, ...o } = c; if (load && load.page != null) o.page = load.page; return o; };
+    if (keepItems) { if (prev) { const seen = new Set(its(prev)); o.itemsNew = its(x).filter((t) => !seen.has(t)); } else o.items = its(x); } return o; };
+  const ctxC = (c) => { if (!c) return null; const { load, ...o0 } = c; const o = {};
+    for (const [k, v] of Object.entries(o0)) if (v !== null && v !== false && v !== 0 && v !== "" && !(typeof v === "object" && !Object.keys(v).length)) o[k] = v;
+    if (load && load.page != null) o.page = load.page; return o; };
+  const topC = (r, inPage, withSnip) => { const o = { ai: r.ai ?? null, url: flagUrl(r.url) }; if (!inPage(r.title)) o.title = r.title; if (withSnip) o.snippet = String(r.snippet || "").slice(0, 160); return o; };
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = (f.cats || []).some((c) => REL.has(c)) || !(f.cats || []).length && !(f.snap || []).length;
-    const o = { id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, note: f.note, ctx: ctxC(f.ctx), snap: (f.snap || []).map((x, k) => snapC(x, k, snip || i === fl.length - 1)),
-      top: (f.top || []).map((r) => (snip && rel ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: String(r.snippet || "").slice(0, 160) } : { ai: r.ai ?? null, title: r.title, url: r.url })) };
-    if ((f.cats || []).length) o.cats = f.cats; if ((f.page || []).length && (snip || i === fl.length - 1)) o.page = f.page;
+    const full = snip || i === fl.length - 1, page = full ? (f.page || []).map((l) => String(l).replace(/https?:\/\/(?:www\.)?/g, "")) : [];
+    const inPage = (t) => !!t && page.some((l) => l.includes(String(t).slice(0, 60)));
+    const o = { id: f.id, at: new Date(f.t).toISOString().slice(0, 16) + "Z", q: f.q, tab: f.type };
+    if (f.note) o.note = f.note; if ((f.cats || []).length) o.cats = f.cats;
+    const cx = ctxC(f.ctx); if (cx) o.ctx = cx;
+    o.snap = (f.snap || []).map((x, k, a) => snapC(x, k, full, k ? a[0] : null));
+    o.top = (f.top || []).map((r) => topC(r, inPage, snip && rel));
+    if (page.length) o.page = page;
     // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
@@ -2068,7 +2083,7 @@ export const flagPick = (flags, issue, max = 60000) => {
     fl = fl.slice(1);
   }
 };
-export const flagPrompt = (flags, issue, max = 60000) => flagPick(flags, issue, max).text;
+export const flagPrompt = (flags, issue, max = 30000) => flagPick(flags, issue, max).text;
 // The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
 // provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
 // v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model

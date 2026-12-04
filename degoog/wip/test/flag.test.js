@@ -252,3 +252,19 @@ test("flag: the interaction log (v111) is cleaned, changes only, and rides only 
   expect(j.flags[0].log).toBeUndefined();
   expect(j.flags[1].log.ev.length).toBe(6);
 });
+
+test("report prompt (v184): open snapshot = only what changed, short addresses, no repeated titles, newest whole", async () => {
+  const { flagPick } = await import("../files/index.js");
+  const items = Array.from({ length: 150 }, (_, i) => `div.r${i} 0,${i * 20} 300x20 "result text number ${i}"`);
+  const f = (id) => ({ id, t: 0, q: "q", type: "web", cats: ["layout"], note: "n", ctx: { vw: 390, phone: false, boxes: [], batches: 0 },
+    snap: [{ state: "closed", view: "v", ua: "", gap: 4, bugs: ["text cut off: x"], items }, { state: "open", view: "v", gap: null, bugs: [], items: [...items, 'div#ct-flagbox 0,0 390x300 "Report"'] }],
+    top: [{ ai: 0.4, title: "Title A", url: "https://www.a.com/p?utm_source=x&id=1" }], page: ["result a.com | Title A | snip"], log: { ev: [[1, "f", "x"]] } });
+  const j = JSON.parse((({ text }) => text.slice(text.indexOf("{")))(flagPick([f(1), f(2)], "")));
+  const n = j.flags.at(-1);
+  expect(n.snap[0].items.length).toBe(150);
+  expect(n.snap[1].itemsNew).toEqual(['div#ct-flagbox 0,0 390x300 "Report"']);
+  expect(n.snap[0].bugs).toEqual(["text cut off: x"]);
+  expect(n.top[0]).toEqual({ ai: 0.4, url: "a.com/p?id=1" });
+  expect(n.ctx).toEqual({ vw: 390 });
+  expect(n.note).toBe("n"); expect(n.log.ev.length).toBe(1);
+});

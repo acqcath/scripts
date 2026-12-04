@@ -220,6 +220,24 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       Remove-Item (Join-Path $dir 'send-fail.txt') -ErrorAction SilentlyContinue
     } else {
       & $why "$(Get-Date -Format s) reports not sent to $(if ($id) { $id } else { 'no session (the old one is gone, a new one did not start)' }): $(Tail $r.text)"
+      # v184 (the user: guard rails that take the usage limit into account): Claude's usage limit is not a failure to
+      # report or retry blindly. The reports wait and go by themselves when the limit resets (the time the CLI gives:
+      # "...|<unix seconds>" or "resets 5pm"; none given = try again in an hour); the session is kept (not retired)
+      # and the user hears it once per reset time, with when.
+      if ($r.text -match 'usage limit|hit your limit|limit reached|limit will reset|resets? (?:at )?\d') {
+        $when = $null
+        if ($r.text -match '\|(\d{10})\b') { $when = [DateTimeOffset]::FromUnixTimeSeconds([long]$Matches[1]).LocalDateTime }
+        elseif ($r.text -match 'resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)') { $h = [int]$Matches[1] % 12; if ($Matches[3] -eq 'pm') { $h += 12 }; $when = (Get-Date).Date.AddHours($h).AddMinutes([int]('0' + $Matches[2])); if ($when -le (Get-Date)) { $when = $when.AddDays(1) } }
+        if (-not $when -or $when -le (Get-Date) -or $when -gt (Get-Date).AddDays(8)) { $when = (Get-Date).AddHours(1) }
+        $when = $when.AddMinutes(1)
+        # the earliest wake wins (an install retry due sooner keeps its time; the send happens on that run anyway)
+        $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
+        if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when }
+        Log "$(Get-Date -Format s) usage limit: $($w.n) report(s) wait until $($when.ToString('s'))"
+        $lf = Join-Path $dir 'limit-notified.txt'; $key = $when.ToString('yyyy-MM-dd HH')
+        if (-not ((Test-Path $lf) -and ((Get-Content $lf -Raw).Trim() -eq $key))) { Set-Content -Path $lf -Value $key; Notify "degoog: Claude's usage limit is reached, so $($w.n) report(s) wait. They send by themselves at $($when.ToString('h:mm tt'))." }
+        return
+      }
       $sf = Join-Path $dir 'send-fail.txt'
       if (-not (Test-Path $sf) -or (Get-Item $sf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
         Set-Content -Path $sf -Value (Get-Date -Format s)

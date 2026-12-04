@@ -287,7 +287,10 @@ const snipBody = (tx, a) => {
     if (a.x) tx.append(" ", mk("span", "ct-snip-s", a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")));
     return;
   }
-  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+  // v184: the search's words (and, for how much/many/when, the answer's number or date) in bold (CT.snipMarks)
+  const q = a.kind === "snippet" ? curQ() : "";
+  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); const sp = mk("span", "ct-snip-s");
+    for (const [t, b] of CT.snipMarks(q, x)) sp.append(b ? mk("b", "", t) : t); tx.append(sp); });
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
