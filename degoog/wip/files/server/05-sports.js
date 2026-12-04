@@ -86,4 +86,6 @@ export const aiStatus = (data) => {
     return { on: true, qmark: yes(a.questionMarkOnly), model };
   } catch { return { on: false, model: false }; }
 };
+// v172: ct-vision's own chat model answers too when ai-summary has none (server/09 aiAsk), so the AI isn't "off"
+export const aiWith = (st, chat = visChatName) => (st.model ? st : { ...st, model: !!chat() });
 

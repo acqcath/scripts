@@ -174,6 +174,8 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
     if (!h) rows.push(["Image AI (ct-vision)", "INFO", "not answering yet: the first build downloads PyTorch + the model (a few GB, ~10 min) in the background"]);
     else {
       rows.push(["Image AI (ct-vision)", h.device === "cuda" ? "PASS" : "INFO", (h.device === "cuda" ? `GPU: ${h.gpu}` : "running on the CPU (GPU not available to Docker): slower") + (h.load_s != null ? `; models loaded in ${h.load_s} s at start` : "")]);
+      // v172: the AI box's own chat model (loads after start; the first start downloads it, ~8 GB)
+      rows.push(["AI summary model (ct-vision chat)", h.chat ? "PASS" : "INFO", h.chat ? h.chat : `not loaded: ${h.chat_state || "older ct-vision"}${h.chat_state === "loading" ? " (first start downloads it in the background)" : ""}`]);
       try {
         const j = await (await fetch(`http://127.0.0.1:${PORT}/api/search?q=kalimba&type=images`, { signal: AbortSignal.timeout(20000) })).json();
         const res = (j.results || []).filter((x) => x && x.thumbnail).slice(0, 60);

@@ -607,7 +607,9 @@ export const sportsAnswer = (g, now = Date.now()) => {
 // Short name-like searches only: no question, task, shopping or command words (those want results or an answer)
 const KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|does|did|can|could|should|will|define|weather|time|best|top|cheap|buy|download|install|watch|play|login|log|sign|free|near|latest|new)\b|\b(?:vs|versus|or|near me|review|reviews|price|prices|deal|deals|stock|tutorial|login|error|errors|support|setup|fix|not working|lyrics|meaning|tickets|hours|menu|coupon|codes?|app|apk|wallpaper|jobs|careers|salary|today|tonight|score|schedule|news|recipe|pdf|reddit)\b/i;
 // "X specs", "X price", "X release date"… ask for the panel about X (a product's panel has those facts)
-const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production)$/i;
+const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production|lyrics|song lyrics|song meaning|chords|guitar chords)$/i;
+// A song's words or chords asked for: the song itself has the card (v172 ⚑ "song info" in the top box)
+export const kpSongAsk = (q) => / (?:lyrics|song lyrics|song meaning|chords|guitar chords)$/i.test(String(q || "").trim());
 // Model numbers (ps5, s24, m1, rtx4090, a7iv) are names; other letter-digit words (tracking numbers, code) aren't
 const KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
 export const kpQuery = (q) => {

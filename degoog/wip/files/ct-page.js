@@ -1,5 +1,5 @@
-// clean-titles v171
-const CT_VER = "v171";
+// clean-titles v172
+const CT_VER = "v172";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -643,7 +643,8 @@ const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x) => typ
 const blockPick = (items, share, nw, cap, min = 2) => {
   const xs = items || [];
   if (typeof share !== "number" || typeof nw !== "number" || !xs.some((r) => typeof r.ai === "number")) return xs.slice(0, Math.max(0, cap));
-  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai);
+  // ...and never more than the box's cap (v172 ⚑: 18 threads in "Discussions and forums" when every one fit well)
+  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai).slice(0, cap == null ? undefined : Math.max(0, cap));
   return k.length >= min ? k : [];
 };
 // Two boxes are never stacked: a box whose spot is right under another one goes under the next result instead
@@ -1309,7 +1310,9 @@ const sportsAnswer = (g, now = Date.now()) => {
 // Short name-like searches only: no question, task, shopping or command words (those want results or an answer)
 const KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|does|did|can|could|should|will|define|weather|time|best|top|cheap|buy|download|install|watch|play|login|log|sign|free|near|latest|new)\b|\b(?:vs|versus|or|near me|review|reviews|price|prices|deal|deals|stock|tutorial|login|error|errors|support|setup|fix|not working|lyrics|meaning|tickets|hours|menu|coupon|codes?|app|apk|wallpaper|jobs|careers|salary|today|tonight|score|schedule|news|recipe|pdf|reddit)\b/i;
 // "X specs", "X price", "X release date"… ask for the panel about X (a product's panel has those facts)
-const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production)$/i;
+const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production|lyrics|song lyrics|song meaning|chords|guitar chords)$/i;
+// A song's words or chords asked for: the song itself has the card (v172 ⚑ "song info" in the top box)
+const kpSongAsk = (q) => / (?:lyrics|song lyrics|song meaning|chords|guitar chords)$/i.test(String(q || "").trim());
 // Model numbers (ps5, s24, m1, rtx4090, a7iv) are names; other letter-digit words (tracking numbers, code) aren't
 const KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
 const kpQuery = (q) => {
@@ -1666,7 +1669,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4818,14 +4821,14 @@ const ansCard = (a) => {
   const label = mk("div", "ct-ans-label");
   label.append(mk("span", "ct-ans-l", a.src ? `${a.label} · ${a.src}` : a.label), mk("span", "ct-ans-copied", "Copied"));
   box.append(label);
-  if (a.kind === "snippet" || a.kind === "nosnip") {
+  if (a.kind === "snippet" || a.kind === "nosnip" || a.kind === "info") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
     // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
     // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
     // size in every case (label, three lines, one footer line: exactly the AI spot's 122 px), so the snippet, the
     // "random letters" note, the AI switch and its loading lines never move anything.
     const tx = mk("div", "ct-ans-text ct-snip");
-    [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    snipBody(tx, a);
     box.append(tx);
     const foot = mk("div", "ct-snip-foot");
     if (a.href) { const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener"; foot.append(t); }
@@ -4915,6 +4918,43 @@ const fitLine = (line) => {
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
 };
+// The card's own text: the quoted sentences (snippet), the plain check's line (nosnip), or what's known about the
+// thing searched (info, v172 ⚑: Wikipedia / song / product / repo facts in the same fixed-size box): its name and
+// kind, its facts in one line, then the summary, each dropped whole by snipFit when it doesn't fit
+const snipBody = (tx, a) => {
+  tx.replaceChildren();
+  if (a.kind === "info") {
+    const head = mk("span", "ct-snip-s ct-info-h");
+    const n = mk(a.link ? "a" : "b", "ct-info-n", a.name);
+    if (a.link) { n.href = a.link; n.rel = "noopener"; }
+    head.append(n);
+    if (a.what) head.append(` · ${a.what}.`);
+    tx.append(head);
+    const fs = (a.facts || []).slice(0, 4).map((f) => `${f.k}: ${f.v}`).join(" · ");
+    if (fs) tx.append(" ", mk("span", "ct-snip-s ct-info-f", fs));
+    if (a.x) tx.append(" ", mk("span", "ct-snip-s", a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")));
+    return;
+  }
+  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+};
+// A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
+// in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
+// (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
+const infoTop = (g, kind) => {
+  const top = document.getElementById("at-a-glance");
+  if (!top || !g || !g.name) return false;
+  const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
+  if (cur && !["snippet", "nosnip", "info"].includes(cur.dataset.kind)) return false;
+  const a = { kind: "info", from: kind, label: g.src && g.src.t ? `From ${g.src.t}` : "About", name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
+  const card = ansCard(a);
+  kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
+  ansVal = a; aiVal = false;
+  top.style.display = ""; top.prepend(card);
+  card.querySelectorAll(".ct-snip").forEach(snipFit);
+  if (fitRO) fitRO.observe(card);
+  if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
+  return true;
+};
 const snipFit = (tx) => {
   const ss = [...tx.querySelectorAll(".ct-snip-s")];
   tx.classList.remove("ct-clamp");
@@ -4938,11 +4978,10 @@ const snipAI = (box, on) => {
   if (!on) {
     box.classList.remove("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, false);
     lab.textContent = a.label; b.textContent = "✦ AI";
-    tx.replaceChildren(); [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
-    snipFit(tx); return;
+    snipBody(tx, a); snipFit(tx); return;
   }
   box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
-  lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : "Snippet";
+  lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
   tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
@@ -4951,7 +4990,7 @@ const snipAI = (box, on) => {
     box.classList.remove("ct-snip-load");
     // No answer: why, in the same lines (no model set at all, or the model didn't answer); a random-letters search
     // still says so (the plain check)
-    const why = AI_ON.model === false ? "AI summary off: no AI model is set (Settings → Plugins → AI Summary → Model)." : "AI summary unavailable right now.";
+    const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
     tx.replaceChildren(mk("span", "ct-snip-s", t || (a.gib ? `${a.value}. ${why}` : why)));
     snipFit(tx);
   });
@@ -5325,20 +5364,20 @@ const glRow = () => {
   return row;
 };
 const glanceSwap = (id, a) => {
-  const box = document.querySelector("#results-list > .ct-gl-kp"), want = id || GL.def;
+  const box = document.querySelector("#results-list > .ct-gl-kp") || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]'), want = id || GL.def;
   if (!box || GL.key !== searchId() || !want) { location.href = a.href; return; }
   const show = (kp) => {
     if (!kp || !kp.title || !box.isConnected) { location.href = a.href; return; }
     GL.cards[want] = kp; GL.pick = id; kpSel(GL.q, id);
-    const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp");
-    box.replaceWith(nb); fadeIn(nb);
+    if (box.classList.contains("ct-ans")) { box.remove(); infoTop(CT.kpGlance(kp, GL.q), "kp"); }
+    else { const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp"); box.replaceWith(nb); fadeIn(nb); }
     const old = document.querySelector("#results-list > .ct-mean");
     if (old) { const nr = glRow(); old.replaceWith(nr); nr.scrollLeft = old.scrollLeft; }
   };
   if (GL.cards[want]) show(GL.cards[want]);
   else { a.setAttribute("aria-busy", "true"); bridge("kp", { id: want }).then((j) => show(j && j.kp), () => { location.href = a.href; }); }
 };
-const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance"));
+const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
 // The top spot of Web (v140): the card when there is one, else the AI answer (page/09: its spot is drawn from the
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
@@ -5365,12 +5404,17 @@ const kpPass = () => {
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
   // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
   // or by your pick / this tab's searches
-  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
+  // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
+  // a song or single by that name
+  const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
+  if (!m.ok && !song && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
+  // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
+  // summary"): the card's data goes in the top box; the list card only when an answer holds the top
+  if (!infoTop(CT.kpGlance(kp, q), "kp")) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   if (chips) { list.prepend(glRow()); meanKey = key; }
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
@@ -5424,6 +5468,8 @@ const productPass = () => {
   }
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
+  // v172 ⚑: product / repo / package facts are the top box (in place, same size: fine even after paint)
+  if (infoTop(PD.d, "prod")) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
     // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)

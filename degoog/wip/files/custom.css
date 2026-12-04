@@ -761,7 +761,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
    source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"]) { height: 122px; padding: 0; overflow: hidden; box-sizing: border-box; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 122px; padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
@@ -771,6 +771,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip-foot .ct-ans-src { flex: 1 1 auto; min-width: 0; min-height: 0; margin: 0; display: block; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-snip-ai { flex: none; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: var(--bg-light); color: var(--text-primary); font-size: 13px; line-height: 28px; cursor: pointer; white-space: nowrap; }
 .ct-snip-ai[aria-pressed="true"] { color: var(--text-link); }
+.ct-info-n { font-weight: 600; color: var(--text-link); text-decoration: none; }
+.ct-info-f { color: var(--text-secondary); }
 .ct-ans-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .ct-ans[data-copy]:hover .ct-ans-label::after { content: "⧉"; margin-left: 6px; font-size: 12px; color: var(--text-secondary); } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }

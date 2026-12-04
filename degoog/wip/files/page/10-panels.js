@@ -230,20 +230,20 @@ const glRow = () => {
   return row;
 };
 const glanceSwap = (id, a) => {
-  const box = document.querySelector("#results-list > .ct-gl-kp"), want = id || GL.def;
+  const box = document.querySelector("#results-list > .ct-gl-kp") || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]'), want = id || GL.def;
   if (!box || GL.key !== searchId() || !want) { location.href = a.href; return; }
   const show = (kp) => {
     if (!kp || !kp.title || !box.isConnected) { location.href = a.href; return; }
     GL.cards[want] = kp; GL.pick = id; kpSel(GL.q, id);
-    const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp");
-    box.replaceWith(nb); fadeIn(nb);
+    if (box.classList.contains("ct-ans")) { box.remove(); infoTop(CT.kpGlance(kp, GL.q), "kp"); }
+    else { const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp"); box.replaceWith(nb); fadeIn(nb); }
     const old = document.querySelector("#results-list > .ct-mean");
     if (old) { const nr = glRow(); old.replaceWith(nr); nr.scrollLeft = old.scrollLeft; }
   };
   if (GL.cards[want]) show(GL.cards[want]);
   else { a.setAttribute("aria-busy", "true"); bridge("kp", { id: want }).then((j) => show(j && j.kp), () => { location.href = a.href; }); }
 };
-const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance"));
+const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
 // The top spot of Web (v140): the card when there is one, else the AI answer (page/09: its spot is drawn from the
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
@@ -270,12 +270,17 @@ const kpPass = () => {
   const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
   // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
   // or by your pick / this tab's searches
-  if (!m.ok && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
+  // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
+  // a song or single by that name
+  const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
+  if (!m.ok && !song && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
+  // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
+  // summary"): the card's data goes in the top box; the list card only when an answer holds the top
+  if (!infoTop(CT.kpGlance(kp, q), "kp")) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   if (chips) { list.prepend(glRow()); meanKey = key; }
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
@@ -329,6 +334,8 @@ const productPass = () => {
   }
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
+  // v172 ⚑: product / repo / package facts are the top box (in place, same size: fine even after paint)
+  if (infoTop(PD.d, "prod")) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
     // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)

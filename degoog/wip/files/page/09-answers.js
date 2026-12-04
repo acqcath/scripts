@@ -173,14 +173,14 @@ const ansCard = (a) => {
   const label = mk("div", "ct-ans-label");
   label.append(mk("span", "ct-ans-l", a.src ? `${a.label} · ${a.src}` : a.label), mk("span", "ct-ans-copied", "Copied"));
   box.append(label);
-  if (a.kind === "snippet" || a.kind === "nosnip") {
+  if (a.kind === "snippet" || a.kind === "nosnip" || a.kind === "info") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
     // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
     // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
     // size in every case (label, three lines, one footer line: exactly the AI spot's 122 px), so the snippet, the
     // "random letters" note, the AI switch and its loading lines never move anything.
     const tx = mk("div", "ct-ans-text ct-snip");
-    [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    snipBody(tx, a);
     box.append(tx);
     const foot = mk("div", "ct-snip-foot");
     if (a.href) { const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener"; foot.append(t); }
@@ -270,6 +270,43 @@ const fitLine = (line) => {
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
 };
+// The card's own text: the quoted sentences (snippet), the plain check's line (nosnip), or what's known about the
+// thing searched (info, v172 ⚑: Wikipedia / song / product / repo facts in the same fixed-size box): its name and
+// kind, its facts in one line, then the summary, each dropped whole by snipFit when it doesn't fit
+const snipBody = (tx, a) => {
+  tx.replaceChildren();
+  if (a.kind === "info") {
+    const head = mk("span", "ct-snip-s ct-info-h");
+    const n = mk(a.link ? "a" : "b", "ct-info-n", a.name);
+    if (a.link) { n.href = a.link; n.rel = "noopener"; }
+    head.append(n);
+    if (a.what) head.append(` · ${a.what}.`);
+    tx.append(head);
+    const fs = (a.facts || []).slice(0, 4).map((f) => `${f.k}: ${f.v}`).join(" · ");
+    if (fs) tx.append(" ", mk("span", "ct-snip-s ct-info-f", fs));
+    if (a.x) tx.append(" ", mk("span", "ct-snip-s", a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")));
+    return;
+  }
+  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+};
+// A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
+// in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
+// (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
+const infoTop = (g, kind) => {
+  const top = document.getElementById("at-a-glance");
+  if (!top || !g || !g.name) return false;
+  const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
+  if (cur && !["snippet", "nosnip", "info"].includes(cur.dataset.kind)) return false;
+  const a = { kind: "info", from: kind, label: g.src && g.src.t ? `From ${g.src.t}` : "About", name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
+  const card = ansCard(a);
+  kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
+  ansVal = a; aiVal = false;
+  top.style.display = ""; top.prepend(card);
+  card.querySelectorAll(".ct-snip").forEach(snipFit);
+  if (fitRO) fitRO.observe(card);
+  if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
+  return true;
+};
 const snipFit = (tx) => {
   const ss = [...tx.querySelectorAll(".ct-snip-s")];
   tx.classList.remove("ct-clamp");
@@ -293,11 +330,10 @@ const snipAI = (box, on) => {
   if (!on) {
     box.classList.remove("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, false);
     lab.textContent = a.label; b.textContent = "✦ AI";
-    tx.replaceChildren(); [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
-    snipFit(tx); return;
+    snipBody(tx, a); snipFit(tx); return;
   }
   box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
-  lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : "Snippet";
+  lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
   tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
@@ -306,7 +342,7 @@ const snipAI = (box, on) => {
     box.classList.remove("ct-snip-load");
     // No answer: why, in the same lines (no model set at all, or the model didn't answer); a random-letters search
     // still says so (the plain check)
-    const why = AI_ON.model === false ? "AI summary off: no AI model is set (Settings → Plugins → AI Summary → Model)." : "AI summary unavailable right now.";
+    const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
     tx.replaceChildren(mk("span", "ct-snip-s", t || (a.gib ? `${a.value}. ${why}` : why)));
     snipFit(tx);
   });

@@ -22,6 +22,22 @@ const visDown = () => {
   }, 3000);
   if (visPoll.unref) visPoll.unref();
 };
+// Chat (v172): ct-vision's own chat model (Qwen3-4B-Instruct, or 1.7B on a smaller GPU), the AI when ai-summary
+// has no model set. visChat -> the answer text, or null (down, still loading, no chat model). visChatName = the model
+// ct-vision last said it has ("" none or unknown), refreshed from /health at most every 30 s without waiting.
+const VCHAT = { name: "", t: 0 };
+export const visChatName = () => {
+  if (Date.now() - VCHAT.t > 30000) {
+    VCHAT.t = Date.now();
+    fetch(VIS + "/health", { signal: AbortSignal.timeout(2000) }).then((r) => (r.ok ? r.json() : null)).then((j) => { VCHAT.name = (j && j.chat) || ""; }, () => { VCHAT.name = ""; });
+  }
+  return VCHAT.name;
+};
+export const visChat = async (messages, maxTokens = 300, ms = 60000) => {
+  const j = await vis("/chat", { messages, max_tokens: maxTokens }, ms);
+  if (j && j.model) { VCHAT.name = j.model; VCHAT.t = Date.now(); }
+  return j && typeof j.text === "string" && j.text.trim() ? j.text : null;
+};
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
 // memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),
 // with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
