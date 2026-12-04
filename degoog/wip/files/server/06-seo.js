@@ -85,6 +85,7 @@ export const SEOJ_N = { judged: 0, mass: 0 };
 const seoDoc = (r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return `${String(r.title || "").slice(0, 200)}\n${h}\n${String(r.snippet || "").replace(/\s+/g, " ").slice(0, 400)}`; };
 export const seoMark = (result) => { let n = 0; for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && SEOJ.get(r.url) >= 0.5) { r.ctSeo = 1; n++; } return n; };
 export const seoQueue = (result) => {
+  kindQueue(result);
   if (!SEO_ON) return 0;
   const add = [];
   for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && !r.visual && r.title && r.snippet && !SEOJ.has(r.url) && !SEOQ.some((x) => x.url === r.url)) add.push({ url: r.url, doc: seoDoc(r) });
@@ -94,7 +95,7 @@ export const seoQueue = (result) => {
 };
 export const seoBusy = (d) => { SEO_BUSY = Math.max(0, SEO_BUSY + d); };
 export const seoDrain = () => {
-  if (SEO_RUN || SEO_BUSY || !SEOQ.length) return SEO_RUN;
+  if (SEO_RUN || SEO_BUSY || (!SEOQ.length && !KINDQ.length)) return SEO_RUN;
   SEO_RUN = (async () => {
     while (SEOQ.length && !SEO_BUSY) {
       const batch = SEOQ.splice(0, 32);
@@ -103,11 +104,58 @@ export const seoDrain = () => {
       batch.forEach((x, i) => { const p = +j.s[i]; SEOJ.set(x.url, p); SEOJ_N.judged++; if (p >= 0.5) SEOJ_N.mass++; });
       while (SEOJ.size > 20000) SEOJ.delete(SEOJ.keys().next().value);
     }
+    while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break;
   })().catch(() => {}).finally(() => { SEO_RUN = null; });
   return SEO_RUN;
 };
 export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, judged: SEOJ_N.judged, mass: SEOJ_N.mass, lowered: autoList().length, rate: SEO_RATES[seoRate(A)] }; };
-export const _seoReset = () => { SEOJ.clear(); SEOQ = []; SEO_BUSY = 0; SEOJ_N.judged = 0; SEOJ_N.mass = 0; };
+// ===== M6: page understanding, beside the hand lists (shadow: the lists still decide) =====
+// Each result (title, site, snippet: what degoog has) is read by the reranker once per address at idle, the same way
+// as the SEO judgment: is it a research paper, a news report, a forum discussion, a shop or buying page, puzzle
+// answers, a social media post, behind a paywall? Kept in memory only. Nothing changes what you see yet: for every
+// judged result the matching hand list's answer (core listKinds: SCHOLAR, SHOP+COMMERCE, PUZZLE, SOCIAL, FORUM_SITE,
+// PAYWALL_SITES) is compared with the model's, and the status feed shows the counts (both / list only / model only).
+// A list is replaced only after a comparison on public labeled data says the model wins (PERSONAL.md M6 notes).
+const KINDS = {
+  paper: "a scholarly research paper or academic publication",
+  news: "a news report about a recent event",
+  forum: "a forum thread, Q&A or discussion where people reply to each other",
+  shop: "a shop, product listing or buying guide meant to sell something",
+  puzzle: "answers or hints to a puzzle, crossword or word game",
+  social: "a social media post",
+  paywall: "an article that needs a paid subscription to read",
+};
+const KINDJ = new Map();
+let KINDQ = [];
+export const KIND_N = { judged: 0, cmp: {} };
+export const kindQueue = (result) => {
+  const add = [];
+  for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && !r.visual && r.title && r.snippet && !KINDJ.has(r.url) && !KINDQ.some((x) => x.url === r.url)) add.push({ url: r.url, doc: seoDoc(r), title: String(r.title) });
+  KINDQ.push(...add);
+  if (KINDQ.length > 400) KINDQ = KINDQ.slice(-400);
+  return add.length;
+};
+const kindStep = async () => {
+  const batch = KINDQ.slice(0, 32), out = batch.map(() => ({}));
+  for (const [k, d] of Object.entries(KINDS)) {
+    if (SEO_BUSY) return false;
+    const j = await vis("/rank", { q: d, docs: batch.map((x) => x.doc), tasks: batch.map(() => `Judge whether this search result is ${d}`) }, 4000);
+    if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) return false; // busy or down: the next search tries again
+    batch.forEach((x, i) => { out[i][k] = +j.s[i] >= 0.5; });
+  }
+  KINDQ.splice(0, batch.length);
+  batch.forEach((x, i) => {
+    KINDJ.set(x.url, out[i]); KIND_N.judged++;
+    let h = ""; try { h = new URL(x.url).hostname; } catch {}
+    const L = listKinds(h, x.title);
+    for (const k of Object.keys(L)) { const c = KIND_N.cmp[k] || (KIND_N.cmp[k] = [0, 0, 0]); if (L[k] && out[i][k]) c[0]++; else if (L[k]) c[1]++; else if (out[i][k]) c[2]++; }
+  });
+  while (KINDJ.size > 20000) KINDJ.delete(KINDJ.keys().next().value);
+  return true;
+};
+export const kindOf = (u) => KINDJ.get(u) || null;
+export const kindStatus = () => ({ judged: KIND_N.judged, ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
+export const _seoReset = () => { KINDJ.clear(); KINDQ = []; KIND_N.judged = 0; KIND_N.cmp = {}; SEOJ.clear(); SEOQ = []; SEO_BUSY = 0; SEOJ_N.judged = 0; SEOJ_N.mass = 0; };
 // Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
 // (your own choices stay), and the counts are deleted
 export const seoGiveBack = () => queueSites(async () => {

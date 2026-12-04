@@ -560,6 +560,15 @@ export const tabLow = (tab, host, title, seen) => {
   return false;
 };
 
+// M6: what each hand list says a result is, for the side-by-side with the model's own reading (server/06 kindQueue).
+// Host lists match the site and its subdomains; COMMERCE/PUZZLE read the title.
+const kindHost = (re, h) => re.test(h);
+const kindSet = (S, h) => { const p = h.split("."); for (let i = 0; i < p.length - 1; i++) if (S.has(p.slice(i).join("."))) return true; return false; };
+export const listKinds = (host, title) => {
+  const h = String(host || "").toLowerCase().replace(/^www\./, ""), t = String(title || "");
+  return { paper: kindHost(SCHOLAR, h), shop: kindHost(SHOP, h) || COMMERCE.test(t), puzzle: PUZZLE.test(t), social: kindHost(SOCIAL, h), forum: kindSet(FORUM_SITE, h), paywall: kindSet(PAYWALL_SITES, h) };
+};
+
 // ===== Relevance (one rule for every topic; no lists, nothing to train or maintain) =====
 // A result has to show it's about the search: it contains one of the search's words (title, address or
 // description), or 2+ engines returned it (they agree), or the search is an identifier (15213, an ISBN, a tracking
