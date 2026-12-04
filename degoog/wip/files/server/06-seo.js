@@ -141,7 +141,7 @@ const kindStep = async () => {
     if (SEO_BUSY) return false;
     const j = await vis("/rank", { q: d, docs: batch.map((x) => x.doc), tasks: batch.map(() => `Judge whether this search result is ${d}`) }, 4000);
     if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) return false; // busy or down: the next search tries again
-    batch.forEach((x, i) => { out[i][k] = +j.s[i] >= 0.5; });
+    batch.forEach((x, i) => { out[i][k] = +j.s[i] >= kindCut(k); }); // F3: calibrated cut (13-eval.js)
   }
   KINDQ.splice(0, batch.length);
   batch.forEach((x, i) => {

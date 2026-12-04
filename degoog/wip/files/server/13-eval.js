@@ -22,7 +22,7 @@ const EVAL_URL = {
 };
 export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
 const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
-const EVAL_V = 1; // bump when the sets or the sampling change
+const EVAL_V = 2; // bump when the sets, the sampling or the metrics change (v2: kind priors, rel low, Zenodo files)
 const evalFile = () => `${DIR}/eval.json`;
 export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
 
@@ -62,7 +62,7 @@ export const evalSummary = (s, y) => {
   let best = { f1: 0, cut: null };
   for (const c of [...new Set(s)]) { const f = evalPrf(s, y, c).f1; if (f > best.f1) best = { f1: f, cut: c }; }
   const r4 = (x) => (x == null ? null : +x.toPrecision(3));
-  return { n: s.length, pos: pos.length, auc: r4(evalAuc(s, y)), cut: r4(cut), ...evalPrf(s, y, cut), old: evalPrf(s, y, 0.5).f1, best: best.f1, bestCut: r4(best.cut), med: r4(pos[pos.length >> 1]) };
+  return { n: s.length, pos: pos.length, low: bl.length ? +bl[0].p.toFixed(3) : null, auc: r4(evalAuc(s, y)), cut: r4(cut), ...evalPrf(s, y, cut), old: evalPrf(s, y, 0.5).f1, best: best.f1, bestCut: r4(best.cut), med: r4(pos[pos.length >> 1]) };
 };
 // nDCG@10 per query over the judged pool (gain 2^grade - 1), averaged: reranking the judged passages only, so it is
 // not comparable with full-collection numbers; it tracks whether a change helps
@@ -89,8 +89,9 @@ const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = M
 export const evalDoc = (text) => { const t = String(text || "").replace(/\s+/g, " ").trim(), m = /^(.{20,200}?[.!?])\s/.exec(t), ti = m ? m[1] : t.slice(0, 120); return `${ti}\n\n${t.slice(ti.length, ti.length + 400).trim()}`; };
 export const evalKindSample = (lines, per = 200) => {
   const rows = lines.map((l) => { const i = l.indexOf("\t"); return i > 0 ? { lab: l.slice(0, i).split(/\s+/), text: l.slice(i + 1) } : null; }).filter((x) => x && x.text.length > 80);
-  const out = {};
+  const out = { prior: {} };
   for (const [k, c] of Object.entries(EVAL_KIND_CODE)) {
+    out.prior[k] = rows.length ? rows.filter((x) => x.lab.includes(c)).length / rows.length : 0; // CORE = a random crawl of the open web: the kind's base rate
     const r = rng(7), pos = shuffle(rows.filter((x) => x.lab.includes(c)), r).slice(0, per), neg = shuffle(rows.filter((x) => !x.lab.includes(c)), r).slice(0, pos.length);
     out[k] = [...pos.map((x) => ({ d: evalDoc(x.text), y: 1 })), ...neg.map((x) => ({ d: evalDoc(x.text), y: 0 }))];
   }
@@ -140,8 +141,11 @@ const evalScore = async (q, docs, task, label) => {
 const evalProbe = async () => {
   try {
     const r = await fetch(EVAL_URL.zenodo, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return { err: `zenodo http ${r.status}` };
-    const j = await r.json(), fl = (j.files || []).map((x) => `${x.key} ${Math.round((x.size || 0) / 1e6)}MB`);
-    return { files: fl.slice(0, 12), labels: fl.some((x) => /label|annot|class|spam/i.test(x)) };
+    const j = await r.json(), md = j.metadata || {};
+    let files = Array.isArray(j.files) ? j.files : j.files && j.files.entries ? Object.values(j.files.entries) : [];
+    if (!files.length) try { const f = await fetch(`${EVAL_URL.zenodo}/files`, { signal: AbortSignal.timeout(20000) }); if (f.ok) { const fj = await f.json(); files = Array.isArray(fj.entries) ? fj.entries : Object.values(fj.entries || {}); } } catch {}
+    const fl = files.map((x) => `${x.key || x.filename || "?"} ${Math.round((x.size || x.filesize || 0) / 1e6)}MB`);
+    return { access: md.access_right || (j.access && j.access.files) || "", files: fl.slice(0, 12), labels: fl.some((x) => /label|annot|class|spam/i.test(x)) };
   } catch (e) { return { err: String((e && e.message) || e).slice(0, 120) }; }
 };
 export const evalRun = async () => {
@@ -163,10 +167,14 @@ export const evalRun = async () => {
       res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(3), ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
     } else res.rel = { n: 0, judged: sets.judged };
     res.kind = {};
+    const prior = sets.kind.prior || {};
     for (const [k, items] of Object.entries(sets.kind)) {
-      if (!items.length) continue;
-      const s = await evalScore(KINDS[k], items.map((x) => x.d), `Judge whether this search result is ${KINDS[k]}`, k);
-      res.kind[k] = evalSummary(s, items.map((x) => x.y));
+      if (k === "prior" || !items.length) continue;
+      const s = await evalScore(KINDS[k], items.map((x) => x.d), `Judge whether this search result is ${KINDS[k]}`, k), y = items.map((x) => x.y);
+      // The sample is balanced (half positives), so its calibrated P is LR / (1 + LR). With the kind's real base rate
+      // pi, P(kind | score) >= 1/2 exactly where that balanced P >= 1 - pi: the cut uses the web's base rate, not 50%.
+      const pi = prior[k] || 0.5, sm = evalSummary(s, y), c = evalCutUp(evalPav(s, y), 1 - pi);
+      res.kind[k] = { ...sm, prior: +pi.toFixed(3), cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), cut50: sm.cut };
     }
     res.seo = await evalProbe();
     res.min = +((Date.now() - t0) / 60000).toFixed(1);
@@ -184,3 +192,10 @@ export const evalSchedule = () => {
 };
 // Status: the summaries only (never documents or queries)
 export const evalStatus = () => (EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) });
+
+// ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
+// kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
+// reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. Relevance: a result folds when its calibrated
+// P(on topic) <= 0.05 (fold = the highest such score); the page gets it through /sites (cal).
+export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
+export const evalCal = () => (EVAL.res && EVAL.res.rel && EVAL.res.rel.n ? { fold: EVAL.res.rel.fold } : null);

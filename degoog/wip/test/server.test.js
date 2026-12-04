@@ -1372,6 +1372,7 @@ test("F1: AUC, isotonic cuts, summary, nDCG", () => {
   const k = evalKindSample(["ID\t" + "x".repeat(100), "NA ne\t" + "y".repeat(100), "IN\t" + "z".repeat(100)]);
   expect(k.forum.map((x) => x.y)).toEqual([1, 0]);
   expect(k.paper).toEqual([]);
+  expect(k.prior.forum).toBeCloseTo(1 / 3);
 });
 test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
   const fs3 = require("fs"), os3 = require("os"), path3 = require("path"), zlib = require("zlib");
@@ -1400,6 +1401,11 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
   expect(st.rel).toMatchObject({ n: 3, pos: 2, auc: 1, judged: 3 });
   expect(st.kind.forum.n).toBeGreaterThan(0);
   expect(st.seo.files[0]).toBe("serps.jsonl.gz 500MB");
+  expect(st.kind.forum.prior).toBeGreaterThan(0);
+  const { kindCut, evalCal } = ix;
+  expect(kindCut("forum")).toBe(st.kind.forum.cut == null ? Infinity : st.kind.forum.cut);
+  expect(kindCut("puzzle")).toBe(0.5); // no labeled set: the model's own p >= 1/2
+  expect(evalCal()).toEqual({ fold: st.rel.fold });
   expect(JSON.stringify(st)).not.toContain("passage"); // metrics only
   _setVis("http://ct-vision:8077");
 });
