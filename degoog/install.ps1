@@ -691,7 +691,7 @@ export const kpFor = (q) => {
   const hit = _kp.get(key);
   if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.v);
   let run = _kpRun.get(key);
-  if (!run) { run = kpRun(name, key).finally(() => _kpRun.delete(key)); _kpRun.set(key, run); }
+  if (!run) { const t0 = Date.now(); run = kpRun(name, key).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
   return run;
 };
 const kpRun = async (name, key) => {
@@ -995,6 +995,10 @@ export const productFor = async (q, urls, check = publicUrl) => {
   const key = `${q.toLowerCase()}\n${urls.join("\n")}`;
   const hit = _prod.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const t0 = Date.now();
+  try { return await productRun(q, urls, check, key); } finally { speedAdd(SPEED.prod, Date.now() - t0); }
+};
+const productRun = async (q, urls, check, key) => {
   const us = urls.filter((u) => { try { return !qvBlocked(new URL(u).hostname.replace(/^www\./, "")); } catch { return false; } }).slice(0, 6);
   const items = await Promise.all(us.map(async (u) => {
     const pg = await pageHtml(u, check).catch(() => null);
@@ -2996,12 +3000,15 @@ export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cach
 // shares one run (INFL).
 const INFL = new Map();
 const RANK_WAIT_MS = 1600, RANK_RUN_MS = 6000;
-// Wikidata + Wikipedia for a name not yet cached: ~1-2 s through WARP; the reranker's wait runs alongside
-const KP_WAIT_MS = 2200;
+// M7: the glance card (Wikidata) and product card asks wait as long as the reranker's own wait (they run alongside it,
+// so that adds nothing), or the median of their own measured network runs (last 50, cache hits not counted) when that
+// is longer; fewer than 5 runs measured: the reranker's wait. Replaced the guesses KP 2200 ms and PROD 1600 ms.
+// A late answer still lands in the cache (the page's own ask, a tab switch or a reload has it).
+export const sideWait = (runs) => { const m = median(runs); return runs.length >= 5 && m != null ? Math.max(RANK_WAIT_MS, m) : RANK_WAIT_MS; };
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
-const SPEED = { rank: [], hook: [], gpu: [], queue: [] };
+const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
@@ -3178,9 +3185,9 @@ const ctResults = async (result, query, params) => {
   const doi = doiNames(result.results).then((n) => { if (n) result.ctPub = 1; }, () => {});
   // The glance card's data comes with the results (v140): the page has it in the pass that draws them, on a reload and
   // after a tab switch too, so the top spot is decided before paint (it used to arrive late and the card was skipped).
-  // Asked in parallel with the reranker; a slow Wikidata answer only waits KP_WAIT_MS, then lands in the cache.
+  // Asked in parallel with the reranker; a slow Wikidata answer only waits sideWait (M7), then lands in the cache.
   const kn = type === "web" && Number((params && params.page) || 1) <= 1 ? kpQuery(q) : null;
-  const kpw = kn ? Promise.race([kpFor(kn).then((v) => { if (v) result.ctKp = { n: kn.toLowerCase(), kp: v }; }, () => {}), new Promise((r) => { const t = setTimeout(r, KP_WAIT_MS); if (t.unref) t.unref(); })]) : null;
+  const kpw = kn ? Promise.race([kpFor(kn).then((v) => { if (v) result.ctKp = { n: kn.toLowerCase(), kp: v }; }, () => {}), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
@@ -3188,12 +3195,11 @@ const ctResults = async (result, query, params) => {
   const pw = type === "web" && Number((params && params.page) || 1) <= 1 ? prodWith(result, q, rs) : null;
   try { await rankPart(result, q, rs, type); } finally { await doi; await kpw; await pw; }
 };
-const PROD_WAIT_MS = 1600;
 export const prodWith = (result, q, rs, check = publicUrl) => {
   const us = rs.map((r) => r && r.url).filter((u) => /^https?:\/\//.test(u || "")).slice(0, 6);
   if (!us.length) return null;
   const run = Promise.all([productFor(q, us, check), srcFor(us).catch(() => null)]).then(([v, src]) => { if (v || src) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null }; }, () => {});
-  return Promise.race([run, new Promise((r) => { const t = setTimeout(r, PROD_WAIT_MS); if (t.unref) t.unref(); })]);
+  return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {
   const key = `${type}|${q}|${rs.map((r) => r.url).join("|")}`;
@@ -3239,7 +3245,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -3800,8 +3806,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v169
-const CT_VER = "v169";
+// clean-titles v170
+const CT_VER = "v170";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -11214,7 +11220,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v169): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v170): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
