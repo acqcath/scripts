@@ -146,7 +146,7 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
   expect(L[0]).toMatchObject({ q: "python lists", tab: "web", page: 1, r: [["https://a.com/x", 2], ["https://b.com/y", null]] });
   expect(L[1]).toMatchObject({ q: "python lists", u: "https://a.com/x", i: 0 });
   expect(L[2].away).toBe(4200);
-  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1, vectors: 0, replay: "0/0", live: false, il: "0/0" });
+  expect(srv.persStatus()).toMatchObject({ on: true, searches: 1, opens: 1, backs: 1, vectors: 0, replay: "0/0", live: false, il: "0/0" });
   expect(srv.cutAdd(0.3)).toBe(true);
   expect(fs.existsSync(path.join(dir, "cut.json"))).toBe(true);
   fs.writeFileSync(path.join(dir, "learned.json"), "{}");
@@ -1330,4 +1330,28 @@ test("server: the AI falls back to ct-vision's chat model; status counts it as a
     if (old === undefined) delete process.env.DEGOOG_PLUGIN_SETTINGS_FILE; else process.env.DEGOOG_PLUGIN_SETTINGS_FILE = old;
     fake.stop(true); srv._setVis("http://ct-vision:8077");
   }
+});
+
+// F6: layout learning and the cutoff prove themselves (Thompson A/B on solved rate) and turn themselves off when losing
+import { betaGreater, armCounts, armPick, layoutArms, layoutProve } from "../files/index.js";
+test("F6: arms, counts, Thompson pick and flag", () => {
+  expect(betaGreater(1, 1, 1, 1)).toBeCloseTo(0.5, 2);
+  expect(betaGreater(30, 2, 2, 30)).toBeGreaterThan(0.99);
+  const mk = (R, on, ok, k) => Array.from({ length: k }, () => ({ q: "x", a: { [R]: on }, ok }));
+  const log = [...mk("N", 1, 0, 20), ...mk("N", 1, 1, 2), ...mk("N", 0, 1, 20), ...mk("N", 0, 0, 2), { q: "y", a: { N: 1 } }];
+  expect(armCounts(log, "N")).toEqual([2, 20, 20, 2]); // an entry with no outcome isn't counted
+  let on = 0; for (let i = 0; i < 200; i++) on += armPick(log, "N");
+  expect(on).toBeLessThan(10); // losing rule: nearly always off, still tried now and then
+  expect(armPick([], "N", () => 0.3)).toBe(1); // no data: a fair draw (ties keep the rule)
+  _learnReset({ log, stat: { "video|doing|steps": { forums: 3 } } });
+  const p = layoutProve();
+  expect(p.layout).toBe("2/20 vs 20/2");
+  expect(p.flag).toContain("layout");
+  expect(p.flag).not.toContain("cut");
+  const n = { f: { video: 1 }, n: { doing: 1 }, s: { steps: 1 } };
+  const a = layoutArms(n, "new words");
+  expect(Object.keys(a)).toEqual(["N"]); // no cutoff kept: the cutoff gets no arm
+  _learnReset({ log: [{ q: "same", a: { N: 0 } }], stat: {} });
+  expect(layoutArms(n, "same")).toEqual({ N: 0 }); // a reload keeps its arms
+  _learnReset();
 });

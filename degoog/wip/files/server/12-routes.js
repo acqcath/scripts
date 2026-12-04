@@ -134,8 +134,11 @@ export const routes = [
     path: "/needs",
     async handler(req) {
       const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300), n = await needsFor(q);
-      if (n && SHOW_LEARN()) learnSearch(q, n).catch(() => {}); // never waited on: the search goes on at once
-      return jsonOut({ n: n ? { ...(SHOW_LEARN() ? learnNudge(n) : n), cut: cutNow() } : null });
+      if (!n) return jsonOut({ n: null });
+      if (!SHOW_LEARN()) return jsonOut({ n: { ...n, cut: cutNow() } });
+      const ar = layoutArms(n, q); // F6: each rule that would act is on or off for this search by its own A/B record
+      learnSearch(q, n, Date.now(), aiAsk, ar).catch(() => {}); // never waited on: the search goes on at once
+      return jsonOut({ n: { ...(ar.N === 0 ? n : learnNudge(n)), cut: ar.C === 0 ? null : cutNow() } });
     },
   },
   {

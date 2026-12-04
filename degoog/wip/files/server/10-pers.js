@@ -302,7 +302,9 @@ export const persShadow = () => {
   return PRUN;
 };
 const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
-export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PROVE ? { prove: PROVE } : {}) }; };
+export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PERSONAL ? { prove: persProve() } : {}) }; };
+// pers.prove: per-rule wins/losses from the recorder (proveFrom) + layout learning and the cutoff's A/B (F6)
+const persProve = () => { const lp = layoutProve(); return { ...(PROVE || {}), layout: lp.layout, cut: lp.cut, flag: [...((PROVE && PROVE.flag) || []), ...lp.flag] }; };
 export const _persGateReset = () => { PGATE = null; };
 // sidesFor answers, remembered per search (no boost where credible sources disagree)
 const SPLIT = new Map();

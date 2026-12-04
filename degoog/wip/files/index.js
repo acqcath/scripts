@@ -2371,20 +2371,21 @@ const SAME_SYS = "Two searches by one person, a few minutes apart. Answer with o
   "looks for the same thing as the first (the first didn't give it: reworded, narrowed, fixed), NEXT if it is a " +
   "different or follow-up question (the first was answered).";
 export const sameParse = (t) => { const m = /\b(same|next)\b/i.exec(String(t || "")); return m ? m[1].toLowerCase() : null; };
-const credit = (e) => { if (e && e.open && e.k && !e.done) { const st = (UNS.stat[e.k] ||= {}); st[e.open] = (st[e.open] || 0) + 1; e.done = 1; } };
+const credit = (e) => { if (e && e.open && e.k && !e.done) { const st = (UNS.stat[e.k] ||= {}); st[e.open] = (st[e.open] || 0) + 1; e.done = 1; e.ok = 1; } };
 // A new search: the one before it is judged (only inside the window, by ai-summary's model) and credited if solved
-export const learnSearch = async (q, n, now = Date.now(), ask = aiAsk) => {
+export const learnSearch = async (q, n, now = Date.now(), ask = aiAsk, arms = null) => {
   const L = learnLoad(), k = needsKey(n);
   L.log = L.log.filter((e) => now - e.t < 30 * 86400000);
   const prev = L.log[L.log.length - 1];
   if (prev && prev.q.toLowerCase() === q.toLowerCase()) return; // the same page again (reload, endless scroll)
   const win = learnWindow(L.log), e = { t: now, q, k, open: "" };
+  if (arms && Object.keys(arms).length) e.a = arms; // F6: which rules acted on this search (its A/B arms)
   L.log.push(e);
   if (L.log.length > 2000) L.log.splice(0, L.log.length - 2000);
   if (prev && !prev.done) {
     if (win != null && now - prev.t < win) {
       const v = sameParse(await ask([{ role: "system", content: SAME_SYS }, { role: "user", content: `First: ${prev.q}\nSecond: ${q}` }], 5).catch(() => null));
-      if (v === "same") prev.done = 1; // unsolved: what was opened from it gets no credit
+      if (v === "same") { prev.done = 1; prev.ok = 0; } // unsolved: what was opened from it gets no credit
       else if (v === "next") credit(prev);
     } else credit(prev);
   }
@@ -2400,6 +2401,42 @@ export const learnOpen = (q, kind) => {
 const SHOW_LEARN = () => PERSONAL; // M1: part of Personalized results (its own switch is gone)
 export const learnNudge = (n) => (n ? nudgeNeeds(n, learnLoad().stat[needsKey(n)]) : n);
 export const _learnReset = (x) => { UNS = x || { log: [], stat: {} }; };
+
+// ===== F6: layout learning (N) and the first-screen cutoff (C) prove themselves on your own searches =====
+// Every search where a rule would act is a trial: Thompson sampling on the solved rate with the rule vs without
+// (Beta(1 + solved, 1 + unsolved) per arm, one draw each, the higher draw's arm is used). The better arm gets most
+// searches and the other keeps being tried, so a rule that starts losing turns itself off and comes back if it wins
+// again (self-reversing; no fixed share or cut-off). Solved = a link was opened and the next search inside your window
+// wasn't the same need; unsolved = it was (learnSearch); anything else isn't counted. Log window: 30 days.
+// Flag = the rule's arm is worse than going without at 95% posterior probability (status pers.prove.flag).
+const betaDraw = (a, b, rnd = Math.random) => { const u = Array.from({ length: a + b - 1 }, rnd).sort((x, y) => x - y); return u[a - 1]; }; // a-th of a+b-1 uniforms ~ Beta(a, b)
+export const betaGreater = (a1, b1, a0, b0) => { // P(X1 > X0), X ~ Beta, on a grid
+  const K = 2000, ld = (x, a, b) => (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x), xs = Array.from({ length: K }, (_, i) => (i + 0.5) / K);
+  const w = (a, b) => { const l = xs.map((x) => ld(x, a, b)), m = Math.max(...l), e = l.map((v) => Math.exp(v - m)), t = e.reduce((p, v) => p + v, 0); return e.map((v) => v / t); };
+  const p1 = w(a1, b1), p0 = w(a0, b0); let c0 = 0, r = 0;
+  for (let i = 0; i < K; i++) { r += p1[i] * (c0 + p0[i] / 2); c0 += p0[i]; }
+  return r;
+};
+export const armCounts = (log, R) => { const c = [0, 0, 0, 0]; for (const e of log || []) if (e.a && e.a[R] != null && e.ok != null) c[(e.a[R] ? 0 : 2) + (e.ok ? 0 : 1)]++; return c; }; // [solved with, unsolved with, solved without, unsolved without]
+export const armPick = (log, R, rnd = Math.random) => { const [s1, f1, s0, f0] = armCounts(log, R); return betaDraw(1 + s1, 1 + f1, rnd) >= betaDraw(1 + s0, 1 + f0, rnd) ? 1 : 0; };
+// The arms for this search: only rules that would change something get one; a reload of the same words keeps its arms
+export const layoutArms = (n, q, rnd = Math.random) => {
+  const L = learnLoad(), last = L.log[L.log.length - 1];
+  if (last && last.q.toLowerCase() === String(q).toLowerCase()) return last.a || {};
+  const a = {}, st = L.stat[needsKey(n)];
+  if (st && Object.values(st).some((v) => v > 0)) a.N = armPick(L.log, "N", rnd);
+  if (cutNow() != null) a.C = armPick(L.log, "C", rnd);
+  return a;
+};
+export const layoutProve = () => {
+  const L = learnLoad(), out = { flag: [] };
+  for (const [R, name] of [["N", "layout"], ["C", "cut"]]) {
+    const [s1, f1, s0, f0] = armCounts(L.log, R);
+    out[name] = `${s1}/${f1} vs ${s0}/${f0}`; // solved/unsolved with the rule vs without
+    if (s1 + f1 > 0 && s0 + f0 > 0 && betaGreater(1 + s1, 1 + f1, 1 + s0, 1 + f0) <= 0.05) out.flag.push(name);
+  }
+  return out;
+};
 export const needsFor = async (q) => {
   q = String(q || "").trim().slice(0, 300);
   if (!q || q.startsWith("!")) return null;
@@ -2843,7 +2880,9 @@ export const persShadow = () => {
   return PRUN;
 };
 const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
-export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PROVE ? { prove: PROVE } : {}) }; };
+export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PERSONAL ? { prove: persProve() } : {}) }; };
+// pers.prove: per-rule wins/losses from the recorder (proveFrom) + layout learning and the cutoff's A/B (F6)
+const persProve = () => { const lp = layoutProve(); return { ...(PROVE || {}), layout: lp.layout, cut: lp.cut, flag: [...((PROVE && PROVE.flag) || []), ...lp.flag] }; };
 export const _persGateReset = () => { PGATE = null; };
 // sidesFor answers, remembered per search (no boost where credible sources disagree)
 const SPLIT = new Map();
@@ -3442,8 +3481,11 @@ export const routes = [
     path: "/needs",
     async handler(req) {
       const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300), n = await needsFor(q);
-      if (n && SHOW_LEARN()) learnSearch(q, n).catch(() => {}); // never waited on: the search goes on at once
-      return jsonOut({ n: n ? { ...(SHOW_LEARN() ? learnNudge(n) : n), cut: cutNow() } : null });
+      if (!n) return jsonOut({ n: null });
+      if (!SHOW_LEARN()) return jsonOut({ n: { ...n, cut: cutNow() } });
+      const ar = layoutArms(n, q); // F6: each rule that would act is on or off for this search by its own A/B record
+      learnSearch(q, n, Date.now(), aiAsk, ar).catch(() => {}); // never waited on: the search goes on at once
+      return jsonOut({ n: { ...(ar.N === 0 ? n : learnNudge(n)), cut: ar.C === 0 ? null : cutNow() } });
     },
   },
   {
