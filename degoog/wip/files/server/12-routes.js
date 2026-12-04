@@ -390,6 +390,28 @@ export const routes = [
     },
   },
   {
+    // M5: Settings > Browser history links here: import a history file, delete everything Personalized results kept
+    method: "get",
+    path: "/history",
+    handler: () => new Response(histPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
+  },
+  {
+    method: "get",
+    path: "/history.json",
+    handler: () => jsonOut({ on: PERSONAL, searches: persCount().s, imported: PERSONAL ? histCount() : 0 }),
+  },
+  {
+    method: "post",
+    path: "/import",
+    // X-CT required: a custom header needs a CORS preflight, so another website can't post here from your browser
+    async handler(req) { if (!req.headers.get("X-CT")) return jsonOut({ ok: false }); let b = null; try { b = new Uint8Array(await req.arrayBuffer()); } catch {} return jsonOut(b && b.length ? await histImport(b) : { ok: false, why: "format" }); },
+  },
+  {
+    method: "post",
+    path: "/delete",
+    async handler(req) { if (!req.headers.get("X-CT")) return jsonOut({ ok: false }); await persDrop(); return jsonOut({ ok: true }); },
+  },
+  {
     // M4: a page you kept twice for these words, for the search box's suggestions while you type them (on only)
     method: "get",
     path: "/refind",
@@ -495,6 +517,7 @@ export default {
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Prefer: moved up, no 2-per-site limit. Lower: moved down. Hide: never shown. Same list as Prefer / Normal / Lower / Hide in each result's menu, kept in degoog's own block and score lists.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["prefer", "normal", "lower", "hide"], optionLabels: ["Prefer", "Normal", "Lower", "Hide"], default: "prefer" }] },
     { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, stale \"best 20XX\" lists, or that the AI model judged mass-produced SEO content (checked after the search, so it never slows one) move down on that page. With Personalized results on, a site that shows these signs on most of its recent appearances is also set to Lower, marked auto in the result menu, and goes back to Normal by itself when it stops. Only Lower, never Hide, and your own choice for a site always wins." },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
+    { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],
   configure(s) {
     sitesFromSettings(s ? s.sites : undefined);

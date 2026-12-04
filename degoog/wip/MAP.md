@@ -232,6 +232,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pcListen` :156
   - `searchSeen` :166
 
+## server/10-hist.js (116 lines)
+- **Import browser history (Settings > Browser history; Personalized results on only)** :3
+  - `HIST_IMP` :14
+  - `histSearchQ` :17
+  - `unwrap` :26
+  - `histPairs` :28
+  - `histRead` :46
+  - `histImport` :82
+  - `histLines` :99
+  - `histCount` :100
+  - `histPage` :102
+  - `load` :113
+
 ## server/10-needs.js (244 lines)
   - `needsParse` :22
   - `cutFile` :34
@@ -272,7 +285,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persHas` :236
   - `persSet` :237
 
-## server/10-pers.js (406 lines)
+## server/10-pers.js (419 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -282,38 +295,39 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shrink` :78
   - `pav` :81
   - `persHistory` :89
-  - `kernelWidth` :144
-  - `persModel` :150
-  - `persWeights` :182
-  - `persOrder` :197
-  - `persReplay` :220
-  - `persGateOn` :238
-- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :242
-  - `gammaAbove1` :249
-  - `persQuickFrom` :250
-  - `quickHas` :270
-  - `persQuick` :271
-  - `_persQuickSet` :272
-  - `gateRead` :273
-  - `persLines` :274
-  - `persShadow` :276
-  - `persShadowSoon` :293
-  - `persGate` :294
-  - `_persGateReset` :295
-  - `splitSeen` :298
-  - `persSplit` :299
-- **M4: live, behind the replay gate, proven again by team-draft interleaving** :301
-  - `ilWins` :315
-  - `persLiveModel` :326
-  - `losing` :340
-  - `sittingCtx` :342
-  - `teamDraft` :349
-  - `persLive` :363
-  - `persRefind` :394
-  - `persLiveReady` :402
-  - `persVeto` :403
-  - `_persLiveSet` :404
-  - `persLiveFrom` :405
+  - `kernelWidth` :145
+  - `persModel` :151
+  - `persWeights` :188
+  - `persOrder` :205
+  - `persReplay` :228
+  - `persGateOn` :246
+- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :250
+  - `gammaAbove1` :257
+  - `persQuickFrom` :258
+  - `quickHas` :278
+  - `persQuick` :279
+  - `_persQuickSet` :280
+  - `gateRead` :281
+  - `persLines` :282
+  - `persLogLines` :283
+  - `persShadow` :285
+  - `persShadowSoon` :302
+  - `persGate` :303
+  - `_persGateReset` :304
+  - `splitSeen` :307
+  - `persSplit` :308
+- **M4: live, behind the replay gate, proven again by team-draft interleaving** :310
+  - `ilWins` :324
+  - `persLiveModel` :335
+  - `losing` :353
+  - `sittingCtx` :355
+  - `teamDraft` :362
+  - `persLive` :376
+  - `persRefind` :407
+  - `persLiveReady` :415
+  - `persVeto` :416
+  - `_persLiveSet` :417
+  - `persLiveFrom` :418
 
 ## server/11-rank.js (319 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -349,7 +363,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :282
   - `rankPart` :288
 
-## server/12-routes.js (549 lines)
+## server/12-routes.js (572 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -387,13 +401,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/eol` :364
   - route `/aiimg` :374
   - route `/seo` :384
-  - route `/refind` :395
-  - route `/rec` :401
-  - route `/prefs` :406
-  - route `/perf` :412
-  - route `/learn` :428
-  - route `/yt` :441
-  - route `/hd` :451
+  - route `/history` :395
+  - route `/import` :405
+  - route `/delete` :411
+  - route `/refind` :417
+  - route `/rec` :423
+  - route `/prefs` :428
+  - route `/perf` :434
+  - route `/learn` :450
+  - route `/yt` :463
+  - route `/hd` :473
 
 ## page/01-base.js (237 lines)
   - `bridge` :3

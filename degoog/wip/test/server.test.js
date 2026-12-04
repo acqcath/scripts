@@ -1101,6 +1101,66 @@ test("M4: team-draft interleaving behind the gate; Google's order logged; never 
   srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, fs.mkdtempSync(path.join(os.tmpdir(), "ct-m4b-")));
 });
 
+test("M5: browser history import (Chrome, Firefox, Safari, Takeout) keeps only search -> page pairs; re-finding evidence only; delete all", async () => {
+  const srv = await import("../files/index.js");
+  const { Database } = await import("bun:sqlite");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-m5-"));
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, dir);
+  srv.default.init({ id: "clean-titles", dir });
+  const T0 = Date.UTC(2026, 5, 1);
+  const file = (name, sql) => { const f = path.join(dir, name); const db = new Database(f); db.exec(sql); db.close(); const b = new Uint8Array(fs.readFileSync(f)); fs.rmSync(f); return b; };
+  // Chrome: search visit 1 -> result visit 2 (from_visit 1); visit 3 typed (no referrer)
+  const cu = (ms) => (ms + 11644473600000) * 1000;
+  const chrome = file("History", `create table urls(id integer primary key, url text); create table visits(id integer primary key, url integer, visit_time integer, from_visit integer);
+    insert into urls values (1, 'https://www.google.com/search?q=Rust+Book'), (2, 'https://doc.rust-lang.org/book/'), (3, 'https://news.example.com/');
+    insert into visits values (1, 1, ${cu(T0)}, 0), (2, 2, ${cu(T0 + 4000)}, 1), (3, 3, ${cu(T0 + 9000)}, 0);`);
+  const fx = file("places.sqlite", `create table moz_places(id integer primary key, url text); create table moz_historyvisits(id integer primary key, from_visit integer, place_id integer, visit_date integer);
+    insert into moz_places values (1, 'https://duckduckgo.com/?q=rust+book'), (2, 'https://doc.rust-lang.org/book/');
+    insert into moz_historyvisits values (1, 0, 1, ${(T0 + 86400e3) * 1000}), (2, 1, 2, ${(T0 + 86400e3 + 3000) * 1000});`);
+  const sf = file("History.db", `create table history_items(id integer primary key, url text); create table history_visits(id integer primary key, history_item integer, visit_time real);
+    insert into history_items values (1, 'https://www.bing.com/search?q=x');
+    insert into history_visits values (1, 1, ${(T0 - 978307200000) / 1000});`);
+  // Off: nothing kept
+  srv.default.configure({});
+  expect(await srv.histImport(chrome)).toEqual({ ok: false, why: "off" });
+  srv.default.configure({ personal: true });
+  expect(await srv.histImport(chrome)).toMatchObject({ ok: true, kind: "chrome", pairs: 1 });
+  expect(await srv.histImport(fx)).toMatchObject({ ok: true, kind: "firefox", pairs: 1 });
+  expect(await srv.histImport(sf)).toMatchObject({ ok: true, kind: "safari", pairs: 0 });
+  expect(await srv.histImport(new TextEncoder().encode("not a history"))).toEqual({ ok: false, why: "format" });
+  // Importing the same file again adds nothing
+  await srv.histImport(chrome);
+  expect(srv.histCount()).toBe(2);
+  // Takeout My Activity: pairs a Visited with the search before it only within the file's own sitting gap
+  const act = [];
+  for (let i = 0; i < 30; i++) {
+    const t = T0 + i * 6 * 3600e3;
+    act.push({ title: `Searched for topic ${i}`, titleUrl: `https://www.google.com/search?q=topic+${i}`, time: new Date(t).toISOString() });
+    act.push({ title: "Visited x", titleUrl: `https://www.google.com/url?q=https://site${i}.com/page`, time: new Date(t + 20e3 + (i % 5) * 1e3).toISOString() });
+  }
+  expect(srv.histPairs(act.map((x) => ({ t: Date.parse(x.time), u: x.titleUrl.includes("/url?") ? new URL(x.titleUrl).searchParams.get("q") : x.titleUrl }))).length).toBe(30);
+  const tk = await srv.histImport(new TextEncoder().encode(JSON.stringify(act)));
+  expect(tk).toMatchObject({ ok: true, kind: "takeout-activity", pairs: 30 });
+  // "rust book" led to the same page twice: a re-found page; the import only feeds page-level evidence
+  srv._persLiveSet(srv.persLiveFrom([...fs.readFileSync(path.join(dir, "personal", "import.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))]));
+  expect(srv.persRefind("rust")).toEqual({ q: "rust book", u: "https://doc.rust-lang.org/book/" });
+  const M = srv.persModel(srv.persHistory(fs.readFileSync(path.join(dir, "personal", "import.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))));
+  expect(M.site.size).toBe(0);
+  expect(M.url.get("https://doc.rust-lang.org/book/").length).toBe(2);
+  // Settings page + delete all (a custom header is required: no cross-site posts)
+  const r = (p) => srv.routes.find((x) => x.path === p);
+  expect(await (await r("/history").handler(new Request("http://l/history"))).text()).toContain("Delete all");
+  expect(await (await r("/history.json").handler(new Request("http://l/history.json"))).json()).toEqual({ on: true, searches: 0, imported: 32 });
+  expect(await (await r("/delete").handler(new Request("http://l/delete", { method: "POST" }))).json()).toEqual({ ok: false });
+  expect(fs.existsSync(path.join(dir, "personal", "import.jsonl"))).toBe(true);
+  expect(await (await r("/delete").handler(new Request("http://l/delete", { method: "POST", headers: { "X-CT": "1" } }))).json()).toEqual({ ok: true });
+  expect(fs.existsSync(path.join(dir, "personal"))).toBe(false);
+  expect(srv.persRefind("rust")).toBe(null);
+  srv.default.configure({});
+  await srv.persSet(false);
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, fs.mkdtempSync(path.join(os.tmpdir(), "ct-m5b-")));
+});
+
 test("M3: two-component fits only when BIC prefers them; prior strength from real spread", async () => {
   const srv = await import("../files/index.js");
   const xs = [];
