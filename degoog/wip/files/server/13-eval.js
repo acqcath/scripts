@@ -243,9 +243,13 @@ export const _kindScoresReset = () => { for (const k of Object.keys(KSC)) delete
 // is the Bayes point) with precision/recall/F1. Unlisted spam counts as clean, so precision is a lower bound.
 // Once the run is complete the live judgment uses the best variant and its cut (it was p >= 1/2 on one prompt, which
 // never said yes). The searches bypass the results hook (nothing recorded, no learning, no engine stats).
+// v181: the first run (v179: ECIR-24's product queries) found 0 listed sites among 717 results from 351 sites: those
+// lists target how-to and AI content farms, not product roundups. So the queries are now a random sample of real Bing
+// searches (MS MARCO's public queries, gz-compressed tar of tab-separated id + query) and the labels the union of two
+// curated English lists: BadWebsiteBlocklist (popcar2, evidence issue per site) and ai-content-blocklist (agsimmons).
 const BENCH_URL = {
-  q: "https://raw.githubusercontent.com/webis-de/ecir24-seo-spam-in-search-engines/main/serp_crawler/resources/product-queries.txt",
-  labels: "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
+  q: "https://msmarco.z22.web.core.windows.net/msmarcoranking/queries.tar.gz",
+  labels: ["https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt", "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt"],
 };
 export const _benchUrls = (o) => Object.assign(BENCH_URL, o || {}); // tests
 export const SEO_VARS = [
@@ -254,10 +258,10 @@ export const SEO_VARS = [
   { q: "content farm page stuffed with keywords", t: "Judge whether this search result comes from a content farm: generic, mass-produced or AI-written text stuffed with search keywords, on a site that publishes about everything" },
 ];
 // 300 queries: ~6,000 judged results, enough for each AUC's standard error to be ~0.01-0.02 (reported as se)
-const BENCH_Q = 300, BENCH_V = 1;
+const BENCH_Q = 300, BENCH_V = 2;
 const benchFile = () => `${DIR}/eval-data/seo-bench-v${BENCH_V}.json`;
 export const BENCH = { state: "idle", i: 0, rows: [], qs: null, lab: null, err: "" };
-export const blockDomains = (txt) => { const out = new Set(); for (const l of String(txt).split("\n")) { const m = /^\*:\/\/(?:\*\.)?([a-z0-9.-]+\.[a-z]{2,})\/\*/i.exec(l.trim()); if (m) out.add(m[1].toLowerCase()); } return out; };
+export const blockDomains = (txt) => { const out = new Set(); for (const l of String(txt).split("\n")) { const m = /^\*:\/\/(?:\*\.|www\.)?([a-z0-9.-]+\.[a-z]{2,})\/\*/i.exec(l.trim()); if (m) out.add(m[1].toLowerCase()); } return out; };
 const benchHost = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 export const benchListed = (h, lab) => { for (let d = h; d; d = d.includes(".") ? d.slice(d.indexOf(".") + 1) : "") { if (lab.has(d)) return true; if (!d.includes(".")) break; } return false; };
 // Hanley & McNeil (1982) standard error of an AUC
@@ -283,10 +287,12 @@ export const benchStep = async () => {
   const hs = globalThis.__ctHS, hp = globalThis.__ctHP;
   if (!hs || !hp) { BENCH.state = "waiting for a first search"; return false; }
   if (!BENCH.qs) {
-    const qt = await (await fetch(BENCH_URL.q, { signal: AbortSignal.timeout(60000) })).text();
-    const all = qt.split("\n").map((x) => x.trim()).filter(Boolean);
-    BENCH.qs = shuffle(all, rng(11)).slice(0, BENCH_Q);
-    BENCH.lab = blockDomains(await (await fetch(BENCH_URL.labels, { signal: AbortSignal.timeout(60000) })).text());
+    // reservoir sample (Vitter's R, seeded): one pass, BENCH_Q queries kept, whatever the file's size
+    const r = rng(11), qs = []; let seen = 0;
+    await evalLines(BENCH_URL.q, (l) => { const m = /(\d+)\t([^\t]{3,200})$/.exec(l.replace(/\0/g, "")); if (!m) return; seen++; if (qs.length < BENCH_Q) qs.push(m[2].trim()); else { const j = Math.floor(r() * seen); if (j < BENCH_Q) qs[j] = m[2].trim(); } }, /\.gz$/.test(BENCH_URL.q));
+    BENCH.qs = qs;
+    BENCH.lab = new Set();
+    for (const u of [].concat(BENCH_URL.labels)) for (const d of blockDomains(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text())) BENCH.lab.add(d);
     if (!BENCH.qs.length || !BENCH.lab.size) throw new Error("bench sets empty");
   }
   if (BENCH.i >= BENCH.qs.length) { BENCH.state = "done"; return false; }

@@ -1451,8 +1451,8 @@ test("v178: EM prior recovers the mix; kindYes uses it", () => {
   EVAL.blk = null; EVAL.res = null; _kindScoresReset();
 });
 test("v178: block list parse, listed by parent domain, AUC SE, metrics", () => {
-  const lab = blockDomains("---\nname: x\n# c\n*://*.spam.com/*\n*://farm.net/*\nbad line\n");
-  expect([...lab]).toEqual(["spam.com", "farm.net"]);
+  const lab = blockDomains("---\nname: x\n# c\n*://*.spam.com/*\n*://farm.net/*\n*://www.kit.com/*\nbad line\n");
+  expect([...lab]).toEqual(["spam.com", "farm.net", "kit.com"]);
   expect(benchListed("blog.spam.com", lab)).toBe(true);
   expect(benchListed("notspam.com", lab)).toBe(false);
   expect(aucSe(0.8, 50, 500)).toBeGreaterThan(0.01);
@@ -1464,14 +1464,14 @@ test("v178: block list parse, listed by parent domain, AUC SE, metrics", () => {
 test("v178: bench step runs a public query through degoog's search directly and judges each result per variant", async () => {
   const srv = Bun.serve({ port: 0, fetch(req) {
     const u = new URL(req.url);
-    if (u.pathname === "/q") return new Response("best x\nbest y\n");
+    if (u.pathname === "/q") return new Response("1\tbest x\n2\tbest y\n");
     if (u.pathname === "/l") return new Response("*://*.spam.com/*\n");
     if (u.pathname === "/rank") return req.json().then((b) => Response.json({ s: b.docs.map((d) => (/spam\.com/.test(d) ? 0.8 : 0.01)) }));
     if (u.pathname === "/health") return Response.json({});
     return new Response("no", { status: 404 });
   } });
   const b = `http://localhost:${srv.port}`;
-  _benchUrls({ q: b + "/q", labels: b + "/l" }); _setVis(b); _evalIdleMs(0);
+  _benchUrls({ q: b + "/q", labels: [b + "/l"] }); _setVis(b); _evalIdleMs(0);
   let calls = 0;
   globalThis.__ctHS = async (p) => { calls++; return { results: [{ url: "https://www.spam.com/a", title: "Best " + p.query, snippet: "top picks" }, { url: "https://good.org/r", title: "Review", snippet: "we tested" }] }; };
   globalThis.__ctHP = { searchType: "web", page: 1 };
