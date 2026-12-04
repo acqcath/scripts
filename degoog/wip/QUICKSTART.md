@@ -3,6 +3,7 @@
 ## Fast paths (use these exactly; read the rest only when the task needs it)
 - Health/status check: no clone. One command: `curl -s 'https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=3h' | tail -1` (fields: `ver`, `flags` = reports waiting, `issue`, `job`, `eng`). Answer from it, done.
 - Small edit to this repo (a doc line, a note): add_repo(acqcath, scripts, access="push") FIRST, then ONE command: sparse clone (see "Fastest clone"), edit, commit, `git -c push.negotiate=true push -u origin <branch>`, `gh api repos/acqcath/scripts/pulls -f title=.. -f head=<branch> -f base=main -f body=.. --jq .number`, `gh api -X PUT repos/acqcath/scripts/pulls/<n>/merge -f merge_method=squash`. Never `gh pr create`/`gh pr merge` (GraphQL blocked), never `gh auth status` (always fails, irrelevant).
+- Slow = any failed or retried call, or more tool calls than the fast path lists (health check: 1 call, measured 0.4 s on 2026-12-04; small edit: add_repo + 1 command). Hit one → add the faster version here the same turn.
 - Read sections by grepping their heading, not keyword hits mid-file.
 
 ## Every degoog chat, first: Flags
