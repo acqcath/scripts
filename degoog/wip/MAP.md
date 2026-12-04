@@ -350,7 +350,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (321 lines)
+## server/11-rank.js (327 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -360,30 +360,30 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `cached` :44
   - `shapeFor` :45
   - `askFor` :53
-  - `sumFor` :69
-  - `sidesFor` :77
-  - `sideWait` :93
-  - `speedAdd` :98
-  - `median` :99
-  - `rankWait` :100
-  - `globalThis.__ctResults` :101
-- **Video channels (v164)** :133
-  - `ytId` :140
-  - `chOf` :150
-  - `chWith` :162
-- **Thin Web results look wider (v160)** :169
-  - `relaxQ` :178
-  - `widen` :185
-- **Google's order leads (v153)** :215
-  - `googleLead` :225
-  - `leadStatus` :235
-- **Engine health from your own searches (v152)** :237
-  - `engFailing` :243
-  - `engAdd` :244
-  - `engStatus` :258
-  - `ctResults` :264
-  - `prodWith` :284
-  - `rankPart` :290
+  - `sumFor` :74
+  - `sidesFor` :83
+  - `sideWait` :99
+  - `speedAdd` :104
+  - `median` :105
+  - `rankWait` :106
+  - `globalThis.__ctResults` :107
+- **Video channels (v164)** :139
+  - `ytId` :146
+  - `chOf` :156
+  - `chWith` :168
+- **Thin Web results look wider (v160)** :175
+  - `relaxQ` :184
+  - `widen` :191
+- **Google's order leads (v153)** :221
+  - `googleLead` :231
+  - `leadStatus` :241
+- **Engine health from your own searches (v152)** :243
+  - `engFailing` :249
+  - `engAdd` :250
+  - `engStatus` :264
+  - `ctResults` :270
+  - `prodWith` :290
+  - `rankPart` :296
 
 ## server/12-routes.js (575 lines)
   - `statusNow` :7
@@ -905,7 +905,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1040 lines)
+## custom.css (1043 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -980,38 +980,39 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Featured snippet :750
 - v150 :752
 - v161 ⚑ snippet card :761
-- ===== AI summary spot :780
-- The panel over the 3 lines :795
-- Opened with ⌄ (your tap) :803
-- CMU card details :811
-- Sports card :818
-- Knowledge panel (spec 3) :835
-- Glance card (v104) :843
-- Same-shape results (spec 8) :857
-- "Only reddit :859
-- "Open archived copy" :862
-- Images row (spec 12) :866
-- Quick view :874
-- Meaning switcher (v105) :887
-- the glance card's meanings (v135) :893
-- Ask AI in the glance card (v140) :895
-- Site icons are back (user, 2026-11-23) :913
-- Menu lines are tap targets :916
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :919
-- Line breaks, the middle ground (v146 ⚑) :932
-- Phones :943
-- Image/video preview :949
-- Preview (v108, every tab with one, phone and PC) :953
-- PC :958
-- Image AI :962
-- v132 :964
-- ===== M4 :969
-- CJK opening bracket first in a title or snippet :996
-- Loading placeholders in the shape of what comes (script :1000
-- A picture tile's frame before (and, on screen, after) its picture arrives :1014
-- "Fixed" note (page/06 fixedNote) :1022
-- The tab row and the Tools fields under it always sit above the results for taps :1033
-- v161 :1036
+- v178 ⚑ (a tap on its edge missed it) :772
+- ===== AI summary spot :783
+- The panel over the 3 lines :798
+- Opened with ⌄ (your tap) :806
+- CMU card details :814
+- Sports card :821
+- Knowledge panel (spec 3) :838
+- Glance card (v104) :846
+- Same-shape results (spec 8) :860
+- "Only reddit :862
+- "Open archived copy" :865
+- Images row (spec 12) :869
+- Quick view :877
+- Meaning switcher (v105) :890
+- the glance card's meanings (v135) :896
+- Ask AI in the glance card (v140) :898
+- Site icons are back (user, 2026-11-23) :916
+- Menu lines are tap targets :919
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :922
+- Line breaks, the middle ground (v146 ⚑) :935
+- Phones :946
+- Image/video preview :952
+- Preview (v108, every tab with one, phone and PC) :956
+- PC :961
+- Image AI :965
+- v132 :967
+- ===== M4 :972
+- CJK opening bracket first in a title or snippet :999
+- Loading placeholders in the shape of what comes (script :1003
+- A picture tile's frame before (and, on screen, after) its picture arrives :1017
+- "Fixed" note (page/06 fixedNote) :1025
+- The tab row and the Tools fields under it always sit above the results for taps :1036
+- v161 :1039
 
 ## vision/app.py (277 lines)
   - `load` :21

@@ -769,8 +769,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip.ct-ai-wait, .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; justify-content: space-around; }
 .ct-snip-foot { display: flex; align-items: center; gap: 12px; height: 28px; }
 .ct-snip-foot .ct-ans-src { flex: 1 1 auto; min-width: 0; min-height: 0; margin: 0; display: block; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-snip-ai { flex: none; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: var(--bg-light); color: var(--text-primary); font-size: 13px; line-height: 28px; cursor: pointer; white-space: nowrap; }
+/* v178 ⚑ (a tap on its edge missed it): one width for every label (✦ AI / Info / Snippet / Hide AI), so it never
+   moves under the finger, and an 8px hit area around it on every pointer */
+.ct-snip-ai { position: relative; box-sizing: border-box; min-width: 84px; text-align: center; flex: none; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: var(--bg-light); color: var(--text-primary); font-size: 13px; line-height: 28px; cursor: pointer; white-space: nowrap; }
 .ct-snip-ai[aria-pressed="true"] { color: var(--text-link); }
+.ct-snip-ai::after { content: ""; position: absolute; inset: -8px; }
 .ct-info-n { font-weight: 600; color: var(--text-link); text-decoration: none; }
 .ct-info-f { color: var(--text-secondary); }
 .ct-ans-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
