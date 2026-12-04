@@ -1031,3 +1031,7 @@ img.ct-ld { opacity: 0 !important; }
 /* The tab row and the Tools fields under it always sit above the results for taps: nothing from the results area can
    cover them and take their clicks, whatever it is or however it's placed (v127) */
 #results-tabs, #ct-adv { position: relative; z-index: 3; }
+/* v161: copies of one video stack under the first: "+N" on its picture, a tap shows them in place */
+.video-card .video-thumb-wrap { position: relative; }
+.ct-vstack { position: absolute; top: 6px; left: 6px; min-width: 32px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 13px; line-height: 24px; cursor: pointer; z-index: 2; }
+@media (pointer: coarse) { .ct-vstack::after { content: ""; position: absolute; inset: -10px; } }
