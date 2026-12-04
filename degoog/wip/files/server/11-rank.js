@@ -181,13 +181,15 @@ export const relaxQ = (q) => {
   s = s.replace(/\s+/g, " ").trim();
   return s.split(" ").length >= 2 && s.toLowerCase() !== String(q || "").trim().toLowerCase() ? s : "";
 };
-const AI_ON_TOPIC = 0.02; // the page's AI_LOW: below it a result is folded as not about the search
+// v185: on topic = above the eval's fold line (server/13 foldLine, the page's FOLD: at or below it a result is folded);
+// no eval yet = every scored result counts as on topic, as the page folds none by the AI then
+const aiOnTopic = (s) => { const f = foldLine(); return f == null || s > f; };
 export const widen = async (result, query, params, hs, rank = rankPart) => {
   const type = String((params && params.type) || "web");
   if (!hs || !result || !result.ctAi || type !== "web" || Number((params && params.page) || 1) > 1 || !Array.isArray(result.results)) return;
   const q = String(query || "").trim().slice(0, 300);
   if (!q || q.startsWith("!")) return;
-  const on = result.results.filter((r) => r && typeof r.ctRel === "number" && r.ctRel >= AI_ON_TOPIC);
+  const on = result.results.filter((r) => r && typeof r.ctRel === "number" && aiOnTopic(r.ctRel));
   if (on.length >= WIDE_MIN) return;
   const rq = relaxQ(q);
   const asks = [hs({ query: q, ...(params || {}), type: "news", page: 1 })];
@@ -225,12 +227,18 @@ const LEAD = { n: 0, led: 0 };
 export const googleLead = (result) => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
-  const ks = rs.map((r, i) => ({ r, i, g: gPos(r) }));
-  if (!ks.some((x) => x.g != null)) return false;
-  const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
-  ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || tier(a.r) - tier(b.r) || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
+  // v185: a site on the public anti-SEO lists (server/06 seoListed) is in the Lowered tier unless you Prefer it
+  const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 || seoListed(r.url) ? 2 : 1; };
+  const ks = rs.map((r, i) => ({ r, i, g: gPos(r), t: tier(r) }));
+  const led = ks.some((x) => x.g != null), listed = ks.filter((x) => x.t === 2 && !(typeof x.r.ctBase === "number" && typeof x.r.score === "number" && x.r.score < x.r.ctBase)).length;
+  if (!led && !listed) return false;
+  // Google didn't answer: degoog's order stays, only the listed sites go below the rest (a stable move)
+  if (!led) ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || (a.t === 2) - (b.t === 2) || a.i - b.i);
+  else ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.t - b.t || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
+  const before = rs.map((r) => r.url).join("\n");
   result.results = ks.map((x) => x.r);
-  return true;
+  if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
+  return led;
 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
 

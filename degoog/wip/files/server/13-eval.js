@@ -22,7 +22,7 @@ const EVAL_URL = {
 };
 export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
 const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
-const EVAL_V = 4; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks; v4: AI_LOW checked, no blocks)
+const EVAL_V = 5; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks; v4: AI_LOW checked, no blocks; v5: fold line from the data)
 const DATA_V = 2; // bump when the sets or the sampling change (re-downloads them)
 const evalFile = () => `${DIR}/eval.json`;
 export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
@@ -164,11 +164,13 @@ export const evalRun = async () => {
     const res = { model: model.split("/").pop() };
     if (sets.rel.length) {
       const s = await evalScore(sets.rel.map((x) => x.q), sets.rel.map((x) => x.d), null, "rel"), y = sets.rel.map((x) => (x.g >= 1 ? 1 : 0));
-      // v183: the page folds a result the AI scores below AI_LOW (AI_ON_TOPIC here); calibrated P(on topic) <= 0.05 was
-      // reached by no score (lowest block .071: fold null, the AI never folded), and degoog's own results carry no public
-      // relevance labels to re-check it on. lowOff = how often a judged passage below that line is really off topic.
-      const lo = s.map((v, k) => (v < AI_ON_TOPIC ? k : -1)).filter((k) => k >= 0);
-      res.rel = { ...evalSummary(s, y), lowN: lo.length, lowOff: lo.length ? +(lo.filter((k) => !y[k]).length / lo.length).toFixed(3) : null, ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
+      // v185: the fold line comes from these labels: the highest score whose calibrated P(on topic) <= 0.05 (the 95%
+      // rule); where no score gets there (v183: lowest block .071), the top of the lowest calibrated block while it is
+      // mostly off topic (P < 1/2): the most off-topic line the model can draw, flagged fold95 false. lowN/lowOff = the
+      // judged passages at or below it and the share of them really off topic (v183's 0.02 line: 597, .856).
+      const bl = evalPav(s, y), c95 = evalCutDown(bl, 0.05), fold = c95 != null ? c95 : bl.length && bl[0].p < 0.5 ? bl[0].hi : null;
+      const lo = fold == null ? [] : s.map((v, k) => (v <= fold ? k : -1)).filter((k) => k >= 0);
+      res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(4), fold95: c95 != null, lowN: lo.length, lowOff: lo.length ? +(lo.filter((k) => !y[k]).length / lo.length).toFixed(3) : null, ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
     } else res.rel = { n: 0, judged: sets.judged };
     res.kind = {};
     const prior = sets.kind.prior || {};
@@ -203,6 +205,9 @@ export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EV
 // ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
 // kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
 // reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. 
+// The relevance fold line (page FOLD via /sites, server/11 aiOnTopic): a result the answer AI scores at or below it is
+// folded as not about the search; null (no eval yet, or no mostly-off block) = the AI folds nothing
+export const foldLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.fold === "number" ? r.fold : null; };
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
 // v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
 // rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.
