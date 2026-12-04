@@ -363,8 +363,11 @@ let tabNow = "";
 const sideRow = (t) => {
   for (let e = t instanceof Element ? t : null; e && e !== document.body; e = e.parentElement) {
     if (e.scrollWidth <= e.clientWidth + 1) continue;
-    const s = getComputedStyle(e);
-    if (/auto|scroll/.test(s.overflowX) && !/auto|scroll/.test(s.overflowY)) return e;
+    // v187 ⚑ ("can't scroll it on PC", reproduced in headless: wheel and drag moved it 0 px): overflow-x auto makes the
+    // computed overflow-y auto too (CSS), so the old overflowY test rejected every row. "No vertical scroll" = its
+    // content doesn't overflow it vertically.
+    if (e.scrollHeight > e.clientHeight + 1) continue;
+    if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return e;
   }
   return null;
 };

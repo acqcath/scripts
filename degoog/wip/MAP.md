@@ -361,7 +361,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (394 lines)
+## server/11-rank.js (395 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -381,24 +381,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :159
   - `rankWait` :160
   - `globalThis.__ctResults` :161
-- **Video channels (v164)** :198
-  - `ytId` :205
-  - `chOf` :215
-  - `chWith` :227
-- **Thin Web results look wider (v160)** :234
-  - `relaxQ` :243
-  - `aiOnTopic` :251
-  - `widen` :252
-- **Google's order leads (v153)** :282
-  - `googleLead` :292
-  - `leadStatus` :308
-- **Engine health from your own searches (v152)** :310
-  - `engFailing` :316
-  - `engAdd` :317
-  - `engStatus` :331
-  - `ctResults` :337
-  - `prodWith` :357
-  - `rankPart` :363
+- **Video channels (v164)** :199
+  - `ytId` :206
+  - `chOf` :216
+  - `chWith` :228
+- **Thin Web results look wider (v160)** :235
+  - `relaxQ` :244
+  - `aiOnTopic` :252
+  - `widen` :253
+- **Google's order leads (v153)** :283
+  - `googleLead` :293
+  - `leadStatus` :309
+- **Engine health from your own searches (v152)** :311
+  - `engFailing` :317
+  - `engAdd` :318
+  - `engStatus` :332
+  - `ctResults` :338
+  - `prodWith` :358
+  - `rankPart` :364
 
 ## server/12-routes.js (581 lines)
   - `statusNow` :7
@@ -647,35 +647,34 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :210
   - `groups` :211
 
-## page/09-answers.js (512 lines)
+## page/09-answers.js (466 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
   - `aiBox` :26
   - `aiPass` :39
-  - `aiFb` :69
-  - `topRes` :86
-  - `shapeAsk` :89
-  - `shapeBody` :103
-  - `sidesPass` :127
-  - `ansCard` :169
-  - `livePoll` :244
-  - `fitLine` :263
-  - `snipBody` :274
-  - `infoTop` :296
-  - `snipFit` :313
-  - `snipAIKeep` :325
-  - `snipAIWas` :326
-  - `snipAI` :327
-  - `endOf` :366
-  - `snipMem` :375
-  - `ansPass` :383
-  - `snipWait` :455
-  - `glanceAsk` :461
-  - `ansCopy` :475
-  - `onlyPass` :489
+  - `aiFb` :68
+  - `topRes` :70
+  - `shapeAsk` :73
+  - `shapeBody` :87
+  - `sidesPass` :111
+  - `ansCard` :153
+  - `livePoll` :228
+  - `fitLine` :247
+  - `snipBody` :258
+  - `infoTop` :278
+  - `snipFit` :295
+  - `snipAIKeep` :307
+  - `snipAIWas` :308
+  - `snipAI` :309
+  - `endOf` :346
+  - `ansPass` :351
+  - `snipWait` :409
+  - `glanceAsk` :415
+  - `ansCopy` :429
+  - `onlyPass` :443
 
-## page/10-panels.js (396 lines)
+## page/10-panels.js (399 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70

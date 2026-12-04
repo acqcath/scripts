@@ -3217,8 +3217,9 @@ const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results 
   "event, sports or match: date, time, venue, teams, score. word or concept: meaning, pronunciation, origin, example. " +
   "number, date or price question: the answer with its unit first, then its context. travel: duration, distance, cost, best way. law, rule or deadline: the answer, who it applies to, date, cost. " +
   "anything else: the direct answer first, then the few facts that matter most. " +
-  "Keys: 1 or 2 words. Values: a few words or a number with its unit, never a full sentence. 3 to 8 facts. " +
-  'JSON only: {"name": "the thing searched, as the results name it", "type": "one format word", "facts": [["key", "value"]], "src": [result numbers used]}. Nothing useful in the results: {}';
+  "Keys: 1 or 2 words. Values: a few words or a number with its unit, never a full sentence. 3 to 6 facts. " +
+  'Then "sum": one plain sentence (under 25 words) saying what it is or answering the search, in your own words, only from the results. ' +
+  'JSON only: {"name": "the thing searched, as the results name it", "type": "one format word", "facts": [["key", "value"]], "sum": "one sentence"}. Nothing useful in the results: {}';
 // The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
 const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
 export const glanceParse = (txt, rs) => {
@@ -3237,17 +3238,21 @@ export const glanceParse = (txt, rs) => {
   }
   if (facts.length < 2) return null;
   const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
-  return { name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, src };
+  // v187: the model's one-line summary, same number check as the facts (dropped whole otherwise)
+  const sum = cell(j.sum, 240);
+  return { name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, src, sum: sum && glNums(sum).every((n) => hay.includes(n)) ? sum : "" };
 };
 // Counted for the status feed: asked, answered with 2+ grounded facts, and the model's time (ms, last 50)
 export const GLANCE = { asked: 0, ok: 0 };
 export const glanceFor = (b) => {
   const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
   if (!q || rs.length < 2) return Promise.resolve(null);
-  return cached(`g|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
+  // v187: cached per search words (not per exact result list), so the results hook's early ask (below) is the one the
+  // page gets: the facts start when the results are ready, not after the page paints (feed median was 7.4 s)
+  return cached(`g|${q.toLowerCase()}`, async () => {
     GLANCE.asked++;
     const t0 = Date.now();
-    const t = await aiAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 320);
+    const t = await aiAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 260);
     if (t == null) return undefined; // no model answer: not cached
     speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
@@ -3299,6 +3304,13 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const pv = {};
   try { if (persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try {
+    // v187: the at-a-glance facts start as soon as the engines answered (Web page 1), in parallel with the reranker's
+    // wait (hook median 0.8 s), so the page's /glance ask finds them running or done (cached per search words)
+    try {
+      const gq = String(query || "").trim();
+      if (gq && !gq.startsWith("!") && String((params && params.type) || "web") === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
+        glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
+    } catch {}
     await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
     let live = null;
     try { live = persLive(result, query, params, pv.v || null); } catch {}
@@ -4304,8 +4316,8 @@ export const kindYes = (k, s) => s >= kindCut(k);
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v186
-const CT_VER = "v186";
+// clean-titles v187
+const CT_VER = "v187";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9091,24 +9103,8 @@ const aiPass = (g, key) => {
   box.classList.toggle("ct-shape", !!AIS.shape);
   g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
 };
-// No AI summary (failed or never came): the best sentence from the first results fills the same 3 lines instead of
-// "AI summary unavailable" (same size, so nothing moves); the label names its page. Only that message when none fits.
-const aiFb = (box) => {
-  if (box.dataset.ctFb) return;
-  box.dataset.ctFb = "1";
-  let f = null;
-  try {
-    const q = curQ(), rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
-    f = CT.featuredSnippetAI(q, rs) || CT.featuredSnippet(q, rs);
-  } catch {}
-  if (!f || !f.text) return;
-  const lab = box.querySelector(".ct-ai-label"), err = box.querySelector(".ct-ai-err");
-  if (!lab || !err) return;
-  const l = mk("a", "", f.h); l.href = f.href; l.rel = "noopener";
-  lab.replaceChildren("From ", l);
-  err.textContent = f.text;
-  box.classList.add("ct-ai-fb");
-};
+// No AI summary (failed or never came): the spot's own "unavailable" line (v187: never a quoted sentence)
+const aiFb = () => {};
 // The top results as the model sees them (title, snippet, address)
 const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)
   .map((r) => ({ t: r.title, s: r.snippet, u: r.href, h: r.h }));
@@ -9200,7 +9196,7 @@ const ansCard = (a) => {
   const label = mk("div", "ct-ans-label");
   label.append(mk("span", "ct-ans-l", a.src ? `${a.label} · ${a.src}` : a.label), mk("span", "ct-ans-copied", "Copied"));
   box.append(label);
-  if (a.kind === "snippet" || a.kind === "nosnip" || a.kind === "info") {
+  if (a.kind === "nosnip" || a.kind === "info") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
     // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
     // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
@@ -9209,15 +9205,13 @@ const ansCard = (a) => {
     const tx = mk("div", "ct-ans-text ct-snip");
     snipBody(tx, a);
     box.append(tx);
-    const foot = mk("div", "ct-snip-foot");
-    if (a.href) { const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener"; foot.append(t); }
-    else foot.append(mk("span", "ct-ans-src"));
+    // v187 ⚑ (the user: "i dont think we need a source at all ... like a wiki card"): no source footer; the switch
+    // sits at the right of the label row and the text gets that space (six lines)
     // ✦ AI: the same spot answered by the AI instead (v161 ⚑: "there should always be an option to switch snippet to
     // ai"); tap again for the snippet. Kept per search for this tab.
     // v165 ⚑: always there, also with ai-summary's own panel off (this plugin's AI needs only its model); with no model
     // the tap says so in the card instead of the button going missing
-    { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); foot.append(k); }
-    box.append(foot);
+    { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind !== "sports") {
@@ -9314,10 +9308,8 @@ const snipBody = (tx, a) => {
     if (a.x) tx.append(mk("span", "ct-snip-s", ` · ${a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")}`));
     return;
   }
-  // v184: the search's words (and, for how much/many/when, the answer's number or date) in bold (CT.snipMarks)
-  const q = a.kind === "snippet" ? curQ() : "";
-  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); const sp = mk("span", "ct-snip-s");
-    for (const [t, b] of CT.snipMarks(q, x)) sp.append(b ? mk("b", "", t) : t); tx.append(sp); });
+  // no facts and no AI: the plain line (v187: never a quoted sentence)
+  tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`));
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
@@ -9326,7 +9318,7 @@ const infoTop = (g, kind) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
-  if (cur && !["snippet", "nosnip", "info"].includes(cur.dataset.kind)) return false;
+  if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
   if (kind === "ai" && cur && cur.dataset.kind === "info") return false;
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
@@ -9366,7 +9358,7 @@ const snipAI = (box, on) => {
   }
   box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
   lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
-  tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
   p.then((t) => {
@@ -9394,18 +9386,6 @@ const endOf = (el) => {
   let n = el;
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
-};
-// The snippet shown for a search stays that search's snippet (v155 ⚑, the user: "that better persist no matter what"):
-// any later pick for the same words (back/forward, a reload, a redraw, AI verdicts lost meanwhile) shows the same
-// sentence while its page is still among the results. This tab only (sessionStorage), last 100 searches.
-const SNIP_KEY = "ct-snip";
-const snipMem = (q, v) => {
-  const k = String(q || "").trim().toLowerCase();
-  let m = {}; try { m = JSON.parse(sessionStorage.getItem(SNIP_KEY) || "{}") || {}; } catch {}
-  if (v === undefined) return m[k];
-  delete m[k]; m[k] = v;
-  const ks = Object.keys(m); for (const x of ks.slice(0, Math.max(0, ks.length - 100))) delete m[x];
-  try { sessionStorage.setItem(SNIP_KEY, JSON.stringify(m)); } catch {}
 };
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
@@ -9436,24 +9416,12 @@ const ansPass = () => {
     try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
-    if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
-      const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).map(info).filter((r) => r && !CT.storePage(r)).slice(0, 6);
-      // M2b: this search says the same as the one before it in this tab, in other words: that search's snippet missed,
-      // so its page isn't the snippet again (the same words again keep theirs: v155)
-      const pq = tabPrev(q)[0], miss = pq && CT.sameMeaning(q, pq) && (snipMem(pq) || {}).href;
-      if (miss) for (let i = rs.length - 1; i >= 0; i--) if (aiKey(rs[i].href || "") === aiKey(miss)) rs.splice(i, 1);
-      const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
-      // v161 ⚑ ("there should always be a snippet for any search"): after the fact / question pickers, the last resort
-      // for any wording (CT.leadSnippet), so the spot is never empty while the results have a sentence about the search
-      const f = (kept && kept.href && urls.has(aiKey(kept.href)) && !CT.storePage(kept) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs)) || CT.leadSnippet(q, rs);
-      // When the product/repo card's data came with these results and the search isn't a question, the AI summary
-      // answers in the spot instead (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot); with the AI
-      // summary off the snippet stays (something is always there, v161)
-      if (f && !(aiVal && SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
-      // Nothing to quote (v165 ⚑ "if there's nothing then it should be ai"): the same fixed-size card, opened on the
-      // AI's answer from the results; "Hide AI" shows this line. No gibberish check (v180 ⚑: it was ruining results)
-      else if (!f) ansVal = { kind: "nosnip", label: "No snippet", value: "No sentence in these results is about the search", detail: "" };
-    }
+    // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
+    // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
+    // for the format that fits the search (glanceAsk); no facts -> the AI's answer; no AI -> this line.
+    if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
+      && !(aiVal && SHOW.kp !== false && prodEarly(key)))
+      ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
   if (ansVal && aiVal) { aiVal = false; g.querySelectorAll(".ct-ai").forEach((x) => x.remove()); }
@@ -9468,24 +9436,32 @@ const ansPass = () => {
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   const was = snipAIWas(curQ().trim().toLowerCase());
-  if (card.querySelector(".ct-snip-ai") && (was === true || (was === undefined && ansVal.kind === "nosnip"))) snipAI(card, true);
-  if (ansVal.kind === "snippet" || ansVal.kind === "nosnip") glanceAsk(key, ansVal);
+  if (card.querySelector(".ct-snip-ai") && was === true) snipAI(card, true);
+  else if (ansVal.kind === "nosnip") snipWait(card);
+  if (ansVal.kind === "nosnip") glanceAsk(key, card);
 };
 // At a glance (v186, the user: "a lot" of formats, "very compact ... all the extremely useful info ... at a glance"):
 // the model's facts for this search (server /glance: the format that fits it, only facts the results state, numbers
 // checked against them) take the snippet's card in place (same fixed size: nothing moves), the snippet's sentence
 // after them while there's room. Not over Wikipedia / product facts (infoTop "ai").
 const GLC = new Map();
-const glanceAsk = (key, snip) => {
+const snipWait = (box) => {
+  const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
+  if (!tx || !lab) return;
+  box.classList.add("ct-snip-load", "ct-gl-wait"); lab.textContent = "At a glance";
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
+};
+const glanceAsk = (key, card) => {
   const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
-  if (rs.length < 2) return;
+  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
+  if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
   if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) && j.a.facts.length >= 2 ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
   p.then((a) => {
-    if (!a || searchId() !== key) return;
-    const src = (a.src || []).map((i) => rs[i]).filter(Boolean)[0] || rs[0];
-    const x = snip && snip.kind === "snippet" ? [snip.text, ...(snip.more || [])].join(" ") : "";
-    infoTop({ name: a.name || q, what: a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : "", facts: a.facts, x, link: "", label: "✦ At a glance", src: { t: src.h, u: src.u }, act: { t: src.t || src.h, u: src.u } }, "ai");
+    if (searchId() !== key) return;
+    if (!a) { miss(); return; }
+    // v187: the model's own one-line summary, never a quoted sentence; no source line (like the Wikipedia card)
+    if (!infoTop({ name: a.name || q, what: a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : "", facts: a.facts, x: a.sum || "", link: "", label: "At a glance" }, "ai")) miss();
   });
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
@@ -9891,8 +9867,11 @@ let tabNow = "";
 const sideRow = (t) => {
   for (let e = t instanceof Element ? t : null; e && e !== document.body; e = e.parentElement) {
     if (e.scrollWidth <= e.clientWidth + 1) continue;
-    const s = getComputedStyle(e);
-    if (/auto|scroll/.test(s.overflowX) && !/auto|scroll/.test(s.overflowY)) return e;
+    // v187 ⚑ ("can't scroll it on PC", reproduced in headless: wheel and drag moved it 0 px): overflow-x auto makes the
+    // computed overflow-y auto too (CSS), so the old overflowY test rejected every row. "No vertical scroll" = its
+    // content doesn't overflow it vertically.
+    if (e.scrollHeight > e.clientHeight + 1) continue;
+    if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return e;
   }
   return null;
 };
@@ -11032,8 +11011,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans-text { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--text-primary); overflow-wrap: anywhere; }
 /* v150: a snippet is the AI spot's size (3 lines of 24px), whatever its length: short ones are filled with the next
    sentences of the same page (page/09 snipFit), a long first sentence is clamped */
-.ct-ans-text.ct-snip { height: 72px; overflow: hidden; }
-.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.ct-ans-text.ct-snip { height: 144px; overflow: hidden; }
+.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; }
 .ct-ans-src { display: inline-block; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-link); text-decoration: none; overflow-wrap: anywhere; }
 .ct-ans-src:visited { color: var(--text-link-visited); }
 .ct-ans-src:hover { text-decoration: underline; }
@@ -11042,7 +11021,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
    source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 122px; padding: 0; overflow: hidden; box-sizing: border-box; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 176px; padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
@@ -11067,9 +11046,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* ===== AI summary spot: fixed size from before the results are drawn (label 18 + 4 + 3 lines of 24 + ⌄ line 28) =====
    ai-summary's panel stays degoog's child of #at-a-glance and is laid over the spot's 3 lines (takes no room). */
 #at-a-glance:has(> .ct-ai) { position: relative; display: flex; flex-direction: column; }
-#at-a-glance > .ct-ai { order: -1; position: relative; height: 122px; margin: 16px 0 8px; overflow: hidden; }
+#at-a-glance > .ct-ai { order: -1; position: relative; height: 176px; margin: 16px 0 8px; overflow: hidden; }
 .ct-ai-label { font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
-.ct-ai-text { position: relative; display: flex; flex-direction: column; justify-content: space-around; height: 72px; margin-top: 4px; }
+.ct-ai-text { position: relative; display: flex; flex-direction: column; justify-content: space-around; height: 126px; margin-top: 4px; }
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
 .ct-ai-err { display: none; position: absolute; inset: 0; font-size: 15px; line-height: 24px; color: var(--text-secondary); background: var(--bg); }
@@ -11080,12 +11059,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ai.ct-ai-fb .ct-ai-label a { color: inherit; text-decoration: none; }
 .ct-ai.ct-ai-fail .ct-ai-more { visibility: hidden; }
 /* The panel over the 3 lines: its own title, sources row, skeleton, buttons and chat hidden until opened */
-#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 38px; /* spot's margin 16 + label 18 + 4 */ height: 72px; margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
+#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 38px; /* spot's margin 16 + label 18 + 4 */ height: 120px; margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-title, #at-a-glance > .ct-ai-panel .glance-ai-head, #at-a-glance > .ct-ai-panel .glance-ai-rail, #at-a-glance > .ct-ai-panel .glance-ai-expand, #at-a-glance > .ct-ai-panel .glance-ai-collapse, #at-a-glance > .ct-ai-panel .glance-ai-chat, #at-a-glance > .ct-ai-panel .glance-ai-skeleton, #at-a-glance > .ct-ai-panel .glance-ai-writing, #at-a-glance > .ct-ai-panel .glance-ai-thinking-stream, #at-a-glance > .ct-ai-panel .glance-ai-thinking-label { display: none !important; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-body, #at-a-glance > .ct-ai-panel .glance-ai, #at-a-glance > .ct-ai-panel .glance-ai-summary-wrap { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: 72px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: 120px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
 #at-a-glance > .ct-ai-panel .glance-ai-stream, #at-a-glance > .ct-ai-panel .glance-ai-stream * { font-size: 15px !important; line-height: 24px !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { min-height: 72px; background: var(--bg); }
+#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { min-height: 120px; background: var(--bg); }
 #at-a-glance > .ct-ai-panel:has(.glance-ai-stream[data-state="error"]) { visibility: hidden; }
 /* Opened with ⌄ (your tap): ai-summary's own panel at its own size, follow-up chat included; the spot steps aside */
 #at-a-glance.ct-ai-opened > .ct-ai { display: none; }
@@ -11324,6 +11303,13 @@ img.ct-ld { opacity: 0 !important; }
 .video-card .video-thumb-wrap { position: relative; }
 .ct-vstack { position: absolute; top: 6px; left: 6px; min-width: 32px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 13px; line-height: 24px; cursor: pointer; z-index: 2; }
 @media (pointer: coarse) { .ct-vstack::after { content: ""; position: absolute; inset: -10px; } }
+
+/* v187 ⚑ (the user: the quote "sucks", 3 lines is too few, no source needed: "like a wiki card"): the top box is
+   176 px (label row 28 with the ✦ AI switch at its right + 4 + six lines 144), the AI spot the same 176 px; no
+   source footer */
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-label { display: flex; align-items: center; gap: 12px; height: 28px; line-height: 28px; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-copied { top: 0; line-height: 28px; }
 
 '@)
 [IO.File]::WriteAllText("$t\setcss.js", @'
@@ -11917,7 +11903,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v186): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v187): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
