@@ -82,7 +82,21 @@ export const arxivId = (h, path) => {
 // (a bare "/2" counts only after a word-like segment: "/my-article/2", never "/2" or "/2024/11")
 const PAGE_TAIL = /\/(?:page|comment-page|p)-?\d+\/?$|\/(?:page|comments?|amp|all|print)\/?\d*\/?$|(?<=\/[a-z][^/]*[a-z][^/]*)\/\d{1,2}\/?$/i;
 const DROP_PARAMS = /^(page|p|pg|start|comments?|cpage|amp|output|view|print|lang|hl|locale|ref|src|from|utm_\w+|fbclid|gclid|share|s|sh|via)$/i;
+// One YouTube video under any of its addresses (youtube.com/watch?v=, m./music., youtu.be/, /shorts/, /live/, /embed/,
+// extra parameters like &t=) -> its id (v164: the same video showed twice, as two pages)
+export const ytVid = (raw) => {
+  try {
+    const x = new URL(raw), h = x.hostname.toLowerCase().replace(/^(?:www|m|music)\./, "");
+    if (h === "youtu.be") return /^\/([\w-]{11})(?:$|[/?#])/.exec(x.pathname)?.[1] || "";
+    if (h !== "youtube.com" && h !== "youtube-nocookie.com") return "";
+    const v = x.searchParams.get("v");
+    if (v && /^[\w-]{11}$/.test(v)) return v;
+    return /^\/(?:shorts|live|embed|v)\/([\w-]{11})(?:$|[/?#])/.exec(x.pathname)?.[1] || "";
+  } catch { return ""; }
+};
 export const docKey = (raw) => {
+  const yv = ytVid(raw);
+  if (yv) return `youtube.com/watch?v=${yv}`;
   let u;
   try { u = new URL(raw); } catch { return String(raw || ""); }
   let h = u.hostname.toLowerCase().replace(/^(?:www\d?|m|mobile|amp|old|new)\./, "");
@@ -268,13 +282,13 @@ export const planPage = (items, ctx) => {
   }
   const shown = [], folds = new Map();
   for (const r of kept) {
-    // Copies (M3): same title and snippet after normalizing (one contains the other), any site: folded under the
-    // first one shown as "+N similar pages"; a copy of a result on an earlier page just goes (it's already above)
+    // Copies (M3): same title and snippet after normalizing (one contains the other), any site: hidden, the first one
+    // stays (v164, the user: "exact copies ... should be hidden. same for all types of results"; they used to fold
+    // under it as "+N similar pages")
     const ck = copyKey(r), orig = ck && (ctx.copies || []).find((x) => sameCopy(x.ck, ck));
     if (orig) {
       ctx.copies.push({ ck, r: orig.r }); // a copy of a copy is the same page too
-      if (shown.includes(orig.r)) { const k = `~sim:${orig.r.key}`; if (!folds.has(k)) folds.set(k, { after: orig.r, items: [], sim: true }); folds.get(k).items.push(r); }
-      else dups.push(r);
+      dups.push(r);
       continue;
     }
     if (ck && ctx.copies) ctx.copies.push({ ck, r });
@@ -296,14 +310,18 @@ export const planPage = (items, ctx) => {
       folds.get(k).items.push(r);
       continue;
     }
-    const c = ctx.count.get(r.site) || 0;
-    ctx.count.set(r.site, c + 1);
+    // Related results stack by the most specific place they share (v164, the user: "same website or same channel ...
+    // pick the best category"): a video with a known channel (r.ch, server oEmbed) by its channel, everything else by
+    // its site. So a video site's results stack per channel ("2 more from <channel>"), not all under the site's name.
+    const g = r.ch ? `${r.site}\u0000${r.ch}` : r.site, gOf = (x) => (x.ch ? `${x.site}\u0000${x.ch}` : x.site);
+    const c = ctx.count.get(g) || 0;
+    ctx.count.set(g, c + 1);
     if ((r.site === navSite ? c < 1 : c < ctx.cap || ctx.prefs[r.site] === "prefer" || siteNamed(r.site, ctx.named))) { shown.push(r); continue; }
     // Folds only under a result of the same page: one placed on an earlier page would push down what's on screen
-    const lastHere = [...shown].reverse().find((x) => x.site === r.site);
+    const lastHere = [...shown].reverse().find((x) => gOf(x) === g);
     if (!lastHere) { capped.push(r); continue; }
-    if (!folds.has(r.site)) folds.set(r.site, { after: lastHere, items: [] });
-    folds.get(r.site).items.push(r);
+    if (!folds.has(g)) folds.set(g, { after: lastHere, items: [], ...(r.ch ? { label: r.ch } : {}) });
+    folds.get(g).items.push(r);
   }
   return { shown, dups, hidden, capped, folds };
 };

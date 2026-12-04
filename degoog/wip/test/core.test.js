@@ -325,7 +325,7 @@ test("M2: block share against plain web pages", () => {
   expect(C.blockShare(null, { forums: 0.8, web: 0.4 }, "forums")).toBe(null);
 });
 
-test("M3: copies fold into similar pages; variety tie-break is off until measured", () => {
+test("M3/v164: copies on other sites are hidden (the first stays); variety tie-break is off until measured", () => {
   const S = "How to reset your AirPods: put them in the case, close the lid, wait 30 seconds";
   const items = [
     { url: "https://a.example.com/reset", title: "How to reset AirPods - Guide", snippet: S },
@@ -335,9 +335,8 @@ test("M3: copies fold into similar pages; variety tie-break is off until measure
   ];
   const p = C.planPage(items, C.listCtx("how to reset airpods", null));
   expect(p.shown.map((r) => r.url)).toEqual(["https://a.example.com/reset", "https://d.example.org/y"]);
-  const f = p.folds.get(`~sim:${p.shown[0].key}`);
-  expect(f.sim).toBe(true);
-  expect(f.items.length).toBe(2);
+  expect(p.dups.map((r) => r.url)).toEqual(["https://b.example.net/airpods", "https://c.example.org/x"]);
+  expect(p.folds.size).toBe(0);
   expect(C.sameCopy(C.copyKey({ title: "Home", snippet: S }), C.copyKey({ title: "Home", snippet: S }))).toBe(false); // too short to tell apart
   const r = [{ title: "a b c", snippet: "x y z w", ai: 0.9 }, { title: "a b c", snippet: "x y z v", ai: 0.88 }, { title: "q r s", snippet: "t u v w", ai: 0.87 }];
   expect(C.varietyOrder(r)).toEqual(r); // off
@@ -410,4 +409,21 @@ test("vidSimilar: same thing in other packaging stacks; another video on the sam
   expect(C.vidSimilar("How to reset Widget Pro", "How to reset Widget Max")).toBe(true);
   expect(C.vidSimilar("Zorbel Song guitar tutorial for beginners", "Zorbel Song reaction first time")).toBe(false);
   expect(C.vidSimilar("Official Video HD", "Official Audio HD")).toBe(false); // packaging words only
+});
+
+test("v164: one YouTube video under any address is one page; copies hidden; videos stack per channel, pages per site", () => {
+  const ids = ["https://www.youtube.com/watch?v=VsmNQyntKL8", "https://m.youtube.com/watch?v=VsmNQyntKL8&t=3", "https://youtu.be/VsmNQyntKL8", "https://www.youtube.com/shorts/VsmNQyntKL8"].map(C.docKey);
+  expect(new Set(ids).size).toBe(1);
+  const ctx = C.listCtx("zorbel", null);
+  const v = (id, ch, t) => ({ url: `https://www.youtube.com/watch?v=${id}`, ch, title: t, snippet: `${t} video` });
+  const items = [
+    v("aaaaaaaaaaa", "Acme", "Zorbel one"), v("bbbbbbbbbbb", "Acme", "Zorbel two"), v("ccccccccccc", "Acme", "Zorbel three"),
+    v("ddddddddddd", "Other", "Zorbel four"),
+    { url: "https://example.com/a", title: "The zorbel explained in full detail", snippet: "A long explanation of the zorbel and its uses." },
+    { url: "https://copy.example.org/x", title: "The zorbel explained in full detail", snippet: "A long explanation of the zorbel and its uses." },
+  ];
+  const p = C.planPage(items, ctx);
+  expect(p.shown.map((r) => r.title)).toEqual(["Zorbel one", "Zorbel two", "Zorbel four", "The zorbel explained in full detail"]);
+  expect([...p.folds.values()].map((f) => [f.label, f.items.map((r) => r.title)])).toEqual([["Acme", ["Zorbel three"]]]);
+  expect(p.dups.map((r) => r.url)).toEqual(["https://copy.example.org/x"]); // a copy on another site is hidden, not folded
 });

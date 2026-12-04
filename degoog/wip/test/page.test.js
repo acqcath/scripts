@@ -98,6 +98,8 @@ const run = async (q, opts = {}) => {
   globalThis.__ctAIW = win.__ctAIW = opts.aiw ? new Map(opts.aiw) : new Map(); // the page reads globalThis (the window, in a browser)
   globalThis.__ctPUBW = win.__ctPUBW = new Map(opts.pubw || []); // doi.org result -> publisher name from the server
   globalThis.__ctPRW = win.__ctPRW = new Map(opts.prw || []); // search -> product/repo card data from the server (v149)
+  globalThis.__ctCHW = win.__ctCHW = new Map(opts.chw || []); // video address / thumbnail -> channel from the server (v164)
+  globalThis.__ctIMGU = win.__ctIMGU = new Map((opts.res || []).filter((r) => r.thumbnail).map((r) => [r.thumbnail, r.url]));
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\n}`)(scope);
   const fire = (nodes) => { for (const m of mos) m.cb([{ type: "childList", addedNodes: nodes }], m); };
   const res = opts.res || REC.searches.find((x) => x.q === q && (opts.type ? x.type === opts.type : !x.type || x.type === "web")).results;
@@ -107,7 +109,7 @@ const run = async (q, opts = {}) => {
   const list = document.getElementById("results-list");
   // Images tab: degoog's own image-card.html in a .image-card each (render-media.tsx _mediaCard), host without www.
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-  list.innerHTML = opts.type === "videos" ? `<div class="video-grid">${res.map((r, i) => `<div class="video-card" data-idx="${i}"><span class="video-title">${r.title}</span><span class="video-source">${host(r.url)}</span></div>`).join("")}</div>`
+  list.innerHTML = opts.type === "videos" ? `<div class="video-grid">${res.map((r, i) => `<div class="video-card" data-idx="${i}">${r.thumbnail ? `<div class="video-thumb-wrap"><img class="video-thumb" src="${r.thumbnail}"></div>` : ""}<span class="video-title">${r.title}</span><span class="video-source">${host(r.url)}</span></div>`).join("")}</div>`
     : opts.type === "images"
     ? res.map((r, i) => `<div class="image-card" data-idx="${i}">${render(IMG_TPL, { title: r.title, url: r.url, thumbnail_url: r.thumbnail || "", fallback_url: r.thumbnail || "", hostname: (() => { try { return new URL(r.url).hostname.replace(/^www\./, ""); } catch { return ""; } })() })}</div>`).join("")
     : res.map((r, i) => render(TPL, ctx(r, i))).join("");
@@ -1194,25 +1196,29 @@ test("page: a pan or sideways swipe never reads as a missed or dead tap", async 
   expect(B([[0, "d", 324, 401, "aside.ct-kp", "a.ct-gl-src"]], {}, 5000)).toEqual(["tap missed a.ct-gl-src (finger at 324,401 on aside.ct-kp)"]);
 });
 
-// v162/v163 (⚑ asked to stack similar videos, "too not just copies"): copies and similar videos stack under the first
-// ("+N", a tap shows them right after it); a different video on the same search stays on its own
-test("page: copies and similar videos stack under the first; a tap on +N shows them", async () => {
+// v162-v164 (⚑ asked to stack similar videos; the user: exact copies hidden, related ones stacked by the most specific
+// group: same channel, else similar): copies go, a channel's videos stack, similar ones stack, a different one stays
+test("page: video copies are hidden; the same channel's and similar videos stack under the first; +N shows them", async () => {
+  const yt = (id, title, th = true) => ({ url: `https://www.youtube.com/watch?v=${id}`, title, ...(th ? { thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` } : {}) });
   const res = [
-    { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", title: "Acme Band - Zorbel Song (Lyrics)" },
-    { url: "https://www.youtube.com/watch?v=bbbbbbbbbbb", title: "Acme Band - Zorbel Song Live at Example Hall" },
-    { url: "https://www.youtube.com/watch?v=eeeeeeeeeee", title: "Zorbel Song guitar tutorial for beginners" },
-    { url: "https://www.youtube.com/watch?v=ccccccccccc", title: "Acme Band - Zorbel Song (Lyrics)" },
-    { url: "https://vimeo.com/123", title: "Acme Band - Zorbel Song (Official Video)" },
+    yt("aaaaaaaaaaa", "Acme Band - Zorbel Song (Lyrics)"),
+    yt("bbbbbbbbbbb", "Acme Band - Zorbel Song Live at Example Hall"),
+    yt("eeeeeeeeeee", "Zorbel Song guitar tutorial for beginners"),
+    { url: "https://m.youtube.com/watch?v=aaaaaaaaaaa", title: "Zorbel (official audio)", thumbnail: "https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg" },
+    yt("fffffffffff", "Zorbel Song guitar lesson part 2 easy chords"),
+    yt("ccccccccccc", "Acme Band - Zorbel Song (Lyrics)", false),
   ];
-  const { document, errors, win } = await run("zorbel song", { type: "videos", res });
+  const chw = [[res[2].thumbnail, "Guitar Example"], [res[4].thumbnail, "Guitar Example"]];
+  const { document, errors, win } = await run("zorbel song", { type: "videos", res, chw });
   expect(errors).toEqual([]);
   const cards = [...document.querySelectorAll(".video-card")];
-  expect(cards.filter((c) => c.dataset.ctCopy).map((c) => c.dataset.idx)).toEqual(["1", "3", "4"]);
-  expect(cards[2].style.display).toBe(""); // the tutorial is another video
-  const b = cards[0].querySelector(".ct-vstack");
-  expect(b.textContent).toBe("+3");
-  b.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
-  expect(cards.filter((c) => c.style.display === "none").length).toBe(0);
-  expect(cards[0].nextElementSibling.dataset.idx).toBe("1"); // shown right after the first, in their order
-  expect(cards[0].querySelector(".ct-vstack")).toBeNull();
+  expect(cards.filter((c) => c.dataset.ctDup).map((c) => c.dataset.idx)).toEqual(["3", "5"]); // same video id; same title on the same site
+  expect(cards.filter((c) => c.dataset.ctCopy).map((c) => c.dataset.idx)).toEqual(["1", "4"]);
+  expect(cards[0].querySelector(".ct-vstack").textContent).toBe("+1"); // similar title
+  const chB = cards[2].querySelector(".ct-vstack");
+  expect(chB.title).toBe("1 more from Guitar Example"); // same channel, though the titles differ
+  chB.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+  expect(cards[2].nextElementSibling.dataset.idx).toBe("4");
+  expect(cards[4].style.display).toBe("");
+  expect(cards[3].style.display).toBe("none"); // copies never come back
 });
