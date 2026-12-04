@@ -344,6 +344,11 @@ export const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n
 // "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
 const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
 export const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
+// A search that names a kind of content a forum thread doesn't hold (v173): lyrics, chords, a recipe, specs, a
+// manual, a price, a download, hours, a menu, a definition... A thread Google ranks first for such a search is talk
+// about the thing, not the thing, so the page lets it join the Discussions box instead of leading Web (page/08).
+const CONTENT_ASK = /\b(?:lyrics|lyric|chords|tabs|sheet music|recipes?|ingredients|specs|spec sheet|specifications|datasheet|data sheet|manual|user guide|price|prices|msrp|cost|download|pdf|apk|hours|opening times|menu|address|phone number|definition|define|meaning of|synonyms?|translation|translate|transcript|cast|release date|showtimes|tickets|weather|map|directions|wiki|wikipedia|calories|nutrition|dimensions|size chart|schedule|timetable|population)\b/i;
+export const contentAsk = (q) => !/\b(?:reddit|forum|forums|discussion|thread|opinions?|experiences?|vs|versus|worth it|anyone|recommend\w*|advice|help|why)\b/i.test(String(q || "")) && CONTENT_ASK.test(String(q || ""));
 export const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
 export const varietyOrder = (items, margin = null) => {
   if (margin == null || !(margin > 0) || items.some((r) => typeof r.ai !== "number")) return items.slice();

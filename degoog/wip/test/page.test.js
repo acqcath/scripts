@@ -1296,3 +1296,37 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
   expect(sb?.dataset.kind).toBe("info");
   expect(sb.textContent).toContain("Example Band");
 });
+
+// v173: a thread Google ranks first for content it doesn't hold (lyrics) joins the Discussions box under the first
+// other result; Web's Videos box stacks videos from one channel / with similar titles as "+N" (like the Videos tab)
+test("page: lyrics search: a leading thread joins Discussions; similar videos stack in Web's Videos box", async () => {
+  const res = [
+    { title: "What is Zorbel Song about? : r/acmeband", url: "https://www.reddit.com/r/acmeband/comments/abc123/what_is_zorbel_song_about/", snippet: "I keep hearing Zorbel Song by Acme Band and wonder what the lyrics mean." },
+    { title: "Acme Band - Zorbel Song Lyrics", url: "https://lyricsite.example/acme-band/zorbel-song", snippet: "Zorbel Song lyrics by Acme Band: the full words of the song, verse by verse." },
+    { title: "Zorbel Song lyrics thread", url: "https://forum.example/threads/zorbel-song-lyrics.42/", snippet: "Does anyone have the full Zorbel Song lyrics by Acme Band, verse by verse?" },
+    { title: "Acme Band - Zorbel Song (Official Video)", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", snippet: "Acme Band Zorbel Song official video." },
+    { title: "Acme Band - Zorbel Song (Lyrics)", url: "https://www.youtube.com/watch?v=BBBBBBBBBBB", snippet: "Acme Band Zorbel Song with lyrics." },
+    { title: "Zorbel Song guitar lesson for beginners", url: "https://www.youtube.com/watch?v=CCCCCCCCCCC", snippet: "Learn Zorbel Song by Acme Band on guitar." },
+    { title: "Acme Band Zorbel Song meaning explained", url: "https://songfacts.example/acme-band-zorbel-song", snippet: "The story behind Zorbel Song by Acme Band and its lyrics." },
+    { title: "Acme Band discography", url: "https://music.example/acme-band", snippet: "Every Acme Band album and song, Zorbel Song lyrics included." },
+  ];
+  const { document, errors, visible } = await run("zorbel song lyrics", { res });
+  expect(errors).toEqual([]);
+  expect(new URL(visible[0].querySelector("a.result-title").href).hostname).toBe("lyricsite.example");
+  const f = document.querySelector(".ct-forum");
+  expect(f).not.toBeNull();
+  expect(f.querySelectorAll(".ct-fi").length).toBe(2);
+  expect(f.previousElementSibling.querySelector("a.result-title").href).toBe("https://lyricsite.example/acme-band/zorbel-song");
+  const v = document.querySelector(".ct-video");
+  expect(v).not.toBeNull();
+  const cards = [...v.querySelectorAll(".ct-vc")];
+  expect(cards.length).toBe(2); // official + lyrics video stacked, the lesson its own card
+  const b = cards[0].querySelector(".ct-vstack");
+  expect(b.textContent).toBe("+1");
+  b.click();
+  expect(v.querySelectorAll(".ct-vc").length).toBe(3);
+  expect(v.querySelector(".ct-vstack")).toBeNull();
+  // A thread first when the search asks about talk, not the thing: stays first
+  const o = await run("zorbel song lyrics reddit", { res });
+  expect(new URL(o.visible[0].querySelector("a.result-title").href).hostname).toBe("www.reddit.com");
+});

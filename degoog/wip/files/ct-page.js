@@ -1,5 +1,5 @@
-// clean-titles v172
-const CT_VER = "v172";
+// clean-titles v173
+const CT_VER = "v173";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -347,6 +347,11 @@ const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; con
 // "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
 const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
 const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
+// A search that names a kind of content a forum thread doesn't hold (v173): lyrics, chords, a recipe, specs, a
+// manual, a price, a download, hours, a menu, a definition... A thread Google ranks first for such a search is talk
+// about the thing, not the thing, so the page lets it join the Discussions box instead of leading Web (page/08).
+const CONTENT_ASK = /\b(?:lyrics|lyric|chords|tabs|sheet music|recipes?|ingredients|specs|spec sheet|specifications|datasheet|data sheet|manual|user guide|price|prices|msrp|cost|download|pdf|apk|hours|opening times|menu|address|phone number|definition|define|meaning of|synonyms?|translation|translate|transcript|cast|release date|showtimes|tickets|weather|map|directions|wiki|wikipedia|calories|nutrition|dimensions|size chart|schedule|timetable|population)\b/i;
+const contentAsk = (q) => !/\b(?:reddit|forum|forums|discussion|thread|opinions?|experiences?|vs|versus|worth it|anyone|recommend\w*|advice|help|why)\b/i.test(String(q || "")) && CONTENT_ASK.test(String(q || ""));
 const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
 const varietyOrder = (items, margin = null) => {
   if (margin == null || !(margin > 0) || items.some((r) => typeof r.ai !== "number")) return items.slice();
@@ -1669,7 +1674,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -4442,6 +4447,28 @@ const storyCard = (r) => {
   return a;
 };
 
+// Web's Videos box stacks like the Videos tab (v173, the offer left open since v162): a video from the same channel
+// (server oEmbed, __ctCHW) or with a similar title (CT.vidSimilar) as an earlier card in the box goes under that card
+// as "+N" on its picture; a tap puts them right after it. Copies never get here (core planPage hides them).
+const vidBoxStack = (s, r) => {
+  const ch = globalThis.__ctCHW?.get(aiKey(r.href)) || "", w = CT.vidWords(r.title);
+  s.heads = s.heads || [];
+  const h = s.heads.find((x) => (ch && x.ch === ch) || CT.vidSimilar(x.w, w));
+  if (!h) { s.heads.push({ ch, w, r, card: null, copies: [], badge: null }); return false; }
+  if (!h.card) h.card = [...s.row.children].find((x) => x.getAttribute("href") === h.r.href) || null;
+  if (!h.card) return false;
+  h.copies.push(videoCard(r));
+  if (!h.badge) {
+    h.badge = mk("button", "ct-vstack"); h.badge.type = "button";
+    h.badge.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); let at = h.card, n = 0; for (const x of h.copies.splice(0)) { at.after(fadeIn(x, ++n)); at = x; } h.badge.remove(); h.badge = null; s.wrap?.upd(); }, true);
+    h.card.querySelector(".ct-pic")?.append(h.badge);
+  }
+  const k = h.copies.length, from = ch && h.ch === ch ? ` from ${ch}` : " like this";
+  h.badge.textContent = `+${k}`; h.badge.title = `${k} more${from}`;
+  h.badge.setAttribute("aria-label", `${k} more video${k > 1 ? "s" : ""}${from}`);
+  return true;
+};
+
 let G = { key: "" };
 // Your Settings switches for these boxes. Known before results arrive, so the boxes are built in the same pass as
 // the results (v49 waited for the server, which could rebuild the list after it was on screen): the last answer is
@@ -4464,8 +4491,16 @@ const groups = () => {
   }
   for (const k of ["forum", "video", "paper", "sl"]) if (G[k] && !G[k].isConnected) G[k] = null; // degoog redrew the list
   const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none" || x.dataset.ctCap).map(info).filter(Boolean);
-  const top = rows.find((r) => shown(r.el));
+  let top = rows.find((r) => shown(r.el));
   if (!top) return;
+  // A thread leading a search for content it doesn't hold (lyrics, recipe, specs: CT.contentAsk) isn't exempt from
+  // the Discussions box (v173): the first result that isn't a thread or a video leads, the thread joins the box or,
+  // alone, goes right under that result. First paint only; Google's order otherwise stays as it is.
+  let lead = null;
+  if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(new URLSearchParams(location.search).get("q") || "")) {
+    const alt = rows.find((r) => shown(r.el) && !r.forum && !r.video);
+    if (alt) { lead = top; top = alt; }
+  }
   // Endless scroll: what's already on screen never changes when the next page goes in (v90: the top result grew by
   // a sitelink row and the boxes above took results from the new page, so everything under them jumped while you
   // read further down). Painted = drawn in an earlier frame: those results stay as they are and painted boxes don't
@@ -4499,11 +4534,11 @@ const groups = () => {
       }
     }
   }
-  // 2+ of a kind become one box, placed where the first of them ranked (the top result always stays a normal
-  // result); up to 4 threads / 8 videos, all from the page it was drawn with (later pages keep theirs, see painted)
+  // 2+ of a kind become one box, placed where the first of them ranked (the top result stays a normal result, but a
+  // thread leading a content search joins, see lead above); up to 4 threads / 8 videos, all from the page it was drawn with (later pages keep theirs, see painted)
   // extra: items from a search of that kind fetched for this page (no element; only when the box is first drawn,
   // so a box never grows after paint because of them)
-  const box = (kind, test, max, build, title, tab, label, isRow, at, extra) => {
+  const box = (kind, test, max, build, title, tab, label, isRow, at, extra, stack) => {
     let s = G[kind];
     if (painted(s)) return; // on screen already: never grows
     let c = rows.filter((r) => r !== top && test(r) && !used(r.el) && !r.el.dataset.ctUnrel && !painted(r.el));
@@ -4524,7 +4559,7 @@ const groups = () => {
       const m = moreBtn(label, tab); if (m) s.append(m);
     }
     const n = s.row.children.length;
-    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) { s.row.append(build(r)); r.el?.classList.add("ct-grouped"); }
+    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) { if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped"); }
     s.wrap?.upd();
   };
   if (shaped()) return; // a plain list of the type asked for: no boxes or rows
@@ -4558,8 +4593,10 @@ const groups = () => {
   if (SHOW.forum) {
     const ex = G.forum ? [] : fetched("forums", (u, h) => forumName(u, h) || siteName(h));
     const fs = bShare("forums");
-    box("forum", (r) => !!r.forum, 4, forumRow, "Discussions and forums", "forums", "More discussions", false,
-      fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs), ex);
+    let at = fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs);
+    if (lead && !G.forum) at = { after: top.el, nw: at ? at.nw : null, share: at ? at.share : null };
+    box("forum", (r) => !!r.forum, 4, forumRow, "Discussions and forums", "forums", "More discussions", false, at, ex);
+    if (lead && !used(lead.el)) endOf(top.el).after(lead.el); // too few for a box: the thread goes under the leader
   }
   if (SHOW.papers !== false && !G.paper) {
     const ex = fetched("papers", (u, h) => siteName(h));
@@ -4577,7 +4614,7 @@ const groups = () => {
       if (r && typeof r.ai === "number") bridge("cut", { w: (fmt.text * r.ai).toFixed(4) }).catch(() => {});
     });
   }
-  if (SHOW.video) box("video", (r) => r.video, 8, videoCard, "Videos", "videos", "More videos", true, place(CT.boxWorth(fmt, rows.filter((r) => r.video).map((r) => r.ai), "video"), fmt && fmt.video));
+  if (SHOW.video) box("video", (r) => r.video, 8, videoCard, "Videos", "videos", "More videos", true, place(CT.boxWorth(fmt, rows.filter((r) => r.video).map((r) => r.ai), "video"), fmt && fmt.video), undefined, vidBoxStack);
 
   // Images row: drawn after the first result in this same pass, only if the image search is already in hand
   if (!G.img) {
