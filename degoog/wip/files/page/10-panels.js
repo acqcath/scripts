@@ -298,7 +298,7 @@ const prodAbout = (d, q) => {
   const words = CT.relWords(q);
   if (!words.length || CT.matchShare(words, `${d.link || ""} ${d.name || ""} ${d.what || ""}`) > 0) return d;
   const ai = d.link ? AIW.get(aiKey(d.link)) : null;
-  return ai && ai.p >= AI_LOW ? d : null;
+  return ai && aiAbout(ai.p) ? d : null;
 };
 const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null, q);
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined

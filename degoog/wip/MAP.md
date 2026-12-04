@@ -434,7 +434,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :466
   - route `/hd` :476
 
-## server/13-eval.js (187 lines)
+## server/13-eval.js (202 lines)
   - `_evalUrls` :23
   - `evalFile` :26
   - `evalAuc` :31
@@ -449,15 +449,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shuffle` :87
   - `evalDoc` :89
   - `evalKindSample` :90
-  - `evalData` :99
-  - `_evalIdleMs` :115
-  - `evalIdle` :116
-  - `evalWaitIdle` :117
-  - `evalScore` :120
-  - `evalProbe` :140
-  - `evalRun` :147
-  - `evalSchedule` :180
-  - `evalStatus` :186
+  - `evalData` :100
+  - `_evalIdleMs` :116
+  - `evalIdle` :117
+  - `evalWaitIdle` :118
+  - `evalScore` :121
+  - `evalProbe` :141
+  - `evalRun` :151
+  - `evalSchedule` :188
+  - `evalStatus` :194
+- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :196
+  - `kindCut` :200
+  - `evalCal` :201
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
@@ -484,27 +487,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :217
   - `junk` :229
 
-## page/02-list.js (523 lines)
+## page/02-list.js (528 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
   - `takeSites` :21
-  - `sitePrefs` :31
-  - `tabPass` :38
-  - `relPass` :72
-  - `forumPass` :170
-  - `forumLab` :199
-  - `listPass` :205
-  - `foldPass` :261
-  - `canHD` :330
-  - `sizeHint` :342
-  - `lowres` :350
-  - `hdImg` :351
-  - `newsPic` :399
-  - `picKey` :418
-  - `hang` :430
-  - `row` :441
-  - `aiImg` :522
+  - `sitePrefs` :32
+  - `tabPass` :39
+  - `aiAbout` :75
+  - `relPass` :77
+  - `forumPass` :175
+  - `forumLab` :204
+  - `listPass` :210
+  - `foldPass` :266
+  - `canHD` :335
+  - `sizeHint` :347
+  - `lowres` :355
+  - `hdImg` :356
+  - `newsPic` :404
+  - `picKey` :423
+  - `hang` :435
+  - `row` :446
+  - `aiImg` :527
 
 ## page/03-images.js (393 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5

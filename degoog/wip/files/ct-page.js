@@ -1,5 +1,5 @@
-// clean-titles v175
-const CT_VER = "v175";
+// clean-titles v176
+const CT_VER = "v176";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1930,15 +1930,16 @@ const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(S
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
 // and the ECB currency rates for the answer card (fx)
-let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null;
-try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
+let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, CAL = null;
+try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.cal) CAL = c.cal; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
 const takeSites = (j) => {
   if (!j || !j.sites || typeof j.sites !== "object") return;
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && j.fx.rates) FX = j.fx;
+  CAL = j.cal && typeof j.cal === "object" ? j.cal : null; // F3: relevance fold line from the eval
 
-  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX })); } catch {}
+  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, cal: CAL })); } catch {}
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
@@ -1982,6 +1983,10 @@ const tabPass = () => {
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
 const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (the first result too, since v146)
+// F3: once the server's eval has calibrated the reranker on TREC DL 2019 (public), a result is about the search unless
+// its calibrated P(on topic) <= 0.05 (cal.fold = the highest such score; null = no score is that sure: never fold on
+// the AI); before that, the old AI_LOW line
+const aiAbout = (p) => (CAL && "fold" in CAL ? CAL.fold == null || p > CAL.fold : p >= AI_LOW);
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -2030,7 +2035,7 @@ const relPass = () => {
     const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
     // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
     // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
-    const ok = coreOk && named && (!ai || ai.p >= AI_LOW);
+    const ok = coreOk && named && (!ai || aiAbout(ai.p));
     if (anchor || ok) RP.rel.push(r);
     else out.push([el, r]);
   }
@@ -5469,7 +5474,7 @@ const prodAbout = (d, q) => {
   const words = CT.relWords(q);
   if (!words.length || CT.matchShare(words, `${d.link || ""} ${d.name || ""} ${d.what || ""}`) > 0) return d;
   const ai = d.link ? AIW.get(aiKey(d.link)) : null;
-  return ai && ai.p >= AI_LOW ? d : null;
+  return ai && aiAbout(ai.p) ? d : null;
 };
 const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null, q);
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined

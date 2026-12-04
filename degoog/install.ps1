@@ -1337,7 +1337,7 @@ const kindStep = async () => {
     if (SEO_BUSY) return false;
     const j = await vis("/rank", { q: d, docs: batch.map((x) => x.doc), tasks: batch.map(() => `Judge whether this search result is ${d}`) }, 4000);
     if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) return false; // busy or down: the next search tries again
-    batch.forEach((x, i) => { out[i][k] = +j.s[i] >= 0.5; });
+    batch.forEach((x, i) => { out[i][k] = +j.s[i] >= kindCut(k); }); // F3: calibrated cut (13-eval.js)
   }
   KINDQ.splice(0, batch.length);
   batch.forEach((x, i) => {
@@ -3624,7 +3624,7 @@ export const routes = [
       }
       const sites = sitesFromLists(block, score);
       mirrorTo(sites);
-      return new Response(JSON.stringify({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return new Response(JSON.stringify({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, cal: evalCal() }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     },
   },
   {
@@ -3950,7 +3950,7 @@ const EVAL_URL = {
 };
 export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
 const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
-const EVAL_V = 1; // bump when the sets or the sampling change
+const EVAL_V = 2; // bump when the sets, the sampling or the metrics change (v2: kind priors, rel low, Zenodo files)
 const evalFile = () => `${DIR}/eval.json`;
 export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
 
@@ -3990,7 +3990,7 @@ export const evalSummary = (s, y) => {
   let best = { f1: 0, cut: null };
   for (const c of [...new Set(s)]) { const f = evalPrf(s, y, c).f1; if (f > best.f1) best = { f1: f, cut: c }; }
   const r4 = (x) => (x == null ? null : +x.toPrecision(3));
-  return { n: s.length, pos: pos.length, auc: r4(evalAuc(s, y)), cut: r4(cut), ...evalPrf(s, y, cut), old: evalPrf(s, y, 0.5).f1, best: best.f1, bestCut: r4(best.cut), med: r4(pos[pos.length >> 1]) };
+  return { n: s.length, pos: pos.length, low: bl.length ? +bl[0].p.toFixed(3) : null, auc: r4(evalAuc(s, y)), cut: r4(cut), ...evalPrf(s, y, cut), old: evalPrf(s, y, 0.5).f1, best: best.f1, bestCut: r4(best.cut), med: r4(pos[pos.length >> 1]) };
 };
 // nDCG@10 per query over the judged pool (gain 2^grade - 1), averaged: reranking the judged passages only, so it is
 // not comparable with full-collection numbers; it tracks whether a change helps
@@ -4017,8 +4017,9 @@ const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = M
 export const evalDoc = (text) => { const t = String(text || "").replace(/\s+/g, " ").trim(), m = /^(.{20,200}?[.!?])\s/.exec(t), ti = m ? m[1] : t.slice(0, 120); return `${ti}\n\n${t.slice(ti.length, ti.length + 400).trim()}`; };
 export const evalKindSample = (lines, per = 200) => {
   const rows = lines.map((l) => { const i = l.indexOf("\t"); return i > 0 ? { lab: l.slice(0, i).split(/\s+/), text: l.slice(i + 1) } : null; }).filter((x) => x && x.text.length > 80);
-  const out = {};
+  const out = { prior: {} };
   for (const [k, c] of Object.entries(EVAL_KIND_CODE)) {
+    out.prior[k] = rows.length ? rows.filter((x) => x.lab.includes(c)).length / rows.length : 0; // CORE = a random crawl of the open web: the kind's base rate
     const r = rng(7), pos = shuffle(rows.filter((x) => x.lab.includes(c)), r).slice(0, per), neg = shuffle(rows.filter((x) => !x.lab.includes(c)), r).slice(0, pos.length);
     out[k] = [...pos.map((x) => ({ d: evalDoc(x.text), y: 1 })), ...neg.map((x) => ({ d: evalDoc(x.text), y: 0 }))];
   }
@@ -4068,8 +4069,11 @@ const evalScore = async (q, docs, task, label) => {
 const evalProbe = async () => {
   try {
     const r = await fetch(EVAL_URL.zenodo, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return { err: `zenodo http ${r.status}` };
-    const j = await r.json(), fl = (j.files || []).map((x) => `${x.key} ${Math.round((x.size || 0) / 1e6)}MB`);
-    return { files: fl.slice(0, 12), labels: fl.some((x) => /label|annot|class|spam/i.test(x)) };
+    const j = await r.json(), md = j.metadata || {};
+    let files = Array.isArray(j.files) ? j.files : j.files && j.files.entries ? Object.values(j.files.entries) : [];
+    if (!files.length) try { const f = await fetch(`${EVAL_URL.zenodo}/files`, { signal: AbortSignal.timeout(20000) }); if (f.ok) { const fj = await f.json(); files = Array.isArray(fj.entries) ? fj.entries : Object.values(fj.entries || {}); } } catch {}
+    const fl = files.map((x) => `${x.key || x.filename || "?"} ${Math.round((x.size || x.filesize || 0) / 1e6)}MB`);
+    return { access: md.access_right || (j.access && j.access.files) || "", files: fl.slice(0, 12), labels: fl.some((x) => /label|annot|class|spam/i.test(x)) };
   } catch (e) { return { err: String((e && e.message) || e).slice(0, 120) }; }
 };
 export const evalRun = async () => {
@@ -4091,10 +4095,14 @@ export const evalRun = async () => {
       res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(3), ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
     } else res.rel = { n: 0, judged: sets.judged };
     res.kind = {};
+    const prior = sets.kind.prior || {};
     for (const [k, items] of Object.entries(sets.kind)) {
-      if (!items.length) continue;
-      const s = await evalScore(KINDS[k], items.map((x) => x.d), `Judge whether this search result is ${KINDS[k]}`, k);
-      res.kind[k] = evalSummary(s, items.map((x) => x.y));
+      if (k === "prior" || !items.length) continue;
+      const s = await evalScore(KINDS[k], items.map((x) => x.d), `Judge whether this search result is ${KINDS[k]}`, k), y = items.map((x) => x.y);
+      // The sample is balanced (half positives), so its calibrated P is LR / (1 + LR). With the kind's real base rate
+      // pi, P(kind | score) >= 1/2 exactly where that balanced P >= 1 - pi: the cut uses the web's base rate, not 50%.
+      const pi = prior[k] || 0.5, sm = evalSummary(s, y), c = evalCutUp(evalPav(s, y), 1 - pi);
+      res.kind[k] = { ...sm, prior: +pi.toFixed(3), cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), cut50: sm.cut };
     }
     res.seo = await evalProbe();
     res.min = +((Date.now() - t0) / 60000).toFixed(1);
@@ -4113,10 +4121,17 @@ export const evalSchedule = () => {
 // Status: the summaries only (never documents or queries)
 export const evalStatus = () => (EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) });
 
+// ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
+// kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
+// reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. Relevance: a result folds when its calibrated
+// P(on topic) <= 0.05 (fold = the highest such score); the page gets it through /sites (cal).
+export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
+export const evalCal = () => (EVAL.res && EVAL.res.rel && EVAL.res.rel.n ? { fold: EVAL.res.rel.fold } : null);
+
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v175
-const CT_VER = "v175";
+// clean-titles v176
+const CT_VER = "v176";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6047,15 +6062,16 @@ const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(S
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
 // and the ECB currency rates for the answer card (fx)
-let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null;
-try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
+let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, CAL = null;
+try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.cal) CAL = c.cal; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
 const takeSites = (j) => {
   if (!j || !j.sites || typeof j.sites !== "object") return;
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && j.fx.rates) FX = j.fx;
+  CAL = j.cal && typeof j.cal === "object" ? j.cal : null; // F3: relevance fold line from the eval
 
-  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX })); } catch {}
+  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, cal: CAL })); } catch {}
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
@@ -6099,6 +6115,10 @@ const tabPass = () => {
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
 const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (the first result too, since v146)
+// F3: once the server's eval has calibrated the reranker on TREC DL 2019 (public), a result is about the search unless
+// its calibrated P(on topic) <= 0.05 (cal.fold = the highest such score; null = no score is that sure: never fold on
+// the AI); before that, the old AI_LOW line
+const aiAbout = (p) => (CAL && "fold" in CAL ? CAL.fold == null || p > CAL.fold : p >= AI_LOW);
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -6147,7 +6167,7 @@ const relPass = () => {
     const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
     // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
     // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
-    const ok = coreOk && named && (!ai || ai.p >= AI_LOW);
+    const ok = coreOk && named && (!ai || aiAbout(ai.p));
     if (anchor || ok) RP.rel.push(r);
     else out.push([el, r]);
   }
@@ -9586,7 +9606,7 @@ const prodAbout = (d, q) => {
   const words = CT.relWords(q);
   if (!words.length || CT.matchShare(words, `${d.link || ""} ${d.name || ""} ${d.what || ""}`) > 0) return d;
   const ai = d.link ? AIW.get(aiKey(d.link)) : null;
-  return ai && ai.p >= AI_LOW ? d : null;
+  return ai && aiAbout(ai.p) ? d : null;
 };
 const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null, q);
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
@@ -11659,7 +11679,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v175): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v176): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
