@@ -151,7 +151,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - M3b (2) benchmark, NOT done yet (never cut; keep iterating in later runs): no public SNIPPET-level labeled SEO/web-spam set found. Checked 2026-12-04: lecslab/classification-data webspam = LIBSVM unigram features (no text); WEBSPAM-UK2007 = host/link features; He et al. 2025 (arXiv 2507.13933, LLM-dominant sites) = 120 sites, release not stated; zenodo 10413068 = Curlie topic labels (not spam). Next to try: Webb Spam Corpus 2011 (page HTML, all spam: needs a ham side), webis ECIR-24 data on zenodo/webis.de, any 2025-26 "SEO spam"/"AI content farm" benchmark; the PC (not this sandbox) can fetch HF/zenodo, so an idle-time eval in ct-vision posting metrics to the status feed is the route.
 - learned: another chat can take the version mid-run TWICE in a row (v161, v165): branch from main as late as possible; git apply --3way of the source diff (excluding generated install.ps1/index.js/ct-page.js/MAP.md), then rebuild. Branch deletion via gh api is refused by the proxy (stale v165 branch left on the remote, harmless).
 - stopped after M3b (~20 min, two headless runs): context heavy; successor at +1 min.
-- claim: none
+- claim: 2026-12-04T04:05Z
 - watchdog: trig_01MFRhGsw4UzAvAHHZLACju4 (hourly "degoog-personal watchdog"; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
