@@ -158,8 +158,10 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     # the session Claude names in the repo (degoog/reports-session.txt, a session id already public in commit lines; only
     # the signed-in account can send to it) always wins over the PC's own copy, so Claude can move reports to a new chat (v108)
     $deadF = Join-Path $dir 'reports-session-dead.txt'; $dead = if (Test-Path $deadF) { (Get-Content $deadF -Raw).Trim() } else { '' }
-    # New chat when the reports chat gets long (v124, the user's own rule: a new chat past ~30 messages): every send is
-    # counted per session; at 30 the session is retired (never taken again, not even from the repo) and the next
+    # New chat when the reports chat gets long (v124, the user's own rule: a new chat past ~30 messages; 2026-12-04:
+    # 3, the user: "it will always open a new chat in the future whenever its necessary? this is not just a bandaid":
+    # each report is a release, and a chat past 3 releases costs more to carry on than a fresh one reading QUICKSTART):
+    # every send is counted per session; at 3 the session is retired (never taken again, not even from the repo) and the next
     # reports start a fresh one, so one chat never grows until each report costs a lot of tokens
     $rf = Join-Path $repo 'degoog\reports-session.txt'
     $oldId = ''; $cntF = Join-Path $dir 'reports-session-sends.txt'; $retF = Join-Path $dir 'reports-session-retired.txt'
@@ -169,7 +171,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     # current one once per tag
     $rot = if (Test-Path $rf) { (Get-Content $rf -Raw).Trim() } else { '' }; $rotF = Join-Path $dir 'reports-session-rotated.txt'
     $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
-    if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and [int]$cnt[1] -ge 30))) {
+    if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and [int]$cnt[1] -ge 3))) {
       if ($retired -notcontains $id) { Add-Content -Path $retF -Value $id }; $retired += $id; Log "$(Get-Date -Format s) reports session $id retired ($(if ($rotNew) { 'asked from the repo' } else { "$($cnt[1]) sends" })): starting a new one"
       Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
     }
