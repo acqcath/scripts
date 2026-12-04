@@ -666,7 +666,7 @@ const kpCard = async (h, ent) => {
     }
     const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
-    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", ...(hosts.length ? { hosts } : {}) };
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
   }
   return v;
 };
@@ -952,7 +952,7 @@ export const productFrom = (html, url = "") => {
   const name = ldTxt(v.name, 160) || og.name;
   if (!name) return null;
   let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch {}
-  return { name, brand: ldTxt(v.brand || v.manufacturer, 60) || og.brand, img: ldImg(v.image) || (/^https?:\/\//.test(og.img) ? og.img : ""), offers, rating: ldRating(v), specs,
+  return { name, brand: ldTxt(v.brand || v.manufacturer, 60) || og.brand, img: ldImg(v.image) || (/^https?:\/\//.test(og.img) ? og.img : ""), offers, pic: (() => { const u = ldImg(v.image); return u && /^https?:\/\//.test(u) && typeof _sign === "function" ? _sign(u) : ""; })(), rating: ldRating(v), specs,
     rel: ldDay(v.releaseDate || v.productionDate), id: ldTxt(v.gtin13 || v.gtin12 || v.gtin || v.mpn || v.sku, 40), url, host };
 };
 const nameKey = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -978,7 +978,7 @@ export const productMerge = (items, score = []) => {
   const specs = [];
   for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) specs.push([k, v]);
   const rels = same.map((p) => p.rel).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
-  return { name: lead.name, brand: lead.brand || best.brand, img: lead.img || (same.find((p) => p.img) || {}).img || "", url: lead.url,
+  return { name: lead.name, brand: lead.brand || best.brand, img: lead.img || (same.find((p) => p.img) || {}).img || "", url: lead.url, pic: lead.pic || "",
     price: listPrice(maker), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
 };
 const PROD_HOPS = 4;
@@ -3201,62 +3201,111 @@ export const sumFor = (b) => {
     return t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
   }).then((v) => v || null);
 };
-// ===== At a glance (v186, the user: "a lot" of snippet formats, "very compact format of all the extremely useful info
-// that i might need from the search at a glance"): the model reads the top results and fills the top box with the
-// facts that search needs, in the format that fits it (person, place, recipe, software, how-to, comparison... one list
-// below, the model picks), as short key-value pairs. Grounded: only what the results state; every number in a value
-// must be in the results' text (glanceParse drops the fact otherwise), so a made-up figure never shows.
-const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page: the most useful facts someone making this search wants, as short key-value pairs, using ONLY the numbered search results (never add a fact they don't state). " +
-  "Pick the format that fits the search and give its facts, most useful first. " +
-  "person: age or born, known for, nationality, height, spouse, died. place, city or country: where, population, area, timezone, currency, language, best time to visit. " +
-  "business, shop or restaurant: hours, address, phone, rating, price range. company: CEO, founded, HQ, employees, revenue, ticker. " +
-  "product: price, released, rating, key specs. software, app or library: latest version, released, license, platforms, install command. " +
-  "movie, show, game, book, album or song: year, rating, length, creator or director or author or artist, cast, where to watch. " +
-  "recipe or food: total time, servings, calories, key ingredients, oven temperature. health, medicine or symptom: what it is, typical dose, side effects, see a doctor if. " +
-  "how-to, fix or error: the fix in a few words, then Step 1, Step 2..., time needed, tools. comparison (X vs Y): the key difference, which is better for what, price of each. " +
-  "event, sports or match: date, time, venue, teams, score. word or concept: meaning, pronunciation, origin, example. " +
-  "number, date or price question: the answer with its unit first, then its context. travel: duration, distance, cost, best way. law, rule or deadline: the answer, who it applies to, date, cost. " +
-  "anything else: the direct answer first, then the few facts that matter most. " +
-  "Keys: 1 or 2 words. Values: a few words or a number with its unit, never a full sentence. 3 to 6 facts. " +
-  'Then "sum": one plain sentence (under 25 words) saying what it is or answering the search, in your own words, only from the results. ' +
-  'JSON only: {"name": "the thing searched, as the results name it", "type": "one format word", "facts": [["key", "value"]], "sum": "one sentence"}. Nothing useful in the results: {}';
+// ===== At a glance (v186; formats v188): the model reads the top results and fills the top box in the format that fits
+// the search (the design canvas "degoog snippet formats": direct answer, entity, steps/fix, X vs Y, recipe, place,
+// word, software, best-X, news, contested, other), each with its own fields. Grounded: only what the results state;
+// every number in every field must be in the results' text (glanceParse drops the field otherwise), a command must
+// appear in the results word for word, and "N of M results" counts are computed here from the results, never taken
+// from the model.
+const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
+  'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "facts": [["key", "value"]] (keys 1-2 words, values a few words or a number with its unit, most useful first, at most 6), "sum": one plain sentence under 25 words in your own words.\n' +
+  'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context; facts = related numbers.\n' +
+  'entity (person, place, company, product, building, animal, artwork, event...): facts = what matters most for that kind (born/known for; where/population; CEO/founded/HQ; price/released/specs; opened/height...).\n' +
+  'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
+  'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
+  'recipe: facts = total time, oven temperature, servings, pan, calories; "ctx": key ingredients in one line.\n' +
+  'place (shop, restaurant, business with an address): "ctx": open hours today if stated; facts = address, rating, price range, phone.\n' +
+  'word (a word or concept): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; facts = origin.\n' +
+  'software (app, library, tool): facts = latest version, LTS, license, platforms; "cmd": the install command if the results give one (copied exactly).\n' +
+  'best ("best X", recommendations): "items": [["pick name", "what it is best for"]] at most 5, the picks the results recommend most.\n' +
+  'news (recent events): "items": [["what happened, a few words", "date as the results give it"]] at most 3, newest first.\n' +
+  'contested (a question the results answer differently): "lead": the verdict in 1-3 words (e.g. "Mostly no"), "for": ["the claim backing the verdict", [result numbers]], "against": ["the opposite claim", [result numbers]].\n' +
+  'other: "lead": the direct answer in one line, then facts.\n' +
+  "Nothing useful in the results: {}";
 // The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
 const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
+export const GL_FORMATS = ["answer", "entity", "steps", "vs", "recipe", "place", "word", "software", "best", "news", "contested", "other"];
+const glFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export const glanceParse = (txt, rs) => {
   const m = /\{[\s\S]*\}/.exec(String(txt || ""));
   if (!m) return null;
   let j; try { j = JSON.parse(m[0]); } catch { return null; }
+  if (!j || typeof j !== "object") return null;
   const hay = rs.map((r) => `${r.t} ${r.s}`).join(" ").replace(/(\d)[, ](?=\d{3}\b)/g, "$1");
+  const ok = (s) => !!s && glNums(s).every((n) => hay.includes(n));
+  const txt1 = (x, n) => { const s = cell(x, n); return ok(s) && !/^(?:n\/a|unknown|none|not (?:stated|mentioned|given)|-)$/i.test(s) ? s : ""; };
   const seen = new Set(), facts = [];
   for (const f of Array.isArray(j.facts) ? j.facts : []) {
     if (!Array.isArray(f) || f.length < 2) continue;
-    const k = cell(f[0], 24).replace(/:$/, ""), v = cell(f[1], 80);
-    if (!k || !v || seen.has(k.toLowerCase()) || /^(?:n\/a|unknown|none|not (?:stated|mentioned|given)|-)$/i.test(v)) continue;
-    if (!glNums(v).every((n) => hay.includes(n))) continue;
+    const k = cell(f[0], 24).replace(/:$/, ""), v = txt1(f[1], 80);
+    if (!k || !v || seen.has(k.toLowerCase())) continue;
     seen.add(k.toLowerCase()); facts.push({ k, v });
     if (facts.length >= 8) break;
   }
-  if (facts.length < 2) return null;
+  let format = GL_FORMATS.includes(String(j.format || "").toLowerCase()) ? String(j.format).toLowerCase() : "other";
+  const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240) };
   const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
-  // v187: the model's one-line summary, same number check as the facts (dropped whole otherwise)
-  const sum = cell(j.sum, 240);
-  return { name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, src, sum: sum && glNums(sum).every((n) => hay.includes(n)) ? sum : "" };
+  if (src.length) out.src = src;
+  // a command is shown to copy and run: it must be in the results exactly (spacing aside), never written by the model
+  const cmd = cell(j.cmd, 120).replace(/^\$\s*/, "");
+  if (cmd && glFold(hay).includes(glFold(cmd)) && hay.replace(/\s+/g, " ").includes(cmd)) out.cmd = cmd;
+  const steps = (Array.isArray(j.steps) ? j.steps : []).map((s) => txt1(s, 140)).filter(Boolean).slice(0, 6);
+  if (steps.length >= 2) out.steps = steps;
+  const cols = Array.isArray(j.cols) ? j.cols.map((c) => cell(c, 28)).filter(Boolean).slice(0, 2) : [];
+  const rows = (Array.isArray(j.rows) ? j.rows : []).filter((r) => Array.isArray(r) && r.length >= 3).map((r) => [cell(r[0], 20), txt1(r[1], 40), txt1(r[2], 40)]).filter((r) => r[0] && (r[1] || r[2])).slice(0, 5);
+  if (cols.length === 2 && rows.length) { out.cols = cols; out.rows = rows; }
+  // best: each pick's "N of M results" = how many of the results name it (counted here); news: dated lines
+  const docs = rs.map((r) => ` ${glFold(`${r.t} ${r.s}`)} `);
+  const items = (Array.isArray(j.items) ? j.items : []).map((x) => (Array.isArray(x) ? x : [x, ""])).map((x) => [txt1(x[0], 70), txt1(x[1], 50)]).filter((x) => x[0]);
+  if (format === "best") {
+    const picks = items.map(([t, note], i) => ({ t, note, i, n: docs.filter((d) => d.includes(` ${glFold(t)} `)).length })).filter((x) => x.n >= 1);
+    picks.sort((a, b) => b.n - a.n || a.i - b.i);
+    if (picks.length >= 2) out.items = picks.slice(0, 5).map((x) => ({ t: x.t, note: x.note, n: x.n })), out.of = rs.length;
+  } else if (format === "news") {
+    const dated = items.filter((x) => x[1]).slice(0, 3);
+    if (dated.length >= 2) out.items = dated.map(([t, d]) => ({ t, note: d }));
+  } else if (format === "contested") {
+    const side = (x) => { if (!Array.isArray(x)) return null; const c = txt1(x[0], 160), s = [...new Set((Array.isArray(x[1]) ? x[1] : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))]; return c && s.length ? { c, s } : null; };
+    const a = side(j.for), b = side(j.against);
+    if (out.lead && a && b && !a.s.some((i) => b.s.includes(i)) && a.s.length >= b.s.length) Object.assign(out, { pro: a.c, con: b.c, n: a.s.length, of: a.s.length + b.s.length });
+  }
+  // each format needs its own core; without it, the facts (2+) still make an "other" card, else nothing
+  const core = { answer: !!out.lead, steps: !!(out.steps || out.cmd), vs: !!out.cols, word: !!out.lead, best: !!out.items, news: !!out.items, contested: out.of != null };
+  if (format in core && !core[format]) format = out.format = "other";
+  if (format === "other" || ["entity", "recipe", "place", "software"].includes(format)) {
+    if (facts.length < 2 && !(format === "other" && out.lead && facts.length >= 1) && !(format === "software" && out.cmd && facts.length >= 1)) return null;
+  }
+  return out;
 };
-// Counted for the status feed: asked, answered with 2+ grounded facts, and the model's time (ms, last 50)
-export const GLANCE = { asked: 0, ok: 0 };
+// Counted for the status feed: asked, answered with a grounded card, and the model's time (ms, last 50) per backend
+export const GLANCE = { asked: 0, ok: 0, by: "" };
+// v188 (GATE.md: feed median 15.1 s on v187, after moving the ask to the moment the engines answer, when ai-summary's
+// own summary of the same search starts on the same model: they queue): /glance asks ct-vision's own chat model first
+// (its own lock on the GPU, nothing else queued on it), ai-summary's model only when that one is down or loading
+const glAsk = async (msgs, n) => {
+  const t0 = Date.now();
+  const v = await visChat(msgs, n, 20000);
+  if (v != null) { speedAdd(SPEED.glChat, Date.now() - t0); GLANCE.by = "chat"; return v; }
+  const t1 = Date.now();
+  const s = await aiSummaryAsk(msgs, n);
+  if (s != null) { speedAdd(SPEED.glSum, Date.now() - t1); GLANCE.by = "sum"; }
+  return s;
+};
 export const glanceFor = (b) => {
   const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
   if (!q || rs.length < 2) return Promise.resolve(null);
   // v187: cached per search words (not per exact result list), so the results hook's early ask (below) is the one the
-  // page gets: the facts start when the results are ready, not after the page paints (feed median was 7.4 s)
+  // page gets: the facts start when the results are ready, not after the page paints
   return cached(`g|${q.toLowerCase()}`, async () => {
     GLANCE.asked++;
     const t0 = Date.now();
-    const t = await aiAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 260);
+    const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300);
     if (t == null) return undefined; // no model answer: not cached
     speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
     if (v) GLANCE.ok++;
+    // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
+    try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
     return v;
   }).then((v) => v || null);
 };
@@ -3280,7 +3329,7 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
-const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [], glance: [] };
+const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [], glance: [], glChat: [], glSum: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
@@ -3531,7 +3580,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}` } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -4316,8 +4365,8 @@ export const kindYes = (k, s) => s >= kindCut(k);
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v187
-const CT_VER = "v187";
+// clean-titles v188
+const CT_VER = "v188";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5695,7 +5744,7 @@ const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
-  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500) };
+  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -5707,7 +5756,7 @@ const prodGlance = (p, q) => {
   for (const [k, v] of p.specs || []) facts.push({ k, v });
   let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(p.url || "");
-  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(facts, q, `${p.brand || ""} ${p.name}`), act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
+  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(facts, q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
 };
 // Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
 const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
@@ -9143,44 +9192,8 @@ const shapeBody = (a, rs) => {
   return body;
 };
 
-// ===== Contested check (M4): question-style searches only (needs call). ai-summary's model reads the top results;
-// only when credible ones actually disagree, a both-sides panel goes in below the fold (never above what you see),
-// waiting for a result below the screen if none is there yet. =====
-const SD = { key: "", asked: false, d: null, done: false };
-const sidesPass = () => {
-  const key = searchId(), list = document.getElementById("results-list");
-  if (SD.key !== key) { Object.assign(SD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-sides").forEach((x) => x.remove()); }
-  if (!webTab || SD.done || !list || shaped()) return;
-  if (!SD.asked) {
-    const nd = ready("needs", key);
-    if (nd === undefined || !list.querySelector(".result-item")) return;
-    SD.asked = true;
-    let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
-    if (!nd || pg > 1 || !CT.questionStyle(nd)) { SD.done = true; return; }
-    const rs = topRes(8);
-    SD.rs = rs;
-    bridge("sides", {}, JSON.stringify({ q: curQ(), r: rs })).then((j) => { if (SD.key !== key) return; SD.d = j && j.d; if (!SD.d || !SD.d.split) SD.done = true; else safe("sides", sidesPass); }, () => { SD.done = true; });
-    return;
-  }
-  if (!SD.d) return;
-  const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
-  const below = v.find((el) => el.getBoundingClientRect().top >= innerHeight);
-  if (!below) return; // wait for endless scroll to put a result below the screen
-  SD.done = true;
-  const s = section("ct-sides", "Sources disagree");
-  const cols = mk("div", "ct-sides-cols");
-  for (const side of [SD.d.a, SD.d.b]) {
-    const c = mk("div", "ct-sides-c");
-    c.append(mk("div", "ct-sides-claim", side.claim));
-    const p = mk("div", "ct-sh-src");
-    side.src.map((i) => SD.rs[i]).filter(Boolean).forEach((r, i) => { if (i) p.append(" · "); const l = mk("a", "", r.h); l.href = r.u; l.rel = "noopener"; p.append(l); });
-    c.append(p);
-    cols.append(c);
-  }
-  s.append(cols);
-  below.before(s);
-};
-addEventListener("scroll", () => { if (SD.d && !SD.done) safe("sides", sidesPass); }, { passive: true });
+// The Both sides panel (M4 contested check) was replaced by the top box's contested format (v188, Alex: verdict first,
+// "Mostly no · 5 of 7 results", then For / Against): server glanceFor / glanceParse.
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest(".ct-ai-more");
   if (!b || AIS.fail) return;
@@ -9291,25 +9304,77 @@ const fitLine = (line) => {
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
 };
-// The card's own text: the quoted sentences (snippet), the plain check's line (nosnip), or what's known about the
-// thing searched (info, v172 ⚑: Wikipedia / song / product / repo facts in the same fixed-size box): its name and
-// kind, its facts in one line, then the summary, each dropped whole by snipFit when it doesn't fit
+// The card's own text: the plain line (nosnip), or the facts about the thing searched (info: Wikipedia / song /
+// product / repo facts, or the AI's at-a-glance card) drawn in the format that fits the search (v188, the design
+// canvas "degoog snippet formats"). Every piece is a .ct-snip-s, in priority order: snipFit hides whole pieces from the
+// end (the picture before any of them), never one cut in half; a tap opens the rest in place.
+const glHead = (a) => {
+  const head = mk("div", "ct-snip-s ct-tb-h");
+  const n = mk(a.link ? "a" : "b", "ct-info-n", a.name);
+  if (a.link) { n.href = a.link; n.rel = "noopener"; }
+  head.append(n);
+  if (a.what) head.append(mk("span", "ct-tb-mut", ` · ${a.what}`));
+  return head;
+};
+const glKV = (facts) => {
+  const g = mk("div", "ct-tb-kv");
+  facts.forEach((f) => { const c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); c.title = `${f.k}: ${f.v}`; g.append(c); });
+  return g;
+};
+const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
+const glCmd = (cmd) => {
+  const r = mk("div", "ct-snip-s ct-tb-cmd");
+  r.append(mk("code", "", cmd));
+  const b = mk("button", "ct-tb-copy", "Copy"); b.type = "button"; b.dataset.cmd = cmd; b.setAttribute("aria-label", `Copy ${cmd}`);
+  r.append(b);
+  return r;
+};
+const glSum = (t) => (t ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
 const snipBody = (tx, a) => {
   tx.replaceChildren();
-  if (a.kind === "info") {
-    const head = mk("span", "ct-snip-s ct-info-h");
-    const n = mk(a.link ? "a" : "b", "ct-info-n", a.name);
-    if (a.link) { n.href = a.link; n.rel = "noopener"; }
-    head.append(n);
-    if (a.what) head.append(` · ${a.what}`);
-    tx.append(head);
-    // v186: each fact its own piece (key muted, value bold) so snipFit drops whole facts from the end, never one cut
-    (a.facts || []).slice(0, 8).forEach((f) => { const sp = mk("span", "ct-snip-s ct-info-f"); sp.append("· ", mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); tx.append(sp); });
-    if (a.x) tx.append(mk("span", "ct-snip-s", ` · ${a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")}`));
-    return;
+  if (a.kind !== "info") { tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`)); return; } // no facts and no AI: the plain line (v187: never a quoted sentence)
+  const g = a.gl || {}, f = g.format || "entity", facts = (a.facts || []).slice(0, 8), put = (...xs) => xs.forEach((x) => x && tx.append(x));
+  // the thing's own picture (Wikidata P18 / the product's own), small at the right; snipFit drops it first
+  if (a.pic) { const im = mk("img", "ct-tb-pic"); im.src = a.pic; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.onerror = () => { im.remove(); snipFit(tx); }; tx.append(im); }
+  const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
+  if (f === "answer") {
+    tx.append(glHead(a));
+    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum));
+  } else if (f === "steps") {
+    if (a.name) tx.append(glHead(a));
+    if (g.cmd) tx.append(glCmd(g.cmd));
+    if (g.steps) tx.append(glList("ol", g.steps.map((s) => mk("li", "ct-snip-s", s))));
+    put(g.ctx && muted(g.ctx));
+  } else if (f === "vs") {
+    const row = (cells, cls) => { const r = mk("div", `ct-snip-s ct-tb-vs ${cls || ""}`); cells.forEach((c, i) => { const d = mk("div", i ? "" : "ct-info-k", c || "—"); d.title = c || ""; r.append(d); }); return r; };
+    tx.append(row(["", ...g.cols], "ct-tb-vh"));
+    g.rows.forEach((r) => tx.append(row(r)));
+    put(g.ctx && muted(g.ctx));
+  } else if (f === "word") {
+    tx.append(glHead(a));
+    put(mk("div", "ct-snip-s", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts));
+  } else if (f === "best" || f === "news") {
+    tx.append(glList(f === "best" ? "ol" : "ul", g.items.map((it) => {
+      const li = mk("li", "ct-snip-s");
+      if (f === "best") li.append(mk("b", "", it.t), mk("span", "ct-tb-mut", ` · ${it.n} of ${g.of} results${it.note ? ` · ${it.note}` : ""}`));
+      else li.append(mk("span", "ct-tb-mut", `${it.note} · `), it.t);
+      return li;
+    })));
+    put(glSum(g.sum));
+  } else if (f === "contested") {
+    const v = mk("div", "ct-snip-s ct-tb-h"); v.append(mk("b", "", g.lead), mk("span", "ct-tb-mut", ` · ${g.n} of ${g.of} results`));
+    tx.append(v);
+    for (const [k, t] of [["For", g.pro], ["Against", g.con]]) { const d = mk("div", "ct-snip-s"); d.append(mk("span", "ct-info-k", `${k} `), t); tx.append(d); }
+  } else {
+    // entity, recipe, place, software, other (and Wikipedia / product / repo cards): name · type, the direct answer or
+    // today's hours, the 2-column facts, an install command, the one-line summary
+    tx.append(glHead(a));
+    if (g.lead) tx.append(mk("div", "ct-snip-s", g.lead));
+    if (g.ctx && f !== "software") tx.append(f === "place" ? mk("div", "ct-snip-s", g.ctx) : muted(g.ctx));
+    if (facts.length) tx.append(glKV(facts));
+    if (g.cmd) tx.append(glCmd(g.cmd));
+    put(glSum(g.sum || a.x));
   }
-  // no facts and no AI: the plain line (v187: never a quoted sentence)
-  tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`));
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
@@ -9321,7 +9386,7 @@ const infoTop = (g, kind) => {
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
   if (kind === "ai" && cur && cur.dataset.kind === "info") return false;
-  const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
+  const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: g.pic || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   const card = ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
@@ -9332,11 +9397,23 @@ const infoTop = (g, kind) => {
   return true;
 };
 const snipFit = (tx) => {
-  const ss = [...tx.querySelectorAll(".ct-snip-s")];
+  const ss = [...tx.querySelectorAll(".ct-snip-s")], pic = tx.querySelector(".ct-tb-pic"), box = tx.closest(".ct-ans");
+  const over = () => tx.scrollHeight > tx.clientHeight + 1;
   tx.classList.remove("ct-clamp");
-  ss.forEach((x) => { x.hidden = false; });
-  for (let k = ss.length - 1; k > 0 && tx.scrollHeight > tx.clientHeight + 1; k--) ss[k].hidden = true;
-  if (tx.scrollHeight > tx.clientHeight + 1) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of line 3
+  ss.forEach((x) => { x.hidden = false; if (x.style.webkitLineClamp) { x.classList.remove("ct-tb-clamp"); x.style.webkitLineClamp = ""; } });
+  if (pic) pic.hidden = false;
+  // v188: the picture never costs a fact: it goes first when anything doesn't fit beside it
+  if (pic && over()) pic.hidden = true;
+  let cut = 0;
+  for (let k = ss.length - 1; k > 0 && over(); k--) { ss[k].hidden = true; cut++; }
+  // only the closing summary didn't fit: it keeps the lines that are left ("…"), rather than leaving them empty
+  const last = ss[ss.length - 1];
+  if (cut === 1 && last && last.classList.contains("ct-tb-sum")) {
+    last.hidden = false; last.classList.add("ct-tb-clamp");
+    for (let n = 3; n >= 1; n--) { last.style.webkitLineClamp = String(n); if (!over()) break; if (n === 1) { last.hidden = true; last.classList.remove("ct-tb-clamp"); last.style.webkitLineClamp = ""; } }
+  }
+  if (over()) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of the last line
+  if (box) box.classList.toggle("ct-snip-more", !!(cut || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
 };
 // The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
 // spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
@@ -9374,8 +9451,12 @@ document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
   const b = t && t.closest(".ct-snip-ai");
   if (b) { const box = b.closest(".ct-ans"); if (box) snipAI(box, !box.classList.contains("ct-snip-aion")); return; }
-  const tx = t && t.closest(".ct-ans.ct-snip-aion:not(.ct-snip-load) .ct-snip");
-  if (tx && (tx.classList.contains("ct-clamp") || tx.closest(".ct-snip-open"))) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
+  const cp = t && t.closest(".ct-tb-copy");
+  if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
+  if (t && t.closest("a")) return;
+  // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
+  const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");
+  if (tx && tx.closest(".ct-snip-more, .ct-snip-open")) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
 });
 const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
@@ -9445,6 +9526,9 @@ const ansPass = () => {
 // checked against them) take the snippet's card in place (same fixed size: nothing moves), the snippet's sentence
 // after them while there's room. Not over Wikipedia / product facts (infoTop "ai").
 const GLC = new Map();
+// The label row says what the box is (the canvas's labels), so the format reads before its first line
+const GL_LABEL = { answer: "Answer", steps: "Steps", vs: "Compared", recipe: "Recipe", word: "Meaning", software: "Software", best: "Most recommended", news: "Latest", contested: "Results disagree" };
+const glLabel = (a) => (a.format === "steps" && !a.steps ? "Fix" : a.format === "place" && a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : GL_LABEL[a.format] || "At a glance");
 const snipWait = (box) => {
   const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
   if (!tx || !lab) return;
@@ -9456,12 +9540,14 @@ const glanceAsk = (key, card) => {
   const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
   if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
-  if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) && j.a.facts.length >= 2 ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
+  if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
   p.then((a) => {
     if (searchId() !== key) return;
     if (!a) { miss(); return; }
     // v187: the model's own one-line summary, never a quoted sentence; no source line (like the Wikipedia card)
-    if (!infoTop({ name: a.name || q, what: a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : "", facts: a.facts, x: a.sum || "", link: "", label: "At a glance" }, "ai")) miss();
+    // v188: drawn in the format the model picked (glanceParse checked every field against the results)
+    const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
+    if (!infoTop({ name: a.name || q, what: cap(a.type), facts: a.facts || [], x: a.sum || "", link: "", label: glLabel(a), gl: a }, "ai")) miss();
   });
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
@@ -9994,7 +10080,7 @@ const init = () => {
   safe("thumbs", () => thumbLoad(document.body));
   safe("skeleton", () => skel(document.body));
   safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
-  safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("sides", sidesPass); safe("prod", productPass);
+  safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
   safe("drawn", markDrawn);
   // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
   new MutationObserver((muts) => {
@@ -10008,7 +10094,7 @@ const init = () => {
     safe("cardcheck", cardCheck);
     for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
     safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
-    safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("sides", sidesPass); safe("prod", productPass);
+    safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
     safe("drawn", markDrawn); safe("skellearn", skelLearn);
     safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
   }).observe(document.body, { childList: true, subtree: true });
@@ -11039,6 +11125,32 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-info-f[hidden] { display: none; }
 .ct-info-f > b { font-weight: 600; }
 .ct-info-k { color: var(--text-secondary); }
+/* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
+   grid cells or list items that page/09 snipFit hides from the end; the picture floats right and goes first */
+.ct-snip > .ct-snip-s:not(span), .ct-tb-kv, .ct-tb-ol, .ct-tb-ul { display: block; }
+.ct-snip .ct-snip-s[hidden], .ct-tb-pic[hidden] { display: none !important; }
+.ct-tb-mut { color: var(--text-secondary); }
+.ct-tb-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-big { font-size: 30px; line-height: 40px; font-weight: 600; letter-spacing: -.01em; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-snip > .ct-tb-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+.ct-tb-f { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-f > b { font-weight: 600; }
+.ct-snip-open .ct-tb-f, .ct-snip-open .ct-tb-h, .ct-snip-open .ct-tb-vs > div { white-space: normal; }
+.ct-tb-kv .ct-info-k, .ct-tb-vs .ct-info-k { font-size: 14px; }
+.ct-snip > .ct-tb-ol, .ct-snip > .ct-tb-ul { margin: 0; padding-left: 0; list-style-position: inside; } /* inside: each item clips its own overflow ("…"), which would hide an outside number */
+.ct-tb-ol > li, .ct-tb-ul > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-snip-open .ct-tb-ol > li, .ct-snip-open .ct-tb-ul > li { white-space: normal; }
+.ct-snip > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 32px; margin: 2px 0 6px; padding: 0 4px 0 10px; border-radius: 6px; background: var(--bg-light); }
+.ct-tb-cmd > code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-copy { position: relative; flex: none; height: 26px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.ct-tb-copy::after { content: ""; position: absolute; inset: -6px; }
+.ct-snip > .ct-tb-vs { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
+.ct-tb-vs > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-vh { font-weight: 600; }
+.ct-tb-pic { float: right; width: 96px; height: 96px; margin: 4px 0 4px 12px; border-radius: 8px; object-fit: cover; background: var(--bg-light); }
+@media (max-width: 767px) { .ct-tb-pic { width: 72px; height: 72px; } }
+.ct-snip-more:not(.ct-snip-load) .ct-snip { cursor: pointer; }
+.ct-snip > .ct-tb-sum.ct-tb-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .ct-ans-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .ct-ans[data-copy]:hover .ct-ans-label::after { content: "⧉"; margin-left: 6px; font-size: 12px; color: var(--text-secondary); } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }
@@ -11903,7 +12015,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v187): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v188): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

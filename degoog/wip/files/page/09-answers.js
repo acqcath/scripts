@@ -104,44 +104,8 @@ const shapeBody = (a, rs) => {
   return body;
 };
 
-// ===== Contested check (M4): question-style searches only (needs call). ai-summary's model reads the top results;
-// only when credible ones actually disagree, a both-sides panel goes in below the fold (never above what you see),
-// waiting for a result below the screen if none is there yet. =====
-const SD = { key: "", asked: false, d: null, done: false };
-const sidesPass = () => {
-  const key = searchId(), list = document.getElementById("results-list");
-  if (SD.key !== key) { Object.assign(SD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-sides").forEach((x) => x.remove()); }
-  if (!webTab || SD.done || !list || shaped()) return;
-  if (!SD.asked) {
-    const nd = ready("needs", key);
-    if (nd === undefined || !list.querySelector(".result-item")) return;
-    SD.asked = true;
-    let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
-    if (!nd || pg > 1 || !CT.questionStyle(nd)) { SD.done = true; return; }
-    const rs = topRes(8);
-    SD.rs = rs;
-    bridge("sides", {}, JSON.stringify({ q: curQ(), r: rs })).then((j) => { if (SD.key !== key) return; SD.d = j && j.d; if (!SD.d || !SD.d.split) SD.done = true; else safe("sides", sidesPass); }, () => { SD.done = true; });
-    return;
-  }
-  if (!SD.d) return;
-  const v = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
-  const below = v.find((el) => el.getBoundingClientRect().top >= innerHeight);
-  if (!below) return; // wait for endless scroll to put a result below the screen
-  SD.done = true;
-  const s = section("ct-sides", "Sources disagree");
-  const cols = mk("div", "ct-sides-cols");
-  for (const side of [SD.d.a, SD.d.b]) {
-    const c = mk("div", "ct-sides-c");
-    c.append(mk("div", "ct-sides-claim", side.claim));
-    const p = mk("div", "ct-sh-src");
-    side.src.map((i) => SD.rs[i]).filter(Boolean).forEach((r, i) => { if (i) p.append(" · "); const l = mk("a", "", r.h); l.href = r.u; l.rel = "noopener"; p.append(l); });
-    c.append(p);
-    cols.append(c);
-  }
-  s.append(cols);
-  below.before(s);
-};
-addEventListener("scroll", () => { if (SD.d && !SD.done) safe("sides", sidesPass); }, { passive: true });
+// The Both sides panel (M4 contested check) was replaced by the top box's contested format (v188, Alex: verdict first,
+// "Mostly no · 5 of 7 results", then For / Against): server glanceFor / glanceParse.
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest(".ct-ai-more");
   if (!b || AIS.fail) return;
@@ -252,25 +216,77 @@ const fitLine = (line) => {
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
 };
-// The card's own text: the quoted sentences (snippet), the plain check's line (nosnip), or what's known about the
-// thing searched (info, v172 ⚑: Wikipedia / song / product / repo facts in the same fixed-size box): its name and
-// kind, its facts in one line, then the summary, each dropped whole by snipFit when it doesn't fit
+// The card's own text: the plain line (nosnip), or the facts about the thing searched (info: Wikipedia / song /
+// product / repo facts, or the AI's at-a-glance card) drawn in the format that fits the search (v188, the design
+// canvas "degoog snippet formats"). Every piece is a .ct-snip-s, in priority order: snipFit hides whole pieces from the
+// end (the picture before any of them), never one cut in half; a tap opens the rest in place.
+const glHead = (a) => {
+  const head = mk("div", "ct-snip-s ct-tb-h");
+  const n = mk(a.link ? "a" : "b", "ct-info-n", a.name);
+  if (a.link) { n.href = a.link; n.rel = "noopener"; }
+  head.append(n);
+  if (a.what) head.append(mk("span", "ct-tb-mut", ` · ${a.what}`));
+  return head;
+};
+const glKV = (facts) => {
+  const g = mk("div", "ct-tb-kv");
+  facts.forEach((f) => { const c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); c.title = `${f.k}: ${f.v}`; g.append(c); });
+  return g;
+};
+const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
+const glCmd = (cmd) => {
+  const r = mk("div", "ct-snip-s ct-tb-cmd");
+  r.append(mk("code", "", cmd));
+  const b = mk("button", "ct-tb-copy", "Copy"); b.type = "button"; b.dataset.cmd = cmd; b.setAttribute("aria-label", `Copy ${cmd}`);
+  r.append(b);
+  return r;
+};
+const glSum = (t) => (t ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
 const snipBody = (tx, a) => {
   tx.replaceChildren();
-  if (a.kind === "info") {
-    const head = mk("span", "ct-snip-s ct-info-h");
-    const n = mk(a.link ? "a" : "b", "ct-info-n", a.name);
-    if (a.link) { n.href = a.link; n.rel = "noopener"; }
-    head.append(n);
-    if (a.what) head.append(` · ${a.what}`);
-    tx.append(head);
-    // v186: each fact its own piece (key muted, value bold) so snipFit drops whole facts from the end, never one cut
-    (a.facts || []).slice(0, 8).forEach((f) => { const sp = mk("span", "ct-snip-s ct-info-f"); sp.append("· ", mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); tx.append(sp); });
-    if (a.x) tx.append(mk("span", "ct-snip-s", ` · ${a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")}`));
-    return;
+  if (a.kind !== "info") { tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`)); return; } // no facts and no AI: the plain line (v187: never a quoted sentence)
+  const g = a.gl || {}, f = g.format || "entity", facts = (a.facts || []).slice(0, 8), put = (...xs) => xs.forEach((x) => x && tx.append(x));
+  // the thing's own picture (Wikidata P18 / the product's own), small at the right; snipFit drops it first
+  if (a.pic) { const im = mk("img", "ct-tb-pic"); im.src = a.pic; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.onerror = () => { im.remove(); snipFit(tx); }; tx.append(im); }
+  const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
+  if (f === "answer") {
+    tx.append(glHead(a));
+    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum));
+  } else if (f === "steps") {
+    if (a.name) tx.append(glHead(a));
+    if (g.cmd) tx.append(glCmd(g.cmd));
+    if (g.steps) tx.append(glList("ol", g.steps.map((s) => mk("li", "ct-snip-s", s))));
+    put(g.ctx && muted(g.ctx));
+  } else if (f === "vs") {
+    const row = (cells, cls) => { const r = mk("div", `ct-snip-s ct-tb-vs ${cls || ""}`); cells.forEach((c, i) => { const d = mk("div", i ? "" : "ct-info-k", c || "—"); d.title = c || ""; r.append(d); }); return r; };
+    tx.append(row(["", ...g.cols], "ct-tb-vh"));
+    g.rows.forEach((r) => tx.append(row(r)));
+    put(g.ctx && muted(g.ctx));
+  } else if (f === "word") {
+    tx.append(glHead(a));
+    put(mk("div", "ct-snip-s", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts));
+  } else if (f === "best" || f === "news") {
+    tx.append(glList(f === "best" ? "ol" : "ul", g.items.map((it) => {
+      const li = mk("li", "ct-snip-s");
+      if (f === "best") li.append(mk("b", "", it.t), mk("span", "ct-tb-mut", ` · ${it.n} of ${g.of} results${it.note ? ` · ${it.note}` : ""}`));
+      else li.append(mk("span", "ct-tb-mut", `${it.note} · `), it.t);
+      return li;
+    })));
+    put(glSum(g.sum));
+  } else if (f === "contested") {
+    const v = mk("div", "ct-snip-s ct-tb-h"); v.append(mk("b", "", g.lead), mk("span", "ct-tb-mut", ` · ${g.n} of ${g.of} results`));
+    tx.append(v);
+    for (const [k, t] of [["For", g.pro], ["Against", g.con]]) { const d = mk("div", "ct-snip-s"); d.append(mk("span", "ct-info-k", `${k} `), t); tx.append(d); }
+  } else {
+    // entity, recipe, place, software, other (and Wikipedia / product / repo cards): name · type, the direct answer or
+    // today's hours, the 2-column facts, an install command, the one-line summary
+    tx.append(glHead(a));
+    if (g.lead) tx.append(mk("div", "ct-snip-s", g.lead));
+    if (g.ctx && f !== "software") tx.append(f === "place" ? mk("div", "ct-snip-s", g.ctx) : muted(g.ctx));
+    if (facts.length) tx.append(glKV(facts));
+    if (g.cmd) tx.append(glCmd(g.cmd));
+    put(glSum(g.sum || a.x));
   }
-  // no facts and no AI: the plain line (v187: never a quoted sentence)
-  tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`));
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
@@ -282,7 +298,7 @@ const infoTop = (g, kind) => {
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
   if (kind === "ai" && cur && cur.dataset.kind === "info") return false;
-  const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
+  const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: g.pic || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   const card = ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
@@ -293,11 +309,23 @@ const infoTop = (g, kind) => {
   return true;
 };
 const snipFit = (tx) => {
-  const ss = [...tx.querySelectorAll(".ct-snip-s")];
+  const ss = [...tx.querySelectorAll(".ct-snip-s")], pic = tx.querySelector(".ct-tb-pic"), box = tx.closest(".ct-ans");
+  const over = () => tx.scrollHeight > tx.clientHeight + 1;
   tx.classList.remove("ct-clamp");
-  ss.forEach((x) => { x.hidden = false; });
-  for (let k = ss.length - 1; k > 0 && tx.scrollHeight > tx.clientHeight + 1; k--) ss[k].hidden = true;
-  if (tx.scrollHeight > tx.clientHeight + 1) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of line 3
+  ss.forEach((x) => { x.hidden = false; if (x.style.webkitLineClamp) { x.classList.remove("ct-tb-clamp"); x.style.webkitLineClamp = ""; } });
+  if (pic) pic.hidden = false;
+  // v188: the picture never costs a fact: it goes first when anything doesn't fit beside it
+  if (pic && over()) pic.hidden = true;
+  let cut = 0;
+  for (let k = ss.length - 1; k > 0 && over(); k--) { ss[k].hidden = true; cut++; }
+  // only the closing summary didn't fit: it keeps the lines that are left ("…"), rather than leaving them empty
+  const last = ss[ss.length - 1];
+  if (cut === 1 && last && last.classList.contains("ct-tb-sum")) {
+    last.hidden = false; last.classList.add("ct-tb-clamp");
+    for (let n = 3; n >= 1; n--) { last.style.webkitLineClamp = String(n); if (!over()) break; if (n === 1) { last.hidden = true; last.classList.remove("ct-tb-clamp"); last.style.webkitLineClamp = ""; } }
+  }
+  if (over()) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of the last line
+  if (box) box.classList.toggle("ct-snip-more", !!(cut || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
 };
 // The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
 // spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
@@ -335,8 +363,12 @@ document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
   const b = t && t.closest(".ct-snip-ai");
   if (b) { const box = b.closest(".ct-ans"); if (box) snipAI(box, !box.classList.contains("ct-snip-aion")); return; }
-  const tx = t && t.closest(".ct-ans.ct-snip-aion:not(.ct-snip-load) .ct-snip");
-  if (tx && (tx.classList.contains("ct-clamp") || tx.closest(".ct-snip-open"))) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
+  const cp = t && t.closest(".ct-tb-copy");
+  if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
+  if (t && t.closest("a")) return;
+  // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
+  const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");
+  if (tx && tx.closest(".ct-snip-more, .ct-snip-open")) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
 });
 const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
@@ -406,6 +438,9 @@ const ansPass = () => {
 // checked against them) take the snippet's card in place (same fixed size: nothing moves), the snippet's sentence
 // after them while there's room. Not over Wikipedia / product facts (infoTop "ai").
 const GLC = new Map();
+// The label row says what the box is (the canvas's labels), so the format reads before its first line
+const GL_LABEL = { answer: "Answer", steps: "Steps", vs: "Compared", recipe: "Recipe", word: "Meaning", software: "Software", best: "Most recommended", news: "Latest", contested: "Results disagree" };
+const glLabel = (a) => (a.format === "steps" && !a.steps ? "Fix" : a.format === "place" && a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : GL_LABEL[a.format] || "At a glance");
 const snipWait = (box) => {
   const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
   if (!tx || !lab) return;
@@ -417,12 +452,14 @@ const glanceAsk = (key, card) => {
   const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
   if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
-  if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) && j.a.facts.length >= 2 ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
+  if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
   p.then((a) => {
     if (searchId() !== key) return;
     if (!a) { miss(); return; }
     // v187: the model's own one-line summary, never a quoted sentence; no source line (like the Wikipedia card)
-    if (!infoTop({ name: a.name || q, what: a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : "", facts: a.facts, x: a.sum || "", link: "", label: "At a glance" }, "ai")) miss();
+    // v188: drawn in the format the model picked (glanceParse checked every field against the results)
+    const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
+    if (!infoTop({ name: a.name || q, what: cap(a.type), facts: a.facts || [], x: a.sum || "", link: "", label: glLabel(a), gl: a }, "ai")) miss();
   });
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)

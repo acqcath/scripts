@@ -669,7 +669,7 @@ const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 export const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
-  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500) };
+  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -681,7 +681,7 @@ export const prodGlance = (p, q) => {
   for (const [k, v] of p.specs || []) facts.push({ k, v });
   let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(p.url || "");
-  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(facts, q, `${p.brand || ""} ${p.name}`), act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
+  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(facts, q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
 };
 // Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
 export const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
