@@ -33,7 +33,7 @@ if ver:
     if line.count("|") < 6 or any(not c.strip() for c in line.strip().strip("|").split("|")):
         block(f"BLOCKED: the GATE.md line for {ver} has an empty column; fill every column.")
 if done and (ver not in done):
-    block(f"BLOCKED: this session already released {done[-1]}. QUICKSTART rule 000: hand off now (new session with the unfinished work as tasks), don't release again here.")
+    block(f"BLOCKED: this session already released {done[-1]}. QUICKSTART rule 000: hand off now as a scheduled chat (create_trigger one-shot, now + 1 min, the unfinished work as a self-contained task list; see CLAUDE.md), don't release again here.")
 if ver and ver not in done:
     open(log, "a").write(ver + "\n")
 sys.exit(0)
