@@ -434,6 +434,31 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :466
   - route `/hd` :476
 
+## server/13-eval.js (187 lines)
+  - `_evalUrls` :23
+  - `evalFile` :26
+  - `evalAuc` :31
+  - `evalPav` :40
+  - `evalCutUp` :50
+  - `evalCutDown` :51
+  - `evalPrf` :52
+  - `evalSummary` :60
+  - `evalNdcg` :69
+  - `evalLines` :78
+  - `rng` :86
+  - `shuffle` :87
+  - `evalDoc` :89
+  - `evalKindSample` :90
+  - `evalData` :99
+  - `_evalIdleMs` :115
+  - `evalIdle` :116
+  - `evalWaitIdle` :117
+  - `evalScore` :120
+  - `evalProbe` :140
+  - `evalRun` :147
+  - `evalSchedule` :180
+  - `evalStatus` :186
+
 ## page/01-base.js (237 lines)
   - `bridge` :3
   - `PERS` :19

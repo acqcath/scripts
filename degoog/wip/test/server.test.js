@@ -1355,3 +1355,51 @@ test("F6: arms, counts, Thompson pick and flag", () => {
   expect(layoutArms(n, "same")).toEqual({ N: 0 }); // a reload keeps its arms
   _learnReset();
 });
+
+// F1: the real model scored on public labeled sets at idle; metrics only
+import { evalAuc, evalPav, evalCutUp, evalCutDown, evalSummary, evalNdcg, evalDoc, evalKindSample, evalRun, evalStatus, _evalUrls, _evalIdleMs, EVAL, _setVis } from "../files/index.js";
+test("F1: AUC, isotonic cuts, summary, nDCG", () => {
+  expect(evalAuc([0.1, 0.2, 0.3, 0.4], [0, 0, 1, 1])).toBe(1);
+  expect(evalAuc([0.5, 0.5], [0, 1])).toBe(0.5);
+  const s = [0.01, 0.02, 0.03, 0.2, 0.3, 0.4], y = [0, 0, 1, 0, 1, 1], bl = evalPav(s, y);
+  expect(bl.map((b) => b.p)).toEqual([0, 0.5, 1]);
+  expect(evalCutUp(bl, 0.5)).toBe(0.03);
+  expect(evalCutDown(bl, 0.05)).toBe(0.02);
+  const m = evalSummary(s, y);
+  expect(m).toMatchObject({ n: 6, pos: 3, cut: 0.03, old: 0 });
+  expect(evalNdcg([{ qid: "1", g: 3 }, { qid: "1", g: 0 }], [0.9, 0.1])).toBe(1);
+  expect(evalDoc("Short title here for sure. Then the body text goes on.")).toBe("Short title here for sure.\n\nThen the body text goes on.");
+  const k = evalKindSample(["ID\t" + "x".repeat(100), "NA ne\t" + "y".repeat(100), "IN\t" + "z".repeat(100)]);
+  expect(k.forum.map((x) => x.y)).toEqual([1, 0]);
+  expect(k.paper).toEqual([]);
+});
+test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
+  const fs3 = require("fs"), os3 = require("os"), path3 = require("path"), zlib = require("zlib");
+  const gz = (t) => zlib.gzipSync(Buffer.from(t));
+  const top = ["1\t10\tq one\trelevant passage", "1\t11\tq one\toff passage", "1\t12\tq one\tunjudged", "2\t20\tq two\trelevant passage"].join("\n");
+  const core = Array.from({ length: 12 }, (_, i) => `${["ID", "IP ds", "NA ne", "IN ra"][i % 4]}\t${"word ".repeat(30)}doc ${i}. relevant ${i % 4 === 0 ? "relevant" : ""}`).join("\n");
+  const srv = Bun.serve({ port: 0, fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/qrels") return new Response("1 Q0 10 3\n1 Q0 11 0\n2 Q0 20 2\n");
+    if (u.pathname === "/top") return new Response(gz(top));
+    if (u.pathname === "/core") return new Response(gz(core));
+    if (u.pathname === "/zen") return Response.json({ files: [{ key: "serps.jsonl.gz", size: 5e8 }] });
+    if (u.pathname === "/health") return Response.json({ rerank: "Qwen/Qwen3-Reranker-0.6B" });
+    if (u.pathname === "/rank") return req.json().then((b) => Response.json({ s: b.docs.map((d) => (/relevant/.test(d) ? 0.3 : 0.001)) }));
+    return new Response("no", { status: 404 });
+  } });
+  const b = `http://localhost:${srv.port}`;
+  _evalUrls({ qrels: b + "/qrels", top: b + "/top", core: b + "/core", zenodo: b + "/zen" });
+  _setVis(b); _evalIdleMs(0);
+  const ix = await import("../files/index.js");
+  ix._setDegoog({}, fs3.mkdtempSync(path3.join(os3.tmpdir(), "ct-eval-")));
+  await evalRun();
+  srv.stop(true);
+  const st = evalStatus();
+  expect(EVAL.err).toBe("");
+  expect(st.rel).toMatchObject({ n: 3, pos: 2, auc: 1, judged: 3 });
+  expect(st.kind.forum.n).toBeGreaterThan(0);
+  expect(st.seo.files[0]).toBe("serps.jsonl.gz 500MB");
+  expect(JSON.stringify(st)).not.toContain("passage"); // metrics only
+  _setVis("http://ct-vision:8077");
+});
