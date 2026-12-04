@@ -2626,7 +2626,43 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
-  try { await ctResults(result, query, params); await widen(result, query, params, hs); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+  try { await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+};
+
+// ===== Video channels (v164) =====
+// The user: related results stack "thru very specific category like same website or same channel ... pick the best
+// category". Engines don't say whose channel a video is, so each YouTube result's channel comes from YouTube's public
+// oEmbed answer (only the video's own address is sent, never the search), cached per video for the server's life;
+// asked side by side with the reranker and waited for no longer than CH_WAIT_MS (a late answer fills the cache for
+// the next look). result.results[i].ctCh = channel name -> inline.js keeps it (__ctCHW) for the page's stacking.
+const CH_WAIT_MS = 1200, CHC = new Map();
+export const ytId = (u) => {
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^(?:www|m|music)\./, "");
+    if (h === "youtu.be") return /^\/([\w-]{11})/.exec(x.pathname)?.[1] || "";
+    if (h !== "youtube.com") return "";
+    const v = x.searchParams.get("v");
+    if (v && /^[\w-]{11}/.test(v)) return v.slice(0, 11);
+    return /^\/(?:shorts|live|embed)\/([\w-]{11})/.exec(x.pathname)?.[1] || "";
+  } catch { return ""; }
+};
+const chOf = (id, get) => {
+  if (CHC.has(id)) return Promise.resolve(CHC.get(id));
+  const p = get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { timeout: 4000, max: 50000, accept: "application/json" }).then((r) => {
+    let n = "";
+    try { n = r.status === 200 ? String(JSON.parse(r.text).author_name || "").trim().slice(0, 80) : ""; } catch {}
+    if (r.status === 200 || r.status === 401 || r.status === 404) CHC.set(id, n); else CHC.delete(id); // gone or private: no channel, known
+    return n;
+  });
+  CHC.set(id, p);
+  if (CHC.size > 5000) CHC.delete(CHC.keys().next().value);
+  return p;
+};
+export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
+  const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && ytId(r.url));
+  if (!rs.length) return;
+  const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {})));
+  await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
 };
 
 // ===== Thin Web results look wider (v160) =====
@@ -3327,8 +3363,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v163
-const CT_VER = "v163";
+// clean-titles v164
+const CT_VER = "v164";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3414,7 +3450,21 @@ const arxivId = (h, path) => {
 // (a bare "/2" counts only after a word-like segment: "/my-article/2", never "/2" or "/2024/11")
 const PAGE_TAIL = /\/(?:page|comment-page|p)-?\d+\/?$|\/(?:page|comments?|amp|all|print)\/?\d*\/?$|(?<=\/[a-z][^/]*[a-z][^/]*)\/\d{1,2}\/?$/i;
 const DROP_PARAMS = /^(page|p|pg|start|comments?|cpage|amp|output|view|print|lang|hl|locale|ref|src|from|utm_\w+|fbclid|gclid|share|s|sh|via)$/i;
+// One YouTube video under any of its addresses (youtube.com/watch?v=, m./music., youtu.be/, /shorts/, /live/, /embed/,
+// extra parameters like &t=) -> its id (v164: the same video showed twice, as two pages)
+const ytVid = (raw) => {
+  try {
+    const x = new URL(raw), h = x.hostname.toLowerCase().replace(/^(?:www|m|music)\./, "");
+    if (h === "youtu.be") return /^\/([\w-]{11})(?:$|[/?#])/.exec(x.pathname)?.[1] || "";
+    if (h !== "youtube.com" && h !== "youtube-nocookie.com") return "";
+    const v = x.searchParams.get("v");
+    if (v && /^[\w-]{11}$/.test(v)) return v;
+    return /^\/(?:shorts|live|embed|v)\/([\w-]{11})(?:$|[/?#])/.exec(x.pathname)?.[1] || "";
+  } catch { return ""; }
+};
 const docKey = (raw) => {
+  const yv = ytVid(raw);
+  if (yv) return `youtube.com/watch?v=${yv}`;
   let u;
   try { u = new URL(raw); } catch { return String(raw || ""); }
   let h = u.hostname.toLowerCase().replace(/^(?:www\d?|m|mobile|amp|old|new)\./, "");
@@ -3600,13 +3650,13 @@ const planPage = (items, ctx) => {
   }
   const shown = [], folds = new Map();
   for (const r of kept) {
-    // Copies (M3): same title and snippet after normalizing (one contains the other), any site: folded under the
-    // first one shown as "+N similar pages"; a copy of a result on an earlier page just goes (it's already above)
+    // Copies (M3): same title and snippet after normalizing (one contains the other), any site: hidden, the first one
+    // stays (v164, the user: "exact copies ... should be hidden. same for all types of results"; they used to fold
+    // under it as "+N similar pages")
     const ck = copyKey(r), orig = ck && (ctx.copies || []).find((x) => sameCopy(x.ck, ck));
     if (orig) {
       ctx.copies.push({ ck, r: orig.r }); // a copy of a copy is the same page too
-      if (shown.includes(orig.r)) { const k = `~sim:${orig.r.key}`; if (!folds.has(k)) folds.set(k, { after: orig.r, items: [], sim: true }); folds.get(k).items.push(r); }
-      else dups.push(r);
+      dups.push(r);
       continue;
     }
     if (ck && ctx.copies) ctx.copies.push({ ck, r });
@@ -3628,14 +3678,18 @@ const planPage = (items, ctx) => {
       folds.get(k).items.push(r);
       continue;
     }
-    const c = ctx.count.get(r.site) || 0;
-    ctx.count.set(r.site, c + 1);
+    // Related results stack by the most specific place they share (v164, the user: "same website or same channel ...
+    // pick the best category"): a video with a known channel (r.ch, server oEmbed) by its channel, everything else by
+    // its site. So a video site's results stack per channel ("2 more from <channel>"), not all under the site's name.
+    const g = r.ch ? `${r.site}\u0000${r.ch}` : r.site, gOf = (x) => (x.ch ? `${x.site}\u0000${x.ch}` : x.site);
+    const c = ctx.count.get(g) || 0;
+    ctx.count.set(g, c + 1);
     if ((r.site === navSite ? c < 1 : c < ctx.cap || ctx.prefs[r.site] === "prefer" || siteNamed(r.site, ctx.named))) { shown.push(r); continue; }
     // Folds only under a result of the same page: one placed on an earlier page would push down what's on screen
-    const lastHere = [...shown].reverse().find((x) => x.site === r.site);
+    const lastHere = [...shown].reverse().find((x) => gOf(x) === g);
     if (!lastHere) { capped.push(r); continue; }
-    if (!folds.has(r.site)) folds.set(r.site, { after: lastHere, items: [] });
-    folds.get(r.site).items.push(r);
+    if (!folds.has(g)) folds.set(g, { after: lastHere, items: [], ...(r.ch ? { label: r.ch } : {}) });
+    folds.get(g).items.push(r);
   }
   return { shown, dups, hidden, capped, folds };
 };
@@ -4967,7 +5021,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -5428,7 +5482,7 @@ const listPass = () => {
   for (const el of fresh) {
     if (junk(el)) continue;
     const a = el.querySelector("a.result-title");
-    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
+    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
   // Anti-SEO. Personalized results on: the first page's results (as degoog ranked them) go to the server, which adds
   // the signs up per site (worked out after this pass, so it never holds up drawing). Off (M1): nothing is sent or
@@ -5951,30 +6005,57 @@ const relatedStrip = () => {
 };
 // Web's own rows (Images row, Videos box) use the same rule
 const relOk = (title, url) => { readQuery(); let q0 = ""; try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {} return !CT.relJudgeable(q0) || CT.related(qWords, qIdent, `${url || ""} ${title || ""}`, 0, 99) || (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3; };
-// Videos stack under the first of their kind (v162: ⚑ 1795929859657 asked to stack similar videos; v118 weighed it and
-// changed nothing, which dropped the request; v163, the user: "stack similar videos too not just copies"). A card joins
-// the first earlier card that is the same video (YouTube id in the thumbnail address: youtube.com, m.youtube, youtu.be
-// and Shorts share it; or the same title on the same site) or a similar one (CT.vidSimilar: most of the title's words
-// shared). That first card gets "+N" on its picture; a tap shows the others in place, right after it.
-const VST = { key: "", heads: [] };
-const vidId = (el) => { const m = /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(origOf(el.querySelector("img")?.getAttribute("src") || "")); return m ? m[1] : ""; };
+// Videos (v162-v164; ⚑ 1795929859657 asked to stack similar videos, v118 changed nothing and dropped it; the user:
+// "exact copies of the same video should be hidden ... related results should be stacked ... same website or same
+// channel ... pick the best category"):
+// - a copy of an earlier video is hidden for good: the same YouTube video under any address (its id, from the page
+//   address the results carried, else the thumbnail's), or the same title on the same site;
+// - otherwise it stacks under the first earlier video of the most specific group it shares: the same channel (server
+//   oEmbed, __ctCHW), else a similar title (CT.vidSimilar). That first video gets "+N" on its picture; a tap shows the
+//   others right after it, in their order.
+const VST = { key: "", seen: new Map(), heads: [], ch: new Map() };
+const vidInfo = (el) => {
+  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), fb = im?.dataset.fallback || "";
+  const page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(fb) || "";
+  const W = globalThis.__ctCHW, ch = (W && (W.get(raw) || W.get(o) || W.get(fb) || (page && W.get(aiKey(page))))) || "";
+  const id = (page && CT.ytVid(page)) || /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(o)?.[1] || "";
+  return { id, ch };
+};
 const vidStack = (el, text, host) => {
   const key = searchId();
-  if (VST.key !== key) { VST.key = key; VST.heads = []; }
-  const id = vidId(el), t = CT.titleKey(text), w = CT.vidWords(text);
-  const st = VST.heads.find((h) => h.first.isConnected && h.first.style.display !== "none" && ((id && h.ids.has(id)) || (t.split(" ").length >= 3 && h.keys.has(`${host}|${t}`)) || CT.vidSimilar(h.w, w)));
-  if (!st) { VST.heads.push({ first: el, w, ids: new Set(id ? [id] : []), keys: new Set([`${host}|${t}`]), copies: [], badge: null }); return false; }
-  if (id) st.ids.add(id); st.keys.add(`${host}|${t}`);
+  if (VST.key !== key) Object.assign(VST, { key, seen: new Map(), heads: [], ch: new Map() });
+  const { id, ch } = vidInfo(el), t = CT.titleKey(text), w = CT.vidWords(text);
+  const ck = [id && `id:${id}`, t.split(" ").length >= 3 && `t:${host}|${t}`].filter(Boolean);
+  if (ck.some((k) => VST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
+  ck.forEach((k) => VST.seen.set(k, el));
+  const live = (h) => h && h.first.isConnected && h.first.style.display !== "none";
+  const byCh = ch && VST.ch.get(ch);
+  const st = (live(byCh) && byCh) || VST.heads.find((h) => live(h) && CT.vidSimilar(h.w, w));
+  if (!st) { const h = { first: el, w, ch, copies: [], badge: null }; VST.heads.push(h); if (ch && !VST.ch.has(ch)) VST.ch.set(ch, h); return false; }
   el.style.display = "none"; el.dataset.ctCopy = "1"; st.copies.push(el);
-  const wrap = st.first.querySelector(".video-thumb-wrap") || st.first;
   if (!st.badge) {
     st.badge = mk("button", "ct-vstack"); st.badge.type = "button";
     st.badge.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); let n = 0, at = st.first; for (const x of st.copies.splice(0)) { x.style.display = ""; delete x.dataset.ctCopy; at.after(x); at = x; fadeIn(x, ++n); } st.badge.remove(); st.badge = null; }, true);
-    wrap.append(st.badge);
+    (st.first.querySelector(".video-thumb-wrap") || st.first).append(st.badge);
   }
-  st.badge.textContent = `+${st.copies.length}`;
-  st.badge.setAttribute("aria-label", `${st.copies.length} more like this video`);
+  const n = st.copies.length, from = byCh === st ? ` from ${ch}` : " like this";
+  st.badge.textContent = `+${n}`;
+  st.badge.title = `${n} more${from}`;
+  st.badge.setAttribute("aria-label", `${n} more video${n > 1 ? "s" : ""}${from}`);
   return true;
+};
+// Exact copies of an image (v164: "same for all types of results"): the same picture (its original address) or the
+// same page with the same title is hidden for good; the first stays
+const IST = { key: "", seen: new Set() };
+const imgDup = (el, text) => {
+  const key = searchId();
+  if (IST.key !== key) Object.assign(IST, { key, seen: new Set() });
+  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(im?.dataset.fallback || "") || "";
+  const t = CT.titleKey(text);
+  const ks = [o && `i:${o}`, page && t && `p:${aiKey(page)}|${t}`].filter(Boolean);
+  if (ks.some((k) => IST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
+  ks.forEach((k) => IST.seen.add(k));
+  return false;
 };
 const card = (el, isImage) => {
   const src = el.querySelector(isImage ? ".image-source" : ".video-source");
@@ -5992,6 +6073,7 @@ const card = (el, isImage) => {
   picLoad(el);
   if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) return; mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
+  if (imgDup(el, text)) return;
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
   visQueue(el, "image");
   if (src && host !== raw) src.textContent = host;
@@ -8946,6 +9028,7 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 // so one search's verdicts never judge another's results.
 // v140: the glance card's data (ctKp, from the results hook) is kept by name in __ctKPW for the page's ready("kp").
 // v149: the product/repo card's data (ctProd) likewise in __ctPRW (page/10 prodEarly).
+// v164: each video result's channel (ctCh) in __ctCHW, by address and by thumbnail (page/02 Web stacks, page/03 Videos).
 // v155: the page's own background searches carry X-CT-BG: never a new search (no clearing, no address redirect),
 // and one for another query (People also ask) is not read either (its verdicts are for that question, not your results).
 // v154: a search that is one whole web address (Alfred, the phone, degoog's own box) opens that page instead of
@@ -8953,7 +9036,7 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window),NL=String.fromCharCode(10);
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
 var C=new Map(),CQ=null;var newQ=function(q){q=String(q==null?"":q).trim().toLowerCase();if(q===CQ)return;CQ=q;C.clear();A.clear()};
-var read=function(j,m){if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url)});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
+var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url)});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
 var ev=function(n,d){return "event: "+n+NL+"data: "+JSON.stringify(d)+NL+NL};
 var sse=function(t){var j=JSON.parse(t),rs=Array.isArray(j.results)?j.results:[],tm=Array.isArray(j.engineTimings)?j.engineTimings:[],s="";tm.forEach(function(x){s+=ev("engine-result",{engine:x.name,timing:x,results:rs,retry:false,attempt:0})});s+=ev("results-settled",{});s+=ev("done",{totalTime:j.totalTime||0,engineTimings:tm,relatedSearches:j.relatedSearches||[],totalPages:j.totalPages,imageQuery:j.imageQuery,imageQueryError:j.imageQueryError});return new Response(s,{status:200,headers:{"Content-Type":"text/event-stream"}})};
 var go=function(q,t){q=String(q||"").trim();if(/^(images|videos)$/.test(t||"")||!/^https?:\\/\\/\\S+$/i.test(q))return false;try{var x=new URL(q);if(x.host===location.host)return false;location.replace(x.href);return true}catch(e){return false}};try{var L=new URL(location.href);go(L.searchParams.get("q"),L.searchParams.get("type"))}catch(e){}
@@ -10612,7 +10695,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v163): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v164): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

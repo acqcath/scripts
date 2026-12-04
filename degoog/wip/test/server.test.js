@@ -1043,3 +1043,20 @@ test("M3: two-component fits only when BIC prefers them; prior strength from rea
   expect(srv.ebStrength([{ k: 5, e: 5 }, { k: 5, e: 5 }])).toBe(Infinity);
   expect(srv.ebStrength([{ k: 0, e: 10 }, { k: 20, e: 10 }])).toBeLessThan(Infinity);
 });
+
+// v164: each YouTube result's channel comes from oEmbed (only the video's address is sent), cached, waited for briefly
+test("server: video channels ride with the results (oEmbed, cached, never the search)", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.ytId("https://m.youtube.com/watch?v=AbCdEfGhIjK&t=4")).toBe("AbCdEfGhIjK");
+  expect(srv.ytId("https://youtu.be/AbCdEfGhIjK")).toBe("AbCdEfGhIjK");
+  expect(srv.ytId("https://example.com/watch?v=AbCdEfGhIjK")).toBe("");
+  const asked = [];
+  const get = async (u) => { asked.push(u); return u.includes("ZZZZZZZZZZZ") ? { status: 404, text: "" } : { status: 200, text: JSON.stringify({ author_name: "Acme Channel" }) }; };
+  const result = { results: [{ url: "https://www.youtube.com/watch?v=QQQQQQQQQQQ", title: "t" }, { url: "https://youtu.be/ZZZZZZZZZZZ", title: "u" }, { url: "https://example.com/a", title: "v" }] };
+  await srv.chWith(result, get, 500);
+  expect(result.results.map((r) => r.ctCh || "")).toEqual(["Acme Channel", "", ""]);
+  expect(asked.length).toBe(2);
+  expect(asked.every((u) => u.startsWith("https://www.youtube.com/oembed?") && !/search|q=/.test(u.replace("oembed?format=json&url=", "")))).toBe(true);
+  await srv.chWith({ results: [{ url: "https://www.youtube.com/watch?v=QQQQQQQQQQQ" }] }, get, 500);
+  expect(asked.length).toBe(2); // cached, including "no channel" for a gone video
+});

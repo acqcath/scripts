@@ -2619,7 +2619,43 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
-  try { await ctResults(result, query, params); await widen(result, query, params, hs); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+  try { await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+};
+
+// ===== Video channels (v164) =====
+// The user: related results stack "thru very specific category like same website or same channel ... pick the best
+// category". Engines don't say whose channel a video is, so each YouTube result's channel comes from YouTube's public
+// oEmbed answer (only the video's own address is sent, never the search), cached per video for the server's life;
+// asked side by side with the reranker and waited for no longer than CH_WAIT_MS (a late answer fills the cache for
+// the next look). result.results[i].ctCh = channel name -> inline.js keeps it (__ctCHW) for the page's stacking.
+const CH_WAIT_MS = 1200, CHC = new Map();
+export const ytId = (u) => {
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^(?:www|m|music)\./, "");
+    if (h === "youtu.be") return /^\/([\w-]{11})/.exec(x.pathname)?.[1] || "";
+    if (h !== "youtube.com") return "";
+    const v = x.searchParams.get("v");
+    if (v && /^[\w-]{11}/.test(v)) return v.slice(0, 11);
+    return /^\/(?:shorts|live|embed)\/([\w-]{11})/.exec(x.pathname)?.[1] || "";
+  } catch { return ""; }
+};
+const chOf = (id, get) => {
+  if (CHC.has(id)) return Promise.resolve(CHC.get(id));
+  const p = get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { timeout: 4000, max: 50000, accept: "application/json" }).then((r) => {
+    let n = "";
+    try { n = r.status === 200 ? String(JSON.parse(r.text).author_name || "").trim().slice(0, 80) : ""; } catch {}
+    if (r.status === 200 || r.status === 401 || r.status === 404) CHC.set(id, n); else CHC.delete(id); // gone or private: no channel, known
+    return n;
+  });
+  CHC.set(id, p);
+  if (CHC.size > 5000) CHC.delete(CHC.keys().next().value);
+  return p;
+};
+export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
+  const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && ytId(r.url));
+  if (!rs.length) return;
+  const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {})));
+  await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
 };
 
 // ===== Thin Web results look wider (v160) =====

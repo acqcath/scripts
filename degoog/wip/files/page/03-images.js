@@ -222,30 +222,57 @@ const relatedStrip = () => {
 };
 // Web's own rows (Images row, Videos box) use the same rule
 const relOk = (title, url) => { readQuery(); let q0 = ""; try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {} return !CT.relJudgeable(q0) || CT.related(qWords, qIdent, `${url || ""} ${title || ""}`, 0, 99) || (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3; };
-// Videos stack under the first of their kind (v162: ⚑ 1795929859657 asked to stack similar videos; v118 weighed it and
-// changed nothing, which dropped the request; v163, the user: "stack similar videos too not just copies"). A card joins
-// the first earlier card that is the same video (YouTube id in the thumbnail address: youtube.com, m.youtube, youtu.be
-// and Shorts share it; or the same title on the same site) or a similar one (CT.vidSimilar: most of the title's words
-// shared). That first card gets "+N" on its picture; a tap shows the others in place, right after it.
-const VST = { key: "", heads: [] };
-const vidId = (el) => { const m = /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(origOf(el.querySelector("img")?.getAttribute("src") || "")); return m ? m[1] : ""; };
+// Videos (v162-v164; ⚑ 1795929859657 asked to stack similar videos, v118 changed nothing and dropped it; the user:
+// "exact copies of the same video should be hidden ... related results should be stacked ... same website or same
+// channel ... pick the best category"):
+// - a copy of an earlier video is hidden for good: the same YouTube video under any address (its id, from the page
+//   address the results carried, else the thumbnail's), or the same title on the same site;
+// - otherwise it stacks under the first earlier video of the most specific group it shares: the same channel (server
+//   oEmbed, __ctCHW), else a similar title (CT.vidSimilar). That first video gets "+N" on its picture; a tap shows the
+//   others right after it, in their order.
+const VST = { key: "", seen: new Map(), heads: [], ch: new Map() };
+const vidInfo = (el) => {
+  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), fb = im?.dataset.fallback || "";
+  const page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(fb) || "";
+  const W = globalThis.__ctCHW, ch = (W && (W.get(raw) || W.get(o) || W.get(fb) || (page && W.get(aiKey(page))))) || "";
+  const id = (page && CT.ytVid(page)) || /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(o)?.[1] || "";
+  return { id, ch };
+};
 const vidStack = (el, text, host) => {
   const key = searchId();
-  if (VST.key !== key) { VST.key = key; VST.heads = []; }
-  const id = vidId(el), t = CT.titleKey(text), w = CT.vidWords(text);
-  const st = VST.heads.find((h) => h.first.isConnected && h.first.style.display !== "none" && ((id && h.ids.has(id)) || (t.split(" ").length >= 3 && h.keys.has(`${host}|${t}`)) || CT.vidSimilar(h.w, w)));
-  if (!st) { VST.heads.push({ first: el, w, ids: new Set(id ? [id] : []), keys: new Set([`${host}|${t}`]), copies: [], badge: null }); return false; }
-  if (id) st.ids.add(id); st.keys.add(`${host}|${t}`);
+  if (VST.key !== key) Object.assign(VST, { key, seen: new Map(), heads: [], ch: new Map() });
+  const { id, ch } = vidInfo(el), t = CT.titleKey(text), w = CT.vidWords(text);
+  const ck = [id && `id:${id}`, t.split(" ").length >= 3 && `t:${host}|${t}`].filter(Boolean);
+  if (ck.some((k) => VST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
+  ck.forEach((k) => VST.seen.set(k, el));
+  const live = (h) => h && h.first.isConnected && h.first.style.display !== "none";
+  const byCh = ch && VST.ch.get(ch);
+  const st = (live(byCh) && byCh) || VST.heads.find((h) => live(h) && CT.vidSimilar(h.w, w));
+  if (!st) { const h = { first: el, w, ch, copies: [], badge: null }; VST.heads.push(h); if (ch && !VST.ch.has(ch)) VST.ch.set(ch, h); return false; }
   el.style.display = "none"; el.dataset.ctCopy = "1"; st.copies.push(el);
-  const wrap = st.first.querySelector(".video-thumb-wrap") || st.first;
   if (!st.badge) {
     st.badge = mk("button", "ct-vstack"); st.badge.type = "button";
     st.badge.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); let n = 0, at = st.first; for (const x of st.copies.splice(0)) { x.style.display = ""; delete x.dataset.ctCopy; at.after(x); at = x; fadeIn(x, ++n); } st.badge.remove(); st.badge = null; }, true);
-    wrap.append(st.badge);
+    (st.first.querySelector(".video-thumb-wrap") || st.first).append(st.badge);
   }
-  st.badge.textContent = `+${st.copies.length}`;
-  st.badge.setAttribute("aria-label", `${st.copies.length} more like this video`);
+  const n = st.copies.length, from = byCh === st ? ` from ${ch}` : " like this";
+  st.badge.textContent = `+${n}`;
+  st.badge.title = `${n} more${from}`;
+  st.badge.setAttribute("aria-label", `${n} more video${n > 1 ? "s" : ""}${from}`);
   return true;
+};
+// Exact copies of an image (v164: "same for all types of results"): the same picture (its original address) or the
+// same page with the same title is hidden for good; the first stays
+const IST = { key: "", seen: new Set() };
+const imgDup = (el, text) => {
+  const key = searchId();
+  if (IST.key !== key) Object.assign(IST, { key, seen: new Set() });
+  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(im?.dataset.fallback || "") || "";
+  const t = CT.titleKey(text);
+  const ks = [o && `i:${o}`, page && t && `p:${aiKey(page)}|${t}`].filter(Boolean);
+  if (ks.some((k) => IST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
+  ks.forEach((k) => IST.seen.add(k));
+  return false;
 };
 const card = (el, isImage) => {
   const src = el.querySelector(isImage ? ".image-source" : ".video-source");
@@ -263,6 +290,7 @@ const card = (el, isImage) => {
   picLoad(el);
   if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) return; mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
+  if (imgDup(el, text)) return;
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
   visQueue(el, "image");
   if (src && host !== raw) src.textContent = host;
