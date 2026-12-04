@@ -398,6 +398,12 @@ const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (co
 // People's own thread titles ("best keyboard 2023?") aren't SEO lists
 const FORUM_SITE = new Set(["reddit.com", "quora.com", "stackexchange.com", "stackoverflow.com", "youtube.com", "news.ycombinator.com", "ycombinator.com"]);
 // items: [{url, title, snippet}] in page order -> {seen: [site], hit: {site: [reason]}} (each site once)
+// v183: SEO words mined from the public anti-SEO lists' own pages (server/13-eval.js seoMine), set from /sites.
+// Words and two-word phrases of a title + snippet, lower case (the same split the miner used; copied into the server)
+export const mineToks = (text) => { const w = String(text || "").toLowerCase().match(/[a-z0-9]+/g) || [], out = new Set(w.filter((x) => x.length >= 3)); for (let i = 0; i + 1 < w.length; i++) out.add(`${w[i]} ${w[i + 1]}`); return out; };
+let SEO_WORDS = null;
+export const setSeoWords = (a) => { SEO_WORDS = Array.isArray(a) && a.length ? new Set(a) : null; return !!SEO_WORDS; };
+export const seoBait = (text) => { if (!SEO_WORDS) return false; for (const x of mineToks(text)) if (SEO_WORDS.has(x)) return true; return false; };
 export const seoSigns = (items, psl, now = Date.now()) => {
   const seen = new Set(), hit = {}, firstTitle = new Map();
   const add = (d, why) => { (hit[d] ||= []).includes(why) || hit[d].push(why); };
@@ -408,6 +414,7 @@ export const seoSigns = (items, psl, now = Date.now()) => {
     seen.add(d);
     if (it.mass) add(d, "mass");
     if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
+    if (!FORUM_SITE.has(d) && seoBait(`${title} ${it.snippet || ""}`)) add(d, "bait"); // v183: mined words
     // Same long title and mostly the same snippet as a result already shown from another site: a copy (the first
     // is taken as the original). Paper hosts are left out: the same paper is often on several of them, all genuine.
     const k = titleKey(title), w = snipWords(it.snippet);

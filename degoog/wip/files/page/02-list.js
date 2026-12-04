@@ -24,6 +24,7 @@ const takeSites = (j) => {
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && j.fx.rates) FX = j.fx;
   CAL = j.cal && typeof j.cal === "object" ? j.cal : null; // F3: relevance fold line from the eval
+  CT.setSeoWords(j.seow); // v183: mined SEO words (none yet = no word sign)
 
   try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, cal: CAL })); } catch {}
 };

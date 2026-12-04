@@ -1486,3 +1486,18 @@ test("v178: bench step runs a public query through degoog's search directly and 
   BENCH.m = benchMetrics(BENCH.rows); seoUseBest(); expect(SEO_LIVE.v).toBe(0); expect(SEO_LIVE.cut).toBe(0.5);
   delete globalThis.__ctHS; delete globalThis.__ctHP; _setVis("http://ct-vision:8077");
 });
+
+// v183: SEO words mined from listed sites' pages vs normal results; the guard keeps normal results through
+import { mineWords, mineToks as mineToksS } from "../files/index.js";
+test("v183: a word shared by many listed sites and rare on normal results is kept; a site name and a common word aren't", () => {
+  const pos = [], neg = [];
+  for (let s = 0; s < 40; s++) for (let k = 0; k < 4; k++) pos.push([`farm${s}.com`, `Ultimate guide ${s}-${k}: everything you need to know about thing ${k} farmname${s}`]);
+  for (let q = 0; q < 400; q++) for (let k = 0; k < 5; k++) neg.push([q, `Report ${q}-${k} about thing ${k} from the city council ${q % 7 === 0 ? "need to know" : ""}`]);
+  const { words, m } = mineWords(pos, neg);
+  expect(words).toContain("ultimate guide");
+  expect(words.some((w) => /farmname/.test(w))).toBe(false); // one site's own word: fewer than 3 sites
+  expect(words).not.toContain("thing"); // on both sides
+  expect(m.caught).toBeGreaterThan(0.9);
+  expect(m.touched).toBeLessThan(0.05);
+  expect([...mineToksS("Best of 2024!")]).toEqual(["best", "2024", "best of", "of 2024"]);
+});

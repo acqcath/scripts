@@ -192,13 +192,13 @@ export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
   try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, blk: j.blk || null, at: j.at, sig: j.sig }); } catch {}
-  benchSchedule();
+  benchSchedule(); mineSchedule();
   const go = () => { evalRun(); };
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
 // Status: the summaries only (never documents or queries)
-export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) }), seobench: benchStatus() });
+export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) }), seobench: benchStatus(), seowords: mineStatus() });
 
 // ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
 // kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
@@ -332,3 +332,87 @@ export const benchSchedule = () => {
   })().finally(() => { BENCH_RUN = null; });
 };
 export const benchStatus = () => ({ state: BENCH.state, ...(BENCH.m || { q: `${BENCH.i}/${BENCH_Q}` }), ...(BENCH.err ? { err: BENCH.err } : {}), live: SEO_LIVE.v });
+
+// ===== SEO words, mined from the anti-SEO lists' own pages (v183, the user 2026-12-04: "go thru the anti seo list and
+// find all the keywords that might exist to detect seo ... make sure non seo results come thru still") =====
+// On the PC at idle (the sandbox can't reach those sites): one "site:" search per listed site (a seeded sample) gives
+// their titles + snippets (SEO side); a seeded sample of MS MARCO's public Bing queries gives normal results (the
+// other side; listed sites dropped). Words and two-word phrases are scored with the log-odds ratio and informative
+// Dirichlet prior (Monroe, Colaresi & Quinn 2008, "Fightin' Words"), counting each page once.
+// Kept only if: (1) z >= 3.29 (p < .001), (2) used by 3+ different listed sites, so a site's own name or topic never
+// becomes a word (a word has to be a habit of SEO sites, not one site), and (3) the guard, so normal results come
+// through: on held-out halves (sites and queries never used for picking), a page with the word is at least 19 times
+// likelier to be from a listed site than from a normal result (P(SEO | word) >= 0.95 at even odds: the project's
+// 0.95 rule). A hit is a sign ("bait") that only moves a result down within the page (Lower); nothing is hidden.
+// Status eval.seowords: pages per side, words kept, held-out hit rates (SEO pages caught / normal results touched).
+const MINE_N = 150, MINE_V = 1;
+const mineFile = () => `${DIR}/eval-data/seo-words-v${MINE_V}.json`;
+export const MINE = { state: "idle", pos: [], neg: [], di: 0, qi: 0, words: null, m: null, err: "" };
+const mineSave = () => { try { fs.mkdirSync(`${DIR}/eval-data`, { recursive: true }); fs.writeFileSync(mineFile(), JSON.stringify({ pos: MINE.pos, neg: MINE.neg, di: MINE.di, qi: MINE.qi, words: MINE.words, m: MINE.m })); } catch {} };
+const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+// pos: [[site, text]], neg: [[query no., text]] -> {words, m}
+export const mineWords = (pos, neg) => {
+  const half = (k) => fnv(String(k)) & 1; // 0 = pick, 1 = held out
+  const dedup = (rows) => { const s = new Set(); return rows.filter((r) => !s.has(r[1]) && s.add(r[1])); };
+  const P = dedup(pos), N = dedup(neg);
+  const cnt = (rows) => { const c = new Map(); for (const r of rows) for (const t of mineToks(r[1])) c.set(t, (c.get(t) || 0) + 1); return c; };
+  const Pt = P.filter((r) => !half(r[0])), Nt = N.filter((r) => !half(r[0])), Ph = P.filter((r) => half(r[0])), Nh = N.filter((r) => half(r[0]));
+  const cp = cnt(Pt), cn = cnt(Nt), sites = new Map();
+  for (const r of Pt) for (const t of mineToks(r[1])) (sites.get(t) || sites.set(t, new Set()).get(t)).add(r[0]);
+  const np = Pt.length, nn = Nt.length, a0 = np + nn, out = [];
+  if (!np || !nn) return { words: [], m: { pos: P.length, neg: N.length } };
+  // Monroe et al. eq. 16-22 on page counts: prior = both sides pooled
+  for (const [t, y1] of cp) {
+    const y2 = cn.get(t) || 0, a = y1 + y2;
+    const d = Math.log((y1 + a / a0 * 1) / (np + 1 - y1 - a / a0)) - Math.log((y2 + a / a0 * 1) / (nn + 1 - y2 - a / a0));
+    const z = d / Math.sqrt(1 / (y1 + a / a0) + 1 / (y2 + a / a0));
+    if (z >= 3.29 && sites.get(t).size >= 3) out.push([t, z]);
+  }
+  out.sort((x, y) => y[1] - x[1]);
+  // the guard, on held-out pages: P(listed | word) >= 0.95 at even odds <=> held-out hit-rate ratio >= 19
+  const hp = cnt(Ph), hn = cnt(Nh), kept = out.filter(([t]) => ((hp.get(t) || 0) + 1) / (Ph.length + 2) >= 19 * (((hn.get(t) || 0) + 1) / (Nh.length + 2))).map(([t]) => t);
+  const W = new Set(kept), hit = (rows) => rows.filter((r) => [...mineToks(r[1])].some((t) => W.has(t))).length;
+  return { words: kept, m: { pos: P.length, neg: N.length, cand: out.length, words: kept.length, caught: Ph.length ? +(hit(Ph) / Ph.length).toFixed(3) : null, touched: Nh.length ? +(hit(Nh) / Nh.length).toFixed(4) : null, top: kept.slice(0, 15) } };
+};
+let MINE_LAB = null, MINE_Q = null, MINE_RUN = null;
+const mineText = (x) => `${String(x.title || "").slice(0, 200)} ${String(x.snippet || "").replace(/\s+/g, " ").slice(0, 400)}`;
+export const mineStep = async () => {
+  const hs = globalThis.__ctHS, hp = globalThis.__ctHP;
+  if (!hs || !hp) { MINE.state = "waiting for a first search"; return false; }
+  if (!MINE_LAB) {
+    MINE_LAB = new Set();
+    for (const u of [].concat(BENCH_URL.labels)) for (const d of blockDomains(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text())) MINE_LAB.add(d);
+    MINE_LAB.list = shuffle([...MINE_LAB], rng(17)).slice(0, MINE_N);
+  }
+  if (MINE.di < MINE_LAB.list.length) { // SEO side
+    await evalWaitIdle();
+    const d = MINE_LAB.list[MINE.di], r = await hs({ ...hp, query: `site:${d}`, page: 1 });
+    for (const x of (r && Array.isArray(r.results) ? r.results : [])) { const h = benchHost(x.url || ""); if (x.title && benchListed(h, MINE_LAB)) MINE.pos.push([d, mineText(x)]); }
+    MINE.di++;
+  } else if (MINE.qi < MINE_N) { // normal side
+    if (!MINE_Q) { const r = rng(13), qs = []; let seen = 0; await evalLines(BENCH_URL.q, (l) => { const m = /(\d+)\t([^\t]{3,200})$/.exec(l.replace(/\0/g, "")); if (!m) return; seen++; if (qs.length < MINE_N) qs.push(m[2].trim()); else { const j = Math.floor(r() * seen); if (j < MINE_N) qs[j] = m[2].trim(); } }, /\.gz$/.test(BENCH_URL.q)); MINE_Q = qs; }
+    await evalWaitIdle();
+    const r = await hs({ ...hp, query: MINE_Q[MINE.qi], page: 1 });
+    for (const x of (r && Array.isArray(r.results) ? r.results : [])) { const h = benchHost(x.url || ""); if (x.title && !benchListed(h, MINE_LAB)) MINE.neg.push([MINE.qi, mineText(x)]); }
+    MINE.qi++;
+  }
+  const done = MINE.di >= MINE_LAB.list.length && MINE.qi >= MINE_N;
+  if (done) { const w = mineWords(MINE.pos, MINE.neg); MINE.words = w.words; MINE.m = w.m; MINE.state = "done"; } else MINE.state = "running";
+  mineSave();
+  if (done || (MINE.di + MINE.qi) % 25 === 0) try { statusSoon(); } catch {}
+  return !done;
+};
+export const seoWordsLive = () => (MINE.words && MINE.words.length ? MINE.words : null);
+export const mineSchedule = () => {
+  try { const j = JSON.parse(fs.readFileSync(mineFile(), "utf8")); if (j) { Object.assign(MINE, { pos: j.pos || [], neg: j.neg || [], di: j.di || 0, qi: j.qi || 0, words: j.words || null, m: j.m || null }); if (MINE.words) MINE.state = "done"; } } catch {}
+  if (process.env.CT_NO_TIMERS || MINE_RUN || MINE.state === "done") return;
+  MINE_RUN = (async () => {
+    await sleep(240000); // after the eval and the benchmark's start
+    for (let fails = 0; MINE.state !== "done" && fails < 5;) {
+      try { if (await mineStep()) { fails = 0; await sleep(15000); } else if (MINE.state !== "done") { fails++; await sleep(60000 * fails); } }
+      catch (e) { MINE.err = String((e && e.message) || e).slice(0, 120); fails++; await sleep(60000 * fails); }
+    }
+    if (MINE.state !== "done") { MINE.state = "stopped"; try { statusSoon(); } catch {} }
+  })().finally(() => { MINE_RUN = null; });
+};
+export const mineStatus = () => ({ state: MINE.state, sites: `${MINE.di}/${MINE_N}`, queries: `${MINE.qi}/${MINE_N}`, ...(MINE.m || {}), ...(MINE.err ? { err: MINE.err } : {}) });

@@ -444,3 +444,15 @@ test("contentAsk: searches for the thing itself (lyrics, recipe, specs), not for
   expect(C.contentAsk("why is widget pro price so high")).toBe(false);
   expect(C.contentAsk("best mechanical keyboard")).toBe(false);
 });
+
+test("v183: mined SEO words add a bait sign; none set = no sign", async () => {
+  const C = await import("../files/core.js");
+  const items = [{ url: "https://a.com/x", title: "The ultimate guide to x", snippet: "everything" }, { url: "https://b.org/y", title: "x", snippet: "y" }];
+  C.setSeoWords(null);
+  expect(C.seoSigns(items, null).hit["a.com"]).toBeUndefined();
+  C.setSeoWords(["ultimate guide"]);
+  const h = C.seoSigns(items, null).hit;
+  expect(h["a.com"]).toEqual(["bait"]);
+  expect(h["b.org"]).toBeUndefined();
+  C.setSeoWords(null);
+});
