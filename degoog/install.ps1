@@ -1283,7 +1283,7 @@ export const seoDrain = () => {
   SEO_RUN = (async () => { while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break; })().catch(() => {}).finally(() => { SEO_RUN = null; });
   return SEO_RUN;
 };
-export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)] }; };
+export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)], lists: seoListStatus() }; };
 // ===== M6: page understanding, beside the hand lists (shadow: the lists still decide) =====
 // Each result (title, site, snippet: what degoog has) is read by the reranker once per address at idle, the same way
 // as the SEO judgment: is it a research paper, a news report, a forum discussion, a shop or buying page, puzzle
@@ -1351,6 +1351,104 @@ export const seoGiveBack = () => queueSites(async () => {
   AUTO = {};
   try { fs.rmSync(autoFile(), { force: true }); } catch {}
 });
+// ===== v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04) =====
+// Three curated public lists, in uBlacklist format: popcar2's BadWebsiteBlocklist (spam, misleading and copycat sites),
+// agsimmons' AI Content Blocklist and laylavish's HUGE AI Blocklist. A result whose site (or a parent domain) is on any
+// of them goes below the unlisted results of its page, in Google's order otherwise (server/11 googleLead, the same tier
+// as a site you Lowered); never hidden, no badge, nothing personal (works with Personalized results off). A site you
+// Prefer stays preferred. Checked once a day at idle; downloaded again only when changed (ETag); a list that suddenly
+// parses to under half its last size is kept as it was. Kept in seo-lists.json.
+// Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
+// 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
+// normal sites can show more than ~1,500. The PC re-checks that arithmetic on the current lists (`seoListBase`).
+export const SEO_LIST_URLS = [
+  "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
+  "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
+  "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/main/list_uBlacklist.txt",
+];
+const seoListFile = () => `${DIR}/seo-lists.json`;
+// uBlacklist rules -> [host, subdomains too (1/0), path prefix ("" = the whole site)]: "*://*.x.com/*" = x.com and its
+// subdomains, "*://x.com/*" = that host only, "*://*.x.com/blog/*" = only addresses under /blog/ (a list that names one
+// part of a big site never lowers the rest of it). Regular-expression and title rules are skipped.
+export const seoRules = (text) => {
+  const out = [], seen = new Set();
+  for (const raw of String(text || "").split("\n")) {
+    const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/[^*]*)?/i.exec(raw.trim());
+    if (!m) continue;
+    const h = m[2].toLowerCase().replace(/^www\./, ""), p = !m[3] || m[3] === "/" ? "" : m[3], k = `${h}|${p}|${m[1] ? 1 : 0}`;
+    if (plainHost(h) && !seen.has(k)) { seen.add(k); out.push([h, m[1] ? 1 : 0, p]); }
+  }
+  return out;
+};
+export const SEOL = { by: null, map: new Map(), n: 0, at: 0, moved: 0, base: null };
+const seoListBuild = () => {
+  SEOL.map = new Map(); let n = 0;
+  for (const u of SEO_LIST_URLS) for (const r of (SEOL.by[u] && SEOL.by[u].list) || []) if (Array.isArray(r)) { (SEOL.map.get(r[0]) || SEOL.map.set(r[0], []).get(r[0])).push(r); n++; }
+  SEOL.n = SEOL.map.size; SEOL.rules = n; return n;
+};
+const seoListRead = () => {
+  if (SEOL.by) return;
+  SEOL.by = {};
+  try { const j = JSON.parse(fs.readFileSync(seoListFile(), "utf8")); if (j && j.by && typeof j.by === "object") { SEOL.by = j.by; SEOL.at = +j.at || 0; } } catch {}
+  seoListBuild();
+};
+// an address (or a bare host: whole-site rules only) -> on a list
+export const seoListed = (u) => {
+  seoListRead();
+  if (!SEOL.map.size) return false;
+  let h = String(u || "").toLowerCase(), path = "", whole = true;
+  if (/^https?:\/\//.test(h)) { try { const x = new URL(u); h = x.hostname.toLowerCase(); path = x.pathname; whole = false; } catch { return false; } }
+  h = h.replace(/^www\./, "");
+  for (let d = h; d.includes("."); d = d.slice(d.indexOf(".") + 1)) for (const [, sub, p] of SEOL.map.get(d) || []) if ((d === h || sub) && (p ? !whole && path.startsWith(p) : true)) return true;
+  return false;
+};
+export const seoListRefresh = async () => {
+  seoListRead();
+  let changed = false;
+  for (const u of SEO_LIST_URLS) {
+    const cur = SEOL.by[u] || {};
+    const r = await net(u, { etag: cur.etag || "", timeout: 30000 });
+    if (r.status !== 200) continue;
+    const list = seoRules(r.text);
+    if (!list.length || (cur.list && list.length < cur.list.length / 2)) continue;
+    SEOL.by[u] = { etag: r.etag || "", list }; changed = true;
+  }
+  SEOL.at = Date.now();
+  if (changed) seoListBuild();
+  try { fs.writeFileSync(seoListFile(), JSON.stringify({ by: SEOL.by, at: SEOL.at })); } catch {}
+  seoListBase();
+  return changed;
+};
+// The arithmetic behind not building a learned score, on data: the sites the v178-v182 benchmark saw in 300 public
+// searches (eval-data/seo-bench-v*.json rows [host, ...], kept on the PC), how many are on the lists now, the
+// likelihood ratio 95% precision needs at that base rate, and the most a held-out half of the other sites could
+// certify with no false positive (rule of three).
+export const seoListBase = () => {
+  let hosts = null;
+  try {
+    const dd = `${DIR}/eval-data`, f = fs.readdirSync(dd).filter((x) => /^seo-bench-v\d+\.json$/.test(x)).sort().pop();
+    if (f) { const j = JSON.parse(fs.readFileSync(`${dd}/${f}`, "utf8")); hosts = new Set((Array.isArray(j.rows) ? j.rows : []).map((r) => String(r[0] || "")).filter(Boolean)); }
+  } catch {}
+  if (!hosts || !hosts.size) { SEOL.base = null; return null; }
+  const k = [...hosts].filter((h) => seoListed(h)).length, n = hosts.size, half = Math.floor((n - k) / 2);
+  SEOL.base = { sites: `${k}/${n}`, needLR: k ? Math.round((19 * (n - k)) / k) : null, maxLR: Math.floor(half / 3) };
+  return SEOL.base;
+};
+let _seolT = null;
+const seoSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
+export const seoListSchedule = () => {
+  seoListRead(); seoListBase();
+  const run = async () => {
+    _seolT = null;
+    while (SEO_BUSY || Date.now() - LAST_SEARCH < 15000) await seoSleep(15000); // at idle: never while a search runs
+    try { await seoListRefresh(); } catch {}
+    try { statusSoon(); } catch {}
+    _seolT = setTimeout(run, 86400000); if (_seolT.unref) _seolT.unref();
+  };
+  const due = SEOL.at ? Math.max(60000, SEOL.at + 86400000 - Date.now()) : 60000;
+  _seolT = setTimeout(run, Math.min(due, 86400000)); if (_seolT.unref) _seolT.unref();
+};
+export const seoListStatus = () => { seoListRead(); return { n: SEOL.n, rules: SEOL.rules || 0, per: SEO_LIST_URLS.map((u) => ((SEOL.by[u] && SEOL.by[u].list) || []).length), at: SEOL.at ? new Date(SEOL.at).toISOString() : "", moved: SEOL.moved, ...(SEOL.base ? { base: SEOL.base } : {}) }; };
 // ----- server/07-typo.js: typo fixer and related searches (word list, trends, learned names, Bing) -----
 // ===== Typo fixing and related searches, without Google =====
 // Typo fixes are worked out on your PC: an English word list (82,765 words with how common each is) plus words
@@ -3209,13 +3307,15 @@ export const relaxQ = (q) => {
   s = s.replace(/\s+/g, " ").trim();
   return s.split(" ").length >= 2 && s.toLowerCase() !== String(q || "").trim().toLowerCase() ? s : "";
 };
-const AI_ON_TOPIC = 0.02; // the page's AI_LOW: below it a result is folded as not about the search
+// v185: on topic = above the eval's fold line (server/13 foldLine, the page's FOLD: at or below it a result is folded);
+// no eval yet = every scored result counts as on topic, as the page folds none by the AI then
+const aiOnTopic = (s) => { const f = foldLine(); return f == null || s > f; };
 export const widen = async (result, query, params, hs, rank = rankPart) => {
   const type = String((params && params.type) || "web");
   if (!hs || !result || !result.ctAi || type !== "web" || Number((params && params.page) || 1) > 1 || !Array.isArray(result.results)) return;
   const q = String(query || "").trim().slice(0, 300);
   if (!q || q.startsWith("!")) return;
-  const on = result.results.filter((r) => r && typeof r.ctRel === "number" && r.ctRel >= AI_ON_TOPIC);
+  const on = result.results.filter((r) => r && typeof r.ctRel === "number" && aiOnTopic(r.ctRel));
   if (on.length >= WIDE_MIN) return;
   const rq = relaxQ(q);
   const asks = [hs({ query: q, ...(params || {}), type: "news", page: 1 })];
@@ -3253,12 +3353,18 @@ const LEAD = { n: 0, led: 0 };
 export const googleLead = (result) => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
-  const ks = rs.map((r, i) => ({ r, i, g: gPos(r) }));
-  if (!ks.some((x) => x.g != null)) return false;
-  const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
-  ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || tier(a.r) - tier(b.r) || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
+  // v185: a site on the public anti-SEO lists (server/06 seoListed) is in the Lowered tier unless you Prefer it
+  const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 || seoListed(r.url) ? 2 : 1; };
+  const ks = rs.map((r, i) => ({ r, i, g: gPos(r), t: tier(r) }));
+  const led = ks.some((x) => x.g != null), listed = ks.filter((x) => x.t === 2 && !(typeof x.r.ctBase === "number" && typeof x.r.score === "number" && x.r.score < x.r.ctBase)).length;
+  if (!led && !listed) return false;
+  // Google didn't answer: degoog's order stays, only the listed sites go below the rest (a stable move)
+  if (!led) ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || (a.t === 2) - (b.t === 2) || a.i - b.i);
+  else ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.t - b.t || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
+  const before = rs.map((r) => r.url).join("\n");
   result.results = ks.map((x) => x.r);
-  return true;
+  if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
+  return led;
 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
 
@@ -3618,7 +3724,7 @@ export const routes = [
       }
       const sites = sitesFromLists(block, score);
       mirrorTo(sites);
-      return new Response(JSON.stringify({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return new Response(JSON.stringify({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine() }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     },
   },
   {
@@ -3893,7 +3999,7 @@ export default {
     if (ctx && ctx.dir) DIR = ctx.dir;
     if (ctx && typeof ctx.signProxyUrl === "function") _sign = ctx.signProxyUrl;
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
-    if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
+    if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
       // pc.json at start, so reports waiting from before a restart are sent
@@ -3944,7 +4050,7 @@ const EVAL_URL = {
 };
 export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
 const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
-const EVAL_V = 4; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks; v4: AI_LOW checked, no blocks)
+const EVAL_V = 5; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks; v4: AI_LOW checked, no blocks; v5: fold line from the data)
 const DATA_V = 2; // bump when the sets or the sampling change (re-downloads them)
 const evalFile = () => `${DIR}/eval.json`;
 export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
@@ -4086,11 +4192,13 @@ export const evalRun = async () => {
     const res = { model: model.split("/").pop() };
     if (sets.rel.length) {
       const s = await evalScore(sets.rel.map((x) => x.q), sets.rel.map((x) => x.d), null, "rel"), y = sets.rel.map((x) => (x.g >= 1 ? 1 : 0));
-      // v183: the page folds a result the AI scores below AI_LOW (AI_ON_TOPIC here); calibrated P(on topic) <= 0.05 was
-      // reached by no score (lowest block .071: fold null, the AI never folded), and degoog's own results carry no public
-      // relevance labels to re-check it on. lowOff = how often a judged passage below that line is really off topic.
-      const lo = s.map((v, k) => (v < AI_ON_TOPIC ? k : -1)).filter((k) => k >= 0);
-      res.rel = { ...evalSummary(s, y), lowN: lo.length, lowOff: lo.length ? +(lo.filter((k) => !y[k]).length / lo.length).toFixed(3) : null, ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
+      // v185: the fold line comes from these labels: the highest score whose calibrated P(on topic) <= 0.05 (the 95%
+      // rule); where no score gets there (v183: lowest block .071), the top of the lowest calibrated block while it is
+      // mostly off topic (P < 1/2): the most off-topic line the model can draw, flagged fold95 false. lowN/lowOff = the
+      // judged passages at or below it and the share of them really off topic (v183's 0.02 line: 597, .856).
+      const bl = evalPav(s, y), c95 = evalCutDown(bl, 0.05), fold = c95 != null ? c95 : bl.length && bl[0].p < 0.5 ? bl[0].hi : null;
+      const lo = fold == null ? [] : s.map((v, k) => (v <= fold ? k : -1)).filter((k) => k >= 0);
+      res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(4), fold95: c95 != null, lowN: lo.length, lowOff: lo.length ? +(lo.filter((k) => !y[k]).length / lo.length).toFixed(3) : null, ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
     } else res.rel = { n: 0, judged: sets.judged };
     res.kind = {};
     const prior = sets.kind.prior || {};
@@ -4125,6 +4233,9 @@ export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EV
 // ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
 // kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
 // reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. 
+// The relevance fold line (page FOLD via /sites, server/11 aiOnTopic): a result the answer AI scores at or below it is
+// folded as not about the search; null (no eval yet, or no mostly-off block) = the AI folds nothing
+export const foldLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.fold === "number" ? r.fold : null; };
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
 // v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
 // rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.
@@ -4133,8 +4244,8 @@ export const kindYes = (k, s) => s >= kindCut(k);
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v184
-const CT_VER = "v184";
+// clean-titles v185
+const CT_VER = "v185";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6093,15 +6204,15 @@ const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(S
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
 // and the ECB currency rates for the answer card (fx)
-let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null;
-try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
+let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, FOLD = null;
+try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; if (typeof c.fold === "number") FOLD = c.fold; } } catch {}
 const takeSites = (j) => {
   if (!j || !j.sites || typeof j.sites !== "object") return;
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && j.fx.rates) FX = j.fx;
-
-  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX })); } catch {}
+  FOLD = typeof j.fold === "number" ? j.fold : null; // v185: the fold line from the eval
+  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, fold: FOLD })); } catch {}
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
@@ -6144,9 +6255,10 @@ const tabPass = () => {
 // search (none of its words, one engine only, not an identifier lookup's top 3) goes to the end of the batch it came
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
-const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (the first result too, since v146)
-// v183: the AI alone folds below AI_LOW (the eval reports how often that is right on TREC DL 2019: status eval.rel.lowOff)
-const aiAbout = (p) => p >= AI_LOW;
+// v185: the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
+// P(on topic) on TREC DL 2019 is <= 0.05, else the lowest calibrated block's top; status eval.rel.fold/lowOff). At or
+// below it a result isn't about the search (the first result too, since v146); no line yet = the AI folds nothing.
+const aiAbout = (p) => FOLD == null || p > FOLD;
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -6183,7 +6295,7 @@ const relPass = () => {
     const r = { title: a.textContent || "", snippet: el.querySelector(".result-snippet")?.textContent || "" };
     const anchor = el.nextElementSibling?.classList.contains("ct-fold"); // a fold's anchor stays put
     // A result must name the search (one of its words, or a corrected search's) to stay: the answer AI can only
-    // fold more (below AI_LOW), never keep one that names nothing of the search, and neither can several engines
+    // fold more (at or below FOLD), never keep one that names nothing of the search, and neither can several engines
     // returning it (v142 ⚑, the user: "fold regardless": ten insurance results in a one-word search went through on
     // the AI's yes and on two engines each). Results that use other words for the same topic come back in the
     // second look below (topicOf), so synonyms stay.
@@ -9628,7 +9740,7 @@ const kpPass = () => {
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
 // v165 ⚑ (a made-up word got a GitHub repo card, its page scored 0.003 by the answer AI): a card shows only when it
-// names the search, or the answer AI says its page is about the search (AI_LOW, the same line results fold at)
+// names the search, or the answer AI says its page is about the search (FOLD, the same line results fold at)
 const prodAbout = (d, q) => {
   if (!d) return null;
   const words = CT.relWords(q);
@@ -11722,7 +11834,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v184): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v185): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

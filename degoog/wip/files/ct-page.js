@@ -1,5 +1,5 @@
-// clean-titles v184
-const CT_VER = "v184";
+// clean-titles v185
+const CT_VER = "v185";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1958,15 +1958,15 @@ const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(S
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
 // and the ECB currency rates for the answer card (fx)
-let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null;
-try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
+let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, FOLD = null;
+try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; if (typeof c.fold === "number") FOLD = c.fold; } } catch {}
 const takeSites = (j) => {
   if (!j || !j.sites || typeof j.sites !== "object") return;
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && j.fx.rates) FX = j.fx;
-
-  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX })); } catch {}
+  FOLD = typeof j.fold === "number" ? j.fold : null; // v185: the fold line from the eval
+  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, fold: FOLD })); } catch {}
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
@@ -2009,9 +2009,10 @@ const tabPass = () => {
 // search (none of its words, one engine only, not an identifier lookup's top 3) goes to the end of the batch it came
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
-const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (the first result too, since v146)
-// v183: the AI alone folds below AI_LOW (the eval reports how often that is right on TREC DL 2019: status eval.rel.lowOff)
-const aiAbout = (p) => p >= AI_LOW;
+// v185: the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
+// P(on topic) on TREC DL 2019 is <= 0.05, else the lowest calibrated block's top; status eval.rel.fold/lowOff). At or
+// below it a result isn't about the search (the first result too, since v146); no line yet = the AI folds nothing.
+const aiAbout = (p) => FOLD == null || p > FOLD;
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -2048,7 +2049,7 @@ const relPass = () => {
     const r = { title: a.textContent || "", snippet: el.querySelector(".result-snippet")?.textContent || "" };
     const anchor = el.nextElementSibling?.classList.contains("ct-fold"); // a fold's anchor stays put
     // A result must name the search (one of its words, or a corrected search's) to stay: the answer AI can only
-    // fold more (below AI_LOW), never keep one that names nothing of the search, and neither can several engines
+    // fold more (at or below FOLD), never keep one that names nothing of the search, and neither can several engines
     // returning it (v142 ⚑, the user: "fold regardless": ten insurance results in a one-word search went through on
     // the AI's yes and on two engines each). Results that use other words for the same topic come back in the
     // second look below (topicOf), so synonyms stay.
@@ -5493,7 +5494,7 @@ const kpPass = () => {
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
 // v165 ⚑ (a made-up word got a GitHub repo card, its page scored 0.003 by the answer AI): a card shows only when it
-// names the search, or the answer AI says its page is about the search (AI_LOW, the same line results fold at)
+// names the search, or the answer AI says its page is about the search (FOLD, the same line results fold at)
 const prodAbout = (d, q) => {
   if (!d) return null;
   const words = CT.relWords(q);

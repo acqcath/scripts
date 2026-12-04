@@ -131,7 +131,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiStatus` :76
   - `aiWith` :90
 
-## server/06-seo.js (158 lines)
+## server/06-seo.js (256 lines)
 - **Anti-SEO auto-Lower** :2
   - `autoFile` :11
   - `readAuto` :13
@@ -152,6 +152,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kindStatus` :136
   - `_seoReset` :137
   - `seoGiveBack` :140
+- **v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04)** :158
+  - `seoListFile` :173
+  - `seoRules` :177
+  - `seoListBuild` :188
+  - `seoListRead` :193
+  - `seoListed` :200
+  - `seoListRefresh` :209
+  - `seoListBase` :230
+  - `seoSleep` :242
+  - `seoListSchedule` :243
+  - `seoListStatus` :255
 
 ## server/07-typo.js (474 lines)
 - **Typo fixing and related searches, without Google** :2
@@ -350,7 +361,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (321 lines)
+## server/11-rank.js (329 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -373,17 +384,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `chWith` :162
 - **Thin Web results look wider (v160)** :169
   - `relaxQ` :178
-  - `widen` :185
-- **Google's order leads (v153)** :215
-  - `googleLead` :225
-  - `leadStatus` :235
-- **Engine health from your own searches (v152)** :237
-  - `engFailing` :243
-  - `engAdd` :244
-  - `engStatus` :258
-  - `ctResults` :264
-  - `prodWith` :284
-  - `rankPart` :290
+  - `aiOnTopic` :186
+  - `widen` :187
+- **Google's order leads (v153)** :217
+  - `googleLead` :227
+  - `leadStatus` :243
+- **Engine health from your own searches (v152)** :245
+  - `engFailing` :251
+  - `engAdd` :252
+  - `engStatus` :266
+  - `ctResults` :272
+  - `prodWith` :292
+  - `rankPart` :298
 
 ## server/12-routes.js (575 lines)
   - `statusNow` :7
@@ -434,7 +446,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :466
   - route `/hd` :476
 
-## server/13-eval.js (211 lines)
+## server/13-eval.js (216 lines)
   - `_evalUrls` :23
   - `evalFile` :27
   - `evalAuc` :32
@@ -456,11 +468,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `evalScore` :122
   - `evalProbe` :142
   - `evalRun` :152
-  - `evalSchedule` :192
-  - `evalStatus` :201
-- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :203
-  - `kindCut` :206
-  - `kindYes` :209
+  - `evalSchedule` :194
+  - `evalStatus` :203
+- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :205
+  - `foldLine` :210
+  - `kindCut` :211
+  - `kindYes` :214
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
@@ -487,28 +500,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :217
   - `junk` :229
 
-## page/02-list.js (525 lines)
+## page/02-list.js (526 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
   - `takeSites` :21
   - `sitePrefs` :31
   - `tabPass` :38
-  - `aiAbout` :72
-  - `relPass` :74
-  - `forumPass` :172
-  - `forumLab` :201
-  - `listPass` :207
-  - `foldPass` :263
-  - `canHD` :332
-  - `sizeHint` :344
-  - `lowres` :352
-  - `hdImg` :353
-  - `newsPic` :401
-  - `picKey` :420
-  - `hang` :432
-  - `row` :443
-  - `aiImg` :524
+  - `aiAbout` :73
+  - `relPass` :75
+  - `forumPass` :173
+  - `forumLab` :202
+  - `listPass` :208
+  - `foldPass` :264
+  - `canHD` :333
+  - `sizeHint` :345
+  - `lowres` :353
+  - `hdImg` :354
+  - `newsPic` :402
+  - `picKey` :421
+  - `hang` :433
+  - `row` :444
+  - `aiImg` :525
 
 ## page/03-images.js (393 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5

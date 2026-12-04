@@ -984,7 +984,9 @@ test("server: thin Web results look wider (plain words + news), keeping only wha
   const score = { "https://news.example.com/acme-sneaky": 0.6, "https://guide.example.org/acme-sneaky-mode": 0.8, "https://junk.example.com/x": 0.01, "https://off.example.org/y": 0.0 };
   const rank = async (t, q, rs) => { rs.forEach((r) => { if (r.url in score) r.ctRel = score[r.url]; }); t.ctAi = 1; };
   const result = { ctAi: 1, results: [mk("a.example.com/1", 0), mk("b.example.com/2", 0.001)] };
+  const ev0 = srv.EVAL.res; srv.EVAL.res = { rel: { fold: 0.02 } }; // v185: the eval's fold line decides "on topic"
   await srv.widen(result, "can acme widget sneaky mode?", { type: "web" }, hs, rank);
+  srv.EVAL.res = ev0;
   expect(asked).toEqual([["can acme widget sneaky mode?", "news"], ["acme widget sneaky mode", "web"]]);
   expect(result.results.map((r) => r.url)).toEqual(["https://guide.example.org/acme-sneaky-mode", "https://news.example.com/acme-sneaky", "https://a.example.com/1", "https://b.example.com/2"]);
   expect(result.results[0].ctWide).toBe(1);
@@ -1423,8 +1425,9 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
   const { kindCut, kindYes } = ix;
   expect(kindCut("forum")).toBe(st.kind.forum.cut == null ? Infinity : st.kind.forum.cut);
   expect(kindCut("puzzle")).toBe(0.5); // no labeled set: the model's own p >= 1/2
-  expect(st.rel).toMatchObject({ lowN: 1, lowOff: 1 }); // v183: the off passage scores below AI_LOW
-  expect(st.rel.fold).toBeUndefined();
+  // v185: the fold line from the labels: the off passage's block (P(on) 0 <= 0.05) tops at 0.001
+  expect(st.rel).toMatchObject({ fold: 0.001, fold95: true, lowN: 1, lowOff: 1 });
+  expect(ix.foldLine()).toBe(0.001);
   expect(kindYes("puzzle", 0.6)).toBe(true); expect(kindYes("puzzle", 0.4)).toBe(false);
   expect(st.seobench).toBeUndefined();
   expect(JSON.stringify(st)).not.toContain("passage"); // metrics only
@@ -1432,3 +1435,40 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
 });
 
 
+
+// v185: the public anti-SEO lists Lower listed sites (and their subdomains) below the rest, Google's order otherwise
+test("v185: listed sites go to the Lowered tier; a preferred one stays; no Google = degoog's order with listed last", async () => {
+  const fs4 = require("fs"), os4 = require("os"), path4 = require("path");
+  const ix = await import("../files/index.js");
+  const dir = fs4.mkdtempSync(path4.join(os4.tmpdir(), "ct-seol-"));
+  ix._setDegoog({}, dir);
+  const L = ix.SEO_LIST_URLS;
+  fs4.writeFileSync(`${dir}/seo-lists.json`, JSON.stringify({ at: 1, by: { [L[0]]: { list: ix.seoRules("*://*.spam.com/*\n*://*.big.com/blog/*") }, [L[2]]: { list: ix.seoRules("*://aiart.net/*\n# c\n/regex/") } } }));
+  ix.SEOL.by = null; ix.SEOL.moved = 0;
+  expect(ix.seoListed("https://www.spam.com/x")).toBe(true);
+  expect(ix.seoListed("aiart.net")).toBe(true);
+  expect(ix.seoListed("blog.aiart.net")).toBe(false); // "*://aiart.net/*" = that host only
+  expect(ix.seoListed("notspam.com")).toBe(false);
+  expect(ix.seoListed("https://big.com/blog/x")).toBe(true);
+  expect(ix.seoListed("https://big.com/docs")).toBe(false); // a path rule never lowers the rest of the site
+  expect(ix.seoListed("big.com")).toBe(false);
+  const r = (u, g, extra = {}) => ({ url: `https://${u}/`, ctPos: g == null ? {} : { Startpage: g }, ...extra });
+  const res = { results: [r("spam.com", 1), r("a.org", 2), r("aiart.net", 3), r("b.org", 4), r("c.org", null)] };
+  res.results.forEach((x) => { x.score = 1; x.ctBase = 1; });
+  ix.googleLead(res);
+  expect(res.results.map((x) => x.url)).toEqual(["https://a.org/", "https://b.org/", "https://c.org/", "https://spam.com/", "https://aiart.net/"]);
+  expect(ix.SEOL.moved).toBe(2);
+  // you Prefer a listed site: it stays preferred
+  const p = { results: [r("a.org", 1), r("spam.com", 2, { score: 2, ctBase: 1 })] };
+  ix.googleLead(p);
+  expect(p.results[0].url).toBe("https://spam.com/");
+  // no Google positions: degoog's order, only the listed site moves down
+  const n = { results: [r("spam.com", null), r("x.org", null), r("y.org", null)] };
+  expect(ix.googleLead(n)).toBe(false);
+  expect(n.results.map((x) => x.url)).toEqual(["https://x.org/", "https://y.org/", "https://spam.com/"]);
+  // the base-rate arithmetic from the saved benchmark sites
+  fs4.mkdirSync(`${dir}/eval-data`); fs4.writeFileSync(`${dir}/eval-data/seo-bench-v2.json`, JSON.stringify({ i: 300, rows: [["spam.com", 1], ...Array.from({ length: 60 }, (_, i) => [`s${i}.org`, 0])] }));
+  expect(ix.seoListBase()).toEqual({ sites: "1/61", needLR: 1140, maxLR: 10 });
+  expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1], moved: 3 });
+  ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
+});

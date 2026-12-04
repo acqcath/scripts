@@ -292,7 +292,7 @@ const kpPass = () => {
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
 // v165 ⚑ (a made-up word got a GitHub repo card, its page scored 0.003 by the answer AI): a card shows only when it
-// names the search, or the answer AI says its page is about the search (AI_LOW, the same line results fold at)
+// names the search, or the answer AI says its page is about the search (FOLD, the same line results fold at)
 const prodAbout = (d, q) => {
   if (!d) return null;
   const words = CT.relWords(q);
