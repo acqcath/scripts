@@ -1193,3 +1193,24 @@ test("page: a pan or sideways swipe never reads as a missed or dead tap", async 
   expect(B([[0, "d", 324, 401, "aside.ct-kp", "a.ct-gl-src"], [30, "sc", 80]], {}, 5000)).toEqual([]);
   expect(B([[0, "d", 324, 401, "aside.ct-kp", "a.ct-gl-src"]], {}, 5000)).toEqual(["tap missed a.ct-gl-src (finger at 324,401 on aside.ct-kp)"]);
 });
+
+// v161 (⚑ asked to stack similar videos): true copies stack under the first ("+N", tap shows them); distinct ones stay
+test("page: copies of one video stack under the first; a tap on +N shows them", async () => {
+  const res = [
+    { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", title: "Acme Band - Zorbel Song (Lyrics)" },
+    { url: "https://www.youtube.com/watch?v=bbbbbbbbbbb", title: "Acme Band - Zorbel Song Live at Example Hall" },
+    { url: "https://www.youtube.com/watch?v=ccccccccccc", title: "Acme Band - Zorbel Song (Lyrics)" },
+    { url: "https://vimeo.com/123", title: "Acme Band - Zorbel Song (Lyrics)" },
+    { url: "https://www.youtube.com/watch?v=ddddddddddd", title: "acme band zorbel song lyrics" },
+  ];
+  const { document, errors, win } = await run("acme band zorbel song", { type: "videos", res });
+  expect(errors).toEqual([]);
+  const cards = [...document.querySelectorAll(".video-card")];
+  const hidden = cards.filter((c) => c.dataset.ctCopy).map((c) => c.dataset.idx);
+  expect(hidden).toEqual(["2", "4"]); // same title on the same site; vimeo's and the live one stay
+  const b = cards[0].querySelector(".ct-vstack");
+  expect(b.textContent).toBe("+2");
+  b.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+  expect(cards.filter((c) => c.style.display === "none").length).toBe(0);
+  expect(cards[0].querySelector(".ct-vstack")).toBeNull();
+});

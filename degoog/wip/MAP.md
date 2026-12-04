@@ -384,7 +384,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :441
   - `aiImg` :522
 
-## page/03-images.js (318 lines)
+## page/03-images.js (348 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -403,10 +403,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `previewPass` :163
   - `relatedStrip` :177
   - `relOk` :224
-  - `card` :225
-  - `slugTitle` :276
-  - `handle` :288
-  - `scan` :297
+  - `vidKey` :230
+  - `vidStack` :237
+  - `card` :255
+  - `slugTitle` :306
+  - `handle` :318
+  - `scan` :327
 
 ## page/04-early.js (329 lines)
   - `bangFor` :5
@@ -763,7 +765,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1034 lines)
+## custom.css (1038 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -869,6 +871,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - A picture tile's frame before (and, on screen, after) its picture arrives :1012
 - "Fixed" note (page/06 fixedNote) :1020
 - The tab row and the Tools fields under it always sit above the results for taps :1031
+- v161 :1034
 
 ## vision/app.py (233 lines)
   - `load` :21
