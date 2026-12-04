@@ -1,5 +1,10 @@
 # clean-titles: quickstart (read this instead of all of HANDOFF.md; grep HANDOFF.md for details)
 
+## Fast paths (use these exactly; read the rest only when the task needs it)
+- Health/status check: no clone. One command: `curl -s 'https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=3h' | tail -1` (fields: `ver`, `flags` = reports waiting, `issue`, `job`, `eng`). Answer from it, done.
+- Small edit to this repo (a doc line, a note): add_repo(acqcath, scripts, access="push") FIRST, then ONE command: sparse clone (see "Fastest clone"), edit, commit, `git -c push.negotiate=true push -u origin <branch>`, `gh api repos/acqcath/scripts/pulls -f title=.. -f head=<branch> -f base=main -f body=.. --jq .number`, `gh api -X PUT repos/acqcath/scripts/pulls/<n>/merge -f merge_method=squash`. Never `gh pr create`/`gh pr merge` (GraphQL blocked), never `gh auth status` (always fails, irrelevant).
+- Read sections by grepping their heading, not keyword hits mid-file.
+
 ## Every degoog chat, first: Flags
 ⚑ (degoog's tab row, every tab) saves reports on the server: the search, tab, chosen problem chips (core FLAG_CATS), optional note, context (viewport, load ms, visible blocks), top 10 results. Plus two layout snapshots (v99, page/06 `snapTake`: box closed when ⚑ was tapped, box open at Save): every visible thing with place/size/text, the gap under the tabs, and `bugs` it detected (past the screen edge, text cut off, overlaps, failed pictures, placeholders left, focused box hidden by the keyboard), page errors and recent layout shifts. Read `bugs` first: the user expects the exact issue they saw to be found from it.
 **Replay a report (v111):** each ⚑ also carries `log`, the last 15 s of the search (page/06 `recPush`: visible area h/top, scroll, focus/blur, taps with what they hit and a near-missed button, clicks, plugin boxes moving, layout shifts, errors; kinds listed above `REC`). Save the newest flag (its JSON from the report prompt, or `{flags:[...]}` whole) to a file OUTSIDE the repo (searches stay private), then
