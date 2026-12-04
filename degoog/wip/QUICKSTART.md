@@ -31,6 +31,8 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    degoog clean-titles: read degoog/wip/QUICKSTART.md; wait for ⚑ reports" + anything unfinished, spelled out), put
    its id alone in degoog/reports-session.txt (the PC job takes the repo's id over its own: autoupdate-job.ps1),
    merge that, and say so in the reply. The old session stays as it is (not archived).
+   Check rule 00 in the same reply as each release, not later (v182: a 4th report landed in a 3-release session
+   because the roll-over wasn't weighed; the user asked why it came back to the same chat).
 0a. Don't ask, do (the user, 2026-12-04: "just do everything that needs doing and stop asking me to do them if they
    need doing"). Applies to every degoog chat, not only reports. An offer, a diagnosed-but-unfixed problem, a
    candidate fix or a loose end = work: build its safest form in the next release, then say in one line what
