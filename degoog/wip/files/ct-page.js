@@ -1,5 +1,5 @@
-// clean-titles v170
-const CT_VER = "v170";
+// clean-titles v171
+const CT_VER = "v171";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2573,7 +2573,8 @@ if (PERS) {
     const shownR = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"));
     let tab = "web";
     try { tab = new URL(location.href).searchParams.get("type") || "web"; } catch {}
-    bridge("rec", {}, JSON.stringify({ k: "o", q, u, i: Math.max(0, shownR.indexOf(it)), tab })).catch(() => {});
+    // M8: sub = opened from inside an expanded fold or stack (the fold rule's loss)
+    bridge("rec", {}, JSON.stringify({ k: "o", q, u, i: Math.max(0, shownR.indexOf(it)), tab, ...(it.classList.contains("ct-sub") ? { sub: 1 } : {}) })).catch(() => {});
     try { sessionStorage.setItem(REC_KEY, JSON.stringify({ q, u, t: Date.now() })); } catch {}
   }, true);
   document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? recLeft() : recBack()));

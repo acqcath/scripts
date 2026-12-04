@@ -1429,10 +1429,25 @@ let learned = { w: {}, b: {}, keep: {}, fix: {} };
 let loaded = false, dirty = false;
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const toks = (s) => norm(s).replace(/[^\p{L}\p{N}' ]+/gu, " ").split(" ").filter((w) => w.length > 1 && w.length < 25);
+// Exponential forgetting of the learned counts (words, pairs, names) by searches since the last save, half-life = the
+// median gap between sightings of the same word in your own searches (fewer than 20 gaps: nothing fades yet); a count
+// below half a sighting is dropped. Your own choices (keep, accepted fixes) never fade.
+export const typoFade = (L) => {
+  const n = L.n || 0, since = n - (L.sn || 0);
+  if (!(since > 0) || !Array.isArray(L.g) || L.g.length < 20) return 0;
+  const H = median(L.g);
+  if (!(H > 0)) return 0;
+  const f = Math.pow(2, -since / H);
+  let gone = 0;
+  for (const k of ["w", "b", "cap"]) for (const [x, c] of Object.entries(L[k] || {})) { const v = c * f; if (v < 0.5) { delete L[k][x]; if (k === "w" && L.t) delete L.t[x]; gone++; } else L[k][x] = v; }
+  L.sn = n;
+  return gone;
+};
 const save = () => {
   if (!dirty || !LEARN) return;
   dirty = false;
   try {
+    typoFade(learned);
     for (const k of ["w", "b"]) {
       const e = Object.entries(learned[k]);
       if (e.length > 40000) learned[k] = Object.fromEntries(e.sort((x, y) => y[1] - x[1]).slice(0, 30000));
@@ -1499,6 +1514,12 @@ const learn = (titles) => {
   }
   if (!learned.cap) learned.cap = {};
   for (const w of caps) learned.cap[w] = (learned.cap[w] || 0) + 1;
+  // M8: words fade when unused. n counts searches learned from; t = the search each word was last seen in; g = the
+  // last 500 gaps (in searches) between sightings of the same word, whose median is the fade's half-life (save)
+  learned.n = (learned.n || 0) + 1;
+  if (!learned.t) learned.t = {};
+  if (!Array.isArray(learned.g)) learned.g = [];
+  for (const w of ws) { const l = learned.t[w]; if (l) { learned.g.push(learned.n - l); if (learned.g.length > 500) learned.g.shift(); } learned.t[w] = learned.n; }
   for (const w of ws) learned.w[w] = (learned.w[w] || 0) + 1;
   for (const b of bs) learned.b[b] = (learned.b[b] || 0) + 1;
   dirty = true;
@@ -2438,11 +2459,20 @@ export const recSearch = (result, query, params, now = Date.now(), live = null) 
   if (!q || String(query).trim().startsWith("!")) return false;
   const page = Math.max(1, Number((params && params.page) || 1) || 1);
   // M4: an interleaved search is logged in Google's order, each place's team in il, moved ones marked (never learned from)
-  const src = live ? live.list : result.results.slice(0, 60).filter((x) => x && !x.ctWide && /^https?:\/\//.test(x.url || ""));
+  const ok_ = (x) => x && /^https?:\/\//.test(x.url || "");
+  const src = live ? live.list.concat(result.results.filter((x) => ok_(x) && x.ctWide)).slice(0, 60) : result.results.slice(0, 60).filter(ok_);
   const r = src.map((x, i) => { const e = [String(x.url).slice(0, 500), gPos(x)], t = persTier(x); if (live && live.moved.has(i)) e.push(t, 1); else if (t !== 1) e.push(t); return e; });
   if (!r.length) return false;
   const s = { k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r };
-  if (live) s.il = live.il;
+  if (live) s.il = live.il + "-".repeat(r.length - live.il.length); // widened results take no part
+  // M8: what touched each result, for the per-feature proof (indices into r): S = judged mass-produced SEO (lowered
+  // within the page), L = on a site anti-SEO lowered by itself, W = added by widen
+  let auto = null;
+  try { auto = new Set(autoList()); } catch { auto = new Set(); }
+  const f = { S: [], L: [], W: [] };
+  src.forEach((x, i) => { if (x.ctSeo) f.S.push(i); if (x.ctWide) f.W.push(i); if (persTier(x) === 2 && auto.size) { let h = ""; try { h = new URL(x.url).hostname.replace(/^www\./, ""); } catch {} for (const d of auto) if (h === d || h.endsWith(`.${d}`)) { f.L.push(i); break; } } });
+  for (const k of Object.keys(f)) if (!f[k].length) delete f[k];
+  if (Object.keys(f).length) s.f = f;
   const ok = persAppend(s);
   if (ok) { persVec(q); persShadowSoon(); }
   return ok;
@@ -2470,7 +2500,7 @@ export const recEvent = (raw, now = Date.now()) => {
   if (j.k === "x") { if (!q) return false; persVeto(q); return persAppend({ k: "x", t: now, q }); }
   if (!q || !/^https?:\/\//.test(u)) return false;
   const e = { k: j.k, t: now, q, u };
-  if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); }
+  if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); if (j.sub) e.sub = 1; }
   else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
   return persAppend(e);
 };
@@ -2479,7 +2509,7 @@ export const persStatus = () => { const n = persCount(); return { on: PERSONAL, 
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PVETO = new Set(); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
+  rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PVETO = new Set(); PROVE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;
@@ -2612,12 +2642,13 @@ export const persHistory = (lines) => {
     if (u) { u.tLast = s.t; continue; }
     const x = { t: s.t, tLast: s.t, q: s.q, r: s.r, sit, opens: [] };
     if (typeof s.il === "string" && s.il.length === s.r.length) x.il = s.il; // M4: team per Google-led place
+    if (s.f && typeof s.f === "object") x.f = s.f; // M8: what touched each result
     units.push(x); open.set(s.q, x);
   }
   // Each open goes to the newest unit with its words started before it; each back to the open it ended
   const byQ = new Map();
   units.forEach((u) => { const a = byQ.get(u.q) || []; a.push(u); byQ.set(u.q, a); });
-  for (const o of O) { const a = byQ.get(o.q); if (!a) continue; let u = null; for (const x of a) if (x.t <= o.t) u = x; if (u) u.opens.push({ t: o.t, u: o.u }); }
+  for (const o of O) { const a = byQ.get(o.q); if (!a) continue; let u = null; for (const x of a) if (x.t <= o.t) u = x; if (u) u.opens.push({ t: o.t, u: o.u, sub: !!o.sub }); }
   for (const b of B) { const a = byQ.get(b.q); if (!a) continue; let best = null; for (const x of a) for (const o of x.opens) if (o.u === b.u && o.t <= b.t && (!best || o.t > best.t) && o.away == null) best = o; if (best) best.away = b.away; }
   // Kept: the last open of a unit, unless the same meaning was searched again later in the sitting; a dwell fit
   // overrides both ways (a long stay before opening another = kept, a short one = not)
@@ -2789,6 +2820,7 @@ export const persShadow = () => {
       PGATE = { ...acc, on: persGateOn(acc) };
       PQUICK = persQuickFrom(H);
       PM = persLiveModel(H);
+      PROVE = proveFrom(H, PGATE);
       if (PERSONAL) { fs.mkdirSync(persDir(), { recursive: true }); fs.writeFileSync(PERS_GATE(), JSON.stringify(PGATE)); }
       return PGATE;
     } catch { return null; } finally { PRUN = null; }
@@ -2796,7 +2828,7 @@ export const persShadow = () => {
   return PRUN;
 };
 const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
-export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0" }; };
+export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PROVE ? { prove: PROVE } : {}) }; };
 export const _persGateReset = () => { PGATE = null; };
 // sidesFor answers, remembered per search (no boost where credible sources disagree)
 const SPLIT = new Map();
@@ -2912,6 +2944,33 @@ export const persLiveReady = () => !!(PERSONAL && PM && gateRead().on);
 export const persVeto = (q) => { const k = normQ(q); if (k) PVETO.add(k); };
 export const _persLiveSet = (pm) => { PM = pm; };
 export const persLiveFrom = (lines) => persLiveModel(persHistory(lines));
+
+// ===== M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on) =====
+// Per finished search with a kept result (the M3 definition):
+// - seo (results judged mass-produced, lowered within the page) and lower (sites anti-SEO lowered by itself): a loss
+//   when the kept result was one of them, a win when some were shown and you kept another;
+// - fold (folds and stacks: the page's "N more" groups): a loss when the kept result had to be dug out of one (opened
+//   from an expanded group), a win otherwise;
+// - widen (results added for thin searches): used / searches where it added any (it adds at the end, it can't lose
+//   a place for anything else);
+// - personalized order: its own replay and interleaving counts (pers.replay, pers.il).
+// A rule whose wins share is below one half with 95% posterior probability is flagged (status pers.prove.flag): fix it
+// or cut it with a CUTS.md row. With Personalized results off nothing is kept, so the proof is the public test suite.
+let PROVE = null;
+export const proveFrom = (H, gate = null) => {
+  const c = { seo: [0, 0], lower: [0, 0], fold: [0, 0], widen: [0, 0] };
+  for (const u of H.units) {
+    if (!u.kept) continue;
+    const i = u.r.findIndex((x) => x[0] === u.kept), f = u.f || {};
+    for (const [k, F] of [["seo", "S"], ["lower", "L"]]) if (Array.isArray(f[F]) && f[F].length) c[k][f[F].includes(i) ? 1 : 0]++;
+    const last = u.opens.filter((o) => o.u === u.kept).pop();
+    c.fold[last && last.sub ? 1 : 0]++;
+    if (Array.isArray(f.W) && f.W.length) { c.widen[1]++; if (f.W.includes(i)) c.widen[0]++; }
+  }
+  const flag = ["seo", "lower", "fold"].filter((k) => c[k][0] + c[k][1] > 0 && betaAbove(c[k][0] + c[k][1], c[k][0]) <= 0.05);
+  if (gate && gate.w + gate.l > 0 && betaAbove(gate.w + gate.l, gate.w) <= 0.05) flag.push("pers");
+  return { seo: c.seo.join("/"), lower: c.lower.join("/"), fold: c.fold.join("/"), widen: c.widen.join("/"), flag };
+};
 // ----- server/11-rank.js: answer shape + contested check (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk) =====
 // The needs call picks the shape (s: steps / compare / timeline / chart / plain); /shape asks the model to answer
@@ -3806,8 +3865,8 @@ export default {
 };
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v170
-const CT_VER = "v170";
+// clean-titles v171
+const CT_VER = "v171";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6381,7 +6440,8 @@ if (PERS) {
     const shownR = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"));
     let tab = "web";
     try { tab = new URL(location.href).searchParams.get("type") || "web"; } catch {}
-    bridge("rec", {}, JSON.stringify({ k: "o", q, u, i: Math.max(0, shownR.indexOf(it)), tab })).catch(() => {});
+    // M8: sub = opened from inside an expanded fold or stack (the fold rule's loss)
+    bridge("rec", {}, JSON.stringify({ k: "o", q, u, i: Math.max(0, shownR.indexOf(it)), tab, ...(it.classList.contains("ct-sub") ? { sub: 1 } : {}) })).catch(() => {});
     try { sessionStorage.setItem(REC_KEY, JSON.stringify({ q, u, t: Date.now() })); } catch {}
   }, true);
   document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? recLeft() : recBack()));
@@ -11220,7 +11280,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v170): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v171): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
