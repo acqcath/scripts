@@ -1115,7 +1115,8 @@ test("page: product card data with the results takes the top spot from a non-que
   const first = document.querySelector("#results-list").firstElementChild;
   expect(first.classList.contains("ct-gl-prod")).toBe(true);
   expect(first.textContent).toContain("700 W");
-  expect(document.querySelector("#at-a-glance .ct-ans")).toBeNull();
+  // v161 ⚑: the AI summary off, so the spot keeps the snippet ("there should always be a snippet")
+  expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
   expect(document.querySelector("#at-a-glance .ct-ai")).toBeNull();
   ({ document } = await run("acme zx40", { res, aiw }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
@@ -1126,6 +1127,42 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(errors).toEqual([]);
   expect(document.querySelector("#results-list").firstElementChild.classList.contains("ct-gl-prod")).toBe(true);
   expect(document.querySelector("#at-a-glance > .ct-ai")).not.toBeNull();
+  expect(document.querySelector("#at-a-glance .ct-ans")).toBeNull(); // the AI answers in the spot instead of the store's line
+});
+
+// v161 ⚑: every search gets a snippet (any wording), the snippet can switch to the AI in place, random letters say so
+test("page: a one-word search gets a snippet; ✦ AI swaps it for the AI's answer in the same spot and back", async () => {
+  const res = [
+    { url: "https://forum.example.org/t/1", title: "Can anybody explain the word zorbel?", snippet: "I think it's just a way of saying hello." },
+    { url: "https://music.example.com/zorbel", title: "Zorbel - song", snippet: "Listen to Zorbel on Example Music." },
+    { url: "https://dict.example.com/zorbel", title: "ZORBEL Definition & Meaning", snippet: "The meaning of ZORBEL is a small round object used as a counter in old board games. How to use zorbel in a sentence." },
+  ];
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
+  const r = await run("zorbel", { res, store, bridge: { sumai: { data: { a: "A zorbel is a small round counter from old board games." }, delay: 5 } } });
+  expect(r.errors).toEqual([]);
+  const box = r.document.querySelector("#at-a-glance > .ct-ans");
+  expect(box?.dataset.kind).toBe("snippet");
+  expect(box.textContent).toContain("small round object");
+  expect(box.querySelector(".ct-snip-foot .ct-ans-src")?.textContent).toContain("ZORBEL");
+  const b = box.querySelector(".ct-snip-ai");
+  expect(b.textContent).toBe("✦ AI");
+  b.dispatchEvent(new r.win.MouseEvent("click", { bubbles: true }));
+  expect(box.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(3); // the AI spot's loading lines, same place
+  await new Promise((x) => setTimeout(x, 30));
+  expect(box.querySelector(".ct-snip").textContent).toContain("small round counter");
+  expect(box.querySelector(".ct-ans-l").textContent).toBe("✦ AI summary");
+  expect(r.win.sessionStorage.getItem("ct-snipai")).toContain("zorbel");
+  box.querySelector(".ct-snip-ai").dispatchEvent(new r.win.MouseEvent("click", { bubbles: true }));
+  expect(box.querySelector(".ct-snip").textContent).toContain("small round object");
+  // AI summary off: still a snippet, no switch
+  const off = await run("zorbel", { res });
+  expect(off.document.querySelector("#at-a-glance > .ct-ans")?.textContent || "").toContain("small round object");
+  expect(off.document.querySelector(".ct-snip-ai")).toBeNull();
+  // clearly random letters no result names: the spot says so (same card size)
+  const g = await run("xqzvbnkt", { res: [{ url: "https://a.example.com/1", title: "Shop deals", snippet: "Great prices every day." }] });
+  const n = g.document.querySelector("#at-a-glance > .ct-ans");
+  expect(n?.dataset.kind).toBe("gib");
+  expect(n.textContent).toContain("random letters");
 });
 
 // v155 ⚑: the snippet shown for a search comes back for the same search even when the AI's verdicts are gone
@@ -1144,4 +1181,15 @@ test("page: a search keeps the snippet it showed", async () => {
   // Same search again, verdicts lost: without the memory the word rule would pick another sentence
   const b = await run("acme idiom meaning", { res, session: { "ct-snip": kept } });
   expect(b.document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("later time");
+});
+
+// v161 ⚑: a swipe on the sideways meanings row (pointercancel / the row scrolling) is a pan, never "tap did nothing"
+test("page: a pan or sideways swipe never reads as a missed or dead tap", async () => {
+  const { win } = await run("acme", { res: [{ url: "https://a.example.com/1", title: "Acme", snippet: "Acme things." }] });
+  const B = win.__ctRecBugs;
+  expect(B([[0, "d", 331, 211, "a.ct-mean-a", ""]], {}, 5000)).toEqual(["tap on a.ct-mean-a at 331,211 did nothing (no click)"]);
+  expect(B([[0, "d", 331, 211, "a.ct-mean-a", ""], [40, "p", "a.ct-mean-a"]], {}, 5000)).toEqual([]);
+  expect(B([[0, "d", 331, 211, "a.ct-mean-a", ""], [60, "hs", "div.ct-mean", 120]], {}, 5000)).toEqual([]);
+  expect(B([[0, "d", 324, 401, "aside.ct-kp", "a.ct-gl-src"], [30, "sc", 80]], {}, 5000)).toEqual([]);
+  expect(B([[0, "d", 324, 401, "aside.ct-kp", "a.ct-gl-src"]], {}, 5000)).toEqual(["tap missed a.ct-gl-src (finger at 324,401 on aside.ct-kp)"]);
 });

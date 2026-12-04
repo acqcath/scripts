@@ -271,3 +271,21 @@ test("M2b: sameMeaning = a re-search in other words (one's words inside the othe
   expect(A.sameMeaning("python snake", "python sort list")).toBe(false);
   expect(A.sameMeaning("the", "python")).toBe(false);
 });
+
+// v161 ⚑: a snippet for any wording; gibberish only when clearly random letters no result names
+test("leadSnippet: any wording, skips I/you lines and store calls to action; gibberish only when clearly random", () => {
+  const rs = [
+    { href: "https://f.example.org/1", h: "f.example.org", title: "Help with zorbel", snippet: "I think it's just a word for hello." },
+    { href: "https://m.example.com/z", h: "m.example.com", title: "Zorbel", snippet: "Listen to Zorbel on Example Music." },
+    { href: "https://d.example.com/z", h: "d.example.com", title: "ZORBEL meaning", snippet: "The meaning of ZORBEL is a small round counter from old games. More here." },
+  ];
+  expect(A.leadSnippet("zorbel", rs)?.href).toBe("https://d.example.com/z");
+  expect(A.leadSnippet("zorbel", rs.slice(0, 2))).toBeNull();
+  // the AI's pick at the lower bar wins when the AI scored these results
+  const ai = rs.map((r, i) => (i === 2 ? { ...r, best: { s: "The meaning of ZORBEL is a small round counter from old games.", p: 0.4 } } : r));
+  expect(A.leadSnippet("zorbel", ai)?.p).toBe(0.4);
+  expect(A.gibberish("xqzvbnkt", [{ title: "Shop deals", snippet: "Great prices.", href: "https://a.example.com" }])).toBe(true);
+  expect(A.gibberish("strengths", [{ title: "Strengths and weaknesses", snippet: "", href: "https://a.example.com" }])).toBe(false);
+  expect(A.gibberish("something", [])).toBe(false);
+  expect(A.gibberish("asdf", [])).toBe(false); // too short to be sure
+});

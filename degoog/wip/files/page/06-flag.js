@@ -99,7 +99,8 @@ const snapName = (n) => {
 // (no layout reads, except on a tap); cleared when a new search starts. Entries: [ms, kind, ...]:
 // vv h top (visible area) | sc y (page scroll) | f / b name (focus / blur) | d x y name near (finger down; near = the
 // tappable thing within 16 px when the finger missed one) | c name (click) | m name top h (a plugin element moved or
-// changed size) | x v name dy dh (layout shift) | e text (page error). `base` = the visible area and scroll at the window's start.
+// changed size) | x v name dy dh (layout shift) | e text (page error) | p name (the browser took the finger for a pan or
+// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row). `base` = the visible area and scroll at the window's start.
 const REC = { ev: [], base: {}, sid: "" };
 const recPush = (...a) => {
   const now = performance.now();
@@ -123,6 +124,11 @@ const recDump = () => {
   const vvRec = () => recPush("vv", Math.round(vv.height), Math.round(vv.offsetTop));
   if (vv) { vv.addEventListener("resize", vvRec, { passive: true }); vv.addEventListener("scroll", vvRec, { passive: true }); }
   addEventListener("scroll", () => recPush("sc", Math.round(scrollY)), { passive: true });
+  // v161 ⚑: a swipe on a sideways-scrolling row (the meanings row) is a pan, not a tap: logged, so it never reads as
+  // "tap did nothing" or "tap missed" (element scrolls don't reach the window's scroll listener)
+  addEventListener("pointercancel", (e) => recPush("p", snapName(e.target)), P);
+  let hsAt = 0;
+  document.addEventListener("scroll", (e) => { const t = e.target; if (!t || t === document || t.nodeType !== 1) return; const n = performance.now(); if (n - hsAt < 150) return; hsAt = n; recPush("hs", snapName(t), Math.round(t.scrollLeft || 0)); }, P);
   addEventListener("focusin", (e) => recPush("f", snapName(e.target)), P);
   addEventListener("focusout", (e) => recPush("b", snapName(e.target)), P);
   const TAPPABLE = "button, a[href], input, textarea, select, label, summary, [role=button], [tabindex]:not([tabindex='-1'])";
@@ -155,6 +161,8 @@ const recBugs = (ev, base, end) => {
       const nx = ev.slice(i + 1).find((x) => x[1] === "c" || x[1] === "d");
       // anything recorded within 1 s (a click, focus, a box moving, a scroll) = the tap did something
       const effect = ev.slice(i + 1).some((x) => x[0] - t <= 1000 && x[1] !== "d");
+      const pan = ev.slice(i + 1).some((x) => x[0] - t <= 1000 && (x[1] === "p" || x[1] === "hs" || x[1] === "sc"));
+      if (pan) continue; // the finger went down to scroll or swipe, not to tap
       if (d) out.push(`tap missed ${d} (finger at ${a},${b} on ${c})`);
       else if (TAPRE.test(c) && !effect && end - t >= 1000) out.push(`tap on ${c} at ${a},${b} did nothing (no click)`);
       else if (nx && nx[1] === "c" && nx[2] !== "eaten" && nx[0] - t < 1000 && nx[2] !== c && (TAPRE.test(nx[2]) || TAPRE.test(c))) out.push(`tap went down on ${c} but clicked ${nx[2]} (something moved under the finger)`);
@@ -442,3 +450,4 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
 // the headless replay (test/headless/replay.cjs) runs the same checks after each replayed step
 globalThis.__ctSnap = (st) => snapTake(st || "replay");
 globalThis.__ctLog = () => recDump();
+globalThis.__ctRecBugs = recBugs; // tests

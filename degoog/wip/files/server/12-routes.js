@@ -157,6 +157,12 @@ export const routes = [
     async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await askFor(b)) || null }); },
   },
   {
+    // The snippet's ✦ AI switch (v161): body {q, r} -> {a: the search answered in up to 3 sentences, or null}
+    method: "post",
+    path: "/sumai",
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await sumFor(b)) || null }); },
+  },
+  {
     // Contested check (M4): body {q, r: [{t, s, u}]} -> {d: {split, a: {claim, src}, b: {claim, src}} or null}
     method: "post",
     path: "/sides",
