@@ -75,6 +75,60 @@ export const sumFor = (b) => {
     return t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
   }).then((v) => v || null);
 };
+// ===== At a glance (v186, the user: "a lot" of snippet formats, "very compact format of all the extremely useful info
+// that i might need from the search at a glance"): the model reads the top results and fills the top box with the
+// facts that search needs, in the format that fits it (person, place, recipe, software, how-to, comparison... one list
+// below, the model picks), as short key-value pairs. Grounded: only what the results state; every number in a value
+// must be in the results' text (glanceParse drops the fact otherwise), so a made-up figure never shows.
+const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page: the most useful facts someone making this search wants, as short key-value pairs, using ONLY the numbered search results (never add a fact they don't state). " +
+  "Pick the format that fits the search and give its facts, most useful first. " +
+  "person: age or born, known for, nationality, height, spouse, died. place, city or country: where, population, area, timezone, currency, language, best time to visit. " +
+  "business, shop or restaurant: hours, address, phone, rating, price range. company: CEO, founded, HQ, employees, revenue, ticker. " +
+  "product: price, released, rating, key specs. software, app or library: latest version, released, license, platforms, install command. " +
+  "movie, show, game, book, album or song: year, rating, length, creator or director or author or artist, cast, where to watch. " +
+  "recipe or food: total time, servings, calories, key ingredients, oven temperature. health, medicine or symptom: what it is, typical dose, side effects, see a doctor if. " +
+  "how-to, fix or error: the fix in a few words, then Step 1, Step 2..., time needed, tools. comparison (X vs Y): the key difference, which is better for what, price of each. " +
+  "event, sports or match: date, time, venue, teams, score. word or concept: meaning, pronunciation, origin, example. " +
+  "number, date or price question: the answer with its unit first, then its context. travel: duration, distance, cost, best way. law, rule or deadline: the answer, who it applies to, date, cost. " +
+  "anything else: the direct answer first, then the few facts that matter most. " +
+  "Keys: 1 or 2 words. Values: a few words or a number with its unit, never a full sentence. 3 to 8 facts. " +
+  'JSON only: {"name": "the thing searched, as the results name it", "type": "one format word", "facts": [["key", "value"]], "src": [result numbers used]}. Nothing useful in the results: {}';
+// The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
+const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
+export const glanceParse = (txt, rs) => {
+  const m = /\{[\s\S]*\}/.exec(String(txt || ""));
+  if (!m) return null;
+  let j; try { j = JSON.parse(m[0]); } catch { return null; }
+  const hay = rs.map((r) => `${r.t} ${r.s}`).join(" ").replace(/(\d)[, ](?=\d{3}\b)/g, "$1");
+  const seen = new Set(), facts = [];
+  for (const f of Array.isArray(j.facts) ? j.facts : []) {
+    if (!Array.isArray(f) || f.length < 2) continue;
+    const k = cell(f[0], 24).replace(/:$/, ""), v = cell(f[1], 80);
+    if (!k || !v || seen.has(k.toLowerCase()) || /^(?:n\/a|unknown|none|not (?:stated|mentioned|given)|-)$/i.test(v)) continue;
+    if (!glNums(v).every((n) => hay.includes(n))) continue;
+    seen.add(k.toLowerCase()); facts.push({ k, v });
+    if (facts.length >= 8) break;
+  }
+  if (facts.length < 2) return null;
+  const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
+  return { name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, src };
+};
+// Counted for the status feed: asked, answered with 2+ grounded facts, and the model's time (ms, last 50)
+export const GLANCE = { asked: 0, ok: 0 };
+export const glanceFor = (b) => {
+  const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
+  if (!q || rs.length < 2) return Promise.resolve(null);
+  return cached(`g|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
+    GLANCE.asked++;
+    const t0 = Date.now();
+    const t = await aiAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 320);
+    if (t == null) return undefined; // no model answer: not cached
+    speedAdd(SPEED.glance, Date.now() - t0);
+    const v = glanceParse(t, rs);
+    if (v) GLANCE.ok++;
+    return v;
+  }).then((v) => v || null);
+};
 export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cached(`b|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
   const t = await aiAsk([{ role: "system", content: SIDES_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 400);
   const v = t == null ? undefined : sidesParse(t, rs.length);
@@ -95,7 +149,7 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
-const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
+const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [], glance: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };

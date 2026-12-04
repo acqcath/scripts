@@ -361,7 +361,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (329 lines)
+## server/11-rank.js (383 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -372,32 +372,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeFor` :45
   - `askFor` :53
   - `sumFor` :70
-  - `sidesFor` :78
-  - `sideWait` :94
-  - `speedAdd` :99
-  - `median` :100
-  - `rankWait` :101
-  - `globalThis.__ctResults` :102
-- **Video channels (v164)** :133
-  - `ytId` :140
-  - `chOf` :150
-  - `chWith` :162
-- **Thin Web results look wider (v160)** :169
-  - `relaxQ` :178
-  - `aiOnTopic` :186
-  - `widen` :187
-- **Google's order leads (v153)** :217
-  - `googleLead` :227
-  - `leadStatus` :243
-- **Engine health from your own searches (v152)** :245
-  - `engFailing` :251
-  - `engAdd` :252
-  - `engStatus` :266
-  - `ctResults` :272
-  - `prodWith` :292
-  - `rankPart` :298
+  - `glNums` :97
+  - `glanceParse` :98
+  - `glanceFor` :118
+  - `sidesFor` :132
+  - `sideWait` :148
+  - `speedAdd` :153
+  - `median` :154
+  - `rankWait` :155
+  - `globalThis.__ctResults` :156
+- **Video channels (v164)** :187
+  - `ytId` :194
+  - `chOf` :204
+  - `chWith` :216
+- **Thin Web results look wider (v160)** :223
+  - `relaxQ` :232
+  - `aiOnTopic` :240
+  - `widen` :241
+- **Google's order leads (v153)** :271
+  - `googleLead` :281
+  - `leadStatus` :297
+- **Engine health from your own searches (v152)** :299
+  - `engFailing` :305
+  - `engAdd` :306
+  - `engStatus` :320
+  - `ctResults` :326
+  - `prodWith` :346
+  - `rankPart` :352
 
-## server/12-routes.js (575 lines)
+## server/12-routes.js (581 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -412,39 +415,40 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/seen` :147
   - route `/shape` :153
   - route `/askai` :159
-  - route `/sumai` :165
-  - route `/sides` :171
-  - route `/speed` :177
-  - route `/cut` :183
-  - route `/rank` :189
-  - route `/near` :200
-  - route `/fix` :210
-  - route `/qs` :230
-  - route `/relay` :241
-  - route `/sites` :261
-  - route `/why` :279
-  - route `/wd` :284
-  - route `/product` :293
-  - route `/qv` :306
-  - route `/qvs` :314
-  - route `/arch` :323
-  - route `/kp` :331
-  - route `/ctx` :340
-  - route `/sports` :351
-  - route `/cmu` :359
-  - route `/eol` :367
-  - route `/aiimg` :377
-  - route `/seo` :387
-  - route `/history` :398
-  - route `/import` :408
-  - route `/delete` :414
-  - route `/refind` :420
-  - route `/rec` :426
-  - route `/prefs` :431
-  - route `/perf` :437
-  - route `/learn` :453
-  - route `/yt` :466
-  - route `/hd` :476
+  - route `/glance` :165
+  - route `/sumai` :171
+  - route `/sides` :177
+  - route `/speed` :183
+  - route `/cut` :189
+  - route `/rank` :195
+  - route `/near` :206
+  - route `/fix` :216
+  - route `/qs` :236
+  - route `/relay` :247
+  - route `/sites` :267
+  - route `/why` :285
+  - route `/wd` :290
+  - route `/product` :299
+  - route `/qv` :312
+  - route `/qvs` :320
+  - route `/arch` :329
+  - route `/kp` :337
+  - route `/ctx` :346
+  - route `/sports` :357
+  - route `/cmu` :365
+  - route `/eol` :373
+  - route `/aiimg` :383
+  - route `/seo` :393
+  - route `/history` :404
+  - route `/import` :414
+  - route `/delete` :420
+  - route `/refind` :426
+  - route `/rec` :432
+  - route `/prefs` :437
+  - route `/perf` :443
+  - route `/learn` :459
+  - route `/yt` :472
+  - route `/hd` :482
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -643,7 +647,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :210
   - `groups` :211
 
-## page/09-answers.js (482 lines)
+## page/09-answers.js (502 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -659,15 +663,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `fitLine` :265
   - `snipBody` :276
   - `infoTop` :298
-  - `snipFit` :313
-  - `snipAIKeep` :325
-  - `snipAIWas` :326
-  - `snipAI` :327
-  - `endOf` :364
-  - `snipMem` :373
-  - `ansPass` :381
-  - `ansCopy` :445
-  - `onlyPass` :459
+  - `snipFit` :315
+  - `snipAIKeep` :327
+  - `snipAIWas` :328
+  - `snipAI` :329
+  - `endOf` :366
+  - `snipMem` :375
+  - `ansPass` :383
+  - `glanceAsk` :452
+  - `ansCopy` :465
+  - `onlyPass` :479
 
 ## page/10-panels.js (396 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -919,7 +924,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1043 lines)
+## custom.css (1046 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -995,38 +1000,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - v150 :752
 - v161 ⚑ snippet card :761
 - v178 ⚑ (a tap on its edge missed it) :772
-- ===== AI summary spot :783
-- The panel over the 3 lines :798
-- Opened with ⌄ (your tap) :806
-- CMU card details :814
-- Sports card :821
-- Knowledge panel (spec 3) :838
-- Glance card (v104) :846
-- Same-shape results (spec 8) :860
-- "Only reddit :862
-- "Open archived copy" :865
-- Images row (spec 12) :869
-- Quick view :877
-- Meaning switcher (v105) :890
-- the glance card's meanings (v135) :896
-- Ask AI in the glance card (v140) :898
-- Site icons are back (user, 2026-11-23) :916
-- Menu lines are tap targets :919
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :922
-- Line breaks, the middle ground (v146 ⚑) :935
-- Phones :946
-- Image/video preview :952
-- Preview (v108, every tab with one, phone and PC) :956
-- PC :961
-- Image AI :965
-- v132 :967
-- ===== M4 :972
-- CJK opening bracket first in a title or snippet :999
-- Loading placeholders in the shape of what comes (script :1003
-- A picture tile's frame before (and, on screen, after) its picture arrives :1017
-- "Fixed" note (page/06 fixedNote) :1025
-- The tab row and the Tools fields under it always sit above the results for taps :1036
-- v161 :1039
+- ===== AI summary spot :786
+- The panel over the 3 lines :801
+- Opened with ⌄ (your tap) :809
+- CMU card details :817
+- Sports card :824
+- Knowledge panel (spec 3) :841
+- Glance card (v104) :849
+- Same-shape results (spec 8) :863
+- "Only reddit :865
+- "Open archived copy" :868
+- Images row (spec 12) :872
+- Quick view :880
+- Meaning switcher (v105) :893
+- the glance card's meanings (v135) :899
+- Ask AI in the glance card (v140) :901
+- Site icons are back (user, 2026-11-23) :919
+- Menu lines are tap targets :922
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :925
+- Line breaks, the middle ground (v146 ⚑) :938
+- Phones :949
+- Image/video preview :955
+- Preview (v108, every tab with one, phone and PC) :959
+- PC :964
+- Image AI :968
+- v132 :970
+- ===== M4 :975
+- CJK opening bracket first in a title or snippet :1002
+- Loading placeholders in the shape of what comes (script :1006
+- A picture tile's frame before (and, on screen, after) its picture arrives :1020
+- "Fixed" note (page/06 fixedNote) :1028
+- The tab row and the Tools fields under it always sit above the results for taps :1039
+- v161 :1042
 
 ## vision/app.py (277 lines)
   - `load` :21

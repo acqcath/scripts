@@ -93,6 +93,8 @@ const page = (q) => {
         const body = r.request().postData() || "";
         const fx = { sports: { g: { state: "in", detail: "Q3 4:12", date: "2026-11-23T18:00Z", league: "NFL", away: { abbr: "CLE", score: "17", record: "3-7", logo: "/logo-cle.png" }, home: { abbr: "PIT", score: "24", winner: false, record: "7-3", logo: "/logo-pit.png" } } }, cmu: { c: { course: { name: "Introduction to Computer Systems", units: "12", prereqs: "15-122 and 21-127" }, fces: [["RAILING, BRIAN", 140, 4.3], ["GIBBONS, PHILLIP", 120, 4.2], ["O'HALLARON, DAVID", 90, 4.5], ["KESDEN, GREGORY", 60, 3.9]].map(([instructor, n, t]) => ({ year: 2026, semester: "spring", instructor, numRespondents: n, responseRate: "55%", hrsPerWeek: 14.3, rating: [0, 0, 0, 0, 0, 0, 0, t, 4.0], location: "Pittsburgh" })) } } };
         fx.kp = KPD(q);
+        // v186 at a glance: the model's facts for a snippet case (the longest real shape: 8 facts), arriving after paint
+        fx.glance = { a: { name: q.replace(/^(?:how tall is|when was) (?:the )?/, ""), type: "place", facts: [["Height", "330 m (1,083 ft)"], ["Completed", "March 31, 1889"], ["Visitors", "6.1 million a year"], ["Hours", "9:30–23:45 daily"], ["Summit ticket", "€35.30"], ["Architect", "Stephen Sauvestre"], ["Location", "Champ de Mars, Paris"], ["Steps", "1,665"]].map(([k, v]) => ({ k, v })), src: [0] } };
         if (/^(golden gate bridge|taylor swift)$/.test(q)) delete fx.sports; // the card cases: the card is the first thing under the tabs
         // CT_FIX=1: the server corrected the search ("Showing results for"), with related searches
         if (process.env.CT_FIX) fx.fix = { fix: q, related: ["one related search", "another related search", "a third one"] };
