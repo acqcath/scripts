@@ -1,5 +1,5 @@
-// clean-titles v181
-const CT_VER = "v181";
+// clean-titles v182
+const CT_VER = "v182";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1633,6 +1633,19 @@ const featuredSnippet = (q, results) => {
 const SNIP_SOCIAL = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/;
 const SNIP_CTA = /^["“(]?(?:listen|watch|buy|shop|order|download|stream|play|sign up|subscribe|get|find|discover|explore|browse|click|see|check out|learn more|visit|shop now|save)\b/i;
 const snipOk = (s) => wholeSentence(s) && !PERSONAL.test(s) && !PER_MODEL.test(s) && !/\?$/.test(s) && !SNIP_CTA.test(s);
+// A store's own listing or product page (v182 ⚑ "cheap ice dispenser for freezer": "From amazon.com: Browse ice makers
+// and freezer trays…": "i find these kinds of reg snippets not very helpful"): its text is sales copy and listing
+// counts, never an answer, so no snippet picker quotes it (a review, guide or forum still can). The store hosts, or a
+// listing address on any shop (search / category / browse pages), or a title that counts listings.
+const SNIP_STORE = /(?:^|\.)(?:amazon\.[a-z.]+|ebay\.[a-z.]+|walmart\.com|bestbuy\.com|target\.com|costco\.com|samsclub\.com|homedepot\.com|lowes\.com|wayfair\.com|overstock\.com|aliexpress\.com|temu\.com|etsy\.com|newegg\.com|ikea\.com|kohls\.com|macys\.com|bjs\.com|menards\.com|acehardware\.com|ajmadison\.com|abt\.com|argos\.co\.uk|currys\.co\.uk|johnlewis\.com|bol\.com|otto\.de|mediamarkt\.[a-z.]+|flipkart\.com|rakuten\.[a-z.]+|mercadolibre\.[a-z.]+|alibaba\.com|shein\.com)$/i;
+const STORE_PATH = /\/(?:kp|browse|catalog|category|categories|shop|collections?|dept|department)\/|[?&](?:k|searchterm|st|keyword)=|\/N-[0-9a-z]+(?:$|[/?])|\/bn_\d/i;
+const storePage = (r) => {
+  if (!r) return false;
+  const h = String(r.h || "").replace(/^www\./, ""); let u = null;
+  try { u = new URL(r.href || ""); } catch {}
+  const host = h || (u ? u.hostname.replace(/^www\./, "") : "");
+  return SNIP_STORE.test(host) || (!!u && STORE_PATH.test(u.pathname + u.search)) || /^\d[\d,+]*\+? (?:results|items|products)\b|\(\d+\+?\)|\bfor sale\b/i.test(String(r.title || ""));
+};
 const leadSnippet = (q, results) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return null;
@@ -1663,7 +1676,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3716,7 +3729,12 @@ const snapTake = (state) => {
     const [a, ra] = texty[i], [b, rb] = texty[j];
     if (a.contains(b) || b.contains(a)) continue;
     const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
-    if (ix > 4 && iy > 4 && ix * iy > 0.25 * Math.min(ra.width * ra.height, rb.width * rb.height)) bugs.push(`overlap: ${snapName(a)} "${texty[i][3].slice(0, 24)}" and ${snapName(b)} "${texty[j][3].slice(0, 24)}"`);
+    if (!(ix > 4 && iy > 4 && ix * iy > 0.25 * Math.min(ra.width * ra.height, rb.width * rb.height))) continue;
+    // two inline runs of one paragraph (v182 ⚑: a snippet's two sentences) share a line, so their outer boxes cross
+    // though no letters do: compare their line boxes instead
+    const lines = (e, r) => (getComputedStyle(e).display === "inline" ? [...e.getClientRects()] : [r]);
+    if (!lines(a, ra).some((x) => lines(b, rb).some((y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 4 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 4))) continue;
+    bugs.push(`overlap: ${snapName(a)} "${texty[i][3].slice(0, 24)}" and ${snapName(b)} "${texty[j][3].slice(0, 24)}"`);
   }
   if (document.querySelector(".skeleton-card, .ct-skc, .ct-skimg, .skeleton-results") && performance.now() > 8000) bugs.push("loading placeholders still showing");
   const f = document.activeElement;
@@ -5084,7 +5102,7 @@ const ansPass = () => {
     // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
-      const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
+      const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).map(info).filter((r) => r && !CT.storePage(r)).slice(0, 6);
       // M2b: this search says the same as the one before it in this tab, in other words: that search's snippet missed,
       // so its page isn't the snippet again (the same words again keep theirs: v155)
       const pq = tabPrev(q)[0], miss = pq && CT.sameMeaning(q, pq) && (snipMem(pq) || {}).href;
@@ -5092,7 +5110,7 @@ const ansPass = () => {
       const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
       // v161 ⚑ ("there should always be a snippet for any search"): after the fact / question pickers, the last resort
       // for any wording (CT.leadSnippet), so the spot is never empty while the results have a sentence about the search
-      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs)) || CT.leadSnippet(q, rs);
+      const f = (kept && kept.href && urls.has(aiKey(kept.href)) && !CT.storePage(kept) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs)) || CT.leadSnippet(q, rs);
       // When the product/repo card's data came with these results and the search isn't a question, the AI summary
       // answers in the spot instead (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot); with the AI
       // summary off the snippet stays (something is always there, v161)

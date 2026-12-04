@@ -202,7 +202,12 @@ const snapTake = (state) => {
     const [a, ra] = texty[i], [b, rb] = texty[j];
     if (a.contains(b) || b.contains(a)) continue;
     const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
-    if (ix > 4 && iy > 4 && ix * iy > 0.25 * Math.min(ra.width * ra.height, rb.width * rb.height)) bugs.push(`overlap: ${snapName(a)} "${texty[i][3].slice(0, 24)}" and ${snapName(b)} "${texty[j][3].slice(0, 24)}"`);
+    if (!(ix > 4 && iy > 4 && ix * iy > 0.25 * Math.min(ra.width * ra.height, rb.width * rb.height))) continue;
+    // two inline runs of one paragraph (v182 ⚑: a snippet's two sentences) share a line, so their outer boxes cross
+    // though no letters do: compare their line boxes instead
+    const lines = (e, r) => (getComputedStyle(e).display === "inline" ? [...e.getClientRects()] : [r]);
+    if (!lines(a, ra).some((x) => lines(b, rb).some((y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 4 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 4))) continue;
+    bugs.push(`overlap: ${snapName(a)} "${texty[i][3].slice(0, 24)}" and ${snapName(b)} "${texty[j][3].slice(0, 24)}"`);
   }
   if (document.querySelector(".skeleton-card, .ct-skc, .ct-skimg, .skeleton-results") && performance.now() > 8000) bugs.push("loading placeholders still showing");
   const f = document.activeElement;

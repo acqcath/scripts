@@ -587,7 +587,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :299
   - `tools` :311
 
-## page/06-flag.js (454 lines)
+## page/06-flag.js (459 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -598,15 +598,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recBox` :148
   - `recBugs` :152
   - `snapTake` :175
-  - `curType` :232
-  - `flagBox` :234
-  - `flagPlace` :395
-  - `flagBtn` :410
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :427
-  - `fixedNote` :431
-  - `globalThis.__ctSnap` :451
-  - `globalThis.__ctLog` :452
-  - `globalThis.__ctRecBugs` :453
+  - `curType` :237
+  - `flagBox` :239
+  - `flagPlace` :400
+  - `flagBtn` :415
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :432
+  - `fixedNote` :436
+  - `globalThis.__ctSnap` :456
+  - `globalThis.__ctLog` :457
+  - `globalThis.__ctRecBugs` :458
 
 ## page/07-layout.js (299 lines)
   - `topGap` :5
@@ -811,7 +811,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :684
   - `cardOff` :699
 
-## answers.js (957 lines)
+## answers.js (970 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -894,9 +894,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `featuredSnippetAI` :874
   - `featuredSnippet` :889
   - `snipOk` :927
-  - `leadSnippet` :928
-  - `qaStem` :949
-  - `qaAbout` :950
+  - `storePage` :934
+  - `leadSnippet` :941
+  - `qaStem` :962
+  - `qaAbout` :963
 
 ## ctcheck.js (244 lines)
   - `row` :8

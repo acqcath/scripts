@@ -405,7 +405,7 @@ const ansPass = () => {
     // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1) {
-      const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, 6).map(info).filter(Boolean);
+      const rs = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).map(info).filter((r) => r && !CT.storePage(r)).slice(0, 6);
       // M2b: this search says the same as the one before it in this tab, in other words: that search's snippet missed,
       // so its page isn't the snippet again (the same words again keep theirs: v155)
       const pq = tabPrev(q)[0], miss = pq && CT.sameMeaning(q, pq) && (snipMem(pq) || {}).href;
@@ -413,7 +413,7 @@ const ansPass = () => {
       const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
       // v161 ⚑ ("there should always be a snippet for any search"): after the fact / question pickers, the last resort
       // for any wording (CT.leadSnippet), so the spot is never empty while the results have a sentence about the search
-      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs)) || CT.leadSnippet(q, rs);
+      const f = (kept && kept.href && urls.has(aiKey(kept.href)) && !CT.storePage(kept) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs)) || CT.leadSnippet(q, rs);
       // When the product/repo card's data came with these results and the search isn't a question, the AI summary
       // answers in the spot instead (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot); with the AI
       // summary off the snippet stays (something is always there, v161)
