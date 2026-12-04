@@ -817,16 +817,26 @@ test("page M2: papers fetched only when they could beat the first screen, placed
   expect(c3.some((c) => c.route === "cut")).toBe(false);
 });
 
-test("the answer card is always on top, whatever its worth (v146: the user wants the snippet first, the AI summary when there is none)", async () => {
+test("the top box is always on top, whatever its worth, and never a quoted sentence (v187: the user removed the quote)", async () => {
   const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge facts and history ${i + 1}`, url: `https://gg${i}.example.com/golden-gate-${i}`, snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco. It opened in 1937." }));
   const aiw = (p) => res.map((r, i) => [new URL(r.url).hostname + new URL(r.url).pathname, { p: 0.9, best: i === 1 ? { s: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco.", p } : null }]);
   const needs = (answer) => ({ n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer, web: 0.5 }, ms: 5, cut: 9 } });
-  const a = await run("what is the golden gate bridge", { res, aiw: aiw(0.92), engines: 40, bridge: { needs: { data: needs(0.1), delay: 5 } } });
-  expect(a.errors).toEqual([]);
-  expect(a.document.querySelector("#results-list > .ct-ans")).toBe(null);
-  expect(a.document.querySelector("#at-a-glance > .ct-ans")?.textContent || "").toContain("suspension bridge");
-  const b = await run("what is the golden gate bridge", { res, aiw: aiw(0.92), engines: 40, bridge: { needs: { data: needs(0.9), delay: 5 } } });
-  expect(b.document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("suspension bridge");
+  const gl = { data: { a: { name: "Golden Gate Bridge", type: "bridge", facts: [{ k: "Opened", v: "1937" }, { k: "Span", v: "4,200 ft" }], sum: "A suspension bridge across the Golden Gate strait, opened in 1937." } }, delay: 5 };
+  for (const answer of [0.1, 0.9]) {
+    const a = await run("what is the golden gate bridge", { res, aiw: aiw(0.92), engines: 40, bridge: { needs: { data: needs(answer), delay: 5 }, glance: gl } });
+    expect(a.errors).toEqual([]);
+    expect(a.document.querySelector("#results-list > .ct-ans")).toBe(null);
+    const top = a.document.querySelector("#at-a-glance > .ct-ans");
+    expect(top?.dataset.kind).toBe("nosnip");
+    expect(top.textContent).not.toContain("spanning the Golden Gate strait"); // no quote while the facts load
+    expect(top.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(5); // loading lines, same fixed box
+    await new Promise((x) => setTimeout(x, 30));
+    const info = a.document.querySelector("#at-a-glance > .ct-ans");
+    expect(info?.dataset.kind).toBe("info");
+    expect(info.textContent).toContain("4,200 ft");
+    expect(info.textContent).not.toContain("spanning the Golden Gate strait");
+    expect(info.querySelector(".ct-snip-foot, .ct-ans-src")).toBeNull(); // no source line (wiki-card style)
+  }
 });
 
 test("page M4: a shaped answer fills the AI spot (same box), falls back to ai-summary's text without one", async () => {
@@ -1128,9 +1138,10 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(top[0].querySelector(".ct-snip-ai").textContent).toBe("Info");
   top[0].querySelector(".ct-snip-ai").dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
   expect(top[0].textContent).toContain("700 W");
-  // no product data: the snippet
+  // no product data: the top box (loading, then facts or the AI), never the store's quoted sentence (v187)
   ({ document } = await run("acme zx40", { res, aiw }));
-  expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
+  expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
+  expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").not.toContain("controlled performance");
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
   // the AI summary on: the facts still take the box (the AI is one tap away in it)
   const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true, model: true } }) };
@@ -1147,80 +1158,48 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
 });
 
-// v161 ⚑: every search gets a snippet (any wording), the snippet can switch to the AI in place, random letters say so
-test("page: a one-word search gets a snippet; ✦ AI swaps it for the AI's answer in the same spot and back", async () => {
+// v187 ⚑: every search gets the top box: loading lines, then the at-a-glance facts; no facts -> the AI's answer;
+// ✦ AI swaps in place and back; no AI -> a plain line; never a quoted sentence
+test("page: a one-word search gets the top box; no facts -> the AI; ✦ AI swaps in place; no quote ever", async () => {
   const res = [
     { url: "https://forum.example.org/t/1", title: "Can anybody explain the word zorbel?", snippet: "I think it's just a way of saying hello." },
     { url: "https://music.example.com/zorbel", title: "Zorbel - song", snippet: "Listen to Zorbel on Example Music." },
     { url: "https://dict.example.com/zorbel", title: "ZORBEL Definition & Meaning", snippet: "The meaning of ZORBEL is a small round object used as a counter in old board games. How to use zorbel in a sentence." },
   ];
   const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
-  const r = await run("zorbel", { res, store, bridge: { sumai: { data: { a: "A zorbel is a small round counter from old board games." }, delay: 5 } } });
-  expect(r.errors).toEqual([]);
-  const box = r.document.querySelector("#at-a-glance > .ct-ans");
-  expect(box?.dataset.kind).toBe("snippet");
-  expect(box.textContent).toContain("small round object");
-  expect(box.querySelector(".ct-snip-foot .ct-ans-src")?.textContent).toContain("ZORBEL");
-  const b = box.querySelector(".ct-snip-ai");
-  expect(b.textContent).toBe("✦ AI");
-  b.dispatchEvent(new r.win.MouseEvent("click", { bubbles: true }));
-  expect(box.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(3); // the AI spot's loading lines, same place
+  const sumai = { data: { a: "A zorbel is a small round counter from old board games." }, delay: 5 };
+  // facts land: the info card in the same box, ✦ AI and back
+  const f = await run("zorbel", { res, store, bridge: { sumai, glance: { data: { a: { name: "Zorbel", type: "word", facts: [{ k: "Means", v: "board-game counter" }, { k: "Shape", v: "small, round" }], sum: "" } }, delay: 5 } } });
+  expect(f.errors).toEqual([]);
+  expect(f.document.querySelector("#at-a-glance > .ct-ans .ct-ans-l")?.textContent).toBe("At a glance");
+  await new Promise((x) => setTimeout(x, 30));
+  const box = f.document.querySelector("#at-a-glance > .ct-ans");
+  expect(box?.dataset.kind).toBe("info");
+  expect(box.textContent).toContain("board-game counter");
+  expect(box.querySelector(".ct-snip-ai")?.textContent).toBe("✦ AI");
+  box.querySelector(".ct-snip-ai").dispatchEvent(new f.win.MouseEvent("click", { bubbles: true }));
+  expect(box.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(5);
   await new Promise((x) => setTimeout(x, 30));
   expect(box.querySelector(".ct-snip").textContent).toContain("small round counter");
-  expect(box.querySelector(".ct-ans-l").textContent).toBe("✦ AI summary");
-  expect(r.win.sessionStorage.getItem("ct-snipai2")).toContain('["zorbel",true]');
-  box.querySelector(".ct-snip-ai").dispatchEvent(new r.win.MouseEvent("click", { bubbles: true }));
-  expect(box.querySelector(".ct-snip").textContent).toContain("small round object");
-  // ai-summary's panel off: still a snippet, and the switch is still there (v165 ⚑); with no model set the AI's
-  // lines say so instead of the button going missing
-  const off = await run("zorbel", { res, store: { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: false } }) } });
-  expect(off.document.querySelector("#at-a-glance > .ct-ans")?.textContent || "").toContain("small round object");
-  const ob = off.document.querySelector(".ct-snip-ai");
-  expect(ob).not.toBeNull();
-  ob.dispatchEvent(new off.win.MouseEvent("click", { bubbles: true }));
-  await new Promise((x) => setTimeout(x, 30));
-  expect(off.document.querySelector(".ct-snip").textContent).toContain("AI not ready yet");
-  // v180 ⚑ ("no gibberish check"): random letters get the same card as any search with nothing to quote: the AI's
-  // answer, never a "random letters" line, and the model's own text when it can't answer
-  const gres = [{ url: "https://a.example.com/1", title: "Shop deals", snippet: "Great prices every day." }];
-  const gstore = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: true } }) };
-  const g = await run("xqzvbnkt", { res: gres, store: gstore, bridge: { sumai: { data: { a: "Xqzvbnkt appears on a shop deals page." }, delay: 5 } } });
-  expect(g.errors).toEqual([]);
-  const n = g.document.querySelector("#at-a-glance > .ct-ans");
+  expect(f.win.sessionStorage.getItem("ct-snipai2")).toContain('["zorbel",true]');
+  box.querySelector(".ct-snip-ai").dispatchEvent(new f.win.MouseEvent("click", { bubbles: true }));
+  expect(box.textContent).toContain("board-game counter");
+  // no facts: the AI's answer in the same box, never the dictionary's quoted sentence
+  const r = await run("zorbel", { res, store, bridge: { sumai, glance: { data: { a: null }, delay: 5 } } });
+  await new Promise((x) => setTimeout(x, 40));
+  const n = r.document.querySelector("#at-a-glance > .ct-ans");
   expect(n?.dataset.kind).toBe("nosnip");
-  await new Promise((x) => setTimeout(x, 30));
-  expect(n.querySelector(".ct-snip").textContent).toContain("shop deals page");
-  const hb = n.querySelector(".ct-snip-ai");
-  expect(hb.textContent).toBe("Hide AI");
-  hb.dispatchEvent(new g.win.MouseEvent("click", { bubbles: true }));
-  expect(n.textContent).not.toContain("random letters");
-  const gf = await run("xqzvbnkt", { res: gres, store: gstore, bridge: { sumai: { data: { a: null }, delay: 5 } } });
-  await new Promise((x) => setTimeout(x, 30));
-  expect(gf.document.querySelector("#at-a-glance > .ct-ans .ct-snip").textContent).toContain("AI summary unavailable");
-  // a real search whose results quote nothing about it: the AI answers in the same card (not an empty spot)
-  const ns = await run("plumbus repair", { res: gres, store: gstore, bridge: { sumai: { data: { a: "A plumbus is fixed by re-smoothing its fleeb." }, delay: 5 } } });
-  await new Promise((x) => setTimeout(x, 30));
-  const nb = ns.document.querySelector("#at-a-glance > .ct-ans");
-  expect(nb?.dataset.kind).toBe("nosnip");
-  expect(nb.textContent).toContain("fleeb");
-});
-
-// v155 ⚑: the snippet shown for a search comes back for the same search even when the AI's verdicts are gone
-test("page: a search keeps the snippet it showed", async () => {
-  const res = [
-    { url: "https://forum.example.org/t/acme-idiom", title: "What does acme idiom mean?", snippet: "Someone asked about this idiom." },
-    { url: "https://qa.example.com/q/1", title: "Usage of acme idiom", snippet: "Taking an acme idiom is a polite way of saying no to a plan. It is common in speech." },
-    { url: "https://dict.example.com/acme-idiom", title: "ACME IDIOM definition", snippet: "An acme idiom is an offer to do something at a later time, when it suits both people better." },
-  ];
-  const good = { s: "An acme idiom is an offer to do something at a later time, when it suits both people better.", p: 0.95 };
-  const aiw = res.map((r, i) => [aiKeyT(r.url), { p: 0.9, best: i === 2 ? good : null }]);
-  const a = await run("acme idiom meaning", { res, aiw });
-  expect(a.document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("later time");
-  const kept = a.win.sessionStorage.getItem("ct-snip");
-  expect(kept).toContain("later time");
-  // Same search again, verdicts lost: without the memory the word rule would pick another sentence
-  const b = await run("acme idiom meaning", { res, session: { "ct-snip": kept } });
-  expect(b.document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("later time");
+  expect(n.querySelector(".ct-snip").textContent).toContain("small round counter");
+  expect(n.textContent).not.toContain("small round object");
+  expect(n.querySelector(".ct-snip-ai").textContent).toBe("Hide AI");
+  n.querySelector(".ct-snip-ai").dispatchEvent(new r.win.MouseEvent("click", { bubbles: true }));
+  expect(n.textContent).toContain("No quick answer");
+  expect(n.textContent).not.toContain("small round object");
+  // no facts, no model: says so in the box
+  const off = await run("zorbel", { res, store: { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: false } }) }, bridge: { glance: { data: { a: null }, delay: 5 } } });
+  await new Promise((x) => setTimeout(x, 40));
+  expect(off.document.querySelector("#at-a-glance > .ct-ans .ct-snip").textContent).toContain("AI not ready yet");
+  expect(off.win.sessionStorage.getItem("ct-snip")).toBeNull(); // no quoted-sentence memory any more
 });
 
 // v161 ⚑: a swipe on the sideways meanings row (pointercancel / the row scrolling) is a pan, never "tap did nothing"

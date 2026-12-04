@@ -91,8 +91,9 @@ const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results 
   "event, sports or match: date, time, venue, teams, score. word or concept: meaning, pronunciation, origin, example. " +
   "number, date or price question: the answer with its unit first, then its context. travel: duration, distance, cost, best way. law, rule or deadline: the answer, who it applies to, date, cost. " +
   "anything else: the direct answer first, then the few facts that matter most. " +
-  "Keys: 1 or 2 words. Values: a few words or a number with its unit, never a full sentence. 3 to 8 facts. " +
-  'JSON only: {"name": "the thing searched, as the results name it", "type": "one format word", "facts": [["key", "value"]], "src": [result numbers used]}. Nothing useful in the results: {}';
+  "Keys: 1 or 2 words. Values: a few words or a number with its unit, never a full sentence. 3 to 6 facts. " +
+  'Then "sum": one plain sentence (under 25 words) saying what it is or answering the search, in your own words, only from the results. ' +
+  'JSON only: {"name": "the thing searched, as the results name it", "type": "one format word", "facts": [["key", "value"]], "sum": "one sentence"}. Nothing useful in the results: {}';
 // The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
 const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
 export const glanceParse = (txt, rs) => {
@@ -111,17 +112,21 @@ export const glanceParse = (txt, rs) => {
   }
   if (facts.length < 2) return null;
   const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
-  return { name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, src };
+  // v187: the model's one-line summary, same number check as the facts (dropped whole otherwise)
+  const sum = cell(j.sum, 240);
+  return { name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, src, sum: sum && glNums(sum).every((n) => hay.includes(n)) ? sum : "" };
 };
 // Counted for the status feed: asked, answered with 2+ grounded facts, and the model's time (ms, last 50)
 export const GLANCE = { asked: 0, ok: 0 };
 export const glanceFor = (b) => {
   const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
   if (!q || rs.length < 2) return Promise.resolve(null);
-  return cached(`g|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
+  // v187: cached per search words (not per exact result list), so the results hook's early ask (below) is the one the
+  // page gets: the facts start when the results are ready, not after the page paints (feed median was 7.4 s)
+  return cached(`g|${q.toLowerCase()}`, async () => {
     GLANCE.asked++;
     const t0 = Date.now();
-    const t = await aiAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 320);
+    const t = await aiAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 260);
     if (t == null) return undefined; // no model answer: not cached
     speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
@@ -173,6 +178,13 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const pv = {};
   try { if (persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try {
+    // v187: the at-a-glance facts start as soon as the engines answered (Web page 1), in parallel with the reranker's
+    // wait (hook median 0.8 s), so the page's /glance ask finds them running or done (cached per search words)
+    try {
+      const gq = String(query || "").trim();
+      if (gq && !gq.startsWith("!") && String((params && params.type) || "web") === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
+        glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
+    } catch {}
     await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
     let live = null;
     try { live = persLive(result, query, params, pv.v || null); } catch {}

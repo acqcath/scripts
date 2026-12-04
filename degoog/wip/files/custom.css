@@ -751,8 +751,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans-text { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--text-primary); overflow-wrap: anywhere; }
 /* v150: a snippet is the AI spot's size (3 lines of 24px), whatever its length: short ones are filled with the next
    sentences of the same page (page/09 snipFit), a long first sentence is clamped */
-.ct-ans-text.ct-snip { height: 72px; overflow: hidden; }
-.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.ct-ans-text.ct-snip { height: 144px; overflow: hidden; }
+.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; }
 .ct-ans-src { display: inline-block; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-link); text-decoration: none; overflow-wrap: anywhere; }
 .ct-ans-src:visited { color: var(--text-link-visited); }
 .ct-ans-src:hover { text-decoration: underline; }
@@ -761,7 +761,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
    source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 122px; padding: 0; overflow: hidden; box-sizing: border-box; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 176px; padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
@@ -786,9 +786,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* ===== AI summary spot: fixed size from before the results are drawn (label 18 + 4 + 3 lines of 24 + ⌄ line 28) =====
    ai-summary's panel stays degoog's child of #at-a-glance and is laid over the spot's 3 lines (takes no room). */
 #at-a-glance:has(> .ct-ai) { position: relative; display: flex; flex-direction: column; }
-#at-a-glance > .ct-ai { order: -1; position: relative; height: 122px; margin: 16px 0 8px; overflow: hidden; }
+#at-a-glance > .ct-ai { order: -1; position: relative; height: 176px; margin: 16px 0 8px; overflow: hidden; }
 .ct-ai-label { font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
-.ct-ai-text { position: relative; display: flex; flex-direction: column; justify-content: space-around; height: 72px; margin-top: 4px; }
+.ct-ai-text { position: relative; display: flex; flex-direction: column; justify-content: space-around; height: 126px; margin-top: 4px; }
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
 .ct-ai-err { display: none; position: absolute; inset: 0; font-size: 15px; line-height: 24px; color: var(--text-secondary); background: var(--bg); }
@@ -799,12 +799,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ai.ct-ai-fb .ct-ai-label a { color: inherit; text-decoration: none; }
 .ct-ai.ct-ai-fail .ct-ai-more { visibility: hidden; }
 /* The panel over the 3 lines: its own title, sources row, skeleton, buttons and chat hidden until opened */
-#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 38px; /* spot's margin 16 + label 18 + 4 */ height: 72px; margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
+#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 38px; /* spot's margin 16 + label 18 + 4 */ height: 120px; margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-title, #at-a-glance > .ct-ai-panel .glance-ai-head, #at-a-glance > .ct-ai-panel .glance-ai-rail, #at-a-glance > .ct-ai-panel .glance-ai-expand, #at-a-glance > .ct-ai-panel .glance-ai-collapse, #at-a-glance > .ct-ai-panel .glance-ai-chat, #at-a-glance > .ct-ai-panel .glance-ai-skeleton, #at-a-glance > .ct-ai-panel .glance-ai-writing, #at-a-glance > .ct-ai-panel .glance-ai-thinking-stream, #at-a-glance > .ct-ai-panel .glance-ai-thinking-label { display: none !important; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-body, #at-a-glance > .ct-ai-panel .glance-ai, #at-a-glance > .ct-ai-panel .glance-ai-summary-wrap { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: 72px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: 120px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
 #at-a-glance > .ct-ai-panel .glance-ai-stream, #at-a-glance > .ct-ai-panel .glance-ai-stream * { font-size: 15px !important; line-height: 24px !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { min-height: 72px; background: var(--bg); }
+#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { min-height: 120px; background: var(--bg); }
 #at-a-glance > .ct-ai-panel:has(.glance-ai-stream[data-state="error"]) { visibility: hidden; }
 /* Opened with ⌄ (your tap): ai-summary's own panel at its own size, follow-up chat included; the spot steps aside */
 #at-a-glance.ct-ai-opened > .ct-ai { display: none; }
@@ -1043,3 +1043,10 @@ img.ct-ld { opacity: 0 !important; }
 .video-card .video-thumb-wrap { position: relative; }
 .ct-vstack { position: absolute; top: 6px; left: 6px; min-width: 32px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 13px; line-height: 24px; cursor: pointer; z-index: 2; }
 @media (pointer: coarse) { .ct-vstack::after { content: ""; position: absolute; inset: -10px; } }
+
+/* v187 ⚑ (the user: the quote "sucks", 3 lines is too few, no source needed: "like a wiki card"): the top box is
+   176 px (label row 28 with the ✦ AI switch at its right + 4 + six lines 144), the AI spot the same 176 px; no
+   source footer */
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-label { display: flex; align-items: center; gap: 12px; height: 28px; line-height: 28px; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-copied { top: 0; line-height: 28px; }
