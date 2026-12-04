@@ -3097,21 +3097,16 @@ export const askFor = async (b) => {
   return t == null ? null : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 1200) || null;
 };
 // The snippet's ✦ AI switch (v161 ⚑: "there should always be an option to switch snippet to ai"): the search answered
-// by ai-summary's model from the top results, in the snippet's own three lines. Clearly random letters get told so
-// plainly ("only if its clearly gibberish"). b = {q, r: results} -> text or null (no model); cached per search + pages.
-// v178 ⚑ (a common word, every result a dictionary or the song: "why is ai summery showing gibberish"): a small chat
-// model (ct-vision's fallback) misapplies the gibberish clause to real words. So the model may only say gibberish when
-// the page's own check agrees (b.g = 1: CT.gibberish over every result); otherwise its prompt has no such clause and
-// any reply that still calls the search gibberish is dropped (null: the card shows "AI summary unavailable").
-const SUM_BASE = "You write the answer box at the top of a search results page. Using the search results below first (and what you know when they don't settle it), answer or explain the search in at most 3 short sentences of plain text: no markdown, no lists, no preamble, no mention of 'the results'.";
-const SUM_SYS = SUM_BASE + " Only if the search is clearly random letters or keyboard mashing, not a word, name, code or abbreviation in any language, reply exactly: This looks like gibberish, not a word or a name.";
+// by ai-summary's model from the top results, in the snippet's own three lines. No gibberish check (v180 ⚑: "can the
+// card just show real results no gibberish check ... its just ruining results"): the model always answers from the
+// results. b = {q, r: results} -> text or null (no model); cached per search + pages.
+const SUM_SYS = "You write the answer box at the top of a search results page. Using the search results below first (and what you know when they don't settle it), answer or explain the search in at most 3 short sentences of plain text: no markdown, no lists, no preamble, no mention of 'the results'.";
 export const sumFor = (b) => {
-  const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {}), g = !!(b && (b.g === 1 || b.g === true || b.g === "1"));
+  const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
   if (!q) return Promise.resolve(null);
-  return cached(`s|${g ? 1 : 0}|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
-    const t = await aiAsk([{ role: "system", content: g ? SUM_SYS : SUM_BASE }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220);
-    const v = t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
-    return v && !g && /gibberish/i.test(v) ? undefined : v;
+  return cached(`s|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
+    const t = await aiAsk([{ role: "system", content: SUM_SYS }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220);
+    return t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
   }).then((v) => v || null);
 };
 export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cached(`b|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
@@ -4266,8 +4261,8 @@ export const benchStatus = () => ({ state: BENCH.state, ...(BENCH.m || { q: `${B
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v179
-const CT_VER = "v179";
+// clean-titles v180
+const CT_VER = "v180";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5916,17 +5911,6 @@ const leadSnippet = (q, results) => {
   for (const r of rs) for (const x of snipSentences(r.snippet)) if (snipOk(x) && mentions(x, words) >= need) return out(r, x);
   return null;
 };
-// Clearly gibberish (v161 ⚑: "if its clearly gibberish then the ai should say its gibberish. only if its clearly
-// gibberish"): every word is plain letters, 5+ long, with no vowel or a run of 5+ consonants ("dijfsfds"), AND no
-// result names any of them (title, snippet or address). A real word with a long consonant run ("strengths") is named by
-// its results, so it never counts. results: [{title, snippet, href}] — all of the page's results, folded ones too.
-const gibberish = (q, results) => {
-  const ws = String(q || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!ws.length || ws.length > 4) return false;
-  if (!ws.every((w) => /^[a-z]{5,}$/.test(w) && (!/[aeiouy]/.test(w) || /[^aeiouy]{5,}/.test(w)))) return false;
-  const hay = (results || []).map((r) => `${r && r.title} ${r && r.snippet} ${r && r.href}`.toLowerCase()).join(" ");
-  return !ws.some((w) => hay.includes(w));
-};
 
 // ----- People also ask: is a page about the question? -----
 // A question's own words (not "why", "is", "my"…) must be in the page's title or description: at least one, and two
@@ -5942,7 +5926,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -9294,14 +9278,13 @@ const snipAI = (box, on) => {
   lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
   tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
   let p = SUMC.get(q);
-  if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6), g: CT.gibberish(q, [...document.querySelectorAll("#results-list .result-item")].map(info).filter(Boolean)) ? 1 : 0 })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
+  if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
   p.then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
-    // No answer: why, in the same lines (no model set at all, or the model didn't answer); a random-letters search
-    // still says so (the plain check)
+    // No answer: why, in the same lines (no model set at all, or the model didn't answer)
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
-    tx.replaceChildren(mk("span", "ct-snip-s", t || (a.gib ? `${a.value}. ${why}` : why)));
+    tx.replaceChildren(mk("span", "ct-snip-s", t || why));
     snipFit(tx);
   });
 };
@@ -9377,16 +9360,9 @@ const ansPass = () => {
       // answers in the spot instead (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot); with the AI
       // summary off the snippet stays (something is always there, v161)
       if (f && !(aiVal && SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
-      // Nothing to quote and the search is clearly random letters that no result names (v161 ⚑): say so in the spot
-      else if (!f) {
-        const every = [...document.querySelectorAll("#results-list .result-item")].map(info).filter(Boolean);
-        // v165 ⚑ ("if there's nothing then it should be ai, and if its clearly gibberish then the ai should say its
-        // gibberish"): the same fixed-size card, opened on the AI's answer (its prompt says gibberish only when it
-        // clearly is); the plain check's sentence is what "Hide AI" shows, and the fallback if the AI can't answer
-        const gib = CT.gibberish(q, every);
-        ansVal = gib ? { kind: "nosnip", gib: true, label: "No match", value: `“${q}” looks like random letters, not a word or a name`, detail: "None of the results are about it." }
-          : { kind: "nosnip", label: "No snippet", value: "No sentence in these results is about the search", detail: "" };
-      }
+      // Nothing to quote (v165 ⚑ "if there's nothing then it should be ai"): the same fixed-size card, opened on the
+      // AI's answer from the results; "Hide AI" shows this line. No gibberish check (v180 ⚑: it was ruining results)
+      else if (!f) ansVal = { kind: "nosnip", label: "No snippet", value: "No sentence in these results is about the search", detail: "" };
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
@@ -11830,7 +11806,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v179): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v180): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

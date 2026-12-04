@@ -336,14 +336,13 @@ const snipAI = (box, on) => {
   lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
   tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
   let p = SUMC.get(q);
-  if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6), g: CT.gibberish(q, [...document.querySelectorAll("#results-list .result-item")].map(info).filter(Boolean)) ? 1 : 0 })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
+  if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
   p.then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
-    // No answer: why, in the same lines (no model set at all, or the model didn't answer); a random-letters search
-    // still says so (the plain check)
+    // No answer: why, in the same lines (no model set at all, or the model didn't answer)
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
-    tx.replaceChildren(mk("span", "ct-snip-s", t || (a.gib ? `${a.value}. ${why}` : why)));
+    tx.replaceChildren(mk("span", "ct-snip-s", t || why));
     snipFit(tx);
   });
 };
@@ -419,16 +418,9 @@ const ansPass = () => {
       // answers in the spot instead (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot); with the AI
       // summary off the snippet stays (something is always there, v161)
       if (f && !(aiVal && SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
-      // Nothing to quote and the search is clearly random letters that no result names (v161 ⚑): say so in the spot
-      else if (!f) {
-        const every = [...document.querySelectorAll("#results-list .result-item")].map(info).filter(Boolean);
-        // v165 ⚑ ("if there's nothing then it should be ai, and if its clearly gibberish then the ai should say its
-        // gibberish"): the same fixed-size card, opened on the AI's answer (its prompt says gibberish only when it
-        // clearly is); the plain check's sentence is what "Hide AI" shows, and the fallback if the AI can't answer
-        const gib = CT.gibberish(q, every);
-        ansVal = gib ? { kind: "nosnip", gib: true, label: "No match", value: `“${q}” looks like random letters, not a word or a name`, detail: "None of the results are about it." }
-          : { kind: "nosnip", label: "No snippet", value: "No sentence in these results is about the search", detail: "" };
-      }
+      // Nothing to quote (v165 ⚑ "if there's nothing then it should be ai"): the same fixed-size card, opened on the
+      // AI's answer from the results; "Hide AI" shows this line. No gibberish check (v180 ⚑: it was ruining results)
+      else if (!f) ansVal = { kind: "nosnip", label: "No snippet", value: "No sentence in these results is about the search", detail: "" };
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)

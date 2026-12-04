@@ -1332,15 +1332,14 @@ test("server: the AI falls back to ct-vision's chat model; status counts it as a
   }
 });
 
-// v178 ⚑ (a common word: "why is ai summery showing gibberish"): the model may say gibberish only when the page's
-// own check agrees (g: 1); otherwise its prompt has no gibberish clause and a reply calling it gibberish is dropped
-test("server: /sumai says gibberish only when the page's check agrees", async () => {
+// v180 ⚑ ("no gibberish check"): the AI's prompt never asks about gibberish; whatever it answers is shown
+test("server: /sumai has no gibberish check (v180)", async () => {
   const srv = await import("../files/index.js");
   const asked = [];
   const fake = Bun.serve({ port: 0, async fetch(req) {
     const u = new URL(req.url);
     if (u.pathname === "/health") return Response.json({ ok: true, chat: "Qwen/Qwen3-1.7B" });
-    if (u.pathname === "/chat") { asked.push(await req.json()); return Response.json({ text: "This looks like gibberish, not a word or a name.", model: "Qwen/Qwen3-1.7B", ms: 5 }); }
+    if (u.pathname === "/chat") { asked.push(await req.json()); return Response.json({ text: "Quorble is a word in the dictionary.", model: "Qwen/Qwen3-1.7B", ms: 5 }); }
     return Response.json({});
   } });
   srv._setVis(`http://localhost:${fake.port}`);
@@ -1348,10 +1347,8 @@ test("server: /sumai says gibberish only when the page's check agrees", async ()
   process.env.DEGOOG_PLUGIN_SETTINGS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ct-gib-")), "plugin-settings.json");
   const r = [{ t: "Quorble - definition", s: "Quorble: a word.", u: "https://dict.example.com/quorble" }];
   try {
-    expect(await srv.sumFor({ q: "quorble v178", r })).toBe(null); // no g: the reply is dropped
+    expect(await srv.sumFor({ q: "quorble v180", r })).toBe("Quorble is a word in the dictionary.");
     expect(asked[0].messages[0].content).not.toMatch(/gibberish/i);
-    expect(await srv.sumFor({ q: "xqzvbnkt v178", r, g: 1 })).toBe("This looks like gibberish, not a word or a name.");
-    expect(asked[1].messages[0].content).toMatch(/gibberish/i);
   } finally {
     if (old === undefined) delete process.env.DEGOOG_PLUGIN_SETTINGS_FILE; else process.env.DEGOOG_PLUGIN_SETTINGS_FILE = old;
     fake.stop(true); srv._setVis("http://ct-vision:8077");

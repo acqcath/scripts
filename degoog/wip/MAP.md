@@ -350,7 +350,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (330 lines)
+## server/11-rank.js (325 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -360,30 +360,30 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `cached` :44
   - `shapeFor` :45
   - `askFor` :53
-  - `sumFor` :74
-  - `sidesFor` :83
-  - `sideWait` :99
-  - `speedAdd` :104
-  - `median` :105
-  - `rankWait` :106
-  - `globalThis.__ctResults` :107
-- **Video channels (v164)** :142
-  - `ytId` :149
-  - `chOf` :159
-  - `chWith` :171
-- **Thin Web results look wider (v160)** :178
-  - `relaxQ` :187
-  - `widen` :194
-- **Google's order leads (v153)** :224
-  - `googleLead` :234
-  - `leadStatus` :244
-- **Engine health from your own searches (v152)** :246
-  - `engFailing` :252
-  - `engAdd` :253
-  - `engStatus` :267
-  - `ctResults` :273
-  - `prodWith` :293
-  - `rankPart` :299
+  - `sumFor` :70
+  - `sidesFor` :78
+  - `sideWait` :94
+  - `speedAdd` :99
+  - `median` :100
+  - `rankWait` :101
+  - `globalThis.__ctResults` :102
+- **Video channels (v164)** :137
+  - `ytId` :144
+  - `chOf` :154
+  - `chWith` :166
+- **Thin Web results look wider (v160)** :173
+  - `relaxQ` :182
+  - `widen` :189
+- **Google's order leads (v153)** :219
+  - `googleLead` :229
+  - `leadStatus` :239
+- **Engine health from your own searches (v152)** :241
+  - `engFailing` :247
+  - `engAdd` :248
+  - `engStatus` :262
+  - `ctResults` :268
+  - `prodWith` :288
+  - `rankPart` :294
 
 ## server/12-routes.js (575 lines)
   - `statusNow` :7
@@ -652,7 +652,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :210
   - `groups` :211
 
-## page/09-answers.js (487 lines)
+## page/09-answers.js (479 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -672,11 +672,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snipAIKeep` :322
   - `snipAIWas` :323
   - `snipAI` :324
-  - `endOf` :362
-  - `snipMem` :371
-  - `ansPass` :379
-  - `ansCopy` :450
-  - `onlyPass` :464
+  - `endOf` :361
+  - `snipMem` :370
+  - `ansPass` :378
+  - `ansCopy` :442
+  - `onlyPass` :456
 
 ## page/10-panels.js (396 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -811,7 +811,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :684
   - `cardOff` :699
 
-## answers.js (968 lines)
+## answers.js (957 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -895,9 +895,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `featuredSnippet` :889
   - `snipOk` :927
   - `leadSnippet` :928
-  - `gibberish` :947
-  - `qaStem` :960
-  - `qaAbout` :961
+  - `qaStem` :949
+  - `qaAbout` :950
 
 ## ctcheck.js (244 lines)
   - `row` :8

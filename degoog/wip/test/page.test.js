@@ -1180,26 +1180,23 @@ test("page: a one-word search gets a snippet; ✦ AI swaps it for the AI's answe
   ob.dispatchEvent(new off.win.MouseEvent("click", { bubbles: true }));
   await new Promise((x) => setTimeout(x, 30));
   expect(off.document.querySelector(".ct-snip").textContent).toContain("AI not ready yet");
-  // v165 ⚑: clearly random letters no result names: the card opens on the AI's answer (it says gibberish), with
-  // ai-summary's panel off too; "Hide AI" shows the plain check's sentence
+  // v180 ⚑ ("no gibberish check"): random letters get the same card as any search with nothing to quote: the AI's
+  // answer, never a "random letters" line, and the model's own text when it can't answer
   const gres = [{ url: "https://a.example.com/1", title: "Shop deals", snippet: "Great prices every day." }];
   const gstore = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: true } }) };
-  const g = await run("xqzvbnkt", { res: gres, store: gstore, bridge: { sumai: { data: { a: "This looks like gibberish, not a word or a name." }, delay: 5 } } });
+  const g = await run("xqzvbnkt", { res: gres, store: gstore, bridge: { sumai: { data: { a: "Xqzvbnkt appears on a shop deals page." }, delay: 5 } } });
   expect(g.errors).toEqual([]);
   const n = g.document.querySelector("#at-a-glance > .ct-ans");
   expect(n?.dataset.kind).toBe("nosnip");
-  expect(n.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(3);
   await new Promise((x) => setTimeout(x, 30));
-  expect(n.querySelector(".ct-snip").textContent).toContain("gibberish");
-  expect(n.querySelector(".ct-ans-l").textContent).toBe("✦ AI summary");
+  expect(n.querySelector(".ct-snip").textContent).toContain("shop deals page");
   const hb = n.querySelector(".ct-snip-ai");
   expect(hb.textContent).toBe("Hide AI");
   hb.dispatchEvent(new g.win.MouseEvent("click", { bubbles: true }));
-  expect(n.textContent).toContain("random letters");
-  // the AI can't answer: the plain check still says random letters
+  expect(n.textContent).not.toContain("random letters");
   const gf = await run("xqzvbnkt", { res: gres, store: gstore, bridge: { sumai: { data: { a: null }, delay: 5 } } });
   await new Promise((x) => setTimeout(x, 30));
-  expect(gf.document.querySelector("#at-a-glance > .ct-ans .ct-snip").textContent).toContain("random letters");
+  expect(gf.document.querySelector("#at-a-glance > .ct-ans .ct-snip").textContent).toContain("AI summary unavailable");
   // a real search whose results quote nothing about it: the AI answers in the same card (not an empty spot)
   const ns = await run("plumbus repair", { res: gres, store: gstore, bridge: { sumai: { data: { a: "A plumbus is fixed by re-smoothing its fleeb." }, delay: 5 } } });
   await new Promise((x) => setTimeout(x, 30));
