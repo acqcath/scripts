@@ -1472,3 +1472,17 @@ test("v185: listed sites go to the Lowered tier; a preferred one stays; no Googl
   expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1], moved: 3 });
   ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
 });
+
+test("v186: at-a-glance facts keep only what the results state", async () => {
+  const S = await import("../files/index.js");
+  const rs = [{ t: "Eiffel Tower - Wikipedia", s: "The tower is 330 metres (1,083 ft) tall and was completed in 1889. It welcomes about 6.1 million visitors a year.", u: "https://en.wikipedia.org/wiki/Eiffel_Tower" }, { t: "Eiffel Tower tickets", s: "Open daily 9:30 to 23:45. Adult summit ticket: €35.30.", u: "https://www.toureiffel.paris/en" }];
+  const out = S.glanceParse('sure: {"name": "Eiffel Tower", "type": "place", "facts": [["Height", "330 m (1,083 ft)"], ["Completed", "1889"], ["Visitors", "6.1 million a year"], ["Hours", "9:30–23:45 daily"], ["Summit ticket", "€35.30"], ["Weight", "10,100 tonnes"], ["Architect", "unknown"], ["height", "324 m"]], "src": [1, 2, 7]}', rs);
+  expect(out.name).toBe("Eiffel Tower");
+  expect(out.type).toBe("place");
+  // the weight (not in the results), "unknown" and a second Height are dropped
+  expect(out.facts.map((f) => f.k)).toEqual(["Height", "Completed", "Visitors", "Hours", "Summit ticket"]);
+  expect(out.src).toEqual([0, 1]);
+  expect(S.glanceParse("{}", rs)).toBe(null);
+  expect(S.glanceParse('{"facts": [["Height", "330 m"]]}', rs)).toBe(null); // one fact is not a glance
+  expect(S.glanceParse("no json", rs)).toBe(null);
+});

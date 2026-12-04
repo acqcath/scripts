@@ -280,11 +280,11 @@ const snipBody = (tx, a) => {
     const n = mk(a.link ? "a" : "b", "ct-info-n", a.name);
     if (a.link) { n.href = a.link; n.rel = "noopener"; }
     head.append(n);
-    if (a.what) head.append(` · ${a.what}.`);
+    if (a.what) head.append(` · ${a.what}`);
     tx.append(head);
-    const fs = (a.facts || []).slice(0, 4).map((f) => `${f.k}: ${f.v}`).join(" · ");
-    if (fs) tx.append(" ", mk("span", "ct-snip-s ct-info-f", fs));
-    if (a.x) tx.append(" ", mk("span", "ct-snip-s", a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")));
+    // v186: each fact its own piece (key muted, value bold) so snipFit drops whole facts from the end, never one cut
+    (a.facts || []).slice(0, 8).forEach((f) => { const sp = mk("span", "ct-snip-s ct-info-f"); sp.append("· ", mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); tx.append(sp); });
+    if (a.x) tx.append(mk("span", "ct-snip-s", ` · ${a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")}`));
     return;
   }
   // v184: the search's words (and, for how much/many/when, the answer's number or date) in bold (CT.snipMarks)
@@ -300,7 +300,9 @@ const infoTop = (g, kind) => {
   if (!top || !g || !g.name) return false;
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["snippet", "nosnip", "info"].includes(cur.dataset.kind)) return false;
-  const a = { kind: "info", from: kind, label: g.src && g.src.t ? `From ${g.src.t}` : "About", name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
+  // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
+  if (kind === "ai" && cur && cur.dataset.kind === "info") return false;
+  const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   const card = ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
@@ -440,6 +442,24 @@ const ansPass = () => {
   if (fitRO) fitRO.observe(card);
   const was = snipAIWas(curQ().trim().toLowerCase());
   if (card.querySelector(".ct-snip-ai") && (was === true || (was === undefined && ansVal.kind === "nosnip"))) snipAI(card, true);
+  if (ansVal.kind === "snippet" || ansVal.kind === "nosnip") glanceAsk(key, ansVal);
+};
+// At a glance (v186, the user: "a lot" of formats, "very compact ... all the extremely useful info ... at a glance"):
+// the model's facts for this search (server /glance: the format that fits it, only facts the results state, numbers
+// checked against them) take the snippet's card in place (same fixed size: nothing moves), the snippet's sentence
+// after them while there's room. Not over Wikipedia / product facts (infoTop "ai").
+const GLC = new Map();
+const glanceAsk = (key, snip) => {
+  const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
+  if (rs.length < 2) return;
+  let p = GLC.get(k);
+  if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) && j.a.facts.length >= 2 ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
+  p.then((a) => {
+    if (!a || searchId() !== key) return;
+    const src = (a.src || []).map((i) => rs[i]).filter(Boolean)[0] || rs[0];
+    const x = snip && snip.kind === "snippet" ? [snip.text, ...(snip.more || [])].join(" ") : "";
+    infoTop({ name: a.name || q, what: a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : "", facts: a.facts, x, link: "", label: "✦ At a glance", src: { t: src.h, u: src.u }, act: { t: src.t || src.h, u: src.u } }, "ai");
+  });
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {

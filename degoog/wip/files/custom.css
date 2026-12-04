@@ -775,7 +775,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip-ai[aria-pressed="true"] { color: var(--text-link); }
 .ct-snip-ai::after { content: ""; position: absolute; inset: -8px; }
 .ct-info-n { font-weight: 600; color: var(--text-link); text-decoration: none; }
-.ct-info-f { color: var(--text-secondary); }
+.ct-info-f { color: var(--text-primary); display: inline-block; max-width: 100%; margin-left: 0.3em; } /* v186: a fact moves to the next line whole, never split */
+.ct-info-f[hidden] { display: none; }
+.ct-info-f > b { font-weight: 600; }
+.ct-info-k { color: var(--text-secondary); }
 .ct-ans-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .ct-ans[data-copy]:hover .ct-ans-label::after { content: "⧉"; margin-left: 6px; font-size: 12px; color: var(--text-secondary); } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }
