@@ -59,10 +59,25 @@ let learned = { w: {}, b: {}, keep: {}, fix: {} };
 let loaded = false, dirty = false;
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const toks = (s) => norm(s).replace(/[^\p{L}\p{N}' ]+/gu, " ").split(" ").filter((w) => w.length > 1 && w.length < 25);
+// Exponential forgetting of the learned counts (words, pairs, names) by searches since the last save, half-life = the
+// median gap between sightings of the same word in your own searches (fewer than 20 gaps: nothing fades yet); a count
+// below half a sighting is dropped. Your own choices (keep, accepted fixes) never fade.
+export const typoFade = (L) => {
+  const n = L.n || 0, since = n - (L.sn || 0);
+  if (!(since > 0) || !Array.isArray(L.g) || L.g.length < 20) return 0;
+  const H = median(L.g);
+  if (!(H > 0)) return 0;
+  const f = Math.pow(2, -since / H);
+  let gone = 0;
+  for (const k of ["w", "b", "cap"]) for (const [x, c] of Object.entries(L[k] || {})) { const v = c * f; if (v < 0.5) { delete L[k][x]; if (k === "w" && L.t) delete L.t[x]; gone++; } else L[k][x] = v; }
+  L.sn = n;
+  return gone;
+};
 const save = () => {
   if (!dirty || !LEARN) return;
   dirty = false;
   try {
+    typoFade(learned);
     for (const k of ["w", "b"]) {
       const e = Object.entries(learned[k]);
       if (e.length > 40000) learned[k] = Object.fromEntries(e.sort((x, y) => y[1] - x[1]).slice(0, 30000));
@@ -129,6 +144,12 @@ const learn = (titles) => {
   }
   if (!learned.cap) learned.cap = {};
   for (const w of caps) learned.cap[w] = (learned.cap[w] || 0) + 1;
+  // M8: words fade when unused. n counts searches learned from; t = the search each word was last seen in; g = the
+  // last 500 gaps (in searches) between sightings of the same word, whose median is the fade's half-life (save)
+  learned.n = (learned.n || 0) + 1;
+  if (!learned.t) learned.t = {};
+  if (!Array.isArray(learned.g)) learned.g = [];
+  for (const w of ws) { const l = learned.t[w]; if (l) { learned.g.push(learned.n - l); if (learned.g.length > 500) learned.g.shift(); } learned.t[w] = learned.n; }
   for (const w of ws) learned.w[w] = (learned.w[w] || 0) + 1;
   for (const b of bs) learned.b[b] = (learned.b[b] || 0) + 1;
   dirty = true;

@@ -116,12 +116,13 @@ export const persHistory = (lines) => {
     if (u) { u.tLast = s.t; continue; }
     const x = { t: s.t, tLast: s.t, q: s.q, r: s.r, sit, opens: [] };
     if (typeof s.il === "string" && s.il.length === s.r.length) x.il = s.il; // M4: team per Google-led place
+    if (s.f && typeof s.f === "object") x.f = s.f; // M8: what touched each result
     units.push(x); open.set(s.q, x);
   }
   // Each open goes to the newest unit with its words started before it; each back to the open it ended
   const byQ = new Map();
   units.forEach((u) => { const a = byQ.get(u.q) || []; a.push(u); byQ.set(u.q, a); });
-  for (const o of O) { const a = byQ.get(o.q); if (!a) continue; let u = null; for (const x of a) if (x.t <= o.t) u = x; if (u) u.opens.push({ t: o.t, u: o.u }); }
+  for (const o of O) { const a = byQ.get(o.q); if (!a) continue; let u = null; for (const x of a) if (x.t <= o.t) u = x; if (u) u.opens.push({ t: o.t, u: o.u, sub: !!o.sub }); }
   for (const b of B) { const a = byQ.get(b.q); if (!a) continue; let best = null; for (const x of a) for (const o of x.opens) if (o.u === b.u && o.t <= b.t && (!best || o.t > best.t) && o.away == null) best = o; if (best) best.away = b.away; }
   // Kept: the last open of a unit, unless the same meaning was searched again later in the sitting; a dwell fit
   // overrides both ways (a long stay before opening another = kept, a short one = not)
@@ -293,6 +294,7 @@ export const persShadow = () => {
       PGATE = { ...acc, on: persGateOn(acc) };
       PQUICK = persQuickFrom(H);
       PM = persLiveModel(H);
+      PROVE = proveFrom(H, PGATE);
       if (PERSONAL) { fs.mkdirSync(persDir(), { recursive: true }); fs.writeFileSync(PERS_GATE(), JSON.stringify(PGATE)); }
       return PGATE;
     } catch { return null; } finally { PRUN = null; }
@@ -300,7 +302,7 @@ export const persShadow = () => {
   return PRUN;
 };
 const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
-export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0" }; };
+export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PROVE ? { prove: PROVE } : {}) }; };
 export const _persGateReset = () => { PGATE = null; };
 // sidesFor answers, remembered per search (no boost where credible sources disagree)
 const SPLIT = new Map();
@@ -416,3 +418,30 @@ export const persLiveReady = () => !!(PERSONAL && PM && gateRead().on);
 export const persVeto = (q) => { const k = normQ(q); if (k) PVETO.add(k); };
 export const _persLiveSet = (pm) => { PM = pm; };
 export const persLiveFrom = (lines) => persLiveModel(persHistory(lines));
+
+// ===== M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on) =====
+// Per finished search with a kept result (the M3 definition):
+// - seo (results judged mass-produced, lowered within the page) and lower (sites anti-SEO lowered by itself): a loss
+//   when the kept result was one of them, a win when some were shown and you kept another;
+// - fold (folds and stacks: the page's "N more" groups): a loss when the kept result had to be dug out of one (opened
+//   from an expanded group), a win otherwise;
+// - widen (results added for thin searches): used / searches where it added any (it adds at the end, it can't lose
+//   a place for anything else);
+// - personalized order: its own replay and interleaving counts (pers.replay, pers.il).
+// A rule whose wins share is below one half with 95% posterior probability is flagged (status pers.prove.flag): fix it
+// or cut it with a CUTS.md row. With Personalized results off nothing is kept, so the proof is the public test suite.
+let PROVE = null;
+export const proveFrom = (H, gate = null) => {
+  const c = { seo: [0, 0], lower: [0, 0], fold: [0, 0], widen: [0, 0] };
+  for (const u of H.units) {
+    if (!u.kept) continue;
+    const i = u.r.findIndex((x) => x[0] === u.kept), f = u.f || {};
+    for (const [k, F] of [["seo", "S"], ["lower", "L"]]) if (Array.isArray(f[F]) && f[F].length) c[k][f[F].includes(i) ? 1 : 0]++;
+    const last = u.opens.filter((o) => o.u === u.kept).pop();
+    c.fold[last && last.sub ? 1 : 0]++;
+    if (Array.isArray(f.W) && f.W.length) { c.widen[1]++; if (f.W.includes(i)) c.widen[0]++; }
+  }
+  const flag = ["seo", "lower", "fold"].filter((k) => c[k][0] + c[k][1] > 0 && betaAbove(c[k][0] + c[k][1], c[k][0]) <= 0.05);
+  if (gate && gate.w + gate.l > 0 && betaAbove(gate.w + gate.l, gate.w) <= 0.05) flag.push("pers");
+  return { seo: c.seo.join("/"), lower: c.lower.join("/"), fold: c.fold.join("/"), widen: c.widen.join("/"), flag };
+};

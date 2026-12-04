@@ -1169,6 +1169,41 @@ test("M7: card waits come from measured runs, never below the reranker's own wai
   expect(srv.sideWait([100, 200, 300, 400, 500])).toBe(1600);
 });
 
+test("M8: each rule proves itself on your finished searches; learned typo words fade when unused", async () => {
+  const srv = await import("../files/index.js");
+  const L = [], H0 = Date.UTC(2026, 0, 1);
+  for (let i = 0; i < 30; i++) {
+    const t = H0 + i * 3 * 3600e3, q = `q ${i}`;
+    // seo-judged result at 1; you keep it in 25 of 30 searches -> the rule loses; widen added one at 3, used twice
+    L.push({ k: "s", t, q, tab: "web", page: 1, r: [[`https://a.com/${i}`, 0], [`https://farm.io/${i}`, 1], [`https://c.com/${i}`, 2], [`https://w.com/${i}`, null]], f: { S: [1], W: [3] } });
+    const u = i < 25 ? `https://farm.io/${i}` : i < 28 ? `https://a.com/${i}` : `https://w.com/${i}`;
+    L.push({ k: "o", t: t + 5000, q, u, i: 0, ...(i === 0 ? { sub: 1 } : {}) });
+  }
+  const P = srv.proveFrom(srv.persHistory(L), { w: 1, l: 9 });
+  expect(P).toEqual({ seo: "5/25", lower: "0/0", fold: "29/1", widen: "2/30", flag: ["seo", "pers"] });
+  // The recorder marks what touched each result
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-m8-"));
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, dir);
+  srv.default.init({ id: "clean-titles", dir });
+  srv.default.configure({ personal: true });
+  expect(srv.recSearch({ results: [{ url: "https://a.com/1", ctPos: { startpage: 1 } }, { url: "https://farm.io/x", ctSeo: 1 }, { url: "https://w.com/z", ctWide: 1 }] }, "zz", { type: "web" })).toBe(true);
+  expect(srv.recEvent({ k: "o", q: "zz", u: "https://w.com/z", i: 2, sub: 1 })).toBe(true);
+  const lg = fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  expect(lg[0].f).toEqual({ S: [1], W: [2] });
+  expect(lg[1].sub).toBe(1);
+  srv.default.configure({});
+  await srv.persSet(false);
+  // Fade: half-life = median gap between sightings; under half a sighting is dropped; your choices stay
+  const T = { n: 40, sn: 0, g: Array(30).fill(10), w: { old: 1, often: 40 }, b: { "a b": 2 }, cap: { nm: 3 }, t: { old: 1, often: 40 }, keep: { x: 1 }, fix: { teh: "the" } };
+  expect(srv.typoFade(T)).toBe(3); // 4 half-lives: old (1), the pair (2) and the name (3) fall under half a sighting
+  expect(T.w.old).toBeUndefined();
+  expect(T.w.often).toBeCloseTo(40 / 16);
+  expect(T.keep.x).toBe(1);
+  expect(T.fix.teh).toBe("the");
+  expect(srv.typoFade({ n: 40, sn: 0, g: [10], w: { a: 1 } })).toBe(0); // fewer than 20 gaps: nothing fades yet
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, fs.mkdtempSync(path.join(os.tmpdir(), "ct-m8b-")));
+});
+
 test("M3: two-component fits only when BIC prefers them; prior strength from real spread", async () => {
   const srv = await import("../files/index.js");
   const xs = [];

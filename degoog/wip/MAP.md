@@ -153,7 +153,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_seoReset` :158
   - `seoGiveBack` :161
 
-## server/07-typo.js (453 lines)
+## server/07-typo.js (474 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -167,28 +167,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readLearned` :56
   - `norm` :60
   - `toks` :61
-  - `save` :62
-  - `hasFile` :80
-  - `ensureData` :82
-  - `load` :95
-  - `learn` :120
-  - `keep` :136
-  - `accept` :138
-  - `dist` :152
-  - `bingBackoff` :168
-  - `suggestions` :169
-  - `skip` :199
-  - `bingFix` :202
-  - `edits` :232
-  - `slip` :249
-  - `localFix` :259
-  - `sk` :359
-  - `soundAlike` :364
-  - `broken` :376
-  - `questions` :377
-  - `check` :404
-  - `check0` :411
-  - `fixFor` :437
+  - `typoFade` :65
+  - `save` :76
+  - `hasFile` :95
+  - `ensureData` :97
+  - `load` :110
+  - `learn` :135
+  - `keep` :157
+  - `accept` :159
+  - `dist` :173
+  - `bingBackoff` :189
+  - `suggestions` :190
+  - `skip` :220
+  - `bingFix` :223
+  - `edits` :253
+  - `slip` :270
+  - `localFix` :280
+  - `sk` :380
+  - `soundAlike` :385
+  - `broken` :397
+  - `questions` :398
+  - `check` :425
+  - `check0` :432
+  - `fixFor` :458
 
 ## server/08-vision.js (147 lines)
   - `_setVis` :6
@@ -251,7 +252,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `histPage` :102
   - `load` :113
 
-## server/10-needs.js (244 lines)
+## server/10-needs.js (253 lines)
   - `needsParse` :22
   - `cutFile` :34
   - `readCuts` :36
@@ -283,15 +284,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persCount` :150
   - `persAppend` :166
   - `recSearch` :182
-  - `persVec` :200
-  - `recEvent` :210
-  - `persStatus` :224
-  - `rmf` :227
-  - `persDrop` :228
-  - `persHas` :236
-  - `persSet` :237
+  - `persVec` :209
+  - `recEvent` :219
+  - `persStatus` :233
+  - `rmf` :236
+  - `persDrop` :237
+  - `persHas` :245
+  - `persSet` :246
 
-## server/10-pers.js (419 lines)
+## server/10-pers.js (448 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -301,39 +302,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shrink` :78
   - `pav` :81
   - `persHistory` :89
-  - `kernelWidth` :145
-  - `persModel` :151
-  - `persWeights` :188
-  - `persOrder` :205
-  - `persReplay` :228
-  - `persGateOn` :246
-- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :250
-  - `gammaAbove1` :257
-  - `persQuickFrom` :258
-  - `quickHas` :278
-  - `persQuick` :279
-  - `_persQuickSet` :280
-  - `gateRead` :281
-  - `persLines` :282
-  - `persLogLines` :283
-  - `persShadow` :285
-  - `persShadowSoon` :302
-  - `persGate` :303
-  - `_persGateReset` :304
-  - `splitSeen` :307
-  - `persSplit` :308
-- **M4: live, behind the replay gate, proven again by team-draft interleaving** :310
-  - `ilWins` :324
-  - `persLiveModel` :335
-  - `losing` :353
-  - `sittingCtx` :355
-  - `teamDraft` :362
-  - `persLive` :376
-  - `persRefind` :407
-  - `persLiveReady` :415
-  - `persVeto` :416
-  - `_persLiveSet` :417
-  - `persLiveFrom` :418
+  - `kernelWidth` :146
+  - `persModel` :152
+  - `persWeights` :189
+  - `persOrder` :206
+  - `persReplay` :229
+  - `persGateOn` :247
+- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :251
+  - `gammaAbove1` :258
+  - `persQuickFrom` :259
+  - `quickHas` :279
+  - `persQuick` :280
+  - `_persQuickSet` :281
+  - `gateRead` :282
+  - `persLines` :283
+  - `persLogLines` :284
+  - `persShadow` :286
+  - `persShadowSoon` :304
+  - `persGate` :305
+  - `_persGateReset` :306
+  - `splitSeen` :309
+  - `persSplit` :310
+- **M4: live, behind the replay gate, proven again by team-draft interleaving** :312
+  - `ilWins` :326
+  - `persLiveModel` :337
+  - `losing` :355
+  - `sittingCtx` :357
+  - `teamDraft` :364
+  - `persLive` :378
+  - `persRefind` :409
+  - `persLiveReady` :417
+  - `persVeto` :418
+  - `_persLiveSet` :419
+  - `persLiveFrom` :420
+- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :422
+  - `proveFrom` :434
 
 ## server/11-rank.js (321 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -466,7 +469,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :441
   - `aiImg` :522
 
-## page/03-images.js (392 lines)
+## page/03-images.js (393 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -482,16 +485,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mediaFoldAdd` :95
   - `recBack` :133
   - `recLeft` :138
-  - `previewPass` :184
-  - `relatedStrip` :198
-  - `relOk` :245
-  - `vidInfo` :255
-  - `vidStack` :262
-  - `imgDup` :288
-  - `card` :298
-  - `slugTitle` :350
-  - `handle` :362
-  - `scan` :371
+  - `previewPass` :185
+  - `relatedStrip` :199
+  - `relOk` :246
+  - `vidInfo` :256
+  - `vidStack` :263
+  - `imgDup` :289
+  - `card` :299
+  - `slugTitle` :351
+  - `handle` :363
+  - `scan` :372
 
 ## page/04-early.js (329 lines)
   - `bangFor` :5

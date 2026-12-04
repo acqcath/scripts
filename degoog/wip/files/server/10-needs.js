@@ -185,11 +185,20 @@ export const recSearch = (result, query, params, now = Date.now(), live = null) 
   if (!q || String(query).trim().startsWith("!")) return false;
   const page = Math.max(1, Number((params && params.page) || 1) || 1);
   // M4: an interleaved search is logged in Google's order, each place's team in il, moved ones marked (never learned from)
-  const src = live ? live.list : result.results.slice(0, 60).filter((x) => x && !x.ctWide && /^https?:\/\//.test(x.url || ""));
+  const ok_ = (x) => x && /^https?:\/\//.test(x.url || "");
+  const src = live ? live.list.concat(result.results.filter((x) => ok_(x) && x.ctWide)).slice(0, 60) : result.results.slice(0, 60).filter(ok_);
   const r = src.map((x, i) => { const e = [String(x.url).slice(0, 500), gPos(x)], t = persTier(x); if (live && live.moved.has(i)) e.push(t, 1); else if (t !== 1) e.push(t); return e; });
   if (!r.length) return false;
   const s = { k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r };
-  if (live) s.il = live.il;
+  if (live) s.il = live.il + "-".repeat(r.length - live.il.length); // widened results take no part
+  // M8: what touched each result, for the per-feature proof (indices into r): S = judged mass-produced SEO (lowered
+  // within the page), L = on a site anti-SEO lowered by itself, W = added by widen
+  let auto = null;
+  try { auto = new Set(autoList()); } catch { auto = new Set(); }
+  const f = { S: [], L: [], W: [] };
+  src.forEach((x, i) => { if (x.ctSeo) f.S.push(i); if (x.ctWide) f.W.push(i); if (persTier(x) === 2 && auto.size) { let h = ""; try { h = new URL(x.url).hostname.replace(/^www\./, ""); } catch {} for (const d of auto) if (h === d || h.endsWith(`.${d}`)) { f.L.push(i); break; } } });
+  for (const k of Object.keys(f)) if (!f[k].length) delete f[k];
+  if (Object.keys(f).length) s.f = f;
   const ok = persAppend(s);
   if (ok) { persVec(q); persShadowSoon(); }
   return ok;
@@ -217,7 +226,7 @@ export const recEvent = (raw, now = Date.now()) => {
   if (j.k === "x") { if (!q) return false; persVeto(q); return persAppend({ k: "x", t: now, q }); }
   if (!q || !/^https?:\/\//.test(u)) return false;
   const e = { k: j.k, t: now, q, u };
-  if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); }
+  if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); if (j.sub) e.sub = 1; }
   else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
   return persAppend(e);
 };
@@ -226,7 +235,7 @@ export const persStatus = () => { const n = persCount(); return { on: PERSONAL, 
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PVETO = new Set(); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
+  rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PVETO = new Set(); PROVE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;
