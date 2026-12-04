@@ -1270,41 +1270,20 @@ export const seoReport = (raw) => queueSites(async () => {
   fs.writeFileSync(autoFile(), JSON.stringify(A));
   if ((Object.keys(delta).length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
 });
-// v166 (M3b): the reranker's own judgment of each result, made at idle after the search (never while one is being
-// answered: zero search latency) and kept per address in memory only (nothing written: it would show what you
-// searched). The model's own yes/no (p >= 1/2) decides; a judged result carries ctSeo on its next appearance.
-const SEO_TASK = "Judge whether this search result is mass-produced SEO or affiliate content written to rank in search engines rather than to inform the reader";
-const SEO_Q = "mass-produced SEO or affiliate content written to rank, not to inform";
-const SEOJ = new Map();
-let SEOQ = [], SEO_RUN = null, SEO_BUSY = 0;
-export const SEOJ_N = { judged: 0, mass: 0 };
+// v183: the reranker's per-result SEO judgment is gone (CUTS.md): it never said yes on live results and the benchmark
+// (300 public searches, 6 listed sites of 4,353) had too few labels to calibrate it. The idle drain now only reads
+// page kinds (M6, shadow). SEO_BUSY: nothing idle runs while a search is being answered.
+let SEO_BUSY = 0;
 const seoDoc = (r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return `${String(r.title || "").slice(0, 200)}\n${h}\n${String(r.snippet || "").replace(/\s+/g, " ").slice(0, 400)}`; };
-export const seoMark = (result) => { let n = 0; for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && SEOJ.get(r.url) >= SEO_LIVE.cut) { r.ctSeo = 1; n++; } return n; };
-export const seoQueue = (result) => {
-  kindQueue(result);
-  if (!SEO_ON) return 0;
-  const add = [];
-  for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && !r.visual && r.title && r.snippet && !SEOJ.has(r.url) && !SEOQ.some((x) => x.url === r.url)) add.push({ url: r.url, doc: seoDoc(r) });
-  SEOQ.push(...add);
-  if (SEOQ.length > 400) SEOQ = SEOQ.slice(-400);
-  return add.length;
-};
+export const seoQueue = (result) => kindQueue(result);
 export const seoBusy = (d) => { SEO_BUSY = Math.max(0, SEO_BUSY + d); };
+let SEO_RUN = null;
 export const seoDrain = () => {
-  if (SEO_RUN || SEO_BUSY || (!SEOQ.length && !KINDQ.length)) return SEO_RUN;
-  SEO_RUN = (async () => {
-    while (SEOQ.length && !SEO_BUSY) {
-      const batch = SEOQ.splice(0, 32);
-      const V = SEO_VARS[SEO_LIVE.v], j = await vis("/rank", { q: V.q, docs: batch.map((x) => x.doc), tasks: batch.map(() => V.t) }, 4000); // v178: the benchmark's best prompt
-      if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) { SEOQ.unshift(...batch); break; } // ct-vision busy or down: next search tries again
-      batch.forEach((x, i) => { const p = +j.s[i]; SEOJ.set(x.url, p); SEOJ_N.judged++; if (p >= SEO_LIVE.cut) SEOJ_N.mass++; });
-      while (SEOJ.size > 20000) SEOJ.delete(SEOJ.keys().next().value);
-    }
-    while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break;
-  })().catch(() => {}).finally(() => { SEO_RUN = null; });
+  if (SEO_RUN || SEO_BUSY || !KINDQ.length) return SEO_RUN;
+  SEO_RUN = (async () => { while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break; })().catch(() => {}).finally(() => { SEO_RUN = null; });
   return SEO_RUN;
 };
-export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, judged: SEOJ_N.judged, mass: SEOJ_N.mass, lowered: autoList().length, rate: SEO_RATES[seoRate(A)] }; };
+export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)] }; };
 // ===== M6: page understanding, beside the hand lists (shadow: the lists still decide) =====
 // Each result (title, site, snippet: what degoog has) is read by the reranker once per address at idle, the same way
 // as the SEO judgment: is it a research paper, a news report, a forum discussion, a shop or buying page, puzzle
@@ -1337,7 +1316,7 @@ const kindStep = async () => {
     if (SEO_BUSY) return false;
     const j = await vis("/rank", { q: d, docs: batch.map((x) => x.doc), tasks: batch.map(() => `Judge whether this search result is ${d}`) }, 4000);
     if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) return false; // busy or down: the next search tries again
-    batch.forEach((x, i) => { out[i][k] = kindYes(k, +j.s[i]); }); // v178: posterior with your results' base rate (13-eval.js)
+    batch.forEach((x, i) => { out[i][k] = kindYes(k, +j.s[i]); }); // v183: the eval's cut (CORE's web base rate)
   }
   KINDQ.splice(0, batch.length);
   batch.forEach((x, i) => {
@@ -1350,8 +1329,8 @@ const kindStep = async () => {
   return true;
 };
 export const kindOf = (u) => KINDJ.get(u) || null;
-export const kindStatus = () => ({ judged: KIND_N.judged, pi: kindPis(), ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
-export const _seoReset = () => { KINDJ.clear(); KINDQ = []; KIND_N.judged = 0; KIND_N.cmp = {}; SEOJ.clear(); SEOQ = []; SEO_BUSY = 0; SEOJ_N.judged = 0; SEOJ_N.mass = 0; };
+export const kindStatus = () => ({ judged: KIND_N.judged, ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
+export const _seoReset = () => { KINDJ.clear(); KINDQ = []; KIND_N.judged = 0; KIND_N.cmp = {}; SEO_BUSY = 0; };
 // Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
 // (your own choices stay), and the counts are deleted
 export const seoGiveBack = () => queueSites(async () => {
@@ -3135,10 +3114,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
-  seoBusy(1); // v166: the anti-SEO judgments wait while any search is being answered
-  // v178: degoog's own search function + a Web search's settings, for the anti-SEO benchmark (13-eval.js), which
-  // calls it directly so its public queries never pass through this hook
-  if (typeof hs === "function" && params && (!params.searchType || params.searchType === "web") && !(+params.page > 1)) { globalThis.__ctHS = hs; globalThis.__ctHP = params; }
+  seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
   try { searchSeen(); } catch {}
   // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
@@ -3155,7 +3131,6 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   // personalized order uses it only if it's in hand by then: it never adds a wait
   const pv = {};
   try { if (persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
-  try { seoMark(result); } catch {} // judged earlier: ctSeo (the page's anti-SEO reads it)
   try {
     await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
     let live = null;
@@ -3628,7 +3603,7 @@ export const routes = [
       }
       const sites = sitesFromLists(block, score);
       mirrorTo(sites);
-      return new Response(JSON.stringify({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, cal: evalCal() }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return new Response(JSON.stringify({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     },
   },
   {
@@ -3954,7 +3929,7 @@ const EVAL_URL = {
 };
 export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
 const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
-const EVAL_V = 3; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks kept)
+const EVAL_V = 4; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks; v4: AI_LOW checked, no blocks)
 const DATA_V = 2; // bump when the sets or the sampling change (re-downloads them)
 const evalFile = () => `${DIR}/eval.json`;
 export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
@@ -4087,20 +4062,22 @@ export const evalRun = async () => {
     let model = "";
     try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(3000) }); model = ((await r.json()) || {}).rerank || ""; } catch {}
     if (!model) { EVAL.state = "waiting for ct-vision"; return; }
-    const sig = JSON.stringify([EVAL_V, model, KINDS, SEO_TASK]);
+    const sig = JSON.stringify([EVAL_V, model, KINDS]);
     let saved = null; try { saved = JSON.parse(fs.readFileSync(evalFile(), "utf8")); } catch {}
-    if (saved && saved.sig === sig && saved.res) { Object.assign(EVAL, { state: "done", res: saved.res, blk: saved.blk || null, at: saved.at, sig, err: "" }); return; }
+    if (saved && saved.sig === sig && saved.res) { Object.assign(EVAL, { state: "done", res: saved.res, at: saved.at, sig, err: "" }); return; }
     const t0 = Date.now();
     EVAL.state = "starting"; try { statusSoon(); } catch {}
     const sets = await evalData();
     const res = { model: model.split("/").pop() };
     if (sets.rel.length) {
       const s = await evalScore(sets.rel.map((x) => x.q), sets.rel.map((x) => x.d), null, "rel"), y = sets.rel.map((x) => (x.g >= 1 ? 1 : 0));
-      const bl = evalPav(s, y), fold = evalCutDown(bl, 0.05);
-      res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(3), ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
+      // v183: the page folds a result the AI scores below AI_LOW (AI_ON_TOPIC here); calibrated P(on topic) <= 0.05 was
+      // reached by no score (lowest block .071: fold null, the AI never folded), and degoog's own results carry no public
+      // relevance labels to re-check it on. lowOff = how often a judged passage below that line is really off topic.
+      const lo = s.map((v, k) => (v < AI_ON_TOPIC ? k : -1)).filter((k) => k >= 0);
+      res.rel = { ...evalSummary(s, y), lowN: lo.length, lowOff: lo.length ? +(lo.filter((k) => !y[k]).length / lo.length).toFixed(3) : null, ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
     } else res.rel = { n: 0, judged: sets.judged };
     res.kind = {};
-    const blk = {};
     const prior = sets.kind.prior || {};
     for (const [k, items] of Object.entries(sets.kind)) {
       if (k === "prior" || !items.length) continue;
@@ -4108,13 +4085,12 @@ export const evalRun = async () => {
       // The sample is balanced (half positives), so its calibrated P is LR / (1 + LR). With the kind's real base rate
       // pi, P(kind | score) >= 1/2 exactly where that balanced P >= 1 - pi: the cut uses the web's base rate, not 50%.
       const pi = prior[k] || 0.5, sm = evalSummary(s, y), c = evalCutUp(evalPav(s, y), 1 - pi);
-      blk[k] = evalPav(s, y).map((b) => [b.lo, b.n, Math.round(b.p * b.n)]); // the balanced calibration, for kindYes
       res.kind[k] = { ...sm, prior: +pi.toFixed(3), cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), cut50: sm.cut };
     }
     res.seo = await evalProbe();
     res.min = +((Date.now() - t0) / 60000).toFixed(1);
-    Object.assign(EVAL, { state: "done", res, blk, at: Date.now(), sig, err: "" });
-    try { fs.writeFileSync(evalFile(), JSON.stringify({ sig, res, blk, at: EVAL.at })); } catch {}
+    Object.assign(EVAL, { state: "done", res, at: Date.now(), sig, err: "" });
+    try { fs.writeFileSync(evalFile(), JSON.stringify({ sig, res, at: EVAL.at })); } catch {}
   })().catch((e) => { EVAL.state = "error"; EVAL.err = String((e && e.message) || e).slice(0, 160); const t = setTimeout(() => evalRun(), 30 * 60000); if (t.unref) t.unref(); }).finally(() => { EVAL.run = null; try { statusSoon(); } catch {} });
   return EVAL.run;
 };
@@ -4123,152 +4099,27 @@ export const evalRun = async () => {
 export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
-  try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, blk: j.blk || null, at: j.at, sig: j.sig }); } catch {}
-  benchSchedule();
+  try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
   const go = () => { evalRun(); };
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
 // Status: the summaries only (never documents or queries)
-export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) }), seobench: benchStatus() });
+export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) }) });
 
 // ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
 // kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
-// reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. Relevance: a result folds when its calibrated
-// P(on topic) <= 0.05 (fold = the highest such score); the page gets it through /sites (cal).
+// reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. 
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
-export const evalCal = () => (EVAL.res && EVAL.res.rel && EVAL.res.rel.n ? { fold: EVAL.res.rel.fold } : null);
+// v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
+// rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.
+export const kindYes = (k, s) => s >= kindCut(k);
 
-// ===== Kind base rates from the results degoog actually shows (v178) =====
-// v176 set each kind's prior from CORE (a random web crawl: forum 7%, paper 2%), which made forum and paper almost
-// never say yes, while search results hold far more forums than the random web. The base rate among YOUR results is
-// estimated from the model's own scores by EM (Saerens, Latinne & Decaestecker, Neural Computation 2002): start at the
-// CORE rate, then repeatedly set the rate to the mean posterior P(kind | score) over the scores seen. A result is a kind
-// when that posterior >= 1/2. Scores only, in memory (no addresses, nothing written); recomputed as they arrive.
-const KSC = {}, KPI = {};
-const blkP = (bl, s) => { let b = bl[0]; for (const x of bl) if (x[0] <= s) b = x; else break; return (b[2] + 1) / (b[1] + 2); }; // smoothed balanced P
-const postK = (pb, pi) => { const lr = pb / (1 - pb); return (pi * lr) / (pi * lr + 1 - pi); };
-export const emPrior = (pbs, pi0) => { let pi = pi0; if (!pbs.length) return pi; for (let it = 0; it < 200; it++) { const n = pbs.reduce((a, pb) => a + postK(pb, pi), 0) / pbs.length; if (Math.abs(n - pi) < 1e-5) return n; pi = n; } return pi; };
-export const kindPrior = (k) => {
-  const pi0 = (EVAL.res && EVAL.res.kind && EVAL.res.kind[k] && EVAL.res.kind[k].prior) || 0.5, bl = EVAL.blk && EVAL.blk[k], sc = KSC[k] || [];
-  if (!bl || !sc.length) return pi0;
-  const c = KPI[k]; if (c && c.n === sc.length) return c.pi;
-  const pi = emPrior(sc.map((s) => blkP(bl, s)), pi0); KPI[k] = { n: sc.length, pi }; return pi;
-};
-// Is this score a yes for kind k? With calibration blocks: the posterior with your results' base rate; else v176's cut
-export const kindYes = (k, s) => {
-  const bl = EVAL.blk && EVAL.blk[k];
-  (KSC[k] ||= []).push(s); if (KSC[k].length > 2000) KSC[k].shift();
-  if (!bl) return s >= kindCut(k);
-  return postK(blkP(bl, s), kindPrior(k)) >= 0.5;
-};
-export const kindPis = () => Object.fromEntries(Object.keys(EVAL.blk || {}).map((k) => [k, +kindPrior(k).toFixed(3)]));
-export const _kindScoresReset = () => { for (const k of Object.keys(KSC)) delete KSC[k]; for (const k of Object.keys(KPI)) delete KPI[k]; };
-
-// ===== Anti-SEO benchmark (F5, v178) =====
-// No public text-level SEO-spam labels exist and Kagi's SlopStop data isn't released, so this follows Bevendorff et al.
-// (ECIR 2024): their public product-review queries (7,392 "best X" searches, where SEO spam lives) run through degoog's
-// own engines at idle on the PC; every result's site is labeled by BadWebsiteBlocklist (popcar2, GitHub: 400+ sites,
-// each added through a public issue giving the evidence: AI-written, SEO spam, fake reviews). Every result is judged
-// by each SEO prompt variant; status `eval.seobench` = per variant AUC (result level, with its standard error) and
-// AUC by site (mean score), and the best variant's calibrated cut (natural mix of results, so P(listed | score) >= 1/2
-// is the Bayes point) with precision/recall/F1. Unlisted spam counts as clean, so precision is a lower bound.
-// Once the run is complete the live judgment uses the best variant and its cut (it was p >= 1/2 on one prompt, which
-// never said yes). The searches bypass the results hook (nothing recorded, no learning, no engine stats).
-// v181: the first run (v179: ECIR-24's product queries) found 0 listed sites among 717 results from 351 sites: those
-// lists target how-to and AI content farms, not product roundups. So the queries are now a random sample of real Bing
-// searches (MS MARCO's public queries, gz-compressed tar of tab-separated id + query) and the labels the union of two
-// curated English lists: BadWebsiteBlocklist (popcar2, evidence issue per site) and ai-content-blocklist (agsimmons).
-const BENCH_URL = {
-  q: "https://msmarco.z22.web.core.windows.net/msmarcoranking/queries.tar.gz",
-  labels: ["https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt", "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt"],
-};
-export const _benchUrls = (o) => Object.assign(BENCH_URL, o || {}); // tests
-export const SEO_VARS = [
-  { q: SEO_Q, t: SEO_TASK }, // v166
-  { q: "low-effort affiliate listicle or product roundup", t: "Judge whether this search result is a low-effort affiliate listicle, product roundup or review written to earn commissions or ad money rather than from hands-on testing" },
-  { q: "content farm page stuffed with keywords", t: "Judge whether this search result comes from a content farm: generic, mass-produced or AI-written text stuffed with search keywords, on a site that publishes about everything" },
-];
-// 300 queries: ~6,000 judged results, enough for each AUC's standard error to be ~0.01-0.02 (reported as se)
-const BENCH_Q = 300, BENCH_V = 2;
-const benchFile = () => `${DIR}/eval-data/seo-bench-v${BENCH_V}.json`;
-export const BENCH = { state: "idle", i: 0, rows: [], qs: null, lab: null, err: "" };
-export const blockDomains = (txt) => { const out = new Set(); for (const l of String(txt).split("\n")) { const m = /^\*:\/\/(?:\*\.|www\.)?([a-z0-9.-]+\.[a-z]{2,})\/\*/i.exec(l.trim()); if (m) out.add(m[1].toLowerCase()); } return out; };
-const benchHost = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
-export const benchListed = (h, lab) => { for (let d = h; d; d = d.includes(".") ? d.slice(d.indexOf(".") + 1) : "") { if (lab.has(d)) return true; if (!d.includes(".")) break; } return false; };
-// Hanley & McNeil (1982) standard error of an AUC
-export const aucSe = (a, np, nn) => { if (a == null || !np || !nn) return null; const q1 = a / (2 - a), q2 = (2 * a * a) / (1 + a); return Math.sqrt((a * (1 - a) + (np - 1) * (q1 - a * a) + (nn - 1) * (q2 - a * a)) / (np * nn)); };
-export const benchMetrics = (rows) => {
-  const y = rows.map((r) => r[1]), np = y.filter(Boolean).length, out = { q: `${BENCH.i}/${BENCH_Q}`, n: rows.length, pos: np, auc: [], se: [], dom: [] };
-  const doms = [...new Set(rows.map((r) => r[0]))];
-  out.sites = `${doms.filter((d) => rows.find((r) => r[0] === d)[1]).length}/${doms.length}`;
-  SEO_VARS.forEach((v, k) => {
-    const s = rows.map((r) => r[2 + k]), a = evalAuc(s, y);
-    out.auc.push(a == null ? null : +a.toFixed(3)); out.se.push(a == null ? null : +aucSe(a, np, rows.length - np).toFixed(3));
-    const by = new Map(); rows.forEach((r) => { const e = by.get(r[0]) || by.set(r[0], [0, 0, r[1]]).get(r[0]); e[0] += r[2 + k]; e[1]++; });
-    const ds = [...by.values()], da = evalAuc(ds.map((e) => e[0] / e[1]), ds.map((e) => e[2]));
-    out.dom.push(da == null ? null : +da.toFixed(3));
-  });
-  const best = out.auc.reduce((b, a, k) => (a != null && (b < 0 || a > out.auc[b]) ? k : b), -1);
-  if (best >= 0) { const s = rows.map((r) => r[2 + best]), c = evalCutUp(evalPav(s, y), 0.5); Object.assign(out, { best, cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), old: evalPrf(s, y, 0.5).f1 }); }
-  return out;
-};
-const benchSave = () => { try { fs.mkdirSync(`${DIR}/eval-data`, { recursive: true }); fs.writeFileSync(benchFile(), JSON.stringify({ i: BENCH.i, rows: BENCH.rows })); } catch {} };
-const sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
-export const benchStep = async () => {
-  const hs = globalThis.__ctHS, hp = globalThis.__ctHP;
-  if (!hs || !hp) { BENCH.state = "waiting for a first search"; return false; }
-  if (!BENCH.qs) {
-    // reservoir sample (Vitter's R, seeded): one pass, BENCH_Q queries kept, whatever the file's size
-    const r = rng(11), qs = []; let seen = 0;
-    await evalLines(BENCH_URL.q, (l) => { const m = /(\d+)\t([^\t]{3,200})$/.exec(l.replace(/\0/g, "")); if (!m) return; seen++; if (qs.length < BENCH_Q) qs.push(m[2].trim()); else { const j = Math.floor(r() * seen); if (j < BENCH_Q) qs[j] = m[2].trim(); } }, /\.gz$/.test(BENCH_URL.q));
-    BENCH.qs = qs;
-    BENCH.lab = new Set();
-    for (const u of [].concat(BENCH_URL.labels)) for (const d of blockDomains(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text())) BENCH.lab.add(d);
-    if (!BENCH.qs.length || !BENCH.lab.size) throw new Error("bench sets empty");
-  }
-  if (BENCH.i >= BENCH.qs.length) { BENCH.state = "done"; return false; }
-  await evalWaitIdle();
-  const q = BENCH.qs[BENCH.i];
-  const r = await hs({ ...hp, query: q, page: 1 });
-  const rs = (r && Array.isArray(r.results) ? r.results : []).filter((x) => x && x.url && x.title && x.snippet);
-  if (rs.length) {
-    const docs = rs.map((x) => seoDoc(x)), sc = [];
-    for (const v of SEO_VARS) { await evalWaitIdle(); const j = await vis("/rank", { q: v.q, docs, tasks: docs.map(() => v.t) }, 8000); if (!(j && Array.isArray(j.s) && j.s.length === docs.length)) return false; sc.push(j.s.map(Number)); }
-    rs.forEach((x, i) => { const h = benchHost(x.url); BENCH.rows.push([h, benchListed(h, BENCH.lab) ? 1 : 0, ...sc.map((s) => s[i])]); });
-  }
-  BENCH.i++; benchSave();
-  BENCH.state = BENCH.i >= BENCH.qs.length ? "done" : "running";
-  if (BENCH.i % 25 === 0 || BENCH.state === "done") { BENCH.m = benchMetrics(BENCH.rows); if (BENCH.state === "done") seoUseBest(); try { statusSoon(); } catch {} }
-  return BENCH.state === "running";
-};
-// The live judgment: the best variant and its calibrated cut once the run is complete; before that v166's prompt, p >= 1/2
-export const SEO_LIVE = { v: 0, cut: 0.5 };
-export const seoUseBest = () => {
-  const m = BENCH.m; if (!m || m.best == null || BENCH.i < BENCH_Q) return;
-  const cut = m.cut == null ? Infinity : m.cut;
-  if (SEO_LIVE.v !== m.best) SEOJ.clear(); // scores from another prompt mean something else
-  SEO_LIVE.v = m.best; SEO_LIVE.cut = cut;
-};
-let BENCH_RUN = null;
-export const benchSchedule = () => {
-  try { const j = JSON.parse(fs.readFileSync(benchFile(), "utf8")); if (j && Array.isArray(j.rows)) { BENCH.i = j.i; BENCH.rows = j.rows; if (BENCH.rows.length) BENCH.m = benchMetrics(BENCH.rows); if (BENCH.i >= BENCH_Q) { BENCH.state = "done"; seoUseBest(); } } } catch {}
-  if (process.env.CT_NO_TIMERS || BENCH_RUN) return;
-  BENCH_RUN = (async () => {
-    await sleep(180000); // after the eval's start
-    for (let fails = 0; BENCH.state !== "done" && fails < 5;) {
-      try { if (await benchStep()) { fails = 0; await sleep(15000); } else if (BENCH.state !== "done") { fails++; await sleep(60000 * fails); } }
-      catch (e) { BENCH.err = String((e && e.message) || e).slice(0, 120); fails++; await sleep(60000 * fails); }
-    }
-    if (BENCH.state !== "done") { BENCH.state = "stopped"; try { statusSoon(); } catch {} }
-  })().finally(() => { BENCH_RUN = null; });
-};
-export const benchStatus = () => ({ state: BENCH.state, ...(BENCH.m || { q: `${BENCH.i}/${BENCH_Q}` }), ...(BENCH.err ? { err: BENCH.err } : {}), live: SEO_LIVE.v });
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v182
-const CT_VER = "v182";
+// clean-titles v183
+const CT_VER = "v183";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6201,16 +6052,15 @@ const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(S
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
 // and the ECB currency rates for the answer card (fx)
-let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, CAL = null;
-try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.cal) CAL = c.cal; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
+let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null;
+try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; } } catch {}
 const takeSites = (j) => {
   if (!j || !j.sites || typeof j.sites !== "object") return;
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && j.fx.rates) FX = j.fx;
-  CAL = j.cal && typeof j.cal === "object" ? j.cal : null; // F3: relevance fold line from the eval
 
-  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, cal: CAL })); } catch {}
+  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX })); } catch {}
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
@@ -6254,10 +6104,8 @@ const tabPass = () => {
 // in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
 const relPlanned = new WeakSet();
 const AI_LOW = 0.02; // answer AI: below this a result isn't about the search (the first result too, since v146)
-// F3: once the server's eval has calibrated the reranker on TREC DL 2019 (public), a result is about the search unless
-// its calibrated P(on topic) <= 0.05 (cal.fold = the highest such score; null = no score is that sure: never fold on
-// the AI); before that, the old AI_LOW line
-const aiAbout = (p) => (CAL && "fold" in CAL ? CAL.fold == null || p > CAL.fold : p >= AI_LOW);
+// v183: the AI alone folds below AI_LOW (the eval reports how often that is right on TREC DL 2019: status eval.rel.lowOff)
+const aiAbout = (p) => p >= AI_LOW;
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -11830,7 +11678,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v182): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v183): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

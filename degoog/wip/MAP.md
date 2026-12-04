@@ -131,7 +131,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiStatus` :76
   - `aiWith` :90
 
-## server/06-seo.js (179 lines)
+## server/06-seo.js (158 lines)
 - **Anti-SEO auto-Lower** :2
   - `autoFile` :11
   - `readAuto` :13
@@ -140,19 +140,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoStep` :23
   - `seoIs` :29
   - `seoReport` :30
-  - `seoDoc` :85
-  - `seoMark` :86
-  - `seoQueue` :87
-  - `seoBusy` :96
-  - `seoDrain` :97
-  - `seoStatus` :111
-- **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :112
-  - `kindQueue` :131
-  - `kindStep` :138
-  - `kindOf` :156
-  - `kindStatus` :157
-  - `_seoReset` :158
-  - `seoGiveBack` :161
+  - `seoDoc` :81
+  - `seoQueue` :82
+  - `seoBusy` :83
+  - `seoDrain` :85
+  - `seoStatus` :90
+- **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :91
+  - `kindQueue` :110
+  - `kindStep` :117
+  - `kindOf` :135
+  - `kindStatus` :136
+  - `_seoReset` :137
+  - `seoGiveBack` :140
 
 ## server/07-typo.js (474 lines)
 - **Typo fixing and related searches, without Google** :2
@@ -350,7 +349,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (325 lines)
+## server/11-rank.js (321 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -367,23 +366,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :100
   - `rankWait` :101
   - `globalThis.__ctResults` :102
-- **Video channels (v164)** :137
-  - `ytId` :144
-  - `chOf` :154
-  - `chWith` :166
-- **Thin Web results look wider (v160)** :173
-  - `relaxQ` :182
-  - `widen` :189
-- **Google's order leads (v153)** :219
-  - `googleLead` :229
-  - `leadStatus` :239
-- **Engine health from your own searches (v152)** :241
-  - `engFailing` :247
-  - `engAdd` :248
-  - `engStatus` :262
-  - `ctResults` :268
-  - `prodWith` :288
-  - `rankPart` :294
+- **Video channels (v164)** :133
+  - `ytId` :140
+  - `chOf` :150
+  - `chWith` :162
+- **Thin Web results look wider (v160)** :169
+  - `relaxQ` :178
+  - `widen` :185
+- **Google's order leads (v153)** :215
+  - `googleLead` :225
+  - `leadStatus` :235
+- **Engine health from your own searches (v152)** :237
+  - `engFailing` :243
+  - `engAdd` :244
+  - `engStatus` :258
+  - `ctResults` :264
+  - `prodWith` :284
+  - `rankPart` :290
 
 ## server/12-routes.js (575 lines)
   - `statusNow` :7
@@ -434,7 +433,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :466
   - route `/hd` :476
 
-## server/13-eval.js (335 lines)
+## server/13-eval.js (211 lines)
   - `_evalUrls` :23
   - `evalFile` :27
   - `evalAuc` :32
@@ -456,33 +455,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `evalScore` :122
   - `evalProbe` :142
   - `evalRun` :152
-  - `evalSchedule` :191
+  - `evalSchedule` :192
   - `evalStatus` :201
 - **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :203
-  - `kindCut` :207
-  - `evalCal` :208
-- **Kind base rates from the results degoog actually shows (v178)** :210
-  - `blkP` :217
-  - `postK` :218
-  - `emPrior` :219
-  - `kindPrior` :220
-  - `kindYes` :227
-  - `kindPis` :233
-  - `_kindScoresReset` :234
-- **Anti-SEO benchmark (F5, v178)** :236
-  - `_benchUrls` :254
-  - `benchFile` :262
-  - `blockDomains` :264
-  - `benchHost` :265
-  - `benchListed` :266
-  - `aucSe` :268
-  - `benchMetrics` :269
-  - `benchSave` :284
-  - `sleep` :285
-  - `benchStep` :286
-  - `seoUseBest` :315
-  - `benchSchedule` :322
-  - `benchStatus` :334
+  - `kindCut` :206
+  - `kindYes` :209
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
@@ -509,28 +486,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :217
   - `junk` :229
 
-## page/02-list.js (528 lines)
+## page/02-list.js (525 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
   - `takeSites` :21
-  - `sitePrefs` :32
-  - `tabPass` :39
-  - `aiAbout` :75
-  - `relPass` :77
-  - `forumPass` :175
-  - `forumLab` :204
-  - `listPass` :210
-  - `foldPass` :266
-  - `canHD` :335
-  - `sizeHint` :347
-  - `lowres` :355
-  - `hdImg` :356
-  - `newsPic` :404
-  - `picKey` :423
-  - `hang` :435
-  - `row` :446
-  - `aiImg` :527
+  - `sitePrefs` :31
+  - `tabPass` :38
+  - `aiAbout` :72
+  - `relPass` :74
+  - `forumPass` :172
+  - `forumLab` :201
+  - `listPass` :207
+  - `foldPass` :263
+  - `canHD` :332
+  - `sizeHint` :344
+  - `lowres` :352
+  - `hdImg` :353
+  - `newsPic` :401
+  - `picKey` :420
+  - `hang` :432
+  - `row` :443
+  - `aiImg` :524
 
 ## page/03-images.js (393 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5

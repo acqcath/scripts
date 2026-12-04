@@ -22,7 +22,7 @@ const EVAL_URL = {
 };
 export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
 const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
-const EVAL_V = 3; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks kept)
+const EVAL_V = 4; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks; v4: AI_LOW checked, no blocks)
 const DATA_V = 2; // bump when the sets or the sampling change (re-downloads them)
 const evalFile = () => `${DIR}/eval.json`;
 export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
@@ -155,20 +155,22 @@ export const evalRun = async () => {
     let model = "";
     try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(3000) }); model = ((await r.json()) || {}).rerank || ""; } catch {}
     if (!model) { EVAL.state = "waiting for ct-vision"; return; }
-    const sig = JSON.stringify([EVAL_V, model, KINDS, SEO_TASK]);
+    const sig = JSON.stringify([EVAL_V, model, KINDS]);
     let saved = null; try { saved = JSON.parse(fs.readFileSync(evalFile(), "utf8")); } catch {}
-    if (saved && saved.sig === sig && saved.res) { Object.assign(EVAL, { state: "done", res: saved.res, blk: saved.blk || null, at: saved.at, sig, err: "" }); return; }
+    if (saved && saved.sig === sig && saved.res) { Object.assign(EVAL, { state: "done", res: saved.res, at: saved.at, sig, err: "" }); return; }
     const t0 = Date.now();
     EVAL.state = "starting"; try { statusSoon(); } catch {}
     const sets = await evalData();
     const res = { model: model.split("/").pop() };
     if (sets.rel.length) {
       const s = await evalScore(sets.rel.map((x) => x.q), sets.rel.map((x) => x.d), null, "rel"), y = sets.rel.map((x) => (x.g >= 1 ? 1 : 0));
-      const bl = evalPav(s, y), fold = evalCutDown(bl, 0.05);
-      res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(3), ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
+      // v183: the page folds a result the AI scores below AI_LOW (AI_ON_TOPIC here); calibrated P(on topic) <= 0.05 was
+      // reached by no score (lowest block .071: fold null, the AI never folded), and degoog's own results carry no public
+      // relevance labels to re-check it on. lowOff = how often a judged passage below that line is really off topic.
+      const lo = s.map((v, k) => (v < AI_ON_TOPIC ? k : -1)).filter((k) => k >= 0);
+      res.rel = { ...evalSummary(s, y), lowN: lo.length, lowOff: lo.length ? +(lo.filter((k) => !y[k]).length / lo.length).toFixed(3) : null, ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
     } else res.rel = { n: 0, judged: sets.judged };
     res.kind = {};
-    const blk = {};
     const prior = sets.kind.prior || {};
     for (const [k, items] of Object.entries(sets.kind)) {
       if (k === "prior" || !items.length) continue;
@@ -176,13 +178,12 @@ export const evalRun = async () => {
       // The sample is balanced (half positives), so its calibrated P is LR / (1 + LR). With the kind's real base rate
       // pi, P(kind | score) >= 1/2 exactly where that balanced P >= 1 - pi: the cut uses the web's base rate, not 50%.
       const pi = prior[k] || 0.5, sm = evalSummary(s, y), c = evalCutUp(evalPav(s, y), 1 - pi);
-      blk[k] = evalPav(s, y).map((b) => [b.lo, b.n, Math.round(b.p * b.n)]); // the balanced calibration, for kindYes
       res.kind[k] = { ...sm, prior: +pi.toFixed(3), cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), cut50: sm.cut };
     }
     res.seo = await evalProbe();
     res.min = +((Date.now() - t0) / 60000).toFixed(1);
-    Object.assign(EVAL, { state: "done", res, blk, at: Date.now(), sig, err: "" });
-    try { fs.writeFileSync(evalFile(), JSON.stringify({ sig, res, blk, at: EVAL.at })); } catch {}
+    Object.assign(EVAL, { state: "done", res, at: Date.now(), sig, err: "" });
+    try { fs.writeFileSync(evalFile(), JSON.stringify({ sig, res, at: EVAL.at })); } catch {}
   })().catch((e) => { EVAL.state = "error"; EVAL.err = String((e && e.message) || e).slice(0, 160); const t = setTimeout(() => evalRun(), 30 * 60000); if (t.unref) t.unref(); }).finally(() => { EVAL.run = null; try { statusSoon(); } catch {} });
   return EVAL.run;
 };
@@ -191,144 +192,19 @@ export const evalRun = async () => {
 export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
-  try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, blk: j.blk || null, at: j.at, sig: j.sig }); } catch {}
-  benchSchedule();
+  try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
   const go = () => { evalRun(); };
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
 // Status: the summaries only (never documents or queries)
-export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) }), seobench: benchStatus() });
+export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) }) });
 
 // ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
 // kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
-// reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. Relevance: a result folds when its calibrated
-// P(on topic) <= 0.05 (fold = the highest such score); the page gets it through /sites (cal).
+// reaching 1/2 = no yes at all; no eval yet = the model's own p >= 1/2. 
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
-export const evalCal = () => (EVAL.res && EVAL.res.rel && EVAL.res.rel.n ? { fold: EVAL.res.rel.fold } : null);
+// v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
+// rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.
+export const kindYes = (k, s) => s >= kindCut(k);
 
-// ===== Kind base rates from the results degoog actually shows (v178) =====
-// v176 set each kind's prior from CORE (a random web crawl: forum 7%, paper 2%), which made forum and paper almost
-// never say yes, while search results hold far more forums than the random web. The base rate among YOUR results is
-// estimated from the model's own scores by EM (Saerens, Latinne & Decaestecker, Neural Computation 2002): start at the
-// CORE rate, then repeatedly set the rate to the mean posterior P(kind | score) over the scores seen. A result is a kind
-// when that posterior >= 1/2. Scores only, in memory (no addresses, nothing written); recomputed as they arrive.
-const KSC = {}, KPI = {};
-const blkP = (bl, s) => { let b = bl[0]; for (const x of bl) if (x[0] <= s) b = x; else break; return (b[2] + 1) / (b[1] + 2); }; // smoothed balanced P
-const postK = (pb, pi) => { const lr = pb / (1 - pb); return (pi * lr) / (pi * lr + 1 - pi); };
-export const emPrior = (pbs, pi0) => { let pi = pi0; if (!pbs.length) return pi; for (let it = 0; it < 200; it++) { const n = pbs.reduce((a, pb) => a + postK(pb, pi), 0) / pbs.length; if (Math.abs(n - pi) < 1e-5) return n; pi = n; } return pi; };
-export const kindPrior = (k) => {
-  const pi0 = (EVAL.res && EVAL.res.kind && EVAL.res.kind[k] && EVAL.res.kind[k].prior) || 0.5, bl = EVAL.blk && EVAL.blk[k], sc = KSC[k] || [];
-  if (!bl || !sc.length) return pi0;
-  const c = KPI[k]; if (c && c.n === sc.length) return c.pi;
-  const pi = emPrior(sc.map((s) => blkP(bl, s)), pi0); KPI[k] = { n: sc.length, pi }; return pi;
-};
-// Is this score a yes for kind k? With calibration blocks: the posterior with your results' base rate; else v176's cut
-export const kindYes = (k, s) => {
-  const bl = EVAL.blk && EVAL.blk[k];
-  (KSC[k] ||= []).push(s); if (KSC[k].length > 2000) KSC[k].shift();
-  if (!bl) return s >= kindCut(k);
-  return postK(blkP(bl, s), kindPrior(k)) >= 0.5;
-};
-export const kindPis = () => Object.fromEntries(Object.keys(EVAL.blk || {}).map((k) => [k, +kindPrior(k).toFixed(3)]));
-export const _kindScoresReset = () => { for (const k of Object.keys(KSC)) delete KSC[k]; for (const k of Object.keys(KPI)) delete KPI[k]; };
-
-// ===== Anti-SEO benchmark (F5, v178) =====
-// No public text-level SEO-spam labels exist and Kagi's SlopStop data isn't released, so this follows Bevendorff et al.
-// (ECIR 2024): their public product-review queries (7,392 "best X" searches, where SEO spam lives) run through degoog's
-// own engines at idle on the PC; every result's site is labeled by BadWebsiteBlocklist (popcar2, GitHub: 400+ sites,
-// each added through a public issue giving the evidence: AI-written, SEO spam, fake reviews). Every result is judged
-// by each SEO prompt variant; status `eval.seobench` = per variant AUC (result level, with its standard error) and
-// AUC by site (mean score), and the best variant's calibrated cut (natural mix of results, so P(listed | score) >= 1/2
-// is the Bayes point) with precision/recall/F1. Unlisted spam counts as clean, so precision is a lower bound.
-// Once the run is complete the live judgment uses the best variant and its cut (it was p >= 1/2 on one prompt, which
-// never said yes). The searches bypass the results hook (nothing recorded, no learning, no engine stats).
-// v181: the first run (v179: ECIR-24's product queries) found 0 listed sites among 717 results from 351 sites: those
-// lists target how-to and AI content farms, not product roundups. So the queries are now a random sample of real Bing
-// searches (MS MARCO's public queries, gz-compressed tar of tab-separated id + query) and the labels the union of two
-// curated English lists: BadWebsiteBlocklist (popcar2, evidence issue per site) and ai-content-blocklist (agsimmons).
-const BENCH_URL = {
-  q: "https://msmarco.z22.web.core.windows.net/msmarcoranking/queries.tar.gz",
-  labels: ["https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt", "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt"],
-};
-export const _benchUrls = (o) => Object.assign(BENCH_URL, o || {}); // tests
-export const SEO_VARS = [
-  { q: SEO_Q, t: SEO_TASK }, // v166
-  { q: "low-effort affiliate listicle or product roundup", t: "Judge whether this search result is a low-effort affiliate listicle, product roundup or review written to earn commissions or ad money rather than from hands-on testing" },
-  { q: "content farm page stuffed with keywords", t: "Judge whether this search result comes from a content farm: generic, mass-produced or AI-written text stuffed with search keywords, on a site that publishes about everything" },
-];
-// 300 queries: ~6,000 judged results, enough for each AUC's standard error to be ~0.01-0.02 (reported as se)
-const BENCH_Q = 300, BENCH_V = 2;
-const benchFile = () => `${DIR}/eval-data/seo-bench-v${BENCH_V}.json`;
-export const BENCH = { state: "idle", i: 0, rows: [], qs: null, lab: null, err: "" };
-export const blockDomains = (txt) => { const out = new Set(); for (const l of String(txt).split("\n")) { const m = /^\*:\/\/(?:\*\.|www\.)?([a-z0-9.-]+\.[a-z]{2,})\/\*/i.exec(l.trim()); if (m) out.add(m[1].toLowerCase()); } return out; };
-const benchHost = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
-export const benchListed = (h, lab) => { for (let d = h; d; d = d.includes(".") ? d.slice(d.indexOf(".") + 1) : "") { if (lab.has(d)) return true; if (!d.includes(".")) break; } return false; };
-// Hanley & McNeil (1982) standard error of an AUC
-export const aucSe = (a, np, nn) => { if (a == null || !np || !nn) return null; const q1 = a / (2 - a), q2 = (2 * a * a) / (1 + a); return Math.sqrt((a * (1 - a) + (np - 1) * (q1 - a * a) + (nn - 1) * (q2 - a * a)) / (np * nn)); };
-export const benchMetrics = (rows) => {
-  const y = rows.map((r) => r[1]), np = y.filter(Boolean).length, out = { q: `${BENCH.i}/${BENCH_Q}`, n: rows.length, pos: np, auc: [], se: [], dom: [] };
-  const doms = [...new Set(rows.map((r) => r[0]))];
-  out.sites = `${doms.filter((d) => rows.find((r) => r[0] === d)[1]).length}/${doms.length}`;
-  SEO_VARS.forEach((v, k) => {
-    const s = rows.map((r) => r[2 + k]), a = evalAuc(s, y);
-    out.auc.push(a == null ? null : +a.toFixed(3)); out.se.push(a == null ? null : +aucSe(a, np, rows.length - np).toFixed(3));
-    const by = new Map(); rows.forEach((r) => { const e = by.get(r[0]) || by.set(r[0], [0, 0, r[1]]).get(r[0]); e[0] += r[2 + k]; e[1]++; });
-    const ds = [...by.values()], da = evalAuc(ds.map((e) => e[0] / e[1]), ds.map((e) => e[2]));
-    out.dom.push(da == null ? null : +da.toFixed(3));
-  });
-  const best = out.auc.reduce((b, a, k) => (a != null && (b < 0 || a > out.auc[b]) ? k : b), -1);
-  if (best >= 0) { const s = rows.map((r) => r[2 + best]), c = evalCutUp(evalPav(s, y), 0.5); Object.assign(out, { best, cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), old: evalPrf(s, y, 0.5).f1 }); }
-  return out;
-};
-const benchSave = () => { try { fs.mkdirSync(`${DIR}/eval-data`, { recursive: true }); fs.writeFileSync(benchFile(), JSON.stringify({ i: BENCH.i, rows: BENCH.rows })); } catch {} };
-const sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
-export const benchStep = async () => {
-  const hs = globalThis.__ctHS, hp = globalThis.__ctHP;
-  if (!hs || !hp) { BENCH.state = "waiting for a first search"; return false; }
-  if (!BENCH.qs) {
-    // reservoir sample (Vitter's R, seeded): one pass, BENCH_Q queries kept, whatever the file's size
-    const r = rng(11), qs = []; let seen = 0;
-    await evalLines(BENCH_URL.q, (l) => { const m = /(\d+)\t([^\t]{3,200})$/.exec(l.replace(/\0/g, "")); if (!m) return; seen++; if (qs.length < BENCH_Q) qs.push(m[2].trim()); else { const j = Math.floor(r() * seen); if (j < BENCH_Q) qs[j] = m[2].trim(); } }, /\.gz$/.test(BENCH_URL.q));
-    BENCH.qs = qs;
-    BENCH.lab = new Set();
-    for (const u of [].concat(BENCH_URL.labels)) for (const d of blockDomains(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text())) BENCH.lab.add(d);
-    if (!BENCH.qs.length || !BENCH.lab.size) throw new Error("bench sets empty");
-  }
-  if (BENCH.i >= BENCH.qs.length) { BENCH.state = "done"; return false; }
-  await evalWaitIdle();
-  const q = BENCH.qs[BENCH.i];
-  const r = await hs({ ...hp, query: q, page: 1 });
-  const rs = (r && Array.isArray(r.results) ? r.results : []).filter((x) => x && x.url && x.title && x.snippet);
-  if (rs.length) {
-    const docs = rs.map((x) => seoDoc(x)), sc = [];
-    for (const v of SEO_VARS) { await evalWaitIdle(); const j = await vis("/rank", { q: v.q, docs, tasks: docs.map(() => v.t) }, 8000); if (!(j && Array.isArray(j.s) && j.s.length === docs.length)) return false; sc.push(j.s.map(Number)); }
-    rs.forEach((x, i) => { const h = benchHost(x.url); BENCH.rows.push([h, benchListed(h, BENCH.lab) ? 1 : 0, ...sc.map((s) => s[i])]); });
-  }
-  BENCH.i++; benchSave();
-  BENCH.state = BENCH.i >= BENCH.qs.length ? "done" : "running";
-  if (BENCH.i % 25 === 0 || BENCH.state === "done") { BENCH.m = benchMetrics(BENCH.rows); if (BENCH.state === "done") seoUseBest(); try { statusSoon(); } catch {} }
-  return BENCH.state === "running";
-};
-// The live judgment: the best variant and its calibrated cut once the run is complete; before that v166's prompt, p >= 1/2
-export const SEO_LIVE = { v: 0, cut: 0.5 };
-export const seoUseBest = () => {
-  const m = BENCH.m; if (!m || m.best == null || BENCH.i < BENCH_Q) return;
-  const cut = m.cut == null ? Infinity : m.cut;
-  if (SEO_LIVE.v !== m.best) SEOJ.clear(); // scores from another prompt mean something else
-  SEO_LIVE.v = m.best; SEO_LIVE.cut = cut;
-};
-let BENCH_RUN = null;
-export const benchSchedule = () => {
-  try { const j = JSON.parse(fs.readFileSync(benchFile(), "utf8")); if (j && Array.isArray(j.rows)) { BENCH.i = j.i; BENCH.rows = j.rows; if (BENCH.rows.length) BENCH.m = benchMetrics(BENCH.rows); if (BENCH.i >= BENCH_Q) { BENCH.state = "done"; seoUseBest(); } } } catch {}
-  if (process.env.CT_NO_TIMERS || BENCH_RUN) return;
-  BENCH_RUN = (async () => {
-    await sleep(180000); // after the eval's start
-    for (let fails = 0; BENCH.state !== "done" && fails < 5;) {
-      try { if (await benchStep()) { fails = 0; await sleep(15000); } else if (BENCH.state !== "done") { fails++; await sleep(60000 * fails); } }
-      catch (e) { BENCH.err = String((e && e.message) || e).slice(0, 120); fails++; await sleep(60000 * fails); }
-    }
-    if (BENCH.state !== "done") { BENCH.state = "stopped"; try { statusSoon(); } catch {} }
-  })().finally(() => { BENCH_RUN = null; });
-};
-export const benchStatus = () => ({ state: BENCH.state, ...(BENCH.m || { q: `${BENCH.i}/${BENCH_Q}` }), ...(BENCH.err ? { err: BENCH.err } : {}), live: SEO_LIVE.v });

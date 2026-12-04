@@ -1247,7 +1247,7 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
   expect(B._ll.indexOf(Math.max(...B._ll))).toBeGreaterThan(0);
   const u = { seen: 0, hits: 0 }; for (let i = 0; i < 20; i++) srv.seoStep(B, u, i >= 8);
   expect(srv.seoIs(B, u)).toBe(true);
-  // Judgments: queued after a search, made in one /rank call with the task, never while a search is in flight
+  // Page kinds: queued after a search, read at idle, never while a search is in flight (v183: no SEO judgment)
   srv._seoReset();
   const calls = [];
   srv._setVis("http://fake");
@@ -1261,21 +1261,16 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
     expect(calls.length).toBe(0);
     srv.seoBusy(-1);
     await srv.seoDrain();
-    // 1 SEO call, then M6's 7 kind calls (one per kind) for the same 2 results
-    expect(calls.length).toBe(8);
-    expect(calls[0].tasks.length).toBe(2);
-    expect(calls.slice(1).every((c) => c.docs.length === 2)).toBe(true);
+    // M6's 7 kind calls (one per kind) for the same 2 results, no SEO call
+    expect(calls.length).toBe(7);
+    expect(calls.every((c) => c.docs.length === 2 && !/SEO/.test(c.tasks[0]))).toBe(true);
     expect(srv.kindStatus().judged).toBe(2);
     expect(Object.keys(srv.kindOf("https://farm.io/a")).sort()).toEqual(["forum", "news", "paper", "paywall", "puzzle", "shop", "social"]);
     // side-by-side counts: "buy now"/"Best x" is COMMERCE by the list; the fake model says yes to farm.io for every kind
     expect(srv.kindStatus().shop).toMatch(/^\d+\/\d+\/\d+$/);
     expect(srv.listKinds("www.nytimes.com", "x")).toMatchObject({ paywall: true, paper: false });
     expect(srv.listKinds("old.reddit.com", "x").forum).toBe(true);
-    expect(calls[0].tasks[0]).toMatch(/SEO or affiliate/);
-    const r = res();
-    expect(srv.seoMark(r)).toBe(1);
-    expect(r.results[0].ctSeo).toBe(1);
-    expect(r.results[1].ctSeo).toBeUndefined();
+    expect(srv.seoMark).toBeUndefined();
     expect(srv.seoQueue(res())).toBe(0);
   } finally { globalThis.fetch = realFetch; srv._setVis("http://ct-vision:8077"); srv._seoReset(); }
   // Quick backs: a site you keep leaving quickly, more than your rate at its Google position predicts
@@ -1425,64 +1420,15 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
   expect(st.kind.forum.n).toBeGreaterThan(0);
   expect(st.seo.files[0]).toBe("serps.jsonl.gz 500MB");
   expect(st.kind.forum.prior).toBeGreaterThan(0);
-  const { kindCut, evalCal } = ix;
+  const { kindCut, kindYes } = ix;
   expect(kindCut("forum")).toBe(st.kind.forum.cut == null ? Infinity : st.kind.forum.cut);
   expect(kindCut("puzzle")).toBe(0.5); // no labeled set: the model's own p >= 1/2
-  expect(evalCal()).toEqual({ fold: st.rel.fold });
+  expect(st.rel).toMatchObject({ lowN: 1, lowOff: 1 }); // v183: the off passage scores below AI_LOW
+  expect(st.rel.fold).toBeUndefined();
+  expect(kindYes("puzzle", 0.6)).toBe(true); expect(kindYes("puzzle", 0.4)).toBe(false);
+  expect(st.seobench).toBeUndefined();
   expect(JSON.stringify(st)).not.toContain("passage"); // metrics only
   _setVis("http://ct-vision:8077");
 });
 
-// v178: kind base rates by EM on live scores; the anti-SEO benchmark
-import { emPrior, kindYes, kindPrior, _kindScoresReset, blockDomains, benchListed, aucSe, benchMetrics, benchStep, BENCH, SEO_LIVE, seoUseBest, _benchUrls } from "../files/index.js";
-test("v178: EM prior recovers the mix; kindYes uses it", () => {
-  // balanced P 0.9 for a quarter of the scores, 0.1 for the rest: LR 9 vs 1/9 -> the base rate settles near 1/4
-  const pbs = [...Array(25).fill(0.9), ...Array(75).fill(0.1)];
-  const pi = emPrior(pbs, 0.5);
-  expect(pi).toBeGreaterThan(0.15); expect(pi).toBeLessThan(0.3);
-  expect(emPrior([], 0.07)).toBe(0.07);
-  _kindScoresReset();
-  EVAL.blk = { forum: [[0, 50, 5], [0.01, 50, 45]] }; EVAL.res = { kind: { forum: { prior: 0.07 } } };
-  for (let i = 0; i < 30; i++) kindYes("forum", 0.5);
-  for (let i = 0; i < 70; i++) kindYes("forum", 0.001);
-  expect(kindPrior("forum")).toBeGreaterThan(0.2); // a third of your results score high: the rate rises from CORE's 0.07
-  expect(kindYes("forum", 0.5)).toBe(true);
-  expect(kindYes("forum", 0.001)).toBe(false);
-  EVAL.blk = null; EVAL.res = null; _kindScoresReset();
-});
-test("v178: block list parse, listed by parent domain, AUC SE, metrics", () => {
-  const lab = blockDomains("---\nname: x\n# c\n*://*.spam.com/*\n*://farm.net/*\n*://www.kit.com/*\nbad line\n");
-  expect([...lab]).toEqual(["spam.com", "farm.net", "kit.com"]);
-  expect(benchListed("blog.spam.com", lab)).toBe(true);
-  expect(benchListed("notspam.com", lab)).toBe(false);
-  expect(aucSe(0.8, 50, 500)).toBeGreaterThan(0.01);
-  const rows = [["spam.com", 1, 0.9, 0.2, 0.5], ["a.org", 0, 0.1, 0.3, 0.5], ["b.org", 0, 0.2, 0.1, 0.5], ["spam.com", 1, 0.8, 0.4, 0.5]];
-  const m = benchMetrics(rows);
-  expect(m.auc[0]).toBe(1); expect(m.best).toBe(0); expect(m.sites).toBe("1/3");
-  expect(m.dom[0]).toBe(1);
-});
-test("v178: bench step runs a public query through degoog's search directly and judges each result per variant", async () => {
-  const srv = Bun.serve({ port: 0, fetch(req) {
-    const u = new URL(req.url);
-    if (u.pathname === "/q") return new Response("1\tbest x\n2\tbest y\n");
-    if (u.pathname === "/l") return new Response("*://*.spam.com/*\n");
-    if (u.pathname === "/rank") return req.json().then((b) => Response.json({ s: b.docs.map((d) => (/spam\.com/.test(d) ? 0.8 : 0.01)) }));
-    if (u.pathname === "/health") return Response.json({});
-    return new Response("no", { status: 404 });
-  } });
-  const b = `http://localhost:${srv.port}`;
-  _benchUrls({ q: b + "/q", labels: [b + "/l"] }); _setVis(b); _evalIdleMs(0);
-  let calls = 0;
-  globalThis.__ctHS = async (p) => { calls++; return { results: [{ url: "https://www.spam.com/a", title: "Best " + p.query, snippet: "top picks" }, { url: "https://good.org/r", title: "Review", snippet: "we tested" }] }; };
-  globalThis.__ctHP = { searchType: "web", page: 1 };
-  Object.assign(BENCH, { state: "idle", i: 0, rows: [], qs: null, lab: null, m: null });
-  await benchStep();
-  srv.stop(true);
-  expect(calls).toBe(1);
-  expect(BENCH.rows.length).toBe(2);
-  expect(BENCH.rows[0].slice(0, 2)).toEqual(["spam.com", 1]);
-  expect(BENCH.rows[0].length).toBe(5); // site, label, 3 variants
-  // live judgment switches only once the run is complete
-  BENCH.m = benchMetrics(BENCH.rows); seoUseBest(); expect(SEO_LIVE.v).toBe(0); expect(SEO_LIVE.cut).toBe(0.5);
-  delete globalThis.__ctHS; delete globalThis.__ctHP; _setVis("http://ct-vision:8077");
-});
+

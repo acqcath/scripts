@@ -101,10 +101,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
-  seoBusy(1); // v166: the anti-SEO judgments wait while any search is being answered
-  // v178: degoog's own search function + a Web search's settings, for the anti-SEO benchmark (13-eval.js), which
-  // calls it directly so its public queries never pass through this hook
-  if (typeof hs === "function" && params && (!params.searchType || params.searchType === "web") && !(+params.page > 1)) { globalThis.__ctHS = hs; globalThis.__ctHP = params; }
+  seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
   try { searchSeen(); } catch {}
   // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
@@ -121,7 +118,6 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   // personalized order uses it only if it's in hand by then: it never adds a wait
   const pv = {};
   try { if (persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
-  try { seoMark(result); } catch {} // judged earlier: ctSeo (the page's anti-SEO reads it)
   try {
     await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
     let live = null;
