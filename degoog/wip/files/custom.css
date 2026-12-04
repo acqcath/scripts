@@ -761,7 +761,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
    source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="gib"]) { height: 122px; padding: 0; overflow: hidden; box-sizing: border-box; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"]) { height: 122px; padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip { height: auto; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }

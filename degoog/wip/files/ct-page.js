@@ -1,5 +1,5 @@
-// clean-titles v164
-const CT_VER = "v164";
+// clean-titles v165
+const CT_VER = "v165";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4760,7 +4760,7 @@ const ansCard = (a) => {
   const label = mk("div", "ct-ans-label");
   label.append(mk("span", "ct-ans-l", a.src ? `${a.label} · ${a.src}` : a.label), mk("span", "ct-ans-copied", "Copied"));
   box.append(label);
-  if (a.kind === "snippet" || a.kind === "gib") {
+  if (a.kind === "snippet" || a.kind === "nosnip") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
     // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
     // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
@@ -4774,7 +4774,9 @@ const ansCard = (a) => {
     else foot.append(mk("span", "ct-ans-src"));
     // ✦ AI: the same spot answered by the AI instead (v161 ⚑: "there should always be an option to switch snippet to
     // ai"); tap again for the snippet. Kept per search for this tab.
-    if (AI_ON.on) { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); foot.append(k); }
+    // v165 ⚑: always there, also with ai-summary's own panel off (this plugin's AI needs only its model); with no model
+    // the tap says so in the card instead of the button going missing
+    { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); foot.append(k); }
     box.append(foot);
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
@@ -4784,7 +4786,7 @@ const ansCard = (a) => {
     v.append(a.value);
     box.append(v);
   }
-  if (a.detail && a.kind !== "sports" && a.kind !== "gib") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.detail && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
   if (a.kind === "sports") {
     // Label line: "NFL · Final" or "NFL · ● Live · Q3 4:12" (pulsing red dot); then logos, teams and scores
     const l = box.querySelector(".ct-ans-l");
@@ -4866,8 +4868,9 @@ const snipFit = (tx) => {
 // spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
 // to the three lines; a tap on the text opens the rest. The choice is kept per search for this tab (ct-snipai).
 const SUMC = new Map();
-const snipAIKeep = (q, on) => { try { const m = JSON.parse(sessionStorage.getItem("ct-snipai") || "[]").filter((x) => x !== q); if (on) m.push(q); sessionStorage.setItem("ct-snipai", JSON.stringify(m.slice(-50))); } catch {} };
-const snipAIWas = (q) => { try { return JSON.parse(sessionStorage.getItem("ct-snipai") || "[]").includes(q); } catch { return false; } };
+// Per search: true = AI chosen, false = snippet chosen (a search with no snippet starts on the AI: v165)
+const snipAIKeep = (q, on) => { try { const m = JSON.parse(sessionStorage.getItem("ct-snipai2") || "[]").filter((x) => x[0] !== q); m.push([q, !!on]); sessionStorage.setItem("ct-snipai2", JSON.stringify(m.slice(-50))); } catch {} };
+const snipAIWas = (q) => { try { const x = JSON.parse(sessionStorage.getItem("ct-snipai2") || "[]").find((y) => y[0] === q); return x ? x[1] : undefined; } catch { return undefined; } };
 const snipAI = (box, on) => {
   const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
   if (!a || !tx || !lab || !b) return;
@@ -4881,14 +4884,17 @@ const snipAI = (box, on) => {
     snipFit(tx); return;
   }
   box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
-  lab.textContent = "✦ AI summary"; b.textContent = "Snippet";
+  lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : "Snippet";
   tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
   p.then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
-    tx.replaceChildren(mk("span", "ct-snip-s", t || "AI summary unavailable right now. Tap Snippet to go back."));
+    // No answer: why, in the same lines (no model set at all, or the model didn't answer); a random-letters search
+    // still says so (the plain check)
+    const why = AI_ON.model === false ? "AI summary off: no AI model is set (Settings → Plugins → AI Summary → Model)." : "AI summary unavailable right now.";
+    tx.replaceChildren(mk("span", "ct-snip-s", t || (a.gib ? `${a.value}. ${why}` : why)));
     snipFit(tx);
   });
 };
@@ -4967,7 +4973,12 @@ const ansPass = () => {
       // Nothing to quote and the search is clearly random letters that no result names (v161 ⚑): say so in the spot
       else if (!f) {
         const every = [...document.querySelectorAll("#results-list .result-item")].map(info).filter(Boolean);
-        if (CT.gibberish(q, every)) ansVal = { kind: "gib", label: "No match", value: `“${q}” looks like random letters, not a word or a name`, detail: "None of the results are about it." };
+        // v165 ⚑ ("if there's nothing then it should be ai, and if its clearly gibberish then the ai should say its
+        // gibberish"): the same fixed-size card, opened on the AI's answer (its prompt says gibberish only when it
+        // clearly is); the plain check's sentence is what "Hide AI" shows, and the fallback if the AI can't answer
+        const gib = CT.gibberish(q, every);
+        ansVal = gib ? { kind: "nosnip", gib: true, label: "No match", value: `“${q}” looks like random letters, not a word or a name`, detail: "None of the results are about it." }
+          : { kind: "nosnip", label: "No snippet", value: "No sentence in these results is about the search", detail: "" };
       }
     }
   }
@@ -4983,7 +4994,8 @@ const ansPass = () => {
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
-  if (card.querySelector(".ct-snip-ai") && snipAIWas(curQ().trim().toLowerCase())) snipAI(card, true);
+  const was = snipAIWas(curQ().trim().toLowerCase());
+  if (card.querySelector(".ct-snip-ai") && (was === true || (was === undefined && ansVal.kind === "nosnip"))) snipAI(card, true);
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {
@@ -5311,7 +5323,16 @@ const kpPass = () => {
 // are drawn, so it goes in before paint only when it can (never pushing seen results): otherwise at the first result
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
-const prodCard = (j, q) => (j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null);
+// v165 ⚑ (a made-up word got a GitHub repo card, its page scored 0.003 by the answer AI): a card shows only when it
+// names the search, or the answer AI says its page is about the search (AI_LOW, the same line results fold at)
+const prodAbout = (d, q) => {
+  if (!d) return null;
+  const words = CT.relWords(q);
+  if (!words.length || CT.matchShare(words, `${d.link || ""} ${d.name || ""} ${d.what || ""}`) > 0) return d;
+  const ai = d.link ? AIW.get(aiKey(d.link)) : null;
+  return ai && ai.p >= AI_LOW ? d : null;
+};
+const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null, q);
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {

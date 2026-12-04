@@ -1130,6 +1130,13 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(document.querySelector("#results-list").firstElementChild.classList.contains("ct-gl-prod")).toBe(true);
   expect(document.querySelector("#at-a-glance > .ct-ai")).not.toBeNull();
   expect(document.querySelector("#at-a-glance .ct-ans")).toBeNull(); // the AI answers in the spot instead of the store's line
+  // v165 ⚑: a card that names nothing of the search and whose page the answer AI scores off-topic never shows
+  const src = { name: "someone/vibe-trend-classifier", what: "Python repository", facts: [["Stars", "0"]], src: { t: "github.com", u: "https://github.com/someone/vibe-trend-classifier" } };
+  const jres = [{ url: "https://github.com/someone/vibe-trend-classifier", title: "someone/vibe-trend-classifier", snippet: "Vibration trend classifier." }, ...res];
+  const jaiw = jres.map((r) => [aiKeyT(r.url), { p: 0.003, best: null }]);
+  ({ document, errors } = await run("qwvbnkdf", { res: jres, aiw: jaiw, prw: [["qwvbnkdf", { n: "qwvbnkdf", v: null, src }]] }));
+  expect(errors).toEqual([]);
+  expect(document.querySelector(".ct-gl-prod")).toBeNull();
 });
 
 // v161 ⚑: every search gets a snippet (any wording), the snippet can switch to the AI in place, random letters say so
@@ -1153,18 +1160,44 @@ test("page: a one-word search gets a snippet; ✦ AI swaps it for the AI's answe
   await new Promise((x) => setTimeout(x, 30));
   expect(box.querySelector(".ct-snip").textContent).toContain("small round counter");
   expect(box.querySelector(".ct-ans-l").textContent).toBe("✦ AI summary");
-  expect(r.win.sessionStorage.getItem("ct-snipai")).toContain("zorbel");
+  expect(r.win.sessionStorage.getItem("ct-snipai2")).toContain('["zorbel",true]');
   box.querySelector(".ct-snip-ai").dispatchEvent(new r.win.MouseEvent("click", { bubbles: true }));
   expect(box.querySelector(".ct-snip").textContent).toContain("small round object");
-  // AI summary off: still a snippet, no switch
-  const off = await run("zorbel", { res });
+  // ai-summary's panel off: still a snippet, and the switch is still there (v165 ⚑); with no model set the AI's
+  // lines say so instead of the button going missing
+  const off = await run("zorbel", { res, store: { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: false } }) } });
   expect(off.document.querySelector("#at-a-glance > .ct-ans")?.textContent || "").toContain("small round object");
-  expect(off.document.querySelector(".ct-snip-ai")).toBeNull();
-  // clearly random letters no result names: the spot says so (same card size)
-  const g = await run("xqzvbnkt", { res: [{ url: "https://a.example.com/1", title: "Shop deals", snippet: "Great prices every day." }] });
+  const ob = off.document.querySelector(".ct-snip-ai");
+  expect(ob).not.toBeNull();
+  ob.dispatchEvent(new off.win.MouseEvent("click", { bubbles: true }));
+  await new Promise((x) => setTimeout(x, 30));
+  expect(off.document.querySelector(".ct-snip").textContent).toContain("no AI model is set");
+  // v165 ⚑: clearly random letters no result names: the card opens on the AI's answer (it says gibberish), with
+  // ai-summary's panel off too; "Hide AI" shows the plain check's sentence
+  const gres = [{ url: "https://a.example.com/1", title: "Shop deals", snippet: "Great prices every day." }];
+  const gstore = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: true } }) };
+  const g = await run("xqzvbnkt", { res: gres, store: gstore, bridge: { sumai: { data: { a: "This looks like gibberish, not a word or a name." }, delay: 5 } } });
+  expect(g.errors).toEqual([]);
   const n = g.document.querySelector("#at-a-glance > .ct-ans");
-  expect(n?.dataset.kind).toBe("gib");
+  expect(n?.dataset.kind).toBe("nosnip");
+  expect(n.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(3);
+  await new Promise((x) => setTimeout(x, 30));
+  expect(n.querySelector(".ct-snip").textContent).toContain("gibberish");
+  expect(n.querySelector(".ct-ans-l").textContent).toBe("✦ AI summary");
+  const hb = n.querySelector(".ct-snip-ai");
+  expect(hb.textContent).toBe("Hide AI");
+  hb.dispatchEvent(new g.win.MouseEvent("click", { bubbles: true }));
   expect(n.textContent).toContain("random letters");
+  // the AI can't answer: the plain check still says random letters
+  const gf = await run("xqzvbnkt", { res: gres, store: gstore, bridge: { sumai: { data: { a: null }, delay: 5 } } });
+  await new Promise((x) => setTimeout(x, 30));
+  expect(gf.document.querySelector("#at-a-glance > .ct-ans .ct-snip").textContent).toContain("random letters");
+  // a real search whose results quote nothing about it: the AI answers in the same card (not an empty spot)
+  const ns = await run("plumbus repair", { res: gres, store: gstore, bridge: { sumai: { data: { a: "A plumbus is fixed by re-smoothing its fleeb." }, delay: 5 } } });
+  await new Promise((x) => setTimeout(x, 30));
+  const nb = ns.document.querySelector("#at-a-glance > .ct-ans");
+  expect(nb?.dataset.kind).toBe("nosnip");
+  expect(nb.textContent).toContain("fleeb");
 });
 
 // v155 ⚑: the snippet shown for a search comes back for the same search even when the AI's verdicts are gone
