@@ -235,6 +235,37 @@ export const persGateOn = (acc) => !!acc && seoVerdict({ seen: acc.w + acc.l, hi
 
 // ----- Shadow run: at idle after a recorded search, replay what finished since last time -----
 let PGATE = null;
+// ===== M3b (4): your quick backs as anti-SEO evidence (Personalized results on only) =====
+// A quick back = you opened a result, came back within the short-stay component of your own dwell fit (dwellCut, only
+// when BIC prefers two components) and opened another result of the same search. Per site: quick backs seen vs the
+// number expected from your quick-back rate at the same Google position (exposure: every unmoved appearance counts,
+// opened or not), Gamma(1,1) prior on the ratio (= no difference). A site whose ratio is above 1 with 95% posterior
+// probability counts as showing a sign on each appearance (server/06 seoReport); it reverses itself like the others.
+let PQUICK = new Set();
+const gammaAbove1 = (k, b) => { let t = Math.exp(-b), s = t; for (let j = 1; j <= k; j++) { t *= b / j; s += t; } return s; }; // P(Gamma(k+1, b) > 1)
+export const persQuickFrom = (H) => {
+  const out = new Set();
+  if (!H || H.dwellCut == null) return out;
+  const n = [], q = [], imp = [];
+  for (const u of H.units) {
+    if (!u.done) continue;
+    const quick = new Set();
+    u.opens.forEach((o, k) => { if (k < u.opens.length - 1 && o.away != null && o.away <= H.dwellCut) quick.add(o.u); });
+    for (const e of u.r) {
+      if (!Array.isArray(e) || e[3] || typeof e[1] !== "number") continue;
+      const p = e[1], y = quick.has(e[0]);
+      n[p] = (n[p] || 0) + 1; if (y) q[p] = (q[p] || 0) + 1;
+      imp.push([persHost(e[0]), p, y]);
+    }
+  }
+  const Q = new Map(), E = new Map();
+  for (const [h, p, y] of imp) { if (!h) continue; E.set(h, (E.get(h) || 0) + (q[p] || 0) / n[p]); if (y) Q.set(h, (Q.get(h) || 0) + 1); }
+  for (const [h, e] of E) { const k = Q.get(h) || 0; if (k && gammaAbove1(k, e + 1) >= 0.95) out.add(h); }
+  return out;
+};
+const quickHas = (S, d) => { if (S.has(d)) return true; for (const h of S) if (h.endsWith(`.${d}`)) return true; return false; };
+export const persQuick = () => (PERSONAL && PQUICK.size ? { has: (d) => quickHas(PQUICK, d) } : { has: () => false });
+export const _persQuickSet = (a) => { PQUICK = new Set(a || []); };
 const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
 const persLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
 let PRUN = null;
@@ -247,6 +278,7 @@ export const persShadow = () => {
       // Only units after the last one replayed (the log's older half going never restarts the count)
       const g = gateRead(), acc = persReplay(H, { w: g.w || 0, l: g.l || 0, t: g.t || 0 });
       PGATE = { ...acc, on: persGateOn(acc) };
+      PQUICK = persQuickFrom(H);
       if (PERSONAL) { fs.mkdirSync(persDir(), { recursive: true }); fs.writeFileSync(PERS_GATE(), JSON.stringify(PGATE)); }
       return PGATE;
     } catch { return null; } finally { PRUN = null; }

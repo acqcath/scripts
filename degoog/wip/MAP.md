@@ -129,13 +129,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Will ai-summary answer? (so the page reserves its spot only when the summary is sure to come)** :73
   - `aiStatus` :76
 
-## server/06-seo.js (81 lines)
+## server/06-seo.js (131 lines)
 - **Anti-SEO auto-Lower** :2
   - `autoFile` :11
   - `readAuto` :13
   - `autoList` :14
-  - `seoReport` :16
-  - `seoGiveBack` :63
+  - `seoRate` :22
+  - `seoStep` :23
+  - `seoIs` :29
+  - `seoReport` :30
+  - `seoDoc` :85
+  - `seoMark` :86
+  - `seoQueue` :87
+  - `seoBusy` :95
+  - `seoDrain` :96
+  - `seoStatus` :109
+  - `_seoReset` :110
+  - `seoGiveBack` :113
 
 ## server/07-typo.js (453 lines)
 - **Typo fixing and related searches, without Google** :2
@@ -262,7 +272,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persHas` :230
   - `persSet` :231
 
-## server/10-pers.js (263 lines)
+## server/10-pers.js (295 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -278,16 +288,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persOrder` :195
   - `persReplay` :216
   - `persGateOn` :234
-  - `gateRead` :238
-  - `persLines` :239
-  - `persShadow` :241
-  - `persShadowSoon` :256
-  - `persGate` :257
-  - `_persGateReset` :258
-  - `splitSeen` :261
-  - `persSplit` :262
+- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :238
+  - `gammaAbove1` :245
+  - `persQuickFrom` :246
+  - `quickHas` :266
+  - `persQuick` :267
+  - `_persQuickSet` :268
+  - `gateRead` :269
+  - `persLines` :270
+  - `persShadow` :272
+  - `persShadowSoon` :288
+  - `persGate` :289
+  - `_persGateReset` :290
+  - `splitSeen` :293
+  - `persSplit` :294
 
-## server/11-rank.js (305 lines)
+## server/11-rank.js (311 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -303,23 +319,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :96
   - `rankWait` :97
   - `globalThis.__ctResults` :98
-- **Video channels (v164)** :116
-  - `ytId` :123
-  - `chOf` :133
-  - `chWith` :145
-- **Thin Web results look wider (v160)** :152
-  - `relaxQ` :161
-  - `widen` :168
-- **Google's order leads (v153)** :198
-  - `googleLead` :208
-  - `leadStatus` :218
-- **Engine health from your own searches (v152)** :220
-  - `engFailing` :226
-  - `engAdd` :227
-  - `engStatus` :241
-  - `ctResults` :247
-  - `prodWith` :268
-  - `rankPart` :274
+- **Video channels (v164)** :122
+  - `ytId` :129
+  - `chOf` :139
+  - `chWith` :151
+- **Thin Web results look wider (v160)** :158
+  - `relaxQ` :167
+  - `widen` :174
+- **Google's order leads (v153)** :204
+  - `googleLead` :214
+  - `leadStatus` :224
+- **Engine health from your own searches (v152)** :226
+  - `engFailing` :232
+  - `engAdd` :233
+  - `engStatus` :247
+  - `ctResults` :253
+  - `prodWith` :274
+  - `rankPart` :280
 
 ## server/12-routes.js (543 lines)
   - `statusNow` :7
@@ -590,7 +606,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :73
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
-## core.js (689 lines)
+## core.js (690 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -639,49 +655,50 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snipWords` :385
   - `overlap` :392
   - `seoSigns` :396
-  - `seoSure` :420
-  - `seoVerdict` :421
-- **Paywall tag** :423
-  - `paywalled` :428
-- **Snippet cleanup** :430
-  - `cleanSnippet` :434
-  - `doiPublisher` :444
-  - `joinBroken` :455
-  - `tidyText` :467
-  - `dateLabel` :495
-  - `relDate` :502
-- **Patterns ("paste anything")** :513
-  - `upsValid` :515
-  - `isbnValid` :522
-  - `cmuCourse` :529
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :541
-  - `tabLow` :551
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :562
-  - `relToks` :568
-  - `relWords` :570
-  - `relIdent` :575
-  - `relHit` :576
-  - `matchShare` :577
-  - `relJudgeable` :583
-  - `relCore` :587
-  - `related` :594
-  - `topicToks` :600
-  - `topicOf` :601
-  - `tidyTitle` :613
-  - `fmtShares` :624
-  - `boxWorth` :625
-  - `blockPick` :630
-  - `boxSpot` :638
-  - `boxAt` :639
-  - `cutMedian` :645
-  - `blockGo` :646
-  - `blockShare` :649
-- **M4: answer shape and contested check, from the needs call** :650
-  - `shapePick` :652
-  - `questionStyle` :659
-  - `prodShow` :663
-  - `resultsSubject` :668
-  - `cardOff` :683
+  - `seoSure` :419
+  - `seoVerdict` :420
+  - `betaAbove` :422
+- **Paywall tag** :424
+  - `paywalled` :429
+- **Snippet cleanup** :431
+  - `cleanSnippet` :435
+  - `doiPublisher` :445
+  - `joinBroken` :456
+  - `tidyText` :468
+  - `dateLabel` :496
+  - `relDate` :503
+- **Patterns ("paste anything")** :514
+  - `upsValid` :516
+  - `isbnValid` :523
+  - `cmuCourse` :530
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :542
+  - `tabLow` :552
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :563
+  - `relToks` :569
+  - `relWords` :571
+  - `relIdent` :576
+  - `relHit` :577
+  - `matchShare` :578
+  - `relJudgeable` :584
+  - `relCore` :588
+  - `related` :595
+  - `topicToks` :601
+  - `topicOf` :602
+  - `tidyTitle` :614
+  - `fmtShares` :625
+  - `boxWorth` :626
+  - `blockPick` :631
+  - `boxSpot` :639
+  - `boxAt` :640
+  - `cutMedian` :646
+  - `blockGo` :647
+  - `blockShare` :650
+- **M4: answer shape and contested check, from the needs call** :651
+  - `shapePick` :653
+  - `questionStyle` :660
+  - `prodShow` :664
+  - `resultsSubject` :669
+  - `cardOff` :684
 
 ## answers.js (966 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
@@ -782,7 +799,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (113 lines)
+## inline.js (114 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)
