@@ -76,10 +76,14 @@ export const sportsFor = async (q, now = Date.now()) => {
 export const aiStatus = (data) => {
   try {
     const all = JSON.parse(fs.readFileSync(process.env.DEGOOG_PLUGIN_SETTINGS_FILE || `${data}/plugin-settings.json`, "utf8"));
-    const a = all && all["ai-summary-slot"];
+    const k = all && Object.keys(all).find((x) => x.toLowerCase() === "ai-summary-slot");
+    const a = k && all[k];
     const yes = (v) => v === true || v === "true";
-    if (!a || !String(a.model || "").trim() || yes(a.disabled)) return { on: false };
-    return { on: true, qmark: yes(a.questionMarkOnly) };
-  } catch { return { on: false }; }
+    // model: a model is set, so this plugin's own AI answers (/sumai: the snippet's ✦ AI, a search with no snippet)
+    // even with ai-summary's panel switched off (v165 ⚑)
+    const model = !!(a && String(a.model || "").trim());
+    if (!model || yes(a.disabled)) return { on: false, model };
+    return { on: true, qmark: yes(a.questionMarkOnly), model };
+  } catch { return { on: false, model: false }; }
 };
 

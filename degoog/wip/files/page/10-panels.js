@@ -286,7 +286,16 @@ const kpPass = () => {
 // are drawn, so it goes in before paint only when it can (never pushing seen results): otherwise at the first result
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
-const prodCard = (j, q) => (j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null);
+// v165 ⚑ (a made-up word got a GitHub repo card, its page scored 0.003 by the answer AI): a card shows only when it
+// names the search, or the answer AI says its page is about the search (AI_LOW, the same line results fold at)
+const prodAbout = (d, q) => {
+  if (!d) return null;
+  const words = CT.relWords(q);
+  if (!words.length || CT.matchShare(words, `${d.link || ""} ${d.name || ""} ${d.what || ""}`) > 0) return d;
+  const ai = d.link ? AIW.get(aiKey(d.link)) : null;
+  return ai && ai.p >= AI_LOW ? d : null;
+};
+const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null, q);
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {

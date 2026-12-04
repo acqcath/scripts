@@ -116,7 +116,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `srcCard` :342
   - `srcFor` :352
 
-## server/05-sports.js (86 lines)
+## server/05-sports.js (90 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
   - `normT` :8
   - `espnTeams` :9
@@ -532,7 +532,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :188
   - `groups` :189
 
-## page/09-answers.js (439 lines)
+## page/09-answers.js (451 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -544,19 +544,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeBody` :103
   - `sidesPass` :127
   - `ansCard` :169
-  - `livePoll` :244
-  - `fitLine` :263
-  - `snipFit` :271
-  - `snipAIKeep` :282
-  - `snipAIWas` :283
-  - `snipAI` :284
-  - `endOf` :320
-  - `snipMem` :329
-  - `ansPass` :337
-  - `ansCopy` :402
-  - `onlyPass` :416
+  - `livePoll` :246
+  - `fitLine` :265
+  - `snipFit` :273
+  - `snipAIKeep` :285
+  - `snipAIWas` :286
+  - `snipAI` :287
+  - `endOf` :326
+  - `snipMem` :335
+  - `ansPass` :343
+  - `ansCopy` :414
+  - `onlyPass` :428
 
-## page/10-panels.js (380 lines)
+## page/10-panels.js (389 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -574,10 +574,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceSwap` :232
   - `glanceOn` :246
   - `kpPass` :251
-  - `prodCard` :289
-  - `prodEarly` :291
-  - `productPass` :299
-  - `sideRow` :347
+  - `prodAbout` :291
+  - `prodCard` :298
+  - `prodEarly` :300
+  - `productPass` :308
+  - `sideRow` :356
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
