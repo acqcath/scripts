@@ -857,25 +857,31 @@ test("page M4: a shaped answer fills the AI spot (same box), falls back to ai-su
   expect(box2 && box2.classList.contains("ct-shape")).toBe(false); // the plain AI spot again
 });
 
-test("page M4: both-sides panel only below the screen, only for a real split", async () => {
+test("v188: the top box draws the format the glance picked (contested verdict first, no Both sides panel; command with Copy; best-X counts)", async () => {
   const res = Array.from({ length: 8 }, (_, i) => ({ title: `Is coffee bad for your heart research ${i + 1}`, url: `https://c${i}.example.com/coffee-heart-${i}`, snippet: "Coffee and heart health: what the research on coffee says about your heart." }));
-  const needs = { n: { f: { video: 0.1, image: 0.1, text: 0.8 }, n: { question: 0.9, doing: 0.1, knowing: 0.5 }, b: { web: 0.5 }, s: { plain: 1 }, ms: 5, cut: 9 } };
-  const d = { d: { split: true, a: { claim: "Moderate coffee lowers heart risk", src: [0] }, b: { claim: "Coffee raises blood pressure", src: [1] } } };
-  const calls = [];
-  const a = await run("is coffee bad for your heart", { res, calls, engines: 40, bridge: { needs: { data: needs, delay: 5 }, sides: { data: d, delay: 5 } } });
-  await new Promise((r) => setTimeout(r, 40));
-  expect(a.errors).toEqual([]);
-  expect(calls.some((c) => c.route === "sides")).toBe(true);
-  expect(a.document.querySelector(".ct-sides")).toBe(null); // nothing below the screen yet (all at top 0 here)
-  Object.defineProperty(a.win, "innerHeight", { value: -1, configurable: true });
-  a.win.dispatchEvent(new a.win.Event("scroll"));
-  const s = a.document.querySelector(".ct-sides");
-  expect(s).toBeTruthy();
-  expect(s.querySelectorAll(".ct-sides-c").length).toBe(2);
-  const c2 = [];
-  await run("how to tie a tie", { res, calls: c2, engines: 40, bridge: { needs: { data: { n: { ...needs.n, n: { question: 0.1, doing: 0.9, knowing: 0.2 } } }, delay: 5 } } });
-  await new Promise((r) => setTimeout(r, 20));
-  expect(c2.some((c) => c.route === "sides")).toBe(false); // not a question: never asked
+  const draw = async (q, gl) => {
+    const calls = [];
+    const r = await run(q, { res, calls, engines: 40, bridge: { glance: { data: { a: gl }, delay: 5 } } });
+    await new Promise((x) => setTimeout(x, 40));
+    expect(r.errors).toEqual([]);
+    return { ...r, calls, card: r.document.querySelector("#at-a-glance > .ct-ans") };
+  };
+  const c = await draw("is coffee bad for your heart", { format: "contested", name: "Coffee", type: "", facts: [], lead: "Mostly no", pro: "3 cups a day is linked to lower heart risk", con: "Can raise blood pressure", n: 5, of: 7 });
+  expect(c.card.querySelector(".ct-ans-l").textContent).toBe("Results disagree");
+  expect(c.card.querySelector(".ct-snip").textContent).toMatch(/^Mostly no · 5 of 7 results/);
+  expect(c.card.querySelector(".ct-snip").textContent).toContain("Against Can raise blood pressure");
+  expect(c.calls.some((x) => x.route === "sides")).toBe(false); // the Both sides panel is gone
+  expect(c.document.querySelector(".ct-sides")).toBe(null);
+  const g = await draw("git undo last commit", { format: "steps", name: "", type: "", facts: [], cmd: "git reset --soft HEAD~1", ctx: "Keeps your changes staged" });
+  expect(g.card.querySelector(".ct-ans-l").textContent).toBe("Fix");
+  expect(g.card.querySelector(".ct-tb-cmd code").textContent).toBe("git reset --soft HEAD~1");
+  expect(g.card.querySelector(".ct-tb-copy").dataset.cmd).toBe("git reset --soft HEAD~1");
+  const b = await draw("best mechanical keyboard", { format: "best", name: "Mechanical keyboards", type: "", facts: [], items: [{ t: "Keychron Q1 Max", note: "", n: 5 }, { t: "Wooting 80HE", note: "gaming", n: 3 }], of: 6 });
+  expect(b.card.querySelector(".ct-ans-l").textContent).toBe("Most recommended");
+  expect([...b.card.querySelectorAll(".ct-tb-ol li")].map((x) => x.textContent)).toEqual(["Keychron Q1 Max · 5 of 6 results", "Wooting 80HE · 3 of 6 results · gaming"]);
+  const e = await draw("golden gate bridge", { format: "entity", name: "Golden Gate Bridge", type: "suspension bridge", facts: [{ k: "Opened", v: "May 27, 1937" }, { k: "Span", v: "1,280 m" }], sum: "Links San Francisco to Marin County." });
+  expect(e.card.querySelector(".ct-tb-h").textContent).toBe("Golden Gate Bridge · Suspension bridge");
+  expect(e.card.querySelectorAll(".ct-tb-kv .ct-tb-f").length).toBe(2);
 });
 
 test("page M5: opening a result sends only its block kind (no address) for the learning log", async () => {

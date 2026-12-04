@@ -1486,3 +1486,28 @@ test("v186: at-a-glance facts keep only what the results state", async () => {
   expect(S.glanceParse('{"facts": [["Height", "330 m"]]}', rs)).toBe(null); // one fact is not a glance
   expect(S.glanceParse("no json", rs)).toBe(null);
 });
+
+test("v188: glance formats: every field grounded, commands only as the results write them, counts computed here", async () => {
+  const S = await import("../files/index.js");
+  const rs = [
+    { t: "Undo the last commit - Stack Overflow", s: "Run git reset --soft HEAD~1 to undo the commit and keep your changes. Already pushed? Use git revert HEAD.", u: "https://stackoverflow.com/q/1" },
+    { t: "Best mechanical keyboards 2026", s: "Our picks: Keychron Q1 Max, Wooting 80HE and the NuPhy Air75.", u: "https://a.example.com/best" },
+    { t: "The 5 best keyboards", s: "Keychron Q1 Max is the best overall; Logitech MX Mechanical for office work.", u: "https://b.example.com/kb" },
+    { t: "Is coffee bad for you?", s: "Studies link 3 cups a day to lower heart risk. Others say it raises blood pressure.", u: "https://c.example.com/coffee" },
+  ];
+  const st = S.glanceParse(JSON.stringify({ format: "steps", name: "git", cmd: "git reset --soft HEAD~1", ctx: "Keeps your changes" }), rs);
+  expect(st.format).toBe("steps");
+  expect(st.cmd).toBe("git reset --soft HEAD~1");
+  // a command the results don't contain is never shown; with nothing else the steps card has no core: null
+  expect(S.glanceParse(JSON.stringify({ format: "steps", cmd: "git reset --hard HEAD~2" }), rs)).toBe(null);
+  const be = S.glanceParse(JSON.stringify({ format: "best", name: "keyboards", items: [["Wooting 80HE", "gaming"], ["Keychron Q1 Max", "overall"], ["Made Up KB", ""]] }), rs);
+  expect(be.items.map((x) => [x.t, x.n])).toEqual([["Keychron Q1 Max", 2], ["Wooting 80HE", 1]]); // counted, sorted, the unnamed one dropped
+  expect(be.of).toBe(4);
+  const co = S.glanceParse(JSON.stringify({ format: "contested", lead: "Mostly no", for: ["3 cups a day lowers heart risk", [4, 2]], against: ["It raises blood pressure", [1]] }), rs);
+  expect([co.format, co.lead, co.n, co.of]).toEqual(["contested", "Mostly no", 2, 3]);
+  // a contested answer with a made-up number falls back (no core -> other -> needs 2 facts -> null)
+  expect(S.glanceParse(JSON.stringify({ format: "contested", lead: "Mostly no", for: ["9 cups is fine", [1]], against: ["no", [2]] }), rs)).toBe(null);
+  const an = S.glanceParse(JSON.stringify({ format: "answer", name: "Coffee", lead: "3 cups a day", ctx: "linked to lower heart risk" }), rs);
+  expect([an.format, an.lead]).toEqual(["answer", "3 cups a day"]);
+  expect(S.glanceParse(JSON.stringify({ format: "answer", lead: "4 cups a day" }), rs)).toBe(null); // made-up number
+});

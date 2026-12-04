@@ -779,6 +779,32 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-info-f[hidden] { display: none; }
 .ct-info-f > b { font-weight: 600; }
 .ct-info-k { color: var(--text-secondary); }
+/* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
+   grid cells or list items that page/09 snipFit hides from the end; the picture floats right and goes first */
+.ct-snip > .ct-snip-s:not(span), .ct-tb-kv, .ct-tb-ol, .ct-tb-ul { display: block; }
+.ct-snip .ct-snip-s[hidden], .ct-tb-pic[hidden] { display: none !important; }
+.ct-tb-mut { color: var(--text-secondary); }
+.ct-tb-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-big { font-size: 30px; line-height: 40px; font-weight: 600; letter-spacing: -.01em; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-snip > .ct-tb-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+.ct-tb-f { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-f > b { font-weight: 600; }
+.ct-snip-open .ct-tb-f, .ct-snip-open .ct-tb-h, .ct-snip-open .ct-tb-vs > div { white-space: normal; }
+.ct-tb-kv .ct-info-k, .ct-tb-vs .ct-info-k { font-size: 14px; }
+.ct-snip > .ct-tb-ol, .ct-snip > .ct-tb-ul { margin: 0; padding-left: 0; list-style-position: inside; } /* inside: each item clips its own overflow ("…"), which would hide an outside number */
+.ct-tb-ol > li, .ct-tb-ul > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-snip-open .ct-tb-ol > li, .ct-snip-open .ct-tb-ul > li { white-space: normal; }
+.ct-snip > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 32px; margin: 2px 0 6px; padding: 0 4px 0 10px; border-radius: 6px; background: var(--bg-light); }
+.ct-tb-cmd > code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-copy { position: relative; flex: none; height: 26px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.ct-tb-copy::after { content: ""; position: absolute; inset: -6px; }
+.ct-snip > .ct-tb-vs { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
+.ct-tb-vs > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tb-vh { font-weight: 600; }
+.ct-tb-pic { float: right; width: 96px; height: 96px; margin: 4px 0 4px 12px; border-radius: 8px; object-fit: cover; background: var(--bg-light); }
+@media (max-width: 767px) { .ct-tb-pic { width: 72px; height: 72px; } }
+.ct-snip-more:not(.ct-snip-load) .ct-snip { cursor: pointer; }
+.ct-snip > .ct-tb-sum.ct-tb-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .ct-ans-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .ct-ans[data-copy]:hover .ct-ans-label::after { content: "⧉"; margin-left: 6px; font-size: 12px; color: var(--text-secondary); } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }
