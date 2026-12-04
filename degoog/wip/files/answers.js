@@ -925,6 +925,19 @@ export const featuredSnippet = (q, results) => {
 const SNIP_SOCIAL = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/;
 const SNIP_CTA = /^["“(]?(?:listen|watch|buy|shop|order|download|stream|play|sign up|subscribe|get|find|discover|explore|browse|click|see|check out|learn more|visit|shop now|save)\b/i;
 const snipOk = (s) => wholeSentence(s) && !PERSONAL.test(s) && !PER_MODEL.test(s) && !/\?$/.test(s) && !SNIP_CTA.test(s);
+// A store's own listing or product page (v182 ⚑ "cheap ice dispenser for freezer": "From amazon.com: Browse ice makers
+// and freezer trays…": "i find these kinds of reg snippets not very helpful"): its text is sales copy and listing
+// counts, never an answer, so no snippet picker quotes it (a review, guide or forum still can). The store hosts, or a
+// listing address on any shop (search / category / browse pages), or a title that counts listings.
+const SNIP_STORE = /(?:^|\.)(?:amazon\.[a-z.]+|ebay\.[a-z.]+|walmart\.com|bestbuy\.com|target\.com|costco\.com|samsclub\.com|homedepot\.com|lowes\.com|wayfair\.com|overstock\.com|aliexpress\.com|temu\.com|etsy\.com|newegg\.com|ikea\.com|kohls\.com|macys\.com|bjs\.com|menards\.com|acehardware\.com|ajmadison\.com|abt\.com|argos\.co\.uk|currys\.co\.uk|johnlewis\.com|bol\.com|otto\.de|mediamarkt\.[a-z.]+|flipkart\.com|rakuten\.[a-z.]+|mercadolibre\.[a-z.]+|alibaba\.com|shein\.com)$/i;
+const STORE_PATH = /\/(?:kp|browse|catalog|category|categories|shop|collections?|dept|department)\/|[?&](?:k|searchterm|st|keyword)=|\/N-[0-9a-z]+(?:$|[/?])|\/bn_\d/i;
+export const storePage = (r) => {
+  if (!r) return false;
+  const h = String(r.h || "").replace(/^www\./, ""); let u = null;
+  try { u = new URL(r.href || ""); } catch {}
+  const host = h || (u ? u.hostname.replace(/^www\./, "") : "");
+  return SNIP_STORE.test(host) || (!!u && STORE_PATH.test(u.pathname + u.search)) || /^\d[\d,+]*\+? (?:results|items|products)\b|\(\d+\+?\)|\bfor sale\b/i.test(String(r.title || ""));
+};
 export const leadSnippet = (q, results) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return null;

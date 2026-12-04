@@ -285,3 +285,13 @@ test("leadSnippet: any wording, skips I/you lines and store calls to action", ()
   const ai = rs.map((r, i) => (i === 2 ? { ...r, best: { s: "The meaning of ZORBEL is a small round counter from old games.", p: 0.4 } } : r));
   expect(A.leadSnippet("zorbel", ai)?.p).toBe(0.4);
 });
+
+// v182 ⚑: a store's listing page is sales copy, never the snippet's source (reviews, guides, forums still are)
+test("storePage: store hosts, listing addresses and listing-count titles", () => {
+  expect(A.storePage({ href: "https://www.amazon.com/widgets/s?k=widgets", h: "amazon.com", title: "Widgets" })).toBe(true);
+  expect(A.storePage({ href: "https://www.homedepot.com/b/Widgets/N-5yc1v", title: "Widget Kits" })).toBe(true);
+  expect(A.storePage({ href: "https://shop.example.com/collections/widgets", title: "Widgets" })).toBe(true);
+  expect(A.storePage({ href: "https://www.example.com/widgets", title: "25+ Widgets for sale" })).toBe(true);
+  expect(A.storePage({ href: "https://www.example-news.com/reviews/best-widgets", title: "Best widgets: tested and reviewed" })).toBe(false);
+  expect(A.storePage({ href: "https://www.reddit.com/r/widgets/comments/abc/which_widget", title: "Which widget?" })).toBe(false);
+});
