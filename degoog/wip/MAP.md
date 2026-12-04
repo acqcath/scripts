@@ -256,7 +256,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `histPage` :102
   - `load` :113
 
-## server/10-needs.js (253 lines)
+## server/10-needs.js (290 lines)
   - `needsParse` :22
   - `cutFile` :34
   - `readCuts` :36
@@ -275,28 +275,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sameParse` :84
   - `credit` :85
   - `learnSearch` :87
-  - `learnOpen` :105
-  - `SHOW_LEARN` :111
-  - `learnNudge` :112
-  - `_learnReset` :113
-  - `needsFor` :114
-- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :133
-  - `persDir` :141
-  - `persLog` :142
-  - `normQ` :147
-  - `gPos` :149
-  - `persCount` :150
-  - `persAppend` :166
-  - `recSearch` :182
-  - `persVec` :209
-  - `recEvent` :219
-  - `persStatus` :233
-  - `rmf` :236
-  - `persDrop` :237
-  - `persHas` :245
-  - `persSet` :246
+  - `learnOpen` :106
+  - `SHOW_LEARN` :112
+  - `learnNudge` :113
+  - `_learnReset` :114
+- **F6: layout learning (N) and the first-screen cutoff (C) prove themselves on your own searches** :116
+  - `betaDraw` :123
+  - `betaGreater` :124
+  - `armCounts` :131
+  - `armPick` :132
+  - `layoutArms` :134
+  - `layoutProve` :142
+  - `needsFor` :151
+- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :170
+  - `persDir` :178
+  - `persLog` :179
+  - `normQ` :184
+  - `gPos` :186
+  - `persCount` :187
+  - `persAppend` :203
+  - `recSearch` :219
+  - `persVec` :246
+  - `recEvent` :256
+  - `persStatus` :270
+  - `rmf` :273
+  - `persDrop` :274
+  - `persHas` :282
+  - `persSet` :283
 
-## server/10-pers.js (448 lines)
+## server/10-pers.js (450 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -324,23 +331,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persShadow` :286
   - `persShadowSoon` :304
   - `persGate` :305
-  - `_persGateReset` :306
-  - `splitSeen` :309
-  - `persSplit` :310
-- **M4: live, behind the replay gate, proven again by team-draft interleaving** :312
-  - `ilWins` :326
-  - `persLiveModel` :337
-  - `losing` :355
-  - `sittingCtx` :357
-  - `teamDraft` :364
-  - `persLive` :378
-  - `persRefind` :409
-  - `persLiveReady` :417
-  - `persVeto` :418
-  - `_persLiveSet` :419
-  - `persLiveFrom` :420
-- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :422
-  - `proveFrom` :434
+  - `persProve` :307
+  - `_persGateReset` :308
+  - `splitSeen` :311
+  - `persSplit` :312
+- **M4: live, behind the replay gate, proven again by team-draft interleaving** :314
+  - `ilWins` :328
+  - `persLiveModel` :339
+  - `losing` :357
+  - `sittingCtx` :359
+  - `teamDraft` :366
+  - `persLive` :380
+  - `persRefind` :411
+  - `persLiveReady` :419
+  - `persVeto` :420
+  - `_persLiveSet` :421
+  - `persLiveFrom` :422
+- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
+  - `proveFrom` :436
 
 ## server/11-rank.js (321 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -377,7 +385,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :284
   - `rankPart` :290
 
-## server/12-routes.js (572 lines)
+## server/12-routes.js (575 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -389,42 +397,42 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/vis` :111
   - route `/status` :124
   - route `/needs` :134
-  - route `/seen` :144
-  - route `/shape` :150
-  - route `/askai` :156
-  - route `/sumai` :162
-  - route `/sides` :168
-  - route `/speed` :174
-  - route `/cut` :180
-  - route `/rank` :186
-  - route `/near` :197
-  - route `/fix` :207
-  - route `/qs` :227
-  - route `/relay` :238
-  - route `/sites` :258
-  - route `/why` :276
-  - route `/wd` :281
-  - route `/product` :290
-  - route `/qv` :303
-  - route `/qvs` :311
-  - route `/arch` :320
-  - route `/kp` :328
-  - route `/ctx` :337
-  - route `/sports` :348
-  - route `/cmu` :356
-  - route `/eol` :364
-  - route `/aiimg` :374
-  - route `/seo` :384
-  - route `/history` :395
-  - route `/import` :405
-  - route `/delete` :411
-  - route `/refind` :417
-  - route `/rec` :423
-  - route `/prefs` :428
-  - route `/perf` :434
-  - route `/learn` :450
-  - route `/yt` :463
-  - route `/hd` :473
+  - route `/seen` :147
+  - route `/shape` :153
+  - route `/askai` :159
+  - route `/sumai` :165
+  - route `/sides` :171
+  - route `/speed` :177
+  - route `/cut` :183
+  - route `/rank` :189
+  - route `/near` :200
+  - route `/fix` :210
+  - route `/qs` :230
+  - route `/relay` :241
+  - route `/sites` :261
+  - route `/why` :279
+  - route `/wd` :284
+  - route `/product` :293
+  - route `/qv` :306
+  - route `/qvs` :314
+  - route `/arch` :323
+  - route `/kp` :331
+  - route `/ctx` :340
+  - route `/sports` :351
+  - route `/cmu` :359
+  - route `/eol` :367
+  - route `/aiimg` :377
+  - route `/seo` :387
+  - route `/history` :398
+  - route `/import` :408
+  - route `/delete` :414
+  - route `/refind` :420
+  - route `/rec` :426
+  - route `/prefs` :431
+  - route `/perf` :437
+  - route `/learn` :453
+  - route `/yt` :466
+  - route `/hd` :476
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
