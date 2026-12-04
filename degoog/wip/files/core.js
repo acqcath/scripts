@@ -320,6 +320,13 @@ export const sameCopy = (a, b) => !!a && !!b && within(a.t, b.t) && within(a.n, 
 // goes next. margin null = off: the order is returned as is. No quotas, no novelty bonus.
 const bag = (r) => new Set(plainWords(`${(r && r.title) || ""} ${(r && r.snippet) || ""}`).split(" ").filter(Boolean));
 export const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
+// Similar videos (v163, the user: "stack similar videos too not just copies"): two video titles are about the same
+// thing when, after packaging words (official, lyrics, HD, remastered…) and small words are dropped, they share 2+ words
+// and at least half of all their words (jaccard >= 0.5): "Band - Song (Lyrics)" ~ "Band - Song Live at Hall",
+// "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
+const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
+export const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
+export const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
 export const varietyOrder = (items, margin = null) => {
   if (margin == null || !(margin > 0) || items.some((r) => typeof r.ai !== "number")) return items.slice();
   const left = items.map((r) => ({ r, b: bag(r) })), out = [];

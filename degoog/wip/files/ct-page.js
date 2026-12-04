@@ -1,5 +1,5 @@
-// clean-titles v162
-const CT_VER = "v162";
+// clean-titles v163
+const CT_VER = "v163";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -323,6 +323,13 @@ const sameCopy = (a, b) => !!a && !!b && within(a.t, b.t) && within(a.n, b.n);
 // goes next. margin null = off: the order is returned as is. No quotas, no novelty bonus.
 const bag = (r) => new Set(plainWords(`${(r && r.title) || ""} ${(r && r.snippet) || ""}`).split(" ").filter(Boolean));
 const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
+// Similar videos (v163, the user: "stack similar videos too not just copies"): two video titles are about the same
+// thing when, after packaging words (official, lyrics, HD, remastered…) and small words are dropped, they share 2+ words
+// and at least half of all their words (jaccard >= 0.5): "Band - Song (Lyrics)" ~ "Band - Song Live at Hall",
+// "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
+const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
+const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
+const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
 const varietyOrder = (items, margin = null) => {
   if (margin == null || !(margin > 0) || items.some((r) => typeof r.ai !== "number")) return items.slice();
   const left = items.map((r) => ({ r, b: bag(r) })), out = [];
@@ -1631,7 +1638,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2615,34 +2622,29 @@ const relatedStrip = () => {
 };
 // Web's own rows (Images row, Videos box) use the same rule
 const relOk = (title, url) => { readQuery(); let q0 = ""; try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {} return !CT.relJudgeable(q0) || CT.related(qWords, qIdent, `${url || ""} ${title || ""}`, 0, 99) || (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3; };
-// Copies of one video stack under the first (v161: ⚑ 1795929859657 asked to stack similar videos; v118 weighed it and
-// changed nothing, which dropped the request). Only true copies stack, never distinct videos on one topic: the same
-// YouTube video (its id in the thumbnail address: youtube.com, m.youtube, youtu.be and Shorts share it) or the same
-// title from the same site. The first copy gets a "+N" on its picture; a tap shows the others in place.
-const VST = { key: "", m: new Map() };
-const vidKey = (el, text, host) => {
-  const o = origOf(el.querySelector("img")?.getAttribute("src") || "");
-  const m = /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(o);
-  if (m) return `yt:${m[1]}`;
-  const t = CT.titleKey(text);
-  return t.split(" ").length >= 3 ? `t:${host}|${t}` : "";
-};
+// Videos stack under the first of their kind (v162: ⚑ 1795929859657 asked to stack similar videos; v118 weighed it and
+// changed nothing, which dropped the request; v163, the user: "stack similar videos too not just copies"). A card joins
+// the first earlier card that is the same video (YouTube id in the thumbnail address: youtube.com, m.youtube, youtu.be
+// and Shorts share it; or the same title on the same site) or a similar one (CT.vidSimilar: most of the title's words
+// shared). That first card gets "+N" on its picture; a tap shows the others in place, right after it.
+const VST = { key: "", heads: [] };
+const vidId = (el) => { const m = /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(origOf(el.querySelector("img")?.getAttribute("src") || "")); return m ? m[1] : ""; };
 const vidStack = (el, text, host) => {
   const key = searchId();
-  if (VST.key !== key) { VST.key = key; VST.m.clear(); }
-  const k = vidKey(el, text, host);
-  if (!k) return false;
-  const st = VST.m.get(k);
-  if (!st || !st.first.isConnected) { VST.m.set(k, { first: el, copies: [], badge: null }); return false; }
+  if (VST.key !== key) { VST.key = key; VST.heads = []; }
+  const id = vidId(el), t = CT.titleKey(text), w = CT.vidWords(text);
+  const st = VST.heads.find((h) => h.first.isConnected && h.first.style.display !== "none" && ((id && h.ids.has(id)) || (t.split(" ").length >= 3 && h.keys.has(`${host}|${t}`)) || CT.vidSimilar(h.w, w)));
+  if (!st) { VST.heads.push({ first: el, w, ids: new Set(id ? [id] : []), keys: new Set([`${host}|${t}`]), copies: [], badge: null }); return false; }
+  if (id) st.ids.add(id); st.keys.add(`${host}|${t}`);
   el.style.display = "none"; el.dataset.ctCopy = "1"; st.copies.push(el);
   const wrap = st.first.querySelector(".video-thumb-wrap") || st.first;
   if (!st.badge) {
     st.badge = mk("button", "ct-vstack"); st.badge.type = "button";
-    st.badge.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); let n = 0; for (const x of st.copies.splice(0)) { x.style.display = ""; delete x.dataset.ctCopy; st.first.after(x); fadeIn(x, ++n); } st.badge.remove(); st.badge = null; }, true);
+    st.badge.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); let n = 0, at = st.first; for (const x of st.copies.splice(0)) { x.style.display = ""; delete x.dataset.ctCopy; at.after(x); at = x; fadeIn(x, ++n); } st.badge.remove(); st.badge = null; }, true);
     wrap.append(st.badge);
   }
   st.badge.textContent = `+${st.copies.length}`;
-  st.badge.setAttribute("aria-label", `${st.copies.length} more cop${st.copies.length > 1 ? "ies" : "y"} of this video`);
+  st.badge.setAttribute("aria-label", `${st.copies.length} more like this video`);
   return true;
 };
 const card = (el, isImage) => {
