@@ -3,6 +3,17 @@
 #   CT_VERSION=v51 python3 build.py && python3 patch_installer.py v51
 import re, sys, hashlib
 ver = sys.argv[1]
+# Release guard (F7: v162 went out twice, #171 and #172): refuse a version number main already used. Main's newest
+# installer is read from GitHub right now (other chats release in parallel); CT_NO_GUARD=1 only for offline tests.
+import os, subprocess
+def main_ver():
+    subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', 'main:refs/remotes/origin/main'], check=True)
+    s = subprocess.run(['git', 'show', 'origin/main:degoog/install.ps1'], check=True, capture_output=True, text=True).stdout
+    return int(re.search(r'^// clean-titles v(\d+)', s, re.M).group(1))
+if os.environ.get('CT_NO_GUARD') != '1' and re.fullmatch(r'v\d+', ver):
+    mv = main_ver()
+    if int(ver[1:]) <= mv:
+        sys.exit(f'{ver} is already used: main is v{mv}. Branch again from origin/main and release v{mv + 1}.')
 path = '../install.ps1'
 out = open(path, encoding='utf-8').read()
 old_ver = re.search(r'^// clean-titles (v\d+\S*)', out, re.M).group(1)
