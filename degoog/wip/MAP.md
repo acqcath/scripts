@@ -262,7 +262,32 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persHas` :230
   - `persSet` :231
 
-## server/11-rank.js (267 lines)
+## server/10-pers.js (263 lines)
+- **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
+  - `PERS_GATE` :25
+  - `persTier` :27
+  - `persHost` :28
+  - `mix2` :33
+  - `ebStrength` :66
+  - `shrink` :78
+  - `pav` :81
+  - `persHistory` :89
+  - `kernelWidth` :142
+  - `persModel` :148
+  - `persWeights` :180
+  - `persOrder` :195
+  - `persReplay` :216
+  - `persGateOn` :234
+  - `gateRead` :238
+  - `persLines` :239
+  - `persShadow` :241
+  - `persShadowSoon` :256
+  - `persGate` :257
+  - `_persGateReset` :258
+  - `splitSeen` :261
+  - `persSplit` :262
+
+## server/11-rank.js (269 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -274,23 +299,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `askFor` :53
   - `sumFor` :69
   - `sidesFor` :77
-  - `speedAdd` :93
-  - `median` :94
-  - `rankWait` :95
-  - `globalThis.__ctResults` :96
-- **Thin Web results look wider (v160)** :114
-  - `relaxQ` :123
-  - `widen` :130
-- **Google's order leads (v153)** :160
-  - `googleLead` :170
-  - `leadStatus` :180
-- **Engine health from your own searches (v152)** :182
-  - `engFailing` :188
-  - `engAdd` :189
-  - `engStatus` :203
-  - `ctResults` :209
-  - `prodWith` :230
-  - `rankPart` :236
+  - `speedAdd` :95
+  - `median` :96
+  - `rankWait` :97
+  - `globalThis.__ctResults` :98
+- **Thin Web results look wider (v160)** :116
+  - `relaxQ` :125
+  - `widen` :132
+- **Google's order leads (v153)** :162
+  - `googleLead` :172
+  - `leadStatus` :182
+- **Engine health from your own searches (v152)** :184
+  - `engFailing` :190
+  - `engAdd` :191
+  - `engStatus` :205
+  - `ctResults` :211
+  - `prodWith` :232
+  - `rankPart` :238
 
 ## server/12-routes.js (543 lines)
   - `statusNow` :7

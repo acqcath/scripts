@@ -15,6 +15,16 @@ export const kpQuery = (q) => {
 };
 export const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
 export const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
+const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
+const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
+const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+export const sameMeaning = (q, prev) => {
+  const a = meanWords(q), b = meanWords(prev);
+  if (!a.size || !b.size) return false;
+  if (a.size === b.size && [...a].every((x) => b.has(x))) return false;
+  const [s, l] = a.size <= b.size ? [a, b] : [b, a];
+  return [...s].every((x) => l.has(x));
+};
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -2184,10 +2194,10 @@ export const recSearch = (result, query, params, now = Date.now()) => {
   const q = normQ(query);
   if (!q || String(query).trim().startsWith("!")) return false;
   const page = Math.max(1, Number((params && params.page) || 1) || 1);
-  const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => [String(x.url).slice(0, 500), gPos(x)]);
+  const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => { const e = [String(x.url).slice(0, 500), gPos(x)], t = persTier(x); if (t !== 1) e.push(t); return e; });
   if (!r.length) return false;
   const ok = persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
-  if (ok) persVec(q);
+  if (ok) { persVec(q); persShadowSoon(); }
   return ok;
 };
 // M2: the search's meaning vector (ct-vision /embed, Qwen3-Embedding), written once per distinct search as
@@ -2215,12 +2225,12 @@ export const recEvent = (raw, now = Date.now()) => {
   else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
   return persAppend(e);
 };
-export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b, vectors: n.e }; };
+export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b, vectors: n.e, ...persGate() }; };
 // Everything the switch covers, deleted: the recorder, typo words, layout learning, block cutoffs, quick-view
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
+  rmf(persDir()); PGATE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;
@@ -2235,6 +2245,268 @@ export const persSet = (on) => {
   if (!on && (was || persHas())) return persDrop();
   return Promise.resolve();
 };
+// ----- server/10-pers.js: personalized order (M3 of degoog/wip/PERSONAL.md): scorer, shadow replay, gate -----
+
+// ===== Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches =====
+// Personalized results on only. Nothing here changes what you see yet (M4 turns it on, behind interleaving): it scores
+// in the shadow and replays your own history to decide whether it would have helped.
+// Every number comes from your data, none is fixed:
+// - position baseline: how often you keep the result at each place on searches nobody reordered, made non-increasing
+//   (pool-adjacent-violators), so with no other evidence Google's order stays exactly as it is;
+// - lift over that baseline, shrunk level by level (empirical Bayes, Gamma-Poisson): this page in this topic
+//   (re-finding) -> this site in this topic -> this site overall -> 1. Each level's prior strength is estimated from
+//   how much its groups really differ (method of moments); no spread = no movement;
+// - topic = meaning, no clusters: each past search weighted by a Gaussian kernel of its embedding distance to the
+//   current search (and to this sitting's searches, weighted by their own closeness); the kernel width is the median
+//   distance from your searches to their nearest neighbour;
+// - kept = you didn't come back to open another result of that search or search the same meaning again; when a
+//   2-component fit of your own times away is preferred by BIC, a long stay counts as kept and a short one as not;
+// - a sitting ends at a gap read the same way from your own gaps between searches (no clear split: each search
+//   stands alone); the same search repeated within a sitting counts once.
+// Never: adds or removes results, moves across Google-lead tiers (pictures, Prefer, Normal, Lower stay in their tier),
+// boosts Wikipedia, boosts on a search whose results disagree (sidesFor split), learns from a reordered impression.
+// Proof (Dou, Song, Wen, WWW 2007 log replay): every finished search with a kept result is re-ranked using only the
+// history before it; win = the kept result ranks higher than in Google's order, loss = lower. On when the share of wins
+// is above one half with 95% posterior probability (the same rule anti-SEO uses). Status: counts only.
+
+const PERS_GATE = () => `${persDir()}/gate.json`;
+// A Prefer/Lower site rule or a picture puts a result in its own tier (googleLead): the logged order keeps it
+export const persTier = (r) => { if (r && r.visual) return -1; const d = r && typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
+const persHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
+const WIKI = /(^|\.)wikipedia\.org$/;
+
+// Two-component Gaussian mixture on xs (EM), kept only when BIC prefers it to one. -> {cut} the point between the two
+// means where both are equally likely, or null.
+export const mix2 = (xs) => {
+  const n = xs.length;
+  if (n < 6) return null;
+  const s = [...xs].sort((a, b) => a - b), mean = s.reduce((a, b) => a + b, 0) / n;
+  const v1 = s.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
+  if (!(v1 > 0)) return null;
+  const pdf = (x, m, v) => Math.exp(-((x - m) ** 2) / (2 * v)) / Math.sqrt(2 * Math.PI * v);
+  const ll1 = s.reduce((a, x) => a + Math.log(pdf(x, mean, v1) || 1e-300), 0);
+  let w = 0.5, m1 = s[Math.floor(n / 4)], m2 = s[Math.floor((3 * n) / 4)], va = v1, vb = v1, ll2 = -Infinity;
+  if (m1 === m2) return null;
+  const floor = v1 * 1e-6;
+  for (let it = 0; it < 200; it++) {
+    let sw = 0, sa = 0, sb = 0, qa = 0, qb = 0, ll = 0;
+    const g = s.map((x) => { const a = w * pdf(x, m1, va), b = (1 - w) * pdf(x, m2, vb), t = a + b || 1e-300; ll += Math.log(t); return a / t; });
+    for (let i = 0; i < n; i++) { sw += g[i]; sa += g[i] * s[i]; sb += (1 - g[i]) * s[i]; }
+    if (sw < 1e-9 || n - sw < 1e-9) return null;
+    m1 = sa / sw; m2 = sb / (n - sw);
+    for (let i = 0; i < n; i++) { qa += g[i] * (s[i] - m1) ** 2; qb += (1 - g[i]) * (s[i] - m2) ** 2; }
+    va = Math.max(qa / sw, floor); vb = Math.max(qb / (n - sw), floor); w = sw / n;
+    if (Math.abs(ll - ll2) < 1e-9 * Math.abs(ll)) { ll2 = ll; break; }
+    ll2 = ll;
+  }
+  if (-2 * ll2 + 5 * Math.log(n) >= -2 * ll1 + 2 * Math.log(n)) return null;
+  let [lo, hi] = m1 < m2 ? [m1, m2] : [m2, m1];
+  const [wl, ml, vl, wh, mh, vh] = m1 < m2 ? [w, m1, va, 1 - w, m2, vb] : [1 - w, m2, vb, w, m1, va];
+  const f = (x) => wl * pdf(x, ml, vl) - wh * pdf(x, mh, vh);
+  if (!(f(lo) > 0 && f(hi) < 0)) return null;
+  for (let i = 0; i < 60; i++) { const c = (lo + hi) / 2; if (f(c) > 0) lo = c; else hi = c; }
+  return { cut: (lo + hi) / 2 };
+};
+
+// Prior strength m of a Gamma(m, m) lift over groups {k (kept), e (expected from the baseline)}: method of moments,
+// Var(k) = L e + tau2 L^2 e^2 -> m = 1 / tau2. No spread beyond chance (or fewer than 2 groups) = Infinity (no movement).
+export const ebStrength = (gs) => {
+  const g = gs.filter((x) => x.e > 0);
+  if (g.length < 2) return Infinity;
+  let K = 0, E = 0, E2 = 0;
+  for (const x of g) { K += x.k; E += x.e; E2 += x.e * x.e; }
+  if (!(K > 0)) return Infinity;
+  const L = K / E;
+  let ss = 0;
+  for (const x of g) ss += (x.k - L * x.e) ** 2;
+  const tau2 = (ss - L * E) / (L * L * E2);
+  return tau2 > 0 ? 1 / tau2 : Infinity;
+};
+const shrink = (k, e, m, parent) => (m === Infinity ? parent : (k + m * parent) / (e + m));
+
+// Non-increasing fit (pool-adjacent-violators), weights w
+const pav = (ys, ws) => {
+  const b = [];
+  ys.forEach((y, i) => { b.push({ y, w: ws[i], n: 1 }); while (b.length > 1 && b[b.length - 2].y < b[b.length - 1].y) { const c = b.pop(), a = b.pop(); const w = a.w + c.w; b.push({ y: w > 0 ? (a.y * a.w + c.y * c.w) / w : (a.y + c.y) / 2, w, n: a.n + c.n }); } });
+  return b.flatMap((x) => Array(x.n).fill(x.y));
+};
+
+// ----- History: the log read into finished searches ("units") -----
+// lines -> { units: [{t, q, r: [[u, g, tier?, moved?]], kept: url|null, sit}], vec: Map q -> Float32Array, gapCut, dwellCut }
+export const persHistory = (lines) => {
+  const S = [], O = [], B = [], V = new Map();
+  let model = "";
+  for (const e of lines) if (e && e.k === "e" && e.m) model = e.m; // the newest model's vectors only
+  for (const e of lines) {
+    if (!e || typeof e.t !== "number") continue;
+    if (e.k === "s" && e.tab === "web" && (e.page || 1) === 1 && Array.isArray(e.r) && e.r.length) S.push(e);
+    else if (e.k === "o") O.push(e);
+    else if (e.k === "b") B.push(e);
+    else if (e.k === "e" && e.v && (e.m || "") === model) try { V.set(e.q, f16(e.v)); } catch {}
+  }
+  S.sort((a, b) => a.t - b.t);
+  const lg = (x) => Math.log(Math.max(x, 1));
+  const gm = mix2(S.slice(1).map((s, i) => s.t - S[i].t).filter((d) => d > 0).map(lg));
+  const gapCut = gm ? Math.exp(gm.cut) : null;
+  const dm = mix2(B.map((b) => b.away).filter((a) => a > 0).map(lg));
+  const dwellCut = dm ? Math.exp(dm.cut) : null;
+  // Sittings; the same words again within one = the same unit
+  const units = [];
+  let sit = -1, last = -Infinity;
+  const open = new Map(); // q -> unit in this sitting
+  for (const s of S) {
+    if (gapCut == null || s.t - last > gapCut) { sit++; open.clear(); }
+    last = s.t;
+    const u = open.get(s.q);
+    if (u) { u.tLast = s.t; continue; }
+    const x = { t: s.t, tLast: s.t, q: s.q, r: s.r, sit, opens: [] };
+    units.push(x); open.set(s.q, x);
+  }
+  // Each open goes to the newest unit with its words started before it; each back to the open it ended
+  const byQ = new Map();
+  units.forEach((u) => { const a = byQ.get(u.q) || []; a.push(u); byQ.set(u.q, a); });
+  for (const o of O) { const a = byQ.get(o.q); if (!a) continue; let u = null; for (const x of a) if (x.t <= o.t) u = x; if (u) u.opens.push({ t: o.t, u: o.u }); }
+  for (const b of B) { const a = byQ.get(b.q); if (!a) continue; let best = null; for (const x of a) for (const o of x.opens) if (o.u === b.u && o.t <= b.t && (!best || o.t > best.t) && o.away == null) best = o; if (best) best.away = b.away; }
+  // Kept: the last open of a unit, unless the same meaning was searched again later in the sitting; a dwell fit
+  // overrides both ways (a long stay before opening another = kept, a short one = not)
+  units.forEach((u, i) => {
+    u.opens.sort((a, b) => a.t - b.t);
+    let again = false;
+    for (let j = i + 1; j < units.length && units[j].sit === u.sit; j++) if (units[j].q !== u.q && sameMeaning(units[j].q, u.q)) { again = true; break; }
+    u.kept = null;
+    u.opens.forEach((o, k) => {
+      const lastOne = k === u.opens.length - 1;
+      let ok = lastOne && !again;
+      if (dwellCut != null && o.away != null) ok = o.away > dwellCut;
+      if (ok) u.kept = o.u; // the latest kept one wins
+    });
+    u.done = !!u.opens.length;
+  });
+  return { units, vec: V, gapCut, dwellCut };
+};
+
+// ----- Model: counts over a set of finished units -----
+const kernelWidth = (vec) => {
+  const vs = [...vec.values()].slice(-300); // cost bound: the newest 300 searches
+  if (vs.length < 3) return null;
+  const nn = vs.map((a, i) => { let b = Infinity; vs.forEach((c, j) => { if (j !== i) b = Math.min(b, 1 - dot(a, c)); }); return b; }).filter((d) => d > 1e-6).sort((a, b) => a - b);
+  return nn.length ? nn[nn.length >> 1] : null;
+};
+export const persModel = (H, upto = H.units.length) => {
+  const units = H.units.slice(0, upto).filter((u) => u.done);
+  const kp = [], np = [];
+  const site = new Map(), url = new Map();
+  units.forEach((u, ui) => {
+    u.r.forEach((x, p) => {
+      if (x[3]) return; // reordered by personalization: never learned from (no feedback loop)
+      const kept = x[0] === u.kept ? 1 : 0;
+      kp[p] = (kp[p] || 0) + kept; np[p] = (np[p] || 0) + 1;
+      const h = persHost(x[0]);
+      if (!site.has(h)) site.set(h, []);
+      site.get(h).push([ui, p, kept]);
+      if (!url.has(x[0])) url.set(x[0], []);
+      url.get(x[0]).push([ui, p, kept]);
+    });
+  });
+  // Baseline per position: pooled rate, each position shrunk toward it, then made non-increasing
+  const P = np.length, K = kp.reduce((a, b) => a + (b || 0), 0), N = np.reduce((a, b) => a + (b || 0), 0);
+  const pooled = N ? K / N : 0;
+  const pg = []; for (let p = 0; p < P; p++) pg.push({ k: kp[p] || 0, e: (np[p] || 0) * pooled });
+  const mp = ebStrength(pg);
+  const raw = pg.map((g) => pooled * shrink(g.k, g.e, mp, 1));
+  const base = pav(raw, np.map((n) => n || 0));
+  const baseAt = (p) => (base.length ? base[Math.min(p, base.length - 1)] : 0);
+  const sg = [...site].map(([h, a]) => ({ h, k: a.reduce((s, x) => s + x[2], 0), e: a.reduce((s, x) => s + baseAt(x[1]), 0) }));
+  const mSite = ebStrength(sg);
+  const siteLift = new Map(sg.map((g) => [g.h, shrink(g.k, g.e, mSite, 1)]));
+  return { units, baseAt, site, url, siteLift, mSite, vec: H.vec, h: kernelWidth(H.vec), K };
+};
+
+// Topic weight of each past unit for this context: Gaussian kernel of embedding distance to the search, or through a
+// search earlier in this sitting (weighted by its own closeness). No vector: exact words only.
+const persWeights = (M, q, ctx) => {
+  const vq = M.vec.get(q), h = M.h, w = new Map();
+  const K = (a, b) => Math.exp(-(((1 - dot(a, b)) / h) ** 2) / 2);
+  const cs = vq && h ? (ctx || []).filter((c) => c !== q && M.vec.has(c)).map((c) => [M.vec.get(c), K(vq, M.vec.get(c))]) : [];
+  return (ui) => {
+    if (w.has(ui)) return w.get(ui);
+    const u = M.units[ui], vu = M.vec.get(u.q);
+    let x = u.q === q ? 1 : 0;
+    if (vq && vu && h) { x = Math.max(x, K(vq, vu)); for (const [vc, a] of cs) x = Math.max(x, a * K(vc, vu)); }
+    w.set(ui, x);
+    return x;
+  };
+};
+
+// rs: [[url, g, tier?]] in the order shown (Google-led) -> {order: indices, est} ; split: credible sources disagree
+export const persOrder = (M, q, rs, ctx = [], split = false) => {
+  const idx = rs.map((_, i) => i);
+  if (!M || !M.K || split) return { order: idx, moved: false }; // split: credible sources disagree -> Google's order
+  const W = persWeights(M, q, ctx);
+  const tk = (a) => { let k = 0, e = 0; for (const [ui, p, kept] of a) { const w = W(ui); k += w * kept; e += w * M.baseAt(p); } return { k, e }; };
+  const hosts = [...new Set(rs.map((x) => persHost(x[0])))];
+  const stG = hosts.map((h) => ({ h, ...tk(M.site.get(h) || []) }));
+  const mST = ebStrength(stG);
+  const stLift = new Map(stG.map((g) => [g.h, shrink(g.k, g.e, mST, M.siteLift.get(g.h) ?? 1)]));
+  const uG = rs.map((x) => ({ u: x[0], ...tk(M.url.get(x[0]) || []) }));
+  const mU = ebStrength(uG);
+  const est = rs.map((x, i) => M.baseAt(i) * shrink(uG[i].k, uG[i].e, mU, stLift.get(persHost(x[0])) ?? 1));
+  // Wikipedia keeps its own place (never boosted, user 2026-12-03); the rest are sorted around it
+  const pin = rs.map((x) => WIKI.test(persHost(x[0])));
+  const free = idx.filter((i) => !pin[i]).sort((a, b) => (rs[a][2] ?? 1) - (rs[b][2] ?? 1) || est[b] - est[a] || a - b);
+  const order = idx.map((i) => (pin[i] ? i : free.shift()));
+  return { order, est, moved: order.some((v, i) => v !== i) };
+};
+
+// Log replay (Dou et al.): each finished unit from time `after` on, re-ranked with only the sittings before its own
+// (one model per sitting); acc = {w, l, t: the last unit replayed}
+export const persReplay = (H, acc = { w: 0, l: 0, t: 0 }) => {
+  const lastSit = H.units.length ? H.units[H.units.length - 1].sit : -1;
+  let M = null, mSit = -1;
+  for (let i = 0; i < H.units.length; i++) {
+    const u = H.units[i];
+    if (u.t <= (acc.t || 0)) continue;
+    if (u.sit === lastSit) break; // the sitting still going on: its outcome isn't known yet
+    acc.t = u.t;
+    if (!u.kept) continue;
+    const g = u.r.findIndex((x) => x[0] === u.kept);
+    if (g < 0) continue;
+    if (mSit !== u.sit) { mSit = u.sit; M = persModel(H, H.units.findIndex((x) => x.sit === u.sit)); }
+    const ctx = H.units.slice(0, i).filter((x) => x.sit === u.sit).map((x) => x.q);
+    const pr = persOrder(M, u.q, u.r, ctx).order.indexOf(g);
+    if (pr < g) acc.w++; else if (pr > g) acc.l++;
+  }
+  return acc;
+};
+export const persGateOn = (acc) => !!acc && seoVerdict({ seen: acc.w + acc.l, hits: acc.w });
+
+// ----- Shadow run: at idle after a recorded search, replay what finished since last time -----
+let PGATE = null;
+const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
+const persLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
+let PRUN = null;
+export const persShadow = () => {
+  if (!PERSONAL) return Promise.resolve(null);
+  if (PRUN) return PRUN;
+  PRUN = (async () => {
+    try {
+      const H = persHistory(persLines());
+      // Only units after the last one replayed (the log's older half going never restarts the count)
+      const g = gateRead(), acc = persReplay(H, { w: g.w || 0, l: g.l || 0, t: g.t || 0 });
+      PGATE = { ...acc, on: persGateOn(acc) };
+      if (PERSONAL) { fs.mkdirSync(persDir(), { recursive: true }); fs.writeFileSync(PERS_GATE(), JSON.stringify(PGATE)); }
+      return PGATE;
+    } catch { return null; } finally { PRUN = null; }
+  })();
+  return PRUN;
+};
+const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
+export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on }; };
+export const _persGateReset = () => { PGATE = null; };
+// sidesFor answers, remembered per search (no boost where credible sources disagree)
+const SPLIT = new Map();
+export const splitSeen = (q, v) => { const k = String(q || "").toLowerCase(); SPLIT.delete(k); SPLIT.set(k, !!(v && v.split)); while (SPLIT.size > 500) SPLIT.delete(SPLIT.keys().next().value); };
+export const persSplit = (q) => !!SPLIT.get(String(q || "").toLowerCase());
 // ----- server/11-rank.js: answer shape + contested check (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk) =====
 // The needs call picks the shape (s: steps / compare / timeline / chart / plain); /shape asks the model to answer
@@ -2313,7 +2585,9 @@ export const sumFor = (b) => {
 };
 export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cached(`b|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
   const t = await aiAsk([{ role: "system", content: SIDES_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 400);
-  return t == null ? undefined : sidesParse(t, rs.length);
+  const v = t == null ? undefined : sidesParse(t, rs.length);
+  if (v !== undefined) splitSeen(q, v);
+  return v;
 }));
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
