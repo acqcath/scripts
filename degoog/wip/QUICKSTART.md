@@ -35,10 +35,12 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    can't (their words for a spec, a secret, a choice between two things they want and can't both have); an item the
    user explicitly parked ("another session, at some point") waits and is named once, not asked about.
    Give time estimates (the user, 2026-12-04: "give me timeestimates pls"): when work starts and in each progress
-   line, say what's left and about how long (build ~1 min, headless Web ~3 min / full ~5 min, PR + merge ~30 s (measured 26 s, 2026-12-04), PC
+   line, say what's left and about how long (build ~1 min, headless Web ~3 min / full ~5 min, PR + merge ~1 min (unverified: the 26 s on 2026-12-04 counted only command time), PC
    install = within a minute or two of the merge once degoog is idle 15 s).
-   Always check them (the user, 2026-12-04): `date -u +%T` when the estimate is given and again when that step ends;
-   report "estimated X, took Y" and, when off by more than half, fix the figure in this line.
+   Always check them (the user, 2026-12-04): run `date -u +%T` as the FIRST command right when the estimate is given
+   and as the LAST command of that step; the time runs from the estimate to the result, thinking included (not just
+   command time). Never reuse an earlier step's end as a start. Report "estimated X, took Y (hh:mm:ss -> hh:mm:ss)";
+   change a figure here only from a measurement taken this way, and mark it measured or unverified.
 0. Reports are one-way (the user, 2026-11-28): never answer one like a question. Fix and release every time; a report framed as a
    question ("does this order make sense?") means: find what's actually wrong and make it better. Solve the core issue
    behind the feedback, not the literal suggestion.
