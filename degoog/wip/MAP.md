@@ -434,7 +434,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :466
   - route `/hd` :476
 
-## server/13-eval.js (329 lines)
+## server/13-eval.js (335 lines)
   - `_evalUrls` :23
   - `evalFile` :27
   - `evalAuc` :32
@@ -470,19 +470,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kindPis` :233
   - `_kindScoresReset` :234
 - **Anti-SEO benchmark (F5, v178)** :236
-  - `_benchUrls` :250
-  - `benchFile` :258
-  - `blockDomains` :260
-  - `benchHost` :261
-  - `benchListed` :262
-  - `aucSe` :264
-  - `benchMetrics` :265
-  - `benchSave` :280
-  - `sleep` :281
-  - `benchStep` :282
-  - `seoUseBest` :309
-  - `benchSchedule` :316
-  - `benchStatus` :328
+  - `_benchUrls` :254
+  - `benchFile` :262
+  - `blockDomains` :264
+  - `benchHost` :265
+  - `benchListed` :266
+  - `aucSe` :268
+  - `benchMetrics` :269
+  - `benchSave` :284
+  - `sleep` :285
+  - `benchStep` :286
+  - `seoUseBest` :315
+  - `benchSchedule` :322
+  - `benchStatus` :334
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
