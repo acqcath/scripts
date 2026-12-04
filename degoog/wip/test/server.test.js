@@ -1161,6 +1161,14 @@ test("M5: browser history import (Chrome, Firefox, Safari, Takeout) keeps only s
   srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, fs.mkdtempSync(path.join(os.tmpdir(), "ct-m5b-")));
 });
 
+test("M7: card waits come from measured runs, never below the reranker's own wait", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.sideWait([])).toBe(1600);
+  expect(srv.sideWait([3000, 3000, 3000, 3000])).toBe(1600); // fewer than 5 measured
+  expect(srv.sideWait([900, 1200, 2500, 2600, 2700])).toBe(2500);
+  expect(srv.sideWait([100, 200, 300, 400, 500])).toBe(1600);
+});
+
 test("M3: two-component fits only when BIC prefers them; prior strength from real spread", async () => {
   const srv = await import("../files/index.js");
   const xs = [];

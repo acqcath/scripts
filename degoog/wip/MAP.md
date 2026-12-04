@@ -75,7 +75,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpFor` :441
   - `kpRun` :451
 
-## server/04-pages.js (370 lines)
+## server/04-pages.js (374 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -104,17 +104,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productMerge` :233
   - `pageHtml` :253
   - `productFor` :264
-  - `starLine` :292
-  - `qvDomains` :299
-  - `qvBlocked` :300
-  - `qvCount` :302
-  - `starsFor` :311
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :326
-  - `srcKind` :329
-  - `ago` :340
-  - `num` :341
-  - `srcCard` :342
-  - `srcFor` :352
+  - `productRun` :271
+  - `starLine` :296
+  - `qvDomains` :303
+  - `qvBlocked` :304
+  - `qvCount` :306
+  - `starsFor` :315
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :330
+  - `srcKind` :333
+  - `ago` :344
+  - `num` :345
+  - `srcCard` :346
+  - `srcFor` :356
 
 ## server/05-sports.js (90 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
@@ -334,7 +335,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_persLiveSet` :417
   - `persLiveFrom` :418
 
-## server/11-rank.js (319 lines)
+## server/11-rank.js (321 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -346,27 +347,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `askFor` :53
   - `sumFor` :69
   - `sidesFor` :77
-  - `speedAdd` :95
-  - `median` :96
-  - `rankWait` :97
-  - `globalThis.__ctResults` :98
-- **Video channels (v164)** :130
-  - `ytId` :137
-  - `chOf` :147
-  - `chWith` :159
-- **Thin Web results look wider (v160)** :166
-  - `relaxQ` :175
-  - `widen` :182
-- **Google's order leads (v153)** :212
-  - `googleLead` :222
-  - `leadStatus` :232
-- **Engine health from your own searches (v152)** :234
-  - `engFailing` :240
-  - `engAdd` :241
-  - `engStatus` :255
-  - `ctResults` :261
-  - `prodWith` :282
-  - `rankPart` :288
+  - `sideWait` :93
+  - `speedAdd` :98
+  - `median` :99
+  - `rankWait` :100
+  - `globalThis.__ctResults` :101
+- **Video channels (v164)** :133
+  - `ytId` :140
+  - `chOf` :150
+  - `chWith` :162
+- **Thin Web results look wider (v160)** :169
+  - `relaxQ` :178
+  - `widen` :185
+- **Google's order leads (v153)** :215
+  - `googleLead` :225
+  - `leadStatus` :235
+- **Engine health from your own searches (v152)** :237
+  - `engFailing` :243
+  - `engAdd` :244
+  - `engStatus` :258
+  - `ctResults` :264
+  - `prodWith` :284
+  - `rankPart` :290
 
 ## server/12-routes.js (572 lines)
   - `statusNow` :7

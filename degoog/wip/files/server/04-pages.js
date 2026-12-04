@@ -265,6 +265,10 @@ export const productFor = async (q, urls, check = publicUrl) => {
   const key = `${q.toLowerCase()}\n${urls.join("\n")}`;
   const hit = _prod.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const t0 = Date.now();
+  try { return await productRun(q, urls, check, key); } finally { speedAdd(SPEED.prod, Date.now() - t0); }
+};
+const productRun = async (q, urls, check, key) => {
   const us = urls.filter((u) => { try { return !qvBlocked(new URL(u).hostname.replace(/^www\./, "")); } catch { return false; } }).slice(0, 6);
   const items = await Promise.all(us.map(async (u) => {
     const pg = await pageHtml(u, check).catch(() => null);
