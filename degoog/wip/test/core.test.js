@@ -435,3 +435,12 @@ test("v164: one YouTube video under any address is one page; copies hidden; vide
   expect([...p.folds.values()].map((f) => [f.label, f.items.map((r) => r.title)])).toEqual([["Acme", ["Zorbel three"]]]);
   expect(p.dups.map((r) => r.url)).toEqual(["https://copy.example.org/x"]); // a copy on another site is hidden, not folded
 });
+
+test("contentAsk: searches for the thing itself (lyrics, recipe, specs), not for talk about it", () => {
+  expect(C.contentAsk("zorbel song lyrics")).toBe(true);
+  expect(C.contentAsk("banana bread recipe")).toBe(true);
+  expect(C.contentAsk("widget pro specs")).toBe(true);
+  expect(C.contentAsk("zorbel song lyrics reddit")).toBe(false);
+  expect(C.contentAsk("why is widget pro price so high")).toBe(false);
+  expect(C.contentAsk("best mechanical keyboard")).toBe(false);
+});

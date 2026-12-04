@@ -567,7 +567,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :279
   - `noUsage` :291
 
-## page/08-blocks.js (383 lines)
+## page/08-blocks.js (415 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -588,9 +588,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `siteName` :147
   - `videoCard` :148
   - `storyCard` :170
-  - `used` :187
-  - `shown` :188
-  - `groups` :189
+  - `vidBoxStack` :182
+  - `used` :209
+  - `shown` :210
+  - `groups` :211
 
 ## page/09-answers.js (487 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
@@ -653,7 +654,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :73
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
-## core.js (700 lines)
+## core.js (705 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -693,62 +694,63 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `bag` :339
   - `jaccard` :340
   - `vidWords` :346
-  - `vidSimilar` :347
-  - `varietyOrder` :348
-- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :362
-  - `unblockText` :367
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :372
-  - `staleBest` :377
-  - `snipWords` :385
-  - `overlap` :392
-  - `seoSigns` :396
-  - `seoSure` :419
-  - `seoVerdict` :420
-  - `betaAbove` :422
-- **Paywall tag** :424
-  - `paywalled` :429
-- **Snippet cleanup** :431
-  - `cleanSnippet` :435
-  - `doiPublisher` :445
-  - `joinBroken` :456
-  - `tidyText` :468
-  - `dateLabel` :496
-  - `relDate` :503
-- **Patterns ("paste anything")** :514
-  - `upsValid` :516
-  - `isbnValid` :523
-  - `cmuCourse` :530
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :542
-  - `tabLow` :552
-  - `kindHost` :565
-  - `kindSet` :566
-  - `listKinds` :567
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :572
-  - `relToks` :578
-  - `relWords` :580
-  - `relIdent` :585
-  - `relHit` :586
-  - `matchShare` :587
-  - `relJudgeable` :593
-  - `relCore` :597
-  - `related` :604
-  - `topicToks` :610
-  - `topicOf` :611
-  - `tidyTitle` :623
-  - `fmtShares` :634
-  - `boxWorth` :635
-  - `blockPick` :640
-  - `boxSpot` :649
-  - `boxAt` :650
-  - `cutMedian` :656
-  - `blockGo` :657
-  - `blockShare` :660
-- **M4: answer shape and contested check, from the needs call** :661
-  - `shapePick` :663
-  - `questionStyle` :670
-  - `prodShow` :674
-  - `resultsSubject` :679
-  - `cardOff` :694
+  - `contentAsk` :351
+  - `vidSimilar` :352
+  - `varietyOrder` :353
+- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :367
+  - `unblockText` :372
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :377
+  - `staleBest` :382
+  - `snipWords` :390
+  - `overlap` :397
+  - `seoSigns` :401
+  - `seoSure` :424
+  - `seoVerdict` :425
+  - `betaAbove` :427
+- **Paywall tag** :429
+  - `paywalled` :434
+- **Snippet cleanup** :436
+  - `cleanSnippet` :440
+  - `doiPublisher` :450
+  - `joinBroken` :461
+  - `tidyText` :473
+  - `dateLabel` :501
+  - `relDate` :508
+- **Patterns ("paste anything")** :519
+  - `upsValid` :521
+  - `isbnValid` :528
+  - `cmuCourse` :535
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :547
+  - `tabLow` :557
+  - `kindHost` :570
+  - `kindSet` :571
+  - `listKinds` :572
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :577
+  - `relToks` :583
+  - `relWords` :585
+  - `relIdent` :590
+  - `relHit` :591
+  - `matchShare` :592
+  - `relJudgeable` :598
+  - `relCore` :602
+  - `related` :609
+  - `topicToks` :615
+  - `topicOf` :616
+  - `tidyTitle` :628
+  - `fmtShares` :639
+  - `boxWorth` :640
+  - `blockPick` :645
+  - `boxSpot` :654
+  - `boxAt` :655
+  - `cutMedian` :661
+  - `blockGo` :662
+  - `blockShare` :665
+- **M4: answer shape and contested check, from the needs call** :666
+  - `shapePick` :668
+  - `questionStyle` :675
+  - `prodShow` :679
+  - `resultsSubject` :684
+  - `cardOff` :699
 
 ## answers.js (968 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
