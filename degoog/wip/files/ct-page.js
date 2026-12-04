@@ -1,5 +1,5 @@
-// clean-titles v168
-const CT_VER = "v168";
+// clean-titles v169
+const CT_VER = "v169";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -561,6 +561,15 @@ const tabLow = (tab, host, title, seen) => {
   if (tab === "science") return !SCHOLAR.test(h) && (SHOP.test(h) || COMMERCE.test(String(title || "")));
   if (tab === "news") return PUZZLE.test(String(title || "")) || SOCIAL.test(h) || n > 2;
   return false;
+};
+
+// M6: what each hand list says a result is, for the side-by-side with the model's own reading (server/06 kindQueue).
+// Host lists match the site and its subdomains; COMMERCE/PUZZLE read the title.
+const kindHost = (re, h) => re.test(h);
+const kindSet = (S, h) => { const p = h.split("."); for (let i = 0; i < p.length - 1; i++) if (S.has(p.slice(i).join("."))) return true; return false; };
+const listKinds = (host, title) => {
+  const h = String(host || "").toLowerCase().replace(/^www\./, ""), t = String(title || "");
+  return { paper: kindHost(SCHOLAR, h), shop: kindHost(SHOP, h) || COMMERCE.test(t), puzzle: PUZZLE.test(t), social: kindHost(SOCIAL, h), forum: kindSet(FORUM_SITE, h), paywall: kindSet(PAYWALL_SITES, h) };
 };
 
 // ===== Relevance (one rule for every topic; no lists, nothing to train or maintain) =====
@@ -1657,7 +1666,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses

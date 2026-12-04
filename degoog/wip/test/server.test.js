@@ -1218,8 +1218,16 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
     expect(calls.length).toBe(0);
     srv.seoBusy(-1);
     await srv.seoDrain();
-    expect(calls.length).toBe(1);
+    // 1 SEO call, then M6's 7 kind calls (one per kind) for the same 2 results
+    expect(calls.length).toBe(8);
     expect(calls[0].tasks.length).toBe(2);
+    expect(calls.slice(1).every((c) => c.docs.length === 2)).toBe(true);
+    expect(srv.kindStatus().judged).toBe(2);
+    expect(Object.keys(srv.kindOf("https://farm.io/a")).sort()).toEqual(["forum", "news", "paper", "paywall", "puzzle", "shop", "social"]);
+    // side-by-side counts: "buy now"/"Best x" is COMMERCE by the list; the fake model says yes to farm.io for every kind
+    expect(srv.kindStatus().shop).toMatch(/^\d+\/\d+\/\d+$/);
+    expect(srv.listKinds("www.nytimes.com", "x")).toMatchObject({ paywall: true, paper: false });
+    expect(srv.listKinds("old.reddit.com", "x").forum).toBe(true);
     expect(calls[0].tasks[0]).toMatch(/SEO or affiliate/);
     const r = res();
     expect(srv.seoMark(r)).toBe(1);

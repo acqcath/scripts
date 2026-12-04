@@ -129,7 +129,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Will ai-summary answer? (so the page reserves its spot only when the summary is sure to come)** :73
   - `aiStatus` :76
 
-## server/06-seo.js (131 lines)
+## server/06-seo.js (179 lines)
 - **Anti-SEO auto-Lower** :2
   - `autoFile` :11
   - `readAuto` :13
@@ -141,11 +141,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoDoc` :85
   - `seoMark` :86
   - `seoQueue` :87
-  - `seoBusy` :95
-  - `seoDrain` :96
-  - `seoStatus` :109
-  - `_seoReset` :110
-  - `seoGiveBack` :113
+  - `seoBusy` :96
+  - `seoDrain` :97
+  - `seoStatus` :111
+- **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :112
+  - `kindQueue` :131
+  - `kindStep` :138
+  - `kindOf` :156
+  - `kindStatus` :157
+  - `_seoReset` :158
+  - `seoGiveBack` :161
 
 ## server/07-typo.js (453 lines)
 - **Typo fixing and related searches, without Google** :2
@@ -637,7 +642,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :73
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
-## core.js (690 lines)
+## core.js (699 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -704,32 +709,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `cmuCourse` :530
 - **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :542
   - `tabLow` :552
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :563
-  - `relToks` :569
-  - `relWords` :571
-  - `relIdent` :576
-  - `relHit` :577
-  - `matchShare` :578
-  - `relJudgeable` :584
-  - `relCore` :588
-  - `related` :595
-  - `topicToks` :601
-  - `topicOf` :602
-  - `tidyTitle` :614
-  - `fmtShares` :625
-  - `boxWorth` :626
-  - `blockPick` :631
-  - `boxSpot` :639
-  - `boxAt` :640
-  - `cutMedian` :646
-  - `blockGo` :647
-  - `blockShare` :650
-- **M4: answer shape and contested check, from the needs call** :651
-  - `shapePick` :653
-  - `questionStyle` :660
-  - `prodShow` :664
-  - `resultsSubject` :669
-  - `cardOff` :684
+  - `kindHost` :565
+  - `kindSet` :566
+  - `listKinds` :567
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :572
+  - `relToks` :578
+  - `relWords` :580
+  - `relIdent` :585
+  - `relHit` :586
+  - `matchShare` :587
+  - `relJudgeable` :593
+  - `relCore` :597
+  - `related` :604
+  - `topicToks` :610
+  - `topicOf` :611
+  - `tidyTitle` :623
+  - `fmtShares` :634
+  - `boxWorth` :635
+  - `blockPick` :640
+  - `boxSpot` :648
+  - `boxAt` :649
+  - `cutMedian` :655
+  - `blockGo` :656
+  - `blockShare` :659
+- **M4: answer shape and contested check, from the needs call** :660
+  - `shapePick` :662
+  - `questionStyle` :669
+  - `prodShow` :673
+  - `resultsSubject` :678
+  - `cardOff` :693
 
 ## answers.js (966 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
