@@ -191,6 +191,8 @@ Done when: F1-F7 [done], merged, feed shows the newest version with non-zero eva
 - F4 decision (mine): no list replaced (CORE has no addresses: lists can't be scored); CUTS.md row with numbers. v177 also loads eval.json at start (v176's self-check searches used p>=1/2 for 2 min).
 - F5 OPEN: no public text-level SEO-spam labels; ECIR-24 (Bevendorff et al. 2024) publishes no detector metric and its Zenodo corpus is restricted (research only, request access from Webis). Next: if access is granted, put the files' URL in EVAL_URL and score SEO_TASK per domain vs their labels; else find any 2025-26 labeled set. Until then the SEO judgment can't be calibrated and stays inert (mass 0).
 - OPEN also: copy overlap 0.4 (needs a public near-duplicate set), relCore 0.4 (could be fit on TREC DL pool: core-word share vs on-topic), Startpage empty 14/49 at 06:02 ("Anubis difficulty 5 above limit 4": Google lead 40/98).
+- LIVE after v177 (06:29 UTC, installer self-check searches, calibrated cuts): kind judged 267: shop both 9 / list only 3 / model only 21 (model yes 30/267 = 11%), paper 0/5/0, forum 0/36/0, social 0/10/0 (no labels: 0.5 cut), paywall 0/1/0. Not absurd; forum/paper cuts are strict (web prior). SEO mass still 0 (no labels).
+- run log: Finish run 06:02:39-06:29:10 UTC = 26.5 min for F1-F7 (4 releases v174-v177 + 1 doc PR, 1 full headless 4.75 min, 2 PC waits ~4.5 min each). My estimate was ~60-90 min (2-3x high: the PC eval took 2.1-2.4 min, not ~10).
 - claim: none
 - watchdog: none (creating one was blocked by a safety check 2026-12-04; a stalled chain needs the user to say "continue"). Old trig_01MFRhGsw4UzAvAHHZLACju4 deleted by the user 2026-12-04.
 
