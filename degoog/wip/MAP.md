@@ -232,7 +232,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pcListen` :156
   - `searchSeen` :166
 
-## server/10-needs.js (238 lines)
+## server/10-needs.js (244 lines)
   - `needsParse` :22
   - `cutFile` :34
   - `readCuts` :36
@@ -264,15 +264,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persCount` :150
   - `persAppend` :166
   - `recSearch` :182
-  - `persVec` :196
-  - `recEvent` :206
-  - `persStatus` :218
-  - `rmf` :221
-  - `persDrop` :222
-  - `persHas` :230
-  - `persSet` :231
+  - `persVec` :200
+  - `recEvent` :210
+  - `persStatus` :224
+  - `rmf` :227
+  - `persDrop` :228
+  - `persHas` :236
+  - `persSet` :237
 
-## server/10-pers.js (295 lines)
+## server/10-pers.js (406 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -282,28 +282,40 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shrink` :78
   - `pav` :81
   - `persHistory` :89
-  - `kernelWidth` :142
-  - `persModel` :148
-  - `persWeights` :180
-  - `persOrder` :195
-  - `persReplay` :216
-  - `persGateOn` :234
-- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :238
-  - `gammaAbove1` :245
-  - `persQuickFrom` :246
-  - `quickHas` :266
-  - `persQuick` :267
-  - `_persQuickSet` :268
-  - `gateRead` :269
-  - `persLines` :270
-  - `persShadow` :272
-  - `persShadowSoon` :288
-  - `persGate` :289
-  - `_persGateReset` :290
-  - `splitSeen` :293
-  - `persSplit` :294
+  - `kernelWidth` :144
+  - `persModel` :150
+  - `persWeights` :182
+  - `persOrder` :197
+  - `persReplay` :220
+  - `persGateOn` :238
+- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :242
+  - `gammaAbove1` :249
+  - `persQuickFrom` :250
+  - `quickHas` :270
+  - `persQuick` :271
+  - `_persQuickSet` :272
+  - `gateRead` :273
+  - `persLines` :274
+  - `persShadow` :276
+  - `persShadowSoon` :293
+  - `persGate` :294
+  - `_persGateReset` :295
+  - `splitSeen` :298
+  - `persSplit` :299
+- **M4: live, behind the replay gate, proven again by team-draft interleaving** :301
+  - `ilWins` :315
+  - `persLiveModel` :326
+  - `losing` :340
+  - `sittingCtx` :342
+  - `teamDraft` :349
+  - `persLive` :363
+  - `persRefind` :394
+  - `persLiveReady` :402
+  - `persVeto` :403
+  - `_persLiveSet` :404
+  - `persLiveFrom` :405
 
-## server/11-rank.js (311 lines)
+## server/11-rank.js (319 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -319,25 +331,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :96
   - `rankWait` :97
   - `globalThis.__ctResults` :98
-- **Video channels (v164)** :122
-  - `ytId` :129
-  - `chOf` :139
-  - `chWith` :151
-- **Thin Web results look wider (v160)** :158
-  - `relaxQ` :167
-  - `widen` :174
-- **Google's order leads (v153)** :204
-  - `googleLead` :214
-  - `leadStatus` :224
-- **Engine health from your own searches (v152)** :226
-  - `engFailing` :232
-  - `engAdd` :233
-  - `engStatus` :247
-  - `ctResults` :253
-  - `prodWith` :274
-  - `rankPart` :280
+- **Video channels (v164)** :130
+  - `ytId` :137
+  - `chOf` :147
+  - `chWith` :159
+- **Thin Web results look wider (v160)** :166
+  - `relaxQ` :175
+  - `widen` :182
+- **Google's order leads (v153)** :212
+  - `googleLead` :222
+  - `leadStatus` :232
+- **Engine health from your own searches (v152)** :234
+  - `engFailing` :240
+  - `engAdd` :241
+  - `engStatus` :255
+  - `ctResults` :261
+  - `prodWith` :282
+  - `rankPart` :288
 
-## server/12-routes.js (543 lines)
+## server/12-routes.js (549 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -375,12 +387,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/eol` :364
   - route `/aiimg` :374
   - route `/seo` :384
-  - route `/rec` :395
-  - route `/prefs` :400
-  - route `/perf` :406
-  - route `/learn` :422
-  - route `/yt` :435
-  - route `/hd` :445
+  - route `/refind` :395
+  - route `/rec` :401
+  - route `/prefs` :406
+  - route `/perf` :412
+  - route `/learn` :428
+  - route `/yt` :441
+  - route `/hd` :451
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
@@ -429,7 +442,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :441
   - `aiImg` :522
 
-## page/03-images.js (371 lines)
+## page/03-images.js (392 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -445,16 +458,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mediaFoldAdd` :95
   - `recBack` :133
   - `recLeft` :138
-  - `previewPass` :163
-  - `relatedStrip` :177
-  - `relOk` :224
-  - `vidInfo` :234
-  - `vidStack` :241
-  - `imgDup` :267
-  - `card` :277
-  - `slugTitle` :329
-  - `handle` :341
-  - `scan` :350
+  - `previewPass` :184
+  - `relatedStrip` :198
+  - `relOk` :245
+  - `vidInfo` :255
+  - `vidStack` :262
+  - `imgDup` :288
+  - `card` :298
+  - `slugTitle` :350
+  - `handle` :362
+  - `scan` :371
 
 ## page/04-early.js (329 lines)
   - `bangFor` :5
@@ -470,19 +483,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wordsOf` :210
   - `extras` :212
 
-## page/05-sites-tools.js (339 lines)
+## page/05-sites-tools.js (365 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `goTo` :3
   - `rowHost` :9
 - **Sites: Prefer / Normal / Lower / Hide, one rounded group in each result's menu (replaces Rank / Block)** :10
   - `siteOf` :15
   - `siteItems` :16
-  - `settingsFetch` :68
-  - `saveSite` :76
-  - `paaAnchor` :127
-  - `paa` :130
-  - `advParse` :273
-  - `tools` :285
+  - `settingsFetch` :94
+  - `saveSite` :102
+  - `paaAnchor` :153
+  - `paa` :156
+  - `advParse` :299
+  - `tools` :311
 
 ## page/06-flag.js (454 lines)
   - `flagPage` :8
@@ -800,7 +813,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (114 lines)
+## inline.js (117 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)

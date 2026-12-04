@@ -110,9 +110,17 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   } catch {}
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
-  try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
+  // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
+  // personalized order uses it only if it's in hand by then: it never adds a wait
+  const pv = {};
+  try { if (persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try { seoMark(result); } catch {} // judged earlier: ctSeo (the page's anti-SEO reads it)
-  try { await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]); } finally {
+  try {
+    await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
+    let live = null;
+    try { live = persLive(result, query, params, pv.v || null); } catch {}
+    try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
+  } finally {
     speedAdd(SPEED.hook, Date.now() - t0);
     seoBusy(-1);
     try { if (seoQueue(result) && !process.env.CT_NO_TIMERS) { const t = setTimeout(() => seoDrain(), 0); if (t.unref) t.unref(); } } catch {}

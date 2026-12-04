@@ -152,6 +152,27 @@ if (PERS) {
   addEventListener("pagehide", recLeft);
   addEventListener("pageshow", recBack);
   recBack(); // back in this tab after the page had gone (a new load of the results)
+  // M4 re-found page: while you type words you searched before and kept the same page for twice (Teevan et al. WSDM
+  // 2011), that page is the first suggestion. Its text is the address, so picking it opens the page (inline.js `go`).
+  // Asked alongside degoog's own suggestions (no extra wait); nothing when there's none.
+  const fx = window.fetch;
+  window.fetch = function (i, o) {
+    let u = null;
+    try { u = new URL(typeof i === "string" ? i : i instanceof URL ? i.href : i.url, location.href); } catch {}
+    if (!u || u.origin !== location.origin || u.pathname !== "/api/suggest") return fx.apply(this, arguments);
+    let q = u.searchParams.get("q");
+    if (q == null && o && typeof o.body === "string") try { q = JSON.parse(o.body).query; } catch {}
+    const mine = q ? bridge("refind", { q: String(q).slice(0, 200) }).catch(() => null) : Promise.resolve(null);
+    return fx.apply(this, arguments).then(async (res) => {
+      const r = await mine;
+      if (!r || !r.u || !res.ok) return res;
+      let a = null;
+      try { a = await res.clone().json(); } catch { return res; }
+      if (!Array.isArray(a)) return res;
+      const item = { text: r.u, source: "", rich: { description: `You opened it for “${r.q}”`, type: "Opened before" } };
+      return new Response(JSON.stringify([item, ...a.filter((x) => x && x.text !== r.u)]), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+  };
 }
 document.addEventListener("click", (e) => {
   if (!e.target?.closest?.("#media-preview-img")) return;

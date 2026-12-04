@@ -390,6 +390,12 @@ export const routes = [
     },
   },
   {
+    // M4: a page you kept twice for these words, for the search box's suggestions while you type them (on only)
+    method: "get",
+    path: "/refind",
+    handler: (req) => jsonOut(persRefind(new URL(req.url).searchParams.get("q") || "")),
+  },
+  {
     // Personalized results (M1): a result opened / back on the results, from the page; kept only when it's on
     method: "post",
     path: "/rec",

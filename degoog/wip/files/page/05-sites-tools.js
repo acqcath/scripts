@@ -30,6 +30,19 @@ const siteItems = (el) => {
   }
   menu.prepend(seg);
   if (cur === "lower" && SITES_AUTO.includes(siteOf(host))) seg.after(mk("div", "ct-seg-note", "Lowered automatically (SEO signs). Your choice here wins."));
+  // M4: only on a result Personalized results moved: why, Google's order, and "Not for this topic"
+  const pm = PERS && globalThis.__ctPERW?.get(aiKey(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""));
+  if (pm) {
+    const why = pm.w === "u" ? "you kept this page on searches like this" : pm.w === "s" ? `you often keep results from ${siteOf(host)}` : "results you usually keep went above it";
+    menu.append(mk("div", "ct-seg-note", `${pm.w === "d" ? "Moved down" : "Moved up"} from #${pm.g}: ${why}.`));
+    for (const [k, label] of [["g", "Show Google's order"], ["x", "Not for this topic"]]) {
+      const b = mk("button", "degoog-menu-item ct-pers-b", label);
+      b.type = "button";
+      b.dataset.ctPers = k;
+      b.setAttribute("role", "menuitem");
+      menu.append(b);
+    }
+  }
   // Quick view (spec 11) and archived copy (spec 10): nothing is asked until you tap them
   if (SHOW.qv !== false) {
     const qv = mk("button", "degoog-menu-item ct-arch ct-qv-b", "Quick view");
@@ -44,6 +57,19 @@ const siteItems = (el) => {
     menu.append(ar);
   }
 };
+// M4: "Show Google's order" puts this search back in Google's order (inline.js early, sessionStorage ct-gord: this tab
+// only); "Not for this topic" does that and tells the server, which keeps Google's order for searches like it
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest && e.target.closest(".ct-pers-b");
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const q = String(curQ() || "").trim().toLowerCase();
+  if (!q) return;
+  if (b.dataset.ctPers === "x") await bridge("rec", {}, JSON.stringify({ k: "x", q })).catch(() => {});
+  try { const a = JSON.parse(sessionStorage.getItem("ct-gord") || "[]"); if (!a.includes(q)) a.push(q); sessionStorage.setItem("ct-gord", JSON.stringify(a.slice(-50))); } catch {}
+  location.reload();
+}, true);
 // Tap: a new tab opens at once (so the browser allows it) and goes to the copy the server found: archive.today first
 // for paywalled sites, else the Wayback Machine, else Ghostarchive; none -> archive.today's save page
 document.addEventListener("click", async (e) => {
