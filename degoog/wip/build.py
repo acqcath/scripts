@@ -26,7 +26,7 @@ assert _m, 'kpQuery not found in answers.js'
 kpq = _m.group(0)
 # Anti-SEO verdict (v156): core.js's own seoSure/seoVerdict, copied in so the page tests and the server share one rule
 _c = open('files/core.js', encoding='utf-8').read()
-_v = re.search(r'^export const seoSure = .*?\n^export const seoVerdict = .*?\n', _c, re.M | re.S)
+_v = re.search(r'^export const seoSure = .*?\n^export const seoVerdict = .*?\n^export const betaAbove = .*?\n', _c, re.M | re.S)
 assert _v, 'seoVerdict not found in core.js'
 kpq += _v.group(0)
 # Personalized order (M3): answers.js's "same meaning" word rule (a re-search in other words), copied in

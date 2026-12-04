@@ -83,12 +83,19 @@ test("server: anti-SEO lowers a site with signs on most of 5+ searches; your cho
   srv.default.init({ id: "clean-titles", dir });
   srv.default.configure({ personal: true }); // M1: counting across searches needs Personalized results
   const send = async (seen, hit) => { await srv.routes.find((x) => x.path === "/seo").handler(new Request("http://l/seo", { method: "POST", body: JSON.stringify({ seen, hit }) })); await srv._sitesIdle(); };
-  // junk.com: signs on 4 of 5 searches -> Lower (P(rate > 1/2) = 0.98); ok.com: 1 of 5 -> nothing; mine.com (yours) never counted
-  for (let i = 0; i < 5; i++) await send(["junk.com", "ok.com", "mine.com"], i < 4 ? { "junk.com": ["copy"], "mine.com": ["copy"] } : { "ok.com": ["stale"] });
+  // junk.com: signs on 4 of 4 searches -> Lower (P(rate > 1/2) = 0.97); ok.com: none -> nothing; mine.com (yours) never counted
+  for (let i = 0; i < 4; i++) await send(["junk.com", "ok.com", "mine.com"], { "junk.com": ["copy"], "mine.com": ["copy"] });
   expect(lists.domainScoreList).toBe("mine.com|40\njunk.com|-40");
   const auto = JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"));
-  expect(auto["junk.com"]).toEqual({ seen: 4, hits: 4, auto: true });
+  expect(auto["junk.com"]).toMatchObject({ seen: 4, hits: 4, auto: true });
   expect(auto["mine.com"]).toEqual({ seen: 0, hits: 0 });
+  expect(auto._ll.length).toBe(srv.SEO_RATES.length);
+  // Self-reversing (v166): clean appearances bring it back to Normal; signs again bring Lower back
+  for (let i = 0; i < 2; i++) await send(["junk.com"], {});
+  expect(lists.domainScoreList).toBe("mine.com|40");
+  expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["junk.com"].auto).toBeUndefined();
+  for (let i = 0; i < 6; i++) await send(["junk.com"], { "junk.com": ["mass"] });
+  expect(lists.domainScoreList).toBe("mine.com|40\njunk.com|-40");
   expect(JSON.parse(stored["clean-titles-command"].sites)).toContainEqual({ site: "junk.com", choice: "lower" });
   // You set junk.com to Normal: auto stops for it for good, even with more signs
   lists.domainScoreList = "mine.com|40";
@@ -101,13 +108,13 @@ test("server: anti-SEO lowers a site with signs on most of 5+ searches; your cho
   expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["new.com"]).toBeUndefined();
   // Personalized results off (M1): nothing counted, sites it lowered go back to Normal, the counts are deleted
   srv.default.configure({ personal: true });
-  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["bait"] });
+  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["mass"] });
   expect(lists.domainScoreList).toBe("mine.com|40\nbait.com|-40");
   srv.default.configure({});
   await srv._sitesIdle(); await srv._sitesIdle();
   expect(lists.domainScoreList).toBe("mine.com|40");
   expect(fs.existsSync(path.join(dir, "sites-auto.json"))).toBe(false);
-  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["bait"] });
+  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["mass"] });
   expect(fs.existsSync(path.join(dir, "sites-auto.json"))).toBe(false);
 });
 
@@ -1059,4 +1066,69 @@ test("server: video channels ride with the results (oEmbed, cached, never the se
   expect(asked.every((u) => u.startsWith("https://www.youtube.com/oembed?") && !/search|q=/.test(u.replace("oembed?format=json&url=", "")))).toBe(true);
   await srv.chWith({ results: [{ url: "https://www.youtube.com/watch?v=QQQQQQQQQQQ" }] }, get, 500);
   expect(asked.length).toBe(2); // cached, including "no channel" for a gone video
+});
+
+test("M3b: forgetting rate learned from your own signs; model judgments at idle, memory only; quick backs count with Personalized results on", async () => {
+  const srv = await import("../files/index.js");
+  // A site that changed: 20 clean, then 6 with signs. Never forgetting can't call it.
+  const A = {}, t = { seen: 0, hits: 0 };
+  for (let i = 0; i < 20; i++) srv.seoStep(A, t, false);
+  for (let i = 0; i < 6; i++) srv.seoStep(A, t, true);
+  expect(srv.betaAbove(...t.d[0])).toBeLessThan(0.5);
+  // the same flips on many sites make a forgetting rate predict better than never forgetting, and then it calls it
+  const B = {};
+  for (let s = 0; s < 30; s++) { const u = { seen: 0, hits: 0 }; for (let i = 0; i < 20; i++) srv.seoStep(B, u, i >= 10); }
+  expect(B._ll.indexOf(Math.max(...B._ll))).toBeGreaterThan(0);
+  const u = { seen: 0, hits: 0 }; for (let i = 0; i < 20; i++) srv.seoStep(B, u, i >= 8);
+  expect(srv.seoIs(B, u)).toBe(true);
+  // Judgments: queued after a search, made in one /rank call with the task, never while a search is in flight
+  srv._seoReset();
+  const calls = [];
+  srv._setVis("http://fake");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { if (String(url).endsWith("/health")) return new Response("{}"); const b = JSON.parse(o.body); calls.push(b); return new Response(JSON.stringify({ s: b.docs.map((d) => (d.includes("farm") ? 0.9 : 0.1)) })); };
+  try {
+    const res = () => ({ results: [{ url: "https://farm.io/a", title: "Best x", snippet: "buy now" }, { url: "https://ok.org/b", title: "X explained", snippet: "how it works" }, { url: "https://p.io/i.jpg", title: "pic", snippet: "s", visual: true }] });
+    expect(srv.seoQueue(res())).toBe(2);
+    srv.seoBusy(1);
+    await srv.seoDrain();
+    expect(calls.length).toBe(0);
+    srv.seoBusy(-1);
+    await srv.seoDrain();
+    expect(calls.length).toBe(1);
+    expect(calls[0].tasks.length).toBe(2);
+    expect(calls[0].tasks[0]).toMatch(/SEO or affiliate/);
+    const r = res();
+    expect(srv.seoMark(r)).toBe(1);
+    expect(r.results[0].ctSeo).toBe(1);
+    expect(r.results[1].ctSeo).toBeUndefined();
+    expect(srv.seoQueue(res())).toBe(0);
+  } finally { globalThis.fetch = realFetch; srv._setVis("http://ct-vision:8077"); srv._seoReset(); }
+  // Quick backs: a site you keep leaving quickly, more than your rate at its Google position predicts
+  const L = [];
+  let tm = 1e12;
+  for (let i = 0; i < 40; i++) {
+    tm += 864e5;
+    const q = `q${i}`, top = i % 2 ? `https://farm.io/${i}` : `https://top${i}.org/`;
+    L.push({ k: "s", t: tm, q, tab: "web", page: 1, r: [[top, 0], [`https://good${i}.org/`, 1], [`https://x${i}.net/`, 2]] });
+    if (i % 2) { // farm.io at the top: opened, back within seconds, another opened
+      L.push({ k: "o", t: tm + 1000, q, u: top });
+      L.push({ k: "b", t: tm + 6000, q, u: top, away: 4000 + (i % 4) * 500 });
+      L.push({ k: "o", t: tm + 9000, q, u: `https://good${i}.org/` });
+      L.push({ k: "b", t: tm + 9e5, q, u: `https://good${i}.org/`, away: i % 3 ? 6e5 : 9e5 });
+    } else { L.push({ k: "o", t: tm + 1000, q, u: top }); L.push({ k: "b", t: tm + 9e5, q, u: top, away: i % 3 ? 6e5 : 8e5 }); }
+  }
+  const H = srv.persHistory(L);
+  expect(H.dwellCut).not.toBe(null);
+  const Q = srv.persQuickFrom(H);
+  expect(Q.has("farm.io")).toBe(true);
+  expect(Q.has("good1.org")).toBe(false);
+  expect(Q.has("top2.org")).toBe(false);
+  srv._persQuickSet(["farm.io"]);
+  srv.default.configure({});
+  expect(srv.persQuick().has("farm.io")).toBe(false); // off: nothing read
+  srv.default.configure({ personal: true });
+  expect(srv.persQuick().has("farm.io")).toBe(true);
+  srv._persQuickSet([]);
+  srv.default.configure({});
 });

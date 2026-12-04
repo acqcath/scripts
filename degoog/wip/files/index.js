@@ -15,6 +15,8 @@ export const kpQuery = (q) => {
 };
 export const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
 export const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
+// Same rule for weighted (non-whole) counts: P(rate > 1/2) under Beta(h+1, n-h+1), by midpoint sums in log space
+export const betaAbove = (n, h) => { if (!(n > 0)) return 0; const a = h + 1, b = n - h + 1, K = 4000; let lo = 0, hi = 0, mx = -Infinity; const lp = []; for (let i = 0; i < K; i++) { const x = (i + 0.5) / K, v = (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x); lp.push(v); if (v > mx) mx = v; } for (let i = 0; i < K; i++) { const w = Math.exp(lp[i] - mx); if (i >= K / 2) hi += w; else lo += w; } return hi / (lo + hi); };
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
 const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
@@ -1166,8 +1168,8 @@ export const aiStatus = (data) => {
 
 // ----- server/06-seo.js: anti-SEO auto-Lower -----
 // ===== Anti-SEO auto-Lower =====
-// Each search's first page sends its signs (core seoSigns: copies, SEO-bait wording, stale "best 20XX" lists, AI
-// tells, essay-writing services). Per site: searches it was in, and how many of those showed a sign. A site with
+// Each search's first page sends its signs (core seoSigns: copies, stale "best 20XX" lists, the reranker's
+// mass-produced-SEO judgment). Per site: searches it was in, and how many of those showed a sign. A site with
 // sign rate above one half with 95% posterior probability (core seoVerdict, copied in by build.py) is set to Lower in degoog's score list, marked auto. Only Lower, ever.
 // A site you've set yourself is never counted, and changing an auto one yourself stops auto for it for good.
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
@@ -1179,6 +1181,20 @@ let AUTO = null;
 const readAuto = () => { if (AUTO) return AUTO; try { const j = JSON.parse(fs.readFileSync(autoFile(), "utf8")); AUTO = j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch { AUTO = {}; } return AUTO; };
 const autoList = () => Object.keys(readAuto()).filter((d) => AUTO[d].auto && !AUTO[d].off).sort();
 let _seoHour = 0, _seoCount = 0;
+// v166 (M3b): recent appearances weigh more, at a forgetting rate learned from your own data: every site keeps its
+// counts under each rate in SEO_RATES (1 = never forget); before an appearance updates them, each rate is scored on how
+// well it predicted that appearance's sign (log predictive, uniform Beta prior). The rate that predicts best decides.
+// Self-reversing: an auto-Lowered site whose verdict falls below the bar goes back to Normal (and can earn Lower again).
+// Personalized results on: your own quick backs (persQuick, server/10-pers) count as a sign too.
+export const SEO_RATES = [1, 0.98, 0.95, 0.9, 0.8];
+const seoRate = (A) => { const ll = Array.isArray(A._ll) && A._ll.length === SEO_RATES.length ? A._ll : SEO_RATES.map(() => 0); let b = 0; ll.forEach((v, i) => { if (v > ll[b]) b = i; }); return b; };
+export const seoStep = (A, t, y) => {
+  if (!Array.isArray(t.d) || t.d.length !== SEO_RATES.length) t.d = SEO_RATES.map(() => [t.seen || 0, t.hits || 0]);
+  if (!Array.isArray(A._ll) || A._ll.length !== SEO_RATES.length) A._ll = SEO_RATES.map(() => 0);
+  SEO_RATES.forEach((r, i) => { const [n, h] = t.d[i], p = (h + 1) / (n + 2); A._ll[i] += Math.log(y ? p : 1 - p); t.d[i] = [+(r * n + 1).toFixed(4), +(r * h + (y ? 1 : 0)).toFixed(4)]; });
+  t.seen = (t.seen || 0) + 1; if (y) t.hits = (t.hits || 0) + 1;
+};
+export const seoIs = (A, t) => { if (!t || !Array.isArray(t.d)) return seoVerdict(t); const [n, h] = t.d[seoRate(A)]; return betaAbove(n, h) >= 0.95; };
 export const seoReport = (raw) => queueSites(async () => {
   if (!SEO_ON || !PERSONAL) return;
   // At most 300 reports an hour (the bridge needs no sign-in)
@@ -1193,37 +1209,73 @@ export const seoReport = (raw) => queueSites(async () => {
   let lists = null;
   try { lists = dg ? await dg.readDomainLists() : null; } catch {}
   const mine = lists ? sitesFromLists(lists.domainBlockList, lists.domainScoreList) : {};
-  const A = readAuto(), lower = [];
+  const A = readAuto(), delta = {};
   let gave = false;
   // v156: counts kept before then included the cut "AI wording" sign: start every site's count over once, and give
   // back sites it lowered (they re-earn Lower from the signs left). Sites you set or switched off are untouched.
-  if (A._v !== 2 && lists) {
+  // v166: the same once more (the bait phrases and essay-site list are gone; the model's judgment replaces them).
+  if (A._v !== 3 && lists) {
     const back = Object.keys(A).filter((d) => A[d] && A[d].auto && !A[d].off && mine[d] === "lower");
-    for (const d of Object.keys(A)) if (A[d] && typeof A[d] === "object" && !A[d].off) A[d] = { seen: 0, hits: 0 };
+    for (const d of Object.keys(A)) if (d[0] !== "_" && A[d] && typeof A[d] === "object" && !A[d].off) A[d] = { seen: 0, hits: 0 };
+    delete A._ll;
     if (back.length && dg) { const nx = applySites(lists.domainBlockList, lists.domainScoreList, Object.fromEntries(back.map((d) => [d, "normal"]))); await dg.writeDomainList("domainScoreList", nx.score); lists.domainScoreList = nx.score; for (const d of back) delete mine[d]; gave = true; }
-    A._v = 2;
+    A._v = 3;
   }
+  const quick = persQuick();
   for (const d of new Set(seen)) {
     const t = (A[d] ||= { seen: 0, hits: 0 });
     if (t.off) continue;
-    if (t.auto) { if (lists && mine[d] !== "lower") t.off = true; continue; } // you changed it: auto stops
-    if (mine[d]) continue; // your own choice: not counted
-    t.seen++;
-    if (Array.isArray(hit[d]) && hit[d].length) t.hits++;
-    if (seoVerdict(t)) lower.push(d);
+    if (t.auto && lists && mine[d] !== "lower") { t.off = true; continue; } // you changed it: auto stops
+    if (!t.auto && mine[d]) continue; // your own choice: not counted
+    seoStep(A, t, (Array.isArray(hit[d]) && hit[d].length > 0) || quick.has(d));
+    const v = seoIs(A, t);
+    if (v && !t.auto) { delta[d] = "lower"; t.auto = true; }
+    else if (!v && t.auto) { delta[d] = "normal"; delete t.auto; }
   }
-  if (lower.length && dg && lists) {
-    const delta = Object.fromEntries(lower.map((d) => [d, "lower"]));
+  if (Object.keys(delta).length && dg && lists) {
     const next = applySites(lists.domainBlockList, lists.domainScoreList, delta);
     await dg.writeDomainList("domainScoreList", next.score);
-    for (const d of lower) A[d].auto = true;
-  }
+  } else for (const d of Object.keys(delta)) if (delta[d] === "lower") delete A[d].auto; else A[d].auto = true; // degoog's lists unreachable: nothing changed
   // Sites seen once and clean are dropped after 5,000 entries, so the file stays small
   const keys = Object.keys(A);
-  if (keys.length > 5000) for (const d of keys) if (!A[d].auto && !A[d].off && A[d].hits === 0 && A[d].seen <= 1) delete A[d];
+  if (keys.length > 5000) for (const d of keys) if (d[0] !== "_" && !A[d].auto && !A[d].off && !A[d].hits && A[d].seen <= 1) delete A[d];
   fs.writeFileSync(autoFile(), JSON.stringify(A));
-  if ((lower.length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
+  if ((Object.keys(delta).length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
 });
+// v166 (M3b): the reranker's own judgment of each result, made at idle after the search (never while one is being
+// answered: zero search latency) and kept per address in memory only (nothing written: it would show what you
+// searched). The model's own yes/no (p >= 1/2) decides; a judged result carries ctSeo on its next appearance.
+const SEO_TASK = "Judge whether this search result is mass-produced SEO or affiliate content written to rank in search engines rather than to inform the reader";
+const SEO_Q = "mass-produced SEO or affiliate content written to rank, not to inform";
+const SEOJ = new Map();
+let SEOQ = [], SEO_RUN = null, SEO_BUSY = 0;
+export const SEOJ_N = { judged: 0, mass: 0 };
+const seoDoc = (r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return `${String(r.title || "").slice(0, 200)}\n${h}\n${String(r.snippet || "").replace(/\s+/g, " ").slice(0, 400)}`; };
+export const seoMark = (result) => { let n = 0; for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && SEOJ.get(r.url) >= 0.5) { r.ctSeo = 1; n++; } return n; };
+export const seoQueue = (result) => {
+  if (!SEO_ON) return 0;
+  const add = [];
+  for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && !r.visual && r.title && r.snippet && !SEOJ.has(r.url) && !SEOQ.some((x) => x.url === r.url)) add.push({ url: r.url, doc: seoDoc(r) });
+  SEOQ.push(...add);
+  if (SEOQ.length > 400) SEOQ = SEOQ.slice(-400);
+  return add.length;
+};
+export const seoBusy = (d) => { SEO_BUSY = Math.max(0, SEO_BUSY + d); };
+export const seoDrain = () => {
+  if (SEO_RUN || SEO_BUSY || !SEOQ.length) return SEO_RUN;
+  SEO_RUN = (async () => {
+    while (SEOQ.length && !SEO_BUSY) {
+      const batch = SEOQ.splice(0, 32);
+      const j = await vis("/rank", { q: SEO_Q, docs: batch.map((x) => x.doc), tasks: batch.map(() => SEO_TASK) }, 4000);
+      if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) { SEOQ.unshift(...batch); break; } // ct-vision busy or down: next search tries again
+      batch.forEach((x, i) => { const p = +j.s[i]; SEOJ.set(x.url, p); SEOJ_N.judged++; if (p >= 0.5) SEOJ_N.mass++; });
+      while (SEOJ.size > 20000) SEOJ.delete(SEOJ.keys().next().value);
+    }
+  })().catch(() => {}).finally(() => { SEO_RUN = null; });
+  return SEO_RUN;
+};
+export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, judged: SEOJ_N.judged, mass: SEOJ_N.mass, lowered: autoList().length, rate: SEO_RATES[seoRate(A)] }; };
+export const _seoReset = () => { SEOJ.clear(); SEOQ = []; SEO_BUSY = 0; SEOJ_N.judged = 0; SEOJ_N.mass = 0; };
 // Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
 // (your own choices stay), and the counts are deleted
 export const seoGiveBack = () => queueSites(async () => {
@@ -2234,7 +2286,7 @@ export const persStatus = () => { const n = persCount(); return { on: PERSONAL, 
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PGATE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
+  rmf(persDir()); PGATE = null; PQUICK = new Set(); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;
@@ -2486,6 +2538,37 @@ export const persGateOn = (acc) => !!acc && seoVerdict({ seen: acc.w + acc.l, hi
 
 // ----- Shadow run: at idle after a recorded search, replay what finished since last time -----
 let PGATE = null;
+// ===== M3b (4): your quick backs as anti-SEO evidence (Personalized results on only) =====
+// A quick back = you opened a result, came back within the short-stay component of your own dwell fit (dwellCut, only
+// when BIC prefers two components) and opened another result of the same search. Per site: quick backs seen vs the
+// number expected from your quick-back rate at the same Google position (exposure: every unmoved appearance counts,
+// opened or not), Gamma(1,1) prior on the ratio (= no difference). A site whose ratio is above 1 with 95% posterior
+// probability counts as showing a sign on each appearance (server/06 seoReport); it reverses itself like the others.
+let PQUICK = new Set();
+const gammaAbove1 = (k, b) => { let t = Math.exp(-b), s = t; for (let j = 1; j <= k; j++) { t *= b / j; s += t; } return s; }; // P(Gamma(k+1, b) > 1)
+export const persQuickFrom = (H) => {
+  const out = new Set();
+  if (!H || H.dwellCut == null) return out;
+  const n = [], q = [], imp = [];
+  for (const u of H.units) {
+    if (!u.done) continue;
+    const quick = new Set();
+    u.opens.forEach((o, k) => { if (k < u.opens.length - 1 && o.away != null && o.away <= H.dwellCut) quick.add(o.u); });
+    for (const e of u.r) {
+      if (!Array.isArray(e) || e[3] || typeof e[1] !== "number") continue;
+      const p = e[1], y = quick.has(e[0]);
+      n[p] = (n[p] || 0) + 1; if (y) q[p] = (q[p] || 0) + 1;
+      imp.push([persHost(e[0]), p, y]);
+    }
+  }
+  const Q = new Map(), E = new Map();
+  for (const [h, p, y] of imp) { if (!h) continue; E.set(h, (E.get(h) || 0) + (q[p] || 0) / n[p]); if (y) Q.set(h, (Q.get(h) || 0) + 1); }
+  for (const [h, e] of E) { const k = Q.get(h) || 0; if (k && gammaAbove1(k, e + 1) >= 0.95) out.add(h); }
+  return out;
+};
+const quickHas = (S, d) => { if (S.has(d)) return true; for (const h of S) if (h.endsWith(`.${d}`)) return true; return false; };
+export const persQuick = () => (PERSONAL && PQUICK.size ? { has: (d) => quickHas(PQUICK, d) } : { has: () => false });
+export const _persQuickSet = (a) => { PQUICK = new Set(a || []); };
 const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
 const persLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
 let PRUN = null;
@@ -2498,6 +2581,7 @@ export const persShadow = () => {
       // Only units after the last one replayed (the log's older half going never restarts the count)
       const g = gateRead(), acc = persReplay(H, { w: g.w || 0, l: g.l || 0, t: g.t || 0 });
       PGATE = { ...acc, on: persGateOn(acc) };
+      PQUICK = persQuickFrom(H);
       if (PERSONAL) { fs.mkdirSync(persDir(), { recursive: true }); fs.writeFileSync(PERS_GATE(), JSON.stringify(PGATE)); }
       return PGATE;
     } catch { return null; } finally { PRUN = null; }
@@ -2610,6 +2694,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
+  seoBusy(1); // v166: the anti-SEO judgments wait while any search is being answered
   try { searchSeen(); } catch {}
   // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
@@ -2623,7 +2708,12 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
-  try { await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+  try { seoMark(result); } catch {} // judged earlier: ctSeo (the page's anti-SEO reads it)
+  try { await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]); } finally {
+    speedAdd(SPEED.hook, Date.now() - t0);
+    seoBusy(-1);
+    try { if (seoQueue(result) && !process.env.CT_NO_TIMERS) { const t = setTimeout(() => seoDrain(), 0); if (t.unref) t.unref(); } } catch {}
+  }
 };
 
 // ===== Video channels (v164) =====
@@ -2828,7 +2918,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -3304,7 +3394,7 @@ export default {
     { key: "showStars", label: "Ratings on recipe and review results", type: "toggle", default: true, description: "Rating and time on the first results' source line (your server reads those pages after the results are drawn)." },
     { key: "showArchive", label: "Archived copy", type: "toggle", default: true, description: "In each result's menu: open a saved copy (archive.today, Wayback Machine, Ghostarchive), looked up when you tap." },
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Prefer: moved up, no 2-per-site limit. Lower: moved down. Hide: never shown. Same list as Prefer / Normal / Lower / Hide in each result's menu, kept in degoog's own block and score lists.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["prefer", "normal", "lower", "hide"], optionLabels: ["Prefer", "Normal", "Lower", "Hide"], default: "prefer" }] },
-    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, SEO bait or stale \"best 20XX\" lists move down on that page. With Personalized results on, a site that shows these signs on most searches it's in is also set to Lower, marked auto in the result menu. Only Lower, never Hide, and your own choice for a site always wins." },
+    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, stale \"best 20XX\" lists, or that the AI model judged mass-produced SEO content (checked after the search, so it never slows one) move down on that page. With Personalized results on, a site that shows these signs on most of its recent appearances is also set to Lower, marked auto in the result menu, and goes back to Normal by itself when it stops. Only Lower, never Hide, and your own choice for a site always wins." },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
   ],
   configure(s) {
