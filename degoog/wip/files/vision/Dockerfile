@@ -3,7 +3,7 @@
 FROM python:3.12-slim
 ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 HF_HOME=/cache HF_HUB_DISABLE_TELEMETRY=1
 RUN pip install --index-url https://download.pytorch.org/whl/cu128 "torch>=2.7" && \
-    pip install "transformers>=4.51,<5" "sentencepiece" "protobuf" "pillow>=10" "fastapi>=0.110" "uvicorn>=0.29" "httpx>=0.27"
+    pip install "transformers>=4.51,<5" "accelerate>=0.30" "sentencepiece" "protobuf" "pillow>=10" "fastapi>=0.110" "uvicorn>=0.29" "httpx>=0.27"
 COPY app.py /app/app.py
 WORKDIR /app
 EXPOSE 8077

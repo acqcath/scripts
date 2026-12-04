@@ -1306,3 +1306,28 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
   srv._persQuickSet([]);
   srv.default.configure({});
 });
+
+// v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model -> ct-vision's own chat model answers the AI box
+test("server: the AI falls back to ct-vision's chat model; status counts it as a model", async () => {
+  const srv = await import("../files/index.js");
+  let asked = null;
+  const fake = Bun.serve({ port: 0, async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/health") return Response.json({ ok: true, chat: "Qwen/Qwen3-4B-Instruct-2507" });
+    if (u.pathname === "/chat") { asked = await req.json(); return Response.json({ text: "Zorbel is a made-up word.", model: "Qwen/Qwen3-4B-Instruct-2507", ms: 5 }); }
+    return Response.json({});
+  } });
+  srv._setVis(`http://localhost:${fake.port}`);
+  const old = process.env.DEGOOG_PLUGIN_SETTINGS_FILE;
+  process.env.DEGOOG_PLUGIN_SETTINGS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ct-noai-")), "plugin-settings.json");
+  try {
+    const a = await srv.sumFor({ q: "zorbel chat fallback", r: [{ t: "Zorbel", s: "A word.", u: "https://a.example.com/z" }] });
+    expect(a).toBe("Zorbel is a made-up word.");
+    expect(asked.messages[0].role).toBe("system");
+    expect(srv.aiWith({ on: false, model: false }, () => "Qwen/Qwen3-4B-Instruct-2507")).toEqual({ on: false, model: true });
+    expect(srv.aiWith({ on: false, model: false }, () => "")).toEqual({ on: false, model: false });
+  } finally {
+    if (old === undefined) delete process.env.DEGOOG_PLUGIN_SETTINGS_FILE; else process.env.DEGOOG_PLUGIN_SETTINGS_FILE = old;
+    fake.stop(true); srv._setVis("http://ct-vision:8077");
+  }
+});

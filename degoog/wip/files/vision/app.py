@@ -45,6 +45,35 @@ except Exception:
 E_TASK = "Given a web search query, retrieve relevant passages that answer the query"
 E_MAX = 128  # a search is short; longer text is cut
 LOAD_S = round(time.time() - T_BOOT, 1)
+# Chat (v172 ⚑ "the ai summary shouldnt be off"): the snippet card's AI answer when ai-summary has no model of its own.
+# Qwen3-4B-Instruct-2507 when the GPU has room for it (~8 GB fp16), else Qwen3-1.7B (non-thinking). Loaded in the
+# background after start (the other models answer meanwhile; /chat says 503 "loading"), straight onto the GPU
+# (device_map: the container's 6 GB RAM cap would not hold the weights). Fail-soft: no chat model = 503, nothing else
+# changes.
+CHAT = os.environ.get("CT_CHAT_MODEL", "Qwen/Qwen3-4B-Instruct-2507")
+CHAT_SMALL = os.environ.get("CT_CHAT_SMALL", "Qwen/Qwen3-1.7B")
+CH = {"name": "", "tok": None, "model": None, "state": "loading"}
+def load_chat():
+    # No GPU: none (on the CPU it would not fit the container's 6 GB with the other models, and would be too slow)
+    if dev != "cuda" and not os.environ.get("CT_CHAT_CPU"): CH["state"] = "none (no GPU)"; return
+    for name, need in ((CHAT, 10.0e9), (CHAT_SMALL, 4.5e9)):
+        try:
+            if dev == "cuda" and torch.cuda.mem_get_info()[0] < need: continue
+            tok = load(AutoTokenizer.from_pretrained, name)
+            m = load(AutoModelForCausalLM.from_pretrained, name, torch_dtype=torch.float16 if dev == "cuda" else torch.bfloat16, low_cpu_mem_usage=True, device_map=dev).eval()
+            CH.update(name=name, tok=tok, model=m, state="ok")
+            return
+        except Exception:
+            if dev == "cuda": torch.cuda.empty_cache()
+    CH["state"] = "none"
+def chat(messages, max_new):
+    tok, m = CH["tok"], CH["model"]
+    try: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
+    except TypeError: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    x = tok(text, return_tensors="pt", truncation=True, max_length=6000).to(dev)
+    with torch.inference_mode():
+        out = m.generate(**x, max_new_tokens=max_new, do_sample=False, pad_token_id=tok.pad_token_id or tok.eos_token_id)
+    return tok.decode(out[0][x["input_ids"].shape[1]:], skip_special_tokens=True).strip()
 R_YES, R_NO = rtok.convert_tokens_to_ids("yes"), rtok.convert_tokens_to_ids("no")
 R_PRE = rtok.encode('<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be "yes" or "no".<|im_end|>\n<|im_start|>user\n', add_special_tokens=False)
 R_SUF = rtok.encode("<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n", add_special_tokens=False)
@@ -99,6 +128,7 @@ IMG = LRU(40000)   # url -> unit embedding (cpu fp16), or False when the image c
 TXT = LRU(4000)    # query -> unit embedding
 EMB = LRU(20000)   # (task, text) -> meaning vector (fp16 bytes, base64)
 elock = asyncio.Lock()  # embedding model
+clock = asyncio.Lock()  # chat model
 lock = asyncio.Lock()   # image model
 rlock = asyncio.Lock()  # reranker
 http = httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.5), follow_redirects=True, limits=httpx.Limits(max_connections=48),
@@ -163,10 +193,12 @@ async def warm():
                 await asyncio.to_thread(embed, ["warm up"] * 8)
     except Exception:
         pass
+    # the chat model last, in the background: everything above is already answering while it loads
+    asyncio.get_running_loop().run_in_executor(None, load_chat)
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "device": dev, "gpu": gpu, "model": MODEL, "rerank": RERANK, "embed": EMBED if emodel is not None else "", "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
+    return {"ok": True, "device": dev, "gpu": gpu, "model": MODEL, "rerank": RERANK, "embed": EMBED if emodel is not None else "", "chat": CH["name"], "chat_state": CH["state"], "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
 
 @app.post("/score")
 async def score(body: dict):
@@ -226,6 +258,18 @@ async def embed_route(body: dict):
             vs = await asyncio.to_thread(embed, todo, task)
         for q, v in zip(todo, vs): EMB.put((task, q), base64.b64encode(v.numpy().astype("<f2").tobytes()).decode())
     return {"v": [EMB.get1((task, q)) for q in qs], "dim": int(emodel.config.hidden_size), "model": EMBED, "ms": round((time.perf_counter() - t0) * 1000)}
+
+@app.post("/chat")
+async def chat_route(body: dict):
+    # {messages: [{role, content}], max_tokens?} -> {text, model, ms}; 503 while loading or with no chat model
+    t0 = time.perf_counter()
+    if CH["model"] is None: return JSONResponse({"error": "chat " + CH["state"]}, status_code=503)
+    msgs = [{"role": str(m.get("role") or "user")[:20], "content": str(m.get("content") or "")[:24000]} for m in (body.get("messages") or []) if isinstance(m, dict)][:12]
+    if not msgs: return {"text": "", "model": CH["name"], "ms": 0}
+    n = max(16, min(800, int(body.get("max_tokens") or 300)))
+    async with clock:
+        text = await asyncio.to_thread(chat, msgs, n)
+    return {"text": text, "model": CH["name"], "ms": round((time.perf_counter() - t0) * 1000)}
 
 @app.exception_handler(Exception)
 async def err(_, e):

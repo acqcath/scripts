@@ -595,24 +595,24 @@ const aiKeyT = (u) => { try { const x = new URL(u); return (x.host.replace(/^www
   const calls = [];
   const a = await run("taylor swift", { engines: 40, calls, bridge: { kp: { data: { kp }, delay: 5 } } });
   expect(calls.find((x) => x.route === "kp").params.get("q")).toBe("taylor swift");
-  const card = a.document.querySelector("#results-list > .ct-kp");
+  // v172 ⚑: the card's data is the top box (one fixed-size box), not a card in the list
+  const card = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
   expect(card).not.toBeNull();
-  expect(a.document.querySelector("#results-list").firstElementChild).toBe(card);
-  expect(card.querySelector(".ct-kp-name").textContent).toBe("Taylor Swift");
-  expect(card.querySelector(".ct-kp-name").getAttribute("href")).toBe("https://en.wikipedia.org/wiki/Taylor_Swift");
-  expect(card.querySelector(".ct-kp-type").textContent).toBe("American singer-songwriter (born 1989)");
-  expect([...card.querySelectorAll(".ct-gl-f dt")].map((x) => x.textContent)).toEqual(["Born", "Occupation"]);
-  expect(card.querySelector(".ct-gl-src").textContent).toBe("Wikipedia ↗");
-  expect(card.querySelector(".ct-gl-act").textContent).toBe("Read more"); // no official site
+  expect(a.document.querySelector("#results-list > .ct-kp")).toBeNull();
+  expect(card.querySelector(".ct-info-n").textContent).toBe("Taylor Swift");
+  expect(card.querySelector(".ct-info-n").getAttribute("href")).toBe("https://en.wikipedia.org/wiki/Taylor_Swift");
+  expect(card.textContent).toContain("American singer-songwriter (born 1989)");
+  expect(card.textContent).toContain("Born: Dec 13, 1989");
+  expect(card.querySelector(".ct-ans-l").textContent).toBe("From Wikipedia");
   expect(a.errors).toEqual([]);
   // Same answer after the results are on screen: not put on top of them
   const b = await run("taylor swift", { engines: 0, bridge: { kp: { data: { kp }, delay: 60 } } });
   await new Promise((r) => setTimeout(r, 80));
   b.fire([]);
-  expect(!!b.document.querySelector(".ct-kp")).toBe(false);
+  expect(!!b.document.querySelector('.ct-kp, .ct-ans[data-kind="info"]')).toBe(false);
   // Real 'jaguar': no Jaguar article in the results (cars first) -> no panel; how-to searches never ask
   const c = await run("jaguar", { engines: 40, bridge: { kp: { data: { kp: { ...kp, title: "Jaguar", name: "Jaguar" } }, delay: 5 } } });
-  expect(!!c.document.querySelector(".ct-kp")).toBe(false);
+  expect(!!c.document.querySelector('.ct-kp, .ct-ans[data-kind="info"]')).toBe(false);
   const calls2 = [];
   await run("how to reset airpods", { engines: 0, calls: calls2 });
   expect(calls2.some((x) => x.route === "kp")).toBe(false);
@@ -1114,22 +1114,30 @@ test("page: product card data with the results takes the top spot from a non-que
   const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://acme.example.com/zx40", price: null, rating: { v: 4.7, n: 312 }, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "2016-01-21", from: ["acme.example.com", "shop.example.com"] };
   let { document, errors } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
   expect(errors).toEqual([]);
-  const first = document.querySelector("#results-list").firstElementChild;
-  expect(first.classList.contains("ct-gl-prod")).toBe(true);
-  expect(first.textContent).toContain("700 W");
-  // v161 ⚑: the AI summary off, so the spot keeps the snippet ("there should always be a snippet")
-  expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
+  // v172 ⚑: ONE box on top, the same fixed size: the product's facts, with ✦ AI in it; no second card in the list
+  const top = document.querySelectorAll("#at-a-glance > .ct-ans");
+  expect(top.length).toBe(1);
+  expect(top[0].dataset.kind).toBe("info");
+  expect(top[0].textContent).toContain("700 W");
+  expect(top[0].querySelector(".ct-snip-ai")?.textContent).toBe("✦ AI");
+  expect(document.querySelector(".ct-gl-prod")).toBeNull();
   expect(document.querySelector("#at-a-glance .ct-ai")).toBeNull();
+  // ✦ AI and back in the same box
+  const sb = top[0].querySelector(".ct-snip-ai");
+  sb.dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
+  expect(top[0].querySelector(".ct-snip-ai").textContent).toBe("Info");
+  top[0].querySelector(".ct-snip-ai").dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
+  expect(top[0].textContent).toContain("700 W");
+  // no product data: the snippet
   ({ document } = await run("acme zx40", { res, aiw }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("controlled performance");
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
-  // v160 ⚑: with the AI summary on, the spot stays reserved above the card (the card no longer takes it away)
-  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
+  // the AI summary on: the facts still take the box (the AI is one tap away in it)
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true, model: true } }) };
   ({ document, errors } = await run("acme zx40", { res, aiw, store, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] }));
   expect(errors).toEqual([]);
-  expect(document.querySelector("#results-list").firstElementChild.classList.contains("ct-gl-prod")).toBe(true);
-  expect(document.querySelector("#at-a-glance > .ct-ai")).not.toBeNull();
-  expect(document.querySelector("#at-a-glance .ct-ans")).toBeNull(); // the AI answers in the spot instead of the store's line
+  expect(document.querySelector("#at-a-glance > .ct-ans")?.dataset.kind).toBe("info");
+  expect(document.querySelector("#at-a-glance > .ct-ai")).toBeNull();
   // v165 ⚑: a card that names nothing of the search and whose page the answer AI scores off-topic never shows
   const src = { name: "someone/vibe-trend-classifier", what: "Python repository", facts: [["Stars", "0"]], src: { t: "github.com", u: "https://github.com/someone/vibe-trend-classifier" } };
   const jres = [{ url: "https://github.com/someone/vibe-trend-classifier", title: "someone/vibe-trend-classifier", snippet: "Vibration trend classifier." }, ...res];
@@ -1171,7 +1179,7 @@ test("page: a one-word search gets a snippet; ✦ AI swaps it for the AI's answe
   expect(ob).not.toBeNull();
   ob.dispatchEvent(new off.win.MouseEvent("click", { bubbles: true }));
   await new Promise((x) => setTimeout(x, 30));
-  expect(off.document.querySelector(".ct-snip").textContent).toContain("no AI model is set");
+  expect(off.document.querySelector(".ct-snip").textContent).toContain("AI not ready yet");
   // v165 ⚑: clearly random letters no result names: the card opens on the AI's answer (it says gibberish), with
   // ai-summary's panel off too; "Hide AI" shows the plain check's sentence
   const gres = [{ url: "https://a.example.com/1", title: "Shop deals", snippet: "Great prices every day." }];
@@ -1254,4 +1262,37 @@ test("page: video copies are hidden; the same channel's and similar videos stack
   expect(cards[2].nextElementSibling.dataset.idx).toBe("4");
   expect(cards[4].style.display).toBe("");
   expect(cards[3].style.display).toBe("none"); // copies never come back
+});
+
+// v172 ⚑: one fixed-size box on top. Wikipedia's card for the search is that box (not a snippet on top and a card
+// under it), with ✦ AI in it; a song's lyrics search gets the song's card there too
+test("page: the Wikipedia card is the top box, not a second box under a snippet; lyrics searches get the song", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Zorbel", title: "Zorbel - Wikipedia", snippet: "A zorbel is a small round counter used in old board games." },
+    { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
+    { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
+  ];
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "thing", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Origin", v: "Example Isles" }] };
+  const a = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+  expect(a.errors).toEqual([]);
+  const top = a.document.querySelectorAll("#at-a-glance > .ct-ans");
+  expect(top.length).toBe(1);
+  expect(top[0].dataset.kind).toBe("info");
+  expect(top[0].querySelector(".ct-info-n")?.textContent).toBe("Zorbel");
+  expect(top[0].querySelector(".ct-ans-l").textContent).toBe("From Wikipedia");
+  expect(top[0].querySelector(".ct-snip-ai")).not.toBeNull();
+  expect(a.document.querySelector("#results-list > .ct-kp")).toBeNull();
+  // lyrics: no Wikipedia page among lyrics sites, but the song by that name is the card
+  const lres = [
+    { url: "https://lyrics.example.com/zorbel-waltz", title: "Example Band - Zorbel Waltz Lyrics", snippet: "Zorbel Waltz lyrics: round and round we go." },
+    { url: "https://words.example.org/zorbel-waltz", title: "Zorbel Waltz lyrics", snippet: "Full lyrics of Zorbel Waltz by Example Band." },
+    { url: "https://forum.example.net/t/zorbel-waltz", title: "What is Zorbel Waltz about?", snippet: "Thread about the song." },
+  ];
+  const song = { qid: "Q999002", title: "Zorbel Waltz", name: "Zorbel Waltz", type: "song", desc: "2009 single by Example Band", extract: "Zorbel Waltz is a song by Example Band.", facts: [{ k: "Artist", v: "Example Band" }, { k: "Released", v: "2009" }] };
+  const calls = [];
+  const b = await run("zorbel waltz lyrics", { res: lres, engines: 40, calls, bridge: { kp: { data: { kp: song }, delay: 5 } } });
+  expect(calls.find((x) => x.route === "kp")?.params.get("q")).toBe("zorbel waltz");
+  const sb = b.document.querySelector("#at-a-glance > .ct-ans");
+  expect(sb?.dataset.kind).toBe("info");
+  expect(sb.textContent).toContain("Example Band");
 });

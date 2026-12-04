@@ -368,6 +368,8 @@ test("boxes hold only what's worth the results they push down; never stacked", a
   expect(CT.blockPick([it(0.9), it(0.2)], 0.5, 0.3, 8, 0).length).toBe(1); // a drawn box may take one more
   expect(CT.blockPick([{}, {}, {}], 0.5, 0.3, 2).length).toBe(2); // no AI scores: degoog's order up to the cap
   expect(CT.blockPick([it(0.9), it(0.8)], null, null, 1).length).toBe(1);
+  // v168 ⚑: every item fits well -> still no more than the cap (18 forum threads were drawn)
+  expect(CT.blockPick(Array.from({ length: 18 }, () => it(1)), 0.5, 0.3, 4).length).toBe(4);
   expect(CT.boxSpot(2, 5, (i) => i === 2 || i === 3)).toBe(4);
   expect(CT.boxSpot(4, 5, () => true)).toBe(5);
 });

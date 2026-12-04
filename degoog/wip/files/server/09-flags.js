@@ -90,7 +90,9 @@ export const flagPick = (flags, issue, max = 60000) => {
 export const flagPrompt = (flags, issue, max = 60000) => flagPick(flags, issue, max).text;
 // The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
 // provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
-const aiAsk = async (messages, maxTokens = 1500) => {
+// v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model
+const aiAsk = async (messages, maxTokens = 1500) => (await aiSummaryAsk(messages, maxTokens)) ?? visChat(messages, Math.min(maxTokens, 800));
+const aiSummaryAsk = async (messages, maxTokens = 1500) => {
   const data = process.env.DEGOOG_DATA_DIR || `${process.cwd()}/data`;
   let all = {};
   try { all = JSON.parse(fs.readFileSync(process.env.DEGOOG_PLUGIN_SETTINGS_FILE || `${data}/plugin-settings.json`, "utf8")) || {}; } catch { return null; }

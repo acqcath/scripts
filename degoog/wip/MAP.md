@@ -117,7 +117,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `srcCard` :346
   - `srcFor` :356
 
-## server/05-sports.js (90 lines)
+## server/05-sports.js (92 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
   - `normT` :8
   - `espnTeams` :9
@@ -129,6 +129,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sportsFor` :51
 - **Will ai-summary answer? (so the page reserves its spot only when the summary is sure to come)** :73
   - `aiStatus` :76
+  - `aiWith` :90
 
 ## server/06-seo.js (179 lines)
 - **Anti-SEO auto-Lower** :2
@@ -191,31 +192,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `check0` :432
   - `fixFor` :458
 
-## server/08-vision.js (147 lines)
+## server/08-vision.js (163 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
-  - `embFor` :30
-  - `f16` :44
-  - `dot` :52
-  - `ctxWalk` :58
-  - `ctxFor` :66
-  - `jsonOut` :75
-  - `stripT` :82
-  - `sentences` :83
-  - `doiLoad` :90
-  - `doiSave` :91
-  - `doiNice` :92
-  - `doiPrefixOf` :99
-  - `doiAsk` :100
-  - `doihLoad` :112
-  - `doihSave` :113
-  - `doiLanding` :114
-  - `doiHostAsk` :120
-  - `favFor` :134
-  - `doiNames` :138
+  - `visChatName` :29
+  - `visChat` :36
+  - `embFor` :46
+  - `f16` :60
+  - `dot` :68
+  - `ctxWalk` :74
+  - `ctxFor` :82
+  - `jsonOut` :91
+  - `stripT` :98
+  - `sentences` :99
+  - `doiLoad` :106
+  - `doiSave` :107
+  - `doiNice` :108
+  - `doiPrefixOf` :115
+  - `doiAsk` :116
+  - `doihLoad` :128
+  - `doihSave` :129
+  - `doiLanding` :130
+  - `doiHostAsk` :136
+  - `favFor` :150
+  - `doiNames` :154
 
-## server/09-flags.js (171 lines)
+## server/09-flags.js (173 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -229,15 +232,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagLogClean` :45
   - `flagPick` :64
   - `flagPrompt` :90
-  - `aiAsk` :93
-  - `flagCount` :120
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :121
-  - `flagDue` :123
-  - `fixedNews` :126
-  - `flagPrune` :139
-  - `pcWrite` :144
-  - `pcListen` :156
-  - `searchSeen` :166
+  - `aiAsk` :94
+  - `aiSummaryAsk` :95
+  - `flagCount` :122
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :123
+  - `flagDue` :125
+  - `fixedNews` :128
+  - `flagPrune` :141
+  - `pcWrite` :146
+  - `pcListen` :158
+  - `searchSeen` :168
 
 ## server/10-hist.js (116 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -588,7 +592,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :188
   - `groups` :189
 
-## page/09-answers.js (451 lines)
+## page/09-answers.js (487 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -602,17 +606,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCard` :169
   - `livePoll` :246
   - `fitLine` :265
-  - `snipFit` :273
-  - `snipAIKeep` :285
-  - `snipAIWas` :286
-  - `snipAI` :287
-  - `endOf` :326
-  - `snipMem` :335
-  - `ansPass` :343
-  - `ansCopy` :414
-  - `onlyPass` :428
+  - `snipBody` :276
+  - `infoTop` :295
+  - `snipFit` :310
+  - `snipAIKeep` :322
+  - `snipAIWas` :323
+  - `snipAI` :324
+  - `endOf` :362
+  - `snipMem` :371
+  - `ansPass` :379
+  - `ansCopy` :450
+  - `onlyPass` :464
 
-## page/10-panels.js (389 lines)
+## page/10-panels.js (396 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -630,11 +636,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceSwap` :232
   - `glanceOn` :246
   - `kpPass` :251
-  - `prodAbout` :291
-  - `prodCard` :298
-  - `prodEarly` :300
-  - `productPass` :308
-  - `sideRow` :356
+  - `prodAbout` :296
+  - `prodCard` :303
+  - `prodEarly` :305
+  - `productPass` :313
+  - `sideRow` :363
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -647,7 +653,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :73
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
-## core.js (699 lines)
+## core.js (700 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -732,19 +738,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `fmtShares` :634
   - `boxWorth` :635
   - `blockPick` :640
-  - `boxSpot` :648
-  - `boxAt` :649
-  - `cutMedian` :655
-  - `blockGo` :656
-  - `blockShare` :659
-- **M4: answer shape and contested check, from the needs call** :660
-  - `shapePick` :662
-  - `questionStyle` :669
-  - `prodShow` :673
-  - `resultsSubject` :678
-  - `cardOff` :693
+  - `boxSpot` :649
+  - `boxAt` :650
+  - `cutMedian` :656
+  - `blockGo` :657
+  - `blockShare` :660
+- **M4: answer shape and contested check, from the needs call** :661
+  - `shapePick` :663
+  - `questionStyle` :670
+  - `prodShow` :674
+  - `resultsSubject` :679
+  - `cardOff` :694
 
-## answers.js (966 lines)
+## answers.js (968 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -792,46 +798,47 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `one` :580
   - `cmuAnswer` :582
   - `sportsAnswer` :597
-  - `kpQuery` :613
-  - `kpNorm` :622
-  - `kpMatch` :631
-  - `kpLine` :652
-  - `glWords` :657
-  - `glanceFacts` :661
-  - `capFirst` :666
-  - `kpGlance` :668
-  - `glMoney` :672
-  - `prodGlance` :674
-  - `srcGlance` :685
-  - `meanFold` :694
-  - `meanWords` :695
-  - `meaningSwitch` :696
-  - `meaningPick` :736
-  - `sameMeaning` :744
-  - `meaningOrder` :751
-  - `meaningAfter` :753
-  - `visualQ` :763
-  - `deeplUrl` :768
-  - `answer` :778
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :785
-  - `snipStem` :796
-  - `snipQuery` :797
-  - `snipSentences` :806
-  - `wholeSentence` :831
-  - `HAS_NUM` :839
-  - `HAS_DATE` :840
-  - `mentions` :841
-  - `snipBlocked` :843
-  - `snipMore` :860
-  - `featuredSnippetAI` :872
-  - `featuredSnippet` :887
-  - `snipOk` :925
-  - `leadSnippet` :926
-  - `gibberish` :945
-  - `qaStem` :958
-  - `qaAbout` :959
+  - `kpSongAsk` :612
+  - `kpQuery` :615
+  - `kpNorm` :624
+  - `kpMatch` :633
+  - `kpLine` :654
+  - `glWords` :659
+  - `glanceFacts` :663
+  - `capFirst` :668
+  - `kpGlance` :670
+  - `glMoney` :674
+  - `prodGlance` :676
+  - `srcGlance` :687
+  - `meanFold` :696
+  - `meanWords` :697
+  - `meaningSwitch` :698
+  - `meaningPick` :738
+  - `sameMeaning` :746
+  - `meaningOrder` :753
+  - `meaningAfter` :755
+  - `visualQ` :765
+  - `deeplUrl` :770
+  - `answer` :780
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :787
+  - `snipStem` :798
+  - `snipQuery` :799
+  - `snipSentences` :808
+  - `wholeSentence` :833
+  - `HAS_NUM` :841
+  - `HAS_DATE` :842
+  - `mentions` :843
+  - `snipBlocked` :845
+  - `snipMore` :862
+  - `featuredSnippetAI` :874
+  - `featuredSnippet` :889
+  - `snipOk` :927
+  - `leadSnippet` :928
+  - `gibberish` :947
+  - `qaStem` :960
+  - `qaAbout` :961
 
-## ctcheck.js (242 lines)
+## ctcheck.js (244 lines)
   - `row` :8
   - `parse` :9
   - `bridge` :10
@@ -859,7 +866,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1038 lines)
+## custom.css (1040 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -934,59 +941,63 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Featured snippet :750
 - v150 :752
 - v161 ⚑ snippet card :761
-- ===== AI summary spot :778
-- The panel over the 3 lines :793
-- Opened with ⌄ (your tap) :801
-- CMU card details :809
-- Sports card :816
-- Knowledge panel (spec 3) :833
-- Glance card (v104) :841
-- Same-shape results (spec 8) :855
-- "Only reddit :857
-- "Open archived copy" :860
-- Images row (spec 12) :864
-- Quick view :872
-- Meaning switcher (v105) :885
-- the glance card's meanings (v135) :891
-- Ask AI in the glance card (v140) :893
-- Site icons are back (user, 2026-11-23) :911
-- Menu lines are tap targets :914
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :917
-- Line breaks, the middle ground (v146 ⚑) :930
-- Phones :941
-- Image/video preview :947
-- Preview (v108, every tab with one, phone and PC) :951
-- PC :956
-- Image AI :960
-- v132 :962
-- ===== M4 :967
-- CJK opening bracket first in a title or snippet :994
-- Loading placeholders in the shape of what comes (script :998
-- A picture tile's frame before (and, on screen, after) its picture arrives :1012
-- "Fixed" note (page/06 fixedNote) :1020
-- The tab row and the Tools fields under it always sit above the results for taps :1031
-- v161 :1034
+- ===== AI summary spot :780
+- The panel over the 3 lines :795
+- Opened with ⌄ (your tap) :803
+- CMU card details :811
+- Sports card :818
+- Knowledge panel (spec 3) :835
+- Glance card (v104) :843
+- Same-shape results (spec 8) :857
+- "Only reddit :859
+- "Open archived copy" :862
+- Images row (spec 12) :866
+- Quick view :874
+- Meaning switcher (v105) :887
+- the glance card's meanings (v135) :893
+- Ask AI in the glance card (v140) :895
+- Site icons are back (user, 2026-11-23) :913
+- Menu lines are tap targets :916
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :919
+- Line breaks, the middle ground (v146 ⚑) :932
+- Phones :943
+- Image/video preview :949
+- Preview (v108, every tab with one, phone and PC) :953
+- PC :958
+- Image AI :962
+- v132 :964
+- ===== M4 :969
+- CJK opening bracket first in a title or snippet :996
+- Loading placeholders in the shape of what comes (script :1000
+- A picture tile's frame before (and, on screen, after) its picture arrives :1014
+- "Fixed" note (page/06 fixedNote) :1022
+- The tab row and the Tools fields under it always sit above the results for taps :1033
+- v161 :1036
 
-## vision/app.py (233 lines)
+## vision/app.py (277 lines)
   - `load` :21
-  - `rerank` :56
-  - `embed` :79
-  - `fetch` :108
-  - `embed_images` :118
-  - `embed_text` :127
-  - `ensure` :135
-  - `warm` :153
-  - route GET `/health` :167
-  - `health` :168
-  - route POST `/score` :171
-  - `score` :172
-  - route POST `/near` :188
-  - `near` :189
-  - route POST `/rank` :199
-  - `rank` :200
-  - route POST `/embed` :215
-  - `embed_route` :216
-  - `err` :231
+  - `load_chat` :56
+  - `chat` :69
+  - `rerank` :85
+  - `embed` :108
+  - `fetch` :138
+  - `embed_images` :148
+  - `embed_text` :157
+  - `ensure` :165
+  - `warm` :183
+  - route GET `/health` :199
+  - `health` :200
+  - route POST `/score` :203
+  - `score` :204
+  - route POST `/near` :220
+  - `near` :221
+  - route POST `/rank` :231
+  - `rank` :232
+  - route POST `/embed` :247
+  - `embed_route` :248
+  - route POST `/chat` :262
+  - `chat_route` :263
+  - `err` :275
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release ping, a saved ⚑ or next-run.txt; installs after degoog is unused for 15 s and no game runs; sends reports (Issue() puts update problems on the server)

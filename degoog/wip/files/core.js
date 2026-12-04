@@ -640,7 +640,8 @@ export const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x)
 export const blockPick = (items, share, nw, cap, min = 2) => {
   const xs = items || [];
   if (typeof share !== "number" || typeof nw !== "number" || !xs.some((r) => typeof r.ai === "number")) return xs.slice(0, Math.max(0, cap));
-  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai);
+  // ...and never more than the box's cap (v172 ⚑: 18 threads in "Discussions and forums" when every one fit well)
+  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai).slice(0, cap == null ? undefined : Math.max(0, cap));
   return k.length >= min ? k : [];
 };
 // Two boxes are never stacked: a box whose spot is right under another one goes under the next result instead
