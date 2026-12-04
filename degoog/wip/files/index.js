@@ -3358,7 +3358,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -3892,7 +3892,7 @@ export default {
     if (ctx && ctx.dir) DIR = ctx.dir;
     if (ctx && typeof ctx.signProxyUrl === "function") _sign = ctx.signProxyUrl;
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
-    if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
+    if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
       // pc.json at start, so reports waiting from before a restart are sent
@@ -3919,4 +3919,189 @@ export default {
     } catch { out = JSON.stringify({ status: 500 }); }
     return { title: "", html: out.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") };
   },
+};// ----- server/13-eval.js: the real models scored on PUBLIC labeled sets, at idle; metrics only (F1 of the Finish chain) -----
+// Why: the reranker's yes-probability on judgment prompts never reached 1/2 (seo 0/1136, every kind 0/876 on the live
+// feed), so the p >= 1/2 cuts were inert. A cut has to come from labeled data scored by the model that makes the call,
+// and that model only runs on the PC. So the server fetches public labeled sets, scores them with ct-vision's /rank at
+// idle (never while a search is answered: SEO_BUSY, and 15 s after the last search, the installer's idle rule), and
+// posts only metrics to the status feed (`eval`). Nothing from your searches is read or written here.
+// Sets (all public):
+// - rel: TREC Deep Learning 2019 passage ranking (NIST qrels: grade 0 = off topic, 1 = related, 2-3 = relevant; texts
+//   from MS MARCO's top-1000 file for those queries). On topic = grade >= 1 (the fold line: AI_LOW).
+// - kind: Multilingual CORE, English dev split (TurkuNLP; register labels): paper = ra (research article), shop = ds
+//   (description with intent to sell), forum = ID (interactive discussion), news = ne (news report). Puzzle, social and
+//   paywall have no labels anywhere public: they stay shadow. CORE has full texts and no addresses, so each document
+//   is shown to the model the way a result is (seoDoc: a title line, then up to 400 characters).
+// - seo: no public text-level SEO-spam labels exist (PERSONAL.md research); the probe lists the ECIR-24 corpus files on
+//   Zenodo so a later run can see whether domain labels are among them.
+// Results are cached in eval.json by model + set + prompt signature: a new model or prompt re-runs it, nothing else.
+const EVAL_URL = {
+  qrels: "https://trec.nist.gov/data/deep/2019qrels-pass.txt",
+  top: "https://msmarco.z22.web.core.windows.net/msmarcoranking/msmarco-passagetest2019-top1000.tsv.gz",
+  core: "https://raw.githubusercontent.com/TurkuNLP/multilingual-CORE/main/en/dev.tsv.gz",
+  zenodo: "https://zenodo.org/api/records/10797507",
 };
+export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
+const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
+const EVAL_V = 1; // bump when the sets or the sampling change
+const evalFile = () => `${DIR}/eval.json`;
+export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
+
+// ----- metrics (pure) -----
+// AUC = P(a random positive scores above a random negative), ties count one half (Mann-Whitney)
+export const evalAuc = (s, y) => {
+  const ix = s.map((v, i) => i).sort((a, b) => s[a] - s[b]); let r = 0, np = 0, i = 0;
+  const rank = new Array(s.length);
+  while (i < ix.length) { let j = i; while (j + 1 < ix.length && s[ix[j + 1]] === s[ix[i]]) j++; for (let k = i; k <= j; k++) rank[ix[k]] = (i + j) / 2 + 1; i = j + 1; }
+  for (let k = 0; k < s.length; k++) if (y[k]) { r += rank[k]; np++; }
+  const nn = s.length - np;
+  return np && nn ? (r - (np * (np + 1)) / 2) / (np * nn) : null;
+};
+// Isotonic calibration (pool adjacent violators): score -> P(positive), monotone, from the labels alone
+export const evalPav = (s, y) => {
+  const ix = s.map((v, i) => i).sort((a, b) => s[a] - s[b]), bl = [];
+  for (const k of ix) {
+    bl.push({ lo: s[k], hi: s[k], n: 1, p: y[k] ? 1 : 0 });
+    while (bl.length > 1 && bl[bl.length - 2].p >= bl[bl.length - 1].p) { const b = bl.pop(), a = bl[bl.length - 1]; a.p = (a.p * a.n + b.p * b.n) / (a.n + b.n); a.n += b.n; a.hi = b.hi; }
+  }
+  return bl;
+};
+// The lowest score whose calibrated P(positive) >= t (t = 1/2: the cost-equal Bayes point), and the highest score
+// whose calibrated P <= t (t = 0.05: the project's 95% rule, for folding off-topic results)
+export const evalCutUp = (bl, t) => { const b = bl.find((x) => x.p >= t); return b ? b.lo : null; };
+export const evalCutDown = (bl, t) => { let c = null; for (const b of bl) if (b.p <= t) c = b.hi; else break; return c; };
+export const evalPrf = (s, y, cut) => {
+  let tp = 0, fp = 0, fn = 0;
+  for (let k = 0; k < s.length; k++) { const p = cut != null && s[k] >= cut; if (p && y[k]) tp++; else if (p) fp++; else if (y[k]) fn++; }
+  const pr = tp + fp ? tp / (tp + fp) : 0, rc = tp + fn ? tp / (tp + fn) : 0;
+  return { p: +pr.toFixed(3), r: +rc.toFixed(3), f1: pr + rc ? +((2 * pr * rc) / (pr + rc)).toFixed(3) : 0 };
+};
+// One set's summary: n, positives, AUC, the calibrated cut and its precision/recall/F1, the old p >= 1/2 rule's F1,
+// the best F1 over all cuts (an upper bound, not a rule), positives' median score
+export const evalSummary = (s, y) => {
+  const bl = evalPav(s, y), cut = evalCutUp(bl, 0.5), pos = s.filter((v, k) => y[k]).sort((a, b) => a - b);
+  let best = { f1: 0, cut: null };
+  for (const c of [...new Set(s)]) { const f = evalPrf(s, y, c).f1; if (f > best.f1) best = { f1: f, cut: c }; }
+  const r4 = (x) => (x == null ? null : +x.toPrecision(3));
+  return { n: s.length, pos: pos.length, auc: r4(evalAuc(s, y)), cut: r4(cut), ...evalPrf(s, y, cut), old: evalPrf(s, y, 0.5).f1, best: best.f1, bestCut: r4(best.cut), med: r4(pos[pos.length >> 1]) };
+};
+// nDCG@10 per query over the judged pool (gain 2^grade - 1), averaged: reranking the judged passages only, so it is
+// not comparable with full-collection numbers; it tracks whether a change helps
+export const evalNdcg = (items, s) => {
+  const by = new Map(); items.forEach((it, k) => { (by.get(it.qid) || by.set(it.qid, []).get(it.qid)).push([s[k], it.g]); });
+  const dcg = (gs) => gs.slice(0, 10).reduce((a, g, i) => a + (2 ** g - 1) / Math.log2(i + 2), 0);
+  let t = 0, n = 0;
+  for (const v of by.values()) { const ideal = dcg(v.map((x) => x[1]).sort((a, b) => b - a)); if (!ideal) continue; t += dcg([...v].sort((a, b) => b[0] - a[0]).map((x) => x[1])) / ideal; n++; }
+  return n ? +(t / n).toFixed(3) : null;
+};
+
+// ----- data (public sets, fetched once, kept in eval-data/) -----
+const evalLines = async (url, onLine, gz) => {
+  const r = await fetch(url, { signal: AbortSignal.timeout(15 * 60000), redirect: "follow" });
+  if (!r.ok || !r.body) throw new Error(`${new URL(url).hostname} http ${r.status}`);
+  let st = r.body; if (gz) st = st.pipeThrough(new DecompressionStream("gzip"));
+  let buf = "";
+  for await (const ch of st.pipeThrough(new TextDecoderStream())) { buf += ch; const ls = buf.split("\n"); buf = ls.pop(); for (const l of ls) onLine(l); }
+  if (buf) onLine(buf);
+};
+const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// A CORE document shown the way a result is: a title line (its first sentence, up to 200 characters), then the text
+export const evalDoc = (text) => { const t = String(text || "").replace(/\s+/g, " ").trim(), m = /^(.{20,200}?[.!?])\s/.exec(t), ti = m ? m[1] : t.slice(0, 120); return `${ti}\n\n${t.slice(ti.length, ti.length + 400).trim()}`; };
+export const evalKindSample = (lines, per = 200) => {
+  const rows = lines.map((l) => { const i = l.indexOf("\t"); return i > 0 ? { lab: l.slice(0, i).split(/\s+/), text: l.slice(i + 1) } : null; }).filter((x) => x && x.text.length > 80);
+  const out = {};
+  for (const [k, c] of Object.entries(EVAL_KIND_CODE)) {
+    const r = rng(7), pos = shuffle(rows.filter((x) => x.lab.includes(c)), r).slice(0, per), neg = shuffle(rows.filter((x) => !x.lab.includes(c)), r).slice(0, pos.length);
+    out[k] = [...pos.map((x) => ({ d: evalDoc(x.text), y: 1 })), ...neg.map((x) => ({ d: evalDoc(x.text), y: 0 }))];
+  }
+  return out;
+};
+const evalData = async () => {
+  const dd = `${DIR}/eval-data`, f = `${dd}/sets-v${EVAL_V}.json`;
+  try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
+  EVAL.state = "fetching";
+  const qrels = new Map();
+  await evalLines(EVAL_URL.qrels, (l) => { const p = l.trim().split(/\s+/); if (p.length >= 4) qrels.set(`${p[0]}|${p[2]}`, +p[3]); });
+  const rel = [];
+  await evalLines(EVAL_URL.top, (l) => { const p = l.split("\t"); if (p.length >= 4 && qrels.has(`${p[0]}|${p[1]}`)) rel.push({ qid: p[0], q: p[2], d: p[3].slice(0, 1200), g: qrels.get(`${p[0]}|${p[1]}`) }); }, true);
+  const core = []; await evalLines(EVAL_URL.core, (l) => core.push(l), true);
+  const sets = { rel, kind: evalKindSample(core), judged: qrels.size };
+  try { fs.mkdirSync(dd, { recursive: true }); fs.writeFileSync(f, JSON.stringify(sets)); } catch {}
+  return sets;
+};
+
+// ----- scoring at idle -----
+let EVAL_IDLE_MS = 15000;
+export const _evalIdleMs = (x) => { EVAL_IDLE_MS = x; }; // tests
+const evalIdle = () => !SEO_BUSY && Date.now() - LAST_SEARCH >= EVAL_IDLE_MS;
+const evalWaitIdle = async () => { while (!evalIdle()) await new Promise((r) => { const t = setTimeout(r, 15000); if (t.unref) t.unref(); }); };
+// Score docs in batches of 32 (one /rank call each, the SEO drain's size), waiting for idle before each batch; a
+// search arriving mid-batch waits behind at most that one batch
+const evalScore = async (q, docs, task, label) => {
+  const out = [];
+  for (let i = 0; i < docs.length; i += 32) {
+    await evalWaitIdle();
+    const b = docs.slice(i, i + 32), qs = Array.isArray(q) ? q.slice(i, i + 32) : null;
+    let j = null;
+    for (let t = 0; t < 3 && !j; t++) {
+      if (qs) { // relevance: one query per doc; group consecutive docs of the same query into one call
+        const s = []; let k = 0;
+        while (k < b.length) { let e = k; while (e + 1 < b.length && qs[e + 1] === qs[k]) e++; const r = await vis("/rank", { q: qs[k], docs: b.slice(k, e + 1) }, 8000); if (!(r && Array.isArray(r.s))) { s.length = 0; break; } s.push(...r.s); k = e + 1; }
+        j = s.length === b.length ? { s } : null;
+      } else { const r = await vis("/rank", { q, docs: b, tasks: b.map(() => task) }, 8000); j = r && Array.isArray(r.s) && r.s.length === b.length ? r : null; }
+      if (!j) await new Promise((r) => { const t2 = setTimeout(r, 20000); if (t2.unref) t2.unref(); });
+    }
+    if (!j) throw new Error(`ct-vision /rank failed (${label})`);
+    out.push(...j.s.map(Number));
+    EVAL.state = `scoring ${label} ${Math.min(i + 32, docs.length)}/${docs.length}`;
+  }
+  return out;
+};
+const evalProbe = async () => {
+  try {
+    const r = await fetch(EVAL_URL.zenodo, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return { err: `zenodo http ${r.status}` };
+    const j = await r.json(), fl = (j.files || []).map((x) => `${x.key} ${Math.round((x.size || 0) / 1e6)}MB`);
+    return { files: fl.slice(0, 12), labels: fl.some((x) => /label|annot|class|spam/i.test(x)) };
+  } catch (e) { return { err: String((e && e.message) || e).slice(0, 120) }; }
+};
+export const evalRun = async () => {
+  if (EVAL.run) return EVAL.run;
+  EVAL.run = (async () => {
+    let model = "";
+    try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(3000) }); model = ((await r.json()) || {}).rerank || ""; } catch {}
+    if (!model) { EVAL.state = "waiting for ct-vision"; return; }
+    const sig = JSON.stringify([EVAL_V, model, KINDS, SEO_TASK]);
+    let saved = null; try { saved = JSON.parse(fs.readFileSync(evalFile(), "utf8")); } catch {}
+    if (saved && saved.sig === sig && saved.res) { Object.assign(EVAL, { state: "done", res: saved.res, at: saved.at, sig, err: "" }); return; }
+    const t0 = Date.now();
+    EVAL.state = "starting"; try { statusSoon(); } catch {}
+    const sets = await evalData();
+    const res = { model: model.split("/").pop() };
+    if (sets.rel.length) {
+      const s = await evalScore(sets.rel.map((x) => x.q), sets.rel.map((x) => x.d), null, "rel"), y = sets.rel.map((x) => (x.g >= 1 ? 1 : 0));
+      const bl = evalPav(s, y), fold = evalCutDown(bl, 0.05);
+      res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(3), ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
+    } else res.rel = { n: 0, judged: sets.judged };
+    res.kind = {};
+    for (const [k, items] of Object.entries(sets.kind)) {
+      if (!items.length) continue;
+      const s = await evalScore(KINDS[k], items.map((x) => x.d), `Judge whether this search result is ${KINDS[k]}`, k);
+      res.kind[k] = evalSummary(s, items.map((x) => x.y));
+    }
+    res.seo = await evalProbe();
+    res.min = +((Date.now() - t0) / 60000).toFixed(1);
+    Object.assign(EVAL, { state: "done", res, at: Date.now(), sig, err: "" });
+    try { fs.writeFileSync(evalFile(), JSON.stringify({ sig, res, at: EVAL.at })); } catch {}
+  })().catch((e) => { EVAL.state = "error"; EVAL.err = String((e && e.message) || e).slice(0, 160); const t = setTimeout(() => evalRun(), 30 * 60000); if (t.unref) t.unref(); }).finally(() => { EVAL.run = null; try { statusSoon(); } catch {} });
+  return EVAL.run;
+};
+// After start (once ct-vision has had time to load), then every 6 h: a no-op when eval.json matches the model + prompts;
+// a failed run retries at the next turn
+export const evalSchedule = () => {
+  const go = () => { evalRun(); };
+  const t = setTimeout(go, 120000); if (t.unref) t.unref();
+  const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
+};
+// Status: the summaries only (never documents or queries)
+export const evalStatus = () => (EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) });
