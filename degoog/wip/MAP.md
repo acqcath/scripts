@@ -262,7 +262,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persHas` :230
   - `persSet` :231
 
-## server/11-rank.js (255 lines)
+## server/11-rank.js (267 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -272,26 +272,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `cached` :44
   - `shapeFor` :45
   - `askFor` :53
-  - `sidesFor` :65
-  - `speedAdd` :81
-  - `median` :82
-  - `rankWait` :83
-  - `globalThis.__ctResults` :84
-- **Thin Web results look wider (v160)** :102
-  - `relaxQ` :111
-  - `widen` :118
-- **Google's order leads (v153)** :148
-  - `googleLead` :158
-  - `leadStatus` :168
-- **Engine health from your own searches (v152)** :170
-  - `engFailing` :176
-  - `engAdd` :177
-  - `engStatus` :191
-  - `ctResults` :197
-  - `prodWith` :218
-  - `rankPart` :224
+  - `sumFor` :69
+  - `sidesFor` :77
+  - `speedAdd` :93
+  - `median` :94
+  - `rankWait` :95
+  - `globalThis.__ctResults` :96
+- **Thin Web results look wider (v160)** :114
+  - `relaxQ` :123
+  - `widen` :130
+- **Google's order leads (v153)** :160
+  - `googleLead` :170
+  - `leadStatus` :180
+- **Engine health from your own searches (v152)** :182
+  - `engFailing` :188
+  - `engAdd` :189
+  - `engStatus` :203
+  - `ctResults` :209
+  - `prodWith` :230
+  - `rankPart` :236
 
-## server/12-routes.js (537 lines)
+## server/12-routes.js (543 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -306,34 +307,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/seen` :144
   - route `/shape` :150
   - route `/askai` :156
-  - route `/sides` :162
-  - route `/speed` :168
-  - route `/cut` :174
-  - route `/rank` :180
-  - route `/near` :191
-  - route `/fix` :201
-  - route `/qs` :221
-  - route `/relay` :232
-  - route `/sites` :252
-  - route `/why` :270
-  - route `/wd` :275
-  - route `/product` :284
-  - route `/qv` :297
-  - route `/qvs` :305
-  - route `/arch` :314
-  - route `/kp` :322
-  - route `/ctx` :331
-  - route `/sports` :342
-  - route `/cmu` :350
-  - route `/eol` :358
-  - route `/aiimg` :368
-  - route `/seo` :378
-  - route `/rec` :389
-  - route `/prefs` :394
-  - route `/perf` :400
-  - route `/learn` :416
-  - route `/yt` :429
-  - route `/hd` :439
+  - route `/sumai` :162
+  - route `/sides` :168
+  - route `/speed` :174
+  - route `/cut` :180
+  - route `/rank` :186
+  - route `/near` :197
+  - route `/fix` :207
+  - route `/qs` :227
+  - route `/relay` :238
+  - route `/sites` :258
+  - route `/why` :276
+  - route `/wd` :281
+  - route `/product` :290
+  - route `/qv` :303
+  - route `/qvs` :311
+  - route `/arch` :320
+  - route `/kp` :328
+  - route `/ctx` :337
+  - route `/sports` :348
+  - route `/cmu` :356
+  - route `/eol` :364
+  - route `/aiimg` :374
+  - route `/seo` :384
+  - route `/rec` :395
+  - route `/prefs` :400
+  - route `/perf` :406
+  - route `/learn` :422
+  - route `/yt` :435
+  - route `/hd` :445
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
@@ -434,25 +436,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :273
   - `tools` :285
 
-## page/06-flag.js (445 lines)
+## page/06-flag.js (454 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
 - **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :81
   - `snapName` :92
-  - `recPush` :104
-  - `recDump` :115
-  - `recBox` :142
-  - `recBugs` :146
-  - `snapTake` :167
-  - `curType` :224
-  - `flagBox` :226
-  - `flagPlace` :387
-  - `flagBtn` :402
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :419
-  - `fixedNote` :423
-  - `globalThis.__ctSnap` :443
-  - `globalThis.__ctLog` :444
+  - `recPush` :105
+  - `recDump` :116
+  - `recBox` :148
+  - `recBugs` :152
+  - `snapTake` :175
+  - `curType` :232
+  - `flagBox` :234
+  - `flagPlace` :395
+  - `flagBtn` :410
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :427
+  - `fixedNote` :431
+  - `globalThis.__ctSnap` :451
+  - `globalThis.__ctLog` :452
+  - `globalThis.__ctRecBugs` :453
 
 ## page/07-layout.js (299 lines)
   - `topGap` :5
@@ -497,7 +500,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :188
   - `groups` :189
 
-## page/09-answers.js (386 lines)
+## page/09-answers.js (439 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -509,14 +512,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeBody` :103
   - `sidesPass` :127
   - `ansCard` :169
-  - `livePoll` :236
-  - `fitLine` :255
-  - `snipFit` :263
-  - `endOf` :275
-  - `snipMem` :284
-  - `ansPass` :292
-  - `ansCopy` :349
-  - `onlyPass` :363
+  - `livePoll` :244
+  - `fitLine` :263
+  - `snipFit` :271
+  - `snipAIKeep` :282
+  - `snipAIWas` :283
+  - `snipAI` :284
+  - `endOf` :320
+  - `snipMem` :329
+  - `ansPass` :337
+  - `ansCopy` :402
+  - `onlyPass` :416
 
 ## page/10-panels.js (380 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -642,7 +648,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :643
   - `cardOff` :658
 
-## answers.js (931 lines)
+## answers.js (966 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -723,8 +729,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snipMore` :860
   - `featuredSnippetAI` :872
   - `featuredSnippet` :887
-  - `qaStem` :923
-  - `qaAbout` :924
+  - `snipOk` :925
+  - `leadSnippet` :926
+  - `gibberish` :945
+  - `qaStem` :958
+  - `qaAbout` :959
 
 ## ctcheck.js (242 lines)
   - `row` :8
@@ -754,7 +763,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1021 lines)
+## custom.css (1034 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -828,37 +837,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - ===== Answer card (local answers) :736
 - Featured snippet :750
 - v150 :752
-- ===== AI summary spot :765
-- The panel over the 3 lines :780
-- Opened with ⌄ (your tap) :788
-- CMU card details :796
-- Sports card :803
-- Knowledge panel (spec 3) :820
-- Glance card (v104) :828
-- Same-shape results (spec 8) :842
-- "Only reddit :844
-- "Open archived copy" :847
-- Images row (spec 12) :851
-- Quick view :859
-- Meaning switcher (v105) :872
-- the glance card's meanings (v135) :878
-- Ask AI in the glance card (v140) :880
-- Site icons are back (user, 2026-11-23) :898
-- Menu lines are tap targets :901
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :904
-- Line breaks, the middle ground (v146 ⚑) :917
-- Phones :928
-- Image/video preview :934
-- Preview (v108, every tab with one, phone and PC) :938
-- PC :943
-- Image AI :947
-- v132 :949
-- ===== M4 :954
-- CJK opening bracket first in a title or snippet :981
-- Loading placeholders in the shape of what comes (script :985
-- A picture tile's frame before (and, on screen, after) its picture arrives :999
-- "Fixed" note (page/06 fixedNote) :1007
-- The tab row and the Tools fields under it always sit above the results for taps :1018
+- v161 ⚑ snippet card :761
+- ===== AI summary spot :778
+- The panel over the 3 lines :793
+- Opened with ⌄ (your tap) :801
+- CMU card details :809
+- Sports card :816
+- Knowledge panel (spec 3) :833
+- Glance card (v104) :841
+- Same-shape results (spec 8) :855
+- "Only reddit :857
+- "Open archived copy" :860
+- Images row (spec 12) :864
+- Quick view :872
+- Meaning switcher (v105) :885
+- the glance card's meanings (v135) :891
+- Ask AI in the glance card (v140) :893
+- Site icons are back (user, 2026-11-23) :911
+- Menu lines are tap targets :914
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :917
+- Line breaks, the middle ground (v146 ⚑) :930
+- Phones :941
+- Image/video preview :947
+- Preview (v108, every tab with one, phone and PC) :951
+- PC :956
+- Image AI :960
+- v132 :962
+- ===== M4 :967
+- CJK opening bracket first in a title or snippet :994
+- Loading placeholders in the shape of what comes (script :998
+- A picture tile's frame before (and, on screen, after) its picture arrives :1012
+- "Fixed" note (page/06 fixedNote) :1020
+- The tab row and the Tools fields under it always sit above the results for taps :1031
 
 ## vision/app.py (233 lines)
   - `load` :21

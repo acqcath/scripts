@@ -173,15 +173,23 @@ const ansCard = (a) => {
   const label = mk("div", "ct-ans-label");
   label.append(mk("span", "ct-ans-l", a.src ? `${a.label} · ${a.src}` : a.label), mk("span", "ct-ans-copied", "Copied"));
   box.append(label);
-  if (a.kind === "snippet") {
+  if (a.kind === "snippet" || a.kind === "gib") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
     // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
-    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them)
+    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
+    // size in every case (label, three lines, one footer line: exactly the AI spot's 122 px), so the snippet, the
+    // "random letters" note, the AI switch and its loading lines never move anything.
     const tx = mk("div", "ct-ans-text ct-snip");
-    [a.text, ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
     box.append(tx);
-    const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener";
-    box.append(t);
+    const foot = mk("div", "ct-snip-foot");
+    if (a.href) { const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener"; foot.append(t); }
+    else foot.append(mk("span", "ct-ans-src"));
+    // ✦ AI: the same spot answered by the AI instead (v161 ⚑: "there should always be an option to switch snippet to
+    // ai"); tap again for the snippet. Kept per search for this tab.
+    if (AI_ON.on) { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); foot.append(k); }
+    box.append(foot);
+    box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
@@ -189,7 +197,7 @@ const ansCard = (a) => {
     v.append(a.value);
     box.append(v);
   }
-  if (a.detail && a.kind !== "sports") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.detail && a.kind !== "sports" && a.kind !== "gib") box.append(mk("div", "ct-ans-detail", a.detail));
   if (a.kind === "sports") {
     // Label line: "NFL · Final" or "NFL · ● Live · Q3 4:12" (pulsing red dot); then logos, teams and scores
     const l = box.querySelector(".ct-ans-l");
@@ -267,6 +275,43 @@ const snipFit = (tx) => {
   for (let k = ss.length - 1; k > 0 && tx.scrollHeight > tx.clientHeight + 1; k--) ss[k].hidden = true;
   if (tx.scrollHeight > tx.clientHeight + 1) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of line 3
 };
+// The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
+// spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
+// to the three lines; a tap on the text opens the rest. The choice is kept per search for this tab (ct-snipai).
+const SUMC = new Map();
+const snipAIKeep = (q, on) => { try { const m = JSON.parse(sessionStorage.getItem("ct-snipai") || "[]").filter((x) => x !== q); if (on) m.push(q); sessionStorage.setItem("ct-snipai", JSON.stringify(m.slice(-50))); } catch {} };
+const snipAIWas = (q) => { try { return JSON.parse(sessionStorage.getItem("ct-snipai") || "[]").includes(q); } catch { return false; } };
+const snipAI = (box, on) => {
+  const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
+  if (!a || !tx || !lab || !b) return;
+  const q = curQ().trim().toLowerCase();
+  box.classList.remove("ct-snip-open");
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  if (!on) {
+    box.classList.remove("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, false);
+    lab.textContent = a.label; b.textContent = "✦ AI";
+    tx.replaceChildren(); [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    snipFit(tx); return;
+  }
+  box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
+  lab.textContent = "✦ AI summary"; b.textContent = "Snippet";
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
+  let p = SUMC.get(q);
+  if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
+  p.then((t) => {
+    if (!box.classList.contains("ct-snip-aion")) return;
+    box.classList.remove("ct-snip-load");
+    tx.replaceChildren(mk("span", "ct-snip-s", t || "AI summary unavailable right now. Tap Snippet to go back."));
+    snipFit(tx);
+  });
+};
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  const b = t && t.closest(".ct-snip-ai");
+  if (b) { const box = b.closest(".ct-ans"); if (box) snipAI(box, !box.classList.contains("ct-snip-aion")); return; }
+  const tx = t && t.closest(".ct-ans.ct-snip-aion:not(.ct-snip-load) .ct-snip");
+  if (tx && (tx.classList.contains("ct-clamp") || tx.closest(".ct-snip-open"))) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
+});
 const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
 // on top (also without the AI, or before the results are on the page)
@@ -325,11 +370,18 @@ const ansPass = () => {
       const pq = tabPrev(q)[0], miss = pq && CT.sameMeaning(q, pq) && (snipMem(pq) || {}).href;
       if (miss) for (let i = rs.length - 1; i >= 0; i--) if (aiKey(rs[i].href || "") === aiKey(miss)) rs.splice(i, 1);
       const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
-      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
-      // A search not worded as a question gets a snippet only as the AI's best guess at a sentence; when the
-      // product/repo card's data came with these results, the card (specs, rating, price) is the answer instead
-      // (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot). A question keeps its snippet on top.
-      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
+      // v161 ⚑ ("there should always be a snippet for any search"): after the fact / question pickers, the last resort
+      // for any wording (CT.leadSnippet), so the spot is never empty while the results have a sentence about the search
+      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs)) || CT.leadSnippet(q, rs);
+      // When the product/repo card's data came with these results and the search isn't a question, the AI summary
+      // answers in the spot instead (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot); with the AI
+      // summary off the snippet stays (something is always there, v161)
+      if (f && !(aiVal && SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
+      // Nothing to quote and the search is clearly random letters that no result names (v161 ⚑): say so in the spot
+      else if (!f) {
+        const every = [...document.querySelectorAll("#results-list .result-item")].map(info).filter(Boolean);
+        if (CT.gibberish(q, every)) ansVal = { kind: "gib", label: "No match", value: `“${q}” looks like random letters, not a word or a name`, detail: "None of the results are about it." };
+      }
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
@@ -344,6 +396,7 @@ const ansPass = () => {
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
+  if (card.querySelector(".ct-snip-ai") && snipAIWas(curQ().trim().toLowerCase())) snipAI(card, true);
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {

@@ -1,5 +1,5 @@
-// clean-titles v160
-const CT_VER = "v160";
+// clean-titles v161
+const CT_VER = "v161";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1581,6 +1581,41 @@ const featuredSnippet = (q, results) => {
   }
   return null;
 };
+// Last resort, for ANY search (v161 ⚑, the user: "there should always be a snippet for any search", the AI summary
+// only when there's nothing; a one-word search with the AI summary off showed an empty top). Asked only after the two
+// pickers above found nothing: the answer AI's best sentence at a lower bar (≥ 0.3) when it scored these results, else
+// the first whole statement in the first results that names the search, from a page about it (AI ≥ 0.02 when scored).
+// Same sentence rules as above: no I/you wording, no question, no per-model step, no video/social site; and no store or
+// player call to action ("Listen to X on Spotify.", v149: a store's sales line is not an answer).
+const SNIP_SOCIAL = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/;
+const SNIP_CTA = /^["“(]?(?:listen|watch|buy|shop|order|download|stream|play|sign up|subscribe|get|find|discover|explore|browse|click|see|check out|learn more|visit|shop now|save)\b/i;
+const snipOk = (s) => wholeSentence(s) && !PERSONAL.test(s) && !PER_MODEL.test(s) && !/\?$/.test(s) && !SNIP_CTA.test(s);
+const leadSnippet = (q, results) => {
+  const s = String(q || "").trim();
+  if (!s || s.length > 200 || s.startsWith("!")) return null;
+  const all = [...new Set(s.split(/\s+/).map(snipStem).filter(Boolean))], subj = all.filter((w) => w.length >= 2 && !SNIP_STOP.has(w));
+  const words = subj.length ? subj : all;
+  if (!words.length) return null;
+  const need = Math.max(1, Math.ceil(words.length / 2));
+  const rs = (results || []).slice(0, 8).filter((r) => r && !SNIP_SOCIAL.test(r.h || "") && !(typeof r.ai === "number" && r.ai < 0.02));
+  const out = (r, text, p) => ({ kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "", ...(p == null ? {} : { p }) });
+  let top = null;
+  for (const r of rs.slice(0, 6)) { const b = r.best; if (b && b.p >= 0.3 && snipOk(b.s) && (!top || b.p > top.b.p)) top = { r, b }; }
+  if (top) return out(top.r, top.b.s, top.b.p);
+  for (const r of rs) for (const x of snipSentences(r.snippet)) if (snipOk(x) && mentions(x, words) >= need) return out(r, x);
+  return null;
+};
+// Clearly gibberish (v161 ⚑: "if its clearly gibberish then the ai should say its gibberish. only if its clearly
+// gibberish"): every word is plain letters, 5+ long, with no vowel or a run of 5+ consonants ("dijfsfds"), AND no
+// result names any of them (title, snippet or address). A real word with a long consonant run ("strengths") is named by
+// its results, so it never counts. results: [{title, snippet, href}] — all of the page's results, folded ones too.
+const gibberish = (q, results) => {
+  const ws = String(q || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!ws.length || ws.length > 4) return false;
+  if (!ws.every((w) => /^[a-z]{5,}$/.test(w) && (!/[aeiouy]/.test(w) || /[^aeiouy]{5,}/.test(w)))) return false;
+  const hay = (results || []).map((r) => `${r && r.title} ${r && r.snippet} ${r && r.href}`.toLowerCase()).join(" ");
+  return !ws.some((w) => hay.includes(w));
+};
 
 // ----- People also ask: is a page about the question? -----
 // A question's own words (not "why", "is", "my"…) must be in the page's title or description: at least one, and two
@@ -1596,7 +1631,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3440,7 +3475,8 @@ const snapName = (n) => {
 // (no layout reads, except on a tap); cleared when a new search starts. Entries: [ms, kind, ...]:
 // vv h top (visible area) | sc y (page scroll) | f / b name (focus / blur) | d x y name near (finger down; near = the
 // tappable thing within 16 px when the finger missed one) | c name (click) | m name top h (a plugin element moved or
-// changed size) | x v name dy dh (layout shift) | e text (page error). `base` = the visible area and scroll at the window's start.
+// changed size) | x v name dy dh (layout shift) | e text (page error) | p name (the browser took the finger for a pan or
+// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row). `base` = the visible area and scroll at the window's start.
 const REC = { ev: [], base: {}, sid: "" };
 const recPush = (...a) => {
   const now = performance.now();
@@ -3464,6 +3500,11 @@ const recDump = () => {
   const vvRec = () => recPush("vv", Math.round(vv.height), Math.round(vv.offsetTop));
   if (vv) { vv.addEventListener("resize", vvRec, { passive: true }); vv.addEventListener("scroll", vvRec, { passive: true }); }
   addEventListener("scroll", () => recPush("sc", Math.round(scrollY)), { passive: true });
+  // v161 ⚑: a swipe on a sideways-scrolling row (the meanings row) is a pan, not a tap: logged, so it never reads as
+  // "tap did nothing" or "tap missed" (element scrolls don't reach the window's scroll listener)
+  addEventListener("pointercancel", (e) => recPush("p", snapName(e.target)), P);
+  let hsAt = 0;
+  document.addEventListener("scroll", (e) => { const t = e.target; if (!t || t === document || t.nodeType !== 1) return; const n = performance.now(); if (n - hsAt < 150) return; hsAt = n; recPush("hs", snapName(t), Math.round(t.scrollLeft || 0)); }, P);
   addEventListener("focusin", (e) => recPush("f", snapName(e.target)), P);
   addEventListener("focusout", (e) => recPush("b", snapName(e.target)), P);
   const TAPPABLE = "button, a[href], input, textarea, select, label, summary, [role=button], [tabindex]:not([tabindex='-1'])";
@@ -3496,6 +3537,8 @@ const recBugs = (ev, base, end) => {
       const nx = ev.slice(i + 1).find((x) => x[1] === "c" || x[1] === "d");
       // anything recorded within 1 s (a click, focus, a box moving, a scroll) = the tap did something
       const effect = ev.slice(i + 1).some((x) => x[0] - t <= 1000 && x[1] !== "d");
+      const pan = ev.slice(i + 1).some((x) => x[0] - t <= 1000 && (x[1] === "p" || x[1] === "hs" || x[1] === "sc"));
+      if (pan) continue; // the finger went down to scroll or swipe, not to tap
       if (d) out.push(`tap missed ${d} (finger at ${a},${b} on ${c})`);
       else if (TAPRE.test(c) && !effect && end - t >= 1000) out.push(`tap on ${c} at ${a},${b} did nothing (no click)`);
       else if (nx && nx[1] === "c" && nx[2] !== "eaten" && nx[0] - t < 1000 && nx[2] !== c && (TAPRE.test(nx[2]) || TAPRE.test(c))) out.push(`tap went down on ${c} but clicked ${nx[2]} (something moved under the finger)`);
@@ -3783,6 +3826,7 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
 // the headless replay (test/headless/replay.cjs) runs the same checks after each replayed step
 globalThis.__ctSnap = (st) => snapTake(st || "replay");
 globalThis.__ctLog = () => recDump();
+globalThis.__ctRecBugs = recBugs; // tests
 // ----- page/07-layout.js: top gap, loading skeletons in the real shape, picture loading -----
 // Gap from the tab row to the first thing under it (answer card, info panel or the first result's source line):
 // measured, so empty or hidden blocks above the results can't add to it; the same on every tab and screen size
@@ -4638,15 +4682,23 @@ const ansCard = (a) => {
   const label = mk("div", "ct-ans-label");
   label.append(mk("span", "ct-ans-l", a.src ? `${a.label} · ${a.src}` : a.label), mk("span", "ct-ans-copied", "Copied"));
   box.append(label);
-  if (a.kind === "snippet") {
+  if (a.kind === "snippet" || a.kind === "gib") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
     // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
-    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them)
+    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
+    // size in every case (label, three lines, one footer line: exactly the AI spot's 122 px), so the snippet, the
+    // "random letters" note, the AI switch and its loading lines never move anything.
     const tx = mk("div", "ct-ans-text ct-snip");
-    [a.text, ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
     box.append(tx);
-    const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener";
-    box.append(t);
+    const foot = mk("div", "ct-snip-foot");
+    if (a.href) { const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener"; foot.append(t); }
+    else foot.append(mk("span", "ct-ans-src"));
+    // ✦ AI: the same spot answered by the AI instead (v161 ⚑: "there should always be an option to switch snippet to
+    // ai"); tap again for the snippet. Kept per search for this tab.
+    if (AI_ON.on) { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); foot.append(k); }
+    box.append(foot);
+    box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
@@ -4654,7 +4706,7 @@ const ansCard = (a) => {
     v.append(a.value);
     box.append(v);
   }
-  if (a.detail && a.kind !== "sports") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.detail && a.kind !== "sports" && a.kind !== "gib") box.append(mk("div", "ct-ans-detail", a.detail));
   if (a.kind === "sports") {
     // Label line: "NFL · Final" or "NFL · ● Live · Q3 4:12" (pulsing red dot); then logos, teams and scores
     const l = box.querySelector(".ct-ans-l");
@@ -4732,6 +4784,43 @@ const snipFit = (tx) => {
   for (let k = ss.length - 1; k > 0 && tx.scrollHeight > tx.clientHeight + 1; k--) ss[k].hidden = true;
   if (tx.scrollHeight > tx.clientHeight + 1) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of line 3
 };
+// The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
+// spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
+// to the three lines; a tap on the text opens the rest. The choice is kept per search for this tab (ct-snipai).
+const SUMC = new Map();
+const snipAIKeep = (q, on) => { try { const m = JSON.parse(sessionStorage.getItem("ct-snipai") || "[]").filter((x) => x !== q); if (on) m.push(q); sessionStorage.setItem("ct-snipai", JSON.stringify(m.slice(-50))); } catch {} };
+const snipAIWas = (q) => { try { return JSON.parse(sessionStorage.getItem("ct-snipai") || "[]").includes(q); } catch { return false; } };
+const snipAI = (box, on) => {
+  const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
+  if (!a || !tx || !lab || !b) return;
+  const q = curQ().trim().toLowerCase();
+  box.classList.remove("ct-snip-open");
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  if (!on) {
+    box.classList.remove("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, false);
+    lab.textContent = a.label; b.textContent = "✦ AI";
+    tx.replaceChildren(); [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+    snipFit(tx); return;
+  }
+  box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
+  lab.textContent = "✦ AI summary"; b.textContent = "Snippet";
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
+  let p = SUMC.get(q);
+  if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
+  p.then((t) => {
+    if (!box.classList.contains("ct-snip-aion")) return;
+    box.classList.remove("ct-snip-load");
+    tx.replaceChildren(mk("span", "ct-snip-s", t || "AI summary unavailable right now. Tap Snippet to go back."));
+    snipFit(tx);
+  });
+};
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  const b = t && t.closest(".ct-snip-ai");
+  if (b) { const box = b.closest(".ct-ans"); if (box) snipAI(box, !box.classList.contains("ct-snip-aion")); return; }
+  const tx = t && t.closest(".ct-ans.ct-snip-aion:not(.ct-snip-load) .ct-snip");
+  if (tx && (tx.classList.contains("ct-clamp") || tx.closest(".ct-snip-open"))) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
+});
 const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
 // on top (also without the AI, or before the results are on the page)
@@ -4790,11 +4879,18 @@ const ansPass = () => {
       const pq = tabPrev(q)[0], miss = pq && CT.sameMeaning(q, pq) && (snipMem(pq) || {}).href;
       if (miss) for (let i = rs.length - 1; i >= 0; i--) if (aiKey(rs[i].href || "") === aiKey(miss)) rs.splice(i, 1);
       const kept = snipMem(q), urls = new Set([...document.querySelectorAll("#results-list .result-item a.result-title")].map((a) => aiKey(a.href)));
-      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs));
-      // A search not worded as a question gets a snippet only as the AI's best guess at a sentence; when the
-      // product/repo card's data came with these results, the card (specs, rating, price) is the answer instead
-      // (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot). A question keeps its snippet on top.
-      if (f && !(SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
+      // v161 ⚑ ("there should always be a snippet for any search"): after the fact / question pickers, the last resort
+      // for any wording (CT.leadSnippet), so the spot is never empty while the results have a sentence about the search
+      const f = (kept && kept.href && urls.has(aiKey(kept.href)) ? kept : null) || CT.featuredSnippetAI(q, rs) || (rs.some((r) => r.best) ? null : CT.featuredSnippet(q, rs)) || CT.leadSnippet(q, rs);
+      // When the product/repo card's data came with these results and the search isn't a question, the AI summary
+      // answers in the spot instead (v149 ⚑ "yamaha dbr10": a store's sales sentence held the top spot); with the AI
+      // summary off the snippet stays (something is always there, v161)
+      if (f && !(aiVal && SHOW.kp !== false && !CT.snipQuery(q) && prodEarly(key))) { ansVal = { ...f, label: `From ${f.h}` }; snipMem(q, { kind: "snippet", text: f.text, more: f.more || [], href: f.href, title: f.title, h: f.h }); }
+      // Nothing to quote and the search is clearly random letters that no result names (v161 ⚑): say so in the spot
+      else if (!f) {
+        const every = [...document.querySelectorAll("#results-list .result-item")].map(info).filter(Boolean);
+        if (CT.gibberish(q, every)) ansVal = { kind: "gib", label: "No match", value: `“${q}” looks like random letters, not a word or a name`, detail: "None of the results are about it." };
+      }
     }
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
@@ -4809,6 +4905,7 @@ const ansPass = () => {
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
+  if (card.querySelector(".ct-snip-ai") && snipAIWas(curQ().trim().toLowerCase())) snipAI(card, true);
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {

@@ -914,6 +914,41 @@ export const featuredSnippet = (q, results) => {
   }
   return null;
 };
+// Last resort, for ANY search (v161 ⚑, the user: "there should always be a snippet for any search", the AI summary
+// only when there's nothing; a one-word search with the AI summary off showed an empty top). Asked only after the two
+// pickers above found nothing: the answer AI's best sentence at a lower bar (≥ 0.3) when it scored these results, else
+// the first whole statement in the first results that names the search, from a page about it (AI ≥ 0.02 when scored).
+// Same sentence rules as above: no I/you wording, no question, no per-model step, no video/social site; and no store or
+// player call to action ("Listen to X on Spotify.", v149: a store's sales line is not an answer).
+const SNIP_SOCIAL = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/;
+const SNIP_CTA = /^["“(]?(?:listen|watch|buy|shop|order|download|stream|play|sign up|subscribe|get|find|discover|explore|browse|click|see|check out|learn more|visit|shop now|save)\b/i;
+const snipOk = (s) => wholeSentence(s) && !PERSONAL.test(s) && !PER_MODEL.test(s) && !/\?$/.test(s) && !SNIP_CTA.test(s);
+export const leadSnippet = (q, results) => {
+  const s = String(q || "").trim();
+  if (!s || s.length > 200 || s.startsWith("!")) return null;
+  const all = [...new Set(s.split(/\s+/).map(snipStem).filter(Boolean))], subj = all.filter((w) => w.length >= 2 && !SNIP_STOP.has(w));
+  const words = subj.length ? subj : all;
+  if (!words.length) return null;
+  const need = Math.max(1, Math.ceil(words.length / 2));
+  const rs = (results || []).slice(0, 8).filter((r) => r && !SNIP_SOCIAL.test(r.h || "") && !(typeof r.ai === "number" && r.ai < 0.02));
+  const out = (r, text, p) => ({ kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "", ...(p == null ? {} : { p }) });
+  let top = null;
+  for (const r of rs.slice(0, 6)) { const b = r.best; if (b && b.p >= 0.3 && snipOk(b.s) && (!top || b.p > top.b.p)) top = { r, b }; }
+  if (top) return out(top.r, top.b.s, top.b.p);
+  for (const r of rs) for (const x of snipSentences(r.snippet)) if (snipOk(x) && mentions(x, words) >= need) return out(r, x);
+  return null;
+};
+// Clearly gibberish (v161 ⚑: "if its clearly gibberish then the ai should say its gibberish. only if its clearly
+// gibberish"): every word is plain letters, 5+ long, with no vowel or a run of 5+ consonants ("dijfsfds"), AND no
+// result names any of them (title, snippet or address). A real word with a long consonant run ("strengths") is named by
+// its results, so it never counts. results: [{title, snippet, href}] — all of the page's results, folded ones too.
+export const gibberish = (q, results) => {
+  const ws = String(q || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!ws.length || ws.length > 4) return false;
+  if (!ws.every((w) => /^[a-z]{5,}$/.test(w) && (!/[aeiouy]/.test(w) || /[^aeiouy]{5,}/.test(w)))) return false;
+  const hay = (results || []).map((r) => `${r && r.title} ${r && r.snippet} ${r && r.href}`.toLowerCase()).join(" ");
+  return !ws.some((w) => hay.includes(w));
+};
 
 // ----- People also ask: is a page about the question? -----
 // A question's own words (not "why", "is", "my"…) must be in the page's title or description: at least one, and two
