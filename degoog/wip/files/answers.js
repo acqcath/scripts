@@ -940,17 +940,6 @@ export const leadSnippet = (q, results) => {
   for (const r of rs) for (const x of snipSentences(r.snippet)) if (snipOk(x) && mentions(x, words) >= need) return out(r, x);
   return null;
 };
-// Clearly gibberish (v161 ⚑: "if its clearly gibberish then the ai should say its gibberish. only if its clearly
-// gibberish"): every word is plain letters, 5+ long, with no vowel or a run of 5+ consonants ("dijfsfds"), AND no
-// result names any of them (title, snippet or address). A real word with a long consonant run ("strengths") is named by
-// its results, so it never counts. results: [{title, snippet, href}] — all of the page's results, folded ones too.
-export const gibberish = (q, results) => {
-  const ws = String(q || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!ws.length || ws.length > 4) return false;
-  if (!ws.every((w) => /^[a-z]{5,}$/.test(w) && (!/[aeiouy]/.test(w) || /[^aeiouy]{5,}/.test(w)))) return false;
-  const hay = (results || []).map((r) => `${r && r.title} ${r && r.snippet} ${r && r.href}`.toLowerCase()).join(" ");
-  return !ws.some((w) => hay.includes(w));
-};
 
 // ----- People also ask: is a page about the question? -----
 // A question's own words (not "why", "is", "my"…) must be in the page's title or description: at least one, and two
