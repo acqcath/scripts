@@ -4114,6 +4114,9 @@ export const evalRun = async () => {
 // After start (once ct-vision has had time to load), then every 6 h: a no-op when eval.json matches the model + prompts;
 // a failed run retries at the next turn
 export const evalSchedule = () => {
+  // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
+  // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
+  try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
   const go = () => { evalRun(); };
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
@@ -4130,8 +4133,8 @@ export const evalCal = () => (EVAL.res && EVAL.res.rel && EVAL.res.rel.n ? { fol
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v176
-const CT_VER = "v176";
+// clean-titles v177
+const CT_VER = "v177";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -11679,7 +11682,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v176): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v177): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

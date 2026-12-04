@@ -434,7 +434,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :466
   - route `/hd` :476
 
-## server/13-eval.js (202 lines)
+## server/13-eval.js (205 lines)
   - `_evalUrls` :23
   - `evalFile` :26
   - `evalAuc` :31
@@ -457,10 +457,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `evalProbe` :141
   - `evalRun` :151
   - `evalSchedule` :188
-  - `evalStatus` :194
-- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :196
-  - `kindCut` :200
-  - `evalCal` :201
+  - `evalStatus` :197
+- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :199
+  - `kindCut` :203
+  - `evalCal` :204
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
