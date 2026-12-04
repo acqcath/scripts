@@ -148,7 +148,7 @@ test("sites: degoog's block/score lists -> one choice per site; Hide wins; patte
   expect(SITE_SCORE.prefer > 0 && SITE_SCORE.lower < 0 && SITE_SCORE.normal === 0).toBe(true);
 });
 
-test("anti-SEO signs: copies, bait, stale lists, AI tells, essay sites; not paper mirrors or forum titles", () => {
+test("anti-SEO signs: copies, stale lists, the model's mass-produced judgment; phrases and site names alone are no sign (v166)", () => {
   const now = Date.parse("2026-11-23T05:00:00Z");
   const r = C.seoSigns([
     { url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map", title: "Array.prototype.map() - JavaScript | MDN", snippet: "The map() method of Array instances creates a new array populated with the results of calling a provided function on every element" },
@@ -162,8 +162,14 @@ test("anti-SEO signs: copies, bait, stale lists, AI tells, essay sites; not pape
     { url: "https://kw.example.net/x", title: "react hooks", snippet: "react hooks has a search volume of 12k and keyword difficulty 40" },
     { url: "https://ai.example.org/y", title: "React hooks guide", snippet: "In today's fast-paced digital world, we delve into hooks" }, // wording alone is no sign (v156)
     { url: "https://www.ukessays.com/essays/x", title: "Essay", snippet: "x" },
+    { url: "https://farm.example.io/z", title: "Top picks", snippet: "x", mass: true },
   ], psl, now);
-  expect(r.hit).toEqual({ "mdn2.netlify.app": ["copy"], "example.com": ["stale"], "example.net": ["bait"], "ukessays.com": ["cheat"] });
+  expect(r.hit).toEqual({ "mdn2.netlify.app": ["copy"], "example.com": ["stale"], "example.io": ["mass"] });
+  // Weighted counts: same answers as the whole-count rule, and in between
+  expect(C.betaAbove(4, 4)).toBeCloseTo(C.seoSure(4, 4), 3);
+  expect(C.betaAbove(5, 3)).toBeCloseTo(C.seoSure(5, 3), 3);
+  expect(C.betaAbove(3.5, 3.5)).toBeGreaterThan(C.seoSure(3, 3));
+  expect(C.betaAbove(3.5, 3.5)).toBeLessThan(C.seoSure(4, 4));
   expect(r.seen).toContain("thetimenow.com");
   expect(C.seoVerdict({ seen: 4, hits: 4 })).toBe(true); // 1 - 1/32 = 0.969
   expect(C.seoVerdict({ seen: 3, hits: 3 })).toBe(false); // 0.9375

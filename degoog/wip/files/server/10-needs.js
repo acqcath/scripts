@@ -220,7 +220,7 @@ export const persStatus = () => { const n = persCount(); return { on: PERSONAL, 
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PGATE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
+  rmf(persDir()); PGATE = null; PQUICK = new Set(); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;

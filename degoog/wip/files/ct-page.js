@@ -1,5 +1,5 @@
-// clean-titles v165
-const CT_VER = "v165";
+// clean-titles v166
+const CT_VER = "v166";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -373,9 +373,9 @@ const unblockText = (block, domain) => {
 };
 
 // ===== Anti-SEO: signs on one search's web results (the server adds them up per site) =====
-// Essay-writing services (contract cheating). From well-known names, not a fetched list.
-const CHEAT_SITES = new Set(["ukessays.com", "essaypro.com", "edubirdie.com", "papersowl.com", "studybay.com", "99papers.com", "grademiners.com", "essayshark.com", "writemypaper4me.org", "myassignmenthelp.com", "paperhelp.org", "speedypaper.com", "essaywriter.org", "ivoryresearch.com", "assignmentexpert.com"]);
-const SEO_BAIT = /\b(?:search volume|keyword difficulty|monthly searches|cpc (?:of|is)|related keywords|keyword ideas for|people also search for|searches per month)\b/i;
+// v166 (M3b): the essay-mill list and the keyword-bait phrases are gone: one reranker judgment per result ("mass-produced
+// SEO/affiliate content written to rank, not to inform"), made by the server at idle after the search and cached per
+// address, arrives as result.ctSeo (inline.js __ctSEOW) -> item.mass. Copies and stale "best 20XX" lists stay.
 // "Best ... 2023" when it's no longer 2023 (from March on, last year's list counts as stale too)
 const staleBest = (title, now) => {
   if (!/\b(?:best|top \d+)\b/i.test(title)) return false;
@@ -402,10 +402,9 @@ const seoSigns = (items, psl, now = Date.now()) => {
   for (const it of items) {
     let h = "";
     try { h = new URL(it.url).hostname.toLowerCase(); } catch { continue; }
-    const d = regDomain(h, psl), title = String(it.title || ""), text = `${title} ${it.snippet || ""}`;
+    const d = regDomain(h, psl), title = String(it.title || "");
     seen.add(d);
-    if (CHEAT_SITES.has(d)) add(d, "cheat");
-    if (SEO_BAIT.test(text)) add(d, "bait");
+    if (it.mass) add(d, "mass");
     if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
     // Same long title and mostly the same snippet as a result already shown from another site: a copy (the first
     // is taken as the original). Paper hosts are left out: the same paper is often on several of them, all genuine.
@@ -422,6 +421,8 @@ const seoSigns = (items, psl, now = Date.now()) => {
 // replaces a fixed 5-search minimum). P(rate > 1/2 | h of n) = P(Binomial(n+1, 1/2) <= h): 4 of 4 is enough, 3 of 5 isn't.
 const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
 const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
+// Same rule for weighted (non-whole) counts: P(rate > 1/2) under Beta(h+1, n-h+1), by midpoint sums in log space
+const betaAbove = (n, h) => { if (!(n > 0)) return 0; const a = h + 1, b = n - h + 1, K = 4000; let lo = 0, hi = 0, mx = -Infinity; const lp = []; for (let i = 0; i < K; i++) { const x = (i + 0.5) / K, v = (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x); lp.push(v); if (v > mx) mx = v; } for (let i = 0; i < K; i++) { const w = Math.exp(lp[i] - mx); if (i >= K / 2) hi += w; else lo += w; } return hi / (lo + hi); };
 
 // ===== Paywall tag =====
 // Sites where most articles need a subscription (hard or tight metered paywalls). Hand-kept, well-known names only;
@@ -1656,7 +1657,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, CHEAT_SITES, seoSigns, seoSure, seoVerdict, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, leadSnippet, gibberish, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2117,7 +2118,7 @@ const listPass = () => {
   for (const el of fresh) {
     if (junk(el)) continue;
     const a = el.querySelector("a.result-title");
-    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
+    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
   // Anti-SEO. Personalized results on: the first page's results (as degoog ranked them) go to the server, which adds
   // the signs up per site (worked out after this pass, so it never holds up drawing). Off (M1): nothing is sent or
@@ -2125,7 +2126,7 @@ const listPass = () => {
   if (SEO_ON && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
     LP.seo = true;
     const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
-    const seoItems = items.map((x) => ({ url: x.url, title: x.title, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
+    const seoItems = items.map((x) => ({ url: x.url, title: x.title, mass: x.mass, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
     if (q && !q.startsWith("!") && seoItems.length >= 5) {
       if (PERS) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
       else try { const r = CT.seoSigns(seoItems, PSL()); for (const [d, why] of Object.entries(r.hit)) if (why.length && !LP.ctx.prefs[d]) LP.ctx.prefs[d] = "lower"; } catch {}

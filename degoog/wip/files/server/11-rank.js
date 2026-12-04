@@ -97,6 +97,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
+  seoBusy(1); // v166: the anti-SEO judgments wait while any search is being answered
   try { searchSeen(); } catch {}
   // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
@@ -110,7 +111,12 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   try { recSearch(result, query, params); } catch {} // Personalized results on only (Settings); nothing otherwise
-  try { await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]); } finally { speedAdd(SPEED.hook, Date.now() - t0); }
+  try { seoMark(result); } catch {} // judged earlier: ctSeo (the page's anti-SEO reads it)
+  try { await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]); } finally {
+    speedAdd(SPEED.hook, Date.now() - t0);
+    seoBusy(-1);
+    try { if (seoQueue(result) && !process.env.CT_NO_TIMERS) { const t = setTimeout(() => seoDrain(), 0); if (t.unref) t.unref(); } } catch {}
+  }
 };
 
 // ===== Video channels (v164) =====
