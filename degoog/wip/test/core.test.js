@@ -404,3 +404,10 @@ test("resultsSubject / cardOff", () => {
   expect(C.cardOff("Paris, France", "paris", "Brookvale")).toBe(false);
   expect(C.cardOff("Paris, France", "paris tx", null)).toBe(false);
 });
+
+test("vidSimilar: same thing in other packaging stacks; another video on the same search doesn't", () => {
+  expect(C.vidSimilar("Acme Band - Zorbel Song (Lyrics)", "Acme Band - Zorbel Song Live at Example Hall")).toBe(true);
+  expect(C.vidSimilar("How to reset Widget Pro", "How to reset Widget Max")).toBe(true);
+  expect(C.vidSimilar("Zorbel Song guitar tutorial for beginners", "Zorbel Song reaction first time")).toBe(false);
+  expect(C.vidSimilar("Official Video HD", "Official Audio HD")).toBe(false); // packaging words only
+});

@@ -222,34 +222,29 @@ const relatedStrip = () => {
 };
 // Web's own rows (Images row, Videos box) use the same rule
 const relOk = (title, url) => { readQuery(); let q0 = ""; try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {} return !CT.relJudgeable(q0) || CT.related(qWords, qIdent, `${url || ""} ${title || ""}`, 0, 99) || (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3; };
-// Copies of one video stack under the first (v161: ⚑ 1795929859657 asked to stack similar videos; v118 weighed it and
-// changed nothing, which dropped the request). Only true copies stack, never distinct videos on one topic: the same
-// YouTube video (its id in the thumbnail address: youtube.com, m.youtube, youtu.be and Shorts share it) or the same
-// title from the same site. The first copy gets a "+N" on its picture; a tap shows the others in place.
-const VST = { key: "", m: new Map() };
-const vidKey = (el, text, host) => {
-  const o = origOf(el.querySelector("img")?.getAttribute("src") || "");
-  const m = /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(o);
-  if (m) return `yt:${m[1]}`;
-  const t = CT.titleKey(text);
-  return t.split(" ").length >= 3 ? `t:${host}|${t}` : "";
-};
+// Videos stack under the first of their kind (v162: ⚑ 1795929859657 asked to stack similar videos; v118 weighed it and
+// changed nothing, which dropped the request; v163, the user: "stack similar videos too not just copies"). A card joins
+// the first earlier card that is the same video (YouTube id in the thumbnail address: youtube.com, m.youtube, youtu.be
+// and Shorts share it; or the same title on the same site) or a similar one (CT.vidSimilar: most of the title's words
+// shared). That first card gets "+N" on its picture; a tap shows the others in place, right after it.
+const VST = { key: "", heads: [] };
+const vidId = (el) => { const m = /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(origOf(el.querySelector("img")?.getAttribute("src") || "")); return m ? m[1] : ""; };
 const vidStack = (el, text, host) => {
   const key = searchId();
-  if (VST.key !== key) { VST.key = key; VST.m.clear(); }
-  const k = vidKey(el, text, host);
-  if (!k) return false;
-  const st = VST.m.get(k);
-  if (!st || !st.first.isConnected) { VST.m.set(k, { first: el, copies: [], badge: null }); return false; }
+  if (VST.key !== key) { VST.key = key; VST.heads = []; }
+  const id = vidId(el), t = CT.titleKey(text), w = CT.vidWords(text);
+  const st = VST.heads.find((h) => h.first.isConnected && h.first.style.display !== "none" && ((id && h.ids.has(id)) || (t.split(" ").length >= 3 && h.keys.has(`${host}|${t}`)) || CT.vidSimilar(h.w, w)));
+  if (!st) { VST.heads.push({ first: el, w, ids: new Set(id ? [id] : []), keys: new Set([`${host}|${t}`]), copies: [], badge: null }); return false; }
+  if (id) st.ids.add(id); st.keys.add(`${host}|${t}`);
   el.style.display = "none"; el.dataset.ctCopy = "1"; st.copies.push(el);
   const wrap = st.first.querySelector(".video-thumb-wrap") || st.first;
   if (!st.badge) {
     st.badge = mk("button", "ct-vstack"); st.badge.type = "button";
-    st.badge.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); let n = 0; for (const x of st.copies.splice(0)) { x.style.display = ""; delete x.dataset.ctCopy; st.first.after(x); fadeIn(x, ++n); } st.badge.remove(); st.badge = null; }, true);
+    st.badge.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); let n = 0, at = st.first; for (const x of st.copies.splice(0)) { x.style.display = ""; delete x.dataset.ctCopy; at.after(x); at = x; fadeIn(x, ++n); } st.badge.remove(); st.badge = null; }, true);
     wrap.append(st.badge);
   }
   st.badge.textContent = `+${st.copies.length}`;
-  st.badge.setAttribute("aria-label", `${st.copies.length} more cop${st.copies.length > 1 ? "ies" : "y"} of this video`);
+  st.badge.setAttribute("aria-label", `${st.copies.length} more like this video`);
   return true;
 };
 const card = (el, isImage) => {
