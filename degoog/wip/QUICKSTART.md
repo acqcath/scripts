@@ -35,7 +35,7 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    can't (their words for a spec, a secret, a choice between two things they want and can't both have); an item the
    user explicitly parked ("another session, at some point") waits and is named once, not asked about.
    Give time estimates (the user, 2026-12-04: "give me timeestimates pls"): when work starts and in each progress
-   line, say what's left and about how long (build ~1 min, headless Web ~3 min / full ~5 min, PR + merge ~1 min, PC
+   line, say what's left and about how long (build ~1 min, headless Web ~3 min / full ~5 min, PR + merge ~30 s (measured 26 s, 2026-12-04), PC
    install = within a minute or two of the merge once degoog is idle 15 s).
    Always check them (the user, 2026-12-04): `date -u +%T` when the estimate is given and again when that step ends;
    report "estimated X, took Y" and, when off by more than half, fix the figure in this line.
