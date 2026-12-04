@@ -139,17 +139,21 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
   expect(L[0]).toMatchObject({ q: "python lists", tab: "web", page: 1, r: [["https://a.com/x", 2], ["https://b.com/y", null]] });
   expect(L[1]).toMatchObject({ q: "python lists", u: "https://a.com/x", i: 0 });
   expect(L[2].away).toBe(4200);
-  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1, vectors: 0 });
+  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1, vectors: 0, replay: "0/0", live: false });
   expect(srv.cutAdd(0.3)).toBe(true);
   expect(fs.existsSync(path.join(dir, "cut.json"))).toBe(true);
   fs.writeFileSync(path.join(dir, "learned.json"), "{}");
   fs.writeFileSync(path.join(dir, "learn.json"), "{}");
   fs.writeFileSync(path.join(dir, "qv-domains.json"), "{}");
+  // M3 shadow: replays what finished (nothing yet) and keeps only counts in personal/gate.json
+  srv._persGateReset();
+  expect(await srv.persShadow()).toMatchObject({ w: 0, l: 0, on: false });
+  expect(fs.existsSync(path.join(dir, "personal", "gate.json"))).toBe(true);
   // Off again: everything it fed is deleted; status keeps counts only (no searches in it)
   srv.default.configure({});
   await srv._sitesIdle(); await srv._sitesIdle();
   for (const f of ["personal", "cut.json", "learned.json", "learn.json", "qv-domains.json"]) expect(fs.existsSync(path.join(dir, f))).toBe(false);
-  expect(srv.persStatus()).toEqual({ on: false, searches: 0, opens: 0, backs: 0, vectors: 0 });
+  expect(srv.persStatus()).toEqual({ on: false, searches: 0, opens: 0, backs: 0, vectors: 0, replay: "0/0", live: false });
   expect(srv.default.settingsSchema.find((x) => x.key === "personal").default).toBe(false);
   expect(srv.default.settingsSchema.some((x) => x.key === "learnFromResults" || x.key === "learnLayout")).toBe(false);
 });
@@ -987,4 +991,55 @@ test("server: thin Web results look wider (plain words + news), keeping only wha
     expect(asked).toEqual([]);
     expect(r.results).toEqual(before);
   }
+});
+
+test("M3: personalized order learns from your own keeps (log replay with prior history only), never crosses tiers or boosts Wikipedia", async () => {
+  const srv = await import("../files/index.js");
+  // 40 sittings hours apart; each a search whose Google order is a, b, c, fav and you keep fav (4th); every 5th you keep a (1st)
+  const L = [];
+  const H0 = Date.UTC(2026, 0, 1);
+  for (let i = 0; i < 40; i++) {
+    const t = H0 + i * 3 * 3600e3 + (i % 7) * 60e3, q = `topic ${i}`;
+    const r = [[`https://a.com/${i}`, 0], [`https://b.com/${i}`, 1], [`https://c.com/${i}`, 2], [`https://fav.com/${i}`, 3]];
+    L.push({ k: "s", t, q, tab: "web", page: 1, r });
+    const u = i % 5 === 4 ? r[0][0] : r[3][0];
+    L.push({ k: "o", t: t + 5000, q, u, i: 0 });
+  }
+  const H = srv.persHistory(L);
+  expect(H.units.length).toBe(40);
+  expect(H.units.filter((u) => u.kept && u.kept.includes("fav.com")).length).toBe(32);
+  const acc = srv.persReplay(H);
+  expect(acc.w).toBeGreaterThan(acc.l * 3);
+  expect(srv.persGateOn(acc)).toBe(true);
+  // A new search: fav.com moves up; nothing added or removed
+  const M = srv.persModel(H);
+  const rs = [["https://a.com/n", 0], ["https://b.com/n", 1], ["https://c.com/n", 2], ["https://fav.com/n", 3]];
+  const o = srv.persOrder(M, "new topic", rs);
+  expect(o.moved).toBe(true);
+  expect(o.order[0]).toBe(3);
+  expect([...o.order].sort()).toEqual([0, 1, 2, 3]);
+  // A Lowered fav stays below the Normal tier; where sources disagree, or on Wikipedia, nothing is boosted
+  expect(srv.persOrder(M, "new topic", rs.map((x, i) => (i === 3 ? [...x, 2] : x))).order).toEqual([0, 1, 2, 3]);
+  expect(srv.persOrder(M, "new topic", rs, [], true).order).toEqual([0, 1, 2, 3]);
+  const W = L.map((e) => (e.u ? { ...e, u: e.u.replace("fav.com", "en.wikipedia.org") } : e.r ? { ...e, r: e.r.map(([u, g]) => [u.replace("fav.com", "en.wikipedia.org"), g]) } : e));
+  expect(srv.persOrder(srv.persModel(srv.persHistory(W)), "x", rs.map(([u, g]) => [u.replace("fav.com", "en.wikipedia.org"), g])).order).toEqual([0, 1, 2, 3]);
+  // No history, or no spread between sites: Google's order exactly
+  expect(srv.persOrder(srv.persModel(srv.persHistory([])), "q", rs).order).toEqual([0, 1, 2, 3]);
+  const flat = L.map((e) => (e.k === "o" ? { ...e, u: L.find((s) => s.k === "s" && s.q === e.q).r[0][0] } : e));
+  expect(srv.persOrder(srv.persModel(srv.persHistory(flat)), "new topic", rs).moved).toBe(false);
+  // Re-ranking a search uses only sittings before it: the first one can't be won or lost
+  expect(srv.persReplay(srv.persHistory(L.slice(0, 2)))).toEqual({ w: 0, l: 0, t: 0 });
+});
+
+test("M3: two-component fits only when BIC prefers them; prior strength from real spread", async () => {
+  const srv = await import("../files/index.js");
+  const xs = [];
+  for (let i = 0; i < 50; i++) xs.push(Math.log(20e3) + Math.sin(i) * 0.3, Math.log(4 * 3600e3) + Math.cos(i) * 0.5);
+  const m = srv.mix2(xs);
+  expect(Math.exp(m.cut)).toBeGreaterThan(20e3);
+  expect(Math.exp(m.cut)).toBeLessThan(4 * 3600e3);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  expect(srv.mix2(Array.from({ length: 200 }, () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd())))).toBe(null);
+  expect(srv.ebStrength([{ k: 5, e: 5 }, { k: 5, e: 5 }])).toBe(Infinity);
+  expect(srv.ebStrength([{ k: 0, e: 10 }, { k: 20, e: 10 }])).toBeLessThan(Infinity);
 });

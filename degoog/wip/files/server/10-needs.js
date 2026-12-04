@@ -184,10 +184,10 @@ export const recSearch = (result, query, params, now = Date.now()) => {
   const q = normQ(query);
   if (!q || String(query).trim().startsWith("!")) return false;
   const page = Math.max(1, Number((params && params.page) || 1) || 1);
-  const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => [String(x.url).slice(0, 500), gPos(x)]);
+  const r = result.results.slice(0, 60).filter((x) => x && /^https?:\/\//.test(x.url || "")).map((x) => { const e = [String(x.url).slice(0, 500), gPos(x)], t = persTier(x); if (t !== 1) e.push(t); return e; });
   if (!r.length) return false;
   const ok = persAppend({ k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r });
-  if (ok) persVec(q);
+  if (ok) { persVec(q); persShadowSoon(); }
   return ok;
 };
 // M2: the search's meaning vector (ct-vision /embed, Qwen3-Embedding), written once per distinct search as
@@ -215,12 +215,12 @@ export const recEvent = (raw, now = Date.now()) => {
   else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
   return persAppend(e);
 };
-export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b, vectors: n.e }; };
+export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b, vectors: n.e, ...persGate() }; };
 // Everything the switch covers, deleted: the recorder, typo words, layout learning, block cutoffs, quick-view
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
+  rmf(persDir()); PGATE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;

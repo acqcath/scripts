@@ -76,7 +76,9 @@ export const sumFor = (b) => {
 };
 export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cached(`b|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
   const t = await aiAsk([{ role: "system", content: SIDES_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 400);
-  return t == null ? undefined : sidesParse(t, rs.length);
+  const v = t == null ? undefined : sidesParse(t, rs.length);
+  if (v !== undefined) splitSeen(q, v);
+  return v;
 }));
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
