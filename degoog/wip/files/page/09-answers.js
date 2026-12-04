@@ -182,15 +182,13 @@ const ansCard = (a) => {
     const tx = mk("div", "ct-ans-text ct-snip");
     snipBody(tx, a);
     box.append(tx);
-    const foot = mk("div", "ct-snip-foot");
-    if (a.href) { const t = mk("a", "ct-ans-src", a.title || a.h); t.href = a.href; t.rel = "noopener"; foot.append(t); }
-    else foot.append(mk("span", "ct-ans-src"));
+    // v187 ⚑ (the user: "i dont think we need a source at all ... like a wiki card"): no source footer; the switch
+    // sits at the right of the label row and the text gets that space (six lines)
     // ✦ AI: the same spot answered by the AI instead (v161 ⚑: "there should always be an option to switch snippet to
     // ai"); tap again for the snippet. Kept per search for this tab.
     // v165 ⚑: always there, also with ai-summary's own panel off (this plugin's AI needs only its model); with no model
     // the tap says so in the card instead of the button going missing
-    { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); foot.append(k); }
-    box.append(foot);
+    { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind !== "sports") {
@@ -339,13 +337,15 @@ const snipAI = (box, on) => {
   }
   box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
   lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
-  tx.classList.remove("ct-clamp"); tx.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
   p.then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
     // No answer: why, in the same lines (no model set at all, or the model didn't answer)
+    // v187: a snippet search whose AI can't answer falls back to the page's own sentences (the quote is last resort)
+    if (!t && a.kind === "snippet" && box._auto) { box._auto = false; snipAI(box, false); return; }
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
     tx.replaceChildren(mk("span", "ct-snip-s", t || why));
     snipFit(tx);
@@ -442,23 +442,33 @@ const ansPass = () => {
   if (fitRO) fitRO.observe(card);
   const was = snipAIWas(curQ().trim().toLowerCase());
   if (card.querySelector(".ct-snip-ai") && (was === true || (was === undefined && ansVal.kind === "nosnip"))) snipAI(card, true);
-  if (ansVal.kind === "snippet" || ansVal.kind === "nosnip") glanceAsk(key, ansVal);
+  // v187 ⚑ (the quote "sucks"): a snippet search opens on the at-a-glance facts, loading lines until they land; no
+  // facts -> the AI's answer; no AI either -> the quote (snipAI's fallback). The user's own Snippet tap still shows it.
+  else if (ansVal.kind === "snippet" && was === undefined) snipWait(card);
+  if (ansVal.kind === "snippet" || ansVal.kind === "nosnip") glanceAsk(key, ansVal, card);
 };
 // At a glance (v186, the user: "a lot" of formats, "very compact ... all the extremely useful info ... at a glance"):
 // the model's facts for this search (server /glance: the format that fits it, only facts the results state, numbers
 // checked against them) take the snippet's card in place (same fixed size: nothing moves), the snippet's sentence
 // after them while there's room. Not over Wikipedia / product facts (infoTop "ai").
 const GLC = new Map();
-const glanceAsk = (key, snip) => {
+const snipWait = (box) => {
+  const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
+  if (!tx || !lab) return;
+  box.classList.add("ct-snip-load", "ct-gl-wait"); lab.textContent = "At a glance";
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
+};
+const glanceAsk = (key, snip, card) => {
   const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
-  if (rs.length < 2) return;
+  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
+  if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
   if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) && j.a.facts.length >= 2 ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
   p.then((a) => {
-    if (!a || searchId() !== key) return;
-    const src = (a.src || []).map((i) => rs[i]).filter(Boolean)[0] || rs[0];
-    const x = snip && snip.kind === "snippet" ? [snip.text, ...(snip.more || [])].join(" ") : "";
-    infoTop({ name: a.name || q, what: a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : "", facts: a.facts, x, link: "", label: "✦ At a glance", src: { t: src.h, u: src.u }, act: { t: src.t || src.h, u: src.u } }, "ai");
+    if (searchId() !== key) return;
+    if (!a) { miss(); return; }
+    // v187: the model's own one-line summary, never a quoted sentence; no source line (like the Wikipedia card)
+    if (!infoTop({ name: a.name || q, what: a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : "", facts: a.facts, x: a.sum || "", link: "", label: "At a glance" }, "ai")) miss();
   });
 };
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
