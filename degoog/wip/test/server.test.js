@@ -146,7 +146,7 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
   expect(L[0]).toMatchObject({ q: "python lists", tab: "web", page: 1, r: [["https://a.com/x", 2], ["https://b.com/y", null]] });
   expect(L[1]).toMatchObject({ q: "python lists", u: "https://a.com/x", i: 0 });
   expect(L[2].away).toBe(4200);
-  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1, vectors: 0, replay: "0/0", live: false });
+  expect(srv.persStatus()).toEqual({ on: true, searches: 1, opens: 1, backs: 1, vectors: 0, replay: "0/0", live: false, il: "0/0" });
   expect(srv.cutAdd(0.3)).toBe(true);
   expect(fs.existsSync(path.join(dir, "cut.json"))).toBe(true);
   fs.writeFileSync(path.join(dir, "learned.json"), "{}");
@@ -160,7 +160,7 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
   srv.default.configure({});
   await srv._sitesIdle(); await srv._sitesIdle();
   for (const f of ["personal", "cut.json", "learned.json", "learn.json", "qv-domains.json"]) expect(fs.existsSync(path.join(dir, f))).toBe(false);
-  expect(srv.persStatus()).toEqual({ on: false, searches: 0, opens: 0, backs: 0, vectors: 0, replay: "0/0", live: false });
+  expect(srv.persStatus()).toEqual({ on: false, searches: 0, opens: 0, backs: 0, vectors: 0, replay: "0/0", live: false, il: "0/0" });
   expect(srv.default.settingsSchema.find((x) => x.key === "personal").default).toBe(false);
   expect(srv.default.settingsSchema.some((x) => x.key === "learnFromResults" || x.key === "learnLayout")).toBe(false);
 });
@@ -1036,6 +1036,69 @@ test("M3: personalized order learns from your own keeps (log replay with prior h
   expect(srv.persOrder(srv.persModel(srv.persHistory(flat)), "new topic", rs).moved).toBe(false);
   // Re-ranking a search uses only sittings before it: the first one can't be won or lost
   expect(srv.persReplay(srv.persHistory(L.slice(0, 2)))).toEqual({ w: 0, l: 0, t: 0 });
+});
+
+test("M4: team-draft interleaving behind the gate; Google's order logged; never crosses tiers or lifts Wikipedia; re-found pages; not for this topic", async () => {
+  const srv = await import("../files/index.js");
+  // Team draft keeps tiers (both orders hold the same results in each tier); Wikipedia pinned in both never rises
+  for (let s0 = 1; s0 < 21; s0++) {
+    let x = s0;
+    const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+    const { out } = srv.teamDraft([0, 1, 2, 3, 4], [1, 0, 3, 2, 4], rnd);
+    expect(out.slice(0, 2).sort()).toEqual([0, 1]);
+    expect(out.slice(2, 4).sort()).toEqual([2, 3]);
+    expect(srv.teamDraft([0, 1, 2, 3], [1, 0, 2, 3], rnd).out.indexOf(2)).toBeGreaterThanOrEqual(2);
+  }
+  // History as in M3 (fav kept 32 of 40); "same q" kept the same page twice
+  const L = [], H0 = Date.UTC(2026, 0, 1);
+  for (let i = 0; i < 40; i++) {
+    const t = H0 + i * 3 * 3600e3 + (i % 7) * 60e3, q = i < 2 ? "same q" : `topic ${i}`;
+    const r = [[`https://a.com/${i}`, 0], [`https://b.com/${i}`, 1], [`https://c.com/${i}`, 2], [i < 2 ? "https://fav.com/same" : `https://fav.com/${i}`, 3]];
+    L.push({ k: "s", t, q, tab: "web", page: 1, r });
+    L.push({ k: "o", t: t + 5000, q, u: i % 5 === 4 ? r[0][0] : r[3][0], i: 0 });
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-m4-"));
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, dir);
+  srv.default.init({ id: "clean-titles", dir });
+  srv.default.configure({ personal: true });
+  srv._persLiveSet(srv.persLiveFrom(L));
+  expect(srv.persRefind("sam")).toEqual({ q: "same q", u: "https://fav.com/same" });
+  expect(srv.persRefind("topic 9")).toBe(null);
+  const mk = () => ({ results: ["a.com/n", "b.com/n", "c.com/n", "fav.com/n"].map((u, i) => ({ url: `https://${u}`, ctPos: { startpage: i + 1 } })) });
+  // Gate off: nothing moves
+  srv._persGateReset();
+  expect(srv.persLive(mk(), "new topic", { type: "web" })).toBe(null);
+  // Gate on: interleaved; logged in Google's order with each place's team; moved ones marked
+  fs.mkdirSync(path.join(dir, "personal"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "personal", "gate.json"), JSON.stringify({ w: 30, l: 2, t: 0, on: true }));
+  srv._persGateReset();
+  const res = mk();
+  const live = srv.persLive(res, "new topic", { type: "web" }, null, Date.now(), () => 0.9);
+  expect(live).not.toBe(null);
+  expect(res.results[0].url).toBe("https://fav.com/n");
+  expect(res.results[0].ctPers).toEqual({ g: 4, w: "s" });
+  expect(res.results.map((x) => x.ctG).sort()).toEqual([0, 1, 2, 3]);
+  expect(srv.recSearch(res, "new topic", { type: "web" }, Date.now(), live)).toBe(true);
+  const s = fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((e) => e.k === "s");
+  expect(s.r.map((e) => e[0])).toEqual(mk().results.map((x) => x.url));
+  expect(s.r[3]).toEqual(["https://fav.com/n", 4, 1, 1]);
+  expect(s.il).toMatch(/^[AB]{4}$/);
+  // Other tabs and page 2: never
+  expect(srv.persLive(mk(), "new topic", { type: "news" })).toBe(null);
+  expect(srv.persLive(mk(), "new topic", { type: "web", page: 2 })).toBe(null);
+  // Not for this topic: Google's order for those words from then on
+  expect(srv.recEvent({ k: "x", q: "New topic" })).toBe(true);
+  expect(srv.persLive(mk(), "new topic", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
+  // Interleaving that Google keeps winning switches it off (pooled posterior)
+  const T = H0 + 200 * 3600e3;
+  const LL = L.concat(Array.from({ length: 12 }, (_, i) => [{ k: "s", t: T + i * 3 * 3600e3, q: `z ${i}`, tab: "web", page: 1, r: [["https://a.com/z", 0], ["https://fav.com/z", 1, 1, 1]], il: "AB" }, { k: "o", t: T + i * 3 * 3600e3 + 5000, q: `z ${i}`, u: "https://a.com/z", i: 0 }]).flat());
+  srv._persLiveSet(srv.persLiveFrom(LL));
+  expect(srv.persGate().il).toBe("0/12");
+  expect(srv.persLive(mk(), "another topic", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
+  srv.default.configure({});
+  await srv.persSet(false);
+  expect(fs.existsSync(path.join(dir, "personal"))).toBe(false);
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, fs.mkdtempSync(path.join(os.tmpdir(), "ct-m4b-")));
 });
 
 test("M3: two-component fits only when BIC prefers them; prior strength from real spread", async () => {
