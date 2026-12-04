@@ -20,7 +20,7 @@ hit a problem, `updateIssue`); the server marks them sent. Each report has an `i
 files/fixed.json ({"id": "vNN"}, or "-" when nothing needed changing: cleared with no note); build.py builds it in (CT_FIXED) and the installed version shows the user one
 "Fixed in vNN" note (page/06 `fixedNote`, route `/fixednews`), once, on whichever device opens degoog first, then deletes those reports from the server (`flagPrune`, v101). The job installs Git and the Claude CLI itself. No separate flags repo (the user won't
 create one; add_repo for a new repo is refused): a Report session gets every flag in its prompt.
-000. Hard guard rail (the user hit 99% usage on 2026-12-04 in a chat that never rotated): Claude can't see usage or
+000. (Enforced by code since 2026-12-04: degoog/wip/hooks/guard.py blocks a second release in a session and any version without its degoog/wip/GATE.md line; see /CLAUDE.md.) Hard guard rail (the user hit 99% usage on 2026-12-04 in a chat that never rotated): Claude can't see usage or
    its own context size, so don't judge it. Hand off (rule 00, unfinished work spelled out as tasks) right after
    EVERY merged release, and when a report arrives in a chat that already shipped one: create the new session with
    the report in its prompt and don't work it here.
