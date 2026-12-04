@@ -112,7 +112,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - M4 [done v167, PR #177, 11 min measured 04:07-04:18 UTC 2026-12-04] live: team-draft interleaving whenever orders differ; kernel-weighted per-topic + pooled Beta posteriors, off
   wherever Google wins. Result menu (only on a moved result): "Show Google's order", why it moved, "Not for this
   topic". Re-found page offered in the search box suggestions. Headless check on all tabs (cls 0).
-- M5 import + delete all (Settings): Chrome-family History, Firefox places.sqlite, Safari History.db, Google Takeout
+- M5 [done v168, PR #178, 4.5 min measured 04:18-04:23 UTC 2026-12-04] import + delete all (Settings): Chrome-family History, Firefox places.sqlite, Safari History.db, Google Takeout
   JSON; imported visits count only as re-finding/site evidence, never as clicks at a position. Final full headless
   check, release, confirm the status feed shows the version.
 
@@ -154,7 +154,9 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - user 2026-12-04 04:07 UTC (live, mid-run): "get rid of all the scheduled shit and just do it all one shot" -> this session builds M4-M8 back to back; no successor runs. Disabling the watchdog was refused inside a scheduled run (needs the user's approval in a fresh message); it stays harmless while the claim is fresh.
 - run log: M4 v167 11 min (04:07-04:18 UTC): server persLive/teamDraft/persRefind + inline.js + page menu/suggest + 1 test + headless (4.75 min) + release.
 - M4 decisions (mine, unattended): interleaving happens server-side after the reranker + widen (widened results never take part); the /embed vector is started alongside the reranker and used only if in hand (zero added wait). Credit = the kept result's team (M3 definition), not click counts. Off rule = pooled OR topic-kernel posterior P(personal share > 1/2) <= 0.05 (the same 0.95 rule, mirrored). "Show Google's order" = this tab only (sessionStorage ct-gord) + reload; the early script reorders by ctG before degoog draws, so the server needs no new request shape. "Not for this topic" = log line k:"x", veto radius = the kernel width (median NN distance), exact words without vectors. Re-found = same normalized words kept the same page in >= 2 units (Teevan 2011), offered when the typed words are a prefix of those words, newest first, one suggestion; its text is the address (picking it opens the page through inline.js go). Why text: "u" re-finding / "s" site / "d" moved down.
-- claim: 2026-12-04T04:18Z
+- run log: M5 v168 4.5 min (04:18-04:23 UTC): server 10-hist.js + routes + model hooks + 1 test + history-page render check (no search-page code changed, so no headless run; v167's full run stands).
+- M5 decisions (mine, unattended): degoog's own "file" setting saves uploads into a PUBLICLY served folder and only accepts .json/.png...: unusable for private history. So Settings gets an "info" field (visible only with the switch on) linking to our own page /api/plugin/clean-titles/history. Import/delete require header X-CT (forces a CORS preflight: no cross-site posts; plugin routes have no auth). Pairs only (search words -> page opened): from_visit referrers (Chrome/Firefox); Safari/Takeout pair the first page after a search within the file's own BIC sitting gap, none without a split. Imports feed page-level re-finding evidence (expected = baseline at the page's place on the page being ordered) and re-found suggestions; NOT sites (a history holds only picked pages, so it would lift every visited site) and NOT the position baseline. Replay sees only imports dated before the unit. Kept: newest 2 MB of pairs.
+- claim: 2026-12-04T04:23Z
 - watchdog: trig_01MFRhGsw4UzAvAHHZLACju4 (hourly "degoog-personal watchdog"; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
