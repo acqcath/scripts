@@ -109,7 +109,7 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
   (4) personalization ON only: the user's own quick backs (opened, came back and opened another within the
   short-dwell component of the M3 dwell fit) add outcome evidence per site, vs their rate at the same Google position,
   exposure-weighted; the signs' weights are refit on it. Stored with the recorder (local, private).
-- M4 live: team-draft interleaving whenever orders differ; kernel-weighted per-topic + pooled Beta posteriors, off
+- M4 [done v167, PR #177, 11 min measured 04:07-04:18 UTC 2026-12-04] live: team-draft interleaving whenever orders differ; kernel-weighted per-topic + pooled Beta posteriors, off
   wherever Google wins. Result menu (only on a moved result): "Show Google's order", why it moved, "Not for this
   topic". Re-found page offered in the search box suggestions. Headless check on all tabs (cls 0).
 - M5 import + delete all (Settings): Chrome-family History, Firefox places.sqlite, Safari History.db, Google Takeout
@@ -151,7 +151,10 @@ updated on personal-wip (done / next / decisions / measured minutes) after every
 - M3b (2) benchmark, NOT done yet (never cut; keep iterating in later runs): no public SNIPPET-level labeled SEO/web-spam set found. Checked 2026-12-04: lecslab/classification-data webspam = LIBSVM unigram features (no text); WEBSPAM-UK2007 = host/link features; He et al. 2025 (arXiv 2507.13933, LLM-dominant sites) = 120 sites, release not stated; zenodo 10413068 = Curlie topic labels (not spam). Next to try: Webb Spam Corpus 2011 (page HTML, all spam: needs a ham side), webis ECIR-24 data on zenodo/webis.de, any 2025-26 "SEO spam"/"AI content farm" benchmark; the PC (not this sandbox) can fetch HF/zenodo, so an idle-time eval in ct-vision posting metrics to the status feed is the route.
 - learned: another chat can take the version mid-run TWICE in a row (v161, v165): branch from main as late as possible; git apply --3way of the source diff (excluding generated install.ps1/index.js/ct-page.js/MAP.md), then rebuild. Branch deletion via gh api is refused by the proxy (stale v165 branch left on the remote, harmless).
 - stopped after M3b (~20 min, two headless runs): context heavy; successor at +1 min.
-- claim: 2026-12-04T04:05Z
+- user 2026-12-04 04:07 UTC (live, mid-run): "get rid of all the scheduled shit and just do it all one shot" -> this session builds M4-M8 back to back; no successor runs. Disabling the watchdog was refused inside a scheduled run (needs the user's approval in a fresh message); it stays harmless while the claim is fresh.
+- run log: M4 v167 11 min (04:07-04:18 UTC): server persLive/teamDraft/persRefind + inline.js + page menu/suggest + 1 test + headless (4.75 min) + release.
+- M4 decisions (mine, unattended): interleaving happens server-side after the reranker + widen (widened results never take part); the /embed vector is started alongside the reranker and used only if in hand (zero added wait). Credit = the kept result's team (M3 definition), not click counts. Off rule = pooled OR topic-kernel posterior P(personal share > 1/2) <= 0.05 (the same 0.95 rule, mirrored). "Show Google's order" = this tab only (sessionStorage ct-gord) + reload; the early script reorders by ctG before degoog draws, so the server needs no new request shape. "Not for this topic" = log line k:"x", veto radius = the kernel width (median NN distance), exact words without vectors. Re-found = same normalized words kept the same page in >= 2 units (Teevan 2011), offered when the typed words are a prefix of those words, newest first, one suggestion; its text is the address (picking it opens the page through inline.js go). Why text: "u" re-finding / "s" site / "d" moved down.
+- claim: 2026-12-04T04:18Z
 - watchdog: trig_01MFRhGsw4UzAvAHHZLACju4 (hourly "degoog-personal watchdog"; disable with update_trigger enabled=false, never delete)
 
 ## Run prompt
