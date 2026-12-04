@@ -96,9 +96,24 @@ function Send-ToSession($id, $text) {
   if ($killed) { $res = "claude -p gave no answer in 20 min (stopped). $res" }
   $j = $null; foreach ($l in ($res -split "`n")) { if ($l.Trim().StartsWith('{')) { try { $j = $l | ConvertFrom-Json } catch {} } }
   # claude -p --output-format json ends with {type: result, is_error: false, ...}; ok kept for other outputs
-  return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim() }
+  $cost = $null; if ($j -and $null -ne $j.total_cost_usd) { try { $cost = [double]$j.total_cost_usd } catch {} }
+  return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim(); cost = $cost }
 }
 function Short($t) { $t = ([string]$t).Trim() -replace '\s+', ' '; if ($t.Length -gt 240) { $t.Substring(0, 240) + '...' } elseif ($t) { $t } else { '(empty)' } }
+# Fresh chat or carry on (see SendReportsCore): $null = keep the session, else why it goes. $n = sends so far to $id.
+$lastCostF = Join-Path $dir 'reports-session-lastcost.txt'; $freshF = Join-Path $dir 'reports-fresh-costs.txt'
+function CostRetire($id, $n) {
+  $inv = [Globalization.CultureInfo]::InvariantCulture; $fl = [Globalization.NumberStyles]::Float
+  $fr = @(if (Test-Path $freshF) { Get-Content $freshF | ForEach-Object { $v = 0.0; if ([double]::TryParse($_.Trim(), $fl, $inv, [ref]$v)) { $v } } })
+  $lc = @(if (Test-Path $lastCostF) { (Get-Content $lastCostF -Raw).Trim() -split ' ' })
+  $last = 0.0; $have = $lc.Count -eq 2 -and $lc[0] -eq $id -and [double]::TryParse($lc[1], $fl, $inv, [ref]$last)
+  if (-not $fr.Count -or -not $have) { if ($n -ge 3) { return "$n sends, no costs to compare yet" } else { return $null } }
+  if ($n -lt 2) { return $null }   # its first report IS a from-scratch cost: compare from the second on
+  $s = @($fr | Sort-Object); $h = [int][math]::Floor($s.Count / 2)
+  $bar = if ($s.Count % 2) { $s[$h] } else { ($s[$h - 1] + $s[$h]) / 2 }
+  if ($last -gt $bar) { return "last report cost $([math]::Round($last, 2)) USD, a fresh chat's first report $([math]::Round($bar, 2)) USD" }
+  return $null
+}
 function SendReportsCore {
   $js = Join-Path $env:TEMP 'ct-flags.js'
   # every failure is logged AND shown on degoog's /status (job.failed), so a check from the phone or Mac sees it (v106);
@@ -158,10 +173,13 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     # the session Claude names in the repo (degoog/reports-session.txt, a session id already public in commit lines; only
     # the signed-in account can send to it) always wins over the PC's own copy, so Claude can move reports to a new chat (v108)
     $deadF = Join-Path $dir 'reports-session-dead.txt'; $dead = if (Test-Path $deadF) { (Get-Content $deadF -Raw).Trim() } else { '' }
-    # New chat when the reports chat gets long (v124, the user's own rule: a new chat past ~30 messages; 2026-12-04:
-    # 3, the user: "it will always open a new chat in the future whenever its necessary? this is not just a bandaid":
-    # each report is a release, and a chat past 3 releases costs more to carry on than a fresh one reading QUICKSTART):
-    # every send is counted per session; at 3 the session is retired (never taken again, not even from the repo) and the next
+    # New chat when carrying on costs more than starting fresh (2026-12-04, the user: "is 3 the best idea? can we do
+    # something less arbitrary"; was 30 sends, v124, then 3). Every report's cost comes back with the send
+    # (total_cost_usd). A fresh chat's first report = what a report costs from scratch (loading QUICKSTART, reading the
+    # code); the median of the last 10 of those is the bar (CostRetire). A long chat re-reads its whole history each
+    # report (reports come hours apart, past the prompt cache's hour, so at full price): once its last report cost more
+    # than the bar, the next one is cheaper in a fresh chat, so the session is retired. No costs known yet (or claude
+    # gives none): 3 sends. 30 sends is a cap either way. Retired (never taken again, not even from the repo) and the next
     # reports start a fresh one, so one chat never grows until each report costs a lot of tokens
     $rf = Join-Path $repo 'degoog\reports-session.txt'
     $oldId = ''; $cntF = Join-Path $dir 'reports-session-sends.txt'; $retF = Join-Path $dir 'reports-session-retired.txt'
@@ -171,8 +189,8 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     # current one once per tag
     $rot = if (Test-Path $rf) { (Get-Content $rf -Raw).Trim() } else { '' }; $rotF = Join-Path $dir 'reports-session-rotated.txt'
     $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
-    if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and [int]$cnt[1] -ge 3))) {
-      if ($retired -notcontains $id) { Add-Content -Path $retF -Value $id }; $retired += $id; Log "$(Get-Date -Format s) reports session $id retired ($(if ($rotNew) { 'asked from the repo' } else { "$($cnt[1]) sends" })): starting a new one"
+    if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and ([int]$cnt[1] -ge 30 -or ($costWhy = CostRetire $id ([int]$cnt[1])))))) {
+      if ($retired -notcontains $id) { Add-Content -Path $retF -Value $id }; $retired += $id; Log "$(Get-Date -Format s) reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
       Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
     }
     if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
@@ -188,6 +206,12 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       $mk = (docker exec $c bun /tmp/ct-flags.js sent $ids $iss 2>&1 | Out-String)
       "$(Get-Date -Format s) sent $($w.n) report(s) to $id" | Set-Content -Path $stamp
       $n0 = if ($cnt[0] -eq $id) { [int]$cnt[1] } else { 0 }; Set-Content -Path $cntF -Value "$id $($n0 + 1)"
+      if ($null -ne $r.cost) {
+        $cs = $r.cost.ToString([Globalization.CultureInfo]::InvariantCulture)
+        Set-Content -Path $lastCostF -Value "$id $cs"
+        # a chat's first report = the cost of a report from scratch (the bar; last 10 kept)
+        if ($n0 -eq 0) { $fc = @(if (Test-Path $freshF) { Get-Content $freshF | Where-Object { $_.Trim() } }) + $cs; Set-Content -Path $freshF -Value ($fc | Select-Object -Last 10) }
+      }
       # read back: what was sent must no longer be waiting on the server
       $left = $null; try { $left = (docker exec $c bun /tmp/ct-flags.js 2>$null | Out-String) | ConvertFrom-Json -ErrorAction Stop } catch {}
       $still = if ($left -and $left.ids) { @(([string]$left.ids -split ',') | Where-Object { $_ -and (",$ids," -like "*,$_,*") }) } else { @() }
