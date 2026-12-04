@@ -83,7 +83,7 @@ const SEOJ = new Map();
 let SEOQ = [], SEO_RUN = null, SEO_BUSY = 0;
 export const SEOJ_N = { judged: 0, mass: 0 };
 const seoDoc = (r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return `${String(r.title || "").slice(0, 200)}\n${h}\n${String(r.snippet || "").replace(/\s+/g, " ").slice(0, 400)}`; };
-export const seoMark = (result) => { let n = 0; for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && SEOJ.get(r.url) >= 0.5) { r.ctSeo = 1; n++; } return n; };
+export const seoMark = (result) => { let n = 0; for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && SEOJ.get(r.url) >= SEO_LIVE.cut) { r.ctSeo = 1; n++; } return n; };
 export const seoQueue = (result) => {
   kindQueue(result);
   if (!SEO_ON) return 0;
@@ -99,9 +99,9 @@ export const seoDrain = () => {
   SEO_RUN = (async () => {
     while (SEOQ.length && !SEO_BUSY) {
       const batch = SEOQ.splice(0, 32);
-      const j = await vis("/rank", { q: SEO_Q, docs: batch.map((x) => x.doc), tasks: batch.map(() => SEO_TASK) }, 4000);
+      const V = SEO_VARS[SEO_LIVE.v], j = await vis("/rank", { q: V.q, docs: batch.map((x) => x.doc), tasks: batch.map(() => V.t) }, 4000); // v178: the benchmark's best prompt
       if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) { SEOQ.unshift(...batch); break; } // ct-vision busy or down: next search tries again
-      batch.forEach((x, i) => { const p = +j.s[i]; SEOJ.set(x.url, p); SEOJ_N.judged++; if (p >= 0.5) SEOJ_N.mass++; });
+      batch.forEach((x, i) => { const p = +j.s[i]; SEOJ.set(x.url, p); SEOJ_N.judged++; if (p >= SEO_LIVE.cut) SEOJ_N.mass++; });
       while (SEOJ.size > 20000) SEOJ.delete(SEOJ.keys().next().value);
     }
     while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break;
@@ -141,7 +141,7 @@ const kindStep = async () => {
     if (SEO_BUSY) return false;
     const j = await vis("/rank", { q: d, docs: batch.map((x) => x.doc), tasks: batch.map(() => `Judge whether this search result is ${d}`) }, 4000);
     if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) return false; // busy or down: the next search tries again
-    batch.forEach((x, i) => { out[i][k] = +j.s[i] >= kindCut(k); }); // F3: calibrated cut (13-eval.js)
+    batch.forEach((x, i) => { out[i][k] = kindYes(k, +j.s[i]); }); // v178: posterior with your results' base rate (13-eval.js)
   }
   KINDQ.splice(0, batch.length);
   batch.forEach((x, i) => {
@@ -154,7 +154,7 @@ const kindStep = async () => {
   return true;
 };
 export const kindOf = (u) => KINDJ.get(u) || null;
-export const kindStatus = () => ({ judged: KIND_N.judged, ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
+export const kindStatus = () => ({ judged: KIND_N.judged, pi: kindPis(), ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
 export const _seoReset = () => { KINDJ.clear(); KINDQ = []; KIND_N.judged = 0; KIND_N.cmp = {}; SEOJ.clear(); SEOQ = []; SEO_BUSY = 0; SEOJ_N.judged = 0; SEOJ_N.mass = 0; };
 // Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
 // (your own choices stay), and the counts are deleted

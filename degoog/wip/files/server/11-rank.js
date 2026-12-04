@@ -107,6 +107,9 @@ export const rankWait = (runs) => { const m = median(runs); return m != null && 
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   seoBusy(1); // v166: the anti-SEO judgments wait while any search is being answered
+  // v178: degoog's own search function + a Web search's settings, for the anti-SEO benchmark (13-eval.js), which
+  // calls it directly so its public queries never pass through this hook
+  if (typeof hs === "function" && params && (!params.searchType || params.searchType === "web") && !(+params.page > 1)) { globalThis.__ctHS = hs; globalThis.__ctHP = params; }
   try { searchSeen(); } catch {}
   // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
