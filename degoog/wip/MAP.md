@@ -217,7 +217,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :150
   - `doiNames` :154
 
-## server/09-flags.js (173 lines)
+## server/09-flags.js (188 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -229,18 +229,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagCtxClean` :25
   - `flagSnapClean` :37
   - `flagLogClean` :45
-  - `flagPick` :64
-  - `flagPrompt` :90
-  - `aiAsk` :94
-  - `aiSummaryAsk` :95
-  - `flagCount` :122
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :123
-  - `flagDue` :125
-  - `fixedNews` :128
-  - `flagPrune` :141
-  - `pcWrite` :146
-  - `pcListen` :158
-  - `searchSeen` :168
+  - `flagUrl` :69
+  - `flagPick` :70
+  - `flagPrompt` :105
+  - `aiAsk` :109
+  - `aiSummaryAsk` :110
+  - `flagCount` :137
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :138
+  - `flagDue` :140
+  - `fixedNews` :143
+  - `flagPrune` :156
+  - `pcWrite` :161
+  - `pcListen` :173
+  - `searchSeen` :183
 
 ## server/10-hist.js (116 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -629,7 +630,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shown` :210
   - `groups` :211
 
-## page/09-answers.js (479 lines)
+## page/09-answers.js (482 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -644,16 +645,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `livePoll` :246
   - `fitLine` :265
   - `snipBody` :276
-  - `infoTop` :295
-  - `snipFit` :310
-  - `snipAIKeep` :322
-  - `snipAIWas` :323
-  - `snipAI` :324
-  - `endOf` :361
-  - `snipMem` :370
-  - `ansPass` :378
-  - `ansCopy` :442
-  - `onlyPass` :456
+  - `infoTop` :298
+  - `snipFit` :313
+  - `snipAIKeep` :325
+  - `snipAIWas` :326
+  - `snipAI` :327
+  - `endOf` :364
+  - `snipMem` :373
+  - `ansPass` :381
+  - `ansCopy` :445
+  - `onlyPass` :459
 
 ## page/10-panels.js (396 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -788,7 +789,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :684
   - `cardOff` :699
 
-## answers.js (970 lines)
+## answers.js (996 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -861,20 +862,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :787
   - `snipStem` :798
   - `snipQuery` :799
-  - `snipSentences` :808
-  - `wholeSentence` :833
-  - `HAS_NUM` :841
-  - `HAS_DATE` :842
-  - `mentions` :843
-  - `snipBlocked` :845
-  - `snipMore` :862
-  - `featuredSnippetAI` :874
-  - `featuredSnippet` :889
-  - `snipOk` :927
-  - `storePage` :934
-  - `leadSnippet` :941
-  - `qaStem` :962
-  - `qaAbout` :963
+  - `snipMarks` :809
+  - `snipSentences` :834
+  - `wholeSentence` :859
+  - `HAS_NUM` :867
+  - `HAS_DATE` :868
+  - `mentions` :869
+  - `snipBlocked` :871
+  - `snipMore` :888
+  - `featuredSnippetAI` :900
+  - `featuredSnippet` :915
+  - `snipOk` :953
+  - `storePage` :960
+  - `leadSnippet` :967
+  - `qaStem` :988
+  - `qaAbout` :989
 
 ## ctcheck.js (244 lines)
   - `row` :8

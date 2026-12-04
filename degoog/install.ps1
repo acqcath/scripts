@@ -2045,11 +2045,17 @@ export const flagLogClean = (g) => {
   for (const k of ["vv", "sc"]) if (g.base && Array.isArray(g.base[k])) base[k] = g.base[k].slice(0, 2).map(n);
   return { at: Math.max(0, Math.min(60000, Math.round(+g.at || 0))), base, ev: out.slice(-300) };
 };
-// The prompt the PC job sends into the reports session (on stdin, kept under 60,000 characters: snippets and the
+// The prompt the PC job sends into the reports session (on stdin, kept under 30,000 characters (v184): snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
 // flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
 // and go in the next send)
-export const flagPick = (flags, issue, max = 60000) => {
+// v184 (the user: "concise yet extensive and efficient with tokens"): nothing the page sent is dropped from the newest
+// report, only repeats: the open-box snapshot carries just the items that differ from the closed one (`itemsNew`; the
+// rest = same as closed), addresses lose https://, www. and tracking parameters, a result already in `page` keeps
+// only its address and AI score in `top`, empty/zero context fields go, times are to the minute. 30,000-character cap
+// (was 60,000): older reports lose items, page and snippets first, the newest always stays whole.
+const flagUrl = (u) => String(u || "").replace(/^https?:\/\/(?:www\.)?/, "").replace(/([?&])(?:utm_\w+|fbclid|gclid|msclkid|ref|ref_src|si)=[^&#]*&?/g, "$1").replace(/[?&]$/, "");
+export const flagPick = (flags, issue, max = 30000) => {
   // Kept short (v110: the whole prompt is read on every send): what to do is in QUICKSTART, the report data is
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
@@ -2057,14 +2063,23 @@ export const flagPick = (flags, issue, max = 60000) => {
     + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
   const REL = new Set(["offtopic", "spam", "missing", "outdated", "order"]);
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
-  const snapC = (x, k, keepItems) => { const o = { state: x.state, view: x.view, gap: x.gap }; if (!k) o.ua = ua(x.ua);
+  const its = (x) => (x.items || []).filter((t) => !/^span\.logo-\w+\.logo-letter /.test(t));
+  const snapC = (x, k, keepItems, prev) => { const o = { state: x.state, view: x.view }; if (x.gap != null) o.gap = x.gap; if (!k) o.ua = ua(x.ua);
     for (const f of ["bugs", "errors", "shifts"]) if (x[f] && x[f].length) o[f] = x[f];
-    if (keepItems) o.items = (x.items || []).filter((t) => !/^span\.logo-\w+\.logo-letter /.test(t)); return o; };
-  const ctxC = (c) => { if (!c) return null; const { load, ...o } = c; if (load && load.page != null) o.page = load.page; return o; };
+    if (keepItems) { if (prev) { const seen = new Set(its(prev)); o.itemsNew = its(x).filter((t) => !seen.has(t)); } else o.items = its(x); } return o; };
+  const ctxC = (c) => { if (!c) return null; const { load, ...o0 } = c; const o = {};
+    for (const [k, v] of Object.entries(o0)) if (v !== null && v !== false && v !== 0 && v !== "" && !(typeof v === "object" && !Object.keys(v).length)) o[k] = v;
+    if (load && load.page != null) o.page = load.page; return o; };
+  const topC = (r, inPage, withSnip) => { const o = { ai: r.ai ?? null, url: flagUrl(r.url) }; if (!inPage(r.title)) o.title = r.title; if (withSnip) o.snippet = String(r.snippet || "").slice(0, 160); return o; };
   const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = (f.cats || []).some((c) => REL.has(c)) || !(f.cats || []).length && !(f.snap || []).length;
-    const o = { id: f.id, at: new Date(f.t).toISOString(), q: f.q, tab: f.type, note: f.note, ctx: ctxC(f.ctx), snap: (f.snap || []).map((x, k) => snapC(x, k, snip || i === fl.length - 1)),
-      top: (f.top || []).map((r) => (snip && rel ? { ai: r.ai ?? null, title: r.title, url: r.url, snippet: String(r.snippet || "").slice(0, 160) } : { ai: r.ai ?? null, title: r.title, url: r.url })) };
-    if ((f.cats || []).length) o.cats = f.cats; if ((f.page || []).length && (snip || i === fl.length - 1)) o.page = f.page;
+    const full = snip || i === fl.length - 1, page = full ? (f.page || []).map((l) => String(l).replace(/https?:\/\/(?:www\.)?/g, "")) : [];
+    const inPage = (t) => !!t && page.some((l) => l.includes(String(t).slice(0, 60)));
+    const o = { id: f.id, at: new Date(f.t).toISOString().slice(0, 16) + "Z", q: f.q, tab: f.type };
+    if (f.note) o.note = f.note; if ((f.cats || []).length) o.cats = f.cats;
+    const cx = ctxC(f.ctx); if (cx) o.ctx = cx;
+    o.snap = (f.snap || []).map((x, k, a) => snapC(x, k, full, k ? a[0] : null));
+    o.top = (f.top || []).map((r) => topC(r, inPage, snip && rel));
+    if (page.length) o.page = page;
     // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
   const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
@@ -2075,7 +2090,7 @@ export const flagPick = (flags, issue, max = 60000) => {
     fl = fl.slice(1);
   }
 };
-export const flagPrompt = (flags, issue, max = 60000) => flagPick(flags, issue, max).text;
+export const flagPrompt = (flags, issue, max = 30000) => flagPick(flags, issue, max).text;
 // The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
 // provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
 // v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model
@@ -4118,8 +4133,8 @@ export const kindYes = (k, s) => s >= kindCut(k);
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v183
-const CT_VER = "v183";
+// clean-titles v184
+const CT_VER = "v184";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5631,6 +5646,32 @@ const snipQuery = (q) => {
   if (!subj.length) return null;
   return { q: s, subj, howto: /^how to\b/i.test(s), num: SNIP_NEEDS_NUM.test(s), when: /^when\b/i.test(s) };
 };
+// v184 (the user: "better snippet format"): the words a reader scans for are bold, as on Google's snippets: the
+// search's own words (same stem test as snipQuery, any wording, not only questions) and, when the search asks how
+// much/many/long/... or when, the first number or date in the text (the answer). -> [[text, bold], ...]
+const snipMarks = (q, text) => {
+  const t = String(text || ""), s = String(q || "").trim();
+  if (!t || !s || s.startsWith("!")) return [[t, false]];
+  const subj = new Set(s.split(/\s+/).map(snipStem).filter((w) => w.length >= 3 && !SNIP_STOP.has(w)));
+  const spans = [];
+  for (const m of t.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) if (subj.has(snipStem(m[0]))) spans.push([m.index, m.index + m[0].length]);
+  if (SNIP_NEEDS_NUM.test(s)) {
+    const date = /\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? \d{3,4}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|\d{3,4}(?: (?:BC|BCE|AD|CE))?)\b/;
+    const money = /^how much\b/i.test(s) && /(?:\$|€|£|¥)\s?\d[\d,.]*(?:\s?(?:million|billion|k)\b)?|\d[\d,.]*\s?(?:USD|EUR|GBP|dollars|euros|pounds)\b/.exec(t);
+    const n = /^when\b/i.test(s) ? date.exec(t) : money || new RegExp(String.raw`(?:\b(?:about|around|over|under|nearly|almost|approximately) )?(?:\$|€|£)?(?:\d[\d,.]*\d|\d|${NUM_WORDS.source})(?:[ -](?:\d[\d,.]*|million|billion|thousand|hundred)\b)*(?:\s?(?:%|[a-zA-Z]+\b\.?))?`, "i").exec(t);
+    if (n) spans.push([n.index, n.index + n[0].trimEnd().length]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const out = []; let at = 0;
+  for (const [a, b] of spans) { if (a < at) { if (b > at && out.length && out[out.length - 1][1]) { out[out.length - 1][0] += t.slice(at, b); at = b; } continue; }
+    if (a > at) out.push([t.slice(at, a), false]);
+    if (out.length && out[out.length - 1][1] && a === at) out[out.length - 1][0] += t.slice(a, b); else out.push([t.slice(a, b), true]);
+    at = b; }
+  if (at < t.length) out.push([t.slice(at), false]);
+  // two bold words with only a space between read as one phrase
+  for (let i = out.length - 2; i > 0; i--) if (!out[i][1] && /^\s+$/.test(out[i][0]) && out[i - 1][1] && out[i + 1][1]) { out[i - 1][0] += out[i][0] + out[i + 1][0]; out.splice(i, 2); }
+  return out.length ? out : [[t, false]];
+};
 // A snippet -> its whole sentences (leading date / "N days ago" / "..." taken off; a first piece that starts
 // mid-sentence and the last piece cut off by "..." are dropped)
 const snipSentences = (text) => {
@@ -5796,7 +5837,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -9101,7 +9142,10 @@ const snipBody = (tx, a) => {
     if (a.x) tx.append(" ", mk("span", "ct-snip-s", a.x.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")));
     return;
   }
-  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); tx.append(mk("span", "ct-snip-s", x)); });
+  // v184: the search's words (and, for how much/many/when, the answer's number or date) in bold (CT.snipMarks)
+  const q = a.kind === "snippet" ? curQ() : "";
+  [a.text || `${a.value}. ${a.detail || ""}`.trim(), ...(a.more || [])].forEach((x, i) => { if (i) tx.append(" "); const sp = mk("span", "ct-snip-s");
+    for (const [t, b] of CT.snipMarks(q, x)) sp.append(b ? mk("b", "", t) : t); tx.append(sp); });
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
@@ -11678,7 +11722,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v183): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v184): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

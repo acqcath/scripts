@@ -803,6 +803,32 @@ export const snipQuery = (q) => {
   if (!subj.length) return null;
   return { q: s, subj, howto: /^how to\b/i.test(s), num: SNIP_NEEDS_NUM.test(s), when: /^when\b/i.test(s) };
 };
+// v184 (the user: "better snippet format"): the words a reader scans for are bold, as on Google's snippets: the
+// search's own words (same stem test as snipQuery, any wording, not only questions) and, when the search asks how
+// much/many/long/... or when, the first number or date in the text (the answer). -> [[text, bold], ...]
+export const snipMarks = (q, text) => {
+  const t = String(text || ""), s = String(q || "").trim();
+  if (!t || !s || s.startsWith("!")) return [[t, false]];
+  const subj = new Set(s.split(/\s+/).map(snipStem).filter((w) => w.length >= 3 && !SNIP_STOP.has(w)));
+  const spans = [];
+  for (const m of t.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) if (subj.has(snipStem(m[0]))) spans.push([m.index, m.index + m[0].length]);
+  if (SNIP_NEEDS_NUM.test(s)) {
+    const date = /\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? \d{3,4}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|\d{3,4}(?: (?:BC|BCE|AD|CE))?)\b/;
+    const money = /^how much\b/i.test(s) && /(?:\$|€|£|¥)\s?\d[\d,.]*(?:\s?(?:million|billion|k)\b)?|\d[\d,.]*\s?(?:USD|EUR|GBP|dollars|euros|pounds)\b/.exec(t);
+    const n = /^when\b/i.test(s) ? date.exec(t) : money || new RegExp(String.raw`(?:\b(?:about|around|over|under|nearly|almost|approximately) )?(?:\$|€|£)?(?:\d[\d,.]*\d|\d|${NUM_WORDS.source})(?:[ -](?:\d[\d,.]*|million|billion|thousand|hundred)\b)*(?:\s?(?:%|[a-zA-Z]+\b\.?))?`, "i").exec(t);
+    if (n) spans.push([n.index, n.index + n[0].trimEnd().length]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const out = []; let at = 0;
+  for (const [a, b] of spans) { if (a < at) { if (b > at && out.length && out[out.length - 1][1]) { out[out.length - 1][0] += t.slice(at, b); at = b; } continue; }
+    if (a > at) out.push([t.slice(at, a), false]);
+    if (out.length && out[out.length - 1][1] && a === at) out[out.length - 1][0] += t.slice(a, b); else out.push([t.slice(a, b), true]);
+    at = b; }
+  if (at < t.length) out.push([t.slice(at), false]);
+  // two bold words with only a space between read as one phrase
+  for (let i = out.length - 2; i > 0; i--) if (!out[i][1] && /^\s+$/.test(out[i][0]) && out[i - 1][1] && out[i + 1][1]) { out[i - 1][0] += out[i][0] + out[i + 1][0]; out.splice(i, 2); }
+  return out.length ? out : [[t, false]];
+};
 // A snippet -> its whole sentences (leading date / "N days ago" / "..." taken off; a first piece that starts
 // mid-sentence and the last piece cut off by "..." are dropped)
 export const snipSentences = (text) => {

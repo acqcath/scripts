@@ -295,3 +295,13 @@ test("storePage: store hosts, listing addresses and listing-count titles", () =>
   expect(A.storePage({ href: "https://www.example-news.com/reviews/best-widgets", title: "Best widgets: tested and reviewed" })).toBe(false);
   expect(A.storePage({ href: "https://www.reddit.com/r/widgets/comments/abc/which_widget", title: "Which widget?" })).toBe(false);
 });
+
+test("snipMarks (v184): search words and the asked-for number/date/price in bold, nothing else", () => {
+  const b = (q, t) => A.snipMarks(q, t).filter((x) => x[1]).map((x) => x[0]);
+  expect(b("how tall is the eiffel tower", "The Eiffel Tower is 330 metres (1,083 ft) tall.")).toEqual(["Eiffel Tower", "330 metres"]);
+  expect(b("when was the iphone released", "The first iPhone was released on June 29, 2007 by Apple.")).toEqual(["iPhone", "released", "June 29, 2007"]);
+  expect(b("how much does a tesla cost", "The Model 3 starts at $38,990 in the US.")).toEqual(["$38,990"]);
+  expect(b("python list comprehension", "A list comprehension builds a list.")).toEqual(["list comprehension", "list"]);
+  expect(A.snipMarks("!g x", "text")).toEqual([["text", false]]);
+  for (const [q, t] of [["how old is the earth", "Earth is about 4.54 billion years old."], ["x", "no match here"]]) expect(A.snipMarks(q, t).map((x) => x[0]).join("")).toBe(t);
+});
