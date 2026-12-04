@@ -1279,7 +1279,7 @@ const SEOJ = new Map();
 let SEOQ = [], SEO_RUN = null, SEO_BUSY = 0;
 export const SEOJ_N = { judged: 0, mass: 0 };
 const seoDoc = (r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return `${String(r.title || "").slice(0, 200)}\n${h}\n${String(r.snippet || "").replace(/\s+/g, " ").slice(0, 400)}`; };
-export const seoMark = (result) => { let n = 0; for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && SEOJ.get(r.url) >= 0.5) { r.ctSeo = 1; n++; } return n; };
+export const seoMark = (result) => { let n = 0; for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && SEOJ.get(r.url) >= SEO_LIVE.cut) { r.ctSeo = 1; n++; } return n; };
 export const seoQueue = (result) => {
   kindQueue(result);
   if (!SEO_ON) return 0;
@@ -1295,9 +1295,9 @@ export const seoDrain = () => {
   SEO_RUN = (async () => {
     while (SEOQ.length && !SEO_BUSY) {
       const batch = SEOQ.splice(0, 32);
-      const j = await vis("/rank", { q: SEO_Q, docs: batch.map((x) => x.doc), tasks: batch.map(() => SEO_TASK) }, 4000);
+      const V = SEO_VARS[SEO_LIVE.v], j = await vis("/rank", { q: V.q, docs: batch.map((x) => x.doc), tasks: batch.map(() => V.t) }, 4000); // v178: the benchmark's best prompt
       if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) { SEOQ.unshift(...batch); break; } // ct-vision busy or down: next search tries again
-      batch.forEach((x, i) => { const p = +j.s[i]; SEOJ.set(x.url, p); SEOJ_N.judged++; if (p >= 0.5) SEOJ_N.mass++; });
+      batch.forEach((x, i) => { const p = +j.s[i]; SEOJ.set(x.url, p); SEOJ_N.judged++; if (p >= SEO_LIVE.cut) SEOJ_N.mass++; });
       while (SEOJ.size > 20000) SEOJ.delete(SEOJ.keys().next().value);
     }
     while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break;
@@ -1337,7 +1337,7 @@ const kindStep = async () => {
     if (SEO_BUSY) return false;
     const j = await vis("/rank", { q: d, docs: batch.map((x) => x.doc), tasks: batch.map(() => `Judge whether this search result is ${d}`) }, 4000);
     if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) return false; // busy or down: the next search tries again
-    batch.forEach((x, i) => { out[i][k] = +j.s[i] >= kindCut(k); }); // F3: calibrated cut (13-eval.js)
+    batch.forEach((x, i) => { out[i][k] = kindYes(k, +j.s[i]); }); // v178: posterior with your results' base rate (13-eval.js)
   }
   KINDQ.splice(0, batch.length);
   batch.forEach((x, i) => {
@@ -1350,7 +1350,7 @@ const kindStep = async () => {
   return true;
 };
 export const kindOf = (u) => KINDJ.get(u) || null;
-export const kindStatus = () => ({ judged: KIND_N.judged, ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
+export const kindStatus = () => ({ judged: KIND_N.judged, pi: kindPis(), ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
 export const _seoReset = () => { KINDJ.clear(); KINDQ = []; KIND_N.judged = 0; KIND_N.cmp = {}; SEOJ.clear(); SEOQ = []; SEO_BUSY = 0; SEOJ_N.judged = 0; SEOJ_N.mass = 0; };
 // Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
 // (your own choices stay), and the counts are deleted
@@ -3141,6 +3141,9 @@ export const rankWait = (runs) => { const m = median(runs); return m != null && 
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   seoBusy(1); // v166: the anti-SEO judgments wait while any search is being answered
+  // v178: degoog's own search function + a Web search's settings, for the anti-SEO benchmark (13-eval.js), which
+  // calls it directly so its public queries never pass through this hook
+  if (typeof hs === "function" && params && (!params.searchType || params.searchType === "web") && !(+params.page > 1)) { globalThis.__ctHS = hs; globalThis.__ctHP = params; }
   try { searchSeen(); } catch {}
   // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
@@ -3956,7 +3959,8 @@ const EVAL_URL = {
 };
 export const _evalUrls = (o) => Object.assign(EVAL_URL, o || {}); // tests
 const EVAL_KIND_CODE = { paper: "ra", shop: "ds", forum: "ID", news: "ne" };
-const EVAL_V = 2; // bump when the sets, the sampling or the metrics change (v2: kind priors, rel low, Zenodo files)
+const EVAL_V = 3; // bump when the metrics change (v2: kind priors, rel low, Zenodo files; v3: calibration blocks kept)
+const DATA_V = 2; // bump when the sets or the sampling change (re-downloads them)
 const evalFile = () => `${DIR}/eval.json`;
 export const EVAL = { state: "idle", at: 0, err: "", res: null, sig: "" };
 
@@ -4032,7 +4036,7 @@ export const evalKindSample = (lines, per = 200) => {
   return out;
 };
 const evalData = async () => {
-  const dd = `${DIR}/eval-data`, f = `${dd}/sets-v${EVAL_V}.json`;
+  const dd = `${DIR}/eval-data`, f = `${dd}/sets-v${DATA_V}.json`;
   try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
   EVAL.state = "fetching";
   const qrels = new Map();
@@ -4090,7 +4094,7 @@ export const evalRun = async () => {
     if (!model) { EVAL.state = "waiting for ct-vision"; return; }
     const sig = JSON.stringify([EVAL_V, model, KINDS, SEO_TASK]);
     let saved = null; try { saved = JSON.parse(fs.readFileSync(evalFile(), "utf8")); } catch {}
-    if (saved && saved.sig === sig && saved.res) { Object.assign(EVAL, { state: "done", res: saved.res, at: saved.at, sig, err: "" }); return; }
+    if (saved && saved.sig === sig && saved.res) { Object.assign(EVAL, { state: "done", res: saved.res, blk: saved.blk || null, at: saved.at, sig, err: "" }); return; }
     const t0 = Date.now();
     EVAL.state = "starting"; try { statusSoon(); } catch {}
     const sets = await evalData();
@@ -4101,6 +4105,7 @@ export const evalRun = async () => {
       res.rel = { ...evalSummary(s, y), fold: fold == null ? null : +fold.toPrecision(3), ndcg10: evalNdcg(sets.rel, s), judged: sets.judged };
     } else res.rel = { n: 0, judged: sets.judged };
     res.kind = {};
+    const blk = {};
     const prior = sets.kind.prior || {};
     for (const [k, items] of Object.entries(sets.kind)) {
       if (k === "prior" || !items.length) continue;
@@ -4108,12 +4113,13 @@ export const evalRun = async () => {
       // The sample is balanced (half positives), so its calibrated P is LR / (1 + LR). With the kind's real base rate
       // pi, P(kind | score) >= 1/2 exactly where that balanced P >= 1 - pi: the cut uses the web's base rate, not 50%.
       const pi = prior[k] || 0.5, sm = evalSummary(s, y), c = evalCutUp(evalPav(s, y), 1 - pi);
+      blk[k] = evalPav(s, y).map((b) => [b.lo, b.n, Math.round(b.p * b.n)]); // the balanced calibration, for kindYes
       res.kind[k] = { ...sm, prior: +pi.toFixed(3), cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), cut50: sm.cut };
     }
     res.seo = await evalProbe();
     res.min = +((Date.now() - t0) / 60000).toFixed(1);
-    Object.assign(EVAL, { state: "done", res, at: Date.now(), sig, err: "" });
-    try { fs.writeFileSync(evalFile(), JSON.stringify({ sig, res, at: EVAL.at })); } catch {}
+    Object.assign(EVAL, { state: "done", res, blk, at: Date.now(), sig, err: "" });
+    try { fs.writeFileSync(evalFile(), JSON.stringify({ sig, res, blk, at: EVAL.at })); } catch {}
   })().catch((e) => { EVAL.state = "error"; EVAL.err = String((e && e.message) || e).slice(0, 160); const t = setTimeout(() => evalRun(), 30 * 60000); if (t.unref) t.unref(); }).finally(() => { EVAL.run = null; try { statusSoon(); } catch {} });
   return EVAL.run;
 };
@@ -4122,13 +4128,14 @@ export const evalRun = async () => {
 export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
-  try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
+  try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, blk: j.blk || null, at: j.at, sig: j.sig }); } catch {}
+  benchSchedule();
   const go = () => { evalRun(); };
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
 // Status: the summaries only (never documents or queries)
-export const evalStatus = () => (EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) });
+export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at).toISOString() } : { state: EVAL.state, ...(EVAL.err ? { err: EVAL.err } : {}) }), seobench: benchStatus() });
 
 // ===== F3: the cuts, from the eval (the model in use, calibrated on public labeled data) =====
 // kind k: judged yes at the score where the calibrated P(kind) reaches 1/2 (the Bayes point); a set scored but never
@@ -4137,10 +4144,130 @@ export const evalStatus = () => (EVAL.res ? { ...EVAL.res, at: new Date(EVAL.at)
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
 export const evalCal = () => (EVAL.res && EVAL.res.rel && EVAL.res.rel.n ? { fold: EVAL.res.rel.fold } : null);
 
+// ===== Kind base rates from the results degoog actually shows (v178) =====
+// v176 set each kind's prior from CORE (a random web crawl: forum 7%, paper 2%), which made forum and paper almost
+// never say yes, while search results hold far more forums than the random web. The base rate among YOUR results is
+// estimated from the model's own scores by EM (Saerens, Latinne & Decaestecker, Neural Computation 2002): start at the
+// CORE rate, then repeatedly set the rate to the mean posterior P(kind | score) over the scores seen. A result is a kind
+// when that posterior >= 1/2. Scores only, in memory (no addresses, nothing written); recomputed as they arrive.
+const KSC = {}, KPI = {};
+const blkP = (bl, s) => { let b = bl[0]; for (const x of bl) if (x[0] <= s) b = x; else break; return (b[2] + 1) / (b[1] + 2); }; // smoothed balanced P
+const postK = (pb, pi) => { const lr = pb / (1 - pb); return (pi * lr) / (pi * lr + 1 - pi); };
+export const emPrior = (pbs, pi0) => { let pi = pi0; if (!pbs.length) return pi; for (let it = 0; it < 200; it++) { const n = pbs.reduce((a, pb) => a + postK(pb, pi), 0) / pbs.length; if (Math.abs(n - pi) < 1e-5) return n; pi = n; } return pi; };
+export const kindPrior = (k) => {
+  const pi0 = (EVAL.res && EVAL.res.kind && EVAL.res.kind[k] && EVAL.res.kind[k].prior) || 0.5, bl = EVAL.blk && EVAL.blk[k], sc = KSC[k] || [];
+  if (!bl || !sc.length) return pi0;
+  const c = KPI[k]; if (c && c.n === sc.length) return c.pi;
+  const pi = emPrior(sc.map((s) => blkP(bl, s)), pi0); KPI[k] = { n: sc.length, pi }; return pi;
+};
+// Is this score a yes for kind k? With calibration blocks: the posterior with your results' base rate; else v176's cut
+export const kindYes = (k, s) => {
+  const bl = EVAL.blk && EVAL.blk[k];
+  (KSC[k] ||= []).push(s); if (KSC[k].length > 2000) KSC[k].shift();
+  if (!bl) return s >= kindCut(k);
+  return postK(blkP(bl, s), kindPrior(k)) >= 0.5;
+};
+export const kindPis = () => Object.fromEntries(Object.keys(EVAL.blk || {}).map((k) => [k, +kindPrior(k).toFixed(3)]));
+export const _kindScoresReset = () => { for (const k of Object.keys(KSC)) delete KSC[k]; for (const k of Object.keys(KPI)) delete KPI[k]; };
+
+// ===== Anti-SEO benchmark (F5, v178) =====
+// No public text-level SEO-spam labels exist and Kagi's SlopStop data isn't released, so this follows Bevendorff et al.
+// (ECIR 2024): their public product-review queries (7,392 "best X" searches, where SEO spam lives) run through degoog's
+// own engines at idle on the PC; every result's site is labeled by BadWebsiteBlocklist (popcar2, GitHub: 400+ sites,
+// each added through a public issue giving the evidence: AI-written, SEO spam, fake reviews). Every result is judged
+// by each SEO prompt variant; status `eval.seobench` = per variant AUC (result level, with its standard error) and
+// AUC by site (mean score), and the best variant's calibrated cut (natural mix of results, so P(listed | score) >= 1/2
+// is the Bayes point) with precision/recall/F1. Unlisted spam counts as clean, so precision is a lower bound.
+// Once the run is complete the live judgment uses the best variant and its cut (it was p >= 1/2 on one prompt, which
+// never said yes). The searches bypass the results hook (nothing recorded, no learning, no engine stats).
+const BENCH_URL = {
+  q: "https://raw.githubusercontent.com/webis-de/ecir24-seo-spam-in-search-engines/main/serp_crawler/resources/product-queries.txt",
+  labels: "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
+};
+export const _benchUrls = (o) => Object.assign(BENCH_URL, o || {}); // tests
+export const SEO_VARS = [
+  { q: SEO_Q, t: SEO_TASK }, // v166
+  { q: "low-effort affiliate listicle or product roundup", t: "Judge whether this search result is a low-effort affiliate listicle, product roundup or review written to earn commissions or ad money rather than from hands-on testing" },
+  { q: "content farm page stuffed with keywords", t: "Judge whether this search result comes from a content farm: generic, mass-produced or AI-written text stuffed with search keywords, on a site that publishes about everything" },
+];
+// 300 queries: ~6,000 judged results, enough for each AUC's standard error to be ~0.01-0.02 (reported as se)
+const BENCH_Q = 300, BENCH_V = 1;
+const benchFile = () => `${DIR}/eval-data/seo-bench-v${BENCH_V}.json`;
+export const BENCH = { state: "idle", i: 0, rows: [], qs: null, lab: null, err: "" };
+export const blockDomains = (txt) => { const out = new Set(); for (const l of String(txt).split("\n")) { const m = /^\*:\/\/(?:\*\.)?([a-z0-9.-]+\.[a-z]{2,})\/\*/i.exec(l.trim()); if (m) out.add(m[1].toLowerCase()); } return out; };
+const benchHost = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
+export const benchListed = (h, lab) => { for (let d = h; d; d = d.includes(".") ? d.slice(d.indexOf(".") + 1) : "") { if (lab.has(d)) return true; if (!d.includes(".")) break; } return false; };
+// Hanley & McNeil (1982) standard error of an AUC
+export const aucSe = (a, np, nn) => { if (a == null || !np || !nn) return null; const q1 = a / (2 - a), q2 = (2 * a * a) / (1 + a); return Math.sqrt((a * (1 - a) + (np - 1) * (q1 - a * a) + (nn - 1) * (q2 - a * a)) / (np * nn)); };
+export const benchMetrics = (rows) => {
+  const y = rows.map((r) => r[1]), np = y.filter(Boolean).length, out = { q: `${BENCH.i}/${BENCH_Q}`, n: rows.length, pos: np, auc: [], se: [], dom: [] };
+  const doms = [...new Set(rows.map((r) => r[0]))];
+  out.sites = `${doms.filter((d) => rows.find((r) => r[0] === d)[1]).length}/${doms.length}`;
+  SEO_VARS.forEach((v, k) => {
+    const s = rows.map((r) => r[2 + k]), a = evalAuc(s, y);
+    out.auc.push(a == null ? null : +a.toFixed(3)); out.se.push(a == null ? null : +aucSe(a, np, rows.length - np).toFixed(3));
+    const by = new Map(); rows.forEach((r) => { const e = by.get(r[0]) || by.set(r[0], [0, 0, r[1]]).get(r[0]); e[0] += r[2 + k]; e[1]++; });
+    const ds = [...by.values()], da = evalAuc(ds.map((e) => e[0] / e[1]), ds.map((e) => e[2]));
+    out.dom.push(da == null ? null : +da.toFixed(3));
+  });
+  const best = out.auc.reduce((b, a, k) => (a != null && (b < 0 || a > out.auc[b]) ? k : b), -1);
+  if (best >= 0) { const s = rows.map((r) => r[2 + best]), c = evalCutUp(evalPav(s, y), 0.5); Object.assign(out, { best, cut: c == null ? null : +c.toPrecision(3), ...evalPrf(s, y, c), old: evalPrf(s, y, 0.5).f1 }); }
+  return out;
+};
+const benchSave = () => { try { fs.mkdirSync(`${DIR}/eval-data`, { recursive: true }); fs.writeFileSync(benchFile(), JSON.stringify({ i: BENCH.i, rows: BENCH.rows })); } catch {} };
+const sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
+export const benchStep = async () => {
+  const hs = globalThis.__ctHS, hp = globalThis.__ctHP;
+  if (!hs || !hp) { BENCH.state = "waiting for a first search"; return false; }
+  if (!BENCH.qs) {
+    const qt = await (await fetch(BENCH_URL.q, { signal: AbortSignal.timeout(60000) })).text();
+    const all = qt.split("\n").map((x) => x.trim()).filter(Boolean);
+    BENCH.qs = shuffle(all, rng(11)).slice(0, BENCH_Q);
+    BENCH.lab = blockDomains(await (await fetch(BENCH_URL.labels, { signal: AbortSignal.timeout(60000) })).text());
+    if (!BENCH.qs.length || !BENCH.lab.size) throw new Error("bench sets empty");
+  }
+  if (BENCH.i >= BENCH.qs.length) { BENCH.state = "done"; return false; }
+  await evalWaitIdle();
+  const q = BENCH.qs[BENCH.i];
+  const r = await hs({ ...hp, query: q, page: 1 });
+  const rs = (r && Array.isArray(r.results) ? r.results : []).filter((x) => x && x.url && x.title && x.snippet);
+  if (rs.length) {
+    const docs = rs.map((x) => seoDoc(x)), sc = [];
+    for (const v of SEO_VARS) { await evalWaitIdle(); const j = await vis("/rank", { q: v.q, docs, tasks: docs.map(() => v.t) }, 8000); if (!(j && Array.isArray(j.s) && j.s.length === docs.length)) return false; sc.push(j.s.map(Number)); }
+    rs.forEach((x, i) => { const h = benchHost(x.url); BENCH.rows.push([h, benchListed(h, BENCH.lab) ? 1 : 0, ...sc.map((s) => s[i])]); });
+  }
+  BENCH.i++; benchSave();
+  BENCH.state = BENCH.i >= BENCH.qs.length ? "done" : "running";
+  if (BENCH.i % 25 === 0 || BENCH.state === "done") { BENCH.m = benchMetrics(BENCH.rows); if (BENCH.state === "done") seoUseBest(); try { statusSoon(); } catch {} }
+  return BENCH.state === "running";
+};
+// The live judgment: the best variant and its calibrated cut once the run is complete; before that v166's prompt, p >= 1/2
+export const SEO_LIVE = { v: 0, cut: 0.5 };
+export const seoUseBest = () => {
+  const m = BENCH.m; if (!m || m.best == null || BENCH.i < BENCH_Q) return;
+  const cut = m.cut == null ? Infinity : m.cut;
+  if (SEO_LIVE.v !== m.best) SEOJ.clear(); // scores from another prompt mean something else
+  SEO_LIVE.v = m.best; SEO_LIVE.cut = cut;
+};
+let BENCH_RUN = null;
+export const benchSchedule = () => {
+  try { const j = JSON.parse(fs.readFileSync(benchFile(), "utf8")); if (j && Array.isArray(j.rows)) { BENCH.i = j.i; BENCH.rows = j.rows; if (BENCH.rows.length) BENCH.m = benchMetrics(BENCH.rows); if (BENCH.i >= BENCH_Q) { BENCH.state = "done"; seoUseBest(); } } } catch {}
+  if (process.env.CT_NO_TIMERS || BENCH_RUN) return;
+  BENCH_RUN = (async () => {
+    await sleep(180000); // after the eval's start
+    for (let fails = 0; BENCH.state !== "done" && fails < 5;) {
+      try { if (await benchStep()) { fails = 0; await sleep(15000); } else if (BENCH.state !== "done") { fails++; await sleep(60000 * fails); } }
+      catch (e) { BENCH.err = String((e && e.message) || e).slice(0, 120); fails++; await sleep(60000 * fails); }
+    }
+    if (BENCH.state !== "done") { BENCH.state = "stopped"; try { statusSoon(); } catch {} }
+  })().finally(() => { BENCH_RUN = null; });
+};
+export const benchStatus = () => ({ state: BENCH.state, ...(BENCH.m || { q: `${BENCH.i}/${BENCH_Q}` }), ...(BENCH.err ? { err: BENCH.err } : {}), live: SEO_LIVE.v });
+
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v178
-const CT_VER = "v178";
+// clean-titles v179
+const CT_VER = "v179";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -10048,6 +10175,18 @@ try {
     } else console.log("google order: degoog's merge changed, not patched");
   }
 } catch (e) { console.log(`google order: not patched (${e.message})`); }
+// Startpage's Anubis gate (v178): Startpage serves a proof-of-work at difficulty 5; degoog refuses anything above 4
+// (DEFAULT_MAX_DIFFICULTY), so 14 of 49 Startpage asks came back empty and Google's order led only 40 of 98 searches
+// (feed 2026-12-04). Measured: difficulty 5 = 0.34-1.16 s per solve in Bun (median ~0.5 s), inside the 2 s engine
+// timeout and solved once per hour (degoog keeps the pass cookie 1 h); 6 would be ~16x that (~8 s), past the timeout,
+// so the limit becomes 5. DEGOOG_ANUBIS_MAX_DIFFICULTY, when you set it, still wins. Idempotent.
+try {
+  const af = "/app/src/server/utils/net/challenges/anubis.ts";
+  let s = fs.readFileSync(af, "utf8");
+  if (s.includes("const DEFAULT_MAX_DIFFICULTY = 5;")) console.log("anubis limit: in place");
+  else if (s.split("const DEFAULT_MAX_DIFFICULTY = 4;").length === 2) { s = s.replace("const DEFAULT_MAX_DIFFICULTY = 4;", "const DEFAULT_MAX_DIFFICULTY = 5;"); fs.writeFileSync(af, s); console.log("anubis limit: patched to 5"); }
+  else console.log("anubis limit: degoog's code changed, not patched");
+} catch (e) { console.log(`anubis limit: not patched (${e.message})`); }
 
 '@)
 [IO.File]::WriteAllText("$t\psl.enc", @'
@@ -11691,7 +11830,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v178): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v179): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

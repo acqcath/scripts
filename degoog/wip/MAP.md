@@ -350,7 +350,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (327 lines)
+## server/11-rank.js (330 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -367,23 +367,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :105
   - `rankWait` :106
   - `globalThis.__ctResults` :107
-- **Video channels (v164)** :139
-  - `ytId` :146
-  - `chOf` :156
-  - `chWith` :168
-- **Thin Web results look wider (v160)** :175
-  - `relaxQ` :184
-  - `widen` :191
-- **Google's order leads (v153)** :221
-  - `googleLead` :231
-  - `leadStatus` :241
-- **Engine health from your own searches (v152)** :243
-  - `engFailing` :249
-  - `engAdd` :250
-  - `engStatus` :264
-  - `ctResults` :270
-  - `prodWith` :290
-  - `rankPart` :296
+- **Video channels (v164)** :142
+  - `ytId` :149
+  - `chOf` :159
+  - `chWith` :171
+- **Thin Web results look wider (v160)** :178
+  - `relaxQ` :187
+  - `widen` :194
+- **Google's order leads (v153)** :224
+  - `googleLead` :234
+  - `leadStatus` :244
+- **Engine health from your own searches (v152)** :246
+  - `engFailing` :252
+  - `engAdd` :253
+  - `engStatus` :267
+  - `ctResults` :273
+  - `prodWith` :293
+  - `rankPart` :299
 
 ## server/12-routes.js (575 lines)
   - `statusNow` :7
@@ -434,33 +434,55 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :466
   - route `/hd` :476
 
-## server/13-eval.js (205 lines)
+## server/13-eval.js (329 lines)
   - `_evalUrls` :23
-  - `evalFile` :26
-  - `evalAuc` :31
-  - `evalPav` :40
-  - `evalCutUp` :50
-  - `evalCutDown` :51
-  - `evalPrf` :52
-  - `evalSummary` :60
-  - `evalNdcg` :69
-  - `evalLines` :78
-  - `rng` :86
-  - `shuffle` :87
-  - `evalDoc` :89
-  - `evalKindSample` :90
-  - `evalData` :100
-  - `_evalIdleMs` :116
-  - `evalIdle` :117
-  - `evalWaitIdle` :118
-  - `evalScore` :121
-  - `evalProbe` :141
-  - `evalRun` :151
-  - `evalSchedule` :188
-  - `evalStatus` :197
-- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :199
-  - `kindCut` :203
-  - `evalCal` :204
+  - `evalFile` :27
+  - `evalAuc` :32
+  - `evalPav` :41
+  - `evalCutUp` :51
+  - `evalCutDown` :52
+  - `evalPrf` :53
+  - `evalSummary` :61
+  - `evalNdcg` :70
+  - `evalLines` :79
+  - `rng` :87
+  - `shuffle` :88
+  - `evalDoc` :90
+  - `evalKindSample` :91
+  - `evalData` :101
+  - `_evalIdleMs` :117
+  - `evalIdle` :118
+  - `evalWaitIdle` :119
+  - `evalScore` :122
+  - `evalProbe` :142
+  - `evalRun` :152
+  - `evalSchedule` :191
+  - `evalStatus` :201
+- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :203
+  - `kindCut` :207
+  - `evalCal` :208
+- **Kind base rates from the results degoog actually shows (v178)** :210
+  - `blkP` :217
+  - `postK` :218
+  - `emPrior` :219
+  - `kindPrior` :220
+  - `kindYes` :227
+  - `kindPis` :233
+  - `_kindScoresReset` :234
+- **Anti-SEO benchmark (F5, v178)** :236
+  - `_benchUrls` :250
+  - `benchFile` :258
+  - `blockDomains` :260
+  - `benchHost` :261
+  - `benchListed` :262
+  - `aucSe` :264
+  - `benchMetrics` :265
+  - `benchSave` :280
+  - `sleep` :281
+  - `benchStep` :282
+  - `seoUseBest` :309
+  - `benchSchedule` :316
+  - `benchStatus` :328
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
@@ -889,7 +911,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (117 lines)
+## inline.js (129 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)

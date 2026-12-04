@@ -114,3 +114,15 @@ try {
     } else console.log("google order: degoog's merge changed, not patched");
   }
 } catch (e) { console.log(`google order: not patched (${e.message})`); }
+// Startpage's Anubis gate (v178): Startpage serves a proof-of-work at difficulty 5; degoog refuses anything above 4
+// (DEFAULT_MAX_DIFFICULTY), so 14 of 49 Startpage asks came back empty and Google's order led only 40 of 98 searches
+// (feed 2026-12-04). Measured: difficulty 5 = 0.34-1.16 s per solve in Bun (median ~0.5 s), inside the 2 s engine
+// timeout and solved once per hour (degoog keeps the pass cookie 1 h); 6 would be ~16x that (~8 s), past the timeout,
+// so the limit becomes 5. DEGOOG_ANUBIS_MAX_DIFFICULTY, when you set it, still wins. Idempotent.
+try {
+  const af = "/app/src/server/utils/net/challenges/anubis.ts";
+  let s = fs.readFileSync(af, "utf8");
+  if (s.includes("const DEFAULT_MAX_DIFFICULTY = 5;")) console.log("anubis limit: in place");
+  else if (s.split("const DEFAULT_MAX_DIFFICULTY = 4;").length === 2) { s = s.replace("const DEFAULT_MAX_DIFFICULTY = 4;", "const DEFAULT_MAX_DIFFICULTY = 5;"); fs.writeFileSync(af, s); console.log("anubis limit: patched to 5"); }
+  else console.log("anubis limit: degoog's code changed, not patched");
+} catch (e) { console.log(`anubis limit: not patched (${e.message})`); }
