@@ -1,5 +1,5 @@
-// clean-titles v190
-const CT_VER = "v190";
+// clean-titles v191
+const CT_VER = "v191";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3755,16 +3755,31 @@ const snapTake = (state) => {
     if (txt && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && /hidden|clip/.test(cs.overflow) && cs.textOverflow !== "ellipsis" && !/-webkit-box/.test(cs.display) && !(parseInt(cs.webkitLineClamp || cs.getPropertyValue("-webkit-line-clamp")) > 0)) bugs.push(`text cut off: ${snapName(e)} "${txt.slice(0, 40)}"`);
     if (e.tagName === "IMG" && e.complete && !e.naturalWidth && e.getAttribute("src")) bugs.push(`picture failed: ${snapName(e)} ${String(e.getAttribute("src")).slice(0, 80)}`);
   }
+  // the part of a box its overflow-clipping ancestors let show (null = none of it)
+  const seenRect = (e, r) => {
+    let l = r.left, t = r.top, rt = r.right, bt = r.bottom;
+    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+      const c = getComputedStyle(p);
+      if (c.overflowX === "visible" && c.overflowY === "visible") continue;
+      const q = p.getBoundingClientRect();
+      if (c.overflowX !== "visible") { l = Math.max(l, q.left); rt = Math.min(rt, q.right); }
+      if (c.overflowY !== "visible") { t = Math.max(t, q.top); bt = Math.min(bt, q.bottom); }
+    }
+    return rt - l > 0 && bt - t > 0 ? { left: l, top: t, right: rt, bottom: bt, width: rt - l, height: bt - t } : null;
+  };
   // text on top of other text (not one inside the other, not the report box or a note floating over the page)
   const texty = shown.filter(([e, , cs, t]) => t && cs.position !== "fixed" && !e.closest("#ct-flagbox, #ct-fixed"));
   for (let i = 0; i < texty.length && bugs.length < 40; i++) for (let j = i + 1; j < texty.length; j++) {
-    const [a, ra] = texty[i], [b, rb] = texty[j];
+    const [a, ra0] = texty[i], [b, rb0] = texty[j];
     if (a.contains(b) || b.contains(a)) continue;
+    // v191: only the drawn part counts (a value clipped with "…" by an overflow-hidden ancestor has a wider box)
+    const ra = seenRect(a, ra0), rb = seenRect(b, rb0);
+    if (!ra || !rb) continue;
     const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
     if (!(ix > 4 && iy > 4 && ix * iy > 0.25 * Math.min(ra.width * ra.height, rb.width * rb.height))) continue;
     // two inline runs of one paragraph (v182 ⚑: a snippet's two sentences) share a line, so their outer boxes cross
     // though no letters do: compare their line boxes instead
-    const lines = (e, r) => (getComputedStyle(e).display === "inline" ? [...e.getClientRects()] : [r]);
+    const lines = (e, r) => (getComputedStyle(e).display === "inline" ? [...e.getClientRects()].map((x) => seenRect(e, x)).filter(Boolean) : [r]);
     if (!lines(a, ra).some((x) => lines(b, rb).some((y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 4 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 4))) continue;
     bugs.push(`overlap: ${snapName(a)} "${texty[i][3].slice(0, 24)}" and ${snapName(b)} "${texty[j][3].slice(0, 24)}"`);
   }
@@ -5054,7 +5069,9 @@ const snipFit = (tx) => {
     for (let n = 3; n >= 1; n--) { last.style.webkitLineClamp = String(n); if (!over()) break; if (n === 1) { last.hidden = true; last.classList.remove("ct-tb-clamp"); last.style.webkitLineClamp = ""; } }
   }
   if (over()) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of the last line
-  if (box) box.classList.toggle("ct-snip-more", !!(cut || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
+  // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
+  const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
+  if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
 };
 // The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
 // spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
