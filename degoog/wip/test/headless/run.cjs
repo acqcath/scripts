@@ -100,7 +100,7 @@ const page = (q) => {
           "react useEffect cleanup": { format: "steps", name: "", type: "", facts: [], steps: ["Return a function from the effect", "Clear timers and subscriptions in it", "React runs it before the next effect and on unmount", "Keep the dependency array exact", "Abort fetches with an AbortController", "Never call setState after unmount"], cmd: "npm install react@latest", ctx: "Runs before every re-run of the effect" },
           "how to reset airpods": { format: "steps", name: "", type: "", facts: [], steps: ["Put both AirPods in the case, close the lid 30 seconds", "Open the lid; on the iPhone: Settings › Bluetooth › Forget This Device", "Hold the case button about 15 seconds until the light flashes white", "Hold the open case next to the iPhone and tap Connect"], ctx: "About 1 minute" },
           "best mechanical keyboard": { format: "best", name: "Mechanical keyboards", type: "", facts: [], items: [{ t: "Keychron Q1 Max", note: "", n: 5 }, { t: "Logitech MX Mechanical", note: "office", n: 4 }, { t: "Wooting 80HE", note: "gaming", n: 3 }, { t: "NuPhy Air75", note: "low profile", n: 3 }, { t: "Razer BlackWidow V4", note: "", n: 2 }], of: 8 },
-          "apple support": { format: "place", name: "Apple Support", type: "support site", facts: [{ k: "Phone", v: "1-800-275-2273" }, { k: "Hours", v: "24/7" }, { k: "Chat", v: "getsupport.apple.com" }, { k: "Repairs", v: "Genius Bar" }], ctx: "Open now · 24 hours", sum: "Apple's help for iPhone, Mac, iPad and more, by chat, phone or in store." },
+          "apple support": { format: "place", name: "Apple Support", type: "support site", facts: [{ k: "Phone", v: "1-800-275-2273" }, { k: "Hours", v: "24/7" }, { k: "Chat", v: "getsupport.apple.com/contact-us/chat-with-an-apple-advisor" }, { k: "Repairs", v: "Genius Bar" }], ctx: "Open now · 24 hours", sum: "Apple's help for iPhone, Mac, iPad and more, by chat, phone or in store." },
           "python": { format: "software", name: "Python", type: "programming language", facts: [{ k: "Latest", v: "3.14.1" }, { k: "License", v: "PSF" }, { k: "Runs on", v: "Windows, macOS, Linux" }, { k: "First", v: "1991" }], cmd: "winget install Python.Python.3.14", sum: "A high-level general-purpose programming language." },
           "is coffee bad for you": { format: "contested", name: "", type: "", facts: [], lead: "Mostly yes", pro: "Self-attention alone matches recurrent models on translation at a fraction of the training cost", con: "Later work shows quadratic cost limits long inputs", n: 5, of: 7 },
         };
@@ -215,6 +215,26 @@ const page = (q) => {
           if (info.sw > info.cw + 1 && (s1 <= s0 || s2 <= 0)) errors.push(`meanings row didn't move with a mouse (wheel ${s0}->${s1}, drag ${s2})`);
         }
       }
+      // v191 ⚑ (a fact's value ran under the next fact's key at 393 px): every top-box fact's drawn value and key stay
+      // inside their own grid cell, closed and opened, on every case and width
+      const tbo = await p.evaluate(async () => {
+        const out = [];
+        const chk = (st) => document.querySelectorAll(".ct-tb-f").forEach((f) => {
+          if (!f.offsetParent) return;
+          const c = f.getBoundingClientRect();
+          for (const x of f.children) {
+            let r = x.getBoundingClientRect(), right = r.right;
+            if (getComputedStyle(x).overflow === "visible" && x.scrollWidth > x.clientWidth + 1) right = r.left + x.scrollWidth;
+            // drawn part = the element itself unless it clips; text that a non-clipping value lets spill out counts
+            if (right > c.right + 1) out.push(`${st} ${x.className || x.tagName} ${Math.round(right - c.right)}px past cell "${f.textContent.slice(0, 30)}"`);
+          }
+        });
+        chk("closed");
+        const s = document.querySelector(".ct-ans.ct-snip-more .ct-snip");
+        if (s) { s.click(); await new Promise((r) => setTimeout(r, 200)); chk("open"); s.click(); await new Promise((r) => setTimeout(r, 100)); }
+        return out;
+      });
+      if (tbo.length) { console.log("tb-overlap", q, tab, width, JSON.stringify(tbo.slice(0, 4))); errors.push(`top box fact overlap: ${tbo[0]}`); }
       if (process.env.CT_WIDE) console.log(q, width, await p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const b = e.getBoundingClientRect(); if (!(b.right > innerWidth + 0.5 && b.width > 0)) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true; }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)));
       if (process.env.CT_HEADER) console.log(width, await p.evaluate(() => { const t0 = document.getElementById("ct-tools"); const t = t0; window.__d = t0 && [getComputedStyle(t0.parentElement).display, getComputedStyle(t0).display, t0.parentElement.id, getComputedStyle(t0).marginLeft]; console.log(JSON.stringify(window.__d)), tabs = document.getElementById("results-tabs"), bar = document.getElementById("results-search-bar"), g = document.getElementById("nav-settings-results"); const R = (e) => e ? (({ left, right, top, bottom }) => [left, right, top, bottom].map(Math.round))(e.getBoundingClientRect()) : null; return { tools: R(t), ml: t && getComputedStyle(t).marginLeft, tabs: R(tabs), tw: tabs && tabs.style.getPropertyValue("--ct-tabs-w"), d: window.__d, bar: R(bar), gear: R(g) }; }));
       // CT_AUDIT=1: geometry of every block the page shows (left text edge vs the result titles, vertical gaps

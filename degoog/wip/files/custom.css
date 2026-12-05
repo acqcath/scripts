@@ -787,9 +787,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-tb-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-big { font-size: 30px; line-height: 40px; font-weight: 600; letter-spacing: -.01em; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-snip > .ct-tb-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-.ct-tb-f { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-tb-f > b { font-weight: 600; }
-.ct-snip-open .ct-tb-f, .ct-snip-open .ct-tb-h, .ct-snip-open .ct-tb-vs > div { white-space: normal; }
+/* v191 ⚑ (393 px iPhone: "a type of granola cookie" ran under the next fact's key): each fact row is one flex line in
+   its own grid cell; the key keeps its width (at most half the cell), the value itself is clipped with "…" inside
+   the cell (min-width 0 + overflow hidden on the value, not only the row); opened by tap, the value wraps in its cell */
+.ct-tb-f { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; overflow: hidden; }
+.ct-tb-f > .ct-info-k { flex: 0 0 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.ct-tb-f > b { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-snip-open .ct-tb-f > b { white-space: normal; overflow-wrap: anywhere; }
+.ct-snip-open .ct-tb-h, .ct-snip-open .ct-tb-vs > div { white-space: normal; }
 .ct-tb-kv .ct-info-k, .ct-tb-vs .ct-info-k { font-size: 14px; }
 .ct-snip > .ct-tb-ol, .ct-snip > .ct-tb-ul { margin: 0; padding-left: 0; list-style-position: inside; } /* inside: each item clips its own overflow ("…"), which would hide an outside number */
 .ct-tb-ol > li, .ct-tb-ul > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -325,7 +325,9 @@ const snipFit = (tx) => {
     for (let n = 3; n >= 1; n--) { last.style.webkitLineClamp = String(n); if (!over()) break; if (n === 1) { last.hidden = true; last.classList.remove("ct-tb-clamp"); last.style.webkitLineClamp = ""; } }
   }
   if (over()) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of the last line
-  if (box) box.classList.toggle("ct-snip-more", !!(cut || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
+  // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
+  const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
+  if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
 };
 // The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
 // spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
