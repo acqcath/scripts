@@ -1,0 +1,58 @@
+diff --git a/degoog/wip/test/headless/run.cjs b/degoog/wip/test/headless/run.cjs
+index da7123b..1a052e5 100644
+--- a/degoog/wip/test/headless/run.cjs
++++ b/degoog/wip/test/headless/run.cjs
+@@ -244,6 +244,46 @@ const page = (q) => {
+       delete r.shifts;
+       const pm = await p.evaluate(() => (globalThis.__ctPass ? globalThis.__ctPass() : null));
+       if (pm) { r.runs = pm.batches; r.slow = Object.entries(pm.ms).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", "); }
++      // CT_SWEEP=1: the same loaded page resized through every width 320..2560 (40 px steps, plus each side of 768),
++      // checking text formatting at each: "…" that actually cuts text (text-overflow or line-clamp), text past its box
++      // or the window, a word split across lines, sibling boxes overlapping, the page scrolling sideways
++      if (process.env.CT_SWEEP && width === 1280) {
++        const WS = [...new Set([...Array.from({ length: 57 }, (_, i) => 320 + i * 40), 767, 768, 769])].sort((a, b) => a - b);
++        for (const w of WS) {
++          await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(60);
++          const bad = await p.evaluate(() => {
++            const out = [], seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
++            const nm = (e) => e.id ? "#" + e.id : (typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : e.tagName.toLowerCase());
++            const scroller = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const o = getComputedStyle(x).overflowX; if ((o === "auto" || o === "scroll") && x.scrollWidth > x.clientWidth + 1) return true; } return false; };
++            const root = document.getElementById("results-page") || document.body;
++            if (document.scrollingElement.scrollWidth > innerWidth + 1) out.push("page scrolls sideways");
++            for (const e of root.querySelectorAll("*")) {
++              if (!seen(e)) continue;
++              const cs = getComputedStyle(e);
++              if (cs.textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1) out.push("… " + nm(e));
++              if (cs.webkitLineClamp && cs.webkitLineClamp !== "none" && e.scrollHeight > e.clientHeight + 1) out.push("clamp " + nm(e));
++              if ((cs.overflowX === "hidden" || cs.overflowX === "clip") && cs.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 1 && !scroller(e) && e.textContent.trim()) out.push("cut " + nm(e));
++              const b = e.getBoundingClientRect();
++              if (b.width && b.right > innerWidth + 1 && !scroller(e)) out.push("past window " + nm(e));
++            }
++            // a word split across two lines
++            const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
++            for (let n; (n = tw.nextNode());) {
++              if (!n.parentElement || !seen(n.parentElement) || scroller(n.parentElement)) continue;
++              const re = /\S{4,}/g; let m;
++              while ((m = re.exec(n.data))) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const rs = [...r.getClientRects()].filter((x) => x.width > 0); if (rs.length > 1 && Math.abs(rs[0].top - rs[rs.length - 1].top) > 2) { out.push("split word '" + m[0].slice(0, 20) + "' in " + nm(n.parentElement)); break; } }
++            }
++            // siblings overlapping (in-flow boxes only)
++            for (const par of root.querySelectorAll("*")) {
++              const k = [...par.children].filter((c) => seen(c) && !/absolute|fixed/.test(getComputedStyle(c).position) && !scroller(c));
++              for (let i = 0; i + 1 < k.length; i++) { const a = k[i].getBoundingClientRect(), c = k[i + 1].getBoundingClientRect(); if (a.width && c.width && a.height && c.height && a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push("overlap " + nm(k[i]) + " / " + nm(k[i + 1])); }
++            }
++            return [...new Set(out)];
++          });
++          for (const x of bad) (globalThis.__sweep ||= new Map()).set(x, [...((globalThis.__sweep.get(x)) || []), `${q}@${w}`]);
++        }
++        await p.setViewportSize({ width, height: 900 });
++      }
+       const file = path.join(out, `${width}-${q.replace(/\W+/g, "_")}.png`);
+       await p.screenshot({ path: file, fullPage: false });
+       // v142 ⚑ (phone: results ~4000 px under the tabs): a box above the results that doesn't move with them (fixed
+@@ -304,5 +344,6 @@ const page = (q) => {
+   }
+   await browser.close();
+   console.table(rows);
++  if (globalThis.__sweep) { console.log(`sweep: ${globalThis.__sweep.size} kinds of problem`); for (const [k, v] of [...globalThis.__sweep].sort((a, b) => b[1].length - a[1].length)) console.log(String(v.length).padStart(4), k, '|', v.slice(0, 4).join(' ')); }
+   process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost && !(Math.abs(r.gap) > 8) && !(r.band > 8)) ? 0 : 1;
+ })();
