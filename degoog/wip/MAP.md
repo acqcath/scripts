@@ -487,6 +487,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kindCut` :211
   - `kindYes` :214
 
+## server/14-etrial.js (234 lines)
+  - `etrFile` :24
+  - `etrGroupOf` :57
+  - `etrKey` :59
+  - `etrKeep` :63
+  - `etrMetrics` :65
+  - `_setEtrDegoog` :82
+  - `etrDegoog` :83
+  - `etrDefaults` :109
+  - `etrSleep` :114
+  - `etrInstall` :117
+  - `etrSettings` :131
+  - `etrialRun` :133
+  - `normalizeRepo` :230
+  - `etrialAfterEval` :232
+  - `etrialStatus` :233
+
 ## page/01-base.js (237 lines)
   - `bridge` :3
   - `PERS` :19
