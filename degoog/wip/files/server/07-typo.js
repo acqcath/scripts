@@ -431,7 +431,7 @@ const check = (q) => {
 };
 const check0 = async (q) => {
   const qn = norm(q);
-  if (skip(qn)) return { fix: null, words: [] };
+  if (skip(qn) || KEPT.has(qn)) return { fix: null, words: [] };
   if (_fix.has(qn)) return _fix.get(qn);
   const sl = (await suggestions(qn)).map(norm).filter(Boolean);
   let r = { fix: null, words: [] };
@@ -447,7 +447,10 @@ const check0 = async (q) => {
   if (r.fix && r.fix !== qn) {
     const qw = qn.split(" "), bw = r.fix.split(" ");
     const mash = (x) => x.length >= 4 && !/[aeiouy]/.test(x) && !WORDS.has(x) && !isName(x);
-    const unsure = qw.length === bw.length && qw.some((x, i) => x !== bw[i] && !/\d/.test(x) && (mash(x) || (x.length <= 5 && (x.length !== bw[i].length || !slip(x, bw[i])))));
+    // v189 ⚑ "grookeie pokemon" -> "froakie pokemon": one suggestion 3 letters off isn't a clear slip; a word changed by
+    // more than 2 letters (1 for short words) is only offered, and the results then say what was meant (meantSwap)
+    const far = (x, y) => dist(x, y) > (x.length <= 5 ? 1 : 2);
+    const unsure = qw.length === bw.length && qw.some((x, i) => x !== bw[i] && !/\d/.test(x) && (mash(x) || far(x, bw[i]) || (x.length <= 5 && (x.length !== bw[i].length || !slip(x, bw[i])))));
     if (unsure) r = { fix: null, words: r.words || [], dym: r.fix, via: r.via };
   }
   if (r.fix === qn) r.fix = null;
@@ -456,6 +459,65 @@ const check0 = async (q) => {
   return r;
 };
 const fixFor = async (q) => (await check(q)).fix;
+
+// ===== What you meant, read from the results (v189) =====
+// The user: "can the search just understand what i mean no matter how many misspellings ... and also actual words that
+// are just niche". Google already searches what people mean (the engines' results for "grookie" or "grookeie pokemon"
+// are about Grookey), so the results are the signal, not a word list: a typed word that isn't everyday English, which
+// the top results rarely use while many of them use one word (or word pair) close to it in letters or sound, was
+// meant as that word. The search is then run again as meant (Google's order for it), shown as "Showing results for",
+// with "Search instead" one tap away. A niche real word stays: when the results use it themselves, nothing changes.
+// The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
+export const KEPT = new Set();
+export const MEANT = { n: 0, sw: 0, kept: 0 };
+export const keepOnce = (q) => { const qn = norm(q); if (!qn) return; KEPT.add(qn); _fix.delete(qn); MEANT.kept++; if (KEPT.size > 300) KEPT.delete(KEPT.values().next().value); };
+const MW = (s) => String(s || "").toLowerCase().replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{N}']+/u).map((x) => x.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean);
+const nearMeant = (w, y) => {
+  if (y === w || /\d/.test(y) || y.length < 3 || Math.abs(y.length - w.length) > Math.max(2, Math.ceil(w.length / 2))) return false;
+  const d = dist(w, y);
+  return d <= Math.max(1, Math.round(w.length / 3)) || (w[0] === y[0] && sk(w) === sk(y) && d <= Math.ceil(w.length / 2));
+};
+// q: the search as run; rs: its first results [{title, snippet, url}]; common(w): an everyday word (never changed)
+export const meantFrom = (q, rs, common = (w) => isFunc(w) || (WORDS.get(w) || 0) >= 1000000) => {
+  const qw = norm(q).split(" ").filter(Boolean), docs = (rs || []).slice(0, 10).map((r) => {
+    let h = ""; try { h = new URL(r.url).hostname; } catch {}
+    const t = [...MW(r.title), ...MW(r.snippet)], set = new Set([...t, ...MW(h.replace(/\./g, " "))]);
+    for (let i = 0; i + 1 < t.length; i++) set.add(`${t[i]} ${t[i + 1]}`);
+    return set;
+  });
+  if (docs.length < 5 || qw.length > 8) return null;
+  let changed = false;
+  const out = qw.map((w) => {
+    if (w.length < 4 || /[\d"]/.test(w) || common(w)) return w;
+    const typed = docs.filter((d) => d.has(w) || [...d].some((y) => y.replace(/ /g, "") === w)).length;
+    const cnt = new Map();
+    for (const d of docs) for (const y of d) { const y1 = y.replace(/ /g, ""); if (y1 !== w && nearMeant(w, y1) && !(y.includes(" ") && y.split(" ").some((z) => z.length < 2))) cnt.set(y, (cnt.get(y) || 0) + 1); }
+    let best = null, bn = 0, bd = 99;
+    for (const [y, n] of cnt) { const d = dist(w, y.replace(/ /g, "")); if (n > bn || (n === bn && d < bd)) { best = y; bn = n; bd = d; } }
+    if (!best || bn < 4 || bn * 2 < docs.length || bn < 3 * typed) return w;
+    changed = true;
+    return best;
+  });
+  return changed ? out.join(" ") : null;
+};
+// The results hook's part: the search run again as meant (no longer than MEANT_MS), result.ctMeant for the page's line
+const MEANT_MS = 3000;
+export const meantSwap = async (result, query, params, hs) => {
+  const type = String((params && params.type) || "web"), qn = norm(query);
+  if (!hs || !result || !Array.isArray(result.results) || type !== "web" || Number((params && params.page) || 1) > 1 || !qn || skip(qn) || KEPT.has(qn)) return;
+  const m = meantFrom(qn, result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url })));
+  MEANT.n++;
+  if (!m || m === qn) return;
+  const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
+  const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);
+  if (!r2 || !Array.isArray(r2.results) || r2.results.length < 3) return;
+  result.results = r2.results;
+  if (r2.engineTimings) result.engineTimings = r2.engineTimings;
+  result.ctMeant = { q: qn, to: m };
+  MEANT.sw++;
+  if (_fix.size > 2000) _fix.clear();
+  _fix.set(qn, { fix: m, words: [], via: "results" }); // the next look (a reload, another tab) is fixed before searching
+};
 
 export const interceptor = {
   name: "Clean Titles typo fixer",

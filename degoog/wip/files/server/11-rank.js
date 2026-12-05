@@ -220,6 +220,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
+  try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { engAdd(result.engineTimings); } catch {}
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the

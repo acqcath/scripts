@@ -1511,3 +1511,37 @@ test("v188: glance formats: every field grounded, commands only as the results w
   expect([an.format, an.lead]).toEqual(["answer", "3 cups a day"]);
   expect(S.glanceParse(JSON.stringify({ format: "answer", lead: "4 cups a day" }), rs)).toBe(null); // made-up number
 });
+
+test("v189: what you meant is read from the results; niche words the results use stay; Search instead keeps it", async () => {
+  const srv = await import("../files/index.js");
+  const R = (t, s, u) => ({ title: t, snippet: s, url: u });
+  const common = (w) => ["pokemon", "the", "best"].includes(w);
+  // made-up results shaped like a misspelled monster name: most results spell it one way, one thread the typed way
+  const mon = [R("Go team blorpie!", "a thread", "https://forum.example/t/1"), ...Array.from({ length: 9 }, (_, i) => R(`Blorpey - Monsterdex ${i}`, "Blorpey is a grass monster", `https://site${i}.example/blorpey`))];
+  expect(srv.meantFrom("blorpie", mon, common)).toBe("blorpey");
+  expect(srv.meantFrom("blorpeie pokemon", mon, common)).toBe("blorpey pokemon"); // several letters off, still found
+  // a niche real name the results themselves use: never changed
+  const brand = [...Array.from({ length: 6 }, (_, i) => R(`Blorpie granola ${i}`, "Blorpie makes granola", `https://b${i}.example`)), ...Array.from({ length: 4 }, (_, i) => R(`Blorpey ${i}`, "Blorpey", `https://m${i}.example`))];
+  expect(srv.meantFrom("blorpie", brand, common)).toBe(null);
+  // everyday words and too few results: left alone
+  expect(srv.meantFrom("pokemon", mon, common)).toBe(null);
+  expect(srv.meantFrom("blorpie", mon.slice(0, 4), common)).toBe(null);
+  // joined words the results write apart
+  const sc = Array.from({ length: 8 }, (_, i) => R(`Asura Scans ${i}`, "read on asura scans", `https://a${i}.example`));
+  expect(srv.meantFrom("asurascxns", sc, common)).toBe("asura scans");
+  // the hook runs the search again as meant; Search instead (KEPT) stops it
+  const asked = [];
+  const hs = async (p) => { asked.push(p.query); return { results: Array.from({ length: 5 }, (_, i) => R(`x${i}`, "", `https://n${i}.example`)) }; };
+  const res = { results: mon.map((r) => ({ ...r })) };
+  await srv.meantSwap(res, "zzblorpie", { type: "web" }, hs); // no close word in the results: nothing
+  expect(asked.length).toBe(0);
+  const res2 = { results: mon.map((r) => ({ ...r })) };
+  await srv.meantSwap(res2, "blorpie", { type: "web" }, hs);
+  expect(asked).toEqual(["blorpey"]);
+  expect(res2.ctMeant).toEqual({ q: "blorpie", to: "blorpey" });
+  srv.keepOnce("blorpie");
+  const res3 = { results: mon.map((r) => ({ ...r })) };
+  await srv.meantSwap(res3, "blorpie", { type: "web" }, hs);
+  expect(asked.length).toBe(1);
+  expect(res3.ctMeant).toBe(undefined);
+});

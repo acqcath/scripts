@@ -239,6 +239,10 @@ const extras = () => {
     bridge("learn", {}, JSON.stringify({ t })).catch(() => {});
   }
   ((j) => {
+      // v189: the server read what was meant from the results and searched that (server/07 meantSwap): shown like a fix
+      const mt = globalThis.__ctMEANT;
+      let kept = false; try { kept = keyURL(key).searchParams.has("ct_keep"); } catch {}
+      if (mt && !kept && mt.q === lower(q) && mt.to) j = { ...(j || {}), fix: mt.to, dym: null, words: [] };
       if (!j || !sameSearch(key) || !list.isConnected) return; // not in hand when the results came: dropped
       // Fixes that weren't sure before searching, like Google's "Did you mean": offered (never forced) only when
       // the results never use the typed word but clearly use one of its candidates (so names your results
@@ -302,7 +306,11 @@ const extras = () => {
           l1.append("Showing results for ", marked(j.fix, go(j.fix)));
           const l2 = document.createElement("div");
           l2.className = "ct-fix-alt";
-          l2.append("Search instead for ", link(q, go(`"${q}"`, { ct_keep: "1" })));
+          // v189 ⚑: the typed words as they are, not an exact-phrase search (quotes left a misspelling with almost no
+          // results); the server is told first, so this search isn't fixed again (server/07 KEPT)
+          const alt = link(q, go(q, { ct_keep: "1" }));
+          alt.addEventListener("click", (e) => { e.preventDefault(); const h = alt.href; Promise.race([bridge("fix", { q, keep: 1 }).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]).then(() => { location.href = h; }); });
+          l2.append("Search instead for ", alt);
           box.append(l1, l2);
         } else {
           l1.append("Did you mean: ", marked(dym, go(dym, { ct_from: q, ct_acc: "1" })));
