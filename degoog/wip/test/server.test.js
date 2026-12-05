@@ -1529,6 +1529,13 @@ test("v189: what you meant is read from the results; niche words the results use
   // joined words the results write apart
   const sc = Array.from({ length: 8 }, (_, i) => R(`Asura Scans ${i}`, "read on asura scans", `https://a${i}.example`));
   expect(srv.meantFrom("asurascxns", sc, common)).toBe("asura scans");
+  // v192: letters alone force only one slip; a name 2 letters from a real word ("kelpery" ~ "kelpify") is searched as
+  // typed with "Did you mean", and its results decide (a niche name the web uses stays, like brand above)
+  expect(srv.forceFix("tomorow weather", "tomorrow weather")).toBe(true); // missing letter
+  expect(srv.forceFix("teh news", "the news")).toBe(true); // swapped letters
+  expect(srv.forceFix("kelpery", "kelpify")).toBe(false); // 2 letters off
+  expect(srv.forceFix("restraunt near me", "restaurant near me")).toBe(false); // 2 off: the results switch it (meantSwap)
+  expect(srv.forceFix("blorpie", "blorpey")).toBe(false);
   // the hook runs the search again as meant; Search instead (KEPT) stops it
   const asked = [];
   const hs = async (p) => { asked.push(p.query); return { results: Array.from({ length: 5 }, (_, i) => R(`x${i}`, "", `https://n${i}.example`)) }; };

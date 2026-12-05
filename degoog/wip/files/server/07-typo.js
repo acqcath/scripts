@@ -429,6 +429,19 @@ const check = (q) => {
   _fixRun.set(qn, p);
   return p;
 };
+// Sure enough to change the search before searching (else offered as "Did you mean", and the results decide)
+export const forceFix = (qn, fix) => {
+  const qw = qn.split(" "), bw = fix.split(" ");
+  const mash = (x) => x.length >= 4 && !/[aeiouy]/.test(x) && !WORDS.has(x) && !isName(x);
+  // v189 ⚑ "grookeie pokemon" -> "froakie pokemon": one suggestion 3 letters off isn't a clear slip; a word changed by
+  // more than 2 letters (1 for short words) is only offered, and the results then say what was meant (meantSwap)
+  // v192 ⚑ "amperfy" -> "amplify" (2 letters off, forced, though the web is full of Amperfy): the rule is now one rule.
+  // Letters alone force only a single slip (swapped/missing/extra letter, vowel, neighbouring key); a bigger change
+  // is offered ("Did you mean") and the results decide: meantSwap switches only when they're about the other word
+  const far = (x, y) => !y || dist(x, y) > 1 || !slip(x, y);
+  const unsure = qw.length === bw.length && qw.some((x, i) => x !== bw[i] && !/\d/.test(x) && (mash(x) || far(x, bw[i]) || (x.length <= 5 && (x.length !== bw[i].length || !slip(x, bw[i])))));
+  return !unsure;
+};
 const check0 = async (q) => {
   const qn = norm(q);
   if (skip(qn) || KEPT.has(qn)) return { fix: null, words: [] };
@@ -444,15 +457,7 @@ const check0 = async (q) => {
   }
   // Sure enough to change the search only for clear slips. A short word changed by an added or missing letter
   // ("mx" -> "max") or a key-mash ("dfsdf") could be meant, so it's searched as typed with "Did you mean" instead
-  if (r.fix && r.fix !== qn) {
-    const qw = qn.split(" "), bw = r.fix.split(" ");
-    const mash = (x) => x.length >= 4 && !/[aeiouy]/.test(x) && !WORDS.has(x) && !isName(x);
-    // v189 ⚑ "grookeie pokemon" -> "froakie pokemon": one suggestion 3 letters off isn't a clear slip; a word changed by
-    // more than 2 letters (1 for short words) is only offered, and the results then say what was meant (meantSwap)
-    const far = (x, y) => dist(x, y) > (x.length <= 5 ? 1 : 2);
-    const unsure = qw.length === bw.length && qw.some((x, i) => x !== bw[i] && !/\d/.test(x) && (mash(x) || far(x, bw[i]) || (x.length <= 5 && (x.length !== bw[i].length || !slip(x, bw[i])))));
-    if (unsure) r = { fix: null, words: r.words || [], dym: r.fix, via: r.via };
-  }
+  if (r.fix && r.fix !== qn && !forceFix(qn, r.fix)) r = { fix: null, words: r.words || [], dym: r.fix, via: r.via };
   if (r.fix === qn) r.fix = null;
   // Only kept when Bing answered, so a slow moment never sticks
   if (sl.length) { if (_fix.size > 2000) _fix.clear(); _fix.set(qn, r); }
