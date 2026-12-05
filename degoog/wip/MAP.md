@@ -487,7 +487,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kindCut` :211
   - `kindYes` :214
 
-## server/14-etrial.js (234 lines)
+## server/14-etrial.js (245 lines)
   - `etrFile` :24
   - `etrGroupOf` :57
   - `etrKey` :59
@@ -500,9 +500,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `etrInstall` :117
   - `etrSettings` :131
   - `etrialRun` :133
-  - `normalizeRepo` :230
-  - `etrialAfterEval` :232
-  - `etrialStatus` :233
+  - `normalizeRepo` :241
+  - `etrialAfterEval` :243
+  - `etrialStatus` :244
 
 ## page/01-base.js (237 lines)
   - `bridge` :3

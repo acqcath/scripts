@@ -4445,7 +4445,7 @@ export const kindYes = (k, s) => s >= kindCut(k);
 // topic by design). Two versions of one engine (Mojeek from SearXNG and from a store) -> the one with more new10, then
 // faster. Losers are uninstalled. A CURRENT general web engine that fails the same rule is switched off (speed: every
 // search waits for the slowest engine), except Startpage (Google's order leads, the user's choice) and Bing.
-const ETR_V = 1; // bump to re-run (new candidates or rule)
+const ETR_V = 1; // v192 needs no bump: the v190/v191 run never finished // bump to re-run (new candidates or rule)
 const ETR_GAP = 1500;
 const ETR = { state: "idle", at: 0, err: "", res: null, run: null };
 const etrFile = () => `${DIR}/etrial.json`;
@@ -4568,11 +4568,21 @@ export const etrialRun = async () => {
     const t0 = Date.now(), dg = await etrDegoog();
     await evalWaitIdle();
     ETR.state = "installing";
+    // v192: what this trial installed survives a restart (another release mid-run restarted degoog and the re-run took
+    // its own candidates for current engines): etrial-cand.json lists them until the run decides
+    const candFile = `${DIR}/etrial-cand.json`;
+    let mine = null; try { mine = JSON.parse(fs.readFileSync(candFile, "utf8")) || {}; } catch {}
+    // no list yet (the v190/v191 runs wrote none): a candidate switched off in default-engines.json was installed by them
+    if (!mine) { mine = {}; let d = {}; try { d = JSON.parse(fs.readFileSync(dg.defaultsFile, "utf8")) || {}; } catch {} for (const [k, v] of Object.entries(d)) if (v === false) mine[k] = { ids: [k] }; }
     const cand = {}, failed = {};
     for (const c of ETR_CANDIDATES) {
       const r = await etrInstall(dg, c);
-      if (r.err) failed[c[3]] = r.err; else cand[r.id] = { c, had: !!r.had, ids: r.ids || [r.id] };
+      if (r.err) { failed[c[3]] = r.err; continue; }
+      const ours = !r.had || mine[r.id];
+      cand[r.id] = { c, had: !ours, ids: r.ids || (mine[r.id] && mine[r.id].ids) || [r.id] };
+      if (ours) mine[r.id] = { ids: cand[r.id].ids };
     }
+    try { fs.writeFileSync(candFile, JSON.stringify(mine)); } catch {}
     // engines in each group: current (installed before, on) + candidates
     const groups = { web: [], forum: [], science: [], answer: [] }, label = {};
     for (const e of dg.entries()) {
@@ -4648,6 +4658,7 @@ export const etrialRun = async () => {
       for (const u of new Set(ETR_CANDIDATES.map((c) => c[1]).filter((s) => /^https:/.test(s) && s !== ETR_OFFICIAL))) if (!used.has(normalizeRepo(u))) await dg.removeRepo(u).catch(() => {});
     } catch {}
     await dg.reload();
+    try { fs.unlinkSync(candFile); } catch {}
     res.min = +((Date.now() - t0) / 60000).toFixed(1);
     Object.assign(ETR, { state: "done", res, at: Date.now(), err: "" });
     try { fs.writeFileSync(etrFile(), JSON.stringify({ sig, res, at: ETR.at })); } catch {}
@@ -4661,8 +4672,8 @@ export const etrialStatus = () => (ETR.res ? { ...ETR.res, at: new Date(ETR.at).
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v191
-const CT_VER = "v191";
+// clean-titles v192
+const CT_VER = "v192";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12342,7 +12353,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v191): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v192): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

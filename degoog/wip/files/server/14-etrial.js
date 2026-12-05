@@ -18,7 +18,7 @@
 // topic by design). Two versions of one engine (Mojeek from SearXNG and from a store) -> the one with more new10, then
 // faster. Losers are uninstalled. A CURRENT general web engine that fails the same rule is switched off (speed: every
 // search waits for the slowest engine), except Startpage (Google's order leads, the user's choice) and Bing.
-const ETR_V = 1; // bump to re-run (new candidates or rule)
+const ETR_V = 1; // v192 needs no bump: the v190/v191 run never finished // bump to re-run (new candidates or rule)
 const ETR_GAP = 1500;
 const ETR = { state: "idle", at: 0, err: "", res: null, run: null };
 const etrFile = () => `${DIR}/etrial.json`;
@@ -141,11 +141,21 @@ export const etrialRun = async () => {
     const t0 = Date.now(), dg = await etrDegoog();
     await evalWaitIdle();
     ETR.state = "installing";
+    // v192: what this trial installed survives a restart (another release mid-run restarted degoog and the re-run took
+    // its own candidates for current engines): etrial-cand.json lists them until the run decides
+    const candFile = `${DIR}/etrial-cand.json`;
+    let mine = null; try { mine = JSON.parse(fs.readFileSync(candFile, "utf8")) || {}; } catch {}
+    // no list yet (the v190/v191 runs wrote none): a candidate switched off in default-engines.json was installed by them
+    if (!mine) { mine = {}; let d = {}; try { d = JSON.parse(fs.readFileSync(dg.defaultsFile, "utf8")) || {}; } catch {} for (const [k, v] of Object.entries(d)) if (v === false) mine[k] = { ids: [k] }; }
     const cand = {}, failed = {};
     for (const c of ETR_CANDIDATES) {
       const r = await etrInstall(dg, c);
-      if (r.err) failed[c[3]] = r.err; else cand[r.id] = { c, had: !!r.had, ids: r.ids || [r.id] };
+      if (r.err) { failed[c[3]] = r.err; continue; }
+      const ours = !r.had || mine[r.id];
+      cand[r.id] = { c, had: !ours, ids: r.ids || (mine[r.id] && mine[r.id].ids) || [r.id] };
+      if (ours) mine[r.id] = { ids: cand[r.id].ids };
     }
+    try { fs.writeFileSync(candFile, JSON.stringify(mine)); } catch {}
     // engines in each group: current (installed before, on) + candidates
     const groups = { web: [], forum: [], science: [], answer: [] }, label = {};
     for (const e of dg.entries()) {
@@ -221,6 +231,7 @@ export const etrialRun = async () => {
       for (const u of new Set(ETR_CANDIDATES.map((c) => c[1]).filter((s) => /^https:/.test(s) && s !== ETR_OFFICIAL))) if (!used.has(normalizeRepo(u))) await dg.removeRepo(u).catch(() => {});
     } catch {}
     await dg.reload();
+    try { fs.unlinkSync(candFile); } catch {}
     res.min = +((Date.now() - t0) / 60000).toFixed(1);
     Object.assign(ETR, { state: "done", res, at: Date.now(), err: "" });
     try { fs.writeFileSync(etrFile(), JSON.stringify({ sig, res, at: ETR.at })); } catch {}
