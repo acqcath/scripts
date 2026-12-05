@@ -164,7 +164,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (474 lines)
+## server/07-typo.js (536 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -200,7 +200,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questions` :398
   - `check` :425
   - `check0` :432
-  - `fixFor` :458
+  - `fixFor` :461
+- **What you meant, read from the results (v189)** :463
+  - `keepOnce` :473
+  - `MW` :474
+  - `nearMeant` :475
+  - `meantFrom` :481
+  - `meantSwap` :505
 
 ## server/08-vision.js (163 lines)
   - `_setVis` :6
@@ -361,7 +367,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (444 lines)
+## server/11-rank.js (445 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -383,24 +389,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :208
   - `rankWait` :209
   - `globalThis.__ctResults` :210
-- **Video channels (v164)** :248
-  - `ytId` :255
-  - `chOf` :265
-  - `chWith` :277
-- **Thin Web results look wider (v160)** :284
-  - `relaxQ` :293
-  - `aiOnTopic` :301
-  - `widen` :302
-- **Google's order leads (v153)** :332
-  - `googleLead` :342
-  - `leadStatus` :358
-- **Engine health from your own searches (v152)** :360
-  - `engFailing` :366
-  - `engAdd` :367
-  - `engStatus` :381
-  - `ctResults` :387
-  - `prodWith` :407
-  - `rankPart` :413
+- **Video channels (v164)** :249
+  - `ytId` :256
+  - `chOf` :266
+  - `chWith` :278
+- **Thin Web results look wider (v160)** :285
+  - `relaxQ` :294
+  - `aiOnTopic` :302
+  - `widen` :303
+- **Google's order leads (v153)** :333
+  - `googleLead` :343
+  - `leadStatus` :359
+- **Engine health from your own searches (v152)** :361
+  - `engFailing` :367
+  - `engAdd` :368
+  - `engStatus` :382
+  - `ctResults` :388
+  - `prodWith` :408
+  - `rankPart` :414
 
 ## server/12-routes.js (581 lines)
   - `statusNow` :7
@@ -556,7 +562,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :363
   - `scan` :372
 
-## page/04-early.js (329 lines)
+## page/04-early.js (337 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
@@ -915,7 +921,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (129 lines)
+## inline.js (130 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)
