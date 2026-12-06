@@ -25,8 +25,14 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    (SNIPPETS 2026-12-05); People also ask placed by how its questions rank against the results; relevance check on
    every tab and box (porn images on non-porn searches): relevance, not filtering.
 3. Top box redesign: being revised with Alex (SNIPPETS.md 2026-12-06). Build only what SNIPPETS.md says is decided.
-4. Blocked sites (proposed, waiting on Alex's go): challenge-page check (fetched title vs result title), one retry
-   from the PC's own connection outside WARP, product facts from unblocked results by model number; first a 1-day
-   per-route success log on the status feed (kill: direct no better than WARP -> drop the direct retry).
+4. Blocked sites (Claude's pick, Alex 2026-12-06: "figure out the best option ... skipping the blocked sites entirely, or ... finding it thru alternatives"):
+   never fight blocks. (a) Detect: a fetched page whose title doesn't match its result's title (captcha/"are you a
+   robot" served as 200) = blocked, same as 403/429/503 after the existing curl-impersonate retry. (b) Skip: remember
+   blocked hosts (memory only, forget after the median gap between their blocks) and don't fetch them again; their
+   result still shows normally, and the card still uses the engines' own snippet text for it. (c) Alternatives: take
+   the facts from unblocked sources about the same thing: Wikidata, the maker's own page, other stores / review sites
+   in the results (same model number), package/paper registries. Ruled out: retry from the PC's own IP (privacy, more
+   parts), headless browser (RAM, still captchas), paid APIs, third-party readers (see your searches), archive copies
+   (stale prices). Probe first: on ~20 product searches, count how often an unblocked result gives the card >=2 facts.
 5. PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
