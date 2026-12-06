@@ -6,6 +6,7 @@ still had it: `git show <ref>:degoog/wip/files/<file>`, or revert the cutting co
 
 | Cut in | What it did | Why | Restore from |
 |---|---|---|---|
+| v196 | qv-domains.json (server/04 `qvBlocked`/`qvCount`): per-site ok/fail counts on disk (Personalized results on), a site with 3 failures and no success skipped for good; pages with nothing to show counted as failures | NEXT task 4 (Alex 2026-12-06): blocked hosts remembered in memory only and forgotten after the median gap between their blocks; a page with no data is not a block | v195 files/server/04-pages.js |
 | v194 | v193 `kpShorter` (server/03): a search with no Wikidata item retried its leading words (2+) as the name | the user: a bandaid; replaced by the entity read from the results (answers.js kpFromResults, kp.res) | v193 files/server/03-data.js |
 | v194 | Knowledge card facts ranked by the search's extra words (kpGlance -> glanceFacts with the search) | the user: same card as for the plain name, facts not reordered to lead with the asked one (product/repo cards still rank by the search) | v193 files/answers.js `kpGlance` |
 | v194 | One-word meaning chips (last own word of the description, first role before "and") and word-coverage meaning pick/marking | the user: no single-word guessing; chips = Wikipedia qualifier / Wikidata description, pick/mark/order = /embed shares (word coverage kept only as the /embed-down fallback) | v193 files/answers.js `meaningSwitch` |

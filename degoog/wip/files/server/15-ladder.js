@@ -16,18 +16,19 @@ export const ladText = (html) => {
   const b = (m ? m[0] : (/<body\b[\s\S]*<\/body>/i.exec(html) || [html])[0]).replace(/<(script|style|noscript|svg|nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, " ");
   return ldStrip(b).replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim().slice(0, 3500);
 };
-export const ladBlocked = (status, html, resTitle) => {
-  if (status !== 200 || !html) return true;
-  const want = ladWords(resTitle), got = ladWords(ldStrip((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [, ""])[1]));
-  return want.size > 0 && got.size > 0 ? ![...want].some((w) => got.has(w)) : !got.size;
-};
+// v196: the robot-check rule is shared with every page fetch (pageBlocked, server/04-pages.js); here any non-page
+// answer counts too (the v195 probe's meaning of blocked)
+export const ladBlocked = (status, html, resTitle) => status !== 200 || !html || pageBlocked(status, html, resTitle);
 // one-sided sign test: P(at least `g` of the g+l disagreements go the page's way | both ways equally likely)
 export const ladSign = (g, l) => { const n = g + l; if (!n) return null; let p = 0, c = 1; for (let k = 0; k <= n; k++) { if (k >= g) p += c; c = (c * (n - k)) / (k + 1); } return +(p / 2 ** n).toFixed(4); };
 const ladPage = async (r) => {
   if (!r.u || !(await publicUrl(r.u).catch(() => false))) return null;
+  const h = hostOf(r.u);
+  if (hostBlocked(h)) { LAD.fetched++; LAD.blocked++; return null; } // a host skipped for blocking (v196) counts as blocked, unfetched
   const t0 = Date.now();
   const x = await net(r.u, { timeout: 6000, max: 3_000_000, accept: "text/html,application/xhtml+xml", headers: QV_UA, imp: true });
   ladPush(LAD.fMs, Date.now() - t0); LAD.fetched++;
+  hostMark(h, pageBlocked(x.status, x.text, r.t));
   if (ladBlocked(x.status, x.text, r.t)) { LAD.blocked++; return null; }
   const s = ladText(x.text);
   return s.length >= 200 ? { t: r.t, u: r.u, s } : null;
