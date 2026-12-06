@@ -4,7 +4,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 (2026-12-06: the v194 task list and old design talk existed only on the old account). So:
 - Any chat that leaves work open writes it here, self-contained, in its last PR (done tasks deleted, not ticked).
 - Parallel lanes (the user, 2026-12-06: liked several chats at once): a hand-off schedules ONE chat per independent
-  open task, at most 3 at a time (more = usage-limit bursts and merge conflicts), each prompt ONE line: "degoog: read
+  open task, at most 2 at a time (2026-12-06 cons check: lanes save wall time, not tokens; more = usage-limit
+  bursts (99% hit 2026-12-04), clashing implicit decisions, and two releases at once make a ⚑ harder to pin on one), each prompt ONE line: "degoog: read
   degoog/wip/NEXT.md and QUICKSTART.md, then do task N." Tasks that touch the same module or depend on each other
   are one lane. Releases stay safe in parallel: release.sh refuses a number main already used (exit 3 = rebranch
   from origin/main as the next number) and each chat still releases once.
