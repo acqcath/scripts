@@ -187,6 +187,17 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   expect(A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "anything else")).toBeNull();
 });
 
+test("meaning switcher v193: Wikipedia's primary topic shown when results cover it; a role list's first role names the chip", () => {
+  // made-up person who also names a song; every result about the person says "songs"
+  const alts = [{ id: "Q1", label: "Ada Vell", desc: "American singer and actor (1900–1990)", wiki: "Ada Vell" }, { id: "Q2", label: "Ada Vell", desc: "song by Kip Lorn", wiki: "Ada Vell (Kip Lorn song)" }];
+  const texts = ["Ada Vell | Biography, Songs, Death", "Ada Vell - Songs & Life", "Ada Vell was an American singer", "Ada Vell greatest songs"];
+  const ch = A.meaningSwitch("ada vell", alts, texts);
+  expect(ch.map((c) => [c.text, c.prim])).toEqual([["singer", true], ["Kip Lorn song", false]]);
+  expect(A.meaningPick(ch, () => true, "").id).toBe("Q1");
+  expect(A.meaningPick(ch, () => true, "Q2").id).toBe("Q2"); // your own pick still wins
+  expect(A.meaningOrder(ch, "").map((c) => c.id)).toEqual(["Q1", "Q2"]);
+});
+
 (HAS_RECS ? test : test.skip)("featured snippet: per-model how-tos get none (airpods), sentence cleanup", async () => {
   const zlib = await import("zlib");
   const fs = await import("fs");

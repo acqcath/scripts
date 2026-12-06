@@ -1,5 +1,5 @@
-// clean-titles v192
-const CT_VER = "v192";
+// clean-titles v193
+const CT_VER = "v193";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1403,6 +1403,9 @@ const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), lin
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
 const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+// Wikipedia's primary topic for the name: its article is titled with the name alone, no "(qualifier)" (editors give
+// that title to the meaning most readers want, from page views and links)
+const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
 const meaningSwitch = (q, alts, texts) => {
   const s = String(q || "").trim();
   if (!s || !Array.isArray(alts) || alts.length < 2) return null;
@@ -1427,15 +1430,19 @@ const meaningSwitch = (q, alts, texts) => {
     const par = /\(([^()]{2,40})\)\s*$/.exec(String(a.wiki || ""));
     if (par) {
       const t = par[1].trim(), nq = i === cur ? s : `${s} ${t}`;
-      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
+      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a) });
       return;
     }
-    const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
-    const head = what.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
+    const what0 = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
+    // v193 ⚑ ("singer and actor" made Sinatra's chip "actor"): a list of roles names the main one first, so only the
+    // part before the first "and"/"&" is read when it has an own word ("family of snakes" still -> "snakes")
+    const ownIn = (t) => t.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
+    const first = what0.split(/\s+(?:and|&)\s+/)[0];
+    const head = ownIn(first).length ? ownIn(first) : ownIn(what0);
     const w = head.length ? head[head.length - 1] : own[i][0];
     const nq = i === cur ? s : `${s} ${w}`;
     if (chips.some((c) => c.text === w || c.q === nq)) return;
-    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
+    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a) });
   });
   return chips.length >= 2 ? chips : null;
 };
@@ -1445,7 +1452,9 @@ const meaningSwitch = (q, alts, texts) => {
 // shown one first, the rest most likely first.
 const meaningPick = (chips, have, mine) => {
   const ok = (chips || []).filter((c) => c.id && have(c.id));
-  const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => b.cov - a.cov)[0];
+  // v193 ⚑ (Sinatra's song card over the singer: every page about him says "songs", which counted for the song):
+  // Wikipedia's primary topic is shown whenever any result is about it; coverage decides only among the others
+  const best = ok.find((c) => c.id === mine) || ok.find((c) => c.prim && c.cov > 0) || [...ok].sort((a, b) => b.cov - a.cov)[0];
   return best && (best.id === mine || best.cov > 0) ? best : null;
 };
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
@@ -1458,7 +1467,7 @@ const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
-const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || b.cov - a.cov);
+const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || !!b.prim - !!a.prim || b.cov - a.cov);
 // After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
 const meaningAfter = (chips, base, q) => {
   const s = String(q || "").trim().toLowerCase();
@@ -3188,7 +3197,10 @@ const extras = () => {
         g.className = "ct-rel-grid";
         for (const r of j.related) g.append(link(r, go(r)));
         box.append(h, g);
-        list.after(fadeIn(box));
+        // v193 ⚑ ("related searches should pop not at the very end of the infinite scroll"): at the end of the first
+        // page, inside the list, where Google puts them; endless scroll's later pages go in below it. Under the list
+        // they were only reachable after every page had loaded.
+        list.append(fadeIn(box));
       }
     })(ready("fix", key));
 };

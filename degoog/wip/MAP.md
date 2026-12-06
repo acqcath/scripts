@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (485 lines)
+## server/03-data.js (505 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -73,7 +73,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpCard` :384
   - `kpById` :426
   - `kpFor` :441
-  - `kpRun` :451
+  - `kpHas` :456
+  - `kpShorter` :457
+  - `kpNorm0` :470
+  - `kpRun` :471
 
 ## server/04-pages.js (374 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -580,7 +583,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :363
   - `scan` :372
 
-## page/04-early.js (337 lines)
+## page/04-early.js (340 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
@@ -838,7 +841,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :684
   - `cardOff` :699
 
-## answers.js (996 lines)
+## answers.js (1005 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -900,32 +903,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `srcGlance` :687
   - `meanFold` :696
   - `meanWords` :697
-  - `meaningSwitch` :698
-  - `meaningPick` :738
-  - `sameMeaning` :746
-  - `meaningOrder` :753
-  - `meaningAfter` :755
-  - `visualQ` :765
-  - `deeplUrl` :770
-  - `answer` :780
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :787
-  - `snipStem` :798
-  - `snipQuery` :799
-  - `snipMarks` :809
-  - `snipSentences` :834
-  - `wholeSentence` :859
-  - `HAS_NUM` :867
-  - `HAS_DATE` :868
-  - `mentions` :869
-  - `snipBlocked` :871
-  - `snipMore` :888
-  - `featuredSnippetAI` :900
-  - `featuredSnippet` :915
-  - `snipOk` :953
-  - `storePage` :960
-  - `leadSnippet` :967
-  - `qaStem` :988
-  - `qaAbout` :989
+  - `prim` :700
+  - `meaningSwitch` :701
+  - `meaningPick` :745
+  - `sameMeaning` :755
+  - `meaningOrder` :762
+  - `meaningAfter` :764
+  - `visualQ` :774
+  - `deeplUrl` :779
+  - `answer` :789
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :796
+  - `snipStem` :807
+  - `snipQuery` :808
+  - `snipMarks` :818
+  - `snipSentences` :843
+  - `wholeSentence` :868
+  - `HAS_NUM` :876
+  - `HAS_DATE` :877
+  - `mentions` :878
+  - `snipBlocked` :880
+  - `snipMore` :897
+  - `featuredSnippetAI` :909
+  - `featuredSnippet` :924
+  - `snipOk` :962
+  - `storePage` :969
+  - `leadSnippet` :976
+  - `qaStem` :997
+  - `qaAbout` :998
 
 ## ctcheck.js (244 lines)
   - `row` :8
