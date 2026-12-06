@@ -32,7 +32,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 3. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
    proposals stay unbuilt; where a proposal conflicts with task 1D (don't reorder facts), 1D wins.
-4. Blocked sites (Claude's pick, Alex 2026-12-06: "figure out the best option ... skipping the blocked sites entirely, or ... finding it thru alternatives"):
+4. [claimed 2026-12-06 22:08 UTC] Blocked sites (Claude's pick, Alex 2026-12-06: "figure out the best option ... skipping the blocked sites entirely, or ... finding it thru alternatives"):
    never fight blocks. (a) Detect: a fetched page whose title doesn't match its result's title (captcha/"are you a
    robot" served as 200) = blocked, same as 403/429/503 after the existing curl-impersonate retry. (b) Skip: remember
    blocked hosts (memory only, forget after the median gap between their blocks) and don't fetch them again; their
