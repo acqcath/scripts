@@ -27,7 +27,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
       fixed after result 3 (page/05 paaAnchor).
    d. Relevance check on every tab and box (porn images showed on non-porn searches): relevance, not filtering; the
       images row / Images tab use image AI (page/03 mediaRel) but off-topic pictures still showed.
-2. Headless: the 4 rows with cls 0.00325 at 390 (div#results-layout 214->218, react useEffect cleanup and others)
+2. [claimed 2026-12-06T22:08Z] Headless: the 4 rows with cls 0.00325 at 390 (div#results-layout 214->218, react useEffect cleanup and others)
    make run.cjs exit 1 on main too (v193 and v194 identical): find the 4 px shift and fix it.
 3. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
