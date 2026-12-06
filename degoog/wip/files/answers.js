@@ -695,6 +695,9 @@ export const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.nam
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
 const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+// Wikipedia's primary topic for the name: its article is titled with the name alone, no "(qualifier)" (editors give
+// that title to the meaning most readers want, from page views and links)
+const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
 export const meaningSwitch = (q, alts, texts) => {
   const s = String(q || "").trim();
   if (!s || !Array.isArray(alts) || alts.length < 2) return null;
@@ -719,15 +722,19 @@ export const meaningSwitch = (q, alts, texts) => {
     const par = /\(([^()]{2,40})\)\s*$/.exec(String(a.wiki || ""));
     if (par) {
       const t = par[1].trim(), nq = i === cur ? s : `${s} ${t}`;
-      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
+      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a) });
       return;
     }
-    const what = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
-    const head = what.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
+    const what0 = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
+    // v193 ⚑ ("singer and actor" made Sinatra's chip "actor"): a list of roles names the main one first, so only the
+    // part before the first "and"/"&" is read when it has an own word ("family of snakes" still -> "snakes")
+    const ownIn = (t) => t.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
+    const first = what0.split(/\s+(?:and|&)\s+/)[0];
+    const head = ownIn(first).length ? ownIn(first) : ownIn(what0);
     const w = head.length ? head[head.length - 1] : own[i][0];
     const nq = i === cur ? s : `${s} ${w}`;
     if (chips.some((c) => c.text === w || c.q === nq)) return;
-    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i] });
+    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a) });
   });
   return chips.length >= 2 ? chips : null;
 };
@@ -737,7 +744,9 @@ export const meaningSwitch = (q, alts, texts) => {
 // shown one first, the rest most likely first.
 export const meaningPick = (chips, have, mine) => {
   const ok = (chips || []).filter((c) => c.id && have(c.id));
-  const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => b.cov - a.cov)[0];
+  // v193 ⚑ (Sinatra's song card over the singer: every page about him says "songs", which counted for the song):
+  // Wikipedia's primary topic is shown whenever any result is about it; coverage decides only among the others
+  const best = ok.find((c) => c.id === mine) || ok.find((c) => c.prim && c.cov > 0) || [...ok].sort((a, b) => b.cov - a.cov)[0];
   return best && (best.id === mine || best.cov > 0) ? best : null;
 };
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
@@ -750,7 +759,7 @@ export const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
-export const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || b.cov - a.cov);
+export const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || !!b.prim - !!a.prim || b.cov - a.cov);
 // After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
 export const meaningAfter = (chips, base, q) => {
   const s = String(q || "").trim().toLowerCase();

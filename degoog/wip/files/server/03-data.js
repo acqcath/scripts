@@ -445,9 +445,29 @@ export const kpFor = (q) => {
   const hit = _kp.get(key);
   if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.v);
   let run = _kpRun.get(key);
-  if (!run) { const t0 = Date.now(); run = kpRun(name, key).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
+  if (!run) { const t0 = Date.now(); run = kpRun(name, key).then((v) => kpShorter(name, key, v)).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
   return run;
 };
+// v193 ⚑ ("frank sinatra death" got the AI summary, though the singer's Wikipedia card holds the answer): a search
+// that names a thing plus what it asks about it ("<name> death", "<name> height") has no Wikidata item of its own,
+// so the leading words are asked as the name (longest first, 2+ words kept), and that card comes back with `ask` =
+// the words left over. No word lists: Wikidata decides what is a name, and the page still shows the card only when
+// a result is that same article (kpMatch), so "new york pizza" never gets New York's card without its article there.
+const kpHas = (v) => !!(v && v.title);
+const kpShorter = async (name, key, v) => {
+  if (kpHas(v)) return v;
+  const ws = name.split(/\s+/);
+  for (let n = ws.length - 1; n >= 2; n--) {
+    const sub = await kpFor(ws.slice(0, n).join(" ")).catch(() => null);
+    if (kpHas(sub) && kpNorm0(sub.name || sub.title) === kpNorm0(ws.slice(0, n).join(" "))) {
+      const out = { ...sub, ask: ws.slice(n).join(" ") };
+      _kp.set(key, { t: Date.now(), v: out });
+      return out;
+    }
+  }
+  return v;
+};
+const kpNorm0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s*\([^)]*\)\s*$/, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
 const kpRun = async (name, key) => {
   let v = null;
   try {

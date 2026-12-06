@@ -192,6 +192,7 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
 (HAS_RECS ? test : test.skip)("page: typo line, related searches and People also ask drawn with the results when their answers came first", async () => {
   const { document, win } = await run("python", { engines: 40, bridge: { fix: { data: FIX, delay: 5 }, qs: { data: QS, delay: 5 } } });
   expect(document.getElementById("ct-related")).not.toBeNull();
+  expect(document.getElementById("ct-related").parentElement.id).toBe("results-list"); // v193: end of page 1, not under every endless-scroll page
   expect(document.getElementById("ct-qa")).not.toBeNull();
   expect(document.getElementById("ct-qa").querySelectorAll("details").length).toBe(2);
   win.close();

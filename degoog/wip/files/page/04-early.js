@@ -329,7 +329,10 @@ const extras = () => {
         g.className = "ct-rel-grid";
         for (const r of j.related) g.append(link(r, go(r)));
         box.append(h, g);
-        list.after(fadeIn(box));
+        // v193 ⚑ ("related searches should pop not at the very end of the infinite scroll"): at the end of the first
+        // page, inside the list, where Google puts them; endless scroll's later pages go in below it. Under the list
+        // they were only reachable after every page had loaded.
+        list.append(fadeIn(box));
       }
     })(ready("fix", key));
 };
