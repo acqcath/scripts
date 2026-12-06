@@ -3435,6 +3435,7 @@ export const glanceFor = (b) => {
     speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
     if (v) GLANCE.ok++;
+    try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
     // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
     try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
     return v;
@@ -3726,7 +3727,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -4741,11 +4742,67 @@ const normalizeRepo = (u) => String(u || "").toLowerCase().replace(/\.git$/, "")
 // Runs after the eval (it needs the eval's cut and data), at idle; a no-op once etrial.json matches
 export const etrialAfterEval = async () => { try { await evalRun(); } catch {} if (EVAL.res) etrialRun(); };
 export const etrialStatus = () => (ETR.res ? { ...ETR.res, at: new Date(ETR.at).toISOString() } : { state: ETR.state, ...(ETR.err ? { err: ETR.err } : {}) });
+// ----- server/15-ladder.js: shadow probe for the top box's "always a snippet" lookup ladder (SNIPPETS.md 2026-12-06) -----
+// GATE v195: does reading the top pages' own text give the card facts where the result snippets don't, and how slow is
+// it? SHADOW: nothing shown changes. At idle (never while a search runs, same wait as the SEO drain) each Web search
+// that asked /glance is replayed once on the text of its top 3 result pages (fetched like quick view, browser
+// fingerprint retry), with the same model, prompt and grounding check (glanceParse against the pages' text).
+// Status `ladder`: n searches, snip = cards from snippets, page = cards from page text, gain = page only, lost =
+// snippets only, p = one-sided sign test of gain vs lost, fetch/model ms medians, median fact counts, blocked/fetched
+// pages (blocked = HTTP refusal, or a page whose title shares no word with its result's title: a robot check).
+// Memory only: searches are never stored.
+const LADQ = [], LAD = { n: 0, snip: 0, page: 0, gain: 0, lost: 0, fetched: 0, blocked: 0, fMs: [], mMs: [], facts: [] };
+let LAD_RUN = null;
+const ladPush = (a, v) => { a.push(v); if (a.length > 100) a.shift(); };
+export const ladWords = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
+export const ladText = (html) => {
+  const m = /<(article|main)\b[\s\S]*?<\/\1>/i.exec(html);
+  const b = (m ? m[0] : (/<body\b[\s\S]*<\/body>/i.exec(html) || [html])[0]).replace(/<(script|style|noscript|svg|nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, " ");
+  return ldStrip(b).replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim().slice(0, 3500);
+};
+export const ladBlocked = (status, html, resTitle) => {
+  if (status !== 200 || !html) return true;
+  const want = ladWords(resTitle), got = ladWords(ldStrip((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [, ""])[1]));
+  return want.size > 0 && got.size > 0 ? ![...want].some((w) => got.has(w)) : !got.size;
+};
+// one-sided sign test: P(at least `g` of the g+l disagreements go the page's way | both ways equally likely)
+export const ladSign = (g, l) => { const n = g + l; if (!n) return null; let p = 0, c = 1; for (let k = 0; k <= n; k++) { if (k >= g) p += c; c = (c * (n - k)) / (k + 1); } return +(p / 2 ** n).toFixed(4); };
+const ladPage = async (r) => {
+  if (!r.u || !(await publicUrl(r.u).catch(() => false))) return null;
+  const t0 = Date.now();
+  const x = await net(r.u, { timeout: 6000, max: 3_000_000, accept: "text/html,application/xhtml+xml", headers: QV_UA, imp: true });
+  ladPush(LAD.fMs, Date.now() - t0); LAD.fetched++;
+  if (ladBlocked(x.status, x.text, r.t)) { LAD.blocked++; return null; }
+  const s = ladText(x.text);
+  return s.length >= 200 ? { t: r.t, u: r.u, s } : null;
+};
+const ladStep = async () => {
+  const j = LADQ.shift();
+  if (!j) return false;
+  const pages = (await Promise.all(j.rs.map(ladPage))).filter(Boolean);
+  let v = null;
+  if (pages.length) {
+    const t0 = Date.now();
+    const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${j.q}\n\nResults:\n${pages.map((p, i) => `${i + 1}. ${p.t}: ${p.s}`).join("\n\n")}` }], 300);
+    if (t == null) return true; // no model right now: this search isn't counted
+    ladPush(LAD.mMs, Date.now() - t0);
+    v = glanceParse(t, pages);
+  }
+  LAD.n++; if (j.snip) LAD.snip++; if (v) LAD.page++; if (v && !j.snip) LAD.gain++; if (!v && j.snip) LAD.lost++;
+  ladPush(LAD.facts, [j.sf, v && v.facts ? v.facts.length : 0]);
+  return true;
+};
+const ladderKick = () => {
+  if (LAD_RUN) return;
+  LAD_RUN = (async () => { while (LADQ.length) { while (SEO_BUSY || Date.now() - LAST_SEARCH < 15000) await seoSleep(15000); if (!(await ladStep())) break; } })().catch(() => {}).finally(() => { LAD_RUN = null; });
+};
+export const ladderQueue = (q, rs, v) => { if (LADQ.length >= 50) return; LADQ.push({ q, rs: rs.slice(0, 3), snip: !!v, sf: v && v.facts ? v.facts.length : 0 }); ladderKick(); };
+export const ladderStatus = () => ({ n: LAD.n, snip: LAD.snip, page: LAD.page, gain: LAD.gain, lost: LAD.lost, p: ladSign(LAD.gain, LAD.lost), fetchMs: median(LAD.fMs), modelMs: median(LAD.mMs), snipFacts: median(LAD.facts.map((f) => f[0])), pageFacts: median(LAD.facts.map((f) => f[1])), blocked: `${LAD.blocked}/${LAD.fetched}`, q: LADQ.length });
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v194
-const CT_VER = "v194";
+// clean-titles v195
+const CT_VER = "v195";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12502,7 +12559,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v194): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v195): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

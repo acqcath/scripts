@@ -370,7 +370,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (459 lines)
+## server/11-rank.js (460 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -386,30 +386,30 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceParse` :103
   - `glAsk` :159
   - `glanceFor` :168
-  - `sidesFor` :186
-  - `sideWait` :202
-  - `speedAdd` :207
-  - `median` :208
-  - `rankWait` :209
-  - `globalThis.__ctResults` :210
-- **Video channels (v164)** :249
-  - `ytId` :256
-  - `chOf` :266
-  - `chWith` :278
-- **Thin Web results look wider (v160)** :285
-  - `relaxQ` :294
-  - `aiOnTopic` :302
-  - `widen` :303
-- **Google's order leads (v153)** :333
-  - `googleLead` :343
-  - `leadStatus` :359
-- **Engine health from your own searches (v152)** :361
-  - `engFailing` :367
-  - `engAdd` :368
-  - `engStatus` :382
-  - `ctResults` :388
-  - `prodWith` :422
-  - `rankPart` :428
+  - `sidesFor` :187
+  - `sideWait` :203
+  - `speedAdd` :208
+  - `median` :209
+  - `rankWait` :210
+  - `globalThis.__ctResults` :211
+- **Video channels (v164)** :250
+  - `ytId` :257
+  - `chOf` :267
+  - `chWith` :279
+- **Thin Web results look wider (v160)** :286
+  - `relaxQ` :295
+  - `aiOnTopic` :303
+  - `widen` :304
+- **Google's order leads (v153)** :334
+  - `googleLead` :344
+  - `leadStatus` :360
+- **Engine health from your own searches (v152)** :362
+  - `engFailing` :368
+  - `engAdd` :369
+  - `engStatus` :383
+  - `ctResults` :389
+  - `prodWith` :423
+  - `rankPart` :429
 
 ## server/12-routes.js (581 lines)
   - `statusNow` :7
@@ -506,6 +506,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `normalizeRepo` :230
   - `etrialAfterEval` :232
   - `etrialStatus` :233
+
+## server/15-ladder.js (57 lines)
+  - `ladPush` :12
+  - `ladWords` :13
+  - `ladText` :14
+  - `ladBlocked` :19
+  - `ladSign` :25
+  - `ladPage` :26
+  - `ladStep` :35
+  - `ladderKick` :51
+  - `ladderQueue` :55
+  - `ladderStatus` :56
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
