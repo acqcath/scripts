@@ -449,3 +449,13 @@ Decided (Alex): glance-level info only; no fixed counts or thresholds; consisten
 
 ## Width sweep check patch (apply with git apply in acqcath/scripts)
 Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
+
+## More proposals from the 2026-12-05 revision chat (NOT yet approved; continue revising from here)
+- What a scan wants, in order: (1) is this the thing I meant, (2) the answer / deciding fact, (3) what to do next. Cut anything else.
+- Pick facts by what people ask about the thing (engine autocomplete for "<thing> ", one cached call), ranked by the search; not fixed per-kind templates (Google's panel fields matched user-chosen fields at most 67%, Eurecom study).
+- Searching for one attribute ("dune runtime") puts the answer on row 1, the rest of the card below.
+- Freshness: values that change (record, open now, version) get "· 2 d ago" only when older than their update rate.
+- Cut: store prices (keep MSRP), facts with no data source (e.g. "Busy"), unexplained dots (use "5 of 7 sources").
+- Layout: labels left-aligned, label column = that card's widest label; PC max 2 pairs per row (readable line length); S answer ~1.4x text; actions = 44 px tap buttons; no color emoji; equal-width digits.
+- No blank rows: a kind with no action gives that row to the next-ranked fact.
+- Open question for Alex: news lines show the outlet name or not.
