@@ -21,11 +21,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
       images row / Images tab use image AI (page/03 mediaRel) but off-topic pictures still showed.
 2. Headless: the 4 rows with cls 0.00325 at 390 (div#results-layout 214->218, react useEffect cleanup and others)
    make run.cjs exit 1 on main too (v193 and v194 identical): find the 4 px shift and fix it.
-0. FIRST: release branch v195 as-is (pushed 2026-12-06, built + tested, GATE.md v195 line present): `git fetch --depth=10
-   origin main v195`; if main moved past v194, rebranch from origin/main as the next free version, cherry-pick v195's
-   commit, rename its GATE line, rebuild; then `sh release.sh vNNN ...` (PR body = v195's commit message).
-   Then fix guard.py at its source: it counted a refused `release.sh v194` (version already used, nothing merged) as
-   this session's release and blocked the real one. Count only a release whose merge succeeded.
 3. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
    proposals stay unbuilt; where a proposal conflicts with task 1D (don't reorder facts), 1D wins.
