@@ -4841,8 +4841,8 @@ export const ladderStatus = () => ({ n: LAD.n, snip: LAD.snip, page: LAD.page, g
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v197
-const CT_VER = "v197";
+// clean-titles v198
+const CT_VER = "v198";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9015,8 +9015,14 @@ const topGap = () => {
   // moment the measurement was wrong (results regrouping or hidden, the keyboard, iOS's bounce at the top, a box out
   // of the flow, a layout box with no box of its own) and then stayed. Pulling up stays free.
   const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
-  if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
+  if (Math.abs(next - cur) >= 1) {
+    lay.style.setProperty("--ct-top", `${next}px`);
+    // The push must move the page by what was set; when it didn't (a margin collapsing through, a min-height...) the
+    // gap is measured again now, in this pass, so it settles before paint instead of jumping a frame later (v196)
+    if (!gapAgain && Math.abs(lay.getBoundingClientRect().top - layTop - (next - cur)) >= 1) { gapAgain = true; try { topGap(); } finally { gapAgain = false; } }
+  }
 };
+let gapAgain = false;
 
 // topGap is needed again unless everything that changed sits after the thing it found highest, in the results list or
 // endless scroll's line under it (a page going in under the results, its placeholder, a fold or sitelink row): then nothing above
@@ -11035,7 +11041,10 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px;
 /* Images tab: no side panel, full width */
 #results-layout.media-mode #sidebar-col,
 #results-layout.media-mode #image-filters-bar { display: none !important; }
-#results-layout { margin-top: var(--ct-top, 0px) !important; }
+/* flow-root (v196): as a plain block (phones) the first box's top margin (the answer card's 16 px) collapsed through
+   the layout, so --ct-top under 16 px moved nothing and topGap took two passes to land, the second after paint: a 4 px
+   jump of everything under the tabs (headless cls 0.00325 at 390). The desktop grid never collapsed. */
+#results-layout { margin-top: var(--ct-top, 0px) !important; display: flow-root; }
 html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 /* v153 ⚑: degoog's own glance placeholder (4 grey lines it draws while a slot panel is "pending", then clears when none
    comes) never shows, on any tab: on Web our AI spot already holds the space at its final size, elsewhere it was a box
@@ -12599,7 +12608,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v197): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v198): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

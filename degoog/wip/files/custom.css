@@ -110,7 +110,10 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px;
 /* Images tab: no side panel, full width */
 #results-layout.media-mode #sidebar-col,
 #results-layout.media-mode #image-filters-bar { display: none !important; }
-#results-layout { margin-top: var(--ct-top, 0px) !important; }
+/* flow-root (v196): as a plain block (phones) the first box's top margin (the answer card's 16 px) collapsed through
+   the layout, so --ct-top under 16 px moved nothing and topGap took two passes to land, the second after paint: a 4 px
+   jump of everything under the tabs (headless cls 0.00325 at 390). The desktop grid never collapsed. */
+#results-layout { margin-top: var(--ct-top, 0px) !important; display: flow-root; }
 html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 /* v153 ⚑: degoog's own glance placeholder (4 grey lines it draws while a slot panel is "pending", then clears when none
    comes) never shows, on any tab: on Web our AI spot already holds the space at its final size, elsewhere it was a box
