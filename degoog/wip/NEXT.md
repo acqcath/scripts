@@ -43,6 +43,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    (stale prices). Probe first: on ~20 product searches, count how often an unblocked result gives the card >=2 facts.
 5. PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
-6. Report cost: the PC job already reads each send's total_cost_usd (autoupdate-job.ps1); put the last send's cost and
+6. [claimed 2026-12-06 22:16 UTC] Report cost: the PC job already reads each send's total_cost_usd (autoupdate-job.ps1); put the last send's cost and
    prompt size on the status feed (`job.cost`, `job.chars`) so report-token fixes are based on numbers; trim flagPick
    only where the numbers show waste.
