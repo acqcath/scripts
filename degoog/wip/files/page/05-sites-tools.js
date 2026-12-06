@@ -147,17 +147,22 @@ document.addEventListener("click", async (e) => {
   else list.append(...rows);
 }, true);
 
-// People also ask, after the 3rd result: tap a question to see the best answer degoog finds for it
+// People also ask: tap a question to see the best answer degoog finds for it. Placed like every box (v199, page/08
+// placeAt): its worth = the needs call's "questions" block share x the mean fit of its best 3 questions (the answer
+// AI scores them against the search in /qs, the results' own scale); before the first result worth less, not drawn
+// when it beats none of them; only questions worth the result they push down stay (CT.blockPick). No AI: after the
+// 3rd result, as before.
 let paaFor = "";
 // 3rd visible result right now (degoog can redraw the list after People also ask was requested)
 const paaAnchor = () => [...(document.getElementById("results-list")?.querySelectorAll(".result-item, .ct-grp") || [])].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"))[2];
-let paaBox = null;
+let paaBox = null, paaAt = null;
+const paaPut = (box) => { const at = paaAt ? placeAt(paaAt.worth, paaAt.share) : null; if (at && at.before) at.before.before(box); else if (!at) paaAnchor()?.after(box); };
 
 const paa = () => {
   if (!webTab) return;
   if (paaFor === searchId()) {
     // list was redrawn and took the box with it: put it back
-    if (paaBox && !paaBox.isConnected) paaAnchor()?.after(paaBox);
+    if (paaBox && !paaBox.isConnected) paaPut(paaBox);
     return;
   }
   const list = document.getElementById("results-list");
@@ -175,6 +180,19 @@ const paa = () => {
       // Not in hand when the results came (or none): dropped for this search
       if (!j || !Array.isArray(j.q)) return;
       if (j.q.length < 2) return;
+      paaAt = null;
+      let qs = j.q;
+      const fmt = fmtNow(), share = CT.blockShare(fmt, ready("needs", key)?.b, "questions");
+      if (fmt && share != null && Array.isArray(j.s) && j.s.length === j.q.length) {
+        const worth = CT.boxWorth({ v: share }, j.s, "v");
+        const at = placeAt(worth, share, fmt);
+        if (at) {
+          if (!at.before) return; // worth more than none of the results: not drawn
+          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4).map((x) => x.t);
+          if (qs.length < 2) return;
+          paaAt = { worth, share };
+        }
+      }
       const box = document.createElement("div");
       box.id = "ct-qa";
       const h = document.createElement("h3");
@@ -229,7 +247,7 @@ const paa = () => {
       const own = (text) => (top) => { if (!top) return null; const u = used.get(top.url); if (u && u !== text) return null; used.set(top.url, text); return top; };
       const drop = (d) => { d.remove(); if (box.querySelectorAll("details").length < 2) { box.remove(); if (paaBox === box) paaBox = null; } }; // gone for good (not put back after a redraw)
       const items = [];
-      for (const raw of j.q) {
+      for (const raw of qs) {
         const text = fixCase(raw);
         const d = document.createElement("details");
         const s = document.createElement("summary");
@@ -291,7 +309,7 @@ const paa = () => {
       const idle = (f) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
       idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()));
       paaBox = fadeIn(box);
-      paaAnchor()?.after(box);
+      paaPut(box);
     })(ready("qs", key));
 };
 

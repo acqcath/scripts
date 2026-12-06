@@ -8,6 +8,7 @@
 - Small edit to this repo (a doc line, a note): add_repo(acqcath, scripts, access="push") FIRST, then ONE command: sparse clone (see "Fastest clone"), edit, commit, `git -c push.negotiate=true push -u origin <branch>` (use a new branch name; `git ls-remote origin <branch>` must print nothing before pushing: 2026-12-06 the reused name qs-times hit an old branch and PR #223 conflicted), `gh api repos/acqcath/scripts/pulls -f title=.. -f head=<branch> -f base=main -f body=.. --jq .number`, `gh api -X PUT repos/acqcath/scripts/pulls/<n>/merge -f merge_method=squash`. Never `gh pr create`/`gh pr merge` (GraphQL blocked), never `gh auth status` (always fails, irrelevant).
 - Slow = any failed or retried call, or more tool calls than the fast path lists (health check: 1 call, measured 0.4 s on 2026-12-04; small edit: add_repo + 1 command). Hit one → add the faster version here the same turn.
 - Read sections by grepping their heading, not keyword hits mid-file.
+- Start from origin/main, not the checkout you were given: it can be stale (2026-12-06 the v199 chat's checkout sat 12 commits behind, so it missed 3 releases, the lane/claim rules and a claim on its task 2). First command: `git fetch -q --depth=30 origin main && git checkout -q -B work origin/main`, then read QUICKSTART/NEXT.
 - Cap every exploratory command's output (`| head -c 3000`, `cut -c1-200`): one uncapped grep+sed printed 75 KB into a chat (2026-12-06).
 
 ## Every degoog chat, first: Flags

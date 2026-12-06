@@ -208,6 +208,23 @@ try { const c = JSON.parse(localStorage.getItem(SHOW_KEY) || "null"); if (c && t
 bridge("prefs", {}).then((j) => { if (j && typeof j === "object") try { localStorage.setItem(SHOW_KEY, JSON.stringify(j)); } catch {} }).catch(() => {});
 const used = (el) => el.classList.contains("ct-grouped");
 const shown = (el) => el.style.display !== "none" && !used(el);
+// Where a box goes (one rule for every box: page/08 groups, People also ask, a site's own box): before the first
+// shown result worth less than the box (CT.boxAt / boxSpot), with the worth of the result it pushes down (nw) and its
+// share, for CT.blockPick. null = no AI scores (caller keeps its old place). fmt defaults to this search's needs.
+const fmtNow = () => CT.fmtShares(ready("needs", searchId())?.f);
+const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
+const placeAt = (worth, share, fmt = fmtNow()) => {
+  const list = document.getElementById("results-list");
+  if (!list) return null;
+  const v = [...list.querySelectorAll(".result-item")].filter((el) => shown(el) && !info(el)?.video && !used(el));
+  if (!fmt || worth == null || !v.length) return null;
+  const rels = v.map((el) => info(el)?.ai);
+  const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
+  // at the end it pushes down the next page's results, which rank below the last one here
+  const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
+  return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
+};
+
 const groups = () => {
   if (!webTab || !SHOW) return;
   const list = document.getElementById("results-list");
@@ -297,17 +314,7 @@ const groups = () => {
   // Without the AI: degoog's own order, as before.
   const needs = ready("needs", key), fmt = CT.fmtShares(needs?.f);
   const bShare = (k) => CT.blockShare(fmt, needs?.b, k);
-  // where a box goes, the worth of the result it pushes down (nw) and its share, for CT.blockPick
-  const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
-  const place = (worth, share) => {
-    const v = [...list.querySelectorAll(".result-item")].filter((el) => shown(el) && !info(el)?.video && !used(el));
-    if (!fmt || worth == null || !v.length) return null;
-    const rels = v.map((el) => info(el)?.ai);
-    const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
-    // at the end it pushes down the next page's results, which rank below the last one here
-    const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
-    return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
-  };
+  const place = (worth, share) => placeAt(worth, share, fmt);
   const worthOf = (share, rels) => (share == null ? null : CT.boxWorth({ v: share }, rels, "v"));
   // A fetched search's results as box items (same shape as info()), the AI score riding along as ctRel
   const fetched = (name, forumOf) => {

@@ -127,7 +127,7 @@ const page = (q) => {
         const t = document.getElementById("results-tabs");
         if (t) t.innerHTML = ["Web", "Images", "Videos", "Forums", "News", "Science"].map((x, k) => { const type = k ? `tab:engine:${x.toLowerCase()}` : "web"; return `<div class="results-tab degoog-tab${(k ? x.toLowerCase() : "web") === tab ? " active" : ""}" data-type="${type}">${x}</div>`; }).join("") + '<div class="tools-wrap" id="tools-bar" style="display:none"></div>';
       }, { hdr: fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8"), q, tab });
-      const n = await p.evaluate(async (html) => {
+      const n = await p.evaluate(async ([html, more]) => {
         document.querySelectorAll("#results-page, #search-results, .results-page").forEach((e) => { e.style.display = ""; e.hidden = false; });
         document.body.classList.add("has-results");
         // Fonts settle first (they 404 here; the browser would otherwise swap to the fallback mid-check and every
@@ -135,13 +135,16 @@ const page = (q) => {
         await Promise.all([...document.fonts].map((f) => f.load().catch(() => {})));
         await document.fonts.ready;
         document.getElementById("results-list").innerHTML = html;
+        // degoog sets up endless scroll in the same task as the first results (setupInfinite): its "more" line is
+        // under the list from the start while another page can come (v199: the folded row waits for it to go)
+        if (more) { const s0 = document.createElement("div"); s0.className = "degoog-infinite"; document.getElementById("results-list").after(s0); }
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         window.__shifts = [];
         const t0 = performance.now();
         const name = (n) => !n ? "?" : n.nodeType !== 1 ? `#text in ${name(n.parentElement)}` : `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}${n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).join(".") : ""}`;
         new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__cls += e.value; window.__shifts.push(`${Math.round(e.startTime - t0)}ms ${e.value.toFixed(5)} ${e.sources.map((s) => `${name(s.node)} ${s.previousRect.y}->${s.currentRect.y} h${s.previousRect.height}->${s.currentRect.height}`).join(" | ")}`); } }).observe({ type: "layout-shift" });
         return document.querySelectorAll("#results-list .result-item").length;
-      }, html);
+      }, [html, !!html2]);
       // degoog's own glance placeholder (search-utils _showGlanceSkeleton on the slot stream's "pending"), then its sweep
       // when no panel came (clear): v153 ⚑, it showed 4 grey lines under the tabs and the results jumped ~160 px up
       await p.evaluate(async (ai) => {
@@ -181,7 +184,7 @@ const page = (q) => {
         const seen = (e) => e.getClientRects().length > 0;
         const before = [...main.querySelectorAll("#results-tabs > *, #at-a-glance > *, #results-sidebar > *, #results-list > *")].filter(seen);
         const pm0 = globalThis.__ctPass ? globalThis.__ctPass() : null;
-        const sen = document.createElement("div");
+        const sen = document.querySelector(".degoog-infinite") || document.createElement("div");
         sen.className = "degoog-infinite degoog-infinite--loading";
         sen.innerHTML = '<div class="degoog-infinite__skeleton"><div class="skeleton-results skeleton-results--more">' + '<div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line"></div></div>'.repeat(3) + "</div></div>";
         L.after(sen);
@@ -193,8 +196,14 @@ const page = (q) => {
         await new Promise((r) => setTimeout(r, 300));
         const pm1 = globalThis.__ctPass ? globalThis.__ctPass() : null;
         const ms = pm0 && pm1 ? Object.entries(pm1.ms).map(([k, v]) => [k, v - (pm0.ms[k] || 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ") : "";
-        return { lost: before.filter((e) => !e.isConnected || !seen(e)).length, ms, ahead };
-      }, html2) : { lost: 0, ms: "", ahead: 0 };
+        const lost = before.filter((e) => !e.isConnected || !seen(e)).length;
+        // v199: endless scroll runs out (degoog's teardownInfinite removes its line): the one folded row, if any
+        // result was folded, goes at the very bottom ("end": last = there, mid = somewhere else, none)
+        sen.remove();
+        await new Promise((r) => setTimeout(r, 900));
+        const er = document.querySelector(".ct-fold-end"), end = !er ? "none" : L.lastElementChild === er ? "last" : "mid";
+        return { lost, ms, ahead, end };
+      }, html2) : { lost: 0, ms: "", ahead: 0, end: "" };
       await p.mouse.wheel(0, 2500); await p.waitForTimeout(800);
       await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
       const r = await p.evaluate(() => ({ cls: window.__cls, shown: [...document.querySelectorAll("#results-list .result-item")].filter((e) => e.offsetParent).length, folds: document.querySelectorAll(".ct-fold").length, alts: document.querySelectorAll(".ct-alts").length, kp: (() => { const k = document.querySelector(".ct-kp"); if (!k || !k.offsetParent) return `none sw${document.documentElement.scrollWidth}`; const b = k.getBoundingClientRect(), f = document.querySelector("#results-list .result-item:not([style*=none])").getBoundingClientRect(); return `${Math.round(b.left)}-${Math.round(b.right)} top${Math.round(b.top - f.top)} vw${innerWidth} sw${document.documentElement.scrollWidth}`; })(), dates: document.querySelectorAll(".ct-date").length, shifts: window.__shifts }));
@@ -318,11 +327,11 @@ const page = (q) => {
       await p.setViewportSize({ width, height: 392 }); await p.waitForTimeout(200); await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(300);
       gaps.push(await firstGap());
       const want = width < 768 ? 16 : 20, band = Math.max(...gaps.filter((x) => x != null).map((x) => Math.abs(x - gaps[0])));
-      rows.push({ width, tab, q, results: n, ...r, gap, band, gaps: gaps.join(" "), lost: more.lost, ahead: more.ahead, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
+      rows.push({ width, tab, q, results: n, ...r, gap, band, gaps: gaps.join(" "), lost: more.lost, ahead: more.ahead, end: more.end, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
       await ctxB.close();
     }
   }
   await browser.close();
   console.table(rows);
-  process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost && !(Math.abs(r.gap) > 8) && !(r.band > 8)) ? 0 : 1;
+  process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost && r.end !== "mid" && !(Math.abs(r.gap) > 8) && !(r.band > 8)) ? 0 : 1;
 })();

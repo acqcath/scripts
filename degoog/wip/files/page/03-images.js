@@ -64,6 +64,7 @@ const visApply = () => {
       else if (p >= th.mid && el.dataset.ctUnrel && R && R.out.includes(el)) back.push(el);
     }
     for (const el of back) { R.out.splice(R.out.indexOf(el), 1); el.style.display = ""; delete el.dataset.ctUnrel; }
+    if (back.length && R && R.uf) { R.uf.out = R.uf.out.filter((x) => !back.includes(x)); back.forEach((x) => R.uf.why.delete(x)); }
     if (fold.length) { for (const el of fold) { el.style.display = "none"; el.dataset.ctUnrel = "1"; } mediaFoldAdd(kind, fold); }
     else if (back.length && R) mediaFoldAdd(kind, []);
   }
@@ -74,52 +75,73 @@ const mediaRel = (el, kind, text, title) => {
   readQuery();
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) { R?.btn?.closest(".ct-fold")?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
   let q0 = "";
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
   if (!CT.relJudgeable(q0)) return;
   const r = { title: text, snippet: "" };
-  if (CT.related(qWords, qIdent, text, 0, 99)) { R.rel.push(r); return; }
+  // the answer AI's score for this card's page (server ranks Images and Videos too since v199; inline.js keeps it)
+  const im = el.querySelector("img"), src = im?.getAttribute("src") || "";
+  const pg = IMGU.get(src) || IMGU.get(origOf(src)) || IMGU.get(im?.dataset.fallback || "") || "";
+  const ai = pg ? AIW.get(aiKey(pg)) : null;
+  if (ai) { R.bn = (R.bn || 0) + 1; if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); } }
+  if (CT.related(qWords, qIdent, text, 0, 99)) {
+    // names the search but the answer AI puts its page at or below the fold line: decided per batch (aiKeep's rule)
+    if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
+    R.rel.push(r); return;
+  }
   if ((String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3) return; // no real title ("Pin", none): nothing to judge, stays
   el.style.display = "none"; el.dataset.ctUnrel = "1";
-  if (!R.q.length) queueMicrotask(() => mediaFold(kind));
+  if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); }
   R.q.push([el, r]);
 };
 const mediaFold = (kind) => {
   const R = MR[kind];
-  const same = CT.topicOf(R.rel, qWords);
+  const qa = (R.qa || []).splice(0), bn = R.bn || 0;
+  R.bn = 0;
   const out = [];
+  // more than half of this batch's scored cards below the line: the line doesn't fit here, they stay
+  if (qa.length && qa.length * 2 <= bn) out.push(...qa.map(([el]) => el));
+  else for (const [el, r] of qa) { el.style.display = ""; delete el.dataset.ctUnrel; R.rel.push(r); }
+  const same = CT.topicOf(R.rel, qWords);
   for (const [el, r] of R.q.splice(0)) { if (same(r)) { el.style.display = ""; delete el.dataset.ctUnrel; } else out.push(el); }
   if (out.length) mediaFoldAdd(kind, out);
 };
-const mediaFoldAdd = (kind, out) => {
+// v199: the folded pictures/videos (off-topic, duplicates) wait hidden in place; ONE row after the grid offers them,
+// only once endless scroll ran out (page/02 ufRow, mediaEnd). R.out: off-topic ones (the image AI may still bring
+// one back, see visApply); R.uf: the row's state.
+const mediaFoldAdd = (kind, out, why = "u") => {
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] };
-  R.out.push(...out);
-  const n = R.out.length;
-  const first = R.out[0];
-  if (!n) { R.btn?.closest(".ct-fold")?.remove(); R.btn = null; return; }
-  const grid = first.closest(".image-grid, .video-grid") || first.parentElement;
-  if (!grid) return;
-  let row = R.btn?.closest(".ct-fold");
-  if (!row) {
-    row = mk("div", "ct-fold ct-fold-img");
-    const b = mk("button", "ct-fold-b", "");
-    b.type = "button"; b.setAttribute("aria-expanded", "false");
-    row.append(b);
-    b.addEventListener("click", () => { let n = 0; for (const x of R.out.splice(0)) { x.style.display = ""; delete x.dataset.ctUnrel; fadeIn(x, n++); } row.remove(); R.btn = null; });
-    R.btn = b;
-  }
-  const w = kind === "video" ? "video" : "image";
-  R.btn.replaceChildren(`${n} unrelated ${w}${n > 1 ? "s" : ""}`, mk("span", "ct-chev", "⌄"));
-  grid.after(row); // after the grid, so it stays at the end as more load
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R.uf || R.uf.key !== key) R.uf = ufNew(key);
+  if (why === "u") R.out.push(...out);
+  ufAdd(R.uf, out, why);
+  R.uf.out = R.uf.out.filter((el) => R.uf.open || (el.isConnected && el.style.display === "none"));
+  mediaEnd(kind);
 };
+const ME = { t: 0, last: 0 };
+const mediaEnd = (kind) => {
+  const R = MR[kind], st = R && R.uf;
+  if (!st || st.key !== searchId()) return;
+  if (!st.out.length) { st.row?.remove(); st.row = null; return; }
+  const grid = st.out[0].closest(".image-grid, .video-grid") || st.out[0].parentElement;
+  if (!grid) return;
+  const sen = document.querySelector(".media-scroll-sentinel");
+  const idle = !sen || (!sen.childElementCount && sen.getBoundingClientRect().top < innerHeight + 400);
+  const quiet = performance.now() - ME.last >= 1500;
+  if (!st.row && !(idle && quiet)) { clearTimeout(ME.t); ME.t = setTimeout(() => { try { mediaEnd(kind); } catch {} }, 1600); return; }
+  if (!st.row) st.row = ufRow(st, "ct-fold-img"); else st.lab();
+  if (grid.nextElementSibling !== st.row) grid.after(st.row);
+};
+// a new card resets the 1.5 s quiet time; scrolling to the end re-checks (degoog loads the next page there)
+const mediaSeen = () => { ME.last = performance.now(); };
+addEventListener("scroll", () => { for (const k of ["image", "video"]) if (MR[k]?.uf?.out.length && !MR[k].uf.row) { clearTimeout(ME.t); ME.t = setTimeout(() => { try { mediaEnd(k); } catch {} }, 1600); } }, { passive: true });
 // Image/video preview panel: the picture and the title open the page in one tap (like Google; degoog's picture opened
 // a zoom view and only the button visited), and its "more images" strip leaves out what the grid folded or hid
 // Unsolved-search learning (M5): which kind of block a link you open sat in goes to the server (its own private
 // log; no address is sent). Layout only: it nudges block shares for searches with the same needs profile.
-const SEEN_KIND = [[".ct-forum", "forums"], [".ct-paper", "papers"], [".ct-news", "news"], [".ct-video", "video"], [".ct-imgs", "image"], [".ct-kp", "info"], [".ct-ans, .ct-ai, #at-a-glance", "answer"], [".result-item", "web"]];
+const SEEN_KIND = [[".ct-forum", "forums"], [".ct-paper", "papers"], [".ct-news", "news"], [".ct-video", "video"], [".ct-site", "web"], [".ct-imgs", "image"], [".ct-kp", "info"], [".ct-ans, .ct-ai, #at-a-glance", "answer"], [".result-item", "web"]];
 document.addEventListener("click", (e) => {
   const a = e.target?.closest?.("a[href]");
   if (!a || !/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
@@ -310,9 +332,10 @@ const card = (el, isImage) => {
   }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
-  if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) return; mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
+  mediaSeen();
+  if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
-  if (imgDup(el, text)) return;
+  if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
   visQueue(el, "image");
   if (src && host !== raw) src.textContent = host;

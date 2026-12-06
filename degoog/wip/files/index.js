@@ -2562,6 +2562,7 @@ export const NEEDS = {
     info: "A fact panel about one person, place, organization or thing", answer: "A short direct answer shown above the results",
     product: "A product panel with one specific product's price, specs, rating and release date",
     related: "Other searches people make about this, to narrow it down or look at it from another side",
+    questions: "Questions other people ask about this, each with a short answer",
     web: "A list of ordinary web pages about it" }],
   s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
     chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],
@@ -3673,7 +3674,7 @@ export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) =
 }]));
 const ctResults = async (result, query, params) => {
   const type = String((params && params.type) || "web");
-  if (!result || !Array.isArray(result.results) || !query || type === "videos") return;
+  if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const q = String(query).trim().slice(0, 300);
   const rs = result.results.slice(0, 60);
   if (!rs.length || q.startsWith("!")) return;
@@ -3719,7 +3720,7 @@ const rankPart = async (result, q, rs, type) => {
     let run = INFL.get(key);
     if (!run) {
       const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-      const docs = rs.map((r) => (type === "images" ? `${stripT(r.title)}. Picture from ${host(r.url)}` : `${stripT(r.title)}. ${stripT(r.snippet)}`).slice(0, 1200));
+      const docs = rs.map((r) => (type === "images" ? `${stripT(r.title)}. Picture from ${host(r.url)}` : type === "videos" ? `${stripT(r.title)}. Video from ${host(r.url)}` : `${stripT(r.title)}. ${stripT(r.snippet)}`).slice(0, 1200));
       const sents = [];
       if (type === "web" && (QLIKE.test(q) || q.split(/\s+/).length >= 2)) rs.slice(0, 6).forEach((r, i) => sentences(r.snippet).slice(0, 4).forEach((x) => sents.push([i, x])));
       run = (async () => {
@@ -3984,9 +3985,12 @@ export const routes = [
     path: "/qs",
     async handler(req) {
       const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
-      let qs = [];
+      let qs = [], sc = null;
       try { if (!skip(norm(q))) qs = await questions(q); } catch {}
-      return new Response(JSON.stringify({ q: qs }), { headers: { "Content-Type": "application/json", "Cache-Control": qs.length ? "private, max-age=3600" : "no-store" } });
+      // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
+      // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
+      if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}
+      return new Response(JSON.stringify(sc ? { q: qs, s: sc } : { q: qs }), { headers: { "Content-Type": "application/json", "Cache-Control": qs.length ? "private, max-age=3600" : "no-store" } });
     },
   },
   {
