@@ -230,6 +230,19 @@ test("flag: the PC job's reason a send failed shows on /status until the next se
   expect((await status()).job.failed).toBeUndefined();
 });
 
+test("flag: the last send's cost and prompt size show on /status (job.cost, job.chars; NEXT task 6)", async () => {
+  const srv = await import("../files/index.js");
+  const rt = (p) => srv.routes.find((x) => x.path === p);
+  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
+  const status = async () => (await (await rt("/status").handler(new Request("http://l/status"))).json());
+  const p = await flags("prompt=1");
+  await flags("sent=1&issue=0&ids=0&cost=0.123456");
+  const j = (await status()).job;
+  expect(j.cost).toBe(0.1235); expect(j.chars).toBe(p.prompt.length);
+  await flags("sent=1&issue=0&ids=0&cost="); // claude gave no cost: none shown, not a stale one
+  expect((await status()).job.cost).toBeUndefined();
+});
+
 test("flag: handled reports are cleared from the server once their release is installed and told", async () => {
   const srv = await import("../files/index.js");
   const list = [{ id: 1, q: "a" }, { id: 2, q: "b" }, { id: 3, q: "c", handed: 5 }, { id: 4, q: "d" }];

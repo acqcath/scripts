@@ -2266,7 +2266,7 @@ const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = s
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
-const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0 }; // why: the PC job's last reason a send failed (v106)
+const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
 export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing result"], ["outdated", "Outdated"],
   ["order", "Wrong order"], ["layout", "Looks off"], ["broken", "Broken"], ["slow", "Slow"]];
@@ -3763,7 +3763,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -3833,6 +3833,9 @@ export const routes = [
         // stays waiting for the next send; no ids = an old job: everything
         const sp = new URL(req.url).searchParams, F = readFlags(), now = Date.now();
         FLAG_JOB.sent = now; FLAG_JOB.why = "";
+        // what that send cost (the PC passes claude -p's total_cost_usd) and how long its prompt was, on /status as
+        // job.cost / job.chars, so report-token trims are based on numbers
+        const cost = parseFloat(sp.get("cost")); FLAG_JOB.cost = Number.isFinite(cost) && cost >= 0 ? Math.round(cost * 1e4) / 1e4 : null; FLAG_JOB.chars = FLAG_JOB.pchars;
         const ids = sp.has("ids") ? new Set(String(sp.get("ids")).split(",").filter(Boolean).map(Number)) : null;
         for (const f of F.list) if (!f.handed && (!ids || ids.has(+f.id))) f.handed = now;
         if (i && (!ids || sp.get("issue") === "1")) F.issueAt = i.t;
@@ -3842,7 +3845,7 @@ export const routes = [
       // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
-      if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now(); const pk = flagPick(open, i ? i.text : ""); return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt: (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'") }); }
+      if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now(); const pk = flagPick(open, i ? i.text : ""), prompt = (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },
@@ -4838,8 +4841,8 @@ export const ladderStatus = () => ({ n: LAD.n, snip: LAD.snip, page: LAD.page, g
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v196
-const CT_VER = "v196";
+// clean-titles v197
+const CT_VER = "v197";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12596,7 +12599,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v196): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v197): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -416,7 +416,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :423
   - `rankPart` :430
 
-## server/12-routes.js (581 lines)
+## server/12-routes.js (584 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -424,47 +424,47 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctStatusSoon` :47
   - route `/flag` :53
   - route `/flags` :73
-  - route `/fixednews` :100
-  - route `/vis` :111
-  - route `/status` :124
-  - route `/needs` :134
-  - route `/seen` :147
-  - route `/shape` :153
-  - route `/askai` :159
-  - route `/glance` :165
-  - route `/sumai` :171
-  - route `/sides` :177
-  - route `/speed` :183
-  - route `/cut` :189
-  - route `/rank` :195
-  - route `/near` :206
-  - route `/fix` :216
-  - route `/qs` :236
-  - route `/relay` :247
-  - route `/sites` :267
-  - route `/why` :285
-  - route `/wd` :290
-  - route `/product` :299
-  - route `/qv` :312
-  - route `/qvs` :320
-  - route `/arch` :329
-  - route `/kp` :337
-  - route `/ctx` :346
-  - route `/sports` :357
-  - route `/cmu` :365
-  - route `/eol` :373
-  - route `/aiimg` :383
-  - route `/seo` :393
-  - route `/history` :404
-  - route `/import` :414
-  - route `/delete` :420
-  - route `/refind` :426
-  - route `/rec` :432
-  - route `/prefs` :437
-  - route `/perf` :443
-  - route `/learn` :459
-  - route `/yt` :472
-  - route `/hd` :482
+  - route `/fixednews` :103
+  - route `/vis` :114
+  - route `/status` :127
+  - route `/needs` :137
+  - route `/seen` :150
+  - route `/shape` :156
+  - route `/askai` :162
+  - route `/glance` :168
+  - route `/sumai` :174
+  - route `/sides` :180
+  - route `/speed` :186
+  - route `/cut` :192
+  - route `/rank` :198
+  - route `/near` :209
+  - route `/fix` :219
+  - route `/qs` :239
+  - route `/relay` :250
+  - route `/sites` :270
+  - route `/why` :288
+  - route `/wd` :293
+  - route `/product` :302
+  - route `/qv` :315
+  - route `/qvs` :323
+  - route `/arch` :332
+  - route `/kp` :340
+  - route `/ctx` :349
+  - route `/sports` :360
+  - route `/cmu` :368
+  - route `/eol` :376
+  - route `/aiimg` :386
+  - route `/seo` :396
+  - route `/history` :407
+  - route `/import` :417
+  - route `/delete` :423
+  - route `/refind` :429
+  - route `/rec` :435
+  - route `/prefs` :440
+  - route `/perf` :446
+  - route `/learn` :462
+  - route `/yt` :475
+  - route `/hd` :485
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23

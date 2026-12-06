@@ -39,6 +39,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    the title-mismatch rule in `pageBlocked` (keep refusal codes + challenge marks).
 5. PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
-6. [claimed 2026-12-06 22:16 UTC] Report cost: the PC job already reads each send's total_cost_usd (autoupdate-job.ps1); put the last send's cost and
-   prompt size on the status feed (`job.cost`, `job.chars`) so report-token fixes are based on numbers; trim flagPick
-   only where the numbers show waste.
+6. Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
+   Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
+   where the numbers show waste; no numbers yet = leave it.
