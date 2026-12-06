@@ -1,6 +1,7 @@
 # clean-titles: quickstart (read this instead of all of HANDOFF.md; grep HANDOFF.md for details)
 
 ## Fast paths (use these exactly; read the rest only when the task needs it)
+- Open tasks / hand-offs: degoog/wip/NEXT.md is the only place (account-independent). Read it after this file; a chat leaving work open updates it in its last PR; a scheduled hand-off prompt is one line pointing to it.
 - Snippet / top box / folding design: degoog/wip/SNIPPETS.md is the spec (moved 2026-12-05 from a private claude.ai page). Read it before touching the top box, meanings or folding; write every decision Alex makes there word for word in the same turn; never summarize it into a handoff. The width-sweep check is degoog/wip/sweep.patch (`git apply`).
 - Another Claude account (Alex may switch): everything needed is in this repo + the status feed. On the new account: connect GitHub (acqcath/scripts), import memory from the export file Alex keeps, and on the PC run `claude auth logout` then `claude auth login` (new account). The PC job's old reports-session id then comes back "not found" and it makes a new reports session by itself (autoupdate-job.ps1 line ~202); no repo change needed.
 - Health/status check: no clone. One command: `curl -s 'https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=3h' | tail -1` (fields: `ver`, `flags` = reports waiting, `issue`, `job`, `eng`). Answer from it, done.
