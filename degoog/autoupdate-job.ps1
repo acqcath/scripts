@@ -124,7 +124,7 @@ function SendReportsCore {
     if (-not $c) { Log "$(Get-Date -Format s) reports check: no degoog container found (engine $(if ($ctPodman) { 'podman' } else { 'docker' }))"; return }
     [IO.File]::WriteAllText($js, @'
 const port = process.env.DEGOOG_PORT || 4444;
-const q = process.argv[2] === "why" ? `!cleantitles bridge flags why=${encodeURIComponent(process.argv.slice(3).join(" "))}` : process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}` : "!cleantitles bridge flags prompt=1";
+const q = process.argv[2] === "why" ? `!cleantitles bridge flags why=${encodeURIComponent(process.argv.slice(3).join(" "))}` : process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}&cost=${process.argv[5] || ""}` : "!cleantitles bridge flags prompt=1";
 const r = await fetch(`http://127.0.0.1:${port}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
 const j = await r.json();
 // degoog may escape quotes too: decode every entity it can produce (live-test.ps1 does the same); no html = say why
@@ -203,7 +203,9 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     if ($r.ok) {
       # only what this prompt carried is marked sent (a ⚑ saved meanwhile, or one left out to fit, goes next)
       $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
-      $mk = (docker exec $c bun /tmp/ct-flags.js sent $ids $iss 2>&1 | Out-String)
+      # the send's cost goes to /status (job.cost; job.chars = its prompt size, known to the server)
+      $cArg = if ($null -ne $r.cost) { $r.cost.ToString([Globalization.CultureInfo]::InvariantCulture) } else { '' }
+      $mk = (docker exec $c bun /tmp/ct-flags.js sent $ids $iss $cArg 2>&1 | Out-String)
       "$(Get-Date -Format s) sent $($w.n) report(s) to $id" | Set-Content -Path $stamp
       $n0 = if ($cnt[0] -eq $id) { [int]$cnt[1] } else { 0 }; Set-Content -Path $cntF -Value "$id $($n0 + 1)"
       if ($null -ne $r.cost) {
