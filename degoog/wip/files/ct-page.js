@@ -1,5 +1,5 @@
-// clean-titles v197
-const CT_VER = "v197";
+// clean-titles v198
+const CT_VER = "v198";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4172,8 +4172,14 @@ const topGap = () => {
   // moment the measurement was wrong (results regrouping or hidden, the keyboard, iOS's bounce at the top, a box out
   // of the flow, a layout box with no box of its own) and then stayed. Pulling up stays free.
   const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
-  if (Math.abs(next - cur) >= 1) lay.style.setProperty("--ct-top", `${next}px`);
+  if (Math.abs(next - cur) >= 1) {
+    lay.style.setProperty("--ct-top", `${next}px`);
+    // The push must move the page by what was set; when it didn't (a margin collapsing through, a min-height...) the
+    // gap is measured again now, in this pass, so it settles before paint instead of jumping a frame later (v196)
+    if (!gapAgain && Math.abs(lay.getBoundingClientRect().top - layTop - (next - cur)) >= 1) { gapAgain = true; try { topGap(); } finally { gapAgain = false; } }
+  }
 };
+let gapAgain = false;
 
 // topGap is needed again unless everything that changed sits after the thing it found highest, in the results list or
 // endless scroll's line under it (a page going in under the results, its placeholder, a fold or sitelink row): then nothing above
