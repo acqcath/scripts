@@ -5,8 +5,9 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
 1. Big work gate: before building anything big, weigh every serious route, probe the riskiest assumption cheaply,
    set a kill signal; the release is blocked until that is written in degoog/wip/GATE.md (see its header).
 2. One merged release per session, then hand off (QUICKSTART rule 000). A second release here is blocked.
-   Hand-off = write the open work into degoog/wip/NEXT.md (in the release PR), then try a scheduled chat
-   (create_trigger one-shot, run_once_at now + 1 min, prompt = the self-contained task list, initiation
+   Hand-off = write the open work into degoog/wip/NEXT.md (in the release PR), then try scheduled chats (one per
+   independent task, max 3: NEXT.md "Parallel lanes"; each claims its task first)
+   (create_trigger one-shot, run_once_at now + 1 min, prompt = the one line NEXT.md gives, initiation
    human_request, push on). If that call is refused or needs approval (scheduled runs can't create scheduled tasks),
    NEXT.md still holds the work. Never a timer/polling scheduled task as a fallback (the user, 2026-12-06: wastes
    tokens; same reason the PC has one sleeping watcher and no timers). Instead:

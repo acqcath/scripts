@@ -3,7 +3,14 @@
 Why: memory, chat text and scheduled-task prompts belong to one Claude account and don't move to another; the repo does
 (2026-12-06: the v194 task list and old design talk existed only on the old account). So:
 - Any chat that leaves work open writes it here, self-contained, in its last PR (done tasks deleted, not ticked).
-- A scheduled hand-off prompt is ONE line: "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task 1."
+- Parallel lanes (the user, 2026-12-06: liked several chats at once): a hand-off schedules ONE chat per independent
+  open task, at most 3 at a time (more = usage-limit bursts and merge conflicts), each prompt ONE line: "degoog: read
+  degoog/wip/NEXT.md and QUICKSTART.md, then do task N." Tasks that touch the same module or depend on each other
+  are one lane. Releases stay safe in parallel: release.sh refuses a number main already used (exit 3 = rebranch
+  from origin/main as the next number) and each chat still releases once.
+- Claim first: a chat's FIRST push (small-edit path, before any build) marks its task `[claimed <UTC time>]` here,
+  so no other chat takes it; a claim older than 3 h with no open PR is free again. No task given = the first
+  unclaimed one.
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Open (2026-12-06)
