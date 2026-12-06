@@ -24,7 +24,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    from real signals; folded/unrelated results only as one row at the very end, shown only when endless scroll ran out
    (SNIPPETS 2026-12-05); People also ask placed by how its questions rank against the results; relevance check on
    every tab and box (porn images on non-porn searches): relevance, not filtering.
-3. Top box redesign: being revised with Alex (SNIPPETS.md 2026-12-06). Build only what SNIPPETS.md says is decided.
+3. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it, probe the lookup
+   ladder first). Unapproved proposals stay unbuilt; where a proposal conflicts with task 1D (don't reorder facts), 1D wins.
 4. Blocked sites (Claude's pick, Alex 2026-12-06: "figure out the best option ... skipping the blocked sites entirely, or ... finding it thru alternatives"):
    never fight blocks. (a) Detect: a fetched page whose title doesn't match its result's title (captcha/"are you a
    robot" served as 200) = blocked, same as 403/429/503 after the existing curl-impersonate retry. (b) Skip: remember
@@ -36,3 +37,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    (stale prices). Probe first: on ~20 product searches, count how often an unblocked result gives the card >=2 facts.
 5. PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
+6. Report cost: the PC job already reads each send's total_cost_usd (autoupdate-job.ps1); put the last send's cost and
+   prompt size on the status feed (`job.cost`, `job.chars`) so report-token fixes are based on numbers; trim flagPick
+   only where the numbers show waste.
