@@ -178,6 +178,7 @@ export const glanceFor = (b) => {
     speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
     if (v) GLANCE.ok++;
+    try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
     // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
     try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
     return v;
