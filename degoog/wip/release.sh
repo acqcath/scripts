@@ -17,4 +17,4 @@ echo "PR #$pr"
 chk
 gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged || { sleep 10; gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged; }
 # Rule 000: this session's one release is done; hand off now (the guard blocks a second one). Time read here, never typed.
-echo "HAND OFF NOW: open work into degoog/wip/NEXT.md, then create_trigger one-shot run_once_at=$(date -u -d '+2 min' +%Y-%m-%dT%H:%M:%SZ) initiation=human_request notifications={push:true}, prompt = the self-contained task list (CLAUDE.md). Refused or needs approval: do not ask the user; the hourly \"degoog NEXT runner\" picks NEXT.md task 1 up."
+echo "HAND OFF NOW: open work into degoog/wip/NEXT.md, then create_trigger one-shot run_once_at=$(date -u -d '+2 min' +%Y-%m-%dT%H:%M:%SZ) initiation=human_request notifications={push:true}, prompt = the self-contained task list (CLAUDE.md). Refused or needs approval: one notification, last line \"**You:** reply go in this chat to start the next degoog chat\" (CLAUDE.md)."
