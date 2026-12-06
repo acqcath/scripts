@@ -7,8 +7,9 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
 2. One merged release per session, then hand off (QUICKSTART rule 000). A second release here is blocked.
    Hand-off = write the open work into degoog/wip/NEXT.md (in the release PR), then try a scheduled chat
    (create_trigger one-shot, run_once_at now + 1 min, prompt = the self-contained task list, initiation
-   human_request, push on). If that call is refused or needs approval (scheduled runs can't create scheduled tasks;
-   an hourly safety-net runner was refused by the auto-mode classifier, 2026-12-06), NEXT.md still holds the work:
+   human_request, push on). If that call is refused or needs approval (scheduled runs can't create scheduled tasks),
+   NEXT.md still holds the work. Never a timer/polling scheduled task as a fallback (the user, 2026-12-06: wastes
+   tokens; same reason the PC has one sleeping watcher and no timers). Instead:
    end with ONE notification whose last line is "**You:** reply 'go' in this chat to start the next degoog chat"
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
 Messages and notifications to the user: when they must do something, it is the LAST line, starting "**You:**".
