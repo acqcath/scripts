@@ -358,8 +358,9 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   const cards = [...document.querySelectorAll(".image-card")];
   const hidden = cards.filter((c) => c.style.display === "none").map((c) => c.querySelector(".image-source").textContent).sort();
   expect(hidden).toEqual(["es.eporner.com", "ge.xhamster.desi"]);
+  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
   const b = document.querySelector(".ct-fold-img .ct-fold-b");
-  expect(b.textContent).toContain("2 unrelated images");
+  expect(b.textContent).toContain("2 folded · off-topic");
   b.click();
   expect(cards.every((c) => c.style.display !== "none")).toBe(true);
   expect(document.querySelector(".ct-fold-img")).toBe(null);
@@ -373,7 +374,8 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   const { document, errors } = await run("sensors graphic transparent", { type: "videos", res });
   const hidden = [...document.querySelectorAll(".video-card")].filter((c) => c.style.display === "none").map((c) => c.querySelector(".video-source").textContent);
   expect(hidden).toEqual(["xvideos.com"]);
-  expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 unrelated video");
+  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
+  expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 folded · off-topic");
   expect(errors).toEqual([]);
 });
 
@@ -417,7 +419,8 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   expect(cards.filter((c) => c.style.display === "none").map(src)).toEqual(["spam.com"]); // its title says kalimba, its picture doesn't
   expect(cards.find((c) => src(c) === "d.com").style.display).toBe(""); // words rule folded it, the AI sees a kalimba
   expect(cards.some((c) => c.classList.contains("ct-vpend"))).toBe(false);
-  expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 unrelated image");
+  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
+  expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 folded · off-topic");
   cards[0].classList.add("selected");
   const panel = document.createElement("div");
   panel.innerHTML = `<div id="media-preview-info"></div><div id="media-preview-more"><div class="media-preview-more-grid"><button class="media-preview-more-item"><img src="/x"></button></div></div>`;
@@ -1022,7 +1025,12 @@ test("unrelated results fold even when the first batch had no shared search word
   const { shown, document } = await twoBatches("qzxqz");
   expect(shown.filter((t) => /insurance/i.test(t))).toEqual([]);
   expect(shown).toContain("Thing 25");
-  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).toContain("10 unrelated results");
+  // v199: no row mid-list; one row at the very bottom once endless scroll ran out (no "more" line here: 600 ms)
+  expect(document.querySelector(".ct-fold-unrel")).toBe(null);
+  await new Promise((r) => setTimeout(r, 700));
+  const end = document.querySelector(".ct-fold-end");
+  expect(end.textContent).toContain("13 folded · off-topic");
+  expect(document.getElementById("results-list").lastElementChild).toBe(end);
 });
 test("Forums never folds unrelated threads (the user, v142)", async () => {
   const res = offTopicRes("qzxqz"), aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
@@ -1036,9 +1044,10 @@ test("Forums never folds unrelated threads (the user, v142)", async () => {
 test("a result naming nothing of the search folds despite an AI yes and two engines", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 14].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { visible, folds } = await run("qzxqz", { res, aiw });
+  const { visible, document } = await run("qzxqz", { res, aiw });
   expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["Thing 0", "Thing 4", "Thing 5"]);
-  expect(folds.map((e) => e.textContent).join(" ")).toContain("1 unrelated result");
+  await new Promise((r) => setTimeout(r, 700));
+  expect(document.querySelector(".ct-fold-end").textContent).toContain("1 folded · off-topic");
 });
 
 // v145 ⚑: a card for another place than the search means ("pgh" read as an airport code's city) is asked again for
@@ -1088,21 +1097,107 @@ test("People also ask answers are in the rows before any tap", async () => {
     expect(d.querySelector("a.ct-qa-src .ct-qa-tt")?.textContent || "").toContain("answered");
   }
 });
-// v147 ⚑: unrelated results fold back like the site folds ("Hide N unrelated" / "Show less")
-test("the unrelated fold opens and folds back", async () => {
+// v147 ⚑ / v199: the folded row opens and folds back; they open in place (where they ranked), not under the row
+test("the bottom folded row opens in place and folds back", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
   const { document } = await run("qzxqz", { res, aiw });
-  const row = document.querySelector(".ct-fold-unrel"), b = row.querySelector(".ct-fold-b");
+  await new Promise((r) => setTimeout(r, 700));
+  const row = document.querySelector(".ct-fold-end"), b = row.querySelector(".ct-fold-b");
   const hidden = () => [...document.querySelectorAll("#results-list > .result-item")].filter((e) => /insurance/i.test(e.textContent) && e.style.display === "none").length;
+  const order = () => [...document.querySelectorAll("#results-list > .result-item")].map((e) => e.querySelector("a.result-title").textContent);
+  const before = order();
   expect(hidden()).toBe(2);
   b.click();
   expect(hidden()).toBe(0);
-  expect(b.textContent).toContain("Hide 2 unrelated");
-  document.querySelector(".ct-fold-unrel.ct-fold-less .ct-fold-b").click();
+  expect(order()).toEqual(before);
+  expect(document.getElementById("results-list").lastElementChild).toBe(row);
+  expect(b.textContent).toContain("Hide 2 folded");
+  b.click();
   expect(hidden()).toBe(2);
-  expect(document.querySelector(".ct-fold-less")).toBe(null);
-  expect(b.textContent).toContain("2 unrelated results");
+  expect(b.textContent).toContain("2 folded · off-topic");
+});
+// v199 (SNIPPETS.md 2026-12-05): while endless scroll can still load more (its "more" line is there) the row never
+// shows; once degoog removes that line (no next page), it shows at the very bottom
+test("the folded row waits for endless scroll to run out", async () => {
+  const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const { document, fire } = await run("qzxqz", { res, aiw });
+  const sen = document.createElement("div"); sen.className = "degoog-infinite";
+  document.getElementById("results-list").after(sen);
+  fire([sen]);
+  await new Promise((r) => setTimeout(r, 700));
+  fire([]);
+  expect(document.querySelector(".ct-fold-end")).toBe(null);
+  sen.remove(); fire([]);
+  await new Promise((r) => setTimeout(r, 700));
+  expect(document.querySelector(".ct-fold-end").textContent).toContain("2 folded");
+});
+// v199 (a): a site's extra results become its own box when they fit the search well (worth the result the box pushes
+// down) and are different pages; a weak fit or the same page told again stays a fold line. Made-up sites.
+const siteRes = (titles) => [
+  { title: "Brookvale ferry overview", url: "https://lead.example/brookvale-ferry", snippet: "Brookvale ferry times.", engines: ["a"] },
+  ...titles.map((t, i) => ({ title: t, url: `https://docs.zedferry.example/${t.toLowerCase().replace(/\W+/g, "-")}`, snippet: `Brookvale ferry ${t}.`, engines: ["a"] })),
+  ...Array.from({ length: 5 }, (_, i) => ({ title: `Brookvale ferry guide ${i}`, url: `https://other${i}.example/brookvale-ferry`, snippet: "Brookvale ferry.", engines: ["a"] })),
+];
+const siteRun = async (titles, siteP) => {
+  const res = siteRes(titles);
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: /zedferry/.test(r.url) ? siteP : 0.3, best: null }]);
+  return run("brookvale ferry", { res, aiw, engines: 20, bridge: { needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, b: { web: 1 } } } } } });
+};
+const DIFF = ["Brookvale ferry timetable", "Brookvale ferry fares and passes", "Brookvale ferry parking", "Brookvale ferry accessibility", "Brookvale ferry lost property"];
+test("a site's extra results that fit well and differ get their own box", async () => {
+  const { document } = await siteRun(DIFF, 0.9);
+  const box = document.querySelector(".ct-site");
+  expect(box.querySelector(".ct-gh").textContent).toContain("More from");
+  expect(box.querySelectorAll(".ct-fi").length).toBe(3);
+  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).not.toContain("more from");
+});
+test("a site's extra results that fit weakly stay a fold line", async () => {
+  const { document } = await siteRun(DIFF, 0.1);
+  expect(document.querySelector(".ct-site")).toBe(null);
+  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).toContain("3 more from");
+});
+test("one page told again (titles alike) stays a fold line even when it fits", async () => {
+  const { document } = await siteRun(["Brookvale ferry timetable page 1", "Brookvale ferry timetable page 2", "Brookvale ferry timetable page 3", "Brookvale ferry timetable page 4", "Brookvale ferry timetable page 5"], 0.9);
+  expect(document.querySelector(".ct-site")).toBe(null);
+});
+// v199 (c): People also ask goes where it's worth more than the results (same rule as every box), not after result 3
+const paaRun = (s, share) => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Brookvale bridge facts ${i}`, url: `https://site${i}.com/brookvale-bridge`, snippet: "The Brookvale bridge is long.", engines: ["a"] }));
+  const aiw = res.map((r, i) => [r.url.replace(/^https:\/\//, ""), { p: 0.9 - i * 0.1, best: null }]);
+  const qs = { q: ["How long is the Brookvale bridge?", "Who built the Brookvale bridge?", "When did the Brookvale bridge open?"], s };
+  return run("brookvale bridge", { res, aiw, engines: 40, bridge: { qs: { data: qs }, needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, b: { web: 1, questions: share } } } } } });
+};
+test("People also ask is placed by its worth against the results", async () => {
+  const { document } = await paaRun([0.9, 0.85, 0.8], 0.7);
+  // worth 0.7 x 0.85 = 0.595: before the first result worth less (result 4, 0.5)
+  const box = document.getElementById("ct-qa");
+  const prev = box.previousElementSibling;
+  expect(prev.querySelector("a.result-title").textContent).toBe("Brookvale bridge facts 3");
+  expect(box.querySelectorAll("details").length).toBe(3);
+});
+test("People also ask worth more than none of the results is not drawn", async () => {
+  const { document } = await paaRun([0.05, 0.04, 0.03], 0.2);
+  expect(document.getElementById("ct-qa")).toBe(null);
+});
+// v199 (d): an Images card whose title shares a search word but whose page the answer AI puts below the fold line
+// folds (made-up adult site); a batch where most cards fall below the line keeps them (the line doesn't fit there)
+const imgRun = (lowN) => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Brookvale lighthouse photo ${i}`, url: `https://pics${i}.example/brookvale-lighthouse-${i}`, thumbnail: `https://pics${i}.example/t${i}.jpg` }));
+  const aiw = res.map((r, i) => [r.url.replace(/^https:\/\//, ""), { p: i < lowN ? 0.001 : 0.8, best: null }]);
+  return run("brookvale lighthouse", { type: "images", res, aiw, store: { "ct-sites-auto": JSON.stringify({ auto: [], fold: 0.02 }) } });
+};
+test("Images: a card naming the search folds when the answer AI says its page isn't about it", async () => {
+  const { document } = await imgRun(2);
+  await new Promise((r) => setTimeout(r, 10));
+  const hidden = [...document.querySelectorAll(".image-card")].filter((c) => c.style.display === "none").length;
+  expect(hidden).toBe(2);
+});
+test("Images: when most cards fall below the line, the line isn't used", async () => {
+  const { document } = await imgRun(6);
+  await new Promise((r) => setTimeout(r, 10));
+  expect([...document.querySelectorAll(".image-card")].filter((c) => c.style.display === "none").length).toBe(0);
 });
 // v148 ⚑: every picture tile has a visible frame while its picture loads (Images grid: the expected shape; result
 // thumbnails on Videos/News/Web: their fixed box shimmers). Made-up pictures.

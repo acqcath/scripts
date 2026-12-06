@@ -63,14 +63,68 @@ const tabPass = () => {
   const last = fresh[fresh.length - 1];
   if (low.length && low.length < fresh.length) { let at = last; for (const el of low) { if (el !== at) at.after(el); at = el; } }
 };
+// One folded row, at the very bottom (v199; SNIPPETS.md 2026-12-05, the user: "it would be at the bottom of the page
+// and would only show if there were too few results"). Folded results (off-topic: ctUnrel; duplicates: ctDup) stay
+// hidden where they ranked; no row mid-list or per batch. The row "N folded · off-topic, duplicates" goes at the very
+// end once endless scroll truly ran out: on list tabs degoog removes its "more" line (.degoog-infinite,
+// infinite-scroll.tsx teardownInfinite: no next page, or the next page came back empty) and it stays gone 600 ms; on
+// Images/Videos (mediaEnd) its sentinel sits in reach with no load running and no card has come for 1.5 s. One tap
+// restores them in place; the row stays where it was on screen (the page is scrolled by what opened above it).
+// st: { key, out: [elements], why: Map(el -> "u" | "d"), row, open, since }
+const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null });
+const UF = ufNew("");
+const ufFlag = (w) => (w === "d" ? "ctDup" : "ctUnrel");
+const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el)) { st.why.set(el, why); st.out.push(el); } };
+const ufRow = (st, cls) => {
+  const row = mk("div", `ct-fold ct-fold-unrel ct-fold-end${cls ? " " + cls : ""}`);
+  const b = mk("button", "ct-fold-b", "");
+  b.type = "button"; b.setAttribute("aria-expanded", "false");
+  row.append(b);
+  st.lab = () => {
+    const n = st.out.length, ks = ["u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : "off-topic"));
+    b.replaceChildren(st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`, mk("span", st.open ? "ct-chev ct-chev-up" : "ct-chev", "⌄"));
+    b.setAttribute("aria-expanded", String(st.open));
+  };
+  b.addEventListener("click", () => {
+    const y0 = row.getBoundingClientRect().top;
+    st.open = !st.open;
+    st.out.forEach((el, n) => { const f = ufFlag(st.why.get(el)); if (st.open) { el.style.display = ""; delete el.dataset[f]; fadeIn(el, n); } else { el.style.display = "none"; el.dataset[f] = "1"; } });
+    const dy = row.getBoundingClientRect().top - y0;
+    if (dy) scrollBy(0, dy);
+    st.lab();
+  });
+  st.lab();
+  return row;
+};
+// List tabs (Web, Forums, News, Science): run in every pass and once more after the 600 ms wait
+const ufCheck = () => {
+  const key = searchId();
+  if (UF.key !== key) { UF.row?.remove(); Object.assign(UF, ufNew(key)); }
+  const list = document.getElementById("results-list");
+  if (!list) return;
+  if (!UF.open) UF.out = UF.out.filter((el) => el.isConnected && el.style.display === "none");
+  if (!UF.out.length) { UF.row?.remove(); UF.row = null; return; }
+  if (document.querySelector(".degoog-infinite")) { UF.since = 0; if (UF.row && !UF.open) { UF.row.remove(); UF.row = null; } return; }
+  const now = performance.now();
+  if (!UF.since) { UF.since = now; setTimeout(() => { try { ufCheck(); } catch {} }, 650); return; }
+  if (now - UF.since < 600) return;
+  if (!UF.row) UF.row = ufRow(UF); else UF.lab();
+  if (list.lastElementChild !== UF.row) list.append(UF.row);
+};
 // Relevance, one rule for every topic and tab (core related): a result that shows no sign of being about the
 // search (none of its words, one engine only, not an identifier lookup's top 3) goes to the end of the batch it came
-// in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
+// in, hidden where it ranked and offered in the one row at the very bottom (ufCheck). Decided before paint; nothing is
+// filtered by topic.
 const relPlanned = new WeakSet();
 // v185: the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
 // P(on topic) on TREC DL 2019 is <= 0.05, else the lowest calibrated block's top; status eval.rel.fold/lowOff). At or
 // below it a result isn't about the search (the first result too, since v146); no line yet = the AI folds nothing.
 const aiAbout = (p) => FOLD == null || p > FOLD;
+// v199 (relevance on every tab and box: off-topic pictures showed on searches they had nothing to do with, their
+// titles sharing a word with the search): the same line for every box's items and every Images/Videos card. A set
+// where it would drop more than half of the scored items isn't judged by it (the line was drawn on web pages; a
+// picture's short title may score lower overall): those keep the word rule only.
+const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -129,40 +183,7 @@ const relPass = () => {
   const shown = fresh.filter((el) => !out.includes(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped"));
   if (!out.length || !shown.length) return;
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
-  const row = mk("div", "ct-fold ct-fold-unrel");
-  const label = `${out.length} unrelated result${out.length > 1 ? "s" : ""}`;
-  const b = mk("button", "ct-fold-b", label);
-  b.type = "button";
-  b.setAttribute("aria-expanded", "false");
-  b.append(mk("span", "ct-chev", "⌄"));
-  row.append(b);
-  const last = fresh[fresh.length - 1];
-  last.after(row);
-  row.after(...out);
-  // Opens and folds back like the site folds (v147 ⚑): "Hide N unrelated" on the line, "Show less" after the last;
-  // folding from the bottom puts the line back on screen
-  const less = mk("div", "ct-fold ct-fold-unrel ct-fold-less");
-  const lb = mk("button", "ct-fold-b", "Show less");
-  lb.type = "button"; lb.append(mk("span", "ct-chev ct-chev-up", "⌄"));
-  less.append(lb);
-  let open = false;
-  const toggle = (fromBottom) => {
-    open = !open;
-    b.setAttribute("aria-expanded", String(open));
-    b.querySelector(".ct-chev").classList.toggle("ct-chev-up", open);
-    if (open) {
-      out.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n); });
-      out[out.length - 1].after(less);
-      b.firstChild.textContent = `Hide ${out.length} unrelated`;
-      return;
-    }
-    out.forEach((el) => { el.style.display = "none"; el.dataset.ctUnrel = "1"; });
-    less.remove();
-    b.firstChild.textContent = label;
-    if (fromBottom) { const r = row.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) scrollBy(0, r.top - innerHeight / 3); }
-  };
-  b.addEventListener("click", () => toggle(false));
-  lb.addEventListener("click", () => toggle(true));
+  ufAdd(UF, out, "u");
 };
 // Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
 // loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
@@ -241,6 +262,7 @@ const listPass = () => {
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
   p.dups.forEach((r) => hide(r, "ctDup"));
+  ufAdd(UF, p.dups.map((r) => r.el), "d"); // offered in the bottom row (fold, never hide)
   p.hidden.forEach((r) => hide(r, "ctHide"));
   p.capped.forEach((r) => hide(r, "ctCap")); // still usable as sitelinks, like v49
   for (const f of p.folds.values()) f.items.forEach((r) => hide(r, f.sim ? "ctSim" : "ctCap")); // copies never become sitelinks
@@ -260,14 +282,45 @@ const listPass = () => {
   }
   for (const [site, f] of p.folds) { LP.pend.push({ site, label: f.label, sim: f.sim, after: f.after.el, els: f.items.map((r) => r.el) }); }
 };
+// A site's extra results (past the 2 per site) as its own box instead of "N more from <site>" (v199): when at least 2
+// of them fit the search well enough to be worth the result the box pushes down (the answer AI's score x the text
+// share vs that result's worth: CT.blockPick, the rule every box uses; how many = how many pass, up to 4) and they
+// are different things, not one thread / one product told again (every title like the site's first: CT.vidSimilar).
+// No AI scores, or nothing below to compare with: the fold line, as before. Returns the boxed elements + the box.
+const siteBox = (f, els) => {
+  if (!webTab || els.length < 2) return null;
+  const fmt = fmtNow();
+  if (!fmt) return null;
+  const sc = (el) => AIW.get(aiKey(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""))?.p;
+  let below = f.after.nextElementSibling;
+  while (below && !(below.classList.contains("result-item") && below.style.display !== "none" && !below.classList.contains("ct-grouped"))) below = below.nextElementSibling;
+  const bs = below ? sc(below) : undefined;
+  if (typeof bs !== "number") return null;
+  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, 4, 2);
+  if (pick.length < 2) return null;
+  const t0 = f.after.querySelector("a.result-title")?.textContent || "";
+  if (pick.every((p) => CT.vidSimilar(t0, p.el.querySelector("a.result-title")?.textContent || ""))) return null;
+  const label = f.label || f.site;
+  const s = section("ct-site", `More from ${label}`);
+  const row = mk("div", "ct-list");
+  for (const p of pick) { const r = info(p.el); if (!r) continue; row.append(forumRow({ ...r, forum: label })); p.el.classList.add("ct-grouped"); }
+  if (!row.children.length) { s.remove(); return null; }
+  s.append(row);
+  endOf(f.after).after(s);
+  return Object.assign(pick.map((p) => p.el).filter((el) => el.classList.contains("ct-grouped")), { box: s });
+};
 // Folds go in after the boxes (sitelinks, Discussions) took what they use, in the same pass, so counts are final
 const foldPass = () => {
   if (!LP || !LP.pend.length) return;
   const pend = LP.pend;
   LP.pend = [];
   for (const f of pend) {
-    const els = f.els.filter((el) => el.isConnected && !el.classList.contains("ct-grouped"));
+    let els = f.els.filter((el) => el.isConnected && !el.classList.contains("ct-grouped"));
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
+    // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
+    // signals, not a fixed rule (siteBox)
+    const boxed = f.sim || f.step ? null : siteBox(f, els);
+    if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
     const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
     const b = mk("button", "ct-fold-b", label);

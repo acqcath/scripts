@@ -2569,6 +2569,7 @@ export const NEEDS = {
     info: "A fact panel about one person, place, organization or thing", answer: "A short direct answer shown above the results",
     product: "A product panel with one specific product's price, specs, rating and release date",
     related: "Other searches people make about this, to narrow it down or look at it from another side",
+    questions: "Questions other people ask about this, each with a short answer",
     web: "A list of ordinary web pages about it" }],
   s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
     chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],
@@ -3680,7 +3681,7 @@ export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) =
 }]));
 const ctResults = async (result, query, params) => {
   const type = String((params && params.type) || "web");
-  if (!result || !Array.isArray(result.results) || !query || type === "videos") return;
+  if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const q = String(query).trim().slice(0, 300);
   const rs = result.results.slice(0, 60);
   if (!rs.length || q.startsWith("!")) return;
@@ -3726,7 +3727,7 @@ const rankPart = async (result, q, rs, type) => {
     let run = INFL.get(key);
     if (!run) {
       const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-      const docs = rs.map((r) => (type === "images" ? `${stripT(r.title)}. Picture from ${host(r.url)}` : `${stripT(r.title)}. ${stripT(r.snippet)}`).slice(0, 1200));
+      const docs = rs.map((r) => (type === "images" ? `${stripT(r.title)}. Picture from ${host(r.url)}` : type === "videos" ? `${stripT(r.title)}. Video from ${host(r.url)}` : `${stripT(r.title)}. ${stripT(r.snippet)}`).slice(0, 1200));
       const sents = [];
       if (type === "web" && (QLIKE.test(q) || q.split(/\s+/).length >= 2)) rs.slice(0, 6).forEach((r, i) => sentences(r.snippet).slice(0, 4).forEach((x) => sents.push([i, x])));
       run = (async () => {
@@ -3991,9 +3992,12 @@ export const routes = [
     path: "/qs",
     async handler(req) {
       const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
-      let qs = [];
+      let qs = [], sc = null;
       try { if (!skip(norm(q))) qs = await questions(q); } catch {}
-      return new Response(JSON.stringify({ q: qs }), { headers: { "Content-Type": "application/json", "Cache-Control": qs.length ? "private, max-age=3600" : "no-store" } });
+      // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
+      // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
+      if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}
+      return new Response(JSON.stringify(sc ? { q: qs, s: sc } : { q: qs }), { headers: { "Content-Type": "application/json", "Cache-Control": qs.length ? "private, max-age=3600" : "no-store" } });
     },
   },
   {
@@ -4841,8 +4845,8 @@ export const ladderStatus = () => ({ n: LAD.n, snip: LAD.snip, page: LAD.page, g
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v198
-const CT_VER = "v198";
+// clean-titles v199
+const CT_VER = "v199";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6897,14 +6901,68 @@ const tabPass = () => {
   const last = fresh[fresh.length - 1];
   if (low.length && low.length < fresh.length) { let at = last; for (const el of low) { if (el !== at) at.after(el); at = el; } }
 };
+// One folded row, at the very bottom (v199; SNIPPETS.md 2026-12-05, the user: "it would be at the bottom of the page
+// and would only show if there were too few results"). Folded results (off-topic: ctUnrel; duplicates: ctDup) stay
+// hidden where they ranked; no row mid-list or per batch. The row "N folded · off-topic, duplicates" goes at the very
+// end once endless scroll truly ran out: on list tabs degoog removes its "more" line (.degoog-infinite,
+// infinite-scroll.tsx teardownInfinite: no next page, or the next page came back empty) and it stays gone 600 ms; on
+// Images/Videos (mediaEnd) its sentinel sits in reach with no load running and no card has come for 1.5 s. One tap
+// restores them in place; the row stays where it was on screen (the page is scrolled by what opened above it).
+// st: { key, out: [elements], why: Map(el -> "u" | "d"), row, open, since }
+const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null });
+const UF = ufNew("");
+const ufFlag = (w) => (w === "d" ? "ctDup" : "ctUnrel");
+const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el)) { st.why.set(el, why); st.out.push(el); } };
+const ufRow = (st, cls) => {
+  const row = mk("div", `ct-fold ct-fold-unrel ct-fold-end${cls ? " " + cls : ""}`);
+  const b = mk("button", "ct-fold-b", "");
+  b.type = "button"; b.setAttribute("aria-expanded", "false");
+  row.append(b);
+  st.lab = () => {
+    const n = st.out.length, ks = ["u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : "off-topic"));
+    b.replaceChildren(st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`, mk("span", st.open ? "ct-chev ct-chev-up" : "ct-chev", "⌄"));
+    b.setAttribute("aria-expanded", String(st.open));
+  };
+  b.addEventListener("click", () => {
+    const y0 = row.getBoundingClientRect().top;
+    st.open = !st.open;
+    st.out.forEach((el, n) => { const f = ufFlag(st.why.get(el)); if (st.open) { el.style.display = ""; delete el.dataset[f]; fadeIn(el, n); } else { el.style.display = "none"; el.dataset[f] = "1"; } });
+    const dy = row.getBoundingClientRect().top - y0;
+    if (dy) scrollBy(0, dy);
+    st.lab();
+  });
+  st.lab();
+  return row;
+};
+// List tabs (Web, Forums, News, Science): run in every pass and once more after the 600 ms wait
+const ufCheck = () => {
+  const key = searchId();
+  if (UF.key !== key) { UF.row?.remove(); Object.assign(UF, ufNew(key)); }
+  const list = document.getElementById("results-list");
+  if (!list) return;
+  if (!UF.open) UF.out = UF.out.filter((el) => el.isConnected && el.style.display === "none");
+  if (!UF.out.length) { UF.row?.remove(); UF.row = null; return; }
+  if (document.querySelector(".degoog-infinite")) { UF.since = 0; if (UF.row && !UF.open) { UF.row.remove(); UF.row = null; } return; }
+  const now = performance.now();
+  if (!UF.since) { UF.since = now; setTimeout(() => { try { ufCheck(); } catch {} }, 650); return; }
+  if (now - UF.since < 600) return;
+  if (!UF.row) UF.row = ufRow(UF); else UF.lab();
+  if (list.lastElementChild !== UF.row) list.append(UF.row);
+};
 // Relevance, one rule for every topic and tab (core related): a result that shows no sign of being about the
 // search (none of its words, one engine only, not an identifier lookup's top 3) goes to the end of the batch it came
-// in, folded under "N unrelated results ⌄" (one tap shows them). Decided before paint; nothing is filtered by topic.
+// in, hidden where it ranked and offered in the one row at the very bottom (ufCheck). Decided before paint; nothing is
+// filtered by topic.
 const relPlanned = new WeakSet();
 // v185: the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
 // P(on topic) on TREC DL 2019 is <= 0.05, else the lowest calibrated block's top; status eval.rel.fold/lowOff). At or
 // below it a result isn't about the search (the first result too, since v146); no line yet = the AI folds nothing.
 const aiAbout = (p) => FOLD == null || p > FOLD;
+// v199 (relevance on every tab and box: off-topic pictures showed on searches they had nothing to do with, their
+// titles sharing a word with the search): the same line for every box's items and every Images/Videos card. A set
+// where it would drop more than half of the scored items isn't judged by it (the line was drawn on web pages; a
+// picture's short title may score lower overall): those keep the word rule only.
+const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const relPass = () => {
   const list = document.getElementById("results-list");
@@ -6963,40 +7021,7 @@ const relPass = () => {
   const shown = fresh.filter((el) => !out.includes(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped"));
   if (!out.length || !shown.length) return;
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
-  const row = mk("div", "ct-fold ct-fold-unrel");
-  const label = `${out.length} unrelated result${out.length > 1 ? "s" : ""}`;
-  const b = mk("button", "ct-fold-b", label);
-  b.type = "button";
-  b.setAttribute("aria-expanded", "false");
-  b.append(mk("span", "ct-chev", "⌄"));
-  row.append(b);
-  const last = fresh[fresh.length - 1];
-  last.after(row);
-  row.after(...out);
-  // Opens and folds back like the site folds (v147 ⚑): "Hide N unrelated" on the line, "Show less" after the last;
-  // folding from the bottom puts the line back on screen
-  const less = mk("div", "ct-fold ct-fold-unrel ct-fold-less");
-  const lb = mk("button", "ct-fold-b", "Show less");
-  lb.type = "button"; lb.append(mk("span", "ct-chev ct-chev-up", "⌄"));
-  less.append(lb);
-  let open = false;
-  const toggle = (fromBottom) => {
-    open = !open;
-    b.setAttribute("aria-expanded", String(open));
-    b.querySelector(".ct-chev").classList.toggle("ct-chev-up", open);
-    if (open) {
-      out.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctUnrel; fadeIn(el, n); });
-      out[out.length - 1].after(less);
-      b.firstChild.textContent = `Hide ${out.length} unrelated`;
-      return;
-    }
-    out.forEach((el) => { el.style.display = "none"; el.dataset.ctUnrel = "1"; });
-    less.remove();
-    b.firstChild.textContent = label;
-    if (fromBottom) { const r = row.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) scrollBy(0, r.top - innerHeight / 3); }
-  };
-  b.addEventListener("click", () => toggle(false));
-  lb.addEventListener("click", () => toggle(true));
+  ufAdd(UF, out, "u");
 };
 // Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
 // loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
@@ -7075,6 +7100,7 @@ const listPass = () => {
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
   p.dups.forEach((r) => hide(r, "ctDup"));
+  ufAdd(UF, p.dups.map((r) => r.el), "d"); // offered in the bottom row (fold, never hide)
   p.hidden.forEach((r) => hide(r, "ctHide"));
   p.capped.forEach((r) => hide(r, "ctCap")); // still usable as sitelinks, like v49
   for (const f of p.folds.values()) f.items.forEach((r) => hide(r, f.sim ? "ctSim" : "ctCap")); // copies never become sitelinks
@@ -7094,14 +7120,45 @@ const listPass = () => {
   }
   for (const [site, f] of p.folds) { LP.pend.push({ site, label: f.label, sim: f.sim, after: f.after.el, els: f.items.map((r) => r.el) }); }
 };
+// A site's extra results (past the 2 per site) as its own box instead of "N more from <site>" (v199): when at least 2
+// of them fit the search well enough to be worth the result the box pushes down (the answer AI's score x the text
+// share vs that result's worth: CT.blockPick, the rule every box uses; how many = how many pass, up to 4) and they
+// are different things, not one thread / one product told again (every title like the site's first: CT.vidSimilar).
+// No AI scores, or nothing below to compare with: the fold line, as before. Returns the boxed elements + the box.
+const siteBox = (f, els) => {
+  if (!webTab || els.length < 2) return null;
+  const fmt = fmtNow();
+  if (!fmt) return null;
+  const sc = (el) => AIW.get(aiKey(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""))?.p;
+  let below = f.after.nextElementSibling;
+  while (below && !(below.classList.contains("result-item") && below.style.display !== "none" && !below.classList.contains("ct-grouped"))) below = below.nextElementSibling;
+  const bs = below ? sc(below) : undefined;
+  if (typeof bs !== "number") return null;
+  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, 4, 2);
+  if (pick.length < 2) return null;
+  const t0 = f.after.querySelector("a.result-title")?.textContent || "";
+  if (pick.every((p) => CT.vidSimilar(t0, p.el.querySelector("a.result-title")?.textContent || ""))) return null;
+  const label = f.label || f.site;
+  const s = section("ct-site", `More from ${label}`);
+  const row = mk("div", "ct-list");
+  for (const p of pick) { const r = info(p.el); if (!r) continue; row.append(forumRow({ ...r, forum: label })); p.el.classList.add("ct-grouped"); }
+  if (!row.children.length) { s.remove(); return null; }
+  s.append(row);
+  endOf(f.after).after(s);
+  return Object.assign(pick.map((p) => p.el).filter((el) => el.classList.contains("ct-grouped")), { box: s });
+};
 // Folds go in after the boxes (sitelinks, Discussions) took what they use, in the same pass, so counts are final
 const foldPass = () => {
   if (!LP || !LP.pend.length) return;
   const pend = LP.pend;
   LP.pend = [];
   for (const f of pend) {
-    const els = f.els.filter((el) => el.isConnected && !el.classList.contains("ct-grouped"));
+    let els = f.els.filter((el) => el.isConnected && !el.classList.contains("ct-grouped"));
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
+    // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
+    // signals, not a fixed rule (siteBox)
+    const boxed = f.sim || f.step ? null : siteBox(f, els);
+    if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
     const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
     const b = mk("button", "ct-fold-b", label);
@@ -7423,6 +7480,7 @@ const visApply = () => {
       else if (p >= th.mid && el.dataset.ctUnrel && R && R.out.includes(el)) back.push(el);
     }
     for (const el of back) { R.out.splice(R.out.indexOf(el), 1); el.style.display = ""; delete el.dataset.ctUnrel; }
+    if (back.length && R && R.uf) { R.uf.out = R.uf.out.filter((x) => !back.includes(x)); back.forEach((x) => R.uf.why.delete(x)); }
     if (fold.length) { for (const el of fold) { el.style.display = "none"; el.dataset.ctUnrel = "1"; } mediaFoldAdd(kind, fold); }
     else if (back.length && R) mediaFoldAdd(kind, []);
   }
@@ -7433,52 +7491,73 @@ const mediaRel = (el, kind, text, title) => {
   readQuery();
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) { R?.btn?.closest(".ct-fold")?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
   let q0 = "";
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
   if (!CT.relJudgeable(q0)) return;
   const r = { title: text, snippet: "" };
-  if (CT.related(qWords, qIdent, text, 0, 99)) { R.rel.push(r); return; }
+  // the answer AI's score for this card's page (server ranks Images and Videos too since v199; inline.js keeps it)
+  const im = el.querySelector("img"), src = im?.getAttribute("src") || "";
+  const pg = IMGU.get(src) || IMGU.get(origOf(src)) || IMGU.get(im?.dataset.fallback || "") || "";
+  const ai = pg ? AIW.get(aiKey(pg)) : null;
+  if (ai) { R.bn = (R.bn || 0) + 1; if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); } }
+  if (CT.related(qWords, qIdent, text, 0, 99)) {
+    // names the search but the answer AI puts its page at or below the fold line: decided per batch (aiKeep's rule)
+    if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
+    R.rel.push(r); return;
+  }
   if ((String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3) return; // no real title ("Pin", none): nothing to judge, stays
   el.style.display = "none"; el.dataset.ctUnrel = "1";
-  if (!R.q.length) queueMicrotask(() => mediaFold(kind));
+  if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); }
   R.q.push([el, r]);
 };
 const mediaFold = (kind) => {
   const R = MR[kind];
-  const same = CT.topicOf(R.rel, qWords);
+  const qa = (R.qa || []).splice(0), bn = R.bn || 0;
+  R.bn = 0;
   const out = [];
+  // more than half of this batch's scored cards below the line: the line doesn't fit here, they stay
+  if (qa.length && qa.length * 2 <= bn) out.push(...qa.map(([el]) => el));
+  else for (const [el, r] of qa) { el.style.display = ""; delete el.dataset.ctUnrel; R.rel.push(r); }
+  const same = CT.topicOf(R.rel, qWords);
   for (const [el, r] of R.q.splice(0)) { if (same(r)) { el.style.display = ""; delete el.dataset.ctUnrel; } else out.push(el); }
   if (out.length) mediaFoldAdd(kind, out);
 };
-const mediaFoldAdd = (kind, out) => {
+// v199: the folded pictures/videos (off-topic, duplicates) wait hidden in place; ONE row after the grid offers them,
+// only once endless scroll ran out (page/02 ufRow, mediaEnd). R.out: off-topic ones (the image AI may still bring
+// one back, see visApply); R.uf: the row's state.
+const mediaFoldAdd = (kind, out, why = "u") => {
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] };
-  R.out.push(...out);
-  const n = R.out.length;
-  const first = R.out[0];
-  if (!n) { R.btn?.closest(".ct-fold")?.remove(); R.btn = null; return; }
-  const grid = first.closest(".image-grid, .video-grid") || first.parentElement;
-  if (!grid) return;
-  let row = R.btn?.closest(".ct-fold");
-  if (!row) {
-    row = mk("div", "ct-fold ct-fold-img");
-    const b = mk("button", "ct-fold-b", "");
-    b.type = "button"; b.setAttribute("aria-expanded", "false");
-    row.append(b);
-    b.addEventListener("click", () => { let n = 0; for (const x of R.out.splice(0)) { x.style.display = ""; delete x.dataset.ctUnrel; fadeIn(x, n++); } row.remove(); R.btn = null; });
-    R.btn = b;
-  }
-  const w = kind === "video" ? "video" : "image";
-  R.btn.replaceChildren(`${n} unrelated ${w}${n > 1 ? "s" : ""}`, mk("span", "ct-chev", "⌄"));
-  grid.after(row); // after the grid, so it stays at the end as more load
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R.uf || R.uf.key !== key) R.uf = ufNew(key);
+  if (why === "u") R.out.push(...out);
+  ufAdd(R.uf, out, why);
+  R.uf.out = R.uf.out.filter((el) => R.uf.open || (el.isConnected && el.style.display === "none"));
+  mediaEnd(kind);
 };
+const ME = { t: 0, last: 0 };
+const mediaEnd = (kind) => {
+  const R = MR[kind], st = R && R.uf;
+  if (!st || st.key !== searchId()) return;
+  if (!st.out.length) { st.row?.remove(); st.row = null; return; }
+  const grid = st.out[0].closest(".image-grid, .video-grid") || st.out[0].parentElement;
+  if (!grid) return;
+  const sen = document.querySelector(".media-scroll-sentinel");
+  const idle = !sen || (!sen.childElementCount && sen.getBoundingClientRect().top < innerHeight + 400);
+  const quiet = performance.now() - ME.last >= 1500;
+  if (!st.row && !(idle && quiet)) { clearTimeout(ME.t); ME.t = setTimeout(() => { try { mediaEnd(kind); } catch {} }, 1600); return; }
+  if (!st.row) st.row = ufRow(st, "ct-fold-img"); else st.lab();
+  if (grid.nextElementSibling !== st.row) grid.after(st.row);
+};
+// a new card resets the 1.5 s quiet time; scrolling to the end re-checks (degoog loads the next page there)
+const mediaSeen = () => { ME.last = performance.now(); };
+addEventListener("scroll", () => { for (const k of ["image", "video"]) if (MR[k]?.uf?.out.length && !MR[k].uf.row) { clearTimeout(ME.t); ME.t = setTimeout(() => { try { mediaEnd(k); } catch {} }, 1600); } }, { passive: true });
 // Image/video preview panel: the picture and the title open the page in one tap (like Google; degoog's picture opened
 // a zoom view and only the button visited), and its "more images" strip leaves out what the grid folded or hid
 // Unsolved-search learning (M5): which kind of block a link you open sat in goes to the server (its own private
 // log; no address is sent). Layout only: it nudges block shares for searches with the same needs profile.
-const SEEN_KIND = [[".ct-forum", "forums"], [".ct-paper", "papers"], [".ct-news", "news"], [".ct-video", "video"], [".ct-imgs", "image"], [".ct-kp", "info"], [".ct-ans, .ct-ai, #at-a-glance", "answer"], [".result-item", "web"]];
+const SEEN_KIND = [[".ct-forum", "forums"], [".ct-paper", "papers"], [".ct-news", "news"], [".ct-video", "video"], [".ct-site", "web"], [".ct-imgs", "image"], [".ct-kp", "info"], [".ct-ans, .ct-ai, #at-a-glance", "answer"], [".result-item", "web"]];
 document.addEventListener("click", (e) => {
   const a = e.target?.closest?.("a[href]");
   if (!a || !/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
@@ -7669,9 +7748,10 @@ const card = (el, isImage) => {
   }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
-  if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) return; mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
+  mediaSeen();
+  if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
-  if (imgDup(el, text)) return;
+  if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
   visQueue(el, "image");
   if (src && host !== raw) src.textContent = host;
@@ -8243,17 +8323,22 @@ document.addEventListener("click", async (e) => {
   else list.append(...rows);
 }, true);
 
-// People also ask, after the 3rd result: tap a question to see the best answer degoog finds for it
+// People also ask: tap a question to see the best answer degoog finds for it. Placed like every box (v199, page/08
+// placeAt): its worth = the needs call's "questions" block share x the mean fit of its best 3 questions (the answer
+// AI scores them against the search in /qs, the results' own scale); before the first result worth less, not drawn
+// when it beats none of them; only questions worth the result they push down stay (CT.blockPick). No AI: after the
+// 3rd result, as before.
 let paaFor = "";
 // 3rd visible result right now (degoog can redraw the list after People also ask was requested)
 const paaAnchor = () => [...(document.getElementById("results-list")?.querySelectorAll(".result-item, .ct-grp") || [])].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"))[2];
-let paaBox = null;
+let paaBox = null, paaAt = null;
+const paaPut = (box) => { const at = paaAt ? placeAt(paaAt.worth, paaAt.share) : null; if (at && at.before) at.before.before(box); else if (!at) paaAnchor()?.after(box); };
 
 const paa = () => {
   if (!webTab) return;
   if (paaFor === searchId()) {
     // list was redrawn and took the box with it: put it back
-    if (paaBox && !paaBox.isConnected) paaAnchor()?.after(paaBox);
+    if (paaBox && !paaBox.isConnected) paaPut(paaBox);
     return;
   }
   const list = document.getElementById("results-list");
@@ -8271,6 +8356,19 @@ const paa = () => {
       // Not in hand when the results came (or none): dropped for this search
       if (!j || !Array.isArray(j.q)) return;
       if (j.q.length < 2) return;
+      paaAt = null;
+      let qs = j.q;
+      const fmt = fmtNow(), share = CT.blockShare(fmt, ready("needs", key)?.b, "questions");
+      if (fmt && share != null && Array.isArray(j.s) && j.s.length === j.q.length) {
+        const worth = CT.boxWorth({ v: share }, j.s, "v");
+        const at = placeAt(worth, share, fmt);
+        if (at) {
+          if (!at.before) return; // worth more than none of the results: not drawn
+          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4).map((x) => x.t);
+          if (qs.length < 2) return;
+          paaAt = { worth, share };
+        }
+      }
       const box = document.createElement("div");
       box.id = "ct-qa";
       const h = document.createElement("h3");
@@ -8325,7 +8423,7 @@ const paa = () => {
       const own = (text) => (top) => { if (!top) return null; const u = used.get(top.url); if (u && u !== text) return null; used.set(top.url, text); return top; };
       const drop = (d) => { d.remove(); if (box.querySelectorAll("details").length < 2) { box.remove(); if (paaBox === box) paaBox = null; } }; // gone for good (not put back after a redraw)
       const items = [];
-      for (const raw of j.q) {
+      for (const raw of qs) {
         const text = fixCase(raw);
         const d = document.createElement("details");
         const s = document.createElement("summary");
@@ -8387,7 +8485,7 @@ const paa = () => {
       const idle = (f) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
       idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()));
       paaBox = fadeIn(box);
-      paaAnchor()?.after(box);
+      paaPut(box);
     })(ready("qs", key));
 };
 
@@ -9445,6 +9543,23 @@ try { const c = JSON.parse(localStorage.getItem(SHOW_KEY) || "null"); if (c && t
 bridge("prefs", {}).then((j) => { if (j && typeof j === "object") try { localStorage.setItem(SHOW_KEY, JSON.stringify(j)); } catch {} }).catch(() => {});
 const used = (el) => el.classList.contains("ct-grouped");
 const shown = (el) => el.style.display !== "none" && !used(el);
+// Where a box goes (one rule for every box: page/08 groups, People also ask, a site's own box): before the first
+// shown result worth less than the box (CT.boxAt / boxSpot), with the worth of the result it pushes down (nw) and its
+// share, for CT.blockPick. null = no AI scores (caller keeps its old place). fmt defaults to this search's needs.
+const fmtNow = () => CT.fmtShares(ready("needs", searchId())?.f);
+const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
+const placeAt = (worth, share, fmt = fmtNow()) => {
+  const list = document.getElementById("results-list");
+  if (!list) return null;
+  const v = [...list.querySelectorAll(".result-item")].filter((el) => shown(el) && !info(el)?.video && !used(el));
+  if (!fmt || worth == null || !v.length) return null;
+  const rels = v.map((el) => info(el)?.ai);
+  const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
+  // at the end it pushes down the next page's results, which rank below the last one here
+  const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
+  return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
+};
+
 const groups = () => {
   if (!webTab || !SHOW) return;
   const list = document.getElementById("results-list");
@@ -9534,17 +9649,7 @@ const groups = () => {
   // Without the AI: degoog's own order, as before.
   const needs = ready("needs", key), fmt = CT.fmtShares(needs?.f);
   const bShare = (k) => CT.blockShare(fmt, needs?.b, k);
-  // where a box goes, the worth of the result it pushes down (nw) and its share, for CT.blockPick
-  const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
-  const place = (worth, share) => {
-    const v = [...list.querySelectorAll(".result-item")].filter((el) => shown(el) && !info(el)?.video && !used(el));
-    if (!fmt || worth == null || !v.length) return null;
-    const rels = v.map((el) => info(el)?.ai);
-    const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
-    // at the end it pushes down the next page's results, which rank below the last one here
-    const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
-    return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
-  };
+  const place = (worth, share) => placeAt(worth, share, fmt);
   const worthOf = (share, rels) => (share == null ? null : CT.boxWorth({ v: share }, rels, "v"));
   // A fetched search's results as box items (same shape as info()), the AI score riding along as ctRel
   const fetched = (name, forumOf) => {
@@ -10663,7 +10768,7 @@ const init = () => {
   safe("scan", () => scan(document.body));
   safe("thumbs", () => thumbLoad(document.body));
   safe("skeleton", () => skel(document.body));
-  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
+  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
   safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
   safe("drawn", markDrawn);
   // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
@@ -10677,7 +10782,7 @@ const init = () => {
     safe("rel", relPass);
     safe("cardcheck", cardCheck);
     for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
-    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
+    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
     safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
     safe("drawn", markDrawn); safe("skellearn", skelLearn);
     safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
@@ -10844,7 +10949,7 @@ const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
 var C=new Map(),CQ=null;var newQ=function(q){q=String(q==null?"":q).trim().toLowerCase();if(q===CQ)return;CQ=q;C.clear();A.clear();globalThis.__ctMEANT=null;if(globalThis.__ctPERW)globalThis.__ctPERW.clear()};
 var GO=function(){try{return JSON.parse(sessionStorage.getItem("ct-gord")||"[]").indexOf(CQ)>=0}catch(e){return false}};
-var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url)});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
+var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url);if(x&&x.url&&typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:null})});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
 var ev=function(n,d){return "event: "+n+NL+"data: "+JSON.stringify(d)+NL+NL};
 var sse=function(t){var j=JSON.parse(t),rs=Array.isArray(j.results)?j.results:[],gt=rs.filter(function(x){return x&&typeof x.ctG==="number"});if(gt.length&&GO()){gt.sort(function(a,b){return a.ctG-b.ctG});var gi=0;rs=rs.map(function(x){return x&&typeof x.ctG==="number"?gt[gi++]:x})}var tm=Array.isArray(j.engineTimings)?j.engineTimings:[],s="";tm.forEach(function(x){s+=ev("engine-result",{engine:x.name,timing:x,results:rs,retry:false,attempt:0})});s+=ev("results-settled",{});s+=ev("done",{totalTime:j.totalTime||0,engineTimings:tm,relatedSearches:j.relatedSearches||[],totalPages:j.totalPages,imageQuery:j.imageQuery,imageQueryError:j.imageQueryError});return new Response(s,{status:200,headers:{"Content-Type":"text/event-stream"}})};
 var go=function(q,t){q=String(q||"").trim();if(/^(images|videos)$/.test(t||"")||!/^https?:\\/\\/\\S+$/i.test(q))return false;try{var x=new URL(q);if(x.host===location.host)return false;location.replace(x.href);return true}catch(e){return false}};try{var L=new URL(location.href);go(L.searchParams.get("q"),L.searchParams.get("type"))}catch(e){}
@@ -12608,7 +12713,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v198): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v199): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

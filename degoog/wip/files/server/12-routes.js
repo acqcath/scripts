@@ -239,9 +239,12 @@ export const routes = [
     path: "/qs",
     async handler(req) {
       const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
-      let qs = [];
+      let qs = [], sc = null;
       try { if (!skip(norm(q))) qs = await questions(q); } catch {}
-      return new Response(JSON.stringify({ q: qs }), { headers: { "Content-Type": "application/json", "Cache-Control": qs.length ? "private, max-age=3600" : "no-store" } });
+      // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
+      // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
+      if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}
+      return new Response(JSON.stringify(sc ? { q: qs, s: sc } : { q: qs }), { headers: { "Content-Type": "application/json", "Cache-Control": qs.length ? "private, max-age=3600" : "no-store" } });
     },
   },
   {

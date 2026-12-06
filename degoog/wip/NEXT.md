@@ -15,28 +15,21 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Open (2026-12-06)
-1. Older asks, checked 2026-12-06 by the v194 chat against QUICKSTART/NOTES/MAP/GATE/CUTS: none built. Each is a
-   build (big work: GATE.md line, probe, kill signal):
-   a. "N more from <site>" folds vs a Discussions-style grouped box, decided from real signals (e.g. how the site's
-      results score against the search, how many, whether they're one thread/one product), not a fixed rule.
-   b. Folded/unrelated results only as ONE row at the very bottom, shown only when endless scroll truly ran out
-      (SNIPPETS.md 2026-12-05 decision). Today: Web folds "N unrelated results" at each batch's end (v189, page/02
-      relPass/foldPass); Images/Videos put their "N unrelated" row after the grid (page/03 mediaFoldAdd). This is the
-      one remaining box from the v194 audit of things drawn at the end of the list.
-   c. People also ask placed by how its questions rank against the results (same worth rule as page/08 place), not
-      fixed after result 3 (page/05 paaAnchor).
-   d. Relevance check on every tab and box (porn images showed on non-porn searches): relevance, not filtering; the
-      images row / Images tab use image AI (page/03 mediaRel) but off-topic pictures still showed.
-3. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
+1. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
-   proposals stay unbuilt; where a proposal conflicts with task 1D (don't reorder facts), 1D wins.
-4. Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`): once
+   proposals stay unbuilt; where a proposal conflicts with v194's rule (the knowledge card keeps the source's fact order), that rule wins.
+2. Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`): once
    `blk.alt` counts >= 20 panels, apply GATE.md v196's kill signal: alt >= 60% = done (delete this task); below =
    build the next alternative (Wikidata / the maker's page by the same model number) under its own GATE line. Also
    watch `blk.blocked`: above half of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop
    the title-mismatch rule in `pageBlocked` (keep refusal codes + challenge marks).
-5. PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
+3. PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
-6. Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
+4. Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
+5. Check v199 (NEXT task 1, built 2026-12-06) live once ~20 Web + 5 Images searches have run: (a) a "More from <site>"
+   box shows only for well-fitting different pages (else the fold line); (b) the "N folded · off-topic, duplicates"
+   row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
+   the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
+   Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
