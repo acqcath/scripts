@@ -29,6 +29,32 @@ export const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
+const KP_SITE = /\s[-|·–—:]\s/;
+const kpWords0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const kpEnc = (h) => {
+  let u; try { u = new URL(h); } catch { return ""; }
+  let p; try { p = decodeURIComponent(u.pathname); } catch { p = u.pathname; }
+  const host = u.hostname.replace(/^www\./, ""), m = /^en\.(?:m\.)?wikipedia\.org$/.test(host) ? /^\/wiki\/([^/:]+)$/.exec(p) : host === "wikiwand.com" ? /^\/en\/(?:articles\/)?([^/:]+)$/.exec(p) : null;
+  return m ? m[1].replace(/_/g, " ").trim() : "";
+};
+export const kpFromResults = (items) => {
+  const top = (items || []).filter((r) => r && r.url).slice(0, 10);
+  // each title without its site name (the last " - " / " | " part), as words
+  // ...plus its address's path words (history.com/.../frank-sinatra-dies names it even when the title is cut short)
+  const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
+  const ts = top.slice(0, 6).map((r) => { const ps = String(r.title || "").split(KP_SITE); return kpWords0(ps.length > 1 ? ps.slice(0, -1).join(" ") : ps[0]); });
+  const tu = top.slice(0, 6).map((r, i) => [...ts[i], "\u0000", ...kpWords0(path(r.url))]);
+  if (ts.length < 2) return null;
+  const pad = tu.map((w) => ` ${w.join(" ")} `), most = (k) => k * 2 > ts.length;
+  const share = (name) => { const w = kpWords0(name).join(" "); return w ? pad.filter((t) => t.includes(` ${w} `)).length : 0; };
+  for (const r of top) { const t = kpEnc(r.url); if (t && most(share(t.replace(/\s*\([^)]*\)\s*$/, "")))) return { wiki: t }; }
+  const seen = new Map();
+  for (const w of ts) for (let n = 2; n <= 4; n++) for (let i = 0; i + n <= w.length; i++) { const g = w.slice(i, i + n); if (MEAN_STOP.has(g[0]) || MEAN_STOP.has(g[n - 1]) || g.every((x) => /^\d+$/.test(x))) continue; const k = g.join(" "); if (!seen.has(k)) seen.set(k, share(k)); }
+  let best = "";
+  for (const [g, k] of seen) if (most(k) && (g.split(" ").length > best.split(" ").length || (g.split(" ").length === best.split(" ").length && k > (seen.get(best) || 0)))) best = g;
+  return best ? { name: best } : null;
+};
+const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
 const FORUM_SITE = new Set(["reddit.com", "quora.com", "stackexchange.com", "stackoverflow.com", "youtube.com", "news.ycombinator.com", "ycombinator.com"]);
 export const PAYWALL_SITES = new Set(["nytimes.com", "wsj.com", "ft.com", "economist.com", "bloomberg.com", "washingtonpost.com", "theatlantic.com", "newyorker.com", "wired.com", "thetimes.co.uk", "thetimes.com", "telegraph.co.uk", "barrons.com", "hbr.org", "theinformation.com", "latimes.com", "bostonglobe.com", "businessinsider.com", "foreignaffairs.com", "foreignpolicy.com", "nymag.com", "vanityfair.com", "technologyreview.com", "scientificamerican.com", "newscientist.com", "chicagotribune.com", "sfchronicle.com", "seekingalpha.com", "theathletic.com", "thestar.com", "theglobeandmail.com", "afr.com", "spectator.co.uk", "marketwatch.com", "lemonde.fr", "spiegel.de", "nzz.ch", "haaretz.com"]);
 const SCHOLAR = /(?:^|\.)(?:doi\.org|ncbi\.nlm\.nih\.gov|nih\.gov|europepmc\.org|jstor\.org|springer\.com|springeropen\.com|tandfonline\.com|taylorfrancis\.com|oup\.com|cambridge\.org|semanticscholar\.org|ieee\.org|acm\.org|arxiv\.org|sciencedirect\.com|elsevier\.com|wiley\.com|nature\.com|science\.org|plos\.org|frontiersin\.org|mdpi\.com|biorxiv\.org|medrxiv\.org|ssrn\.com|researchgate\.net|degruyter\.com|degruyterbrill\.com|brill\.com|sagepub\.com|bmj\.com|thelancet\.com|nejm\.org|jamanetwork\.com|oed\.com|oxford[a-z]*\.com|britannica\.com|bsigroup\.com|openalex\.org|researchhub\.com|hal\.science|osf\.io|zenodo\.org|theconversation\.com|palgraveconnect\.com|jhu\.edu|annualreviews\.org|apa\.org|pnas\.org|cell\.com|acs\.org|rsc\.org|aps\.org|iop\.org|aip\.org|royalsocietypublishing\.org|biomedcentral\.com|hindawi\.com|karger\.com|thieme-connect\.com|mit\.edu|nii\.ac\.jp|cnrs\.fr|scielo\.[a-z.]+|core\.ac\.uk|dramaonlinelibrary\.com|[a-z0-9-]+\.edu|[a-z0-9-]+\.ac\.[a-z]{2})$/i;
@@ -686,29 +712,26 @@ export const kpFor = (q) => {
   const hit = _kp.get(key);
   if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.v);
   let run = _kpRun.get(key);
-  if (!run) { const t0 = Date.now(); run = kpRun(name, key).then((v) => kpShorter(name, key, v)).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
+  if (!run) { const t0 = Date.now(); run = kpRun(name, key).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
   return run;
 };
-// v193 ⚑ ("frank sinatra death" got the AI summary, though the singer's Wikipedia card holds the answer): a search
-// that names a thing plus what it asks about it ("<name> death", "<name> height") has no Wikidata item of its own,
-// so the leading words are asked as the name (longest first, 2+ words kept), and that card comes back with `ask` =
-// the words left over. No word lists: Wikidata decides what is a name, and the page still shows the card only when
-// a result is that same article (kpMatch), so "new york pizza" never gets New York's card without its article there.
-const kpHas = (v) => !!(v && v.title);
-const kpShorter = async (name, key, v) => {
-  if (kpHas(v)) return v;
-  const ws = name.split(/\s+/);
-  for (let n = ws.length - 1; n >= 2; n--) {
-    const sub = await kpFor(ws.slice(0, n).join(" ")).catch(() => null);
-    if (kpHas(sub) && kpNorm0(sub.name || sub.title) === kpNorm0(ws.slice(0, n).join(" "))) {
-      const out = { ...sub, ask: ws.slice(n).join(" ") };
-      _kp.set(key, { t: Date.now(), v: out });
-      return out;
-    }
-  }
+// v194: the card for an encyclopedia article the results hold (server/11 ctResults, answers.js kpFromResults): its
+// Wikidata item by the enwiki title (sitelink), same card as kpById. Replaces v193 kpShorter (leading words of the
+// search tried as the name: worked only for "<name> <what>" wordings).
+export const kpByTitle = async (title) => {
+  const t = String(title || "").trim().slice(0, 200);
+  if (!t) return null;
+  const key = `kpt\n${t.toLowerCase()}`, hit = _kp.get(key);
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  let v = null;
+  try {
+    const e = await wdGet({ action: "wbgetentities", sites: "enwiki", titles: t, props: "labels|descriptions|claims|sitelinks", languages: "en", sitefilter: "enwiki", normalize: "1" });
+    const ent = e && e.entities && Object.values(e.entities).find((x) => x && /^Q\d+$/.test(String(x.id || "")));
+    if (ent) v = await kpCard({ id: ent.id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
+  } catch (err) { v = why("kp", `by title: ${String(err && err.message || err).slice(0, 80)}`); }
+  _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-const kpNorm0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s*\([^)]*\)\s*$/, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
 const kpRun = async (name, key) => {
   let v = null;
   try {
@@ -2092,6 +2115,26 @@ export const ctxFor = async (q, prev, alts) => {
   const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
   return i >= 0 ? String(alts[i].id || "") : "";
 };
+// v194 (the user: replace word-overlap coverage): which meaning of a name this search's results are about. Each
+// meaning's text (label: description + the start of its Wikipedia extract when its card is in hand) and each of the
+// top 10 results (title + snippet) get /embed vectors; every result counts for the meaning it is closest to (cosine).
+// Wikipedia's primary topic (answers.js prim) adds one prior count, so it wins only ties and thin evidence. Returns
+// {id: share of (results + prior)}; null when /embed is down or too few results (the page then uses word coverage).
+export const meanScores = async (kp, rs) => {
+  const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
+  if (!alts || alts.length < 2) return null;
+  const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
+  if (docs.length < 2) return null;
+  const al = alts.slice(0, 64 - docs.length);
+  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
+  const mt = al.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const e = await embFor([...mt, ...docs]);
+  if (!e || e.some((x) => !x)) return null;
+  const v = e.map(f16), mv = v.slice(0, al.length), n = al.map(() => 0);
+  for (const d of v.slice(al.length)) { let b = 0, bs = -Infinity; mv.forEach((m, i) => { const x = dot(d, m); if (x > bs) { bs = x; b = i; } }); n[b]++; }
+  const pri = al.map((a) => (prim(a) ? 1 : 0)), tot = docs.length + pri.reduce((x, y) => x + y, 0);
+  return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
+};
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,
@@ -2483,6 +2526,7 @@ export const NEEDS = {
   b: [BLOCK_TASK, { forums: "Forum and discussion threads where people share their own experience", news: "Top news stories reporting recent events", papers: "Scientific papers and research studies",
     info: "A fact panel about one person, place, organization or thing", answer: "A short direct answer shown above the results",
     product: "A product panel with one specific product's price, specs, rating and release date",
+    related: "Other searches people make about this, to narrow it down or look at it from another side",
     web: "A list of ordinary web pages about it" }],
   s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
     chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],
@@ -3602,8 +3646,22 @@ const ctResults = async (result, query, params) => {
   // The glance card's data comes with the results (v140): the page has it in the pass that draws them, on a reload and
   // after a tab switch too, so the top spot is decided before paint (it used to arrive late and the card was skipped).
   // Asked in parallel with the reranker; a slow Wikidata answer only waits sideWait (M7), then lands in the cache.
-  const kn = type === "web" && Number((params && params.page) || 1) <= 1 ? kpQuery(q) : null;
-  const kpw = kn ? Promise.race([kpFor(kn).then((v) => { if (v) result.ctKp = { n: kn.toLowerCase(), kp: v }; }, () => {}), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
+  // v194: the name's own card (kpFor, with its meanings) and the card for what the RESULTS are about (kpFromResults:
+  // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
+  // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
+  // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
+  const p1 = type === "web" && Number((params && params.page) || 1) <= 1, kn = p1 ? kpQuery(q) : null;
+  const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
+  const kpw = kn || ent ? Promise.race([(async () => {
+    const n = (kn || q).toLowerCase();
+    const [v, rc] = await Promise.all([kn ? kpFor(kn).catch(() => null) : null, ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null) : null]);
+    const res = rc && rc.title && !(v && v.title === rc.title) ? (({ alts, cards, ms, res: _r, ...c }) => c)(rc) : null;
+    if (!v && !res) return;
+    const kp = { ...(v || {}), ...(res ? { res } : {}) };
+    result.ctKp = { n, kp };
+    const ms = v && v.alts ? await meanScores(v, rs).catch(() => null) : null;
+    if (ms) result.ctKp = { n, kp: { ...kp, ms } };
+  })(), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the

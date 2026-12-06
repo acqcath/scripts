@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (505 lines)
+## server/03-data.js (502 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -73,10 +73,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpCard` :384
   - `kpById` :426
   - `kpFor` :441
-  - `kpHas` :456
-  - `kpShorter` :457
-  - `kpNorm0` :470
-  - `kpRun` :471
+  - `kpByTitle` :454
+  - `kpRun` :468
 
 ## server/04-pages.js (374 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -212,7 +210,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `meantFrom` :486
   - `meantSwap` :510
 
-## server/08-vision.js (163 lines)
+## server/08-vision.js (183 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -223,20 +221,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `dot` :68
   - `ctxWalk` :74
   - `ctxFor` :82
-  - `jsonOut` :91
-  - `stripT` :98
-  - `sentences` :99
-  - `doiLoad` :106
-  - `doiSave` :107
-  - `doiNice` :108
-  - `doiPrefixOf` :115
-  - `doiAsk` :116
-  - `doihLoad` :128
-  - `doihSave` :129
-  - `doiLanding` :130
-  - `doiHostAsk` :136
-  - `favFor` :150
-  - `doiNames` :154
+  - `meanScores` :96
+  - `jsonOut` :111
+  - `stripT` :118
+  - `sentences` :119
+  - `doiLoad` :126
+  - `doiSave` :127
+  - `doiNice` :128
+  - `doiPrefixOf` :135
+  - `doiAsk` :136
+  - `doihLoad` :148
+  - `doihSave` :149
+  - `doiLanding` :150
+  - `doiHostAsk` :156
+  - `favFor` :170
+  - `doiNames` :174
 
 ## server/09-flags.js (188 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -277,52 +276,52 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `histPage` :102
   - `load` :113
 
-## server/10-needs.js (290 lines)
-  - `needsParse` :22
-  - `cutFile` :34
-  - `readCuts` :36
-  - `cutAdd` :39
-  - `cutNow` :40
-  - `_cutReset` :41
-- **Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints** :44
-  - `topOf` :46
-  - `needsKey` :47
-  - `learnFactors` :52
-  - `nudgeNeeds` :57
-  - `learnFile` :74
-  - `learnLoad` :76
-  - `learnSave` :78
-  - `learnWindow` :80
-  - `sameParse` :84
-  - `credit` :85
-  - `learnSearch` :87
-  - `learnOpen` :106
-  - `SHOW_LEARN` :112
-  - `learnNudge` :113
-  - `_learnReset` :114
-- **F6: layout learning (N) and the first-screen cutoff (C) prove themselves on your own searches** :116
-  - `betaDraw` :123
-  - `betaGreater` :124
-  - `armCounts` :131
-  - `armPick` :132
-  - `layoutArms` :134
-  - `layoutProve` :142
-  - `needsFor` :151
-- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :170
-  - `persDir` :178
-  - `persLog` :179
-  - `normQ` :184
-  - `gPos` :186
-  - `persCount` :187
-  - `persAppend` :203
-  - `recSearch` :219
-  - `persVec` :246
-  - `recEvent` :256
-  - `persStatus` :270
-  - `rmf` :273
-  - `persDrop` :274
-  - `persHas` :282
-  - `persSet` :283
+## server/10-needs.js (291 lines)
+  - `needsParse` :23
+  - `cutFile` :35
+  - `readCuts` :37
+  - `cutAdd` :40
+  - `cutNow` :41
+  - `_cutReset` :42
+- **Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints** :45
+  - `topOf` :47
+  - `needsKey` :48
+  - `learnFactors` :53
+  - `nudgeNeeds` :58
+  - `learnFile` :75
+  - `learnLoad` :77
+  - `learnSave` :79
+  - `learnWindow` :81
+  - `sameParse` :85
+  - `credit` :86
+  - `learnSearch` :88
+  - `learnOpen` :107
+  - `SHOW_LEARN` :113
+  - `learnNudge` :114
+  - `_learnReset` :115
+- **F6: layout learning (N) and the first-screen cutoff (C) prove themselves on your own searches** :117
+  - `betaDraw` :124
+  - `betaGreater` :125
+  - `armCounts` :132
+  - `armPick` :133
+  - `layoutArms` :135
+  - `layoutProve` :143
+  - `needsFor` :152
+- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :171
+  - `persDir` :179
+  - `persLog` :180
+  - `normQ` :185
+  - `gPos` :187
+  - `persCount` :188
+  - `persAppend` :204
+  - `recSearch` :220
+  - `persVec` :247
+  - `recEvent` :257
+  - `persStatus` :271
+  - `rmf` :274
+  - `persDrop` :275
+  - `persHas` :283
+  - `persSet` :284
 
 ## server/10-pers.js (450 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
@@ -371,7 +370,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (445 lines)
+## server/11-rank.js (459 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -409,8 +408,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `engAdd` :368
   - `engStatus` :382
   - `ctResults` :388
-  - `prodWith` :408
-  - `rankPart` :414
+  - `prodWith` :422
+  - `rankPart` :428
 
 ## server/12-routes.js (581 lines)
   - `statusNow` :7
@@ -583,19 +582,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :363
   - `scan` :372
 
-## page/04-early.js (340 lines)
+## page/04-early.js (346 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
   - `cardCheck` :61
   - `ask` :104
   - `kpWith` :111
-  - `ready` :112
-  - `earlyStart` :114
-  - `nearWord` :198
-  - `lower` :209
-  - `wordsOf` :210
-  - `extras` :212
+  - `ready` :114
+  - `earlyStart` :116
+  - `nearWord` :203
+  - `lower` :214
+  - `wordsOf` :215
+  - `extras` :219
 
 ## page/05-sites-tools.js (365 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -650,7 +649,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :279
   - `noUsage` :291
 
-## page/08-blocks.js (415 lines)
+## page/08-blocks.js (425 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -708,7 +707,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :468
   - `onlyPass` :482
 
-## page/10-panels.js (399 lines)
+## page/10-panels.js (408 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -719,18 +718,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `meanPass` :120
 - **Glance card (v104; replaces the knowledge and product panels)** :141
   - `kpWanted` :147
-  - `glanceCard` :156
-  - `askOpen` :180
-  - `kpSel` :217
-  - `glRow` :222
-  - `glanceSwap` :232
-  - `glanceOn` :246
-  - `kpPass` :251
-  - `prodAbout` :296
-  - `prodCard` :303
-  - `prodEarly` :305
-  - `productPass` :313
-  - `sideRow` :363
+  - `kpAny` :154
+  - `glanceCard` :159
+  - `askOpen` :183
+  - `kpSel` :220
+  - `glRow` :225
+  - `glanceSwap` :235
+  - `glanceOn` :249
+  - `kpPass` :254
+  - `prodAbout` :305
+  - `prodCard` :312
+  - `prodEarly` :314
+  - `productPass` :322
+  - `sideRow` :372
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -841,7 +841,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :684
   - `cardOff` :699
 
-## answers.js (1005 lines)
+## answers.js (1045 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -893,43 +893,47 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpQuery` :615
   - `kpNorm` :624
   - `kpMatch` :633
-  - `kpLine` :654
-  - `glWords` :659
-  - `glanceFacts` :663
-  - `capFirst` :668
-  - `kpGlance` :670
-  - `glMoney` :674
-  - `prodGlance` :676
-  - `srcGlance` :687
-  - `meanFold` :696
-  - `meanWords` :697
-  - `prim` :700
-  - `meaningSwitch` :701
-  - `meaningPick` :745
-  - `sameMeaning` :755
-  - `meaningOrder` :762
-  - `meaningAfter` :764
-  - `visualQ` :774
-  - `deeplUrl` :779
-  - `answer` :789
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :796
-  - `snipStem` :807
-  - `snipQuery` :808
-  - `snipMarks` :818
-  - `snipSentences` :843
-  - `wholeSentence` :868
-  - `HAS_NUM` :876
-  - `HAS_DATE` :877
-  - `mentions` :878
-  - `snipBlocked` :880
-  - `snipMore` :897
-  - `featuredSnippetAI` :909
-  - `featuredSnippet` :924
-  - `snipOk` :962
-  - `storePage` :969
-  - `leadSnippet` :976
-  - `qaStem` :997
-  - `qaAbout` :998
+  - `kpWords0` :659
+  - `kpEnc` :660
+  - `kpFromResults` :666
+  - `kpLine` :684
+  - `glWords` :689
+  - `glanceFacts` :693
+  - `capFirst` :698
+  - `kpGlance` :700
+  - `glMoney` :706
+  - `prodGlance` :708
+  - `srcGlance` :719
+  - `meanFold` :728
+  - `meanWords` :729
+  - `prim` :732
+  - `chipText` :737
+  - `meaningSwitch` :752
+  - `meaningPick` :783
+  - `sameMeaning` :795
+  - `meaningOrder` :802
+  - `meaningAfter` :804
+  - `visualQ` :814
+  - `deeplUrl` :819
+  - `answer` :829
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :836
+  - `snipStem` :847
+  - `snipQuery` :848
+  - `snipMarks` :858
+  - `snipSentences` :883
+  - `wholeSentence` :908
+  - `HAS_NUM` :916
+  - `HAS_DATE` :917
+  - `mentions` :918
+  - `snipBlocked` :920
+  - `snipMore` :937
+  - `featuredSnippetAI` :949
+  - `featuredSnippet` :964
+  - `snipOk` :1002
+  - `storePage` :1009
+  - `leadSnippet` :1016
+  - `qaStem` :1037
+  - `qaAbout` :1038
 
 ## ctcheck.js (244 lines)
   - `row` :8

@@ -15,6 +15,7 @@ export const NEEDS = {
   b: [BLOCK_TASK, { forums: "Forum and discussion threads where people share their own experience", news: "Top news stories reporting recent events", papers: "Scientific papers and research studies",
     info: "A fact panel about one person, place, organization or thing", answer: "A short direct answer shown above the results",
     product: "A product panel with one specific product's price, specs, rating and release date",
+    related: "Other searches people make about this, to narrow it down or look at it from another side",
     web: "A list of ordinary web pages about it" }],
   s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
     chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],

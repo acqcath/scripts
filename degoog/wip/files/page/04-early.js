@@ -109,7 +109,9 @@ const ask = (route, key, params) => {
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
 const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? { kp: w.get(n) } : undefined; } catch { return undefined; } };
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : e.data === undefined && route === "kp" ? kpWith(e) : e.data) : undefined; };
+// v194: for kp the copy that came with the results wins (it carries kp.res, the results' own card, and the meanings'
+// /embed shares kp.ms, which the page's own ask doesn't)
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();
@@ -146,6 +148,9 @@ const earlyStart = () => {
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; else ctxAsk(); }
+    // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the
+    // whole search's words; nothing extra is asked from here). Not for searches another answer or a site owns.
+    else if (SHOW.kp !== false && kpAny(q)) early.set("kp", { key, data: undefined, sig: JSON.stringify({ q: q.toLowerCase() }) });
     // Images row (spec 12): the image search starts now, in parallel, for clearly visual searches: picture words, or
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
@@ -209,6 +214,8 @@ const nearWord = (a, b) => {
 const lower = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const wordsOf = (s) => lower(s).replace(/[^\p{L}\p{N}']+/gu, " ").trim().split(" ").filter(Boolean);
 let extrasFor = "";
+// v194: the Related searches box waiting for its place (page/08 blocks)
+const RELBOX = { key: "", el: null, done: false };
 const extras = () => {
   if (extrasFor === searchId()) return;
   const list = document.getElementById("results-list");
@@ -329,10 +336,9 @@ const extras = () => {
         g.className = "ct-rel-grid";
         for (const r of j.related) g.append(link(r, go(r)));
         box.append(h, g);
-        // v193 ⚑ ("related searches should pop not at the very end of the infinite scroll"): at the end of the first
-        // page, inside the list, where Google puts them; endless scroll's later pages go in below it. Under the list
-        // they were only reachable after every page had loaded.
-        list.append(fadeIn(box));
+        // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
+        // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
+        RELBOX.key = key; RELBOX.el = box; RELBOX.done = false;
       }
     })(ready("fix", key));
 };

@@ -36,6 +36,32 @@ export const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
+const KP_SITE = /\s[-|·–—:]\s/;
+const kpWords0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const kpEnc = (h) => {
+  let u; try { u = new URL(h); } catch { return ""; }
+  let p; try { p = decodeURIComponent(u.pathname); } catch { p = u.pathname; }
+  const host = u.hostname.replace(/^www\./, ""), m = /^en\.(?:m\.)?wikipedia\.org$/.test(host) ? /^\/wiki\/([^/:]+)$/.exec(p) : host === "wikiwand.com" ? /^\/en\/(?:articles\/)?([^/:]+)$/.exec(p) : null;
+  return m ? m[1].replace(/_/g, " ").trim() : "";
+};
+export const kpFromResults = (items) => {
+  const top = (items || []).filter((r) => r && r.url).slice(0, 10);
+  // each title without its site name (the last " - " / " | " part), as words
+  // ...plus its address's path words (history.com/.../frank-sinatra-dies names it even when the title is cut short)
+  const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
+  const ts = top.slice(0, 6).map((r) => { const ps = String(r.title || "").split(KP_SITE); return kpWords0(ps.length > 1 ? ps.slice(0, -1).join(" ") : ps[0]); });
+  const tu = top.slice(0, 6).map((r, i) => [...ts[i], "\u0000", ...kpWords0(path(r.url))]);
+  if (ts.length < 2) return null;
+  const pad = tu.map((w) => ` ${w.join(" ")} `), most = (k) => k * 2 > ts.length;
+  const share = (name) => { const w = kpWords0(name).join(" "); return w ? pad.filter((t) => t.includes(` ${w} `)).length : 0; };
+  for (const r of top) { const t = kpEnc(r.url); if (t && most(share(t.replace(/\s*\([^)]*\)\s*$/, "")))) return { wiki: t }; }
+  const seen = new Map();
+  for (const w of ts) for (let n = 2; n <= 4; n++) for (let i = 0; i + n <= w.length; i++) { const g = w.slice(i, i + n); if (MEAN_STOP.has(g[0]) || MEAN_STOP.has(g[n - 1]) || g.every((x) => /^\d+$/.test(x))) continue; const k = g.join(" "); if (!seen.has(k)) seen.set(k, share(k)); }
+  let best = "";
+  for (const [g, k] of seen) if (most(k) && (g.split(" ").length > best.split(" ").length || (g.split(" ").length === best.split(" ").length && k > (seen.get(best) || 0)))) best = g;
+  return best ? { name: best } : null;
+};
+const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
 const FORUM_SITE = new Set(["reddit.com", "quora.com", "stackexchange.com", "stackoverflow.com", "youtube.com", "news.ycombinator.com", "ycombinator.com"]);
 export const PAYWALL_SITES = new Set(["nytimes.com", "wsj.com", "ft.com", "economist.com", "bloomberg.com", "washingtonpost.com", "theatlantic.com", "newyorker.com", "wired.com", "thetimes.co.uk", "thetimes.com", "telegraph.co.uk", "barrons.com", "hbr.org", "theinformation.com", "latimes.com", "bostonglobe.com", "businessinsider.com", "foreignaffairs.com", "foreignpolicy.com", "nymag.com", "vanityfair.com", "technologyreview.com", "scientificamerican.com", "newscientist.com", "chicagotribune.com", "sfchronicle.com", "seekingalpha.com", "theathletic.com", "thestar.com", "theglobeandmail.com", "afr.com", "spectator.co.uk", "marketwatch.com", "lemonde.fr", "spiegel.de", "nzz.ch", "haaretz.com"]);
 const SCHOLAR = /(?:^|\.)(?:doi\.org|ncbi\.nlm\.nih\.gov|nih\.gov|europepmc\.org|jstor\.org|springer\.com|springeropen\.com|tandfonline\.com|taylorfrancis\.com|oup\.com|cambridge\.org|semanticscholar\.org|ieee\.org|acm\.org|arxiv\.org|sciencedirect\.com|elsevier\.com|wiley\.com|nature\.com|science\.org|plos\.org|frontiersin\.org|mdpi\.com|biorxiv\.org|medrxiv\.org|ssrn\.com|researchgate\.net|degruyter\.com|degruyterbrill\.com|brill\.com|sagepub\.com|bmj\.com|thelancet\.com|nejm\.org|jamanetwork\.com|oed\.com|oxford[a-z]*\.com|britannica\.com|bsigroup\.com|openalex\.org|researchhub\.com|hal\.science|osf\.io|zenodo\.org|theconversation\.com|palgraveconnect\.com|jhu\.edu|annualreviews\.org|apa\.org|pnas\.org|cell\.com|acs\.org|rsc\.org|aps\.org|iop\.org|aip\.org|royalsocietypublishing\.org|biomedcentral\.com|hindawi\.com|karger\.com|thieme-connect\.com|mit\.edu|nii\.ac\.jp|cnrs\.fr|scielo\.[a-z.]+|core\.ac\.uk|dramaonlinelibrary\.com|[a-z0-9-]+\.edu|[a-z0-9-]+\.ac\.[a-z]{2})$/i;
@@ -693,29 +719,26 @@ export const kpFor = (q) => {
   const hit = _kp.get(key);
   if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.v);
   let run = _kpRun.get(key);
-  if (!run) { const t0 = Date.now(); run = kpRun(name, key).then((v) => kpShorter(name, key, v)).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
+  if (!run) { const t0 = Date.now(); run = kpRun(name, key).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
   return run;
 };
-// v193 ⚑ ("frank sinatra death" got the AI summary, though the singer's Wikipedia card holds the answer): a search
-// that names a thing plus what it asks about it ("<name> death", "<name> height") has no Wikidata item of its own,
-// so the leading words are asked as the name (longest first, 2+ words kept), and that card comes back with `ask` =
-// the words left over. No word lists: Wikidata decides what is a name, and the page still shows the card only when
-// a result is that same article (kpMatch), so "new york pizza" never gets New York's card without its article there.
-const kpHas = (v) => !!(v && v.title);
-const kpShorter = async (name, key, v) => {
-  if (kpHas(v)) return v;
-  const ws = name.split(/\s+/);
-  for (let n = ws.length - 1; n >= 2; n--) {
-    const sub = await kpFor(ws.slice(0, n).join(" ")).catch(() => null);
-    if (kpHas(sub) && kpNorm0(sub.name || sub.title) === kpNorm0(ws.slice(0, n).join(" "))) {
-      const out = { ...sub, ask: ws.slice(n).join(" ") };
-      _kp.set(key, { t: Date.now(), v: out });
-      return out;
-    }
-  }
+// v194: the card for an encyclopedia article the results hold (server/11 ctResults, answers.js kpFromResults): its
+// Wikidata item by the enwiki title (sitelink), same card as kpById. Replaces v193 kpShorter (leading words of the
+// search tried as the name: worked only for "<name> <what>" wordings).
+export const kpByTitle = async (title) => {
+  const t = String(title || "").trim().slice(0, 200);
+  if (!t) return null;
+  const key = `kpt\n${t.toLowerCase()}`, hit = _kp.get(key);
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  let v = null;
+  try {
+    const e = await wdGet({ action: "wbgetentities", sites: "enwiki", titles: t, props: "labels|descriptions|claims|sitelinks", languages: "en", sitefilter: "enwiki", normalize: "1" });
+    const ent = e && e.entities && Object.values(e.entities).find((x) => x && /^Q\d+$/.test(String(x.id || "")));
+    if (ent) v = await kpCard({ id: ent.id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
+  } catch (err) { v = why("kp", `by title: ${String(err && err.message || err).slice(0, 80)}`); }
+  _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-const kpNorm0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s*\([^)]*\)\s*$/, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
 const kpRun = async (name, key) => {
   let v = null;
   try {
@@ -2099,6 +2122,26 @@ export const ctxFor = async (q, prev, alts) => {
   const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
   return i >= 0 ? String(alts[i].id || "") : "";
 };
+// v194 (the user: replace word-overlap coverage): which meaning of a name this search's results are about. Each
+// meaning's text (label: description + the start of its Wikipedia extract when its card is in hand) and each of the
+// top 10 results (title + snippet) get /embed vectors; every result counts for the meaning it is closest to (cosine).
+// Wikipedia's primary topic (answers.js prim) adds one prior count, so it wins only ties and thin evidence. Returns
+// {id: share of (results + prior)}; null when /embed is down or too few results (the page then uses word coverage).
+export const meanScores = async (kp, rs) => {
+  const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
+  if (!alts || alts.length < 2) return null;
+  const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
+  if (docs.length < 2) return null;
+  const al = alts.slice(0, 64 - docs.length);
+  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
+  const mt = al.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const e = await embFor([...mt, ...docs]);
+  if (!e || e.some((x) => !x)) return null;
+  const v = e.map(f16), mv = v.slice(0, al.length), n = al.map(() => 0);
+  for (const d of v.slice(al.length)) { let b = 0, bs = -Infinity; mv.forEach((m, i) => { const x = dot(d, m); if (x > bs) { bs = x; b = i; } }); n[b]++; }
+  const pri = al.map((a) => (prim(a) ? 1 : 0)), tot = docs.length + pri.reduce((x, y) => x + y, 0);
+  return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
+};
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,
@@ -2490,6 +2533,7 @@ export const NEEDS = {
   b: [BLOCK_TASK, { forums: "Forum and discussion threads where people share their own experience", news: "Top news stories reporting recent events", papers: "Scientific papers and research studies",
     info: "A fact panel about one person, place, organization or thing", answer: "A short direct answer shown above the results",
     product: "A product panel with one specific product's price, specs, rating and release date",
+    related: "Other searches people make about this, to narrow it down or look at it from another side",
     web: "A list of ordinary web pages about it" }],
   s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
     chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],
@@ -3609,8 +3653,22 @@ const ctResults = async (result, query, params) => {
   // The glance card's data comes with the results (v140): the page has it in the pass that draws them, on a reload and
   // after a tab switch too, so the top spot is decided before paint (it used to arrive late and the card was skipped).
   // Asked in parallel with the reranker; a slow Wikidata answer only waits sideWait (M7), then lands in the cache.
-  const kn = type === "web" && Number((params && params.page) || 1) <= 1 ? kpQuery(q) : null;
-  const kpw = kn ? Promise.race([kpFor(kn).then((v) => { if (v) result.ctKp = { n: kn.toLowerCase(), kp: v }; }, () => {}), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
+  // v194: the name's own card (kpFor, with its meanings) and the card for what the RESULTS are about (kpFromResults:
+  // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
+  // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
+  // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
+  const p1 = type === "web" && Number((params && params.page) || 1) <= 1, kn = p1 ? kpQuery(q) : null;
+  const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
+  const kpw = kn || ent ? Promise.race([(async () => {
+    const n = (kn || q).toLowerCase();
+    const [v, rc] = await Promise.all([kn ? kpFor(kn).catch(() => null) : null, ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null) : null]);
+    const res = rc && rc.title && !(v && v.title === rc.title) ? (({ alts, cards, ms, res: _r, ...c }) => c)(rc) : null;
+    if (!v && !res) return;
+    const kp = { ...(v || {}), ...(res ? { res } : {}) };
+    result.ctKp = { n, kp };
+    const ms = v && v.alts ? await meanScores(v, rs).catch(() => null) : null;
+    if (ms) result.ctKp = { n, kp: { ...kp, ms } };
+  })(), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
@@ -4686,8 +4744,8 @@ export const etrialStatus = () => (ETR.res ? { ...ETR.res, at: new Date(ETR.at).
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v193
-const CT_VER = "v193";
+// clean-titles v194
+const CT_VER = "v194";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6046,6 +6104,36 @@ const kpMatch = (title, urls, hosts = [], desc = "") => {
   });
   return { ok, wiki };
 };
+// v194: the card's thing comes from the RESULTS, not from trimming the search (v193 kpShorter cut "<name> <what>"
+// searches by word count, so "how did <name> die" never got a card). Most of the top results' titles name it:
+// (1) an encyclopedia article among the top 10 (English Wikipedia / Wikiwand) whose title most of the top 6 results
+// carry in their title or address -> {wiki: its title}; (2) else the longest run of 2-4 words most of the top 6 titles carry -> {name}.
+// The page still shows a card only when kpMatch passes. items: [{url, title}] in the engines' order.
+const KP_SITE = /\s[-|·–—:]\s/;
+const kpWords0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const kpEnc = (h) => {
+  let u; try { u = new URL(h); } catch { return ""; }
+  let p; try { p = decodeURIComponent(u.pathname); } catch { p = u.pathname; }
+  const host = u.hostname.replace(/^www\./, ""), m = /^en\.(?:m\.)?wikipedia\.org$/.test(host) ? /^\/wiki\/([^/:]+)$/.exec(p) : host === "wikiwand.com" ? /^\/en\/(?:articles\/)?([^/:]+)$/.exec(p) : null;
+  return m ? m[1].replace(/_/g, " ").trim() : "";
+};
+const kpFromResults = (items) => {
+  const top = (items || []).filter((r) => r && r.url).slice(0, 10);
+  // each title without its site name (the last " - " / " | " part), as words
+  // ...plus its address's path words (history.com/.../frank-sinatra-dies names it even when the title is cut short)
+  const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
+  const ts = top.slice(0, 6).map((r) => { const ps = String(r.title || "").split(KP_SITE); return kpWords0(ps.length > 1 ? ps.slice(0, -1).join(" ") : ps[0]); });
+  const tu = top.slice(0, 6).map((r, i) => [...ts[i], "\u0000", ...kpWords0(path(r.url))]);
+  if (ts.length < 2) return null;
+  const pad = tu.map((w) => ` ${w.join(" ")} `), most = (k) => k * 2 > ts.length;
+  const share = (name) => { const w = kpWords0(name).join(" "); return w ? pad.filter((t) => t.includes(` ${w} `)).length : 0; };
+  for (const r of top) { const t = kpEnc(r.url); if (t && most(share(t.replace(/\s*\([^)]*\)\s*$/, "")))) return { wiki: t }; }
+  const seen = new Map();
+  for (const w of ts) for (let n = 2; n <= 4; n++) for (let i = 0; i + n <= w.length; i++) { const g = w.slice(i, i + n); if (MEAN_STOP.has(g[0]) || MEAN_STOP.has(g[n - 1]) || g.every((x) => /^\d+$/.test(x))) continue; const k = g.join(" "); if (!seen.has(k)) seen.set(k, share(k)); }
+  let best = "";
+  for (const [g, k] of seen) if (most(k) && (g.split(" ").length > best.split(" ").length || (g.split(" ").length === best.split(" ").length && k > (seen.get(best) || 0)))) best = g;
+  return best ? { name: best } : null;
+};
 // Phone line: up to 3 facts, short ("Born Dec 13, 1989 · Height 330 m (1,083 ft)"); the page drops what doesn't fit
 const kpLine = (facts) => (facts || []).slice(0, 4).map((f) => `${f.k} ${f.v}`);
 
@@ -6065,7 +6153,9 @@ const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
-  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, q, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
+  // lead with the asked one): ranked against the thing's own name, i.e. the source's order
+  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -6094,54 +6184,62 @@ const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD")
 // Wikipedia's primary topic for the name: its article is titled with the name alone, no "(qualifier)" (editors give
 // that title to the meaning most readers want, from page views and links)
 const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
-const meaningSwitch = (q, alts, texts) => {
+// v194 chips (the user: no single-word guessing): Wikipedia's own "(qualifier)" when the article has one, else
+// Wikidata's short description shortened to fit: whole words up to CHIP_MAX characters (36 at the chip's 14 px is
+// ~250 px, so on a 390 px phone the next chip still shows and the row reads as scrollable), dates in brackets dropped
+const CHIP_MAX = 36;
+const chipText = (a) => {
+  const par = /\(([^()]{2,80})\)\s*$/.exec(String(a.wiki || ""));
+  let t = par ? par[1].trim() : String(a.desc || "").replace(/\s*\([^)]*\)/g, "").split(/\s*[;,]\s*/)[0].trim();
+  if (t.length > CHIP_MAX) {
+    const ws = t.split(/\s+/), out = [];
+    for (const w of ws) { if ([...out, w].join(" ").length > CHIP_MAX - 1) break; out.push(w); }
+    while (out.length > 1 && MEAN_STOP.has(out[out.length - 1].toLowerCase())) out.pop();
+    t = `${out.length ? out.join(" ") : t.slice(0, CHIP_MAX - 1)}…`;
+  }
+  return t;
+};
+// ms (v194): each meaning's share of this search's top results by meaning vectors (server/08 meanScores: every top
+// result goes to the meaning its /embed vector is closest to; Wikipedia's primary topic adds one prior count), {id:
+// share}. With it the chips are ordered by share and the one holding most of the results is marked; without it
+// (ct-vision's /embed down) the old word-coverage rule (cov) decides.
+const meaningSwitch = (q, alts, texts, ms) => {
   const s = String(q || "").trim();
   if (!s || !Array.isArray(alts) || alts.length < 2) return null;
   const qw = meanWords(s);
-  // Each meaning's own words: its description's (+ label words the search lacks), minus the search's and minus any
-  // word another meaning shares (those tell nothing apart)
+  // Word coverage (fallback): each meaning's own words, its description's (+ label words the search lacks), minus
+  // the search's and minus any word another meaning shares (those tell nothing apart)
   const sets = alts.map((a) => { const w = meanWords(a.desc); for (const x of meanWords(a.label)) w.add(x); for (const x of qw) w.delete(x); return w; });
   const count = new Map();
   for (const w of sets) for (const x of w) count.set(x, (count.get(x) || 0) + 1);
   const own = sets.map((w) => [...w].filter((x) => count.get(x) === 1));
   const docs = (texts || []).map((t) => meanWords(t));
   const cov = own.map((ws) => docs.filter((d) => ws.some((x) => d.has(x))).length);
-  const top = cov.indexOf(Math.max(...cov));
-  const cur = cov[top] > 0 && cov.every((c, i) => i === top || c === 0) ? top : -1;
+  const scored = !!ms && alts.every((a) => typeof ms[a.id] === "number");
+  const sc = alts.map((a) => (scored ? ms[a.id] : undefined));
+  let cur;
+  if (scored) { const top = sc.indexOf(Math.max(...sc)); cur = sc[top] > 0.5 ? top : -1; }
+  else { const top = cov.indexOf(Math.max(...cov)); cur = cov[top] > 0 && cov.every((c, i) => i === top || c === 0) ? top : -1; }
   const chips = [];
   alts.forEach((a, i) => {
-    if (!own[i].length) return;
-    // The chip's word: the last own word of what the thing is, before where it is ("family of snakes" -> "snakes",
-    // "roller coaster at Efteling" -> "coaster", "city in Pennsylvania" -> "city"), as the search would add it
-    // Wikipedia's own name for it when it has one in brackets ("Discord (Edwards album)" -> "Edwards album",
-    // "Discord (My Little Pony)" -> "My Little Pony"): a whole name you can read, not a lone word like "edwards" (v113)
-    const par = /\(([^()]{2,40})\)\s*$/.exec(String(a.wiki || ""));
-    if (par) {
-      const t = par[1].trim(), nq = i === cur ? s : `${s} ${t}`;
-      if (!chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q === nq)) chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a) });
-      return;
-    }
-    const what0 = String(a.desc).toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/\s+(?:at|in|on|near|located)\s+|[,;(]/)[0];
-    // v193 ⚑ ("singer and actor" made Sinatra's chip "actor"): a list of roles names the main one first, so only the
-    // part before the first "and"/"&" is read when it has an own word ("family of snakes" still -> "snakes")
-    const ownIn = (t) => t.split(/[^\p{L}\p{N}]+/u).filter((w) => w && own[i].includes(meanFold(w)));
-    const first = what0.split(/\s+(?:and|&)\s+/)[0];
-    const head = ownIn(first).length ? ownIn(first) : ownIn(what0);
-    const w = head.length ? head[head.length - 1] : own[i][0];
-    const nq = i === cur ? s : `${s} ${w}`;
-    if (chips.some((c) => c.text === w || c.q === nq)) return;
-    chips.push({ text: w, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a) });
+    const t = chipText(a);
+    if (!t) return;
+    const nq = i === cur ? s : `${s} ${t}`;
+    if (chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q.toLowerCase() === nq.toLowerCase())) return;
+    chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a), ...(scored ? { sc: sc[i] } : {}) });
   });
+  if (scored) chips.sort((x, y) => y.sc - x.sc);
   return chips.length >= 2 ? chips : null;
 };
-// The glance card's meaning (v135): the user's own pick for this search first, else the meaning most of this search's
-// results are about (cov: how many of them use its own words; the engines rank by what people searching it mean),
-// ties in Wikidata's order (its relevance), among the meanings whose card is in hand. Its row: every meaning, the
-// shown one first, the rest most likely first.
+// The glance card's meaning (v135): the user's own pick for this search first, else (v194) the meaning holding the
+// biggest share of the results by meaning vectors (sc), else (no vectors) the old rule: Wikipedia's primary topic when
+// any result covers it, then word coverage, ties in Wikidata's order; only among meanings whose card is in hand.
 const meaningPick = (chips, have, mine) => {
   const ok = (chips || []).filter((c) => c.id && have(c.id));
-  // v193 ⚑ (Sinatra's song card over the singer: every page about him says "songs", which counted for the song):
-  // Wikipedia's primary topic is shown whenever any result is about it; coverage decides only among the others
+  if (ok.some((c) => typeof c.sc === "number")) {
+    const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => (b.sc || 0) - (a.sc || 0))[0];
+    return best && (best.id === mine || best.sc > 0) ? best : null;
+  }
   const best = ok.find((c) => c.id === mine) || ok.find((c) => c.prim && c.cov > 0) || [...ok].sort((a, b) => b.cov - a.cov)[0];
   return best && (best.id === mine || best.cov > 0) ? best : null;
 };
@@ -6155,7 +6253,7 @@ const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
-const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || !!b.prim - !!a.prim || b.cov - a.cov);
+const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || (typeof a.sc === "number" && typeof b.sc === "number" ? b.sc - a.sc : !!b.prim - !!a.prim || b.cov - a.cov));
 // After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
 const meaningAfter = (chips, base, q) => {
   const s = String(q || "").trim().toLowerCase();
@@ -6399,7 +6497,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -7665,7 +7763,9 @@ const ask = (route, key, params) => {
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
 const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? { kp: w.get(n) } : undefined; } catch { return undefined; } };
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : e.data === undefined && route === "kp" ? kpWith(e) : e.data) : undefined; };
+// v194: for kp the copy that came with the results wins (it carries kp.res, the results' own card, and the meanings'
+// /embed shares kp.ms, which the page's own ask doesn't)
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();
@@ -7702,6 +7802,9 @@ const earlyStart = () => {
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; else ctxAsk(); }
+    // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the
+    // whole search's words; nothing extra is asked from here). Not for searches another answer or a site owns.
+    else if (SHOW.kp !== false && kpAny(q)) early.set("kp", { key, data: undefined, sig: JSON.stringify({ q: q.toLowerCase() }) });
     // Images row (spec 12): the image search starts now, in parallel, for clearly visual searches: picture words, or
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
@@ -7765,6 +7868,8 @@ const nearWord = (a, b) => {
 const lower = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const wordsOf = (s) => lower(s).replace(/[^\p{L}\p{N}']+/gu, " ").trim().split(" ").filter(Boolean);
 let extrasFor = "";
+// v194: the Related searches box waiting for its place (page/08 blocks)
+const RELBOX = { key: "", el: null, done: false };
 const extras = () => {
   if (extrasFor === searchId()) return;
   const list = document.getElementById("results-list");
@@ -7885,10 +7990,9 @@ const extras = () => {
         g.className = "ct-rel-grid";
         for (const r of j.related) g.append(link(r, go(r)));
         box.append(h, g);
-        // v193 ⚑ ("related searches should pop not at the very end of the infinite scroll"): at the end of the first
-        // page, inside the list, where Google puts them; endless scroll's later pages go in below it. Under the list
-        // they were only reachable after every page had loaded.
-        list.append(fadeIn(box));
+        // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
+        // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
+        RELBOX.key = key; RELBOX.el = box; RELBOX.done = false;
       }
     })(ready("fix", key));
 };
@@ -9328,7 +9432,7 @@ const groups = () => {
   const needs = ready("needs", key), fmt = CT.fmtShares(needs?.f);
   const bShare = (k) => CT.blockShare(fmt, needs?.b, k);
   // where a box goes, the worth of the result it pushes down (nw) and its share, for CT.blockPick
-  const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.classList.contains("ct-kp"));
+  const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
   const place = (worth, share) => {
     const v = [...list.querySelectorAll(".result-item")].filter((el) => shown(el) && !info(el)?.video && !used(el));
     if (!fmt || worth == null || !v.length) return null;
@@ -9402,6 +9506,16 @@ const groups = () => {
       if (at && at.before) at.before.before(s); else if (at) endOf(at.after).after(s); else t.after(s);
       wrap.upd();
     }
+  }
+  // Related searches (v194, page/04 extras built it): the same rule as every box. Its worth = the needs call's
+  // "related" block share (CT.blockShare) x the best possible fit (its items are searches, not pages with a score):
+  // before the first result worth less (CT.boxAt / boxSpot); worth more than none of them = not drawn (it never sits
+  // at the end of a page, where endless scroll pushes it out of reach). No AI scores: v193's place, page 1's end.
+  if (RELBOX.key === key && RELBOX.el && !RELBOX.done) {
+    RELBOX.done = true;
+    const rsh = bShare("related");
+    if (rsh == null) list.append(fadeIn(RELBOX.el));
+    else { const at = place(rsh, rsh); if (at && at.before) at.before.before(fadeIn(RELBOX.el)); }
   }
   // Top stories: only when the results look like news (hot). Drawn in this same pass, before paint, and only if the
   // News answer started at page load is already in hand; otherwise nothing is added and the search is remembered,
@@ -10078,7 +10192,7 @@ const meanPass = () => {
     if (d === undefined) return; // still waiting: the next pass before paint tries again
     meanKey = key;
     const alts = d && d.kp && d.kp.alts;
-    chips = alts && CT.meaningSwitch(q, alts, rows.map((x) => x.textContent || ""));
+    chips = alts && CT.meaningSwitch(q, alts, rows.map((x) => x.textContent || ""), d.kp.ms);
     if (chips) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips })); } catch {}
   }
   meanKey = key;
@@ -10097,6 +10211,9 @@ const kpWanted = (q, anyTab) => {
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
+// v194: a search worded any other way gets the card of what its results are about (kp.res): only searches that no
+// other answer, site or plain-list mode owns
+const kpAny = (q) => webTab && !!q && !shaped(q) && !bangFor(q) && !q.startsWith("!") && !CT.answer(q, Date.now(), { fx: FX }) && (() => { try { return !CT.namedSites(q, PSL()).size; } catch { return true; } })();
 let kpKey = "";
 // The card on screen for this search (v140): its meanings (the row above it), their cards, the meaning shown, the
 // default one ("All meanings": the one most of the results are about) and the user's own pick (if any)
@@ -10208,20 +10325,26 @@ const kpPass = () => {
   const q = curQ();
   const cards = { ...(kp0.cards || {}) };
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
-  const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || "")) : null;
+  const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || ""), kp0.ms) : null;
   let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
   // ...then the meaning this tab's earlier searches point to (M2b, /ctx: only when it was in hand by now, never waited for)
   const cx = ready("ctx", key), ctxId = (!mine && cx && cx.pick) || "";
   const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine || ctxId);
-  const kp = best ? cards[best.id] : kp0;
+  const urls = rows.map((r) => r.querySelector("a.result-title")?.href || "");
+  let kp = best ? cards[best.id] : kp0;
+  let m = kp && kp.title && kp.name ? CT.kpMatch(kp.title, urls, kp.hosts, kp.desc) : { ok: false, wiki: [] };
+  // v194: the name's own card isn't what the results hold (or the search isn't a bare name): the card of what the
+  // results are about (server kp.res), when its article is among them, in the same top box and layout
+  const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
+  if (mr && mr.ok) { kp = r0; m = mr; }
   if (!kp || !kp.title || !kp.name) return;
-  const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
   // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
   // or by your pick / this tab's searches
   // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
   // a song or single by that name
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
-  if (!m.ok && !song && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
+  // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
+  if (!m.ok && !song && !(best && kp === cards[best.id] && ((typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2) || best.id === mine || best.id === ctxId))) return;
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
@@ -10229,7 +10352,7 @@ const kpPass = () => {
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   if (!infoTop(CT.kpGlance(kp, q), "kp")) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
-  if (chips) { list.prepend(glRow()); meanKey = key; }
+  if (chips && kp !== r0) { list.prepend(glRow()); meanKey = key; }
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
 };
@@ -12379,7 +12502,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v193): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v194): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

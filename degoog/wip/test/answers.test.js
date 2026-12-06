@@ -167,12 +167,12 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   const py = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
   const lang = Array.from({ length: 6 }, (_, i) => `Python ${i}: a tutorial for the programming language`);
   expect(A.meaningSwitch("python", py, lang)).toMatchObject([
-    { text: "language", q: "python", cur: true, title: "Python: general-purpose programming language" },
-    { text: "reptiles", q: "python reptiles", cur: false, title: "Python: genus of reptiles" },
-    { text: "snakes", q: "python snakes", cur: false, title: "Pythonidae: family of snakes" }]);
+    { text: "general-purpose programming language", q: "python", cur: true, title: "Python: general-purpose programming language" },
+    { text: "genus of reptiles", q: "python genus of reptiles", cur: false, title: "Python: genus of reptiles" },
+    { text: "family of snakes", q: "python family of snakes", cur: false, title: "Pythonidae: family of snakes" }]);
   // one result about the snakes among them: mixed, nothing marked, every chip a search
   const mixed = A.meaningSwitch("python", py, [...lang, "Ball python care: the snake that curls into a ball"]);
-  expect(mixed.map((c) => [c.q, c.cur])).toEqual([["python language", false], ["python reptiles", false], ["python snakes", false]]);
+  expect(mixed.map((c) => [c.q, c.cur])).toEqual([["python general-purpose programming language", false], ["python genus of reptiles", false], ["python family of snakes", false]]);
   expect(A.meaningSwitch("python", py.slice(0, 1), lang)).toBeNull(); // one meaning: nothing to switch
   // v135: the card's meaning = the one the results are about (cov), the user's pick first; row: shown one first
   const ch = [{ id: "Q1", cov: 0 }, { id: "Q2", cov: 3 }, { id: "Q3", cov: 3 }, { id: "Q4", cov: 9 }];
@@ -182,17 +182,17 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q4", "Q2", "Q1"]);
   expect(A.meaningSwitch("python", py, [])).toHaveLength(3); // no results read yet: the row, nothing marked
   // after a tap: same row, the chosen one marked, "All meanings" back to the plain search
-  const after = A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "python snakes");
-  expect(after.map((c) => [c.text, c.q, c.cur])).toEqual([["All meanings", "python", false], ["language", "python language", false], ["reptiles", "python reptiles", false], ["snakes", "python snakes", true]]);
+  const after = A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "python family of snakes");
+  expect(after.map((c) => [c.text, c.q, c.cur])).toEqual([["All meanings", "python", false], ["general-purpose programming language", "python general-purpose programming language", false], ["genus of reptiles", "python genus of reptiles", false], ["family of snakes", "python family of snakes", true]]);
   expect(A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "anything else")).toBeNull();
 });
 
-test("meaning switcher v193: Wikipedia's primary topic shown when results cover it; a role list's first role names the chip", () => {
+test("meaning switcher v193: Wikipedia's primary topic shown when results cover it; v194 chips: Wikidata's description, not one guessed word", () => {
   // made-up person who also names a song; every result about the person says "songs"
   const alts = [{ id: "Q1", label: "Ada Vell", desc: "American singer and actor (1900–1990)", wiki: "Ada Vell" }, { id: "Q2", label: "Ada Vell", desc: "song by Kip Lorn", wiki: "Ada Vell (Kip Lorn song)" }];
   const texts = ["Ada Vell | Biography, Songs, Death", "Ada Vell - Songs & Life", "Ada Vell was an American singer", "Ada Vell greatest songs"];
   const ch = A.meaningSwitch("ada vell", alts, texts);
-  expect(ch.map((c) => [c.text, c.prim])).toEqual([["singer", true], ["Kip Lorn song", false]]);
+  expect(ch.map((c) => [c.text, c.prim])).toEqual([["American singer and actor", true], ["Kip Lorn song", false]]);
   expect(A.meaningPick(ch, () => true, "").id).toBe("Q1");
   expect(A.meaningPick(ch, () => true, "Q2").id).toBe("Q2"); // your own pick still wins
   expect(A.meaningOrder(ch, "").map((c) => c.id)).toEqual(["Q1", "Q2"]);
@@ -315,4 +315,47 @@ test("snipMarks (v184): search words and the asked-for number/date/price in bold
   expect(b("python list comprehension", "A list comprehension builds a list.")).toEqual(["list comprehension", "list"]);
   expect(A.snipMarks("!g x", "text")).toEqual([["text", false]]);
   for (const [q, t] of [["how old is the earth", "Earth is about 4.54 billion years old."], ["x", "no match here"]]) expect(A.snipMarks(q, t).map((x) => x[0]).join("")).toBe(t);
+});
+
+// v194: chips are Wikipedia's qualifier or Wikidata's description shortened to fit; meaning vectors (ms) decide and order
+test("meaning switcher v194: description chips shortened to fit, /embed shares pick, mark and order the meanings", () => {
+  expect(A.chipText({ desc: "fictional sea-going trading company founded by the brothers Quorn and Vell in 1790" })).toBe("fictional sea-going trading company…");
+  expect(A.chipText({ desc: "fictional sea-going trading company founded by the brothers Quorn and Vell in 1790" }).length).toBeLessThanOrEqual(36);
+  expect(A.chipText({ desc: "town in Zarnovia (1200–)", wiki: "Brelt" })).toBe("town in Zarnovia");
+  expect(A.chipText({ desc: "anything", wiki: "Brelt (Ovro band)" })).toBe("Ovro band");
+  const alts = [{ id: "Q1", label: "Brelt", desc: "town in Zarnovia", wiki: "Brelt" }, { id: "Q2", label: "Brelt", desc: "band from Ovro", wiki: "Brelt (band)" }, { id: "Q3", label: "Brelt", desc: "card game", wiki: "Brelt (game)" }];
+  // word coverage would mark nothing here (no result uses an own word); the vectors say the band
+  const texts = ["Brelt tour dates 2026", "Brelt new album review", "Brelt lyrics"];
+  const ms = { Q1: 0.25, Q2: 0.625, Q3: 0.125 };
+  const ch = A.meaningSwitch("brelt", alts, texts, ms);
+  expect(ch.map((c) => [c.id, c.text, c.cur])).toEqual([["Q2", "band", true], ["Q1", "town in Zarnovia", false], ["Q3", "game", false]]);
+  expect(A.meaningPick(ch, () => true, "").id).toBe("Q2"); // the primary topic is only a prior: the results decide
+  expect(A.meaningPick(ch, () => true, "Q3").id).toBe("Q3"); // your own pick still wins
+  expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q2", "Q1"]);
+  // no majority: nothing marked
+  expect(A.meaningSwitch("brelt", alts, texts, { Q1: 0.4, Q2: 0.4, Q3: 0.2 }).some((c) => c.cur)).toBe(false);
+  // /embed down (no shares, or one missing): the old word rule
+  const old = A.meaningSwitch("brelt", alts, texts, { Q1: 0.5 });
+  expect(old.every((c) => c.sc === undefined)).toBe(true);
+});
+
+// v194: the card's thing from the results (an encyclopedia article most top titles name, else their shared name)
+test("kpFromResults: the thing the top results are about, whatever the search's wording", () => {
+  const r = (title, url) => ({ title, url });
+  const ws = [r("How did Ada Quillborn die? - Answers", "https://a.example/q1"), r("Ada Quillborn - Wikipedia", "https://en.wikipedia.org/wiki/Ada_Quillborn"),
+    r("Ada Quillborn's last years | Music Weekly", "https://b.example/x"), r("Remembering Ada Quillborn (1901-1977)", "https://c.example/y"), r("Cause of death: singers", "https://d.example/z"), r("Ada Quillborn obituary - Daily", "https://e.example/w")];
+  expect(A.kpFromResults(ws)).toEqual({ wiki: "Ada Quillborn" });
+  // no encyclopedia page: the longest name most top titles share
+  expect(A.kpFromResults(ws.filter((x) => !/wikipedia/.test(x.url)))).toEqual({ name: "ada quillborn" });
+  // a Wikipedia page the titles don't name is not the subject (a broad article among "best X" results)
+  const best = [r("Best zorbel keyboards 2026", "https://a.example/1"), r("The 9 best zorbel keyboards", "https://b.example/2"), r("Keyboard technology - Wikipedia", "https://en.wikipedia.org/wiki/Keyboard_technology"), r("Zorbel keyboards tested | Lab", "https://c.example/3")];
+  expect(A.kpFromResults(best)).toEqual({ name: "zorbel keyboards" });
+  // nothing shared by most titles
+  expect(A.kpFromResults([r("Alpha one", "https://a.example/1"), r("Beta two", "https://b.example/2"), r("Gamma three", "https://c.example/3")])).toBeNull();
+});
+
+test("kpGlance v194: same facts in the same order whatever the search adds", () => {
+  const kp = { title: "Ada Quillborn", name: "Ada Quillborn", desc: "singer", facts: [{ k: "Born", v: "1901" }, { k: "Genre", v: "jazz" }, { k: "Died", v: "1977" }] };
+  expect(A.kpGlance(kp, "ada quillborn died").facts).toEqual(A.kpGlance(kp, "ada quillborn").facts);
+  expect(A.kpGlance(kp, "how did ada quillborn die").facts.map((f) => f.k)).toEqual(["Born", "Genre", "Died"]);
 });

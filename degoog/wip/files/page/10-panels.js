@@ -130,7 +130,7 @@ const meanPass = () => {
     if (d === undefined) return; // still waiting: the next pass before paint tries again
     meanKey = key;
     const alts = d && d.kp && d.kp.alts;
-    chips = alts && CT.meaningSwitch(q, alts, rows.map((x) => x.textContent || ""));
+    chips = alts && CT.meaningSwitch(q, alts, rows.map((x) => x.textContent || ""), d.kp.ms);
     if (chips) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips })); } catch {}
   }
   meanKey = key;
@@ -149,6 +149,9 @@ const kpWanted = (q, anyTab) => {
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
+// v194: a search worded any other way gets the card of what its results are about (kp.res): only searches that no
+// other answer, site or plain-list mode owns
+const kpAny = (q) => webTab && !!q && !shaped(q) && !bangFor(q) && !q.startsWith("!") && !CT.answer(q, Date.now(), { fx: FX }) && (() => { try { return !CT.namedSites(q, PSL()).size; } catch { return true; } })();
 let kpKey = "";
 // The card on screen for this search (v140): its meanings (the row above it), their cards, the meaning shown, the
 // default one ("All meanings": the one most of the results are about) and the user's own pick (if any)
@@ -260,20 +263,26 @@ const kpPass = () => {
   const q = curQ();
   const cards = { ...(kp0.cards || {}) };
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
-  const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || "")) : null;
+  const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || ""), kp0.ms) : null;
   let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
   // ...then the meaning this tab's earlier searches point to (M2b, /ctx: only when it was in hand by now, never waited for)
   const cx = ready("ctx", key), ctxId = (!mine && cx && cx.pick) || "";
   const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine || ctxId);
-  const kp = best ? cards[best.id] : kp0;
+  const urls = rows.map((r) => r.querySelector("a.result-title")?.href || "");
+  let kp = best ? cards[best.id] : kp0;
+  let m = kp && kp.title && kp.name ? CT.kpMatch(kp.title, urls, kp.hosts, kp.desc) : { ok: false, wiki: [] };
+  // v194: the name's own card isn't what the results hold (or the search isn't a bare name): the card of what the
+  // results are about (server kp.res), when its article is among them, in the same top box and layout
+  const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
+  if (mr && mr.ok) { kp = r0; m = mr; }
   if (!kp || !kp.title || !kp.name) return;
-  const m = CT.kpMatch(kp.title, rows.map((r) => r.querySelector("a.result-title")?.href || ""), kp.hosts, kp.desc);
   // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
   // or by your pick / this tab's searches
   // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
   // a song or single by that name
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
-  if (!m.ok && !song && !(best && (best.cov >= 2 || best.id === mine || best.id === ctxId))) return;
+  // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
+  if (!m.ok && !song && !(best && kp === cards[best.id] && ((typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2) || best.id === mine || best.id === ctxId))) return;
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
@@ -281,7 +290,7 @@ const kpPass = () => {
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   if (!infoTop(CT.kpGlance(kp, q), "kp")) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
-  if (chips) { list.prepend(glRow()); meanKey = key; }
+  if (chips && kp !== r0) { list.prepend(glRow()); meanKey = key; }
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
 };

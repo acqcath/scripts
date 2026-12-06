@@ -736,16 +736,16 @@ test("page: meaning switcher at the top on every tab; after a tap the same row w
   const a = await run("python", { res, engines: 40, calls, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
   const row = a.document.querySelector("#results-list > .ct-mean");
   expect(row && row === a.document.getElementById("results-list").firstElementChild).toBe(true);
-  expect([...row.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["language", true], ["reptiles", false], ["snakes", false]]);
-  expect(new URL(row.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python reptiles");
+  expect([...row.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", true], ["genus of reptiles", false], ["family of snakes", false]]);
+  expect(new URL(row.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python genus of reptiles");
   store["ct-mean"] = a.win.sessionStorage.getItem("ct-mean");
   // News tab, same search: the row is there too (same data, asked on that tab)
   const n = await run("python", { res, engines: 40, type: "news", bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
   expect(n.document.querySelectorAll("#results-list > .ct-mean").length).toBe(1);
   // after tapping "snakes": the next page shows the same row, "All meanings" first, snakes marked
-  const s2 = await run("python snakes", { res, session: store });
+  const s2 = await run("python family of snakes", { res, session: store });
   const r2 = s2.document.querySelector("#results-list > .ct-mean");
-  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["All meanings", false], ["language", false], ["reptiles", false], ["snakes", true]]);
+  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["All meanings", false], ["general-purpose programming language", false], ["genus of reptiles", false], ["family of snakes", true]]);
   // a search with one meaning: no row
   const one = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts: alts.slice(0, 1) } }, delay: 5 } } });
   expect(one.document.querySelectorAll(".ct-mean").length).toBe(0);
@@ -1312,4 +1312,21 @@ test("page: lyrics search: a leading thread joins Discussions; similar videos st
   // A thread first when the search asks about talk, not the thing: stays first
   const o = await run("zorbel song lyrics reddit", { res });
   expect(new URL(o.visible[0].querySelector("a.result-title").href).hostname).toBe("www.reddit.com");
+});
+
+// v194: Related searches go through the box placement: before the first result worth less, not drawn when worth more than none
+test("page v194: related searches placed by worth like every box, or not drawn", async () => {
+  const ps = [0.99, 0.97, 0.95, 0.93, 0.9, 0.88, 0.86, 0.84];
+  const res = ps.map((p, i) => ({ title: `Zorbel quandry guide part ${i + 1}`, url: `https://alpha${i}.com/zorbel-${i}`, snippet: "Zorbel quandry explained in plain words." }));
+  const aiw = res.map((r, i) => [new URL(r.url).hostname.replace(/^www\./, "") + new URL(r.url).pathname, { p: ps[i], best: null }]);
+  const needs = (rel) => ({ n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0, related: rel, web: 0.3 }, ms: 5, cut: null } });
+  const fix = { fix: null, words: [], dym: null, related: ["zorbel quandry tips", "zorbel quandry history"] };
+  const a = await run("zorbel quandry", { res, aiw, engines: 40, bridge: { needs: { data: needs(0.282), delay: 1 }, fix: { data: fix, delay: 1 } } });
+  const box = a.document.getElementById("ct-related");
+  expect(box).not.toBeNull();
+  // worth 0.282/0.3 = 0.94 -> before the first result scored under it (the 4th, 0.93)
+  expect(box.nextElementSibling?.querySelector("a.result-title")?.href || "").toContain("alpha3.com");
+  const b = await run("zorbel quandry", { res, aiw, engines: 40, bridge: { needs: { data: needs(0.24), delay: 1 }, fix: { data: fix, delay: 1 } } });
+  expect(b.document.getElementById("ct-related")).toBeNull(); // worth 0.8 beats no result on the page (lowest 0.84)
+  expect(a.errors.concat(b.errors)).toEqual([]);
 });

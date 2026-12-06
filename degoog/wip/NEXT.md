@@ -7,25 +7,22 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Open (2026-12-06)
-1. v194 (scheduled chat "degoog v194 follow-ups" started 2026-12-06 16:40 ET; if no v194 PR is merged, do it here).
-   Big work: GATE.md line first, cheap probe, kill signal. v193's fixes were bandaids; fix the class:
-   A. Related searches (page/04) through the normal box placement (core fmtShares/boxWorth/boxAt/boxSpot like
-      page/08 place): drawn only where worth beats the results it pushes down. Audit every box drawn after
-      #results-list for the same end-of-endless-scroll problem.
-   B. Card meaning (answers.js meaningPick/meaningSwitch): ct-vision /embed similarity (meaning label+desc+extract vs
-      top results) instead of word overlap; Wikipedia primary topic only a prior; old rule only when /embed is down;
-      row order follows the scores.
-   C. Chips: no single-word guessing; Wikipedia's (qualifier) or Wikidata's short description shortened to fit.
-   D. Card entity from the RESULTS (encyclopedia article via kpMatch, or the name the top titles share), replacing
-      v193 server/03 kpShorter. Whenever kpMatch passes, the same sourced card in the top box, same layout as for
-      the plain name, never the AI summary instead. Don't reorder facts to lead with the asked one.
-   Made-up names in tests; headless before/after numbers; PR body lists each ask.
-2. Older asks, check if built (QUICKSTART/MAP/GATE/CUTS), else do: "N more from site" fold vs Discussions-style box
-   from real signals; folded/unrelated results only as one row at the very end, shown only when endless scroll ran out
-   (SNIPPETS 2026-12-05); People also ask placed by how its questions rank against the results; relevance check on
-   every tab and box (porn images on non-porn searches): relevance, not filtering.
+1. Older asks, checked 2026-12-06 by the v194 chat against QUICKSTART/NOTES/MAP/GATE/CUTS: none built. Each is a
+   build (big work: GATE.md line, probe, kill signal):
+   a. "N more from <site>" folds vs a Discussions-style grouped box, decided from real signals (e.g. how the site's
+      results score against the search, how many, whether they're one thread/one product), not a fixed rule.
+   b. Folded/unrelated results only as ONE row at the very bottom, shown only when endless scroll truly ran out
+      (SNIPPETS.md 2026-12-05 decision). Today: Web folds "N unrelated results" at each batch's end (v189, page/02
+      relPass/foldPass); Images/Videos put their "N unrelated" row after the grid (page/03 mediaFoldAdd). This is the
+      one remaining box from the v194 audit of things drawn at the end of the list.
+   c. People also ask placed by how its questions rank against the results (same worth rule as page/08 place), not
+      fixed after result 3 (page/05 paaAnchor).
+   d. Relevance check on every tab and box (porn images showed on non-porn searches): relevance, not filtering; the
+      images row / Images tab use image AI (page/03 mediaRel) but off-topic pictures still showed.
+2. Headless: the 4 rows with cls 0.00325 at 390 (div#results-layout 214->218, react useEffect cleanup and others)
+   make run.cjs exit 1 on main too (v193 and v194 identical): find the 4 px shift and fix it.
 3. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it, probe the lookup
-   ladder first). Unapproved proposals stay unbuilt; where a proposal conflicts with task 1D (don't reorder facts), 1D wins.
+   ladder first). Unapproved proposals stay unbuilt; where a proposal conflicts with v194's rule (the knowledge card keeps the source's fact order, never reordered to lead with the asked one), that rule wins.
 4. Blocked sites (Claude's pick, Alex 2026-12-06: "figure out the best option ... skipping the blocked sites entirely, or ... finding it thru alternatives"):
    never fight blocks. (a) Detect: a fetched page whose title doesn't match its result's title (captcha/"are you a
    robot" served as 200) = blocked, same as 403/429/503 after the existing curl-impersonate retry. (b) Skip: remember
