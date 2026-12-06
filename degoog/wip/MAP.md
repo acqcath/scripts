@@ -76,7 +76,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpByTitle` :454
   - `kpRun` :468
 
-## server/04-pages.js (374 lines)
+## server/04-pages.js (409 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -94,29 +94,34 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mainText` :150
   - `privateIp` :160
   - `publicUrl` :161
-  - `qvFor` :171
-  - `ldNum` :192
-  - `metaTag` :193
-  - `ldImg` :194
-  - `ldOffers` :196
-  - `productFrom` :208
-  - `nameKey` :226
-  - `listPrice` :232
-  - `productMerge` :233
-  - `pageHtml` :253
-  - `productFor` :264
-  - `productRun` :271
-  - `starLine` :296
-  - `qvDomains` :303
-  - `qvBlocked` :304
-  - `qvCount` :306
-  - `starsFor` :315
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :330
-  - `srcKind` :333
-  - `ago` :344
-  - `num` :345
-  - `srcCard` :346
-  - `srcFor` :356
+- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :171
+  - `pgWords` :182
+  - `pageBlocked` :183
+  - `hostBlocked` :192
+  - `hostSkip` :193
+  - `hostMark` :194
+  - `blkStatus` :206
+  - `_blkReset` :207
+  - `qvFor` :208
+  - `ldNum` :234
+  - `metaTag` :235
+  - `ldImg` :236
+  - `ldOffers` :238
+  - `productFrom` :250
+  - `nameKey` :268
+  - `listPrice` :274
+  - `productMerge` :275
+  - `pageHtml` :296
+  - `productFor` :314
+  - `productRun` :321
+  - `starLine` :347
+  - `starsFor` :353
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :365
+  - `srcKind` :368
+  - `ago` :379
+  - `num` :380
+  - `srcCard` :381
+  - `srcFor` :391
 
 ## server/05-sports.js (92 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
@@ -370,7 +375,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (460 lines)
+## server/11-rank.js (461 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -409,7 +414,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `engStatus` :383
   - `ctResults` :389
   - `prodWith` :423
-  - `rankPart` :429
+  - `rankPart` :430
 
 ## server/12-routes.js (581 lines)
   - `statusNow` :7
@@ -507,17 +512,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `etrialAfterEval` :232
   - `etrialStatus` :233
 
-## server/15-ladder.js (57 lines)
+## server/15-ladder.js (58 lines)
   - `ladPush` :12
   - `ladWords` :13
   - `ladText` :14
-  - `ladBlocked` :19
-  - `ladSign` :25
-  - `ladPage` :26
-  - `ladStep` :35
-  - `ladderKick` :51
-  - `ladderQueue` :55
-  - `ladderStatus` :56
+  - `ladBlocked` :21
+  - `ladSign` :23
+  - `ladPage` :24
+  - `ladStep` :36
+  - `ladderKick` :52
+  - `ladderQueue` :56
+  - `ladderStatus` :57
 
 ## page/01-base.js (237 lines)
   - `bridge` :3

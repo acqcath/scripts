@@ -168,6 +168,43 @@ export const publicUrl = async (u) => {
 };
 const _qv = new Map();
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
+// ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
+// A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
+// with a robot check: an anti-bot challenge (Cloudflare, Akamai, PerimeterX, DataDome, Imperva: their page title or
+// challenge script) or, when the result's title is known, a page title sharing no word with it (ladder v195 rule).
+// Blocked hosts are remembered in memory only and not fetched again until the median gap between their blocks has
+// passed (one block so far: 30 min); any real answer from the host forgets it. Their results still show as usual,
+// cards keep using the engines' snippets, and the product panel reads the next result pages in their place.
+// Status `blk`: hosts skipped right now, blocked/fetched pages, skipped fetches, alt = product panels that lost a
+// page to a block and still had >= 2 facts / all such panels (the task 4 probe: is "other results" enough?).
+const ROBOT_T = /just a moment|attention required|access denied|access to this page has been denied|are you (?:a )?(?:robot|human)|captcha|verify(?:ing)? (?:that )?you are (?:a )?human|security check|bot (?:check|verification)|pardon our interruption|request (?:unsuccessful|blocked)|robot check/i;
+const ROBOT_B = /cf-chl-|challenges\.cloudflare\.com|captcha-delivery\.com|px-captcha|_Incapsula_Resource|perimeterx\.net/i;
+const pgWords = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
+export const pageBlocked = (status, html, resTitle = "") => {
+  if ([401, 403, 429, 503].includes(status)) return true;
+  if (status !== 200 || !html) return false;
+  const title = ldStrip((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [, ""])[1]);
+  if ((ROBOT_T.test(title) && !ROBOT_T.test(resTitle)) || (html.length < 60000 && ROBOT_B.test(html))) return true;
+  const want = pgWords(resTitle), got = pgWords(title);
+  return want.size > 0 && got.size > 0 && ![...want].some((w) => got.has(w));
+};
+const BLK = new Map(), BLK_FIRST = 30 * 60000, PB = { fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0 };
+export const hostBlocked = (h, now = Date.now()) => { const b = h && BLK.get(h); return !!b && now < b.until; };
+const hostSkip = (h) => { if (!hostBlocked(h)) return false; PB.skipped++; return true; };
+export const hostMark = (h, blocked, now = Date.now()) => {
+  if (!h) return;
+  PB.fetched++;
+  if (!blocked) { BLK.delete(h); return; }
+  PB.blocked++;
+  const b = BLK.get(h) || { at: [], until: 0 };
+  b.at.push(now); if (b.at.length > 6) b.at.shift();
+  const gaps = b.at.slice(1).map((t, i) => t - b.at[i]);
+  b.until = now + (gaps.length ? median(gaps) : BLK_FIRST);
+  BLK.delete(h); BLK.set(h, b);
+  if (BLK.size > 2000) BLK.delete(BLK.keys().next().value);
+};
+export const blkStatus = (now = Date.now()) => ({ hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}` });
+export const _blkReset = () => { BLK.clear(); for (const k in PB) PB[k] = 0; };
 export const qvFor = async (u, check = publicUrl) => {
   const key = createHash("sha256").update(`qv\n${u}`).digest("hex").slice(0, 24);
   const hit = _qv.get(key);
@@ -175,9 +212,14 @@ export const qvFor = async (u, check = publicUrl) => {
   let v = null, at = u;
   for (let hop = 0; hop < 4; hop++) {
     if (!(await check(at))) { why("qv", "address not public (DNS)"); at = ""; break; }
+    const h = hostOf(at);
+    if (hostSkip(h)) { why("qv", "site blocks servers (skipped)"); break; }
     const r = await net(at, { timeout: 6000, max: 3_000_000, accept: "text/html,application/xhtml+xml", headers: QV_UA, redirect: "manual", imp: true });
     if (r.status >= 300 && r.status < 400 && r.location) { try { at = new URL(r.location, at).toString(); } catch { at = ""; break; } continue; }
-    if (r.status === 200 && r.text) { v = qvFrom(r.text, at); why("qv", v ? `ok (${v.kind})` : "page has nothing to show"); }
+    const bl = pageBlocked(r.status, r.text);
+    hostMark(h, bl);
+    if (bl) why("qv", `site blocks servers (http ${r.status})`);
+    else if (r.status === 200 && r.text) { v = qvFrom(r.text, at); why("qv", v ? `ok (${v.kind})` : "page has nothing to show"); }
     else why("qv", r.status >= 300 && r.status < 400 ? "redirect without address" : r.status ? `page http ${r.status}` : "no answer");
     break;
   }
@@ -250,32 +292,40 @@ export const productMerge = (items, score = []) => {
     price: listPrice(maker), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
 };
 const PROD_HOPS = 4;
-const pageHtml = async (u, check = publicUrl) => {
+// -> {html, url}, {blocked: true} (refused, robot check, or a host skipped for blocking), or null
+const pageHtml = async (u, check = publicUrl, t = "") => {
   let at = u;
   for (let hop = 0; hop < PROD_HOPS; hop++) {
     if (!(await check(at))) return null;
+    const h = hostOf(at);
+    if (hostSkip(h)) return { blocked: true };
     const r = await net(at, { timeout: 4000, max: 3_000_000, accept: "text/html,application/xhtml+xml", headers: QV_UA, redirect: "manual", imp: true });
     if (r.status >= 300 && r.status < 400 && r.location) { try { at = new URL(r.location, at).toString(); } catch { return null; } continue; }
+    const bl = pageBlocked(r.status, r.text, t);
+    hostMark(h, bl);
+    if (bl) return { blocked: true };
     return r.status === 200 && r.text ? { html: r.text, url: at } : null;
   }
   return null;
 };
 const _prod = new Map();
-export const productFor = async (q, urls, check = publicUrl) => {
+// urls: the top result pages in order (up to 10; titles[i] = result i's title, for the robot-check rule): the first 6
+// whose hosts aren't being skipped for blocking are read, so a blocked store's place goes to the next result
+export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   const key = `${q.toLowerCase()}\n${urls.join("\n")}`;
   const hit = _prod.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
   const t0 = Date.now();
-  try { return await productRun(q, urls, check, key); } finally { speedAdd(SPEED.prod, Date.now() - t0); }
+  try { return await productRun(q, urls, check, key, titles); } finally { speedAdd(SPEED.prod, Date.now() - t0); }
 };
-const productRun = async (q, urls, check, key) => {
-  const us = urls.filter((u) => { try { return !qvBlocked(new URL(u).hostname.replace(/^www\./, "")); } catch { return false; } }).slice(0, 6);
-  const items = await Promise.all(us.map(async (u) => {
-    const pg = await pageHtml(u, check).catch(() => null);
-    let d = ""; try { d = new URL(u).hostname.replace(/^www\./, ""); } catch {}
-    const p = pg ? productFrom(pg.html, pg.url) : null;
-    if (d) qvCount(d, !!pg);
-    return p;
+const productRun = async (q, urls, check, key, titles = []) => {
+  const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
+  const us = all.filter((x) => !hostSkip(x.h)).slice(0, 6);
+  let lost = us.length < Math.min(6, all.length);
+  const items = await Promise.all(us.map(async (x) => {
+    const pg = await pageHtml(x.u, check, x.t).catch(() => null);
+    if (pg && pg.blocked) { lost = true; return null; }
+    return pg ? productFrom(pg.html, pg.url) : null;
   }));
   const got = items.filter(Boolean);
   let v = null;
@@ -285,6 +335,7 @@ const productRun = async (q, urls, check, key) => {
     const j = await vis("/rank", { q, docs: got.map((p) => [p.brand, p.name].filter(Boolean).join(" ")) }, 2000);
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
+  if (lost) { PB.prod++; if (v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2) PB.prod2++; }
   if (_prod.size > 300) _prod.clear();
   _prod.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
@@ -292,34 +343,18 @@ const productRun = async (q, urls, check, key) => {
 
 // Inline stars + time for first-screen recipe/review results (spec 11): "4.8 ★ · 45 min" from the same quick view.
 // Asked by the page after the results are drawn, kept by the page for the next visit (never inserted late).
-// Per-domain success counts (qv-domains.json: domain -> {ok, fail}) skip sites that block servers.
+// Sites that block servers are skipped (hostBlocked above: memory only since v196, was qv-domains.json on disk).
 export const starLine = (v) => {
   if (!v) return "";
   const f = Object.fromEntries(v.facts);
   const r = f.Rating ? f.Rating.replace(/\s*\(.*\)$/, "") : "";
   return [r, v.kind === "recipe" ? f["Total time"] || "" : ""].filter(Boolean).join(" · ");
 };
-let _qd = null;
-const qvDomains = () => { if (!_qd) { if (!PERSONAL) { _qd = {}; return _qd; } try { _qd = JSON.parse(fs.readFileSync(`${DIR}/qv-domains.json`, "utf8")) || {}; } catch { _qd = {}; } } return _qd; };
-export const qvBlocked = (d) => { const c = qvDomains()[d]; return !!c && c.fail >= 3 && !c.ok; };
-let _qdT = 0;
-const qvCount = (d, ok) => {
-  const m = qvDomains(), c = m[d] || (m[d] = { ok: 0, fail: 0 });
-  if (ok) c.ok++; else c.fail++;
-  const ks = Object.keys(m); if (ks.length > 2000) delete m[ks[0]];
-  // Which sites you opened in quick view: written to disk only with Personalized results on (M1); off, this
-  // process alone remembers the failures
-  if (!PERSONAL) return;
-  clearTimeout(_qdT); _qdT = setTimeout(() => { if (PERSONAL) try { fs.writeFileSync(`${DIR}/qv-domains.json`, JSON.stringify(m)); } catch {} }, 2000);
-};
 export const starsFor = async (urls, check = publicUrl) => {
   const out = {};
   await Promise.all([...new Set(urls)].slice(0, 6).map(async (u) => {
-    let d = "";
-    try { d = new URL(u).hostname.replace(/^www\./, ""); } catch { return; }
-    if (qvBlocked(d)) return;
+    if (hostSkip(hostOf(u))) return; // qvFor marks blocks itself
     const v = await qvFor(u, check);
-    qvCount(d, !!v);
     const line = starLine(v);
     if (line) out[u] = line;
   }));

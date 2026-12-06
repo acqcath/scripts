@@ -352,7 +352,7 @@ export const kpInfobox = (wikitext) => {
   }
   return out;
 };
-const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
+export const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const UNIT_NAME = { Q11573: ["m", 1], Q712226: ["km²", 1], Q25343: ["m²", 1e-6], Q7727: ["min", 1], Q11574: ["s", 1], Q174728: ["cm", 1] };
 // One fact's text (labels: {Qid: name}); dates as written, "as of" for population, imperial next to metric
 export const kpText = (row, labels) => row.vals.map((v) => {

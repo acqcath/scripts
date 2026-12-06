@@ -493,7 +493,7 @@ test("quick view: never fetches this server's own network; follows redirects wit
   expect(seen).toEqual(["https://a.com/r", "https://a.com/final", "https://b.com/r"]);
 });
 
-test("inline stars: rating + time for recipes, rating for reviews; blocking sites skipped after 3 failures", async () => {
+test("inline stars: rating + time for recipes, rating for reviews; a blocking site is skipped after its first block", async () => {
   const srv = await import("../files/index.js");
   expect(srv.starLine({ kind: "recipe", facts: [["Rating", "4.9 ★ (3,120)"], ["Total time", "1 hr 15 min"]] })).toBe("4.9 ★ · 1 hr 15 min");
   expect(srv.starLine({ kind: "product", facts: [["Rating", "4.5 ★ (12)"], ["Brand", "K"]] })).toBe("4.5 ★");
@@ -502,14 +502,14 @@ test("inline stars: rating + time for recipes, rating for reviews; blocking site
   let n = 0;
   srv.default.init({ id: "clean-titles", dir, fetch: async (u) => { n++; return /good\.com/.test(u) ? new Response('<script type="application/ld+json">{"@type":"Recipe","name":"x","totalTime":"PT30M","aggregateRating":{"ratingValue":4.8,"ratingCount":10}}</script>') : new Response("", { status: 403 }); } });
   const ok = () => Promise.resolve(true);
+  srv._blkReset();
   expect(await srv.starsFor(["https://good.com/a", "https://blocker.com/1"], ok)).toEqual({ "https://good.com/a": "4.8 ★ · 30 min" });
-  await srv.starsFor(["https://blocker.com/2"], ok);
-  await srv.starsFor(["https://blocker.com/3"], ok);
-  expect(srv.qvBlocked("blocker.com")).toBe(true);
+  expect(srv.hostBlocked("blocker.com")).toBe(true);
   const before = n;
   await srv.starsFor(["https://blocker.com/4"], ok);
   expect(n).toBe(before); // not asked any more
-  expect(srv.qvBlocked("good.com")).toBe(false);
+  expect(srv.hostBlocked("good.com")).toBe(false);
+  expect(srv.blkStatus()).toMatchObject({ hosts: 1, skipped: 1 });
 });
 
 test("typo fixer data is fetched by the plugin when missing (not by the installer); names made in a separate process", async () => {

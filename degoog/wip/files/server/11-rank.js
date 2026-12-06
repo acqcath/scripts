@@ -421,9 +421,10 @@ const ctResults = async (result, query, params) => {
   try { await rankPart(result, q, rs, type); } finally { await doi; await kpw; await pw; }
 };
 export const prodWith = (result, q, rs, check = publicUrl) => {
-  const us = rs.map((r) => r && r.url).filter((u) => /^https?:\/\//.test(u || "")).slice(0, 6);
+  // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
+  const xs = rs.filter((r) => r && /^https?:\/\//.test(r.url || "")).slice(0, 10), us = xs.map((r) => r.url);
   if (!us.length) return null;
-  const run = Promise.all([productFor(q, us, check), srcFor(us).catch(() => null)]).then(([v, src]) => { if (v || src) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null }; }, () => {});
+  const run = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => { if (v || src) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null }; }, () => {});
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {

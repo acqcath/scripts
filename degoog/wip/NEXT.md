@@ -32,15 +32,11 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 3. Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
    proposals stay unbuilt; where a proposal conflicts with task 1D (don't reorder facts), 1D wins.
-4. [claimed 2026-12-06 22:08 UTC] Blocked sites (Claude's pick, Alex 2026-12-06: "figure out the best option ... skipping the blocked sites entirely, or ... finding it thru alternatives"):
-   never fight blocks. (a) Detect: a fetched page whose title doesn't match its result's title (captcha/"are you a
-   robot" served as 200) = blocked, same as 403/429/503 after the existing curl-impersonate retry. (b) Skip: remember
-   blocked hosts (memory only, forget after the median gap between their blocks) and don't fetch them again; their
-   result still shows normally, and the card still uses the engines' own snippet text for it. (c) Alternatives: take
-   the facts from unblocked sources about the same thing: Wikidata, the maker's own page, other stores / review sites
-   in the results (same model number), package/paper registries. Ruled out: retry from the PC's own IP (privacy, more
-   parts), headless browser (RAM, still captchas), paid APIs, third-party readers (see your searches), archive copies
-   (stale prices). Probe first: on ~20 product searches, count how often an unblocked result gives the card >=2 facts.
+4. Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`): once
+   `blk.alt` counts >= 20 panels, apply GATE.md v196's kill signal: alt >= 60% = done (delete this task); below =
+   build the next alternative (Wikidata / the maker's page by the same model number) under its own GATE line. Also
+   watch `blk.blocked`: above half of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop
+   the title-mismatch rule in `pageBlocked` (keep refusal codes + challenge marks).
 5. PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
 6. Report cost: the PC job already reads each send's total_cost_usd (autoupdate-job.ps1); put the last send's cost and
