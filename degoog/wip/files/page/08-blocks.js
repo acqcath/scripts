@@ -298,7 +298,7 @@ const groups = () => {
   const needs = ready("needs", key), fmt = CT.fmtShares(needs?.f);
   const bShare = (k) => CT.blockShare(fmt, needs?.b, k);
   // where a box goes, the worth of the result it pushes down (nw) and its share, for CT.blockPick
-  const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.classList.contains("ct-kp"));
+  const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
   const place = (worth, share) => {
     const v = [...list.querySelectorAll(".result-item")].filter((el) => shown(el) && !info(el)?.video && !used(el));
     if (!fmt || worth == null || !v.length) return null;
@@ -372,6 +372,16 @@ const groups = () => {
       if (at && at.before) at.before.before(s); else if (at) endOf(at.after).after(s); else t.after(s);
       wrap.upd();
     }
+  }
+  // Related searches (v194, page/04 extras built it): the same rule as every box. Its worth = the needs call's
+  // "related" block share (CT.blockShare) x the best possible fit (its items are searches, not pages with a score):
+  // before the first result worth less (CT.boxAt / boxSpot); worth more than none of them = not drawn (it never sits
+  // at the end of a page, where endless scroll pushes it out of reach). No AI scores: v193's place, page 1's end.
+  if (RELBOX.key === key && RELBOX.el && !RELBOX.done) {
+    RELBOX.done = true;
+    const rsh = bShare("related");
+    if (rsh == null) list.append(fadeIn(RELBOX.el));
+    else { const at = place(rsh, rsh); if (at && at.before) at.before.before(fadeIn(RELBOX.el)); }
   }
   // Top stories: only when the results look like news (hot). Drawn in this same pass, before paint, and only if the
   // News answer started at page load is already in hand; otherwise nothing is added and the search is remembered,

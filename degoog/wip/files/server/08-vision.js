@@ -88,6 +88,26 @@ export const ctxFor = async (q, prev, alts) => {
   const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
   return i >= 0 ? String(alts[i].id || "") : "";
 };
+// v194 (the user: replace word-overlap coverage): which meaning of a name this search's results are about. Each
+// meaning's text (label: description + the start of its Wikipedia extract when its card is in hand) and each of the
+// top 10 results (title + snippet) get /embed vectors; every result counts for the meaning it is closest to (cosine).
+// Wikipedia's primary topic (answers.js prim) adds one prior count, so it wins only ties and thin evidence. Returns
+// {id: share of (results + prior)}; null when /embed is down or too few results (the page then uses word coverage).
+export const meanScores = async (kp, rs) => {
+  const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
+  if (!alts || alts.length < 2) return null;
+  const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
+  if (docs.length < 2) return null;
+  const al = alts.slice(0, 64 - docs.length);
+  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
+  const mt = al.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const e = await embFor([...mt, ...docs]);
+  if (!e || e.some((x) => !x)) return null;
+  const v = e.map(f16), mv = v.slice(0, al.length), n = al.map(() => 0);
+  for (const d of v.slice(al.length)) { let b = 0, bs = -Infinity; mv.forEach((m, i) => { const x = dot(d, m); if (x > bs) { bs = x; b = i; } }); n[b]++; }
+  const pri = al.map((a) => (prim(a) ? 1 : 0)), tot = docs.length + pri.reduce((x, y) => x + y, 0);
+  return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
+};
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,

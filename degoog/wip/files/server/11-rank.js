@@ -396,8 +396,22 @@ const ctResults = async (result, query, params) => {
   // The glance card's data comes with the results (v140): the page has it in the pass that draws them, on a reload and
   // after a tab switch too, so the top spot is decided before paint (it used to arrive late and the card was skipped).
   // Asked in parallel with the reranker; a slow Wikidata answer only waits sideWait (M7), then lands in the cache.
-  const kn = type === "web" && Number((params && params.page) || 1) <= 1 ? kpQuery(q) : null;
-  const kpw = kn ? Promise.race([kpFor(kn).then((v) => { if (v) result.ctKp = { n: kn.toLowerCase(), kp: v }; }, () => {}), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
+  // v194: the name's own card (kpFor, with its meanings) and the card for what the RESULTS are about (kpFromResults:
+  // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
+  // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
+  // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
+  const p1 = type === "web" && Number((params && params.page) || 1) <= 1, kn = p1 ? kpQuery(q) : null;
+  const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
+  const kpw = kn || ent ? Promise.race([(async () => {
+    const n = (kn || q).toLowerCase();
+    const [v, rc] = await Promise.all([kn ? kpFor(kn).catch(() => null) : null, ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null) : null]);
+    const res = rc && rc.title && !(v && v.title === rc.title) ? (({ alts, cards, ms, res: _r, ...c }) => c)(rc) : null;
+    if (!v && !res) return;
+    const kp = { ...(v || {}), ...(res ? { res } : {}) };
+    result.ctKp = { n, kp };
+    const ms = v && v.alts ? await meanScores(v, rs).catch(() => null) : null;
+    if (ms) result.ctKp = { n, kp: { ...kp, ms } };
+  })(), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the

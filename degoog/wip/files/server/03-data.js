@@ -445,29 +445,26 @@ export const kpFor = (q) => {
   const hit = _kp.get(key);
   if (hit && Date.now() - hit.t < TTL) return Promise.resolve(hit.v);
   let run = _kpRun.get(key);
-  if (!run) { const t0 = Date.now(); run = kpRun(name, key).then((v) => kpShorter(name, key, v)).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
+  if (!run) { const t0 = Date.now(); run = kpRun(name, key).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
   return run;
 };
-// v193 ⚑ ("frank sinatra death" got the AI summary, though the singer's Wikipedia card holds the answer): a search
-// that names a thing plus what it asks about it ("<name> death", "<name> height") has no Wikidata item of its own,
-// so the leading words are asked as the name (longest first, 2+ words kept), and that card comes back with `ask` =
-// the words left over. No word lists: Wikidata decides what is a name, and the page still shows the card only when
-// a result is that same article (kpMatch), so "new york pizza" never gets New York's card without its article there.
-const kpHas = (v) => !!(v && v.title);
-const kpShorter = async (name, key, v) => {
-  if (kpHas(v)) return v;
-  const ws = name.split(/\s+/);
-  for (let n = ws.length - 1; n >= 2; n--) {
-    const sub = await kpFor(ws.slice(0, n).join(" ")).catch(() => null);
-    if (kpHas(sub) && kpNorm0(sub.name || sub.title) === kpNorm0(ws.slice(0, n).join(" "))) {
-      const out = { ...sub, ask: ws.slice(n).join(" ") };
-      _kp.set(key, { t: Date.now(), v: out });
-      return out;
-    }
-  }
+// v194: the card for an encyclopedia article the results hold (server/11 ctResults, answers.js kpFromResults): its
+// Wikidata item by the enwiki title (sitelink), same card as kpById. Replaces v193 kpShorter (leading words of the
+// search tried as the name: worked only for "<name> <what>" wordings).
+export const kpByTitle = async (title) => {
+  const t = String(title || "").trim().slice(0, 200);
+  if (!t) return null;
+  const key = `kpt\n${t.toLowerCase()}`, hit = _kp.get(key);
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  let v = null;
+  try {
+    const e = await wdGet({ action: "wbgetentities", sites: "enwiki", titles: t, props: "labels|descriptions|claims|sitelinks", languages: "en", sitefilter: "enwiki", normalize: "1" });
+    const ent = e && e.entities && Object.values(e.entities).find((x) => x && /^Q\d+$/.test(String(x.id || "")));
+    if (ent) v = await kpCard({ id: ent.id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
+  } catch (err) { v = why("kp", `by title: ${String(err && err.message || err).slice(0, 80)}`); }
+  _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-const kpNorm0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s*\([^)]*\)\s*$/, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
 const kpRun = async (name, key) => {
   let v = null;
   try {

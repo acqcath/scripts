@@ -34,6 +34,11 @@ _w = re.search(r'^const MEAN_STOP = .*?\n^const meanFold = .*?\n^const meanWords
 _s = re.search(r'^export const sameMeaning = .*?^};\n', _a, re.M | re.S)
 assert _w and _s, 'sameMeaning not found in answers.js'
 kpq += _w.group(0) + _s.group(0)
+# v194: the card's thing read from the results (kpFromResults) and Wikipedia's primary-topic test (prim), copied in
+_r = re.search(r'^const KP_SITE = .*?^export const kpFromResults = .*?^};\n', _a, re.M | re.S)
+_p = re.search(r'^const prim = .*?\n', _a, re.M)
+assert _r and _p, 'kpFromResults/prim not found in answers.js'
+kpq += _r.group(0) + _p.group(0)
 # M6: the hand lists and listKinds, copied in for the side-by-side with the model's reading (server/06)
 _k = [re.search(r'^(?:export )?const %s = .*?\n' % n, _c, re.M) for n in ('FORUM_SITE', 'PAYWALL_SITES', 'SCHOLAR', 'SHOP', 'COMMERCE', 'PUZZLE', 'SOCIAL')]
 _l = re.search(r'^const kindHost = .*?^export const listKinds = .*?^};\n', _c, re.M | re.S)
