@@ -33,7 +33,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-27. [area: pcjob] Tasks start the moment they can, even with the PC off or failing (split from task 26 by its v219 lane; #333 put this text under
+27. [claimed 2026-12-07 21:23:42] [area: pcjob] Tasks start the moment they can, even with the PC off or failing (split from task 26 by its v219 lane; #333 put this text under
    task 22 by mistake; v219 fixed the PC side: failed starts retry on their own wake, `job.lanes` on the feed). (Alex, 2026-12-07: tasks "just progress as soon as they can progress"): a startable task must start the moment
    its blocker releases, even if the PC job is off or failing: e.g. a finishing lane starts newly startable tasks itself
    (create_trigger now+1 min, model claude-sonnet-5-5, notifications {}; lane.sh claim already blocks double starts), or
