@@ -470,6 +470,38 @@ function Setup-Watcher {
     }
   } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "degoog: the update watcher couldn't be set up. Details: $jlog" }
 }
+# NEXT.md at main's commit, read once per job run (Toast-Needs and Start-Lanes share it); '' when it can't be read
+$script:nextMd = $null
+function Get-NextMd {
+  if ($null -ne $script:nextMd) { return $script:nextMd }
+  $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
+  try { $script:nextMd = [string](Invoke-WebRequest "https://raw.githubusercontent.com/acqcath/scripts/$ref/degoog/wip/NEXT.md" -UseBasicParsing -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 30 -ErrorAction Stop).Content }
+  catch { Log "$(Get-Date -Format s) NEXT.md read failed: $($_.Exception.Message)"; $script:nextMd = '' }
+  $script:nextMd
+}
+# PC backup for pertinent news (v201, NEXT task 7; Alex 2026-12-07: it must reach him unasked, never lost): on every
+# wake (no new timer) each line under NEXT.md "## Needs Alex" not toasted before gets the usual toast with its text,
+# once (sha256 of the trimmed line in needs-toasted.txt). The count goes on the status feed as `needs` (PostStatus).
+$needsF = Join-Path $dir 'needs-toasted.txt'
+$script:needsN = $null
+function Toast-Needs {
+  try {
+    $md = Get-NextMd; if (-not $md) { return }
+    $sec = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Needs Alex*' }) | Select-Object -First 1
+    if ($null -eq $sec) { return }
+    $lines = @(($sec -split "`r?`n") | Select-Object -Skip 1 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() })
+    $script:needsN = $lines.Count
+    $seen = @(); if (Test-Path $needsF) { $seen = @(Get-Content $needsF) }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    foreach ($l in $lines) {
+      $h = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($l)) | ForEach-Object { $_.ToString('x2') })
+      if ($seen -contains $h) { continue }
+      Notify "Needs Alex: $l"
+      Add-Content -Path $needsF -Value $h; $seen += $h
+      Log "$(Get-Date -Format s) needs toasted: $(Short $l)"
+    }
+  } catch { Log "$(Get-Date -Format s) needs toast: $($_.Exception.Message)" }
+}
 # After every job run (each install, each report saved or sent): the server posts its status to the ntfy feed Claude
 # reads; if that post fails from inside the container, the job posts the same text from Windows and logs both
 # reasons (v111: v108-v110 installed and the feed stayed silent, with nothing logged anywhere)
@@ -479,10 +511,12 @@ function PostStatus {
     if (-not $c) { return }
     $js = Join-Path $env:TEMP 'ct-status.js'
     [IO.File]::WriteAllText($js, @'
-const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: "!cleantitles bridge status push=1" }) });
+const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: "!cleantitles bridge status push=1__NEEDS__" }) });
 const j = await r.json().catch(() => ({}));
 process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : JSON.stringify({ ok: false, why: `http ${r.status}` }));
 '@)
+    # the Needs Alex count (Toast-Needs) rides along as needs=N; unknown (NEXT.md unread) = left out
+    [IO.File]::WriteAllText($js, ([IO.File]::ReadAllText($js) -replace '__NEEDS__', $(if ($null -ne $script:needsN) { "&needs=$($script:needsN)" } else { '' })))
     docker cp $js "${c}:/tmp/ct-status.js" | Out-Null; Remove-Item -Force $js -ErrorAction SilentlyContinue
     $raw = (@(docker exec $c bun /tmp/ct-status.js 2>&1) | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
     docker exec $c rm -f /tmp/ct-status.js 2>&1 | Out-Null
@@ -506,8 +540,7 @@ $laneF = Join-Path $dir 'lanes-started.txt'
 function Start-Lanes {
   try {
     if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { return }
-    $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
-    $md = [string](Invoke-WebRequest "https://raw.githubusercontent.com/acqcath/scripts/$ref/degoog/wip/NEXT.md" -UseBasicParsing -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 30 -ErrorAction Stop).Content
+    $md = Get-NextMd; if (-not $md) { return }
     $open = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1
     if (-not $open) { return }
     $nowU = (Get-Date).ToUniversalTime()
@@ -544,7 +577,7 @@ function Start-Lanes {
     }
   } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)" }
 }
-function SendReports { SendReportsCore; PostStatus; Start-Lanes; Setup-Watcher }
+function SendReports { SendReportsCore; Toast-Needs; PostStatus; Start-Lanes; Setup-Watcher }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
 # install: while the check says it isn't up yet, the version is "pending" and only the self-check is re-run (every
 # 10 min, no reinstall, so degoog isn't restarted again). A failed install is retried after an hour (next-run.txt).
