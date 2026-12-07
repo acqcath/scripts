@@ -48,6 +48,6 @@ pr=$(gh api repos/acqcath/scripts/pulls -f title="$2" -f head="$v" -f base=main 
 echo "PR #$pr"
 chk
 gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged || { sleep 10; gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged; }
-(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh done) || true
+(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh done "$v") || true
 # Rule 000: this session's one release is done; hand off now (the guard blocks a second one). Time read here, never typed.
 echo "HANDED OFF: the Lane log line in NEXT.md tells the degoog control chat (CONTROL.md). Do NOT call create_trigger. Startable tasks on that line: the PC job starts them itself on its wake (v200 Start-Lanes), so no notification. Nobody reads this chat: final reply = one word (CLAUDE.md Unread chats)."
