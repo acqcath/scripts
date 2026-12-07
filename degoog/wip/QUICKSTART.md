@@ -34,6 +34,14 @@ request vs server time, size, page load), `srv.<tab>` = the server's parts (engi
 searches): hook 147-274 ms, rank 182-193, kp 178-195, prod 756-778, glance 2854-6444 (chat model 5169, Qwen3-1.7B),
 engines Bing ~150, Startpage ~520 (some 2 s timeouts), Brave Images ~720. v213 stops the card/product data from holding
 page-1 Web results (they could hold up to 1.6 s). After: read `spd` once 30+ real Web searches are in.
+v213 numbers (feed 2026-12-07 19:2x, real searches, tag spd v213): srv.web n 80: engines e p50 814 / p90 2002 ms
+(Startpage ~644 median, some 2 s timeouts; Bing ~166), hook h 388 / 1251 (rank 331 / 1154), meant/widen ~0; late 66; the
+top box's model: glance median 10.4 s (chat 10.7 s, Qwen3-1.7B, gl 12/26 answered); pg (device) n 1 only. The box is
+~10x the rest. v217 (GATE v217): ct-vision's chat decodes with prompt lookup (HF `prompt_lookup_num_tokens=10`, same
+tokens as greedy, plain fallback on error, CT_CHAT_LOOKUP=0 turns it off; test/chat_check.py on a tiny Qwen3 needs
+`pip install --break-system-packages torch "transformers>=4.51,<5"`, ~2 min); a /glance miss starts the AI summary at
+once (the page's /sumai joins it). New `spd.ai.<gl|sum>`: gen (model ms), wait (queued), toks, mpt (ms/token with
+lookup) vs mptOff (every 5th answer decoded plain, 20 per ct-vision start: the A/B). Tag spd v217 (v213 numbers above).
 
 ## Every degoog chat, first: Flags
 ⚑ (degoog's tab row, every tab) saves reports on the server: the search, tab, chosen problem chips (core FLAG_CATS), optional note, context (viewport, load ms, visible blocks), top 10 results. Plus two layout snapshots (v99, page/06 `snapTake`: box closed when ⚑ was tapped, box open at Save): every visible thing with place/size/text, the gap under the tabs, and `bugs` it detected (past the screen edge, text cut off, overlaps, failed pictures, placeholders left, focused box hidden by the keyboard), page errors and recent layout shifts. Read `bugs` first: the user expects the exact issue they saw to be found from it.

@@ -33,9 +33,11 @@ export const visChatName = () => {
   }
   return VCHAT.name;
 };
-export const visChat = async (messages, maxTokens = 300, ms = 60000) => {
+// meta (optional, v217): filled with ct-vision's own timing of this answer (gen = model ms, wait = queued, toks = tokens)
+export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
   const j = await vis("/chat", { messages, max_tokens: maxTokens }, ms);
   if (j && j.model) { VCHAT.name = j.model; VCHAT.t = Date.now(); }
+  if (j && meta) for (const k of ["gen", "wait", "toks", "lookup"]) if (j[k] != null) meta[k] = j[k];
   return j && typeof j.text === "string" && j.text.trim() ? j.text : null;
 };
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in

@@ -177,7 +177,15 @@ export const routes = [
     // At a glance (v186): body {q, r} -> {a: {name, type, facts: [{k, v}], src: [result indexes]} or null}
     method: "post",
     path: "/glance",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await glanceFor(b)) || null }); },
+    // v217 (NEXT task 19): a miss here means the page shows the AI summary next (09-answers glanceAsk -> snipAI), so
+    // the summary starts now, for the same search and results the page's own /sumai sends (that ask then joins this
+    // run, cached per search + results) instead of after the page got the miss and asked again
+    async handler(req) {
+      let b = {}; try { b = await req.json(); } catch {}
+      const a = (await glanceFor(b)) || null;
+      if (!a) sumFor(b).catch(() => {});
+      return jsonOut({ a });
+    },
   },
   {
     // The snippet's ✦ AI switch (v161): body {q, r} -> {a: the search answered in up to 3 sentences, or null}

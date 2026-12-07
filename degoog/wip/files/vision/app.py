@@ -66,14 +66,34 @@ def load_chat():
         except Exception:
             if dev == "cuda": torch.cuda.empty_cache()
     CH["state"] = "none"
+# v217 (NEXT task 19, GATE.md v217): prompt lookup decoding. The top box's answer is mostly copied from the results it
+# reads (names, numbers, the JSON keys of the prompt), so each step drafts the next tokens from where the last words
+# already occur in the prompt and the model checks them all in one pass (HF generate's prompt_lookup_num_tokens; no
+# second model). Greedy output stays the same token for token (test/chat_check.py); ~2x fewer model passes on
+# glance-like answers (GATE v217 probe). It fails soft: any error from it = plain generate from then on.
+CH_LOOKUP = int(os.environ.get("CT_CHAT_LOOKUP", "10"))
+# The before/after judge (GATE v217 review): every 5th answer, until 20 of them since start, is decoded plain, so the
+# feed's spd.ai compares ms per token with and without lookup on the same GPU, model and load (mptOff vs mpt)
+CH_STAT = {"lookup": CH_LOOKUP > 0, "toks": 0, "used": False, "n": 0, "plain": 0}
 def chat(messages, max_new):
     tok, m = CH["tok"], CH["model"]
     try: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
     except TypeError: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     x = tok(text, return_tensors="pt", truncation=True, max_length=6000).to(dev)
+    kw = dict(max_new_tokens=max_new, do_sample=False, pad_token_id=tok.pad_token_id or tok.eos_token_id)
     with torch.inference_mode():
-        out = m.generate(**x, max_new_tokens=max_new, do_sample=False, pad_token_id=tok.pad_token_id or tok.eos_token_id)
-    return tok.decode(out[0][x["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+        out = None
+        CH_STAT["n"] += 1
+        plain = CH_STAT["plain"] < 20 and CH_STAT["n"] % 5 == 0
+        if plain: CH_STAT["plain"] += 1
+        if CH_STAT["lookup"] and not plain:
+            try: out = m.generate(**x, prompt_lookup_num_tokens=CH_LOOKUP, **kw)
+            except Exception: CH_STAT["lookup"] = False
+        CH_STAT["used"] = out is not None
+        if out is None: out = m.generate(**x, **kw)
+    new = out[0][x["input_ids"].shape[1]:][:max_new]  # a lookup step can run a few tokens past the cap
+    CH_STAT["toks"] = int(new.shape[0])
+    return tok.decode(new, skip_special_tokens=True).strip()
 R_YES, R_NO = rtok.convert_tokens_to_ids("yes"), rtok.convert_tokens_to_ids("no")
 R_PRE = rtok.encode('<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be "yes" or "no".<|im_end|>\n<|im_start|>user\n', add_special_tokens=False)
 R_SUF = rtok.encode("<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n", add_special_tokens=False)
@@ -268,8 +288,13 @@ async def chat_route(body: dict):
     if not msgs: return {"text": "", "model": CH["name"], "ms": 0}
     n = max(16, min(800, int(body.get("max_tokens") or 300)))
     async with clock:
+        t1 = time.perf_counter()
         text = await asyncio.to_thread(chat, msgs, n)
-    return {"text": text, "model": CH["name"], "ms": round((time.perf_counter() - t0) * 1000)}
+        toks, used = CH_STAT["toks"], CH_STAT["used"]
+    t2 = time.perf_counter()
+    # v217: gen = the model's own time, wait = queued behind other chat calls, toks = tokens written, lookup = prompt
+    # lookup decoding in use (the feed's spd.ai shows ms per token before/after)
+    return {"text": text, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "toks": toks, "lookup": used}
 
 @app.exception_handler(Exception)
 async def err(_, e):

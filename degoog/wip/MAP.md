@@ -217,32 +217,32 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `meantFrom` :497
   - `meantSwap` :521
 
-## server/08-vision.js (183 lines)
+## server/08-vision.js (185 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
   - `visChatName` :29
-  - `visChat` :36
-  - `embFor` :46
-  - `f16` :60
-  - `dot` :68
-  - `ctxWalk` :74
-  - `ctxFor` :82
-  - `meanScores` :96
-  - `jsonOut` :111
-  - `stripT` :118
-  - `sentences` :119
-  - `doiLoad` :126
-  - `doiSave` :127
-  - `doiNice` :128
-  - `doiPrefixOf` :135
-  - `doiAsk` :136
-  - `doihLoad` :148
-  - `doihSave` :149
-  - `doiLanding` :150
-  - `doiHostAsk` :156
-  - `favFor` :170
-  - `doiNames` :174
+  - `visChat` :37
+  - `embFor` :48
+  - `f16` :62
+  - `dot` :70
+  - `ctxWalk` :76
+  - `ctxFor` :84
+  - `meanScores` :98
+  - `jsonOut` :113
+  - `stripT` :120
+  - `sentences` :121
+  - `doiLoad` :128
+  - `doiSave` :129
+  - `doiNice` :130
+  - `doiPrefixOf` :137
+  - `doiAsk` :138
+  - `doihLoad` :150
+  - `doihSave` :151
+  - `doiLanding` :152
+  - `doiHostAsk` :158
+  - `favFor` :172
+  - `doiNames` :176
 
 ## server/09-flags.js (198 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -379,7 +379,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (565 lines)
+## server/11-rank.js (577 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -400,37 +400,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `speedAdd` :211
   - `median` :212
 - **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :213
-  - `spdPush` :221
-  - `pct` :222
-  - `spdHook` :223
-  - `spdPage` :232
-  - `spdSum` :244
-  - `spdStatus` :245
-  - `rankWait` :249
-  - `dictDrop` :253
-  - `globalThis.__ctResults` :260
-- **Video channels (v164)** :309
-  - `ytId` :316
-  - `chOf` :326
-  - `chWith` :338
-- **Thin Web results look wider (v160)** :345
-  - `relaxQ` :354
-  - `aiOnTopic` :362
-  - `widen` :363
-- **Google's order leads (v153)** :393
-  - `navLead` :408
-  - `googleLead` :429
-  - `googleLead0` :437
-  - `leadStatus` :452
-- **Engine health from your own searches (v152)** :454
-  - `engFailing` :460
-  - `engAdd` :461
-  - `engStatus` :475
-  - `ctResults` :481
-  - `prodWith` :527
-  - `rankPart` :534
+  - `spdAi` :225
+  - `spdPush` :233
+  - `pct` :234
+  - `spdHook` :235
+  - `spdPage` :244
+  - `spdSum` :256
+  - `spdStatus` :257
+  - `rankWait` :261
+  - `dictDrop` :265
+  - `globalThis.__ctResults` :272
+- **Video channels (v164)** :321
+  - `ytId` :328
+  - `chOf` :338
+  - `chWith` :350
+- **Thin Web results look wider (v160)** :357
+  - `relaxQ` :366
+  - `aiOnTopic` :374
+  - `widen` :375
+- **Google's order leads (v153)** :405
+  - `navLead` :420
+  - `googleLead` :441
+  - `googleLead0` :449
+  - `leadStatus` :464
+- **Engine health from your own searches (v152)** :466
+  - `engFailing` :472
+  - `engAdd` :473
+  - `engStatus` :487
+  - `ctResults` :493
+  - `prodWith` :539
+  - `rankPart` :546
 
-## server/12-routes.js (612 lines)
+## server/12-routes.js (620 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -447,41 +448,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/shape` :167
   - route `/askai` :173
   - route `/glance` :179
-  - route `/sumai` :185
-  - route `/sides` :191
-  - route `/speed` :197
-  - route `/cut` :203
-  - route `/rank` :209
-  - route `/near` :220
-  - route `/fix` :230
-  - route `/qs` :251
-  - route `/relay` :265
-  - route `/sites` :285
-  - route `/why` :303
-  - route `/wd` :308
-  - route `/product` :317
-  - route `/qv` :330
-  - route `/qvs` :338
-  - route `/arch` :347
-  - route `/kp` :355
-  - route `/ctx` :364
-  - route `/sports` :375
-  - route `/cmu` :383
-  - route `/eol` :391
-  - route `/aiimg` :401
-  - route `/seo` :411
-  - route `/history` :422
-  - route `/import` :432
-  - route `/delete` :438
-  - route `/refind` :444
-  - route `/rec` :450
-  - route `/prefs` :455
-  - route `/spd` :461
-  - route `/rkp` :467
-  - route `/perf` :473
-  - route `/learn` :489
-  - route `/yt` :502
-  - route `/hd` :512
+  - route `/sumai` :193
+  - route `/sides` :199
+  - route `/speed` :205
+  - route `/cut` :211
+  - route `/rank` :217
+  - route `/near` :228
+  - route `/fix` :238
+  - route `/qs` :259
+  - route `/relay` :273
+  - route `/sites` :293
+  - route `/why` :311
+  - route `/wd` :316
+  - route `/product` :325
+  - route `/qv` :338
+  - route `/qvs` :346
+  - route `/arch` :355
+  - route `/kp` :363
+  - route `/ctx` :372
+  - route `/sports` :383
+  - route `/cmu` :391
+  - route `/eol` :399
+  - route `/aiimg` :409
+  - route `/seo` :419
+  - route `/history` :430
+  - route `/import` :440
+  - route `/delete` :446
+  - route `/refind` :452
+  - route `/rec` :458
+  - route `/prefs` :463
+  - route `/spd` :469
+  - route `/rkp` :475
+  - route `/perf` :481
+  - route `/learn` :497
+  - route `/yt` :510
+  - route `/hd` :520
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -1194,30 +1195,30 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Wide windows (v210, task 13e :1151
 - v212 (SNIPPETS 2026-12-06 picks) :1157
 
-## vision/app.py (277 lines)
+## vision/app.py (302 lines)
   - `load` :21
   - `load_chat` :56
-  - `chat` :69
-  - `rerank` :85
-  - `embed` :108
-  - `fetch` :138
-  - `embed_images` :148
-  - `embed_text` :157
-  - `ensure` :165
-  - `warm` :183
-  - route GET `/health` :199
-  - `health` :200
-  - route POST `/score` :203
-  - `score` :204
-  - route POST `/near` :220
-  - `near` :221
-  - route POST `/rank` :231
-  - `rank` :232
-  - route POST `/embed` :247
-  - `embed_route` :248
-  - route POST `/chat` :262
-  - `chat_route` :263
-  - `err` :275
+  - `chat` :78
+  - `rerank` :105
+  - `embed` :128
+  - `fetch` :158
+  - `embed_images` :168
+  - `embed_text` :177
+  - `ensure` :185
+  - `warm` :203
+  - route GET `/health` :219
+  - `health` :220
+  - route POST `/score` :223
+  - `score` :224
+  - route POST `/near` :240
+  - `near` :241
+  - route POST `/rank` :251
+  - `rank` :252
+  - route POST `/embed` :267
+  - `embed_route` :268
+  - route POST `/chat` :282
+  - `chat_route` :283
+  - `err` :300
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release ping, a saved ⚑ or next-run.txt; installs after degoog is unused for 15 s and no game runs; sends reports (Issue() puts update problems on the server)
