@@ -63,16 +63,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-13. [wait: status `rel.n` >= 50] Related searches: keep or drop, from use (v210 built task 13's redesign; Alex 2026-12-07:
-   "not sure if i really need this or whether its in a helpful place"). v210 puts them in one compact row at the end of
-   page 1 and counts `rel` {n = page-1 Web searches that got related searches, click = searches that came from tapping
-   one}. Once n >= 50 apply GATE v210's kill signal: click/n < 2% = drop Related searches (page/04 extras + page/08
-   RELBOX; add the CUTS row), else keep (delete this task). Same pass, look for anything task 13 left: a ⚑ on v210
-   about the top box (no header, aligned facts, ✦ AI at its top right), the chips' edge fade, the "More ..." chip
-   buttons or the centred column = fix that piece (CUTS.md v210 rows say how to restore each).
-   Left open by v210 for task 1's "one fixed height ... set once from measured card fill": the box is 152 px (was 176);
-   a card with only a name + 4 facts still leaves ~1 empty line on PC.
-
 14. [wait: status `rk` (real) or `rk.pr` n >= 30 summed over nav+item+info] Act on the ranking numbers (Alex, 2026-12-07:
    "can u review that the rankings for shit are actually helpful"). v207 measures, per page-1 Web search, whether the
    intent's best result (nav = the site named, item = the Wikipedia article named like the search, info = reranker's
