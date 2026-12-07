@@ -41,7 +41,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
-8. Needs Alex on degoog's page, and NO notifications at all (Alex, 2026-12-07: "nah fuck notis"; phone
+8. [claimed 2026-12-07 03:17 UTC] Needs Alex on degoog's page, and NO notifications at all (Alex, 2026-12-07: "nah fuck notis"; phone
    notifications are off, toasts unwanted too; pertinent items must still reach them unasked and never get lost).
    (a) Remove every PC toast: v201's Needs Alex toast and the failed-lane-start toast (Show-Toast and its callers in
    ../autoupdate-job.ps1). (b) The job hands the "## Needs Alex" lines (plus a failed lane start, worded as its own
