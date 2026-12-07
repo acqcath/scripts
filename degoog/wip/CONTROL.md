@@ -2,7 +2,7 @@
 
 Alex: "one single conversation that controls all scheduled tasks and it makes other tasks or edits tasks ... they
 could communicate with that one master convo". Started by Alex pasting into a new chat:
-`degoog control: read degoog/wip/CONTROL.md`. Alex only ever talks to this chat; lanes never ask Alex anything.
+`DEGOOG CONTROL: read degoog/wip/CONTROL.md`. Alex only ever talks to this chat; lanes never ask Alex anything.
 
 ## How lanes and control talk (the repo is the only channel all chats share)
 Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable), so:
@@ -34,6 +34,6 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    keeps no state in the chat (everything is in the repo), so a fresh control chat loses nothing. Past ~20 of Alex's
    messages, or once heavy tool output has piled up, first write anything not yet in the repo (decisions, Needs Alex
    lines) and merge it, then end the reply with a horizontal rule, the bold line "**open a new chat and paste
-   this:**" and a code block holding `degoog control: read degoog/wip/CONTROL.md`. Never a scheduled chat for this
+   this:**" and a code block holding `DEGOOG CONTROL: read degoog/wip/CONTROL.md`. Never a scheduled chat for this
    (Alex never opens those). Keep each reply's own tool output small: cap output, read only what step 1 lists.
 Control never builds degoog itself (that's a lane's job) and never releases.
