@@ -83,20 +83,23 @@ export const sumFor = (b) => {
 // every number in every field must be in the results' text (glanceParse drops the field otherwise), a command must
 // appear in the results word for word, and "N of M results" counts are computed here from the results, never taken
 // from the model.
+// v220 (NEXT task 21, Alex: "i want the same info for every search"): the model never picks its own keys: it names
+// the kind and fills that kind's fixed fields (answers.js CARD_KINDS, the same rows every card of the kind shows); glanceParse
+// keeps only those keys, in the kind's order. Product: the first 9 fields (the rest are Wikipedia-only).
+const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 9) : f).join(", ")}\n`).join("");
 const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
-  'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "facts": [["key", "value"]] (keys 1-2 words, values a few words or a number with its unit, most useful first, at most 6), "sum": one plain sentence under 25 words in your own words.\n' +
-  'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context; facts = related numbers.\n' +
-  'entity (person, place, company, product, building, animal, artwork, event...): facts = what matters most for that kind (born/known for; where/population; CEO/founded/HQ; price/released/specs; opened/height...).\n' +
+  'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "sum": one plain sentence under 25 words in your own words.\n' +
+  'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context.\n' +
+  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, app, software, medicine, animal, language): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
+  GL_KINDS + 
   'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
   'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
-  'recipe: facts = total time, oven temperature, servings, pan, calories; "ctx": key ingredients in one line.\n' +
-  'place (shop, restaurant, business with an address): "ctx": open hours today if stated; facts = address, rating, price range, phone.\n' +
-  'word (a word or concept): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; facts = origin.\n' +
-  'software (app, library, tool): facts = latest version, LTS, license, platforms; "cmd": the install command if the results give one (copied exactly).\n' +
+  'word (a word or concept): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
+  'For software also "cmd": the install command if the results give one (copied exactly); for a recipe "ctx": key ingredients in one line.\n' +
   'best ("best X", recommendations): "items": [["pick name", "what it is best for"]] at most 5, the picks the results recommend most.\n' +
   'news (recent events): "items": [["what happened, a few words", "date as the results give it"]] at most 3, newest first.\n' +
   'contested (a question the results answer differently): "lead": the verdict in 1-3 words (e.g. "Mostly no"), "for": ["the claim backing the verdict", [result numbers]], "against": ["the opposite claim", [result numbers]].\n' +
-  'other: "lead": the direct answer in one line, then facts.\n' +
+  'other: "lead": the direct answer in one line.\n' +
   "Nothing useful in the results: {}";
 // The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
 const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
@@ -110,16 +113,24 @@ export const glanceParse = (txt, rs) => {
   const hay = rs.map((r) => `${r.t} ${r.s}`).join(" ").replace(/(\d)[, ](?=\d{3}\b)/g, "$1");
   const ok = (s) => !!s && glNums(s).every((n) => hay.includes(n));
   const txt1 = (x, n) => { const s = cell(x, n); return ok(s) && !/^(?:n\/a|unknown|none|not (?:stated|mentioned|given)|-)$/i.test(s) ? s : ""; };
-  const seen = new Set(), facts = [];
+  // v220: a text value must be the results' own words too (at least half its words of 4+ letters), not only its numbers
+  const hayW = new Set(glFold(hay).split(" "));
+  const said = (v) => { const ws = glFold(v).split(" ").filter((w) => w.length >= 4 && !/^\d+$/.test(w)); return ws.filter((w) => hayW.has(w)).length * 2 >= ws.length; };
+  const seen = new Set(), raw = [];
   for (const f of Array.isArray(j.facts) ? j.facts : []) {
     if (!Array.isArray(f) || f.length < 2) continue;
     const k = cell(f[0], 24).replace(/:$/, ""), v = txt1(f[1], 80);
-    if (!k || !v || seen.has(k.toLowerCase())) continue;
-    seen.add(k.toLowerCase()); facts.push({ k, v });
-    if (facts.length >= 8) break;
+    if (!k || !v || !said(v) || seen.has(k.toLowerCase())) continue;
+    seen.add(k.toLowerCase()); raw.push({ k, v });
+    if (raw.length >= 12) break;
   }
   let format = GL_FORMATS.includes(String(j.format || "").toLowerCase()) ? String(j.format).toLowerCase() : "other";
-  const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240) };
+  // v220: the kind decides the rows (CARD_KINDS): named by the model, or implied by the old recipe/place/software formats;
+  // no kind = no fact rows (a word keeps its one Origin row)
+  const kn = String(j.kind || "").toLowerCase().trim(), kind = CARD_KINDS[kn] ? kn : { recipe: "recipe", place: "business", software: "software" }[format] || "";
+  const facts = kind ? kindFacts(kind, raw) : format === "word" ? raw.filter((f) => /^origin$/i.test(f.k)).map((f) => ({ k: "Origin", v: f.v })).slice(0, 1) : [];
+  if (kind && !["entity", "recipe", "place", "software"].includes(format)) format = "entity";
+  const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240), ...(kind ? { kind } : {}) };
   const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
   if (src.length) out.src = src;
   // a command is shown to copy and run: it must be in the results exactly (spacing aside), never written by the model
@@ -147,10 +158,12 @@ export const glanceParse = (txt, rs) => {
   }
   // each format needs its own core; without it, the facts (2+) still make an "other" card, else nothing
   const core = { answer: !!out.lead, steps: !!(out.steps || out.cmd), vs: !!out.cols, word: !!out.lead, best: !!out.items, news: !!out.items, contested: out.of != null };
-  if (format in core && !core[format]) format = out.format = "other";
-  if (format === "other" || ["entity", "recipe", "place", "software"].includes(format)) {
-    if (facts.length < 2 && !(format === "other" && out.lead && facts.length >= 1) && !(format === "software" && out.cmd && facts.length >= 1)) return null;
+  if (format in core && !core[format]) return null; // v220: a format without its core is nothing (no picked facts to fall back on)
+  if (["entity", "recipe", "place", "software"].includes(format) && facts.length < 2 && !(format === "software" && out.cmd && facts.length >= 1)) {
+    if (!out.lead) return null;
+    format = out.format = "other"; out.facts = []; delete out.kind;
   }
+  if (format === "other" && !out.lead) return null; // v220: "other" is a one-line answer, never a list of picked facts
   return out;
 };
 // Counted for the status feed: asked, answered with a grounded card, and the model's time (ms, last 50) per backend
@@ -181,6 +194,7 @@ export const glanceFor = (b) => {
     if (mine) speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
     if (v && mine) GLANCE.ok++;
+    if (v && mine && v.kind) try { fillAdd("a", v.kind, v.facts); } catch {}
     try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
     // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
     try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
@@ -540,7 +554,7 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
   const xs = rs.filter((r) => r && /^https?:\/\//.test(r.url || "")).slice(0, 10), us = xs.map((r) => r.url);
   if (!us.length) return null;
-  const run = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => { if (v || src) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null }; }, () => {});
+  const run = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => { const ld = ldFor(q); if (v || src || ld) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null, ...(ld ? { ld } : {}) }; }, () => {});
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {

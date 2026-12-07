@@ -19,7 +19,7 @@ test("probe: every self-check search is still in ctcheck.js, probes never overla
   for (const q of S.PROBE_Q) expect(S.probeKind(q)).not.toBe("self");
   expect(new Set(S.PROBE_Q).size).toBe(S.PROBE_Q.length);
 });
-test("probe: none are sent any more (v218: probe numbers disagreed with real ones)", async () => {
+test("probe: none are sent any more (v220: probe numbers disagreed with real ones)", async () => {
   let n = 0;
   await S.probeRun(async () => { n++; return 200; });
   expect(n).toBe(0);

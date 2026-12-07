@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (502 lines)
+## server/03-data.js (522 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -63,20 +63,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `semStart` :220
   - `cmuFor` :222
 - **Knowledge panel data (Wikidata + Wikipedia), server part** :242
-  - `kpPlan` :274
-  - `ibDate` :297
-  - `ibTpl` :303
-  - `ibClean` :316
-  - `kpInfobox` :326
-  - `hostOf` :355
-  - `kpText` :358
-  - `kpCard` :384
-  - `kpById` :426
-  - `kpFor` :441
-  - `kpByTitle` :454
-  - `kpRun` :468
+  - `kpPlan` :277
+  - `ibDate` :300
+  - `ibTpl` :306
+  - `ibClean` :319
+  - `kpInfobox` :329
+  - `hostOf` :358
+  - `kpText` :361
+  - `fillAdd` :386
+  - `fillStatus` :393
+  - `kpCard` :403
+  - `kpById` :446
+  - `kpFor` :461
+  - `kpByTitle` :474
+  - `kpRun` :488
 
-## server/04-pages.js (436 lines)
+## server/04-pages.js (446 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -114,15 +116,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productMerge` :283
   - `pageHtml` :304
   - `productFor` :326
-  - `productRun` :338
-  - `starLine` :374
-  - `starsFor` :380
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :392
-  - `srcKind` :395
-  - `ago` :406
-  - `num` :407
-  - `srcCard` :408
-  - `srcFor` :418
+  - `ldFor` :340
+  - `productRun` :341
+  - `starLine` :384
+  - `starsFor` :390
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :402
+  - `srcKind` :405
+  - `ago` :416
+  - `num` :417
+  - `srcCard` :418
+  - `srcFor` :428
 
 ## server/05-sports.js (92 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
@@ -379,7 +382,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (577 lines)
+## server/11-rank.js (591 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -390,46 +393,46 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeFor` :45
   - `askFor` :53
   - `sumFor` :70
-  - `glNums` :102
-  - `glFold` :104
-  - `glanceParse` :105
-  - `glAsk` :161
-  - `glanceFor` :170
-  - `sidesFor` :190
-  - `sideWait` :206
-  - `speedAdd` :211
-  - `median` :212
-- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :213
-  - `spdAi` :225
-  - `spdPush` :233
-  - `pct` :234
-  - `spdHook` :235
-  - `spdPage` :244
-  - `spdSum` :256
-  - `spdStatus` :257
-  - `rankWait` :261
-  - `dictDrop` :265
-  - `globalThis.__ctResults` :272
-- **Video channels (v164)** :321
-  - `ytId` :328
-  - `chOf` :338
-  - `chWith` :350
-- **Thin Web results look wider (v160)** :357
-  - `relaxQ` :366
-  - `aiOnTopic` :374
-  - `widen` :375
-- **Google's order leads (v153)** :405
-  - `navLead` :420
-  - `googleLead` :441
-  - `googleLead0` :449
-  - `leadStatus` :464
-- **Engine health from your own searches (v152)** :466
-  - `engFailing` :472
-  - `engAdd` :473
-  - `engStatus` :487
-  - `ctResults` :493
-  - `prodWith` :539
-  - `rankPart` :546
+  - `glNums` :105
+  - `glFold` :107
+  - `glanceParse` :108
+  - `glAsk` :174
+  - `glanceFor` :183
+  - `sidesFor` :204
+  - `sideWait` :220
+  - `speedAdd` :225
+  - `median` :226
+- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :227
+  - `spdAi` :239
+  - `spdPush` :247
+  - `pct` :248
+  - `spdHook` :249
+  - `spdPage` :258
+  - `spdSum` :270
+  - `spdStatus` :271
+  - `rankWait` :275
+  - `dictDrop` :279
+  - `globalThis.__ctResults` :286
+- **Video channels (v164)** :335
+  - `ytId` :342
+  - `chOf` :352
+  - `chWith` :364
+- **Thin Web results look wider (v160)** :371
+  - `relaxQ` :380
+  - `aiOnTopic` :388
+  - `widen` :389
+- **Google's order leads (v153)** :419
+  - `navLead` :434
+  - `googleLead` :455
+  - `googleLead0` :463
+  - `leadStatus` :478
+- **Engine health from your own searches (v152)** :480
+  - `engFailing` :486
+  - `engAdd` :487
+  - `engStatus` :501
+  - `ctResults` :507
+  - `prodWith` :553
+  - `rankPart` :560
 
 ## server/12-routes.js (620 lines)
   - `statusNow` :7
@@ -561,7 +564,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkSum` :97
   - `rkStatus` :98
 
-## server/16-probe.js (110 lines)
+## server/16-probe.js (111 lines)
   - `prNorm` :38
   - `_probeSet` :43
   - `probeKind` :46
@@ -570,15 +573,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctrSnap` :59
   - `ctrPut` :60
   - `ctrApply` :61
-  - `ctrWrite` :72
-  - `ctrSave` :74
-  - `ctrLoad` :75
-  - `prSleep` :78
-  - `prIdle` :79
-  - `probeSearch` :80
-  - `probeRun` :85
-  - `probeKick` :104
-  - `probeStatus` :109
+  - `ctrWrite` :73
+  - `ctrSave` :75
+  - `ctrLoad` :76
+  - `prSleep` :79
+  - `prIdle` :80
+  - `probeSearch` :81
+  - `probeRun` :86
+  - `probeKick` :105
+  - `probeStatus` :110
 
 ## page/01-base.js (250 lines)
   - `bridge` :3
@@ -811,7 +814,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :596
   - `onlyPass` :610
 
-## page/10-panels.js (415 lines)
+## page/10-panels.js (416 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -831,10 +834,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceOn` :249
   - `kpPass` :255
   - `prodAbout` :312
-  - `prodCard` :319
-  - `prodEarly` :321
-  - `productPass` :329
-  - `sideRow` :379
+  - `prodCard` :320
+  - `prodEarly` :322
+  - `productPass` :330
+  - `sideRow` :380
 
 ## page/11-init.js (174 lines)
   - `tabKind` :2
@@ -948,7 +951,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :706
   - `cardOff` :721
 
-## answers.js (1055 lines)
+## answers.js (1120 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1004,44 +1007,46 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpEnc` :660
   - `kpFromResults` :666
   - `kpLine` :684
-  - `glWords` :689
-  - `glanceFacts` :693
-  - `capFirst` :698
-  - `shortWhat` :702
-  - `kpGlance` :710
-  - `glMoney` :716
-  - `prodGlance` :718
-  - `srcGlance` :729
-  - `meanFold` :738
-  - `meanWords` :739
-  - `prim` :742
-  - `chipText` :747
-  - `meaningSwitch` :762
-  - `meaningPick` :793
-  - `sameMeaning` :805
-  - `meaningOrder` :812
-  - `meaningAfter` :814
-  - `visualQ` :824
-  - `deeplUrl` :829
-  - `answer` :839
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :846
-  - `snipStem` :857
-  - `snipQuery` :858
-  - `snipMarks` :868
-  - `snipSentences` :893
-  - `wholeSentence` :918
-  - `HAS_NUM` :926
-  - `HAS_DATE` :927
-  - `mentions` :928
-  - `snipBlocked` :930
-  - `snipMore` :947
-  - `featuredSnippetAI` :959
-  - `featuredSnippet` :974
-  - `snipOk` :1012
-  - `storePage` :1019
-  - `leadSnippet` :1026
-  - `qaStem` :1047
-  - `qaAbout` :1048
+  - `kindKey` :732
+  - `kindFacts` :735
+  - `glanceFacts` :749
+  - `capFirst` :750
+  - `shortWhat` :754
+  - `kpGlance` :762
+  - `glMoney` :768
+  - `prodGlance` :770
+  - `srcGlance` :781
+  - `ldGlance` :786
+  - `meanFold` :803
+  - `meanWords` :804
+  - `prim` :807
+  - `chipText` :812
+  - `meaningSwitch` :827
+  - `meaningPick` :858
+  - `sameMeaning` :870
+  - `meaningOrder` :877
+  - `meaningAfter` :879
+  - `visualQ` :889
+  - `deeplUrl` :894
+  - `answer` :904
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :911
+  - `snipStem` :922
+  - `snipQuery` :923
+  - `snipMarks` :933
+  - `snipSentences` :958
+  - `wholeSentence` :983
+  - `HAS_NUM` :991
+  - `HAS_DATE` :992
+  - `mentions` :993
+  - `snipBlocked` :995
+  - `snipMore` :1012
+  - `featuredSnippetAI` :1024
+  - `featuredSnippet` :1039
+  - `snipOk` :1077
+  - `storePage` :1084
+  - `leadSnippet` :1091
+  - `qaStem` :1112
+  - `qaAbout` :1113
 
 ## ctcheck.js (244 lines)
   - `row` :8

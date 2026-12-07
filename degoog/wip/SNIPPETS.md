@@ -294,6 +294,10 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
   (parsed, no model), and the PC's model only for a gap, on text already fetched, inside a hard time budget measured
   to fit; (4) cache so repeats are instant. A field that truly can't be backed is not in that kind's set (fill-rate
   rule), so a row going missing is the rare exception, not the plan. (Was: facts picked per search from autocomplete, not templates.)
+  BUILT v220 (task 21): the kinds and their fields live in files/answers.js CARD_KINDS (one table: page, server and
+  the model's prompt); every source maps into it; JSON-LD kind cards (recipe, film, book, app, shop) come with the
+  results; the model names a kind and fills only its fields. Still open (task 21): model fill of a structured card's
+  gap inside a measured budget, product subtypes; field sets get trimmed by feed `fill` (fill-rate rule).
 - Searching for one attribute ("dune runtime") puts the answer on row 1, the rest of the card below.
 - Freshness: values that change (record, open now, version) get "· 2 d ago" only when older than their update rate.
 - Cut: store prices (keep MSRP), facts with no data source (e.g. "Busy"), unexplained dots (use "5 of 7 sources").

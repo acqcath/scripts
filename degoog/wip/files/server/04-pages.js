@@ -335,7 +335,11 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
   return p;
 };
+const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "app", place: "business" };
+const LDQ = new Map();
+export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
 const productRun = async (q, urls, check, key, titles = []) => {
+  const lds = [];
   const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
   const us = all.filter((x) => !hostSkip(x.h)).slice(0, 6);
   let lost = us.length < Math.min(6, all.length);
@@ -346,8 +350,14 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (pg && pg.blocked) { lost = true; lostH.push(x.h); return null; }
     const p = pg ? productFrom(pg.html, pg.url) : null;
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
+    if (pg && pg.html && !p) try { const d = qvFrom(pg.html, pg.url); if (d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url }; } catch {}
     return p;
   }));
+  // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
+  // app, shop...) gives that kind's card, structured, with the results (no model): page/10 prodCard -> CT.ldGlance
+  const ld = lds.find(Boolean) || null;
+  LDQ.set(q.toLowerCase(), ld); if (LDQ.size > 300) LDQ.delete(LDQ.keys().next().value);
+  if (ld && !probeKind(q)) try { fillAdd("s", LD_KINDS[ld.kind], kindFacts(LD_KINDS[ld.kind], ld.facts.map(([k, v]) => ({ k, v })))); } catch {}
   const got = items.filter(Boolean);
   let v = null;
   if (got.length) {

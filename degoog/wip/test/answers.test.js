@@ -233,17 +233,17 @@ test("featured snippet: why-questions count as questions; a fact must cover ever
   expect(A.featuredSnippet("what are jaguar cars", r).h).toBe("example.com");
 });
 
-test("glance: facts ranked against the search, the source's order otherwise; kp action is the official site", () => {
+test("glance: facts in the source's/kind's order whatever the search adds (v220); kp action is the official site", () => {
   const facts = [{ k: "Founded", v: "2003" }, { k: "CEO", v: "Elon Musk" }, { k: "Headquarters", v: "Austin, Texas" }, { k: "Founders", v: "Martin Eberhard" }, { k: "Employees", v: "140,000" }];
   expect(A.glanceFacts(facts, "tesla", "Tesla").map((f) => f.k)).toEqual(["Founded", "CEO", "Headquarters", "Founders"]);
-  expect(A.glanceFacts(facts, "tesla headquarters", "Tesla").map((f) => f.k)).toEqual(["Headquarters", "Founded", "CEO", "Founders"]);
-  expect(A.glanceFacts(facts, "tesla founders", "Tesla")[0].k).toBe("Founders");
+  expect(A.glanceFacts(facts, "tesla headquarters", "Tesla").map((f) => f.k)).toEqual(["Founded", "CEO", "Headquarters", "Founders"]);
+  expect(A.glanceFacts(facts, "tesla founders", "Tesla")[0].k).toBe("Founded");
   const g = A.kpGlance({ title: "Tesla, Inc.", name: "Tesla", desc: "american automaker", facts, site: "https://www.tesla.com" }, "tesla");
   expect(g.what).toBe("American automaker");
   expect(g.act).toEqual({ t: "Official site", u: "https://www.tesla.com" });
   expect(g.src.u).toBe("https://en.wikipedia.org/wiki/Tesla%2C_Inc.");
   const p = A.prodGlance({ name: "DBR10", brand: "Yamaha", url: "https://usa.yamaha.com/dbr10", price: { lo: 329, hi: 329, cur: "USD", list: true }, rating: null, specs: [["Power", "700 W"]], rel: "Jan 21, 2016" }, "yamaha dbr10 release");
-  expect(p.facts.map((f) => f.k)).toEqual(["Released", "List price", "Power"]);
+  expect(p.facts.map((f) => f.k)).toEqual(["List price", "Released", "Power"]); // v220: the product kind's order
   expect(p.src.t).toBe("usa.yamaha.com");
 });
 
@@ -366,4 +366,24 @@ test("shortWhat v210: Wikidata descriptions as a short plain what-it-is line", (
   expect(A.shortWhat("American automaker")).toBe("American automaker");
   expect(A.shortWhat("capital and largest city of France, located on the Seine river in northern Europe")).toBe("capital and largest city of France");
   expect(A.kpGlance({ title: "Something (Beatles song)", name: "Something", desc: "original song written and composed by George Harrison", facts: [], extract: "Something is a song." }, "something").what).toBe("Song by George Harrison");
+});
+
+// v220 (NEXT task 21, Alex 2026-12-07: "i dont want random snippet info every time i want the same info for every
+// search"): two things of one kind, from different sources and worded searches, give the same rows in the same order;
+// keys outside the kind never show. Fails on v217 (glanceFacts moved a fact the search named to the top; no kinds).
+test("v220: every card of a kind shows the same fields in the same order", () => {
+  const a = A.prodGlance({ name: "Pixel 9", brand: "Google", url: "https://store.google.com/p9", price: { lo: 799, hi: 799, cur: "USD", list: true }, rating: { v: 4.5, n: 120 }, specs: [["Battery", "4700 mAh"], ["Color", "Obsidian"], ["Display", "6.3 in"]], rel: "Aug 22, 2024" }, "pixel 9 battery");
+  const b = A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price: { lo: 799, hi: 799, cur: "USD", list: true }, rating: { v: 4.4, n: 90 }, specs: [["Screen size", "6.2 in"], ["Battery life", "4000 mAh"], ["Weight", "167 g"]], rel: "Jan 31, 2024" }, "galaxy s24");
+  expect(a.facts.map((f) => f.k)).toEqual(["List price", "Released", "Rating", "Display"]);
+  expect(b.facts.map((f) => f.k)).toEqual(a.facts.map((f) => f.k));
+  expect(a.facts.some((f) => f.k === "Color")).toBe(false);
+  // Wikidata cards: a TV show's fields, not a film's; any wording gives the same rows
+  const kp = { title: "Severance (TV series)", name: "Severance", type: "show", desc: "American TV series", facts: [{ k: "First aired", v: "2022" }, { k: "Network", v: "Apple TV+" }, { k: "Seasons", v: "2" }] };
+  expect(A.kpGlance(kp, "severance network").facts.map((f) => f.k)).toEqual(["First aired", "Network", "Seasons"]);
+  // kind mapping: aliases land on the kind's label, in the kind's order
+  expect(A.kindFacts("song", [{ k: "Year", v: "1969" }, { k: "Album", v: "Abbey Road" }, { k: "Singer", v: "The Beatles" }, { k: "Label", v: "Apple" }])).toEqual([{ k: "Artist", v: "The Beatles" }, { k: "Album", v: "Abbey Road" }, { k: "Released", v: "1969" }]);
+  // a top page's JSON-LD recipe -> the recipe kind's rows
+  const r = A.ldGlance({ kind: "recipe", title: "Chewy Chocolate Chip Cookies", facts: [["Rating", "4.8 ★ (2,000)"], ["Total time", "45 min"], ["Serves", "24"]], url: "https://www.example.com/cookies" }, "chocolate chip cookies");
+  expect(r.facts.map((f) => f.k)).toEqual(["Total time", "Serves", "Rating"]);
+  expect(A.ldGlance({ kind: "article", title: "x", facts: [["By", "a"], ["Published", "b"]], url: "https://x.com" }, "x")).toBe(null);
 });

@@ -48,13 +48,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    task + MAP.md line ranges only, never whole spec files (grep the section). (d) Reports chat: rotate sooner when cost
    per report rises (CostRetire exists: check it's firing). Report before/after cost per lane on the feed.
 
-21. [claimed 2026-12-07 21:11:28] [area: topbox] Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
-   better ways to go about filling in the snippet. i dont want random snippet info every time i want the same info for every
-   search"). Big work: gate it. Spec: SNIPPETS.md, the SUPERSEDED line (fixed fields per kind, structured data first, AI only
-   fills a missing field off the critical path). Overrides anything task 1 built on per-search fact picking; coordinate
-   with 19 (speed: no AI on the critical path). Then the control chat tells Alex what changed.
-   UPDATED 18:4x UTC (Alex: fields filled immediately on the first search, never "next time"): read SNIPPETS.md's
-   REPLACED lines; if this task's lane started before them, its release must still cover them (or name task 21 as next).
+21. [area: topbox] [wait: feed `fill` n >= 30 on 5+ kinds (v220 counters)] Top box: same fields for every search of a kind, step 2 (Alex,
+   2026-12-07: "i want the same info for every search", "i want it immediately"). v220 built step 1 (QUICKSTART "Card
+   fields"; GATE v220): CARD_KINDS, every source mapped into it, JSON-LD kind cards with the results, the model limited
+   to a kind's fields. Left, by the numbers: (a) fill-rate rule: a field under ~70% in `s.<kind>` leaves its kind (or
+   (b) covers it); (b) the model fills a drawn structured card's missing field from text already fetched inside a hard
+   budget measured first (own short prompt, its p50/p90 on the feed), labels drawn at once only where that in-budget
+   fill rate is high (no rows popping in or out); (c) product subtypes (phone, laptop, headphones, speaker...: "price + the
+   2-3 specs that define that product type") from Wikidata class / JSON-LD category. Big work: gate each. Then the control
+   chat tells Alex what changed (v220: same rows per kind, recipes/films/books/apps/shops from the pages' own data).
 
 19. [area: topbox] [wait: spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain)] Speed, step 3 (Alex,
    2026-12-07: "optimize everything for speed. its incredibly slow right now"). v217 (GATE v217) made the top box's model
@@ -133,3 +135,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 19:41 task 19 (speed step 2): done v217 (top box model: prompt lookup decoding, A/B in spd.ai mpt vs mptOff; glance miss starts the summary at once; spd tag v217) ; next: 20 (blank space), 21; 19 re-waits on spd.ai.gl mptOff n >= 20
 - 2026-12-07 21:15 task 2 (blocked sites step 2): done v218 (tell Alex: nothing looks different; blocked sites aren't costing product panels facts (5/33 with a block vs 4/21 without), so no extra source was built; the 48 background test searches a day are off) ; next: 18
 - 2026-12-07 21:16 task 26 (PC stopped starting lanes): done v219 (job.txt out of reach, so cause not proven: a failed start broke the loop for every task and waited for the next release/⚑ to retry (no wake), a usage hold was silent; now failures continue + retry wake 31 min, hold/skips logged, last 8 lane lines on the feed `job.lanes`; the ADDED "start the moment they can" ask split to task 27) ; next: 27, 22
+- 2026-12-07 21:22 task 21 (same fields per kind): done v220 (CARD_KINDS: fixed rows per kind for every source, never reordered by wording; JSON-LD recipe/film/book/app/shop cards with the results; the model names a kind and fills only its fields; feed `fill`) ; next: none (21 step 2 waits on `fill` n >= 30)

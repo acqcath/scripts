@@ -1476,11 +1476,17 @@ test("v185: listed sites go to the Lowered tier; a preferred one stays; no Googl
 test("v186: at-a-glance facts keep only what the results state", async () => {
   const S = await import("../files/index.js");
   const rs = [{ t: "Eiffel Tower - Wikipedia", s: "The tower is 330 metres (1,083 ft) tall and was completed in 1889. It welcomes about 6.1 million visitors a year.", u: "https://en.wikipedia.org/wiki/Eiffel_Tower" }, { t: "Eiffel Tower tickets", s: "Open daily 9:30 to 23:45. Adult summit ticket: €35.30.", u: "https://www.toureiffel.paris/en" }];
-  const out = S.glanceParse('sure: {"name": "Eiffel Tower", "type": "place", "facts": [["Height", "330 m (1,083 ft)"], ["Completed", "1889"], ["Visitors", "6.1 million a year"], ["Hours", "9:30–23:45 daily"], ["Summit ticket", "€35.30"], ["Weight", "10,100 tonnes"], ["Architect", "unknown"], ["height", "324 m"]], "src": [1, 2, 7]}', rs);
+  const out = S.glanceParse('sure: {"format": "entity", "kind": "structure", "name": "Eiffel Tower", "type": "tower", "facts": [["Height", "330 m (1,083 ft)"], ["Built", "1889"], ["Visitors", "6.1 million a year"], ["Hours", "9:30–23:45 daily"], ["Weight", "10,100 tonnes"], ["Architect", "unknown"], ["height", "324 m"]], "src": [1, 2, 7]}', rs);
   expect(out.name).toBe("Eiffel Tower");
-  expect(out.type).toBe("place");
-  // the weight (not in the results), "unknown" and a second Height are dropped
-  expect(out.facts.map((f) => f.k)).toEqual(["Height", "Completed", "Visitors", "Hours", "Summit ticket"]);
+  expect(out.kind).toBe("structure");
+  // v220: only the structure kind's fields, in its order; the weight (not in the results), "unknown", a second Height
+  // and keys outside the kind (Visitors, Hours) are dropped
+  expect(out.facts.map((f) => f.k)).toEqual(["Height", "Built"]);
+  // no kind: the model's own picks never show (v220); a lead alone stays a one-line answer
+  expect(S.glanceParse('{"format": "entity", "facts": [["Height", "330 m"], ["Built", "1889"]]}', rs)).toBe(null);
+  expect(S.glanceParse('{"format": "other", "lead": "330 m tall", "facts": [["Height", "330 m"], ["Built", "1889"]]}', rs).facts).toEqual([]);
+  // a text value the results don't say is dropped (names, not only numbers, must be theirs)
+  expect(S.glanceParse('{"format": "entity", "kind": "structure", "facts": [["Height", "330 m"], ["Built", "1889"], ["Architect", "Maurice Koechlin"]]}', rs).facts.map((f) => f.k)).toEqual(["Height", "Built"]);
   expect(out.src).toEqual([0, 1]);
   expect(S.glanceParse("{}", rs)).toBe(null);
   expect(S.glanceParse('{"facts": [["Height", "330 m"]]}', rs)).toBe(null); // one fact is not a glance

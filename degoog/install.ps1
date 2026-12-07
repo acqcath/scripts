@@ -115,6 +115,57 @@ export const dictOff = (q, url, title) => {
   try { h = new URL(url).hostname.replace(/^www\./, ""); } catch {}
   return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
 };
+export const CARD_KINDS = {
+  person: ["Born", "Died", "Occupation"],
+  place: ["Country", "Population", "Area"],
+  company: ["Founded", "CEO", "Headquarters", "Founders"],
+  structure: ["Location", "Height", "Opened", "Built", "Architect"],
+  film: ["Released", "Director", "Running time"],
+  show: ["First aired", "Network", "Seasons"],
+  song: ["Artist", "Album", "Released", "Length"],
+  album: ["Artist", "Released", "Label", "Genre"],
+  book: ["Author", "Published", "Genre", "Series"],
+  game: ["Developer", "Released", "Platforms", "Genre"],
+  band: ["Origin", "Formed", "Genre", "Label"],
+  language: ["Designed by", "First appeared", "Latest version"],
+  animal: ["Conservation status"],
+  medication: ["Used for", "Side effects"],
+  product: ["List price", "Launch price", "Released", "Rating", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "Discontinued", "Manufacturer", "OS", "Predecessor", "Successor"],
+  recipe: ["Total time", "Serves", "Calories", "Rating"],
+  business: ["Address", "Hours", "Rating", "Phone"],
+  app: ["Rating", "Runs on", "Category"],
+  software: ["Latest version", "License", "Platforms"],
+};
+// Other names sources use for the same field (lowercase -> label); per kind where a word means different fields
+const CARD_ALIAS = {
+  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", "released": "Released", "price": "List price", "msrp": "List price", "time": "Total time", "total": "Total time", "servings": "Serves", "yield": "Serves", "opening hours": "Hours", "open": "Hours", "phone number": "Phone", "version": "Latest version", "latest": "Latest version", "platform": "Platforms", "os": "OS", "running time": "Running time", "runtime": "Running time", "length": "Length", "duration": "Length", "directed by": "Director", "founder": "Founders", "headquarters": "Headquarters", "hq": "Headquarters", "author": "Author", "writer": "Author", "developer": "Developer", "artist": "Artist", "singer": "Artist", "performer": "Artist", "network": "Network", "channel": "Network", "seasons": "Seasons" },
+  book: { released: "Published", "publication date": "Published", year: "Published" },
+  film: { "release date": "Released", year: "Released", length: "Running time", duration: "Running time" },
+  show: { released: "First aired", premiered: "First aired", "first episode": "First aired", "original network": "Network" },
+  song: { year: "Released", "running time": "Length" },
+  album: { year: "Released" },
+  game: { year: "Released", platform: "Platforms" },
+  band: { "formed in": "Formed", "years active": "Formed", from: "Origin" },
+  person: { "date of birth": "Born", birth: "Born", "date of death": "Died", death: "Died", profession: "Occupation", "known as": "Occupation" },
+  place: { pop: "Population", "population": "Population" },
+  company: { ceo: "CEO", "founded in": "Founded", "chief executive": "CEO" },
+  recipe: { "cook time": "Total time", "prep time": "Total time", "ready in": "Total time" },
+  business: { location: "Address", "hours today": "Hours" },
+};
+const kindKey = (t) => String(t || "").toLowerCase().replace(/[:_]+/g, " ").replace(/\s+/g, " ").trim();
+// facts [{k, v}] -> the kind's fields only, in the kind's order, labelled the kind's way; an unknown kind keeps the
+// source's own order (Wikidata's generic list for things of no known kind: fixed per thing, see server/03 KP_ANY)
+export const kindFacts = (kind, facts) => {
+  const fs = (facts || []).filter((f) => f && f.k && f.v);
+  const want = CARD_KINDS[kind];
+  if (!want) return fs;
+  const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
+  for (const f of fs) {
+    const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
+    if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
+  }
+  return want.filter((w) => by.has(w)).map((w) => by.get(w));
+};
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -561,7 +612,10 @@ const KP_TYPES = [
   ["place", ["Q515", "Q1093829", "Q5119", "Q486972", "Q1549591", "Q3957", "Q532", "Q6256", "Q35657", "Q15284"], [["Country", "P17"], ["Population", "P1082"], ["Area", "P2046"]]],
   ["company", ["Q4830453", "Q6881511", "Q783794", "Q891723", "Q43229", "Q167037"], [["Founded", "P571"], ["CEO", "P169"], ["Headquarters", "P159"], ["Founders", "P112", 2]]],
   ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619"], ["Built", "P571"], ["Architect", "P84"]]],
-  ["film", ["Q11424", "Q5398426"], [["Released", "P577"], ["Director", "P57"], ["Running time", "P2047"]]],
+  ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Running time", "P2047"]]],
+  // v220 (NEXT task 21: same fields for every card of a kind): TV series were "films" (Released/Director/Running
+  // time, which series rarely have, so each showed a different leftover); a show's own fields
+  ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
   ["language", ["Q9143"], [["Designed by", "P287"], ["First appeared", "P571"], ["Latest version", "P348"]]],
   ["animal", ["Q16521"], [["Conservation status", "P141"]]],
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
@@ -690,6 +744,22 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   return "";
 }).filter(Boolean).join(", ");
 const _kp = new Map();
+// v220 (NEXT task 21, GATE v220): how often each kind's fields get a value, per source (s = structured: Wikidata/
+// Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
+// kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SNIPPETS REPLACED): a field filled rarely leaves its kind.
+export const FILL = { s: {}, a: {} };
+export const fillAdd = (src, kind, facts) => {
+  if (!kind) return;
+  const m = FILL[src] || (FILL[src] = {}), e = m[kind] || (m[kind] = { n: 0, f: {} });
+  e.n++;
+  for (const f of facts || []) if (f && f.k && f.v) e.f[f.k] = (e.f[f.k] || 0) + 1;
+  try { ctrSave(); } catch {}
+};
+export const fillStatus = () => {
+  const out = {};
+  for (const src of ["s", "a"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
+  return out;
+};
 // One meaning's card data (glance card) from its Wikidata item: h = {id, label, description}, ent = the item with
 // claims + enwiki sitelink. Shared by the search's top item, the other likely meanings and a tap on a meaning (v135).
 // Meanings besides the top item whose cards come in the first answer: what a phone's swipe row shows without
@@ -732,6 +802,7 @@ const kpCard = async (h, ent) => {
     }
     const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
+    try { if (!probeKind(h.label || plan.title)) fillAdd("s", plan.type || "other", kindFacts(plan.type, facts)); } catch {}
     v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
   }
   return v;
@@ -1150,7 +1221,11 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
   return p;
 };
+const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "app", place: "business" };
+const LDQ = new Map();
+export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
 const productRun = async (q, urls, check, key, titles = []) => {
+  const lds = [];
   const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
   const us = all.filter((x) => !hostSkip(x.h)).slice(0, 6);
   let lost = us.length < Math.min(6, all.length);
@@ -1161,8 +1236,14 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (pg && pg.blocked) { lost = true; lostH.push(x.h); return null; }
     const p = pg ? productFrom(pg.html, pg.url) : null;
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
+    if (pg && pg.html && !p) try { const d = qvFrom(pg.html, pg.url); if (d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url }; } catch {}
     return p;
   }));
+  // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
+  // app, shop...) gives that kind's card, structured, with the results (no model): page/10 prodCard -> CT.ldGlance
+  const ld = lds.find(Boolean) || null;
+  LDQ.set(q.toLowerCase(), ld); if (LDQ.size > 300) LDQ.delete(LDQ.keys().next().value);
+  if (ld && !probeKind(q)) try { fillAdd("s", LD_KINDS[ld.kind], kindFacts(LD_KINDS[ld.kind], ld.facts.map(([k, v]) => ({ k, v })))); } catch {}
   const got = items.filter(Boolean);
   let v = null;
   if (got.length) {
@@ -3466,20 +3547,23 @@ export const sumFor = (b) => {
 // every number in every field must be in the results' text (glanceParse drops the field otherwise), a command must
 // appear in the results word for word, and "N of M results" counts are computed here from the results, never taken
 // from the model.
+// v220 (NEXT task 21, Alex: "i want the same info for every search"): the model never picks its own keys: it names
+// the kind and fills that kind's fixed fields (answers.js CARD_KINDS, the same rows every card of the kind shows); glanceParse
+// keeps only those keys, in the kind's order. Product: the first 9 fields (the rest are Wikipedia-only).
+const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 9) : f).join(", ")}\n`).join("");
 const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
-  'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "facts": [["key", "value"]] (keys 1-2 words, values a few words or a number with its unit, most useful first, at most 6), "sum": one plain sentence under 25 words in your own words.\n' +
-  'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context; facts = related numbers.\n' +
-  'entity (person, place, company, product, building, animal, artwork, event...): facts = what matters most for that kind (born/known for; where/population; CEO/founded/HQ; price/released/specs; opened/height...).\n' +
+  'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "sum": one plain sentence under 25 words in your own words.\n' +
+  'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context.\n' +
+  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, app, software, medicine, animal, language): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
+  GL_KINDS + 
   'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
   'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
-  'recipe: facts = total time, oven temperature, servings, pan, calories; "ctx": key ingredients in one line.\n' +
-  'place (shop, restaurant, business with an address): "ctx": open hours today if stated; facts = address, rating, price range, phone.\n' +
-  'word (a word or concept): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; facts = origin.\n' +
-  'software (app, library, tool): facts = latest version, LTS, license, platforms; "cmd": the install command if the results give one (copied exactly).\n' +
+  'word (a word or concept): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
+  'For software also "cmd": the install command if the results give one (copied exactly); for a recipe "ctx": key ingredients in one line.\n' +
   'best ("best X", recommendations): "items": [["pick name", "what it is best for"]] at most 5, the picks the results recommend most.\n' +
   'news (recent events): "items": [["what happened, a few words", "date as the results give it"]] at most 3, newest first.\n' +
   'contested (a question the results answer differently): "lead": the verdict in 1-3 words (e.g. "Mostly no"), "for": ["the claim backing the verdict", [result numbers]], "against": ["the opposite claim", [result numbers]].\n' +
-  'other: "lead": the direct answer in one line, then facts.\n' +
+  'other: "lead": the direct answer in one line.\n' +
   "Nothing useful in the results: {}";
 // The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
 const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
@@ -3493,16 +3577,24 @@ export const glanceParse = (txt, rs) => {
   const hay = rs.map((r) => `${r.t} ${r.s}`).join(" ").replace(/(\d)[, ](?=\d{3}\b)/g, "$1");
   const ok = (s) => !!s && glNums(s).every((n) => hay.includes(n));
   const txt1 = (x, n) => { const s = cell(x, n); return ok(s) && !/^(?:n\/a|unknown|none|not (?:stated|mentioned|given)|-)$/i.test(s) ? s : ""; };
-  const seen = new Set(), facts = [];
+  // v220: a text value must be the results' own words too (at least half its words of 4+ letters), not only its numbers
+  const hayW = new Set(glFold(hay).split(" "));
+  const said = (v) => { const ws = glFold(v).split(" ").filter((w) => w.length >= 4 && !/^\d+$/.test(w)); return ws.filter((w) => hayW.has(w)).length * 2 >= ws.length; };
+  const seen = new Set(), raw = [];
   for (const f of Array.isArray(j.facts) ? j.facts : []) {
     if (!Array.isArray(f) || f.length < 2) continue;
     const k = cell(f[0], 24).replace(/:$/, ""), v = txt1(f[1], 80);
-    if (!k || !v || seen.has(k.toLowerCase())) continue;
-    seen.add(k.toLowerCase()); facts.push({ k, v });
-    if (facts.length >= 8) break;
+    if (!k || !v || !said(v) || seen.has(k.toLowerCase())) continue;
+    seen.add(k.toLowerCase()); raw.push({ k, v });
+    if (raw.length >= 12) break;
   }
   let format = GL_FORMATS.includes(String(j.format || "").toLowerCase()) ? String(j.format).toLowerCase() : "other";
-  const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240) };
+  // v220: the kind decides the rows (CARD_KINDS): named by the model, or implied by the old recipe/place/software formats;
+  // no kind = no fact rows (a word keeps its one Origin row)
+  const kn = String(j.kind || "").toLowerCase().trim(), kind = CARD_KINDS[kn] ? kn : { recipe: "recipe", place: "business", software: "software" }[format] || "";
+  const facts = kind ? kindFacts(kind, raw) : format === "word" ? raw.filter((f) => /^origin$/i.test(f.k)).map((f) => ({ k: "Origin", v: f.v })).slice(0, 1) : [];
+  if (kind && !["entity", "recipe", "place", "software"].includes(format)) format = "entity";
+  const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240), ...(kind ? { kind } : {}) };
   const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
   if (src.length) out.src = src;
   // a command is shown to copy and run: it must be in the results exactly (spacing aside), never written by the model
@@ -3530,10 +3622,12 @@ export const glanceParse = (txt, rs) => {
   }
   // each format needs its own core; without it, the facts (2+) still make an "other" card, else nothing
   const core = { answer: !!out.lead, steps: !!(out.steps || out.cmd), vs: !!out.cols, word: !!out.lead, best: !!out.items, news: !!out.items, contested: out.of != null };
-  if (format in core && !core[format]) format = out.format = "other";
-  if (format === "other" || ["entity", "recipe", "place", "software"].includes(format)) {
-    if (facts.length < 2 && !(format === "other" && out.lead && facts.length >= 1) && !(format === "software" && out.cmd && facts.length >= 1)) return null;
+  if (format in core && !core[format]) return null; // v220: a format without its core is nothing (no picked facts to fall back on)
+  if (["entity", "recipe", "place", "software"].includes(format) && facts.length < 2 && !(format === "software" && out.cmd && facts.length >= 1)) {
+    if (!out.lead) return null;
+    format = out.format = "other"; out.facts = []; delete out.kind;
   }
+  if (format === "other" && !out.lead) return null; // v220: "other" is a one-line answer, never a list of picked facts
   return out;
 };
 // Counted for the status feed: asked, answered with a grounded card, and the model's time (ms, last 50) per backend
@@ -3564,6 +3658,7 @@ export const glanceFor = (b) => {
     if (mine) speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
     if (v && mine) GLANCE.ok++;
+    if (v && mine && v.kind) try { fillAdd("a", v.kind, v.facts); } catch {}
     try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
     // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
     try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
@@ -3923,7 +4018,7 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
   const xs = rs.filter((r) => r && /^https?:\/\//.test(r.url || "")).slice(0, 10), us = xs.map((r) => r.url);
   if (!us.length) return null;
-  const run = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => { if (v || src) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null }; }, () => {});
+  const run = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => { const ld = ldFor(q); if (v || src || ld) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null, ...(ld ? { ld } : {}) }; }, () => {});
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {
@@ -3970,7 +4065,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -4289,7 +4384,7 @@ export const routes = [
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
       const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
-      return jsonOut({ v, src });
+      return jsonOut({ v, src, ld: ldFor(q) }); // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
     },
   },
   {
@@ -5229,7 +5324,7 @@ export const PROBE_Q = [
 export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
 const prNorm = (q) => String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
 const SELF_S = new Set(CT_SELF.map(prNorm)), PROBE_LIVE = new Map();
-// v218: PROBE_DAY 0 = no probe searches. GATE v205's kill signal fired (probe vs real `blk.altP` 6/13 vs 5/33, 31
+// v220: PROBE_DAY 0 = no probe searches. GATE v205's kill signal fired (probe vs real `blk.altP` 6/13 vs 5/33, 31
 // points apart): real searches decide. Tagging, self-check handling and saved counters stay.
 let PROBE_BATCH = 12, PROBE_DAY = 0, PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
 export const _probeSet = (o) => { ({ batch: PROBE_BATCH = PROBE_BATCH, day: PROBE_DAY = PROBE_DAY, idle: PROBE_IDLE = PROBE_IDLE, gap: PROBE_GAP = PROBE_GAP } = o || {}); }; // tests
@@ -5245,10 +5340,10 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v217" }; // spd: change the tag to start the speed numbers afresh (a before/after)
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
@@ -5258,6 +5353,7 @@ export const ctrApply = (j) => {
   if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
   if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
+  if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
@@ -5302,8 +5398,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v219
-const CT_VER = "v219";
+// clean-titles v220
+const CT_VER = "v220";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6720,15 +6816,67 @@ const kpLine = (facts) => (facts || []).slice(0, 4).map((f) => `${f.k} ${f.v}`);
 // ----- Glance card (v104, the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
 // action + the source. GLANCE_ROWS is that layout's fact slots (4-5 rows in all), not a cutoff on worth.
 const GLANCE_ROWS = 4; // v140: a song's artist, album, year and length
-const glWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-// Facts ranked against the search: words the search adds beyond the thing's name ("tesla ceo", "eiffel tower height")
-// pull the facts whose label or value carries them to the top; the rest keep the source's own order (each type's
-// facts are listed most-decisive first)
-const glanceFacts = (facts, q, name) => {
-  const nm = new Set(glWords(name)), extra = glWords(q).filter((w) => !nm.has(w) && w.length > 1);
-  const hit = (f) => { const ws = glWords(`${f.k} ${f.v}`); return extra.filter((e) => ws.some((w) => w === e || (e.length >= 4 && (w.startsWith(e) || e.startsWith(w)) && Math.min(w.length, e.length) >= 4))).length; };
-  return (facts || []).filter((f) => f && f.k && f.v).map((f, i) => ({ f, i, h: hit(f) })).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, GLANCE_ROWS).map((x) => x.f);
+// v220 (NEXT task 21, Alex 2026-12-07: "i dont want random snippet info every time i want the same info for every
+// search"; SNIPPETS.md SUPERSEDED/REPLACED): every card of a kind shows the SAME fields in the SAME order, whatever the
+// search's wording and whichever source filled it (Wikidata/Wikipedia, the pages' JSON-LD, GitHub/npm/PyPI, or the
+// PC's model for a search no structured source covers). A field with no value is simply not a row (never a gap).
+// Keys: the kinds server/03 KP_TYPES (Wikidata), qvFrom (JSON-LD) and the model (GLANCE_SYS) name; the labels are the
+// row labels. A fact whose key isn't one of its kind's fields (or an alias of one) never shows.
+const CARD_KINDS = {
+  person: ["Born", "Died", "Occupation"],
+  place: ["Country", "Population", "Area"],
+  company: ["Founded", "CEO", "Headquarters", "Founders"],
+  structure: ["Location", "Height", "Opened", "Built", "Architect"],
+  film: ["Released", "Director", "Running time"],
+  show: ["First aired", "Network", "Seasons"],
+  song: ["Artist", "Album", "Released", "Length"],
+  album: ["Artist", "Released", "Label", "Genre"],
+  book: ["Author", "Published", "Genre", "Series"],
+  game: ["Developer", "Released", "Platforms", "Genre"],
+  band: ["Origin", "Formed", "Genre", "Label"],
+  language: ["Designed by", "First appeared", "Latest version"],
+  animal: ["Conservation status"],
+  medication: ["Used for", "Side effects"],
+  product: ["List price", "Launch price", "Released", "Rating", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "Discontinued", "Manufacturer", "OS", "Predecessor", "Successor"],
+  recipe: ["Total time", "Serves", "Calories", "Rating"],
+  business: ["Address", "Hours", "Rating", "Phone"],
+  app: ["Rating", "Runs on", "Category"],
+  software: ["Latest version", "License", "Platforms"],
 };
+// Other names sources use for the same field (lowercase -> label); per kind where a word means different fields
+const CARD_ALIAS = {
+  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", "released": "Released", "price": "List price", "msrp": "List price", "time": "Total time", "total": "Total time", "servings": "Serves", "yield": "Serves", "opening hours": "Hours", "open": "Hours", "phone number": "Phone", "version": "Latest version", "latest": "Latest version", "platform": "Platforms", "os": "OS", "running time": "Running time", "runtime": "Running time", "length": "Length", "duration": "Length", "directed by": "Director", "founder": "Founders", "headquarters": "Headquarters", "hq": "Headquarters", "author": "Author", "writer": "Author", "developer": "Developer", "artist": "Artist", "singer": "Artist", "performer": "Artist", "network": "Network", "channel": "Network", "seasons": "Seasons" },
+  book: { released: "Published", "publication date": "Published", year: "Published" },
+  film: { "release date": "Released", year: "Released", length: "Running time", duration: "Running time" },
+  show: { released: "First aired", premiered: "First aired", "first episode": "First aired", "original network": "Network" },
+  song: { year: "Released", "running time": "Length" },
+  album: { year: "Released" },
+  game: { year: "Released", platform: "Platforms" },
+  band: { "formed in": "Formed", "years active": "Formed", from: "Origin" },
+  person: { "date of birth": "Born", birth: "Born", "date of death": "Died", death: "Died", profession: "Occupation", "known as": "Occupation" },
+  place: { pop: "Population", "population": "Population" },
+  company: { ceo: "CEO", "founded in": "Founded", "chief executive": "CEO" },
+  recipe: { "cook time": "Total time", "prep time": "Total time", "ready in": "Total time" },
+  business: { location: "Address", "hours today": "Hours" },
+};
+const kindKey = (t) => String(t || "").toLowerCase().replace(/[:_]+/g, " ").replace(/\s+/g, " ").trim();
+// facts [{k, v}] -> the kind's fields only, in the kind's order, labelled the kind's way; an unknown kind keeps the
+// source's own order (Wikidata's generic list for things of no known kind: fixed per thing, see server/03 KP_ANY)
+const kindFacts = (kind, facts) => {
+  const fs = (facts || []).filter((f) => f && f.k && f.v);
+  const want = CARD_KINDS[kind];
+  if (!want) return fs;
+  const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
+  for (const f of fs) {
+    const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
+    if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
+  }
+  return want.filter((w) => by.has(w)).map((w) => by.get(w));
+};
+// The card's rows: the facts in the order given (the kind's order, kindFacts), the first GLANCE_ROWS. v220: never
+// reordered by the search's words (v194 already kept Wikipedia cards in order; product/repo cards still moved a fact
+// the search named to the top, so the same product showed its rows in a different order per wording)
+const glanceFacts = (facts, q, name) => (facts || []).filter((f) => f && f.k && f.v).slice(0, GLANCE_ROWS);
 const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
 // Wikidata's description as the card's what-it-is line, short and plain (v210, NEXT task 13a: "Original song written
 // and composed by George Harrison" read like a raw description): no leading "original"/"official", any "written and
@@ -6745,7 +6893,7 @@ const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kindFacts(kp.type, kp.facts), kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -6757,10 +6905,23 @@ const prodGlance = (p, q) => {
   for (const [k, v] of p.specs || []) facts.push({ k, v });
   let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(p.url || "");
-  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(facts, q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
+  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(kindFacts("product", facts), q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
 };
 // Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
 const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
+// v220: a top result page whose JSON-LD says what kind of thing it is (a recipe, film, book, app, shop...: server/04
+// qvFrom, read from the pages the product card already fetches) -> that kind's card, structured, with the results
+const LD_KIND = { recipe: "recipe", movie: "film", book: "book", app: "app", place: "business" };
+const LD_WHAT = { recipe: "Recipe", film: "Film", book: "Book", app: "App", business: "Place" };
+const ldGlance = (d, q) => {
+  const kind = d && LD_KIND[d.kind];
+  if (!kind || !d.title) return null;
+  const facts = glanceFacts(kindFacts(kind, (d.facts || []).map(([k, v]) => ({ k, v }))), q, d.title);
+  if (facts.length < 2) return null;
+  let host = ""; try { host = new URL(d.url).hostname.replace(/^www\./, ""); } catch {}
+  const ok = /^https?:\/\//.test(d.url || "");
+  return { name: d.title, what: LD_WHAT[kind], kind, facts, act: ok ? { t: "Open", u: d.url } : null, src: ok ? { t: host, u: d.url } : null, link: ok ? d.url : "" };
+};
 
 // ----- Meaning switcher (spec 9, v105): the search's words name several things (Wikidata items with exactly that
 // name and an English Wikipedia article, server/03 kpFor `alts`) -> one row of chips, each a search for one meaning.
@@ -7087,7 +7248,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, kindFacts, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -11314,7 +11475,8 @@ const prodAbout = (d, q) => {
   const ai = d.link ? AIW.get(aiKey(d.link)) : null;
   return ai && aiAbout(ai.p) ? d : null;
 };
-const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : null, q);
+// v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
+const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q);
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {
@@ -13609,7 +13771,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v219): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v220): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
