@@ -30,7 +30,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-19. FIRST (before 17, 18). Speed (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow right now").
+19. [claimed 2026-12-07 18:32:53] FIRST (before 17, 18). Speed (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow right now").
    Big work: gate it. Speed is measured, not judged by eye (GATE.md). Feed at 18:29 UTC, v211, n 50 (ms): glance 2854
    (top box; glBy chat 5169 over 5, model Qwen3-1.7B on the PC), prod 778, rank 182, kp 178, hook 147, gpu 143, queue 20;
    engines Bing ~138, Brave Images ~720. Goal: time to first useful result and time to a complete page, phone over
