@@ -37,6 +37,11 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tailscale + PC, every tab; first measure end to end where the wait actually is (server, engines, AI, page JS, network),
    then fix the biggest costs at the source: nothing on the page may wait on the AI/top box (results first, box fills in
    without shifting anything), cache what repeats, drop or defer work that doesn't earn its time (PRINCIPLES 9, 11).
+   Blank space (Alex 18:3x UTC, v211: "why does the snippet format allow blank space"; task 13 (a2) named the gap under
+   the box and it's still there): the top box must never show empty space, reserved or padded. No-shift and no-blank are
+   both required: size any reserved slot to the content it will hold (or reserve nothing and place the box where it
+   can't push what's on screen), collapse to exact height the moment it fills, zero height when it has nothing. Check
+   every snippet kind, phone + PC; write the rule into SNIPPETS.md.
    Report before/after numbers on the feed and in QUICKSTART; the control chat tells Alex what changed.
 
 1. [claimed 2026-12-07 18:18:32] [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
