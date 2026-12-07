@@ -96,6 +96,24 @@ try {
 } catch {}
 // n: its place among what arrives together (custom.css ctEnter: 20 ms apart, the 9th and later together)
 const fadeIn = (e, n = 0) => { if (n) e.style.setProperty("--ct-d", `${Math.min(n, 8) * 20}ms`); e.classList.add("ct-in"); e.addEventListener("animationend", () => { e.classList.remove("ct-in"); e.style.removeProperty("--ct-d"); }, { once: true }); return e; };
+// A sideways row of chips (meanings, related searches; v210 NEXT task 13b: chips ran off the right edge cut mid-word with
+// no sign of more): the side that has more fades out (classes ct-edge-l / ct-edge-r, a CSS mask), and a mouse wheel
+// over a row that can still move that way scrolls it sideways; at its end the page scrolls as usual.
+const edgeRow = (row) => {
+  if (!row || row._edge) return row;
+  row._edge = true;
+  const upd = () => { const max = row.scrollWidth - row.clientWidth; row.classList.toggle("ct-edge-l", row.scrollLeft > 2); row.classList.toggle("ct-edge-r", max > 2 && row.scrollLeft < max - 2); };
+  row.addEventListener("scroll", upd, { passive: true });
+  row.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const max = row.scrollWidth - row.clientWidth;
+    if (max <= 2 || (e.deltaY > 0 && row.scrollLeft >= max - 1) || (e.deltaY < 0 && row.scrollLeft <= 0)) return;
+    e.preventDefault(); row.scrollLeft += e.deltaY;
+  }, { passive: false });
+  try { new ResizeObserver(upd).observe(row); } catch {}
+  requestAnimationFrame(upd);
+  return row;
+};
 // One icon per site across the page: the first favicon seen for a host is used for every later result from it
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
@@ -210,7 +228,7 @@ const cleanTitle0 = (raw, href) => {
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
-// Dictionary, spelling and grammar pages only when the search is one word or asks about words (Bing adds them for
+// Dictionary, spelling and grammar pages only when the search asks about words (Bing adds them for
 // any word of a search: "using dbr 12 on a pole" got "Useing or Using – Which Spelling Is Correct?")
 const DICT = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com)$/i;
 const DICT_TITLE = /\b(?:which spelling|spelling|correct spelling|definition|definitions|meaning of|english meaning|synonyms?|antonyms?|how to pronounce|pronunciation|grammar rules?|in a sentence|use .{1,20} in a sentence)\b/i;
@@ -222,10 +240,14 @@ const readQuery = () => {
   try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
   try {
     const q = (new URL(href).searchParams.get("q") || "").trim();
-    wantsDict = q.split(/\s+/).length === 1 || /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
+    // v210 (NEXT task 13d; SNIPPETS.md 2026-12-05, Alex: definitions "never appear anywhere unless i explicitly say
+    // definition or some equivalent"): a one-word search no longer counts as asking (the v206 screenshot: a dictionary
+    // result on "something", the song); only wording that asks about the word does
+    wantsDict = /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
   } catch { wantsDict = true; }
 };
-// Results the page never shows: dictionary pages for non-word searches (Bing adds them for words like "under")
+// Dictionary pages on a search that doesn't ask about words (Bing adds them for words like "under"): off-intent, so
+// folded into the bottom row (v210: fold, never hide; page/02 row)
 const junk = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return false;

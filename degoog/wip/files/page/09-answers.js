@@ -228,9 +228,13 @@ const glHead = (a) => {
   if (a.what) head.append(mk("span", "ct-tb-mut", ` · ${a.what}`));
   return head;
 };
+// v210 (NEXT task 13a2, Alex: "all of the snippets look ugly as hell"): facts are one aligned list (labels in one
+// column, values in the next; every device), labels start with a capital, and a filler word the model left at the
+// start of a value goes ("price currently $129" -> "Price $129")
+const glVal = (v) => String(v || "").replace(/^(?:currently|presently|right now|now|as of now|today)[:,]?\s+(?=\S)/i, "");
 const glKV = (facts) => {
   const g = mk("div", "ct-tb-kv");
-  facts.forEach((f) => { const c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); c.title = `${f.k}: ${f.v}`; g.append(c); });
+  facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; g.append(c); });
   return g;
 };
 const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
@@ -241,7 +245,19 @@ const glCmd = (cmd) => {
   r.append(b);
   return r;
 };
-const glSum = (t) => (t ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
+// The closing summary only when it says something the facts don't (v210, Alex: "the summary sentence just repeats the
+// three facts"): most of its words already in the name/facts = left out. Never the Wikipedia article's own paragraph
+// (SNIPPETS: no quote, the card's facts are the answer; snipBody passes no text for kind "kp").
+const SUM_STOP = new Set("the and for with from that this are was were has have its it's into than then their there also which who what when where about over more most very can will been being such other".split(" "));
+const glSumNew = (t, facts, name) => {
+  const ws = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [];
+  const have = new Set(ws(`${name || ""} ${(facts || []).map((f) => `${f.k} ${f.v}`).join(" ")}`));
+  const own = ws(t).filter((w) => w.length >= 3 && !SUM_STOP.has(w));
+  if (!own.length) return false;
+  const hit = own.filter((w) => have.has(w) || [...have].some((h) => h.length >= 4 && w.length >= 4 && (h.startsWith(w) || w.startsWith(h)))).length;
+  return (facts || []).length < 2 || hit / own.length < 0.6;
+};
+const glSum = (t, facts, name) => (t && (!facts || glSumNew(t, facts, name)) ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
 const snipBody = (tx, a) => {
   tx.replaceChildren();
   if (a.kind !== "info") { tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`)); return; } // no facts and no AI: the plain line (v187: never a quoted sentence)
@@ -251,7 +267,7 @@ const snipBody = (tx, a) => {
   const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
   if (f === "answer") {
     tx.append(glHead(a));
-    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum));
+    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum, facts, `${a.name} ${g.lead || ""}`));
   } else if (f === "steps") {
     if (a.name) tx.append(glHead(a));
     if (g.cmd) tx.append(glCmd(g.cmd));
@@ -285,7 +301,7 @@ const snipBody = (tx, a) => {
     if (g.ctx && f !== "software") tx.append(f === "place" ? mk("div", "ct-snip-s", g.ctx) : muted(g.ctx));
     if (facts.length) tx.append(glKV(facts));
     if (g.cmd) tx.append(glCmd(g.cmd));
-    put(glSum(g.sum || a.x));
+    put(glSum(g.sum || (a.from === "kp" ? "" : a.x), facts, `${a.name} ${a.what || ""} ${g.lead || ""}`));
   }
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
@@ -357,7 +373,9 @@ const snipAI = (box, on) => {
     box.classList.remove("ct-snip-load");
     // No answer: why, in the same lines (no model set at all, or the model didn't answer)
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
-    tx.replaceChildren(mk("span", "ct-snip-s", t || why));
+    // v210: the box has no label row any more; AI text is marked by its own ✦ at the start
+    const sp = mk("span", "ct-snip-s"); sp.append(mk("span", "ct-ai-star", "✦ "), t || why);
+    tx.replaceChildren(sp);
     snipFit(tx);
   });
 };

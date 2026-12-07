@@ -63,28 +63,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-13. [claimed 2026-12-07 10:06:41] Web looks ugly (Alex, 2026-12-07 06:0x UTC, v206, screenshots of `something` on PC at ~870 px and ~1270 px wide: "i cant
-   lie this shit is still ugly as fuck"). Big work: gate it. Redesign the Web page's look so it beats Google/Kagi at a glance,
-   phone + PC, every tab; keep every SNIPPETS.md decision (rules there win; coordinate with task 1, don't build its picks).
-   Seen in the screenshots, all to fix, plus anything unnamed you catch:
-   (a) top box breaks SNIPPETS rules: a "From Wikipedia" source line and a long quoted Wikipedia paragraph (Alex wants no
-       source line and no quote: wiki-card facts scraped from results); facts sit in a ragged grid (Artist | Album, then
-       Released alone); the subtitle "Original song written and composed by George Harrison" reads like a raw description;
-   (a2) Alex 06:4x (phone, `ecoflow river3`): "all of the snippets look ugly as hell. and does it really need to say at a
-       glance every time": drop the "At a glance"/"From ..." label entirely (the box needs no header); fact labels are
-       lowercase and loose ("capacity", "price currently $129": a word leaked into the value); the summary sentence just
-       repeats the three facts; a big empty gap under the box; facts in a ragged 2-column grid. Every snippet kind, not just this one;
-   (b) meaning pills run off the right edge, clipped mid-word ("Lasgo s", "T"), no sign there's more;
-   (c) Related searches sits 2nd in the results as big pill buttons (5 full-width rows at 870 px) and pushes results down;
-       Alex (06:0x, screenshot of `something borrowed blooms`): "not sure if i really need this or whether its in a helpful
-       place". Decide from data, not taste: measure related-search clicks (and searches abandoned/rephrased right after);
-       default = one compact row at the end of page 1 (where people look once results fail), never mid-results; drop
-       junk suggestions (bare names like "zayah", "nina"); none at all when the measured click rate says it's dead weight.
-       Same pass: the "More from <site>" heading and "More discussions" button are oversized vs the results around them;
-   (d) a dictionary.com "Definition & Meaning" result on a non-definition search (Alex: definitions never appear unless asked);
-   (e) no hierarchy: titles, fact values, pills, related searches and links are all the same blue on near-black; visited
-       purple mixes in; spacing between blocks is uneven; at 1270 px the column sits left with a wide empty right side.
-   Render and measure both widths + phone before release (QUICKSTART screenshot path), every similar element on every tab.
+13. [wait: status `rel.n` >= 50] Related searches: keep or drop, from use (v210 built task 13's redesign; Alex 2026-12-07:
+   "not sure if i really need this or whether its in a helpful place"). v210 puts them in one compact row at the end of
+   page 1 and counts `rel` {n = page-1 Web searches that got related searches, click = searches that came from tapping
+   one}. Once n >= 50 apply GATE v210's kill signal: click/n < 2% = drop Related searches (page/04 extras + page/08
+   RELBOX; add the CUTS row), else keep (delete this task). Same pass, look for anything task 13 left: a ⚑ on v210
+   about the top box (no header, aligned facts, ✦ AI at its top right), the chips' edge fade, the "More ..." chip
+   buttons or the centred column = fix that piece (CUTS.md v210 rows say how to restore each).
+   Left open by v210 for task 1's "one fixed height ... set once from measured card fill": the box is 152 px (was 176);
+   a card with only a name + 4 facts still leaves ~1 empty line on PC.
 
 14. [wait: status `rk` (real) or `rk.pr` n >= 30 summed over nav+item+info] Act on the ranking numbers (Alex, 2026-12-07:
    "can u review that the rankings for shit are actually helpful"). v207 measures, per page-1 Web search, whether the
@@ -118,3 +105,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 07:30 task 14 (are Web rankings helpful): done v207 (measuring: status `rk`) ; next: none (14 re-waits on rk n >= 30; 13, 15 claimed)
 - 2026-12-07 07:32 task 15 (usage-proof lanes): done v208 ; next: 13 (its 06:02 claim is dead: the PC restarts it on this release's wake)
 - 2026-12-07 10:20 task 16 (resume after a cut-off): done v209 ; next: none (13 claimed; 1, 2, 4, 5, 10, 14 wait)
+- 2026-12-07 10:55 task 13 (Web looks ugly): done v210 ; next: none (13 re-waits on `rel.n` >= 50: keep or drop Related searches)

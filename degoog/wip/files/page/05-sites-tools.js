@@ -3,7 +3,7 @@
 const goTo = (text) => {
   const u = new URL(location.href);
   u.searchParams.set("q", text);
-  for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
+  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
   return u.toString();
 };
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };

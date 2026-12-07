@@ -171,7 +171,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (541 lines)
+## server/07-typo.js (552 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -210,11 +210,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `check0` :445
   - `fixFor` :466
 - **What you meant, read from the results (v189)** :468
-  - `keepOnce` :478
-  - `MW` :479
-  - `nearMeant` :480
-  - `meantFrom` :486
-  - `meantSwap` :510
+  - `relKeep` :483
+  - `keepOnce` :489
+  - `MW` :490
+  - `nearMeant` :491
+  - `meantFrom` :497
+  - `meantSwap` :521
 
 ## server/08-vision.js (183 lines)
   - `_setVis` :6
@@ -419,7 +420,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :429
   - `rankPart` :436
 
-## server/12-routes.js (605 lines)
+## server/12-routes.js (606 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -443,33 +444,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/rank` :209
   - route `/near` :220
   - route `/fix` :230
-  - route `/qs` :250
-  - route `/relay` :264
-  - route `/sites` :284
-  - route `/why` :302
-  - route `/wd` :307
-  - route `/product` :316
-  - route `/qv` :329
-  - route `/qvs` :337
-  - route `/arch` :346
-  - route `/kp` :354
-  - route `/ctx` :363
-  - route `/sports` :374
-  - route `/cmu` :382
-  - route `/eol` :390
-  - route `/aiimg` :400
-  - route `/seo` :410
-  - route `/history` :421
-  - route `/import` :431
-  - route `/delete` :437
-  - route `/refind` :443
-  - route `/rec` :449
-  - route `/prefs` :454
-  - route `/rkp` :460
-  - route `/perf` :466
-  - route `/learn` :482
-  - route `/yt` :495
-  - route `/hd` :505
+  - route `/qs` :251
+  - route `/relay` :265
+  - route `/sites` :285
+  - route `/why` :303
+  - route `/wd` :308
+  - route `/product` :317
+  - route `/qv` :330
+  - route `/qvs` :338
+  - route `/arch` :347
+  - route `/kp` :355
+  - route `/ctx` :364
+  - route `/sports` :375
+  - route `/cmu` :383
+  - route `/eol` :391
+  - route `/aiimg` :401
+  - route `/seo` :411
+  - route `/history` :422
+  - route `/import` :432
+  - route `/delete` :438
+  - route `/refind` :444
+  - route `/rec` :450
+  - route `/prefs` :455
+  - route `/rkp` :461
+  - route `/perf` :467
+  - route `/learn` :483
+  - route `/yt` :496
+  - route `/hd` :506
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -545,7 +546,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkSum` :83
   - `rkStatus` :84
 
-## server/16-probe.js (106 lines)
+## server/16-probe.js (107 lines)
   - `prNorm` :38
   - `_probeSet` :41
   - `probeKind` :44
@@ -554,17 +555,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctrSnap` :57
   - `ctrPut` :58
   - `ctrApply` :59
-  - `ctrWrite` :68
-  - `ctrSave` :70
-  - `ctrLoad` :71
-  - `prSleep` :74
-  - `prIdle` :75
-  - `probeSearch` :76
-  - `probeRun` :81
-  - `probeKick` :100
-  - `probeStatus` :105
+  - `ctrWrite` :69
+  - `ctrSave` :71
+  - `ctrLoad` :72
+  - `prSleep` :75
+  - `prIdle` :76
+  - `probeSearch` :77
+  - `probeRun` :82
+  - `probeKick` :101
+  - `probeStatus` :106
 
-## page/01-base.js (237 lines)
+## page/01-base.js (259 lines)
   - `bridge` :3
   - `PERS` :19
   - `KEEP` :20
@@ -573,21 +574,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `tabPrev` :33
   - `aiKey` :44
   - `fadeIn` :98
-  - `favOf` :101
-  - `lineUp` :102
-  - `urlId` :116
-  - `sgKey` :125
-  - `searchId` :138
-  - `keyURL` :140
-  - `sameSearch` :141
-  - `curQ` :144
-  - `shaped` :145
-  - `nameLike` :154
-  - `stripTail` :155
-  - `cleanTitle0` :166
-  - `cleanTitle` :210
-  - `readQuery` :217
-  - `junk` :229
+  - `edgeRow` :102
+  - `favOf` :119
+  - `lineUp` :120
+  - `urlId` :134
+  - `sgKey` :143
+  - `searchId` :156
+  - `keyURL` :158
+  - `sameSearch` :159
+  - `curQ` :162
+  - `shaped` :163
+  - `nameLike` :172
+  - `stripTail` :173
+  - `cleanTitle0` :184
+  - `cleanTitle` :228
+  - `readQuery` :235
+  - `junk` :251
 
 ## page/02-list.js (579 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -648,7 +650,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :386
   - `scan` :395
 
-## page/04-early.js (346 lines)
+## page/04-early.js (348 lines)
   - `bangFor` :5
   - `markDrawn` :26
   - `glance` :27
@@ -657,10 +659,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpWith` :111
   - `ready` :114
   - `earlyStart` :116
-  - `nearWord` :203
-  - `lower` :214
-  - `wordsOf` :215
-  - `extras` :219
+  - `nearWord` :205
+  - `lower` :216
+  - `wordsOf` :217
+  - `extras` :221
 
 ## page/05-sites-tools.js (383 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -718,7 +720,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :285
   - `noUsage` :297
 
-## page/08-blocks.js (459 lines)
+## page/08-blocks.js (458 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -749,7 +751,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :242
   - `groups` :254
 
-## page/09-answers.js (505 lines)
+## page/09-answers.js (523 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -763,23 +765,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `livePoll` :192
   - `fitLine` :211
   - `glHead` :223
-  - `glKV` :231
-  - `glList` :236
-  - `glCmd` :237
-  - `glSum` :244
-  - `snipBody` :245
-  - `infoTop` :294
-  - `snipFit` :311
-  - `snipAIKeep` :337
-  - `snipAIWas` :338
-  - `snipAI` :339
-  - `endOf` :380
-  - `ansPass` :385
-  - `glLabel` :445
-  - `snipWait` :446
-  - `glanceAsk` :452
-  - `ansCopy` :468
-  - `onlyPass` :482
+  - `glVal` :234
+  - `glKV` :235
+  - `glList` :240
+  - `glCmd` :241
+  - `glSumNew` :252
+  - `glSum` :260
+  - `snipBody` :261
+  - `infoTop` :310
+  - `snipFit` :327
+  - `snipAIKeep` :353
+  - `snipAIWas` :354
+  - `snipAI` :355
+  - `endOf` :398
+  - `ansPass` :403
+  - `glLabel` :463
+  - `snipWait` :464
+  - `glanceAsk` :470
+  - `ansCopy` :486
+  - `onlyPass` :500
 
 ## page/10-panels.js (408 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -915,7 +919,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :684
   - `cardOff` :699
 
-## answers.js (1045 lines)
+## answers.js (1055 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -974,40 +978,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glWords` :689
   - `glanceFacts` :693
   - `capFirst` :698
-  - `kpGlance` :700
-  - `glMoney` :706
-  - `prodGlance` :708
-  - `srcGlance` :719
-  - `meanFold` :728
-  - `meanWords` :729
-  - `prim` :732
-  - `chipText` :737
-  - `meaningSwitch` :752
-  - `meaningPick` :783
-  - `sameMeaning` :795
-  - `meaningOrder` :802
-  - `meaningAfter` :804
-  - `visualQ` :814
-  - `deeplUrl` :819
-  - `answer` :829
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :836
-  - `snipStem` :847
-  - `snipQuery` :848
-  - `snipMarks` :858
-  - `snipSentences` :883
-  - `wholeSentence` :908
-  - `HAS_NUM` :916
-  - `HAS_DATE` :917
-  - `mentions` :918
-  - `snipBlocked` :920
-  - `snipMore` :937
-  - `featuredSnippetAI` :949
-  - `featuredSnippet` :964
-  - `snipOk` :1002
-  - `storePage` :1009
-  - `leadSnippet` :1016
-  - `qaStem` :1037
-  - `qaAbout` :1038
+  - `shortWhat` :702
+  - `kpGlance` :710
+  - `glMoney` :716
+  - `prodGlance` :718
+  - `srcGlance` :729
+  - `meanFold` :738
+  - `meanWords` :739
+  - `prim` :742
+  - `chipText` :747
+  - `meaningSwitch` :762
+  - `meaningPick` :793
+  - `sameMeaning` :805
+  - `meaningOrder` :812
+  - `meaningAfter` :814
+  - `visualQ` :824
+  - `deeplUrl` :829
+  - `answer` :839
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :846
+  - `snipStem` :857
+  - `snipQuery` :858
+  - `snipMarks` :868
+  - `snipSentences` :893
+  - `wholeSentence` :918
+  - `HAS_NUM` :926
+  - `HAS_DATE` :927
+  - `mentions` :928
+  - `snipBlocked` :930
+  - `snipMore` :947
+  - `featuredSnippetAI` :959
+  - `featuredSnippet` :974
+  - `snipOk` :1012
+  - `storePage` :1019
+  - `leadSnippet` :1026
+  - `qaStem` :1047
+  - `qaAbout` :1048
 
 ## ctcheck.js (244 lines)
   - `row` :8
@@ -1037,7 +1042,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1095 lines)
+## custom.css (1157 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1151,6 +1156,14 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - v161 :1080
 - v187 ⚑ (the user :1085
 - Settings page (v206, NEXT task 12) :1091
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1096
+- Top box :1099
+- Facts :1116
+- AI spot :1125
+- Meaning chips :1129
+- Related searches :1136
+- Box headings ("More from <site>", Discussions, Videos :1145
+- Wide windows (v210, task 13e :1151
 
 ## vision/app.py (277 lines)
   - `load` :21

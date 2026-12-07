@@ -114,7 +114,7 @@ const meanRow = (chips) => {
     if (c.title) a.title = c.title;
     row.append(a);
   }
-  return row;
+  return edgeRow(row);
 };
 const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.classList.contains("ct-mean")) m.after(el); else list.prepend(el); };
 const meanPass = () => {
