@@ -20,6 +20,9 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    (`gh api 'repos/acqcath/scripts/pulls?state=open'`), `list_triggers`, and the status feed (QUICKSTART health check).
 2. Reply in a few lines (never nudge Alex to say 'go' or to check back; nothing needed from Alex = say nothing about it, Alex 2026-12-07; never say the PC will do something "when it wakes": the job's wakes are internal and Alex reads it as the PC being asleep, so say what the feed shows, e.g. when it last reported): what each lane did since last time (from the Lane log), what's waiting on what; every
    "## Needs Alex" line is restated (the bold last line if it's an action); delete a line only once it's done.
+   Every release since the last reply that Alex could see or feel: say in plain words what changed and where to look
+   (Alex, 2026-12-07: "tell me what changed and i'll give feedback"); Alex's reply is the test for those (GATE.md), so
+   turn it straight into a task. Never queue a data wait for something Alex can judge by looking.
    The PC's own notes (status feed `needsPc`: sign-in, watcher, AI down, failed lane start) are restated the same way;
    they leave by themselves once the PC sees the cause gone (`Clear-Note`), so fix the cause, don't edit a file.
    A `signin` note (the PC's Claude CLI signed out; nothing on the PC asks, v204) or Alex saying 'sign the PC back in':
