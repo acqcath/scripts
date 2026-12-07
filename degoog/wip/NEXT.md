@@ -20,6 +20,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   first 60 characters without marks): reword a task only when it should run again.
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
+## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
+
 ## Open (2026-12-06)
 1. [wait: ladder n >= 30] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
@@ -39,6 +41,11 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
+7. PC backup for "## Needs Alex" (Alex, 2026-12-07: pertinent stuff must reach him even if he never asks, never lost):
+   in ../autoupdate-job.ps1, on every wake it already has (no new timer), read NEXT.md from main; for each line under
+   "## Needs Alex" not yet toasted (remember hashes in %LOCALAPPDATA%\clean-titles\needs-toasted.txt), show the
+   existing toast with that line's text. Also put the count on the status feed as `needs`. Small; no GATE needed
+   beyond one line. Test: a fake Needs Alex line toasts once, not twice.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
