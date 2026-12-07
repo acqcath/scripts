@@ -56,7 +56,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-14. [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Act on the ranking numbers (Alex, 2026-12-07:
+14. [claimed 2026-12-07 18:16:30] [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Act on the ranking numbers (Alex, 2026-12-07:
    "can u review that the rankings for shit are actually helpful"). v207 measures, per page-1 Web search, whether the
    intent's best result (nav = the site named, item = the Wikipedia article named like the search, info = reranker's
    best; picked without looking at any order, server/15-rk `rkTarget`) is in the top 3 of: `sp` Startpage's own order,
