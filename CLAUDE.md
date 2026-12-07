@@ -10,10 +10,11 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    (`- <UTC> task N: done vNNN ; next: <startable tasks or none>`; release.sh refuses a release without it). Never
    call create_trigger from a lane (scheduled runs can't, and the control chat owns all scheduled tasks); never a
    timer/polling scheduled task (the user, 2026-12-06: wastes tokens). If the line names startable tasks, end with
-   ONE notification whose last line is "**You:** reply 'go' in the degoog control chat"; if none, no notification
+   ONE notification whose last line is "**reply 'go' in the degoog control chat**"; if none, no notification
    beyond the release summary. Never "reply in this chat".
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
-Messages and notifications to the user: when they must do something, it is the LAST line, starting "**You:**".
+Messages and notifications to the user: when they must do something, it is the LAST line, fully bold, starting
+with the action verb, no "You:" label (the user, 2026-12-07), e.g. "**reply 'go' in the degoog control chat**".
 When they don't, say nothing about it (no "You: nothing" line).
 When the guard blocks something, do what its message says; never work around it (no other release route, no
 editing the guard to pass). A rule that keeps failing gets fixed in the guard, at its source.
