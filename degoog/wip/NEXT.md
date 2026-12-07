@@ -70,6 +70,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    (a) top box breaks SNIPPETS rules: a "From Wikipedia" source line and a long quoted Wikipedia paragraph (Alex wants no
        source line and no quote: wiki-card facts scraped from results); facts sit in a ragged grid (Artist | Album, then
        Released alone); the subtitle "Original song written and composed by George Harrison" reads like a raw description;
+   (a2) Alex 06:4x (phone, `ecoflow river3`): "all of the snippets look ugly as hell. and does it really need to say at a
+       glance every time": drop the "At a glance"/"From ..." label entirely (the box needs no header); fact labels are
+       lowercase and loose ("capacity", "price currently $129": a word leaked into the value); the summary sentence just
+       repeats the three facts; a big empty gap under the box; facts in a ragged 2-column grid. Every snippet kind, not just this one;
    (b) meaning pills run off the right edge, clipped mid-word ("Lasgo s", "T"), no sign there's more;
    (c) Related searches sits 2nd in the results as big pill buttons (5 full-width rows at 870 px) and pushes results down;
        Alex (06:0x, screenshot of `something borrowed blooms`): "not sure if i really need this or whether its in a helpful
@@ -96,6 +100,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    which owns Related searches' place and the dictionary result). Alex's screenshots (v206): `something borrowed
    blooms` had 2+ reddit threads and Related searches above the brand's own site; `something` had r/beatles at #1.
    Note: feed `lead` (53/141 on 2026-12-07) counts every tab, not only Web; don't read it as Startpage missing.
+
+16. Lanes keep their progress through a cut-off (Alex, 2026-12-07: "for future when i dont tell u usage, i want things to be ok
+   even if they get disrupted by usage midway. save credits by having progress not be totally ruined"). v208 restarts dead
+   lanes; this makes the restart resume instead of redo: lane.sh (or release flow) commits + pushes WIP to the task's
+   branch after each meaningful step with a short resume note there (done / next / gate decisions); `lane.sh claim N` on a
+   task with such a branch checks it out and prints the note. Rule into QUICKSTART for every future task. Probe: kill a
+   lane mid-task, restart, confirm it continues from the note without redoing finished steps.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
