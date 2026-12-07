@@ -50,12 +50,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    every snippet kind, phone + PC; write the rule into SNIPPETS.md.
    Report before/after numbers on the feed and in QUICKSTART; the control chat tells Alex what changed.
 
-1. [claimed 2026-12-07 18:18:32] [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
-   wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Since v205 the
-   counts survive releases and fixed probe searches add to `ladder.pr` (GATE v205: if `pr` and the real counts disagree
-   once both have n >= 10, use the real ones only). Feed 2026-12-07 05:38: n 11, gain 1 lost 7, blocked 25/33 (already
-   over half of fetched, v195's "don't build page reading" side). Unapproved
-   proposals stay unbuilt; where a proposal conflicts with v194's rule (the knowledge card keeps the source's fact order), that rule wins.
 2. [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
    v203 found v196's `alt` (0/23 on 2026-12-07 04:50) counts EVERY page-1 Web search that lost a page, product or not, so
    it can't fire the kill signal; v203 adds `blk.altP` (same, product searches only) and `blk.base` (product panels that
@@ -104,6 +98,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 20. Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
    release covers it, delete this task; else do it (small unless it needs 19's loading change redone).
+22. Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
+   same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
+   watch...); if the exact target isn't in the results, the best result of that type; kinds with no dominant next step (person, concept,
+   contested) never get one. Nobody collects those counts yet: first route to weigh = the server counts, per kp/glance kind, the next word
+   of the autocomplete suggestions it already gets for card searches (counts only, persisted like v205's ctrSave; probe searches add theirs),
+   a kind's action = a word with a clear majority once n is enough (set the bar in the gate). Existing `act` (repo/package cards) stays.
+   Coordinate with 21 (fixed fields per kind): the action is one more fixed field of the kind.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
@@ -124,3 +125,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 10:20 task 16 (resume after a cut-off): done v209 ; next: none (13 claimed; 1, 2, 4, 5, 10, 14 wait)
 - 2026-12-07 10:55 task 13 (Web looks ugly): done v210 ; next: none (13 re-waits on `rel.n` >= 50: keep or drop Related searches)
 - 2026-12-07 18:20 task 14 (rankings helpful?): done v211 (site-name searches: the named site leads when an engine has it top 3; googleLead + fallback kept by the numbers; rk measures sites + pgDg/hid) ; next: none (14 re-waits on rk.nav or info pg n >= 30)
+- 2026-12-07 18:36 task 1 (top box picks): done v212 (no page reading: ladder kill signal met, shadow stopped; card: questions in spare lines answered in place, long names wrap, tap a fact = its result lights up, long-press = copy, swipe = next meaning) ; next: 19, 21, then 22 (top box actions)

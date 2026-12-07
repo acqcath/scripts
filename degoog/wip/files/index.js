@@ -4960,7 +4960,11 @@ const ladderKick = () => {
   if (LAD_RUN) return;
   LAD_RUN = (async () => { while (LADQ.length) { while (SEO_BUSY || Date.now() - LAST_SEARCH < 15000) await seoSleep(15000); if (!(await ladStep())) break; } })().catch(() => {}).finally(() => { LAD_RUN = null; });
 };
-export const ladderQueue = (q, rs, v) => { const k = probeKind(q); if (LADQ.length >= 50 || k === "self") return; LADQ.push({ q, rs: rs.slice(0, 3), snip: !!v, sf: v && v.facts ? v.facts.length : 0, p: k === "probe" }); ladderKick(); };
+// v212 (NEXT task 1, GATE v195's kill signal met on 2026-12-07: n 67, gain 5 vs lost 36, blocked 127/200 > half of
+// fetched): page reading is not built, so the shadow stops fetching pages and running the model at idle (PC GPU time
+// for a decided question). The counts stay on the feed as they were (CUTS.md: set LAD_OFF false to measure again).
+const LAD_OFF = true;
+export const ladderQueue = (q, rs, v) => { if (LAD_OFF) return; const k = probeKind(q); if (LADQ.length >= 50 || k === "self") return; LADQ.push({ q, rs: rs.slice(0, 3), snip: !!v, sf: v && v.facts ? v.facts.length : 0, p: k === "probe" }); ladderKick(); };
 const ladSum = (L) => ({ n: L.n, snip: L.snip, page: L.page, gain: L.gain, lost: L.lost, p: ladSign(L.gain, L.lost), blocked: `${L.blocked}/${L.fetched}` });
 export const ladderStatus = () => ({ pr: ladSum(LADP), n: LAD.n, snip: LAD.snip, page: LAD.page, gain: LAD.gain, lost: LAD.lost, p: ladSign(LAD.gain, LAD.lost), fetchMs: median(LAD.fMs), modelMs: median(LAD.mMs), snipFacts: median(LAD.facts.map((f) => f[0])), pageFacts: median(LAD.facts.map((f) => f[1])), blocked: `${LAD.blocked}/${LAD.fetched}`, q: LADQ.length });
 // ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207, GATE.md v207) -----

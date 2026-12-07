@@ -1456,3 +1456,33 @@ test("page v210: dictionary result on a one-word non-definition search folds int
   expect(d2.style.display).not.toBe("none");
   expect(a.errors.concat(b.errors)).toEqual([]);
 });
+
+// v212 (NEXT task 1, SNIPPETS "Claude's picks" 2026-12-06): spare lines in the top box hold the next questions (a tap
+// answers inside the card, back arrow returns); a tapped fact lights up the result that carries it
+test("page v212: spare card lines = questions answered in place; a tapped fact lights up its result", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937." : `Visiting the Golden Gate Bridge, tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge.` }));
+  const gl = { format: "entity", name: "Golden Gate Bridge", type: "suspension bridge", facts: [{ k: "Span", v: "1,280 m" }] };
+  const qs = { q: ["how long is the golden gate bridge", "golden gate bridge", "when was the golden gate bridge built"], s: [0.4, 0.9, 0.8] };
+  const search = (t) => [{ title: "Golden Gate Bridge history", url: "https://h.example.com/ggb", snippet: "The Golden Gate Bridge was built from 1933 to 1937." }];
+  const calls = [];
+  const r = await run("golden gate bridge", { res, calls, engines: 40, search, bridge: { glance: { data: { a: gl }, delay: 5 }, qs: { data: qs, delay: 250 } } });
+  await new Promise((x) => setTimeout(x, 25));
+  const card = r.document.querySelector("#at-a-glance > .ct-ans"), tx = card.querySelector(".ct-snip");
+  Object.defineProperty(tx, "clientHeight", { value: 144, configurable: true }); // happy-dom lays nothing out: 6 lines of room
+  await new Promise((x) => setTimeout(x, 300));
+  const qb = [...card.querySelectorAll(".ct-tb-q")];
+  expect(qb.map((x) => x.dataset.q)).toEqual(["when was the golden gate bridge built", "how long is the golden gate bridge"]); // best fit first, the search itself left out
+  qb[0].click();
+  expect(card.querySelector(".ct-tb-back").textContent).toBe("← When was the golden gate bridge built");
+  await new Promise((x) => setTimeout(x, 30));
+  expect(card.querySelector(".ct-tb-qa").textContent).toBe("The Golden Gate Bridge was built from 1933 to 1937.");
+  expect(card.querySelector(".ct-tb-qsrc").getAttribute("href")).toBe("https://h.example.com/ggb");
+  card.querySelector(".ct-tb-back").click();
+  expect(card.querySelector(".ct-tb-h")).not.toBe(null);
+  expect(card.dataset.qa).toBe(undefined);
+  card.querySelector(".ct-tb-f").click();
+  const lit = [...r.document.querySelectorAll("#results-list .result-item.ct-lit")];
+  expect(lit.length).toBe(1);
+  expect(lit[0].textContent).toContain("1,280 m");
+  expect(r.errors).toEqual([]);
+});

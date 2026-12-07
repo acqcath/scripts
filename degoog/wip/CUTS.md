@@ -6,6 +6,7 @@ still had it: `git show <ref>:degoog/wip/files/<file>`, or revert the cutting co
 
 | Cut in | What it did | Why | Restore from |
 |---|---|---|---|
+| v212 | Shadow lookup-ladder probe (v195 server/15-ladder.js): at idle, fetched each Web search's top 3 pages and ran the glance model on their text to count cards gained/lost vs snippets (status `ladder`) | its question is answered (GATE v195 kill signal met, NEXT task 1: gain 5 vs lost 36, 127/200 blocked); it cost PC page fetches + ~3 s of model per search | set `LAD_OFF = false` in files/server/15-ladder.js |
 | v210 | Top box label row ("At a glance", "From Wikipedia", "Answer", "Fix"...) shown above the box's text (176 px box) | NEXT task 13, Alex 2026-12-07: "does it really need to say at a glance every time"; the label stays for screen readers, the box is 152 px | v208 files/custom.css (v187 block) + the v210 block at its end |
 | v210 | Wikipedia article's own paragraph (kpGlance `x`, up to 3 sentences) as the top box's closing summary; any summary that only repeats the facts | Alex: no quote, no repeats (task 13a/a2) | v208 files/page/09-answers.js `glSum` / snipBody entity branch |
 | v210 | Related searches placed by worth among the results (v194 boxAt/boxSpot, not drawn when worth beat no result), 2-column pill buttons; suggestions sharing no word with the search | Alex: "not sure if i really need this or whether its in a helpful place" (task 13c); now one row at the end of page 1, judged from status `rel` | v208 files/page/08-blocks.js, files/server/12-routes.js `/fix` |
