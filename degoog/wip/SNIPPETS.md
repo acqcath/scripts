@@ -276,7 +276,12 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
   person, place, company, film, software...: one set each), same order every time. Filled from structured data first
   (Wikidata, the result pages' schema.org JSON-LD, infoboxes), no AI needed for those; the PC's model only fills a missing
   field from the top pages' text, checked against the page, never decides which fields show, and never holds up results.
-  A field with no backed value is left out, never guessed. (Was: facts picked per search from autocomplete, not templates.)
+  Cake and eat it (Alex: "if its left out doesnt that mean blank space? isnt there any other way"): a missing field
+  never leaves a gap (the list is one line shorter, no empty slot or placeholder), and missing fields are made rare:
+  each kind's fields are chosen from what structured sources actually fill for that kind (measure fill rate per field,
+  keep fields that are filled nearly always), several structured sources are tried in turn, every filled card is
+  cached per thing so repeats are instant and complete, and the PC's model fills a miss in the background into that
+  cache for next time instead of popping it into the page. Never guessed. (Was: facts picked per search from autocomplete, not templates.)
 - Searching for one attribute ("dune runtime") puts the answer on row 1, the rest of the card below.
 - Freshness: values that change (record, open now, version) get "· 2 d ago" only when older than their update rate.
 - Cut: store prices (keep MSRP), facts with no data source (e.g. "Busy"), unexplained dots (use "5 of 7 sources").
