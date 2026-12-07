@@ -41,11 +41,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
-8. Needs Alex on degoog's page (Alex, 2026-12-07: notifications are off; they never opens
-   scheduled chats; pertinent items must still reach them unasked and never get lost). Extend task 7's job step to
-   hand the "## Needs Alex" lines to degoog (server data the plugin can read), and show them as one small note at
-   the top of Web on every device, reusing the "fixed" note's look; unlike that note it stays on every load until the
-   line leaves NEXT.md (control chat deletes it once done). Same module as task 7, so it waits for that release.
+8. Needs Alex on degoog's page, and NO notifications at all (Alex, 2026-12-07: "nah fuck notis"; phone
+   notifications are off, toasts unwanted too; pertinent items must still reach them unasked and never get lost).
+   (a) Remove every PC toast: v201's Needs Alex toast and the failed-lane-start toast (Show-Toast and its callers in
+   ../autoupdate-job.ps1). (b) The job hands the "## Needs Alex" lines (plus a failed lane start, worded as its own
+   Needs Alex line) to degoog as server data the plugin reads; show them as one small note at the top of Web on every
+   device, reusing the "fixed" note's look; unlike that note it stays on every load until the line leaves NEXT.md
+   (the control chat deletes it once done). Update /CLAUDE.md, CONTROL.md and QUICKSTART to drop toast mentions.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
