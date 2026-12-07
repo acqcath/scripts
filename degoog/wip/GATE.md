@@ -7,7 +7,13 @@ didn't work. Big = est. >~15 min, a new feature or system, more than one release
 model or an outside source not yet seen working. For it: goal + the number that proves it worked; every serious
 route incl. published ones, the best picked; the riskiest assumption probed cheaply (<=~5 min) BEFORE building,
 with the probe's result; the kill signal that stops the build mid-way. Small fix: "small: <why>" in the routes
-column, "none" where nothing applies. Same hook: one merged release per session (QUICKSTART rule 000: hand off).
+column, "none" where nothing applies.
+Alex's feedback is data (Alex, 2026-12-07: "i dont think u need to add tests in cases when i can simply give u my
+feedback ... save tokens"): for look, wording, layout and keep/drop-a-feature calls, Alex's screenshots/⚑/control-chat
+words ARE the success signal and kill signal: no counters, probes or waits built for them (kill signal: "Alex says it's
+worse"). Build measurement only where one person can't see the effect: ranking across many searches, cost, speed,
+reliability, or a model's accuracy. Counters already built and running cost no tokens: keep them, don't wait on them
+for a taste call Alex can make. Same hook: one merged release per session (QUICKSTART rule 000: hand off).
 
 | Version | Goal + success number | Routes weighed (pick + why) | Riskiest assumption: probe + result | Kill signal |
 |---|---|---|---|---|
