@@ -48,21 +48,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    UPDATED 18:4x UTC (Alex: fields filled immediately on the first search, never "next time"): read SNIPPETS.md's
    REPLACED lines; if this task's lane started before them, its release must still cover them (or name task 21 as next).
 
-19. [claimed 2026-12-07 19:28:32] [area: topbox] FIRST (before 17, 18). Speed, step 2 (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow
-   right now"). Big work: gate it (GATE.md v213 has step 1). v213 measures where the wait is (feed `spd`: per tab and
-   phone/PC first results, top box filled, request vs server time, size; server parts engines/meant/rank/widen; real
-   searches only; QUICKSTART "Speed") and stopped the card/product data from holding page-1 Web results. Now: (a) read
-   `spd` (whatever n it has; more searches sharpen it, don't wait for them) and fix the biggest column at the source;
-   (b) the top box regardless: glance = Qwen3-1.7B through plain HF generate in ct-vision (files/vision/app.py `chat`,
-   feed chat median ~5.2 s, 6.4 s with queueing), and on a glance miss (gl 3/8 answered) the AI summary (/sumai,
-   `spd.sum`) only starts after it: weigh faster decoding (static cache / compile, a smaller output) and starting the
-   summary earlier, measured by `spd.pg.web|*.box` (coordinate with 21: fixed fields from structured data, AI off the
-   critical path); (c) Images/Videos cards wait up to 0.9 s for the vision score (page/03 visFlush): keep only if `spd`
-   shows it's small. Nothing on the page may wait on the AI/top box (results first, box fills in without shifting
-   anything); cache what repeats; drop or defer work that doesn't earn its time (PRINCIPLES 9, 11). Bump the `spd`
-   counters tag (server/16 CTR_TAGS) with a fix so before/after are apart; report before/after in QUICKSTART "Speed";
-   the control chat tells Alex what changed. The blank-space paragraph added here at 18:33 is task 20 (v213 didn't do it).
-   Report before/after numbers on the feed and in QUICKSTART; the control chat tells Alex what changed.
+19. [area: topbox] [wait: spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain)] Speed, step 3 (Alex,
+   2026-12-07: "optimize everything for speed. its incredibly slow right now"). v217 (GATE v217) made the top box's model
+   decode with prompt lookup and starts the AI summary at once on a glance miss. Next, by GATE v217's kill signal: (a)
+   `spd.ai.gl.look` 0 with gen set = lookup fails on the PC (fallback): find why; (b) mpt p50 not below ~0.8x mptOff =
+   it doesn't pay: weigh static cache + torch.compile under its own GATE line; (c) read `spd.pg` web box/first (phone, PC)
+   at n >= 20 and fix the next biggest column (v213: engines p90 2 s = Startpage timeouts; left, googleLead needs it);
+   (d) Images visFlush (0.9 s): keep unless `spd.pg.images` shows it's large. Report before/after in QUICKSTART "Speed".
 
 2. [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
    v203 found v196's `alt` (0/23 on 2026-12-07 04:50) counts EVERY page-1 Web search that lost a page, product or not, so
@@ -137,3 +129,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 19:29 task 25 (lanes: no cap, area rule): done v214 ; next: 22 (pcjob, free now), 2
 - 2026-12-07 19:45 task 23 (edits to a running task never lost): done v215 (lane.sh claim records the task text; save/builds show an edit made on main; release.sh refuses until `ack covered` or `ack split M`; test/lane_check.sh runs on every release) ; next: none
 - 2026-12-07 19:34 task 17 (dictionary pages): done v216 (dropped, not folded, from every tab, box, card, top box inputs and the folded row unless the search asks about the word; "x meaning" chips / "what does x mean?" questions too; status `dict`) ; next: none
+- 2026-12-07 19:41 task 19 (speed step 2): done v217 (top box model: prompt lookup decoding, A/B in spd.ai mpt vs mptOff; glance miss starts the summary at once; spd tag v217) ; next: 20 (blank space), 21; 19 re-waits on spd.ai.gl mptOff n >= 20

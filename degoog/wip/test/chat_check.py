@@ -1,11 +1,18 @@
 # Checks vision/app.py chat() on a tiny random Qwen3 (no model download): the chat template gets enable_thinking=False
 # (Qwen3-1.7B would think first otherwise), only the new tokens come back, and max_new_tokens is honoured.
+# v217: prompt lookup decoding is used and gives the same tokens as plain greedy generate (fails on v213: no lookup).
 #   python3 test/chat_check.py files/vision/app.py
 import re, sys, torch
 from transformers import Qwen3Config, Qwen3ForCausalLM
 torch.manual_seed(0)
 cfg = Qwen3Config(vocab_size=300, hidden_size=64, intermediate_size=128, num_hidden_layers=2, num_attention_heads=4, num_key_value_heads=2, head_dim=16, max_position_embeddings=512)
 m = Qwen3ForCausalLM(cfg).eval()
+m.generation_config.eos_token_id = 1  # the real models' generation config names their end token
+with torch.no_grad(): m.lm_head.weight.mul_(30)  # peaked logits: no near-ties for float rounding to flip
+calls = []
+_gen = m.generate
+def gen(*a, **k): calls.append(k.get("prompt_lookup_num_tokens")); return _gen(*a, **k)
+m.generate = gen
 seen = {}
 class Tok:
     pad_token_id = 0; eos_token_id = 1
@@ -18,10 +25,21 @@ class Tok:
         return D(input_ids=torch.tensor([ids]), attention_mask=torch.ones(1, len(ids), dtype=torch.long))
     def decode(self, ids, skip_special_tokens=True): seen["n"] = len(ids); return " ".join(str(int(i)) for i in ids) + "  "
 src = open(sys.argv[1]).read()
-g = {"torch": torch, "dev": "cpu", "CH": {"tok": Tok(), "model": m}}
+g = {"torch": torch, "dev": "cpu", "CH": {"tok": Tok(), "model": m}, "CH_LOOKUP": 10, "CH_STAT": {"lookup": True, "toks": 0, "used": False, "n": 0, "plain": 20}}
 exec(re.search(r"(def chat\(messages, max_new\):\n(?:    .*\n)+)", src).group(1), g)
 out = g["chat"]([{"role": "system", "content": "s"}, {"role": "user", "content": "Search: zorbel"}], 7)
 assert seen.get("enable_thinking") is False, seen
 assert seen["n"] <= 7, seen
 assert out == out.strip() and out, out
 print("chat ok", seen["n"], "new tokens")
+# prompt lookup: used, and token for token what plain greedy decoding writes (a prompt that repeats itself, so the
+# lookup really drafts and the model really accepts some drafts)
+calls.clear()
+msgs = [{"role": "user", "content": "facts: tower height 330 m; tower height 330 m; tower height 330 m; " * 6}]
+look = g["chat"](msgs, 60)
+assert calls and calls[-1] == 10, ("no prompt lookup", calls)
+x = Tok()(Tok().apply_chat_template(msgs), max_length=6000)
+with torch.inference_mode(): plain = _gen(**x, max_new_tokens=60, do_sample=False, pad_token_id=0)
+plain = " ".join(str(int(i)) for i in plain[0][x["input_ids"].shape[1]:])
+assert look == plain, (look, plain)
+print("chat lookup ok: same tokens as plain greedy")

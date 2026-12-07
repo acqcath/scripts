@@ -2173,9 +2173,11 @@ export const visChatName = () => {
   }
   return VCHAT.name;
 };
-export const visChat = async (messages, maxTokens = 300, ms = 60000) => {
+// meta (optional, v217): filled with ct-vision's own timing of this answer (gen = model ms, wait = queued, toks = tokens)
+export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
   const j = await vis("/chat", { messages, max_tokens: maxTokens }, ms);
   if (j && j.model) { VCHAT.name = j.model; VCHAT.t = Date.now(); }
+  if (j && meta) for (const k of ["gen", "wait", "toks", "lookup"]) if (j[k] != null) meta[k] = j[k];
   return j && typeof j.text === "string" && j.text.trim() ? j.text : null;
 };
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
@@ -2438,7 +2440,7 @@ export const flagPrompt = (flags, issue, max = 30000) => flagPick(flags, issue, 
 // The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
 // provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
 // v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model
-const aiAsk = async (messages, maxTokens = 1500) => (await aiSummaryAsk(messages, maxTokens)) ?? visChat(messages, Math.min(maxTokens, 800));
+const aiAsk = async (messages, maxTokens = 1500, meta = null) => (await aiSummaryAsk(messages, maxTokens)) ?? visChat(messages, Math.min(maxTokens, 800), 60000, meta);
 const aiSummaryAsk = async (messages, maxTokens = 1500) => {
   const data = process.env.DEGOOG_DATA_DIR || `${process.cwd()}/data`;
   let all = {};
@@ -3445,9 +3447,9 @@ export const sumFor = (b) => {
   const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
   if (!q) return Promise.resolve(null);
   return cached(`s|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
-    const t0 = Date.now();
-    const t = await aiAsk([{ role: "system", content: SUM_SYS }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220);
-    if (t != null && !probeKind(q)) speedAdd(SPEED.sum, Date.now() - t0); // v213: the top box's AI summary time (after a glance miss)
+    const t0 = Date.now(), meta = {};
+    const t = await aiAsk([{ role: "system", content: SUM_SYS }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220, meta);
+    if (t != null && !probeKind(q)) { speedAdd(SPEED.sum, Date.now() - t0); spdAi("sum", meta); } // v213: the top box's AI summary time (after a glance miss)
     return t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
   }).then((v) => v || null);
 };
@@ -3532,10 +3534,10 @@ export const GLANCE = { asked: 0, ok: 0, by: "" };
 // v188 (GATE.md: feed median 15.1 s on v187, after moving the ask to the moment the engines answer, when ai-summary's
 // own summary of the same search starts on the same model: they queue): /glance asks ct-vision's own chat model first
 // (its own lock on the GPU, nothing else queued on it), ai-summary's model only when that one is down or loading
-const glAsk = async (msgs, n) => {
-  const t0 = Date.now();
-  const v = await visChat(msgs, n, 20000);
-  if (v != null) { speedAdd(SPEED.glChat, Date.now() - t0); GLANCE.by = "chat"; return v; }
+const glAsk = async (msgs, n, mine = true) => {
+  const t0 = Date.now(), meta = {};
+  const v = await visChat(msgs, n, 20000, meta);
+  if (v != null) { speedAdd(SPEED.glChat, Date.now() - t0); GLANCE.by = "chat"; if (mine) spdAi("gl", meta); return v; }
   const t1 = Date.now();
   const s = await aiSummaryAsk(msgs, n);
   if (s != null) { speedAdd(SPEED.glSum, Date.now() - t1); GLANCE.by = "sum"; }
@@ -3550,7 +3552,7 @@ export const glanceFor = (b) => {
     const mine = !probeKind(q); // v205: probe/self-check searches stay out of the speed/ok numbers (no queueing on them)
     if (mine) GLANCE.asked++;
     const t0 = Date.now();
-    const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300);
+    const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300, mine);
     if (t == null) return undefined; // no model answer: not cached
     if (mine) speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
@@ -3591,7 +3593,19 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // spdMark -> /spd): first results drawn, top box filled, request time, answer size, page load. Last 100 each, saved
 // across restarts (server/16 ctrSave, tag spd); status `spd` = [p50, p90] and n. late = page-1 Web searches whose
 // card/product data came after the results (v213: they no longer wait for it).
-export const SPDS = { late: 0, srv: {}, pg: {} };
+// ai (v217): the top box's model answers on ct-vision's chat model, per kind (gl = at-a-glance facts, sum = the AI
+// summary after a glance miss): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
+// written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
+// the A/B that judges it), look = answers that used it.
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {} };
+const spdAi = (kind, m) => {
+  if (!m || typeof m.gen !== "number") return;
+  const o = SPDS.ai[kind] || (SPDS.ai[kind] = { n: 0, look: 0 });
+  o.n++; if (m.lookup) o.look++;
+  spdPush(o, "gen", m.gen); spdPush(o, "wait", m.wait); spdPush(o, "toks", m.toks);
+  if (m.toks > 0) spdPush(o, m.lookup ? "mpt" : "mptOff", m.gen / m.toks); // mptOff: ct-vision's plain-decoded samples (A/B)
+  try { ctrSave(); } catch {}
+};
 const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
 export const pct = (a, p) => { if (!Array.isArray(a) || !a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 export const spdHook = (result, params, pk, h, ph) => {
@@ -3618,7 +3632,7 @@ export const spdPage = (b) => {
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
 };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 // v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
@@ -4115,7 +4129,15 @@ export const routes = [
     // At a glance (v186): body {q, r} -> {a: {name, type, facts: [{k, v}], src: [result indexes]} or null}
     method: "post",
     path: "/glance",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await glanceFor(b)) || null }); },
+    // v217 (NEXT task 19): a miss here means the page shows the AI summary next (09-answers glanceAsk -> snipAI), so
+    // the summary starts now, for the same search and results the page's own /sumai sends (that ask then joins this
+    // run, cached per search + results) instead of after the page got the miss and asked again
+    async handler(req) {
+      let b = {}; try { b = await req.json(); } catch {}
+      const a = (await glanceFor(b)) || null;
+      if (!a) sumFor(b).catch(() => {});
+      return jsonOut({ a });
+    },
   },
   {
     // The snippet's ✦ AI switch (v161): body {q, r} -> {a: the search answered in up to 3 sentences, or null}
@@ -5214,7 +5236,7 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v213" }; // spd: change the tag to start the speed numbers afresh (a before/after)
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v217" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
 export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
