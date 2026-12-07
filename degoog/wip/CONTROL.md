@@ -24,8 +24,10 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    they leave by themselves once the PC sees the cause gone (`Clear-Note`), so fix the cause, don't edit a file.
    A `signin` note (the PC's Claude CLI signed out; nothing on the PC asks, v204) or Alex saying 'sign the PC back in':
    drop task 10's `[wait: ...]` and start it here (the signed-out PC can't start lanes).
-3. Start lanes: one one-shot `create_trigger` per startable, unclaimed task (not `[wait: ...]`), at most 2 lanes
-   running (a claim < 3 h old with no merged release = running; a task a Lane log line < 15 min old names as
+3. Start lanes: one one-shot `create_trigger` per startable task (not `[wait: ...]`, not live), top of "## Open" first, at most 2 lanes
+   running overnight, 1 from 10:00 to 23:00 New York time (v208, task 15: a claim is live while its stamp or a push to branch
+   `lane-tN` (`gh api repos/acqcath/scripts/branches/lane-tN`) is < 30 min old; a dead one is restarted like an unclaimed task,
+   the new chat's `lane.sh claim` takes it over; a task a Lane log line < 15 min old names as
    startable, still unclaimed = the PC may be starting it right now: leave it), `run_once_at` = now + 1 min, prompt
    "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task N.", initiation human_request, notifications {} (push off: Alex never opens lane chats).
    Never a recurring or polling trigger (Alex, 2026-12-06).
@@ -41,4 +43,6 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    lines) and merge it, then end the reply with a horizontal rule, the bold line "**open a new chat and paste
    this:**" and a code block holding `DEGOOG CONTROL: read degoog/wip/CONTROL.md`. Never a scheduled chat for this
    (Alex never opens those). Keep each reply's own tool output small: cap output, read only what step 1 lists.
+Usage is never Alex's concern (Alex, 2026-12-07): never mention usage, limits or a lane dying from them; a refused or
+failed start is simply tried again on the next message, and what died is restarted by step 3.
 Control never builds degoog itself (that's a lane's job) and never releases.

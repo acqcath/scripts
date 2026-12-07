@@ -9,39 +9,27 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   degoog/wip/NEXT.md and QUICKSTART.md, then do task N." Tasks that touch the same module or depend on each other
   are one lane. Releases stay safe in parallel: release.sh refuses a number main already used (exit 3 = rebranch
   from origin/main as the next number) and each chat still releases once.
-- Claim first: a chat's FIRST push (small-edit path, before any build) marks its task `[claimed <UTC time>]` here,
-  so no other chat takes it; a claim older than 3 h with no open PR is free again. No task given = the first
-  unclaimed one. Your task already claimed (< 3 h) when you go to claim it = another chat has it: stop, change nothing.
-- Who starts lanes (v200): the PC job (../autoupdate-job.ps1 `Start-Lanes`) on every wake (release, ⚑; never a timer)
-  starts one chat per startable task by itself; 'go' in the degoog control chat is the fallback (PC off, or the note on
-  degoog's page says the start failed). Startable = no claim < 3 h, no `[wait: <signal>]`. A task that waits on data or a ⚑ carries
-  `[wait: <signal>]` on its FIRST line; whoever sees the signal met (control on 'go', a reports chat, a lane) removes
-  the mark in a small-edit PR, and the next wake starts it. One task is never started twice by the PC (keyed by its
-  first 60 characters without marks): reword a task only when it should run again.
+- Claim first (v208, task 15): a chat's FIRST command after reading is `cd degoog/wip && sh lane.sh claim N` (stamps
+  `[claimed <UTC>]` here through its own merged PR). Exit 9 = task N is live in another chat (or gone): stop, change
+  nothing, final reply `done`. A claim is live while its stamp or the lane's last push to branch `lane-tN` is < 30 min
+  old; builds push that heartbeat by themselves (build.py -> `lane.sh beat`), a step with no build for 20+ min runs
+  `sh lane.sh beat` itself. A lane cut off anywhere (usage limit, refused tool, crash) goes quiet, and 30 min later its
+  claim is free: the next start's `lane.sh claim` takes it over (the dead lane's work stays on `lane-tN` to reuse or drop;
+  a dead lane's open release PR is closed by the next release.sh). main changes only on a merged claim or release, so a
+  lane dying between steps never touches degoog. No task given = the first unclaimed one.
+- Who starts lanes (v200, v208): the PC job (../autoupdate-job.ps1 `Start-Lanes`) on every wake it already has (release,
+  ⚑, its own retry time; never a timer) starts one chat per startable task, top of "## Open" first (order = priority:
+  put urgent tasks on top), at most 2 lanes overnight and 1 from 10:00 to 23:00 New York time. Startable = no
+  `[wait: <signal>]`, not live (above), no start from the PC in the last 20 min, fewer than 4 starts in 24 h. A task that
+  died is simply started again; usage/rate limits are silent (lanes wait for the reset, never a note); only a start still
+  failing after 6 h becomes a note on degoog's page. 'go' in the degoog control chat is the fallback (PC off). A task that
+  waits on data or a ⚑ carries `[wait: <signal>]` on its FIRST line; whoever sees the signal met (control on 'go', a
+  reports chat, a lane) removes the mark in a small-edit PR, and the next wake starts it.
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-15. [claimed 2026-12-07 07:29:09] FIRST, before any other task. Usage-proof every lane (Alex, 2026-12-07 06:0x UTC, at 97% usage: "make sure that i never have to
-   pay attention to usage and theres nothing that can go wrong if all my scheduled shit gets blocked at any step of the way").
-   Big work: gate it. Goal: a lane cut off at ANY step (usage limit, refused tool, crashed or never-started scheduled run)
-   leaves degoog working and its task restarts by itself, with Alex never told about usage. Do:
-   (a) prove main only changes on a complete release (release.sh push+PR+merge atomic; a half-pushed branch or open PR is
-       inert; the PC installs main only) and that a claim or open PR left by a dead lane can't block the next lane (stale
-       claim = no commit on its branch for 30 min -> reclaimable, its branch reused or dropped);
-   (b) the PC job restarts stalled/unclaimed startable tasks on its EXISTING wakes (idle/probe/⚑/release; no new timer or
-       polling), at most 2 lanes, never one task twice, starting the highest-priority task first;
-   (c) a start that fails on usage limits/rate limits = silent, retried on a later wake; never a Needs Alex note, never on
-       degoog's page; only a non-usage failure persisting > 6 h becomes a note (worded so Alex fixes it from where they are);
-   (d) pacing (memory /topics/schedule: Alex uses Claude ~10 AM-11 PM ET needing ~30% of each window; overnight unattended
-       can max it out): daytime, the PC starts lanes only while it can tell the window has room (probe whether the CLI
-       exposes usage; if not, at most 1 lane daytime), overnight up to 2;
-   (e) control chat (CONTROL.md) follows the same rules: never mentions usage, restarts what died.
-   Tasks 13 and 14 were scheduled at 06:01/06:05 UTC near the limit and may have died unclaimed: this task's release wake
-   must start them again via (b). Kill signal: a probe run where a lane is killed mid-work still leaves a claim nobody
-   restarts within one PC wake = (b) isn't done.
-
 1. [wait: ladder n + ladder.pr.n >= 30] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Since v205 the
    counts survive releases and fixed probe searches add to `ladder.pr` (GATE v205: if `pr` and the real counts disagree
@@ -124,3 +112,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 05:46 task 11 (data waits off Alex's searching): done v205 ; next: none (12 claimed; 1, 2 now count saved + probe searches; 5 waits on 2026-12-13 or a ⚑)
 - 2026-12-07 05:52 task 12 (settings: empty card, shortcuts, stale update check): done v206 ; next: none
 - 2026-12-07 07:30 task 14 (are Web rankings helpful): done v207 (measuring: status `rk`) ; next: none (14 re-waits on rk n >= 30; 13, 15 claimed)
+- 2026-12-07 07:32 task 15 (usage-proof lanes): done v208 ; next: 13 (its 06:02 claim is dead: the PC restarts it on this release's wake)

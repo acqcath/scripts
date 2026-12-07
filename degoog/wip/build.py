@@ -99,3 +99,12 @@ def build_map():
     open('MAP.md', 'w', encoding='utf-8').write('\n'.join(out))
     print('MAP.md', len(out), 'lines')
 build_map()
+# Lane heartbeat (v208, NEXT task 15): a claimed lane's every build keeps its claim alive (lane.sh beat pushes the work
+# in progress to lane-tN), in the background, silent, never failing or slowing the build
+try:
+    import subprocess as _sp
+    _gd = _sp.run(['git', 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True).stdout.strip()
+    if _gd and os.path.exists(os.path.join(_gd, 'lane-claim')):
+        _sp.Popen(['sh', 'lane.sh', 'beat'], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, start_new_session=True)
+except Exception:
+    pass
