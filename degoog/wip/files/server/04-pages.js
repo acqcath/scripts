@@ -177,6 +177,10 @@ const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWe
 // cards keep using the engines' snippets, and the product panel reads the next result pages in their place.
 // Status `blk`: hosts skipped right now, blocked/fetched pages, skipped fetches, alt = product panels that lost a
 // page to a block and still had >= 2 facts / all such panels (the task 4 probe: is "other results" enough?).
+// v203 (NEXT task 2): `alt` counts every Web search that lost a page, product or not (productFor runs on every page-1
+// Web search), so 0/23 can't tell "other results aren't enough" from "no product to show". `altP` = the same, only
+// for product searches (the other pages gave a product, or a lost host has given a product page before: PROD_H),
+// `base` = product panels that lost nothing and had >= 2 facts / all of them (what 60% is measured against).
 const ROBOT_T = /just a moment|attention required|access denied|access to this page has been denied|are you (?:a )?(?:robot|human)|captcha|verify(?:ing)? (?:that )?you are (?:a )?human|security check|bot (?:check|verification)|pardon our interruption|request (?:unsuccessful|blocked)|robot check/i;
 const ROBOT_B = /cf-chl-|challenges\.cloudflare\.com|captcha-delivery\.com|px-captcha|_Incapsula_Resource|perimeterx\.net/i;
 const pgWords = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
@@ -188,7 +192,7 @@ export const pageBlocked = (status, html, resTitle = "") => {
   const want = pgWords(resTitle), got = pgWords(title);
   return want.size > 0 && got.size > 0 && ![...want].some((w) => got.has(w));
 };
-const BLK = new Map(), BLK_FIRST = 30 * 60000, PB = { fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0 };
+const BLK = new Map(), BLK_FIRST = 30 * 60000, PB = { fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0, prodP: 0, prodP2: 0, base: 0, base2: 0 }, PROD_H = new Set();
 export const hostBlocked = (h, now = Date.now()) => { const b = h && BLK.get(h); return !!b && now < b.until; };
 const hostSkip = (h) => { if (!hostBlocked(h)) return false; PB.skipped++; return true; };
 export const hostMark = (h, blocked, now = Date.now()) => {
@@ -203,8 +207,8 @@ export const hostMark = (h, blocked, now = Date.now()) => {
   BLK.delete(h); BLK.set(h, b);
   if (BLK.size > 2000) BLK.delete(BLK.keys().next().value);
 };
-export const blkStatus = (now = Date.now()) => ({ hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}` });
-export const _blkReset = () => { BLK.clear(); for (const k in PB) PB[k] = 0; };
+export const blkStatus = (now = Date.now()) => ({ hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}`, altP: `${PB.prodP2}/${PB.prodP}`, base: `${PB.base2}/${PB.base}` });
+export const _blkReset = () => { BLK.clear(); PROD_H.clear(); for (const k in PB) PB[k] = 0; };
 export const qvFor = async (u, check = publicUrl) => {
   const key = createHash("sha256").update(`qv\n${u}`).digest("hex").slice(0, 24);
   const hit = _qv.get(key);
@@ -322,10 +326,14 @@ const productRun = async (q, urls, check, key, titles = []) => {
   const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
   const us = all.filter((x) => !hostSkip(x.h)).slice(0, 6);
   let lost = us.length < Math.min(6, all.length);
+  // hosts skipped before the last page read (their slot went to a later result), plus pages blocked below
+  const lostH = all.slice(0, us.length ? all.indexOf(us[us.length - 1]) : all.length).filter((x) => !us.includes(x)).map((x) => x.h);
   const items = await Promise.all(us.map(async (x) => {
     const pg = await pageHtml(x.u, check, x.t).catch(() => null);
-    if (pg && pg.blocked) { lost = true; return null; }
-    return pg ? productFrom(pg.html, pg.url) : null;
+    if (pg && pg.blocked) { lost = true; lostH.push(x.h); return null; }
+    const p = pg ? productFrom(pg.html, pg.url) : null;
+    if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
+    return p;
   }));
   const got = items.filter(Boolean);
   let v = null;
@@ -335,7 +343,11 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const j = await vis("/rank", { q, docs: got.map((p) => [p.brand, p.name].filter(Boolean).join(" ")) }, 2000);
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
-  if (lost) { PB.prod++; if (v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2) PB.prod2++; }
+  const two = !!v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2;
+  if (lost) {
+    PB.prod++; if (two) PB.prod2++;
+    if (v || lostH.some((h) => PROD_H.has(h))) { PB.prodP++; if (two) PB.prodP2++; }
+  } else if (v) { PB.base++; if (two) PB.base2++; }
   if (_prod.size > 300) _prod.clear();
   _prod.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
