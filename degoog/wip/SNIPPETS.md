@@ -270,7 +270,12 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
 
 ## More proposals from the 2026-12-05 revision chat (NOT yet approved; continue revising from here)
 - What a scan wants, in order: (1) is this the thing I meant, (2) the answer / deciding fact, (3) what to do next. Cut anything else.
-- Pick facts by what people ask about the thing (engine autocomplete for "<thing> ", one cached call), ranked by the search; not fixed per-kind templates (Google's panel fields matched user-chosen fields at most 67%, Eurecom study).
+- SUPERSEDED 2026-12-07 by Alex: "i dont want random snippet info every time i want the same info for every search". Fixed
+  fields per kind of thing (song: artist, album, released; product: price + the 2-3 specs that define that product type;
+  person, place, company, film, software...: one set each), same order every time. Filled from structured data first
+  (Wikidata, the result pages' schema.org JSON-LD, infoboxes), no AI needed for those; the PC's model only fills a missing
+  field from the top pages' text, checked against the page, never decides which fields show, and never holds up results.
+  A field with no backed value is left out, never guessed. (Was: facts picked per search from autocomplete, not templates.)
 - Searching for one attribute ("dune runtime") puts the answer on row 1, the rest of the card below.
 - Freshness: values that change (record, open now, version) get "· 2 d ago" only when older than their update rate.
 - Cut: store prices (keep MSRP), facts with no data source (e.g. "Busy"), unexplained dots (use "5 of 7 sources").
