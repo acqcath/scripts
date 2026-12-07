@@ -10,7 +10,7 @@ html:root {
   --text-snippet: #bac2de !important;
   --text-cite: #9399b2 !important;
   --text-link: #89b4fa !important;
-  --text-link-visited: #cba6f7 !important;
+  --text-link-visited: #b4befe !important; /* v210: lavender, quieter than mauve (task 13e) */
   --primary: #89b4fa !important;
   --primary-hover: #74c7ec !important;
   --search-bar-bg: #313244 !important;
@@ -1092,3 +1092,65 @@ img.ct-ld { opacity: 0 !important; }
    only sets hidden once you type), so an empty card sat under the last section on every settings tab. Shown only
    while it has text (a search with no hits). */
 #settings-search-no-results:empty, #settings-search-no-results[hidden] { display: none !important; }
+
+/* ===== v210 (NEXT task 13, Alex 2026-12-07: "i cant lie this shit is still ugly as fuck"): one look, phone + PC =====
+   Hierarchy: only result titles are link blue; the top box's name, fact values, meaning chips and related searches are
+   plain text in the page's own colours; visited titles a quieter lavender (--text-link-visited, top of this file). */
+/* Top box: no header ("does it really need to say at a glance every time"): the label stays for screen readers only;
+   the ✦ AI switch sits at the top right, the first line flows around it (a float the size of the switch), and the box
+   loses the label row's 24 px (152 px: six lines + 8; the AI spot moves its ⌄ up beside its label to match) */
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 152px; }
+#at-a-glance > .ct-ans.ct-snip-open { height: auto; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-label { position: absolute; top: 0; right: 0; z-index: 1; height: 24px; line-height: 24px; gap: 0; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#at-a-glance > .ct-ans .ct-snip-ai { height: 24px; line-height: 24px; min-width: 72px; padding: 0 10px; border-radius: 12px; font-size: 12px; color: var(--text-secondary); }
+#at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; height: 144px; }
+#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: 84px; height: 24px; }
+#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 96px; }
+.ct-tb-pic { clear: right; margin-top: 0; }
+.ct-snip .ct-ai-star { color: var(--text-secondary); }
+/* the name reads as the box's title (plain text, a link only on hover), the what-it-is line quieter */
+.ct-info-n { color: var(--text-primary); font-size: 17px; }
+.ct-info-n:is(a):hover { text-decoration: underline; }
+/* Facts: one aligned list on every device (labels in one column, values in the next), never a ragged 2-column grid */
+.ct-snip > .ct-tb-kv { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); column-gap: 14px; }
+.ct-snip > .ct-tb-kv > .ct-tb-f { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.ct-tb-f > .ct-info-k { max-width: none; font-size: 14px; color: var(--text-secondary); }
+.ct-tb-f > b { font-weight: 500; color: var(--text-primary); }
+@supports not (grid-template-columns: subgrid) {
+  .ct-snip > .ct-tb-kv > .ct-tb-f { display: flex; }
+  .ct-tb-f > .ct-info-k { flex: 0 0 8.5em; }
+}
+/* AI spot: ⌄ beside its label, the spot 152 px like the box above (no shift when one replaces the other) */
+#at-a-glance > .ct-ai { height: 152px; }
+#at-a-glance > .ct-ai > .ct-ai-more { position: absolute; top: 0; right: 0; height: 22px; line-height: 22px; min-width: 44px; text-align: right; font-size: 16px; color: var(--text-secondary); }
+#at-a-glance > .ct-ai > .ct-ai-more::after { content: ""; position: absolute; inset: -11px 0; }
+/* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
+   never cut mid-word at a hard edge */
+.ct-mean-a { color: var(--text-primary) !important; border-color: rgba(88, 91, 112, .6); }
+.ct-mean-cur { background: var(--bg-hover, #45475a); }
+:is(.ct-mean, .ct-rel-grid).ct-edge-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+:is(.ct-mean, .ct-rel-grid).ct-edge-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
+:is(.ct-mean, .ct-rel-grid).ct-edge-l.ct-edge-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
+/* Related searches: one compact sideways row of chips at the end of page 1 (page/08), small heading */
+#ct-related { margin: 12px 0; }
+#ct-related h3 { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-secondary); margin: 0 0 8px; }
+#ct-related .ct-rel-grid { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+#ct-related .ct-rel-grid::-webkit-scrollbar { display: none; }
+#ct-related a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid rgba(88, 91, 112, .6); border-radius: 16px; background: none; font-size: 14px; line-height: 20px; max-width: 80%; }
+@media (hover: hover) { #ct-related a:hover { background: var(--bg-light); } }
+@media (pointer: coarse) { #ct-related a { min-height: 40px; border-radius: 20px; padding: 0 14px; } }
+@media (max-width: 767px) { #ct-related .ct-rel-grid { grid-template-columns: none; } }
+/* Box headings ("More from <site>", Discussions, Videos...) sized like a result title's neighbours, not above them;
+   "More …" buttons are a compact chip, not a full-width bar */
+.ct-gh { font-size: 16px; line-height: 22px; font-weight: 500; margin: 0 0 8px; color: var(--text-primary); }
+.ct-more { width: auto; display: inline-flex; height: 36px; padding: 0 16px; margin-top: 10px; border-radius: 18px; font-size: 13px; color: var(--text-secondary); }
+.ct-more:hover { color: var(--text-primary); }
+@media (max-width: 767px) and (pointer: coarse) { .ct-gh { font-size: 16px; line-height: 22px; } .ct-more { height: 40px; border-radius: 20px; } }
+/* Wide windows (v210, task 13e: "at 1270 px the column sits left with a wide empty right side"): on list tabs the
+   header, tabs and results keep one shared left edge, which now grows to centre the 44rem column once that is wider
+   than the old gutter (a smooth max(), so nothing jumps while resizing). Images/Videos keep the full width. */
+@media (min-width: 768px) {
+  #results-page:not(:has(#results-layout.media-mode)), #results-page.centered-mode:not(:has(#results-layout.media-mode)) { --ct-gut: max(clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem), calc((100vw - 44rem) / 2)); }
+}

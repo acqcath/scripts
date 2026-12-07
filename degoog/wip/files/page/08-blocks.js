@@ -407,15 +407,14 @@ const groups = () => {
       wrap.upd();
     }
   }
-  // Related searches (v194, page/04 extras built it): the same rule as every box. Its worth = the needs call's
-  // "related" block share (CT.blockShare) x the best possible fit (its items are searches, not pages with a score):
-  // before the first result worth less (CT.boxAt / boxSpot); worth more than none of them = not drawn (it never sits
-  // at the end of a page, where endless scroll pushes it out of reach). No AI scores: v193's place, page 1's end.
+  // Related searches (v210, NEXT task 13; Alex: "not sure if i really need this or whether its in a helpful place"):
+  // one compact sideways row at the end of page 1 (inside the list, so endless scroll's pages go below it), where
+  // people look once the results failed them; never mid-results (v194's worth placement put it 2nd and pushed results
+  // down). Whether it stays at all is decided from status `rel` (shown vs tapped; GATE v210).
   if (RELBOX.key === key && RELBOX.el && !RELBOX.done) {
     RELBOX.done = true;
-    const rsh = bShare("related");
-    if (rsh == null) list.append(fadeIn(RELBOX.el));
-    else { const at = place(rsh, rsh); if (at && at.before) at.before.before(fadeIn(RELBOX.el)); }
+    list.append(fadeIn(RELBOX.el));
+    edgeRow(RELBOX.el.querySelector(".ct-rel-grid"));
   }
   // Top stories: only when the results look like news (hot). Drawn in this same pass, before paint, and only if the
   // News answer started at page load is already in hand; otherwise nothing is added and the search is remembered,

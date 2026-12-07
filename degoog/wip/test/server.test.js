@@ -1552,3 +1552,13 @@ test("v189: what you meant is read from the results; niche words the results use
   expect(asked.length).toBe(1);
   expect(res3.ctMeant).toBe(undefined);
 });
+
+import { relKeep, REL } from "../files/index.js";
+test("v210: related searches keep only suggestions that share a word with the search; counters exist", () => {
+  expect(relKeep("something borrowed blooms", "zayah")).toBe(false);
+  expect(relKeep("something borrowed blooms", "nina")).toBe(false);
+  expect(relKeep("something borrowed blooms", "something borrowed blooms coupon")).toBe(true);
+  expect(relKeep("ecoflow river3", "ecoflow river 3 plus")).toBe(true);
+  expect(relKeep("python", "pythons snake")).toBe(true);
+  expect(REL).toEqual({ n: 0, click: 0 });
+});

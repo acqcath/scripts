@@ -497,7 +497,7 @@ const hang = (box) => {
 const row = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return;
-  if (junk(el)) { el.style.display = "none"; return; }
+  if (junk(el)) { if (UF.key === searchId() && UF.why.has(el)) return; el.style.display = "none"; el.dataset.ctUnrel = "1"; ufAdd(UF, [el], "u"); return; }
   if (el.dataset.ctDup || el.dataset.ctHide) return; // never shown: no cleanup, no network work
   const text = a.textContent || "";
   let u = null;

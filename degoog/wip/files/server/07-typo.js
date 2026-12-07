@@ -475,6 +475,17 @@ const fixFor = async (q) => (await check(q)).fix;
 // The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
 export const KEPT = new Set();
 export const MEANT = { n: 0, sw: 0, kept: 0 };
+// v210 (NEXT task 13c, Alex: "not sure if i really need this"): related searches judged from use. n = page-1 Web
+// searches that got related searches, click = searches that came from tapping one (saved in counters.json, tag rel)
+export const REL = { n: 0, click: 0 };
+// A suggestion is related only if it shares a word with the search (prefixes of 4+ letters count): bare names Bing
+// adds ("zayah", "nina" on a song search) are someone else's searches, not this one's
+export const relKeep = (q, s) => {
+  const ws = (t) => String(t || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const qw = ws(q).filter((w) => w.length >= 2), sw = ws(s);
+  if (!qw.length) return true;
+  return sw.some((w) => qw.some((x) => x === w || (Math.min(x.length, w.length) >= 4 && (x.startsWith(w) || w.startsWith(x)))));
+};
 export const keepOnce = (q) => { const qn = norm(q); if (!qn) return; KEPT.add(qn); _fix.delete(qn); MEANT.kept++; if (KEPT.size > 300) KEPT.delete(KEPT.values().next().value); };
 const MW = (s) => String(s || "").toLowerCase().replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{N}']+/u).map((x) => x.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean);
 const nearMeant = (w, y) => {

@@ -696,12 +696,22 @@ export const glanceFacts = (facts, q, name) => {
   return (facts || []).filter((f) => f && f.k && f.v).map((f, i) => ({ f, i, h: hit(f) })).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, GLANCE_ROWS).map((x) => x.f);
 };
 const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
+// Wikidata's description as the card's what-it-is line, short and plain (v210, NEXT task 13a: "Original song written
+// and composed by George Harrison" read like a raw description): no leading "original"/"official", any "written and
+// composed by" / "performed by" / "directed by"... becomes "by", and a long one keeps its first clause
+export const shortWhat = (d) => {
+  let t = String(d || "").trim().replace(/\s+/g, " ");
+  t = t.replace(/^(?:an?\s+)?(?:original|official)\s+/i, "");
+  t = t.replace(/\b(?:(?:written|composed|performed|recorded|sung|produced|directed|created|developed|designed|founded|published|manufactured|released|made)(?:,? and (?:written|composed|performed|recorded|sung|produced|directed|created|developed|designed|published|released))?) by\b/gi, "by");
+  if (t.length > 48) { const m = /^(.{12,}?)(?:[,;]\s| \(| - | – )/.exec(t); if (m) t = m[1]; }
+  return t;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 export const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices

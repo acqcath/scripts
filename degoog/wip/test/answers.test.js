@@ -359,3 +359,11 @@ test("kpGlance v194: same facts in the same order whatever the search adds", () 
   expect(A.kpGlance(kp, "ada quillborn died").facts).toEqual(A.kpGlance(kp, "ada quillborn").facts);
   expect(A.kpGlance(kp, "how did ada quillborn die").facts.map((f) => f.k)).toEqual(["Born", "Genre", "Died"]);
 });
+
+test("shortWhat v210: Wikidata descriptions as a short plain what-it-is line", () => {
+  expect(A.shortWhat("original song written and composed by George Harrison")).toBe("song by George Harrison");
+  expect(A.shortWhat("2011 film directed by Christopher Nolan")).toBe("2011 film by Christopher Nolan");
+  expect(A.shortWhat("American automaker")).toBe("American automaker");
+  expect(A.shortWhat("capital and largest city of France, located on the Seine river in northern Europe")).toBe("capital and largest city of France");
+  expect(A.kpGlance({ title: "Something (Beatles song)", name: "Something", desc: "original song written and composed by George Harrison", facts: [], extract: "Something is a song." }, "something").what).toBe("Song by George Harrison");
+});

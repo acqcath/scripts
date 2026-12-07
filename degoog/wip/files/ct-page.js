@@ -1,5 +1,5 @@
-// clean-titles v209
-const CT_VER = "v209";
+// clean-titles v210
+const CT_VER = "v210";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1404,12 +1404,22 @@ const glanceFacts = (facts, q, name) => {
   return (facts || []).filter((f) => f && f.k && f.v).map((f, i) => ({ f, i, h: hit(f) })).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, GLANCE_ROWS).map((x) => x.f);
 };
 const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
+// Wikidata's description as the card's what-it-is line, short and plain (v210, NEXT task 13a: "Original song written
+// and composed by George Harrison" read like a raw description): no leading "original"/"official", any "written and
+// composed by" / "performed by" / "directed by"... becomes "by", and a long one keeps its first clause
+const shortWhat = (d) => {
+  let t = String(d || "").trim().replace(/\s+/g, " ");
+  t = t.replace(/^(?:an?\s+)?(?:original|official)\s+/i, "");
+  t = t.replace(/\b(?:(?:written|composed|performed|recorded|sung|produced|directed|created|developed|designed|founded|published|manufactured|released|made)(?:,? and (?:written|composed|performed|recorded|sung|produced|directed|created|developed|designed|published|released))?) by\b/gi, "by");
+  if (t.length > 48) { const m = /^(.{12,}?)(?:[,;]\s| \(| - | – )/.exec(t); if (m) t = m[1]; }
+  return t;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -1751,7 +1761,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -1851,6 +1861,24 @@ try {
 } catch {}
 // n: its place among what arrives together (custom.css ctEnter: 20 ms apart, the 9th and later together)
 const fadeIn = (e, n = 0) => { if (n) e.style.setProperty("--ct-d", `${Math.min(n, 8) * 20}ms`); e.classList.add("ct-in"); e.addEventListener("animationend", () => { e.classList.remove("ct-in"); e.style.removeProperty("--ct-d"); }, { once: true }); return e; };
+// A sideways row of chips (meanings, related searches; v210 NEXT task 13b: chips ran off the right edge cut mid-word with
+// no sign of more): the side that has more fades out (classes ct-edge-l / ct-edge-r, a CSS mask), and a mouse wheel
+// over a row that can still move that way scrolls it sideways; at its end the page scrolls as usual.
+const edgeRow = (row) => {
+  if (!row || row._edge) return row;
+  row._edge = true;
+  const upd = () => { const max = row.scrollWidth - row.clientWidth; row.classList.toggle("ct-edge-l", row.scrollLeft > 2); row.classList.toggle("ct-edge-r", max > 2 && row.scrollLeft < max - 2); };
+  row.addEventListener("scroll", upd, { passive: true });
+  row.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const max = row.scrollWidth - row.clientWidth;
+    if (max <= 2 || (e.deltaY > 0 && row.scrollLeft >= max - 1) || (e.deltaY < 0 && row.scrollLeft <= 0)) return;
+    e.preventDefault(); row.scrollLeft += e.deltaY;
+  }, { passive: false });
+  try { new ResizeObserver(upd).observe(row); } catch {}
+  requestAnimationFrame(upd);
+  return row;
+};
 // One icon per site across the page: the first favicon seen for a host is used for every later result from it
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
@@ -1965,7 +1993,7 @@ const cleanTitle0 = (raw, href) => {
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
-// Dictionary, spelling and grammar pages only when the search is one word or asks about words (Bing adds them for
+// Dictionary, spelling and grammar pages only when the search asks about words (Bing adds them for
 // any word of a search: "using dbr 12 on a pole" got "Useing or Using – Which Spelling Is Correct?")
 const DICT = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com)$/i;
 const DICT_TITLE = /\b(?:which spelling|spelling|correct spelling|definition|definitions|meaning of|english meaning|synonyms?|antonyms?|how to pronounce|pronunciation|grammar rules?|in a sentence|use .{1,20} in a sentence)\b/i;
@@ -1977,10 +2005,14 @@ const readQuery = () => {
   try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
   try {
     const q = (new URL(href).searchParams.get("q") || "").trim();
-    wantsDict = q.split(/\s+/).length === 1 || /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
+    // v210 (NEXT task 13d; SNIPPETS.md 2026-12-05, Alex: definitions "never appear anywhere unless i explicitly say
+    // definition or some equivalent"): a one-word search no longer counts as asking (the v206 screenshot: a dictionary
+    // result on "something", the song); only wording that asks about the word does
+    wantsDict = /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
   } catch { wantsDict = true; }
 };
-// Results the page never shows: dictionary pages for non-word searches (Bing adds them for words like "under")
+// Dictionary pages on a search that doesn't ask about words (Bing adds them for words like "under"): off-intent, so
+// folded into the bottom row (v210: fold, never hide; page/02 row)
 const junk = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return false;
@@ -2488,7 +2520,7 @@ const hang = (box) => {
 const row = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return;
-  if (junk(el)) { el.style.display = "none"; return; }
+  if (junk(el)) { if (UF.key === searchId() && UF.why.has(el)) return; el.style.display = "none"; el.dataset.ctUnrel = "1"; ufAdd(UF, [el], "u"); return; }
   if (el.dataset.ctDup || el.dataset.ctHide) return; // never shown: no cleanup, no network work
   const text = a.textContent || "";
   let u = null;
@@ -3115,7 +3147,9 @@ const earlyStart = () => {
   const prevQs = tabPrev(q); tabAdd(q);
   // M2b: this tab's earlier searches pick the meaning of a name that has several (in hand by the results pass or unused)
   const ctxAsk = () => { if (prevQs.length) ask("ctx", key, { q: CT.kpQuery(q), p: JSON.stringify(prevQs) }); };
-  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}) });
+  // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
+  const fixW = webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!");
+  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
   if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
     ask("qs", key, { q });
     // Versions / support (endoflife.date): only the product name is sent; drawn with the results if in hand by then
@@ -3216,7 +3250,7 @@ const extras = () => {
   const go = (text, extra) => {
     const u = keyURL(key);
     u.searchParams.set("q", text);
-    for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
+    for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
     for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
     return u.toString();
   };
@@ -3317,8 +3351,8 @@ const extras = () => {
         const h = document.createElement("h3");
         h.textContent = "Related searches";
         const g = document.createElement("div");
-        g.className = "ct-rel-grid";
-        for (const r of j.related) g.append(link(r, go(r)));
+        g.className = "ct-rel-grid"; // v210: one sideways row of chips (page/01 edgeRow), not 2-column pill buttons
+        for (const r of j.related) g.append(link(r, go(r, { ct_rel: "1" })));
         box.append(h, g);
         // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
         // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
@@ -3332,7 +3366,7 @@ const extras = () => {
 const goTo = (text) => {
   const u = new URL(location.href);
   u.searchParams.set("q", text);
-  for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
+  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
   return u.toString();
 };
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
@@ -4918,15 +4952,14 @@ const groups = () => {
       wrap.upd();
     }
   }
-  // Related searches (v194, page/04 extras built it): the same rule as every box. Its worth = the needs call's
-  // "related" block share (CT.blockShare) x the best possible fit (its items are searches, not pages with a score):
-  // before the first result worth less (CT.boxAt / boxSpot); worth more than none of them = not drawn (it never sits
-  // at the end of a page, where endless scroll pushes it out of reach). No AI scores: v193's place, page 1's end.
+  // Related searches (v210, NEXT task 13; Alex: "not sure if i really need this or whether its in a helpful place"):
+  // one compact sideways row at the end of page 1 (inside the list, so endless scroll's pages go below it), where
+  // people look once the results failed them; never mid-results (v194's worth placement put it 2nd and pushed results
+  // down). Whether it stays at all is decided from status `rel` (shown vs tapped; GATE v210).
   if (RELBOX.key === key && RELBOX.el && !RELBOX.done) {
     RELBOX.done = true;
-    const rsh = bShare("related");
-    if (rsh == null) list.append(fadeIn(RELBOX.el));
-    else { const at = place(rsh, rsh); if (at && at.before) at.before.before(fadeIn(RELBOX.el)); }
+    list.append(fadeIn(RELBOX.el));
+    edgeRow(RELBOX.el.querySelector(".ct-rel-grid"));
   }
   // Top stories: only when the results look like news (hot). Drawn in this same pass, before paint, and only if the
   // News answer started at page load is already in hand; otherwise nothing is added and the search is remembered,
@@ -5197,9 +5230,13 @@ const glHead = (a) => {
   if (a.what) head.append(mk("span", "ct-tb-mut", ` · ${a.what}`));
   return head;
 };
+// v210 (NEXT task 13a2, Alex: "all of the snippets look ugly as hell"): facts are one aligned list (labels in one
+// column, values in the next; every device), labels start with a capital, and a filler word the model left at the
+// start of a value goes ("price currently $129" -> "Price $129")
+const glVal = (v) => String(v || "").replace(/^(?:currently|presently|right now|now|as of now|today)[:,]?\s+(?=\S)/i, "");
 const glKV = (facts) => {
   const g = mk("div", "ct-tb-kv");
-  facts.forEach((f) => { const c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); c.title = `${f.k}: ${f.v}`; g.append(c); });
+  facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; g.append(c); });
   return g;
 };
 const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
@@ -5210,7 +5247,19 @@ const glCmd = (cmd) => {
   r.append(b);
   return r;
 };
-const glSum = (t) => (t ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
+// The closing summary only when it says something the facts don't (v210, Alex: "the summary sentence just repeats the
+// three facts"): most of its words already in the name/facts = left out. Never the Wikipedia article's own paragraph
+// (SNIPPETS: no quote, the card's facts are the answer; snipBody passes no text for kind "kp").
+const SUM_STOP = new Set("the and for with from that this are was were has have its it's into than then their there also which who what when where about over more most very can will been being such other".split(" "));
+const glSumNew = (t, facts, name) => {
+  const ws = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [];
+  const have = new Set(ws(`${name || ""} ${(facts || []).map((f) => `${f.k} ${f.v}`).join(" ")}`));
+  const own = ws(t).filter((w) => w.length >= 3 && !SUM_STOP.has(w));
+  if (!own.length) return false;
+  const hit = own.filter((w) => have.has(w) || [...have].some((h) => h.length >= 4 && w.length >= 4 && (h.startsWith(w) || w.startsWith(h)))).length;
+  return (facts || []).length < 2 || hit / own.length < 0.6;
+};
+const glSum = (t, facts, name) => (t && (!facts || glSumNew(t, facts, name)) ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
 const snipBody = (tx, a) => {
   tx.replaceChildren();
   if (a.kind !== "info") { tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`)); return; } // no facts and no AI: the plain line (v187: never a quoted sentence)
@@ -5220,7 +5269,7 @@ const snipBody = (tx, a) => {
   const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
   if (f === "answer") {
     tx.append(glHead(a));
-    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum));
+    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum, facts, `${a.name} ${g.lead || ""}`));
   } else if (f === "steps") {
     if (a.name) tx.append(glHead(a));
     if (g.cmd) tx.append(glCmd(g.cmd));
@@ -5254,7 +5303,7 @@ const snipBody = (tx, a) => {
     if (g.ctx && f !== "software") tx.append(f === "place" ? mk("div", "ct-snip-s", g.ctx) : muted(g.ctx));
     if (facts.length) tx.append(glKV(facts));
     if (g.cmd) tx.append(glCmd(g.cmd));
-    put(glSum(g.sum || a.x));
+    put(glSum(g.sum || (a.from === "kp" ? "" : a.x), facts, `${a.name} ${a.what || ""} ${g.lead || ""}`));
   }
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
@@ -5326,7 +5375,9 @@ const snipAI = (box, on) => {
     box.classList.remove("ct-snip-load");
     // No answer: why, in the same lines (no model set at all, or the model didn't answer)
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
-    tx.replaceChildren(mk("span", "ct-snip-s", t || why));
+    // v210: the box has no label row any more; AI text is marked by its own ✦ at the start
+    const sp = mk("span", "ct-snip-s"); sp.append(mk("span", "ct-ai-star", "✦ "), t || why);
+    tx.replaceChildren(sp);
     snipFit(tx);
   });
 };
@@ -5587,7 +5638,7 @@ const meanRow = (chips) => {
     if (c.title) a.title = c.title;
     row.append(a);
   }
-  return row;
+  return edgeRow(row);
 };
 const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.classList.contains("ct-mean")) m.after(el); else list.prepend(el); };
 const meanPass = () => {

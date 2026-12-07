@@ -886,6 +886,12 @@ test("v188: the top box draws the format the glance picked (contested verdict fi
   const e = await draw("golden gate bridge", { format: "entity", name: "Golden Gate Bridge", type: "suspension bridge", facts: [{ k: "Opened", v: "May 27, 1937" }, { k: "Span", v: "1,280 m" }], sum: "Links San Francisco to Marin County." });
   expect(e.card.querySelector(".ct-tb-h").textContent).toBe("Golden Gate Bridge · Suspension bridge");
   expect(e.card.querySelectorAll(".ct-tb-kv .ct-tb-f").length).toBe(2);
+  expect(e.card.querySelector(".ct-tb-sum").textContent).toBe("Links San Francisco to Marin County."); // says more than the facts
+  // v210 (NEXT task 13a2): labels start with a capital, a filler word leaves the value, a summary that only repeats the
+  // facts is left out
+  const r = await draw("ecoflow river 3", { format: "entity", name: "EcoFlow River 3", type: "portable power station", facts: [{ k: "capacity", v: "245 Wh" }, { k: "price", v: "currently $129" }, { k: "output", v: "300 W" }], sum: "The EcoFlow River 3 has a 245 Wh capacity, 300 W output and costs $129." });
+  expect([...r.card.querySelectorAll(".ct-tb-f")].map((x) => x.textContent)).toEqual(["Capacity 245 Wh", "Price $129", "Output 300 W"]);
+  expect(r.card.querySelector(".ct-tb-sum")).toBe(null);
 });
 
 test("page M5: opening a result sends only its block kind (no address) for the learning log", async () => {
@@ -1409,19 +1415,44 @@ test("page: lyrics search: a leading thread joins Discussions; similar videos st
   expect(new URL(o.visible[0].querySelector("a.result-title").href).hostname).toBe("www.reddit.com");
 });
 
-// v194: Related searches go through the box placement: before the first result worth less, not drawn when worth more than none
-test("page v194: related searches placed by worth like every box, or not drawn", async () => {
+// v210 (NEXT task 13c): Related searches = one row at the end of page 1, whatever the worth; taps are counted (ct_rel)
+test("page v210: related searches sit at the end of page 1 as one row, links marked for the tap count", async () => {
   const ps = [0.99, 0.97, 0.95, 0.93, 0.9, 0.88, 0.86, 0.84];
   const res = ps.map((p, i) => ({ title: `Zorbel quandry guide part ${i + 1}`, url: `https://alpha${i}.com/zorbel-${i}`, snippet: "Zorbel quandry explained in plain words." }));
   const aiw = res.map((r, i) => [new URL(r.url).hostname.replace(/^www\./, "") + new URL(r.url).pathname, { p: ps[i], best: null }]);
   const needs = (rel) => ({ n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0, related: rel, web: 0.3 }, ms: 5, cut: null } });
   const fix = { fix: null, words: [], dym: null, related: ["zorbel quandry tips", "zorbel quandry history"] };
-  const a = await run("zorbel quandry", { res, aiw, engines: 40, bridge: { needs: { data: needs(0.282), delay: 1 }, fix: { data: fix, delay: 1 } } });
-  const box = a.document.getElementById("ct-related");
-  expect(box).not.toBeNull();
-  // worth 0.282/0.3 = 0.94 -> before the first result scored under it (the 4th, 0.93)
-  expect(box.nextElementSibling?.querySelector("a.result-title")?.href || "").toContain("alpha3.com");
-  const b = await run("zorbel quandry", { res, aiw, engines: 40, bridge: { needs: { data: needs(0.24), delay: 1 }, fix: { data: fix, delay: 1 } } });
-  expect(b.document.getElementById("ct-related")).toBeNull(); // worth 0.8 beats no result on the page (lowest 0.84)
+  for (const rel of [0.282, 0.24]) {
+    const calls = [];
+    const a = await run("zorbel quandry", { res, aiw, calls, engines: 40, bridge: { needs: { data: needs(rel), delay: 1 }, fix: { data: fix, delay: 1 } } });
+    const box = a.document.getElementById("ct-related");
+    expect(box).not.toBeNull();
+    expect(box.parentElement.id).toBe("results-list");
+    expect([...box.parentElement.children].filter((x) => x.classList.contains("result-item")).every((x) => x.compareDocumentPosition(box) & 4)).toBe(true); // after every result
+    const links = [...box.querySelectorAll("a")];
+    expect(links.length).toBe(2);
+    expect(new URL(links[0].href).searchParams.get("ct_rel")).toBe("1");
+    const fx = calls.find((x) => x.route === "fix");
+    expect(fx.params.get("w")).toBe("1");
+    expect(fx.params.get("rel")).toBe(null);
+    expect(a.errors).toEqual([]);
+  }
+});
+
+// v210 (NEXT task 13d): a dictionary page on a one-word search that doesn't ask about the word folds (never shown
+// mid-results, never hidden for good)
+test("page v210: dictionary result on a one-word non-definition search folds into the bottom row", async () => {
+  const res = [
+    { title: "Zorbelquix - Official site", url: "https://zorbelquix.com/", snippet: "Zorbelquix home page." },
+    { title: "ZORBELQUIX Definition & Meaning", url: "https://www.dictionary.com/browse/zorbelquix", snippet: "Zorbelquix definition." },
+    ...Array.from({ length: 4 }, (_, i) => ({ title: `Zorbelquix review ${i + 1}`, url: `https://r${i}.example.com/zorbelquix`, snippet: "Zorbelquix reviewed." })),
+  ];
+  const a = await run("zorbelquix", { res, engines: 40 });
+  const d = [...a.document.querySelectorAll("#results-list .result-item")].find((x) => (x.querySelector("a.result-title")?.href || "").includes("dictionary.com"));
+  expect(d.style.display).toBe("none");
+  expect(d.dataset.ctUnrel).toBe("1");
+  const b = await run("zorbelquix meaning", { res, engines: 40 });
+  const d2 = [...b.document.querySelectorAll("#results-list .result-item")].find((x) => (x.querySelector("a.result-title")?.href || "").includes("dictionary.com"));
+  expect(d2.style.display).not.toBe("none");
   expect(a.errors.concat(b.errors)).toEqual([]);
 });

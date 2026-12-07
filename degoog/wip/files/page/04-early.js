@@ -131,7 +131,9 @@ const earlyStart = () => {
   const prevQs = tabPrev(q); tabAdd(q);
   // M2b: this tab's earlier searches pick the meaning of a name that has several (in hand by the results pass or unused)
   const ctxAsk = () => { if (prevQs.length) ask("ctx", key, { q: CT.kpQuery(q), p: JSON.stringify(prevQs) }); };
-  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}) });
+  // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
+  const fixW = webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!");
+  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
   if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
     ask("qs", key, { q });
     // Versions / support (endoflife.date): only the product name is sent; drawn with the results if in hand by then
@@ -232,7 +234,7 @@ const extras = () => {
   const go = (text, extra) => {
     const u = keyURL(key);
     u.searchParams.set("q", text);
-    for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
+    for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
     for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
     return u.toString();
   };
@@ -333,8 +335,8 @@ const extras = () => {
         const h = document.createElement("h3");
         h.textContent = "Related searches";
         const g = document.createElement("div");
-        g.className = "ct-rel-grid";
-        for (const r of j.related) g.append(link(r, go(r)));
+        g.className = "ct-rel-grid"; // v210: one sideways row of chips (page/01 edgeRow), not 2-column pill buttons
+        for (const r of j.related) g.append(link(r, go(r, { ct_rel: "1" })));
         box.append(h, g);
         // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
         // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
