@@ -23,6 +23,25 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
+15. FIRST, before any other task. Usage-proof every lane (Alex, 2026-12-07 06:0x UTC, at 97% usage: "make sure that i never have to
+   pay attention to usage and theres nothing that can go wrong if all my scheduled shit gets blocked at any step of the way").
+   Big work: gate it. Goal: a lane cut off at ANY step (usage limit, refused tool, crashed or never-started scheduled run)
+   leaves degoog working and its task restarts by itself, with Alex never told about usage. Do:
+   (a) prove main only changes on a complete release (release.sh push+PR+merge atomic; a half-pushed branch or open PR is
+       inert; the PC installs main only) and that a claim or open PR left by a dead lane can't block the next lane (stale
+       claim = no commit on its branch for 30 min -> reclaimable, its branch reused or dropped);
+   (b) the PC job restarts stalled/unclaimed startable tasks on its EXISTING wakes (idle/probe/⚑/release; no new timer or
+       polling), at most 2 lanes, never one task twice, starting the highest-priority task first;
+   (c) a start that fails on usage limits/rate limits = silent, retried on a later wake; never a Needs Alex note, never on
+       degoog's page; only a non-usage failure persisting > 6 h becomes a note (worded so Alex fixes it from where they are);
+   (d) pacing (memory /topics/schedule: Alex uses Claude ~10 AM-11 PM ET needing ~30% of each window; overnight unattended
+       can max it out): daytime, the PC starts lanes only while it can tell the window has room (probe whether the CLI
+       exposes usage; if not, at most 1 lane daytime), overnight up to 2;
+   (e) control chat (CONTROL.md) follows the same rules: never mentions usage, restarts what died.
+   Tasks 13 and 14 were scheduled at 06:01/06:05 UTC near the limit and may have died unclaimed: this task's release wake
+   must start them again via (b). Kill signal: a probe run where a lane is killed mid-work still leaves a claim nobody
+   restarts within one PC wake = (b) isn't done.
+
 1. [wait: ladder n + ladder.pr.n >= 30] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Since v205 the
    counts survive releases and fixed probe searches add to `ladder.pr` (GATE v205: if `pr` and the real counts disagree
