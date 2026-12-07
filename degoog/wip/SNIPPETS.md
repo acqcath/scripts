@@ -283,8 +283,10 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
   cached per thing so repeats are instant and complete, and the PC's model fills a miss in the background into that
   cache for next time instead of popping it into the page. Never guessed.
   REPLACED same day (Alex: "i dont want it for next time ever. i want it immediately"): no "next time" fills. Complete
-  on the first search: (1) start building the card while Alex types (from the autocomplete guess), so it's mostly done
-  before Enter; (2) the kind is known first, so its rows (labels) are drawn at once at their exact final height and
+  on the first search: (1) Alex mostly searches from the Zen or Safari address bar (Safari via RedirectWeb from
+  DuckDuckGo), so degoog usually never sees the typing: no build-while-typing as the plan. Only where the browser itself
+  asks degoog for suggestions (a search engine entry with a suggest URL; check server logs that those requests arrive)
+  may the card start early; everything below must make it complete on its own; (2) the kind is known first, so its rows (labels) are drawn at once at their exact final height and
   values fill in place: nothing shifts, no blank strip; (3) fill from structured data and the pages' spec tables
   (parsed, no model), and the PC's model only for a gap, on text already fetched, inside a hard time budget measured
   to fit; (4) cache so repeats are instant. A field that truly can't be backed is not in that kind's set (fill-rate
