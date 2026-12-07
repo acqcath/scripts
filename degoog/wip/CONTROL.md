@@ -30,7 +30,8 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task N.", initiation human_request, notifications {} (push off: Alex never opens lane chats).
    Never a recurring or polling trigger (Alex, 2026-12-06).
    A task made from a complaint or screenshot: create_trigger is refused unless Alex's message asks to start it (2026-12-07,
-   twice), so try once; if refused, end the reply with the bold line "**to start it now, send:**" and a code block `start task N`.
+   twice). Alex 2026-12-07: not answering the start line without objecting = permission to start it, for any degoog task,
+   so on Alex's next message start it (that message is the ask); try once; if refused, end the reply with the bold line "**to start it now, send:**" and a code block `start task N`.
 4. Alex asks to change/stop/delete a scheduled task or a task: do it here (update_trigger/delete_trigger, NEXT.md
    edit via the small-edit path). Merge conflicting lane decisions here, writing the decision into its spec file.
 5. Trim the Lane log to the last 20 lines when it grows (never trim Needs Alex).
