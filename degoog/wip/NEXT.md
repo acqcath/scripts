@@ -45,7 +45,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    task + MAP.md line ranges only, never whole spec files (grep the section). (d) Reports chat: rotate sooner when cost
    per report rises (CostRetire exists: check it's firing). Report before/after cost per lane on the feed.
 
-21. [area: topbox] Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
+21. [claimed 2026-12-07 21:11:28] [area: topbox] Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
    better ways to go about filling in the snippet. i dont want random snippet info every time i want the same info for every
    search"). Big work: gate it. Spec: SNIPPETS.md, the SUPERSEDED line (fixed fields per kind, structured data first, AI only
    fills a missing field off the critical path). Overrides anything task 1 built on per-search fact picking; coordinate
