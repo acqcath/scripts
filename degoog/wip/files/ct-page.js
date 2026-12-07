@@ -1,5 +1,5 @@
-// clean-titles v201
-const CT_VER = "v201";
+// clean-titles v202
+const CT_VER = "v202";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4178,6 +4178,29 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   setTimeout(close, 12000);
   document.body.append(n); recBox(n);
 }).catch(() => {});
+// ===== Needs Alex note (v202, NEXT task 8; Alex 2026-12-07: no notifications, yet what only he can do must reach him
+// unasked and never get lost): the "## Needs Alex" lines (NEXT.md) and the PC's own notes, as one small note at the
+// top of Web on every device, on every load, until the line is gone from the server (the control chat deletes it once
+// done). The "fixed" note's look, but in the page's flow (nothing covered) and with no × and no timer: it stays.
+let needsItems = null;
+const needsDraw = () => {
+  const old = document.getElementById("ct-needs");
+  if (!webTab || !needsItems || !needsItems.length) { if (old) old.remove(); return; }
+  if (old && old.isConnected) return;
+  const host = document.getElementById("results-main") || (document.getElementById("results-list") || {}).parentElement;
+  if (!host) return;
+  const n = mk("div", "ct-needs");
+  n.id = "ct-needs";
+  n.setAttribute("role", "status");
+  n.append(mk("b", "", needsItems.length === 1 ? "Needs you" : `${needsItems.length} things need you`));
+  for (const t of needsItems) n.append(mk("span", "ct-needs-i", t));
+  const fix = document.getElementById("ct-fix");
+  if (fix && fix.parentElement === host) fix.before(n); else host.prepend(n);
+};
+const needsNote = () => bridge("needsnews", {}, "").then((j) => {
+  needsItems = j && Array.isArray(j.items) ? j.items.filter((x) => typeof x === "string" && x.trim()) : [];
+  needsDraw();
+}).catch(() => {});
 // the headless replay (test/headless/replay.cjs) runs the same checks after each replayed step
 globalThis.__ctSnap = (st) => snapTake(st || "replay");
 globalThis.__ctLog = () => recDump();
@@ -4240,7 +4263,7 @@ const topGap = () => {
   // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
   // under the header and the tabs. Only the first showing one can be the highest.
   first(lay.querySelectorAll("#results-list > :not(.result-item)"));
-  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  for (const e of [...lay.querySelectorAll("#ct-needs, #ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
     if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
@@ -5909,6 +5932,7 @@ const init = () => {
   }
   safe("tabrescue", tabRescue);
   safe("fixed", fixedNote);
+  safe("needs", needsNote);
   safe("query", readQuery);
   safe("early", earlyStart);
   safe("usage", () => noUsage(document.body));
@@ -5928,6 +5952,7 @@ const init = () => {
   new MutationObserver((muts) => {
     passReset();
     safe("query", readQuery);
+    safe("needs", needsDraw);
     safe("early", earlyStart);
     safe("answer", ansPass);
     safe("list", listPass);

@@ -2258,6 +2258,16 @@ const doiNames = async (rs) => {
 const flagsFile = () => `${DIR}/flags.json`, issueFile = () => `${DIR}/update-issue.txt`;
 // The installer's last "install timing (s)" line (written by ../install.ps1 after its self-check), shown in status and reports
 const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timing.txt`, "utf8").trim().slice(0, 300); } catch { return ""; } };
+// Needs Alex (v202, NEXT task 8): what only Alex can do, from the PC job (needs.json: NEXT.md "## Needs Alex" lines in
+// `next`, the PC's own notes in `pc`, each "<UTC> <message, action last>"); shown at the top of Web until they leave the file
+export const needsRead = () => {
+  try {
+    const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String(x || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
+    return { next: clean(j.next), pc: clean(j.pc) };
+  } catch { return { next: [], pc: [] }; }
+};
+// the date in front of each line is for the repo; the page shows the message alone
+export const needsText = (l) => String(l).replace(/^\s*\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?\s*(?:UTC|Z)?\s*[:\-–]?\s*/, "").trim();
 let FLAGS = null;
 const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs.readFileSync(flagsFile(), "utf8")); FLAGS = j && Array.isArray(j.list) ? j : { list: [], issueAt: 0 }; } catch { FLAGS = { list: [], issueAt: 0 }; } return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
@@ -3764,7 +3774,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(FLAG_JOB.needs !== undefined ? { needs: FLAG_JOB.needs } : {}), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -3862,6 +3872,16 @@ export const routes = [
     },
   },
   {
+    // Needs Alex note (v202, NEXT task 8): {items: [message]} on every load, every device, until the PC job's
+    // needs.json no longer has the line (NEXT.md line deleted by the control chat, or the PC note's cause gone)
+    method: "post",
+    path: "/needsnews",
+    async handler() {
+      const n = needsRead();
+      return jsonOut({ items: [...n.next, ...n.pc].map(needsText).filter(Boolean) });
+    },
+  },
+  {
     // Image AI: {q, u: [image addresses]} -> {p: [0..1 or null]} (how well each picture shows the search)
     method: "post",
     path: "/vis",
@@ -3881,8 +3901,6 @@ export const routes = [
     async handler(req) {
       // ?push=1 (the PC job after each run, v111): post now and say how it went; a failure -> the job posts `txt` itself
       const sp = new URL(req.url).searchParams;
-      // needs=N (v201, NEXT task 7): how many "## Needs Alex" lines NEXT.md on main holds, counted by the PC job on each wake
-      if (/^\d{1,3}$/.test(sp.get("needs") || "")) FLAG_JOB.needs = +sp.get("needs");
       if (sp.get("push") === "1") return jsonOut(await statusPush(true));
       return jsonOut(await statusNow());
     },
@@ -4848,8 +4866,8 @@ export const ladderStatus = () => ({ n: LAD.n, snip: LAD.snip, page: LAD.page, g
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v201
-const CT_VER = "v201";
+// clean-titles v202
+const CT_VER = "v202";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9028,6 +9046,29 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
   setTimeout(close, 12000);
   document.body.append(n); recBox(n);
 }).catch(() => {});
+// ===== Needs Alex note (v202, NEXT task 8; Alex 2026-12-07: no notifications, yet what only he can do must reach him
+// unasked and never get lost): the "## Needs Alex" lines (NEXT.md) and the PC's own notes, as one small note at the
+// top of Web on every device, on every load, until the line is gone from the server (the control chat deletes it once
+// done). The "fixed" note's look, but in the page's flow (nothing covered) and with no × and no timer: it stays.
+let needsItems = null;
+const needsDraw = () => {
+  const old = document.getElementById("ct-needs");
+  if (!webTab || !needsItems || !needsItems.length) { if (old) old.remove(); return; }
+  if (old && old.isConnected) return;
+  const host = document.getElementById("results-main") || (document.getElementById("results-list") || {}).parentElement;
+  if (!host) return;
+  const n = mk("div", "ct-needs");
+  n.id = "ct-needs";
+  n.setAttribute("role", "status");
+  n.append(mk("b", "", needsItems.length === 1 ? "Needs you" : `${needsItems.length} things need you`));
+  for (const t of needsItems) n.append(mk("span", "ct-needs-i", t));
+  const fix = document.getElementById("ct-fix");
+  if (fix && fix.parentElement === host) fix.before(n); else host.prepend(n);
+};
+const needsNote = () => bridge("needsnews", {}, "").then((j) => {
+  needsItems = j && Array.isArray(j.items) ? j.items.filter((x) => typeof x === "string" && x.trim()) : [];
+  needsDraw();
+}).catch(() => {});
 // the headless replay (test/headless/replay.cjs) runs the same checks after each replayed step
 globalThis.__ctSnap = (st) => snapTake(st || "replay");
 globalThis.__ctLog = () => recDump();
@@ -9090,7 +9131,7 @@ const topGap = () => {
   // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
   // under the header and the tabs. Only the first showing one can be the highest.
   first(lay.querySelectorAll("#results-list > :not(.result-item)"));
-  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  for (const e of [...lay.querySelectorAll("#ct-needs, #ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
     if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
@@ -10759,6 +10800,7 @@ const init = () => {
   }
   safe("tabrescue", tabRescue);
   safe("fixed", fixedNote);
+  safe("needs", needsNote);
   safe("query", readQuery);
   safe("early", earlyStart);
   safe("usage", () => noUsage(document.body));
@@ -10778,6 +10820,7 @@ const init = () => {
   new MutationObserver((muts) => {
     passReset();
     safe("query", readQuery);
+    safe("needs", needsDraw);
     safe("early", earlyStart);
     safe("answer", ansPass);
     safe("list", listPass);
@@ -12101,6 +12144,10 @@ img.ct-ld { opacity: 0 !important; }
 /* "Fixed" note (page/06 fixedNote): bottom centre over the page, a few seconds, tap to close */
 #ct-fixed { position: fixed; z-index: 402; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(440px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); font-size: 13.5px; line-height: 19px; color: var(--text-secondary); cursor: pointer; }
 #ct-fixed b { color: var(--text-primary); font-weight: 600; }
+/* Needs Alex (v202): the fixed note's card, in the flow at the top of Web; wraps (the action is the line's last words) */
+#ct-needs { box-sizing: border-box; max-width: min(652px, 100%); margin: 0 0 18px var(--ct-x, 0px); display: grid; gap: 4px; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 14px; font-size: 13.5px; line-height: 19px; color: var(--text-secondary); overflow-wrap: anywhere; }
+#ct-needs b { color: var(--text-primary); font-weight: 600; }
+.ct-needs-i::before { content: "! "; color: var(--primary); font-weight: 600; }
 .ct-fixed-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ct-fixed-x { flex: none; width: 32px; height: 32px; margin: -8px -10px -8px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); font-size: 22px; line-height: 1; cursor: pointer; }
 .ct-fixed-x:hover { background: var(--bg-light); color: var(--text-primary); }
@@ -12629,7 +12676,7 @@ foreach ($i in @(& podman.exe ps -aq --filter status=exited --filter status=crea
 # degoog itself must be running at the end (also catches a container that lost its restart policy)
 if (-not $bad -and -not (& podman.exe ps -q --filter volume=/app/data)) { $bad += 'degoog (not running)' }
 "$(Get-Date -Format s) started; failed: $($bad -join ',')" | Set-Content $l
-if ($bad) { try { [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; $x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); $tx = $x.GetElementsByTagName('text'); $tx.Item(0).AppendChild($x.CreateTextNode('degoog (podman)')) | Out-Null; $tx.Item(1).AppendChild($x.CreateTextNode('some containers did not start at sign-in: ' + ($bad -join ', '))) | Out-Null; [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x)) } catch {} }
+# no toast (v202, NEXT task 8): the update job reads this file's "failed:" and puts a Needs Alex note on degoog's page
 '@)
   $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
   $v = 'conhost.exe --headless powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $ps1 + '"'
@@ -12716,7 +12763,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v201): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v202): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

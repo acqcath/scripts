@@ -281,3 +281,51 @@ test("report prompt (v184): open snapshot = only what changed, short addresses, 
   expect(n.ctx).toEqual({ vw: 390 });
   expect(n.note).toBe("n"); expect(n.log.ev.length).toBe(1);
 });
+
+test("needs: Needs Alex lines show as one note at the top of Web, on every load, until the server drops them (v202)", async () => {
+  const draw = async (url, items) => {
+    const win = new Window({ url });
+    const { document } = win;
+    document.body.innerHTML = '<div id="results-tabs"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div><div id="results-list"></div></div></div>';
+    let asked = 0;
+    win.fetch = async (u, init) => {
+      const q = init && init.body ? JSON.parse(init.body).query || "" : "";
+      let out = { ok: 1 };
+      if (/bridge needsnews /.test(q)) { asked++; out = { items }; }
+      return new win.Response(JSON.stringify({ html: JSON.stringify(out).replace(/&/g, "&amp;").replace(/</g, "&lt;") }), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    class MO { constructor() {} observe() {} disconnect() {} takeRecords() { return []; } }
+    const scope = new Proxy(win, { has: () => true, get: (t, k) => { if (k === "MutationObserver") return MO; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; }, set: (t, k, v) => { t[k] = v; return true; } });
+    globalThis.__ctAIW = win.__ctAIW = new Map(); globalThis.__ctPUBW = win.__ctPUBW = new Map();
+    new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8")}\n}`)(scope);
+    await new Promise((r) => setTimeout(r, 30));
+    const n = document.getElementById("ct-needs");
+    const r = { asked, n: !!n, text: n ? n.textContent : "", first: n ? n.parentElement.firstElementChild === n && n.parentElement.id === "results-main" : false };
+    await win.happyDOM.close();
+    return r;
+  };
+  const msg = "the PC couldn't start the chat for degoog task 9 by itself. Reply 'go' in the degoog control chat.";
+  const a = await draw("https://degoog.local/search?q=kalimba", [msg]);
+  expect(a.asked).toBe(1);
+  expect(a.n && a.first).toBe(true);
+  expect(a.text).toContain("Needs you");
+  expect(a.text).toContain("Reply 'go'");
+  expect((await draw("https://degoog.local/search?q=kalimba", [msg])).n).toBe(true); // every load, not told once
+  expect((await draw("https://degoog.local/search?q=kalimba&type=images", [msg])).n).toBe(false); // Web only
+  expect((await draw("https://degoog.local/search?q=kalimba", [])).n).toBe(false); // gone once the line is gone
+});
+
+test("needs: the server reads the PC job's needs.json; /needsnews drops the dates, /status counts them (v202)", async () => {
+  const fs2 = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const srv = await import("../files/index.js");
+  const dir = fs2.mkdtempSync(path.join(os.tmpdir(), "ct-needs-"));
+  srv._setDegoog({}, dir);
+  const rt = (p) => srv.routes.find((x) => x.path === p);
+  const news = async () => (await (await rt("/needsnews").handler(new Request("http://l/needsnews", { method: "POST" }))).json()).items;
+  expect(await news()).toEqual([]);
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: ["2026-12-07 03:30 UTC Tailscale signed out on the phone. Sign back in in the Tailscale app."], pc: ["2026-12-07 03:31 UTC the AI part is down. Say 'AI is down' in the degoog control chat."] }));
+  expect(await news()).toEqual(["Tailscale signed out on the phone. Sign back in in the Tailscale app.", "the AI part is down. Say 'AI is down' in the degoog control chat."]);
+  expect(srv.needsText("2026-12-07T03:30Z - x y")).toBe("x y");
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [] }));
+  expect(await news()).toEqual([]);
+});

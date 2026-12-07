@@ -7,6 +7,16 @@
 const flagsFile = () => `${DIR}/flags.json`, issueFile = () => `${DIR}/update-issue.txt`;
 // The installer's last "install timing (s)" line (written by ../install.ps1 after its self-check), shown in status and reports
 const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timing.txt`, "utf8").trim().slice(0, 300); } catch { return ""; } };
+// Needs Alex (v202, NEXT task 8): what only Alex can do, from the PC job (needs.json: NEXT.md "## Needs Alex" lines in
+// `next`, the PC's own notes in `pc`, each "<UTC> <message, action last>"); shown at the top of Web until they leave the file
+export const needsRead = () => {
+  try {
+    const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String(x || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
+    return { next: clean(j.next), pc: clean(j.pc) };
+  } catch { return { next: [], pc: [] }; }
+};
+// the date in front of each line is for the repo; the page shows the message alone
+export const needsText = (l) => String(l).replace(/^\s*\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?\s*(?:UTC|Z)?\s*[:\-–]?\s*/, "").trim();
 let FLAGS = null;
 const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs.readFileSync(flagsFile(), "utf8")); FLAGS = j && Array.isArray(j.list) ? j : { list: [], issueAt: 0 }; } catch { FLAGS = { list: [], issueAt: 0 }; } return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
