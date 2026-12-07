@@ -102,7 +102,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-20. [area: topbox] Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
+20. FIRST, before the rest: Alex 23:54 UTC: "the page is so cufking slow rn". Find and fix it at the source (or
+   revert the release that caused it). Suspects, unproven: v217-v220 (JSON-LD cards drawn "with the results", prompt
+   lookup in the top box model, v219 job changes loading the PC). The status feed has been silent since 19:56 UTC and a
+   load of the page from Alex's computer at 23:55 failed, so check whether the PC/container is struggling too. [area: topbox] Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
    release covers it, delete this task; else do it (small unless it needs 19's loading change redone).
 24. [area: topbox] Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
    same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
