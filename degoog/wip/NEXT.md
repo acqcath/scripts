@@ -101,13 +101,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    blooms` had 2+ reddit threads and Related searches above the brand's own site; `something` had r/beatles at #1.
    Note: feed `lead` (53/141 on 2026-12-07) counts every tab, not only Web; don't read it as Startpage missing.
 
-16. [claimed 2026-12-07 10:08:58] Lanes keep their progress through a cut-off (Alex, 2026-12-07: "for future when i dont tell u usage, i want things to be ok
-   even if they get disrupted by usage midway. save credits by having progress not be totally ruined"). v208 restarts dead
-   lanes; this makes the restart resume instead of redo: lane.sh (or release flow) commits + pushes WIP to the task's
-   branch after each meaningful step with a short resume note there (done / next / gate decisions); `lane.sh claim N` on a
-   task with such a branch checks it out and prints the note. Rule into QUICKSTART for every future task. Probe: kill a
-   lane mid-task, restart, confirm it continues from the note without redoing finished steps.
-
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
 - 2026-12-06 22:16 task 6 (report cost on the feed): done v197 ; next: none (trims wait for 3+ sends, now task 4)
@@ -124,3 +117,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 05:52 task 12 (settings: empty card, shortcuts, stale update check): done v206 ; next: none
 - 2026-12-07 07:30 task 14 (are Web rankings helpful): done v207 (measuring: status `rk`) ; next: none (14 re-waits on rk n >= 30; 13, 15 claimed)
 - 2026-12-07 07:32 task 15 (usage-proof lanes): done v208 ; next: 13 (its 06:02 claim is dead: the PC restarts it on this release's wake)
+- 2026-12-07 10:20 task 16 (resume after a cut-off): done v209 ; next: none (13 claimed; 1, 2, 4, 5, 10, 14 wait)
