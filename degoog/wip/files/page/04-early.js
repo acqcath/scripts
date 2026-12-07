@@ -23,7 +23,47 @@ const cardCache = new Map();
 // Search whose results are already on screen (set at the end of each pass). From then on nothing goes in above them:
 // a card that comes after that is kept for next time but not shown on this page
 let drawnFor = "";
-const markDrawn = () => { if (document.querySelector("#results-list .result-item, #results-list .image-card, #results-list .video-card")) drawnFor = searchId(); };
+const markDrawn = () => {
+  if (!document.querySelector("#results-list .result-item, #results-list .image-card, #results-list .video-card")) return;
+  const k = searchId();
+  if (drawnFor !== k) { drawnFor = k; spdMark("first"); }
+};
+// ===== Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213) =====
+// Per search, on this device: `first` = ms from the search's request (inline.js early: __ctT) to its results drawn,
+// `box` = to the top box showing its content (no loading lines left; = first when nothing is loading), `net` = the
+// request's own time (server + network), `srv` = the server's part of it (engines `e` + results hook `h`, from the
+// answer's ctT), `load` = the page load's own time to first results (first search after opening degoog only). Sent
+// once per search (the box filled or 30 s) to /spd; the status feed's `spd` gives p50/p90 per tab and phone/PC.
+// Nothing here waits or changes what's shown.
+let SPDN = 0; // searches drawn in this page's life (the first includes loading the page)
+const SPD = { key: "" };
+const spdSend = () => {
+  if (SPD.sent || !SPD.first) return;
+  SPD.sent = true; clearTimeout(SPD.to);
+  const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
+  const b = { ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  bridge("spd", {}, JSON.stringify(b)).catch(() => {});
+};
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load");
+const spdMark = (what) => {
+  try {
+    const key = searchId(), now = performance.now();
+    if (SPD.key !== key) {
+      if (what !== "first") return;
+      if (SPD.key && !SPD.sent) spdSend(); // the last search's report, box or not (a new search came first)
+      let ty = "web"; try { ty = new URL(location.href).searchParams.get("type") || "web"; } catch {}
+      const t = globalThis.__ctT, q = curQ().toLowerCase();
+      clearTimeout(SPD.to);
+      Object.assign(SPD, { key, ty, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
+    }
+    if (what === "first" && !SPD.first) {
+      SPD.first = now;
+      // the box's state is read after this pass (the answer pass may draw its loading lines in it)
+      requestAnimationFrame(() => { if (SPD.key !== key) return; if (!SPD.ty || SPD.ty !== "web" || !spdBoxBusy()) { SPD.box = SPD.box || SPD.first; spdSend(); } else SPD.to = setTimeout(spdSend, 30000); });
+    } else if (what === "kpLate") SPD.kpLate = 1;
+    else if (what === "box" && SPD.first && !SPD.box && !spdBoxBusy()) { SPD.box = now; spdSend(); }
+  } catch {}
+};
 const glance = () => {
   const g = document.getElementById("at-a-glance");
   if (!g || !webTab) return;

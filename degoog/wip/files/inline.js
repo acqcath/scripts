@@ -42,6 +42,8 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 // v166: results the server's reranker judged mass-produced SEO content (ctSeo, cached from an earlier look) in __ctSEOW.
 // v167 (M4): results Personalized results moved (ctPers {g: Google's place, w: why}) in __ctPERW for their menu; a search
 // in sessionStorage ct-gord ("Show Google's order") is put back in Google's order (ctG) before degoog draws it.
+// v213 (task 19): each search request's start/end, the server's ctT {e: engines ms, h: hook ms} and the answer's size in
+// __ctT, for the page's speed report (page/04 spdMark). Background searches never overwrite it.
 // v155: the page's own background searches carry X-CT-BG: never a new search (no clearing, no address redirect),
 // and one for another query (People also ask) is not read either (its verdicts are for that question, not your results).
 // v154: a search that is one whole web address (Alfred, the phone, degoog's own box) opens that page instead of
@@ -61,10 +63,10 @@ var bg=false;try{var hh=o&&o.headers;bg=!!(hh&&(typeof hh.get==="function"?hh.ge
 if(s||st){var qq=bd&&bd.query!=null?bd.query:u.searchParams.get("q");if(bg)other=String(qq==null?"":qq).trim().toLowerCase()!==CQ;else{if(go(qq,(bd&&bd.type)||u.searchParams.get("type")))return new Promise(function(){});newQ(qq)}}
 if(s){return f0(i,o).then(function(res){try{if(res.ok&&!other)res.clone().json().then(function(j){read(j,m)}).catch(function(){})}catch(e){}return res})}
 if(!st)return f0(i,o);
-var key=(bd?"P":"G")+u.search+"|"+(bd?o.body:""),sig=o&&o.signal,hit=C.get(key);
+var key=(bd?"P":"G")+u.search+"|"+(bd?o.body:""),sig=o&&o.signal,hit=C.get(key);var T0=performance.now(),TQ=CQ;
 var a=new URL(u.href);a.pathname="/api/search";
 var h={},oh=o&&o.headers;if(oh){if(typeof oh.forEach==="function")oh.forEach(function(v,n){h[n]=v});else Object.keys(oh).forEach(function(n){h[n]=oh[n]})}
-var p=hit?Promise.resolve(hit):f0(a.href,bd?{method:"POST",headers:h,body:o.body,signal:sig}:{headers:h,signal:sig}).then(function(res){if(!res.ok)throw new Error("search "+res.status);return res.text()}).then(function(t){var j=JSON.parse(t);if(!j||!Array.isArray(j.results))throw new Error("search answer");read(j,false);if(j.results.length){C.set(key,t);if(C.size>40)C.delete(C.keys().next().value)}return t});
+if(hit&&!bg)globalThis.__ctT={q:TQ,t0:T0,t1:T0,hit:1};var p=hit?Promise.resolve(hit):f0(a.href,bd?{method:"POST",headers:h,body:o.body,signal:sig}:{headers:h,signal:sig}).then(function(res){if(!res.ok)throw new Error("search "+res.status);return res.text()}).then(function(t){var j=JSON.parse(t);if(!j||!Array.isArray(j.results))throw new Error("search answer");read(j,false);if(!bg)globalThis.__ctT={q:TQ,t0:T0,t1:performance.now(),srv:j.ctT||null,b:t.length};if(j.results.length){C.set(key,t);if(C.size>40)C.delete(C.keys().next().value)}return t});
 return p.then(sse,function(e){if(sig&&sig.aborted)throw e;return f0(i,o)})}})();
 `;
 const earlyUrl = put("early", early);

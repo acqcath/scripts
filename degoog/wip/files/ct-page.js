@@ -1,5 +1,5 @@
-// clean-titles v212
-const CT_VER = "v212";
+// clean-titles v213
+const CT_VER = "v213";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3039,7 +3039,47 @@ const cardCache = new Map();
 // Search whose results are already on screen (set at the end of each pass). From then on nothing goes in above them:
 // a card that comes after that is kept for next time but not shown on this page
 let drawnFor = "";
-const markDrawn = () => { if (document.querySelector("#results-list .result-item, #results-list .image-card, #results-list .video-card")) drawnFor = searchId(); };
+const markDrawn = () => {
+  if (!document.querySelector("#results-list .result-item, #results-list .image-card, #results-list .video-card")) return;
+  const k = searchId();
+  if (drawnFor !== k) { drawnFor = k; spdMark("first"); }
+};
+// ===== Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213) =====
+// Per search, on this device: `first` = ms from the search's request (inline.js early: __ctT) to its results drawn,
+// `box` = to the top box showing its content (no loading lines left; = first when nothing is loading), `net` = the
+// request's own time (server + network), `srv` = the server's part of it (engines `e` + results hook `h`, from the
+// answer's ctT), `load` = the page load's own time to first results (first search after opening degoog only). Sent
+// once per search (the box filled or 30 s) to /spd; the status feed's `spd` gives p50/p90 per tab and phone/PC.
+// Nothing here waits or changes what's shown.
+let SPDN = 0; // searches drawn in this page's life (the first includes loading the page)
+const SPD = { key: "" };
+const spdSend = () => {
+  if (SPD.sent || !SPD.first) return;
+  SPD.sent = true; clearTimeout(SPD.to);
+  const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
+  const b = { ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  bridge("spd", {}, JSON.stringify(b)).catch(() => {});
+};
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load");
+const spdMark = (what) => {
+  try {
+    const key = searchId(), now = performance.now();
+    if (SPD.key !== key) {
+      if (what !== "first") return;
+      if (SPD.key && !SPD.sent) spdSend(); // the last search's report, box or not (a new search came first)
+      let ty = "web"; try { ty = new URL(location.href).searchParams.get("type") || "web"; } catch {}
+      const t = globalThis.__ctT, q = curQ().toLowerCase();
+      clearTimeout(SPD.to);
+      Object.assign(SPD, { key, ty, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
+    }
+    if (what === "first" && !SPD.first) {
+      SPD.first = now;
+      // the box's state is read after this pass (the answer pass may draw its loading lines in it)
+      requestAnimationFrame(() => { if (SPD.key !== key) return; if (!SPD.ty || SPD.ty !== "web" || !spdBoxBusy()) { SPD.box = SPD.box || SPD.first; spdSend(); } else SPD.to = setTimeout(spdSend, 30000); });
+    } else if (what === "kpLate") SPD.kpLate = 1;
+    else if (what === "box" && SPD.first && !SPD.box && !spdBoxBusy()) { SPD.box = now; spdSend(); }
+  } catch {}
+};
 const glance = () => {
   const g = document.getElementById("at-a-glance");
   if (!g || !webTab) return;
@@ -5327,6 +5367,7 @@ const infoTop = (g, kind) => {
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
+  spdMark("box");
   return true;
 };
 const snipFit = (tx) => {
@@ -5483,6 +5524,7 @@ const snipAI = (box, on) => {
     const sp = mk("span", "ct-snip-s"); sp.append(mk("span", "ct-ai-star", "✦ "), t || why);
     tx.replaceChildren(sp);
     snipFit(tx);
+    spdMark("box");
   });
 };
 document.addEventListener("click", (e) => {
@@ -5886,12 +5928,18 @@ const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
 // decides the same way.
+let kpLateKey = "";
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
-  if (!list || !webTab || SHOW.kp === false || glanceOn(list) || drawnFor === key) return;
+  // v213 (NEXT task 19, speed): the results no longer wait for the card's data; when it lands after they're drawn it
+  // still fills the top box, in place (same size: nothing moves), once per search; no list card, meaning row or hidden
+  // result then (those would move what's already on screen)
+  const late = drawnFor === key;
+  if (!list || !webTab || SHOW.kp === false || glanceOn(list) || (late && kpLateKey === key)) return;
   const d = ready("kp", key), kp0 = d && d.kp;
   if (!kp0 || (early.get("kp") || {}).meanOnly) return;
+  kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   // Which meaning (v135): the user's pick for this search, else the one these results are about (CT.meaningPick)
@@ -5918,6 +5966,7 @@ const kpPass = () => {
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
   // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
   if (!m.ok && !song && !(best && kp === cards[best.id] && ((typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2) || best.id === mine || best.id === ctxId))) return;
+  if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });

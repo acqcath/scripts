@@ -27,6 +27,14 @@ the page reported: compare pg with it, not with dg), `hid` (page misses where th
   leads when any engine has it top 3. Page pg 11% unpaired, box 1 -> measured again with pgDg/hid. The info target
   (reranker's best) is only a proxy: every order scores ~33%.
 
+## Speed (v213, NEXT task 19)
+Feed `spd` (NOTES "Speed v213"): `pg.<tab>|<phone|pc>` = what Alex waits for on the device (first results, top box,
+request vs server time, size, page load), `srv.<tab>` = the server's parts (engines, hook: meant/rank/widen), each
+[p50, p90], real searches only. Before v213 (feed 2026-12-07 18:29-18:32, medians of the last 50, mostly cached probe
+searches): hook 147-274 ms, rank 182-193, kp 178-195, prod 756-778, glance 2854-6444 (chat model 5169, Qwen3-1.7B),
+engines Bing ~150, Startpage ~520 (some 2 s timeouts), Brave Images ~720. v213 stops the card/product data from holding
+page-1 Web results (they could hold up to 1.6 s). After: read `spd` once 30+ real Web searches are in.
+
 ## Every degoog chat, first: Flags
 ⚑ (degoog's tab row, every tab) saves reports on the server: the search, tab, chosen problem chips (core FLAG_CATS), optional note, context (viewport, load ms, visible blocks), top 10 results. Plus two layout snapshots (v99, page/06 `snapTake`: box closed when ⚑ was tapped, box open at Save): every visible thing with place/size/text, the gap under the tabs, and `bugs` it detected (past the screen edge, text cut off, overlaps, failed pictures, placeholders left, focused box hidden by the keyboard), page errors and recent layout shifts. Read `bugs` first: the user expects the exact issue they saw to be found from it.
 **Replay a report (v111):** each ⚑ also carries `log`, the last 15 s of the search (page/06 `recPush`: visible area h/top, scroll, focus/blur, taps with what they hit and a near-missed button, clicks, plugin boxes moving, layout shifts, errors; kinds listed above `REC`). Save the newest flag (its JSON from the report prompt, or `{flags:[...]}` whole) to a file OUTSIDE the repo (searches stay private), then

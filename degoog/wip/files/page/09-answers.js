@@ -322,6 +322,7 @@ const infoTop = (g, kind) => {
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
+  spdMark("box");
   return true;
 };
 const snipFit = (tx) => {
@@ -478,6 +479,7 @@ const snipAI = (box, on) => {
     const sp = mk("span", "ct-snip-s"); sp.append(mk("span", "ct-ai-star", "✦ "), t || why);
     tx.replaceChildren(sp);
     snipFit(tx);
+    spdMark("box");
   });
 };
 document.addEventListener("click", (e) => {

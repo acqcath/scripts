@@ -319,12 +319,21 @@ const pageHtml = async (u, check = publicUrl, t = "") => {
 const _prod = new Map();
 // urls: the top result pages in order (up to 10; titles[i] = result i's title, for the robot-check rule): the first 6
 // whose hosts aren't being skipped for blocking are read, so a blocked store's place goes to the next result
+// v213 (task 19): the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
+// different list) comes while the results hook's run for the same search is still reading pages: it gets that run
+// (same search within 2 min, its pages among that run's) instead of reading the same pages a second time
+const _prodQ = new Map();
 export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   const key = `${q.toLowerCase()}\n${urls.join("\n")}`;
   const hit = _prod.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const qk = q.toLowerCase(), run = _prodQ.get(qk);
+  if (run && Date.now() - run.t < 120000 && urls.every((u) => run.u.has(u))) return run.p;
   const t0 = Date.now();
-  try { return await productRun(q, urls, check, key, titles); } finally { speedAdd(SPEED.prod, Date.now() - t0); }
+  const p = (async () => { try { return await productRun(q, urls, check, key, titles); } finally { speedAdd(SPEED.prod, Date.now() - t0); } })();
+  _prodQ.set(qk, { t: t0, p, u: new Set(urls) });
+  if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
+  return p;
 };
 const productRun = async (q, urls, check, key, titles = []) => {
   const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
