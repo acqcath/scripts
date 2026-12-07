@@ -34,8 +34,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    page by the same model number) under its own GATE line. Also watch `blk.blocked` (29/185 on 2026-12-07): above half
    of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop the title-mismatch rule in
    `pageBlocked` (keep refusal codes + challenge marks).
-3. (wait met: feed job.sent 2026-12-07 05:03 UTC) PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
-   send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
 4. [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
@@ -70,3 +68,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 03:22 task 8 (Needs Alex on degoog's page, no toasts): done v202 ; next: task 9
 - 2026-12-07 05:05 task 2 (blocked sites step 2): done v203 ; next: none (alt 0/23 counted non-product searches; v203 adds blk.altP/base, task 2 re-waits on altP >= 20)
 - 2026-12-07 05:00 task 9 (PC headless, no windows): done v204 ; next: none (task 10 waits on a `signin` note)
+- 2026-12-07 05:24 task 3 (PC CLI on the new account): done, no release (feed 05:23: job.sent 05:03, flags 0, no job.failed, v204) ; next: none
