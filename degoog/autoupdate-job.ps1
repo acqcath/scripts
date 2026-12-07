@@ -45,8 +45,9 @@ function Tail($t) { if ($t.Length -gt 2800) { $t.Substring($t.Length - 2800) } e
 # Reports from the flag in degoog go to Claude by themselves, all into ONE standing Claude Code cloud session on
 # acqcath/scripts (its id in reports-session.txt), as soon as a ⚑ is saved or the updater hit a problem. Sending is non-interactive
 # (`claude -p --cloud <id>`, prompt on stdin, JSON result); only CREATING a cloud session needs a terminal, so that
-# happens once, inside a headless console (no window), and the id is read off that console. If that fails (sign-in
-# or a question on screen), the same thing opens in a visible window at most once a day, with a notification.
+# happens inside a headless console (no window), and the id is read off that console. The PC is a headless server
+# Alex never touches (2026-12-07, NEXT task 9, v204): if that fails (sign-in or a question on screen) nothing opens on
+# the PC; the screen's text goes to job.txt and a Needs Alex note on degoog's page says what's needed (Start-Why).
 # Git and the Claude CLI are installed by the job itself.
 $sessF = Join-Path $dir 'reports-session.txt'
 $sessRe = '(session_[A-Za-z0-9]{16,}|cse_[A-Za-z0-9]{16,})'
@@ -73,28 +74,37 @@ while (-not $id -and (Get-Date) -lt $end) {
   if ($p.HasExited -and -not $id) { Start-Sleep -Seconds 1; if ($p.HasExited) { $end = (Get-Date).AddSeconds(3) } }
 }
 if ($id) { Set-Content -LiteralPath $outFile -Value $id }
+elseif ($t) { $t = ($t -replace '\s+', ' ').Trim(); if ($t.Length -gt 1500) { $t = $t.Substring($t.Length - 1500) }; Set-Content -LiteralPath "$outFile.screen" -Value $t }
 try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
 '@
+# Why a headless start found no id, from the console text it left ("<id file>.screen"): logged, and what only Alex can
+# fix becomes a Needs Alex note (key 'signin', cleared by the next good start or send). Returns 'signin', 'question' or ''.
+$signinNote = "the PC's Claude CLI is signed out, so ⚑ reports and new task chats can't reach Claude. Say 'sign the PC back in' in the degoog control chat."
+function Start-Why($of, $what) {
+  $sf = "$of.screen"; $t = if (Test-Path $sf) { (Get-Content $sf -Raw).Trim() } else { '' }; Remove-Item $sf -ErrorAction SilentlyContinue
+  $why = if ($t -match 'auth login|/login|log ?in|sign ?in|Not logged in|API key|subscription') { 'signin' } elseif ($t -match '\?|trust|proceed|Enter to|\(y/n\)|press') { 'question' } else { '' }
+  Log "$(Get-Date -Format s) ${what}: hidden start found no session id ($(if ($why) { $why } else { 'reason unknown' })); screen: $(if ($t) { $t.Substring([Math]::Max(0, $t.Length - 400)) } else { '(empty)' })"
+  if ($why -eq 'signin') { Notify $signinNote 'signin' }
+  $why
+}
 $newSessPrompt = 'Standing session for degoog clean-titles flag reports. Reports from the user''s update job arrive here as later messages; handle each one as degoog/wip/QUICKSTART.md says under Flags. Nothing to do yet: reply only with the word ready.'
 function New-ReportsSession($repo) {
   $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'new-session-prompt.txt'; $of = Join-Path $dir 'new-session-id.txt'
-  $take = { if (Test-Path $of) { $i = (Get-Content $of -Raw).Trim(); Remove-Item $of; if ($i -match "^$sessRe$") { Set-Content -Path $sessF -Value $i; Log "$(Get-Date -Format s) reports session created: $i"; return $i } } }
-  $got = & $take; if ($got) { return $got }   # e.g. from the visible window of an earlier run
-  # v130: no time guard (it held a long reports chat for up to 20 h): the only wait is a visible start window still
-  # open (sign-in pending; its id is taken above once it closes). A hidden start that lost its id may leave one idle
+  $take = { if (Test-Path $of) { $i = (Get-Content $of -Raw).Trim(); Remove-Item $of; if ($i -match "^$sessRe$") { Set-Content -Path $sessF -Value $i; Log "$(Get-Date -Format s) reports session created: $i"; Clear-Note 'session'; Clear-Note 'signin'; return $i } } }
+  $got = & $take; if ($got) { return $got }   # e.g. from a start window of an old version (v202 and before)
+  # v130: no time guard (it held a long reports chat for up to 20 h); v204: no visible window either, so nothing to
+  # wait for: each wake that needs a session tries once, hidden. A hidden start that lost its id may leave one idle
   # extra cloud session: harmless, never a reason to wait.
   $att = Join-Path $dir 'new-session-attempt.txt'
-  if ((Test-Path $att) -and ((Get-Content $att -Raw) -match '^win (\d+)') -and (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue)) { return $null }
-  Set-Content -Path $att -Value (Get-Date -Format s)
+  Set-Content -Path $att -Value (Get-Date -Format s); Remove-Item "$of.screen" -ErrorAction SilentlyContinue
   [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, $newSessPrompt)
   $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"")
   # headless console: claude sees a real terminal, nothing shows on screen
   try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0 + '200') -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
   $got = & $take; if ($got) { Set-Content -Path $att -Value "ok $(Get-Date -Format s)"; return $got }
-  # didn't work hidden (sign-in or a question on screen): the same in a visible window; a later run picks the id up
-  $vw = Start-Process conhost.exe -ArgumentList (@('powershell.exe') + $args0 + '900') -PassThru; if ($vw) { Set-Content -Path $att -Value "win $($vw.Id)" }
-  Notify "the reports chat couldn't start by itself: the PC's Claude sign-in needs a look. Say 'reports chat won't start' in the degoog control chat." 'session'
-  Log "$(Get-Date -Format s) reports session: hidden start found no session id, opened a visible window"
+  # didn't work hidden (sign-in or a question on screen): stays headless (v204, NEXT task 9); a sign-in is a note of
+  # its own (Start-Why), anything else is this one; the next wake that needs a session tries again
+  if ((Start-Why $of 'reports session') -ne 'signin') { Notify "the chat for ⚑ reports couldn't start by itself on the PC (job.txt says why). Say 'reports chat won't start' in the degoog control chat." 'session' }
   return $null
 }
 function Send-ToSession($id, $text) {
@@ -207,7 +217,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
     # a new chat that can't be started yet (a sign-in window still open) never holds reports back: they go to the
     # long one meanwhile
-    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id"; $nf = Join-Path $dir 'reports-rotate-notified.txt'; if (-not ((Test-Path $nf) -and ((Get-Content $nf -Raw).Trim() -eq $id))) { Set-Content -Path $nf -Value $id; Notify "degoog: couldn't start a new chat for your reports yet, so they still go to the old one. It retries by itself; if a Claude window asks you to sign in, do that once." } }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
+    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id"; Clear-Note 'session' }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
     $r = Send-ToSession $id $w.prompt
     # archived or deleted session: start a new standing one and send there
     if (-not $r.ok -and $r.text -match 'not found|archived') { Set-Content -Path $deadF -Value $id; Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
@@ -229,7 +239,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       $left = $null; try { $left = (docker exec $c bun /tmp/ct-flags.js 2>$null | Out-String) | ConvertFrom-Json -ErrorAction Stop } catch {}
       $still = if ($left -and $left.ids) { @(([string]$left.ids -split ',') | Where-Object { $_ -and (",$ids," -like "*,$_,*") }) } else { @() }
       if ($still.Count -or -not $left) { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id but the server still lists $($still.Count) as waiting; mark reply: $(Short $mk)" }
-      else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id"; Clear-Note 'send'; Clear-Note 'session' }
+      else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id"; Clear-Note 'send'; Clear-Note 'session'; Clear-Note 'signin' }
       Remove-Item (Join-Path $dir 'send-fail.txt') -ErrorAction SilentlyContinue
     } else {
       & $why "$(Get-Date -Format s) reports not sent to $(if ($id) { $id } else { 'no session (the old one is gone, a new one did not start)' }): $(Tail $r.text)"
@@ -254,7 +264,8 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       $sf = Join-Path $dir 'send-fail.txt'
       if (-not (Test-Path $sf) -or (Get-Item $sf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
         Set-Content -Path $sf -Value (Get-Date -Format s)
-        if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Start-Process conhost.exe -ArgumentList 'powershell.exe', '-NoProfile', '-Command', 'claude auth login'; Notify "reports can't reach Claude: the PC's Claude CLI is signed out. Say 'sign the PC back in' in the degoog control chat." 'send' }
+        # signed out: no `claude auth login` window on the PC (v204, NEXT task 9: it opened one); a note says what's needed
+        if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Notify $signinNote 'signin' }
         else { Notify "reports couldn't be sent to Claude (details in the PC's job.txt). Say 'reports aren't sending' in the degoog control chat." 'send' }
       }
     }
@@ -576,18 +587,19 @@ function Start-Lanes {
       $repo = Join-Path $dir 'repo'
       if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
-      Remove-Item $of -ErrorAction SilentlyContinue
+      Remove-Item $of, "$of.screen" -ErrorAction SilentlyContinue
       [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task $($k.n).")
       $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"", '200')
       try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0) -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
       $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
       $how = if ($id -match "^$sessRe$") { 'ok' } else { 'fail' }
       Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`t$how`t$id"
-      if ($how -eq 'ok') { Log "$(Get-Date -Format s) lane started: task $($k.n) in $id"; $free-- }
+      if ($how -eq 'ok') { Log "$(Get-Date -Format s) lane started: task $($k.n) in $id"; Clear-Note 'signin'; $free-- }
       else {
         # kill signal (GATE v200): a start that needs a visible window = the control chat's 'go' instead; no retry
         Log "$(Get-Date -Format s) lane start failed: task $($k.n) (hidden start found no session id; not retried)"
-        Notify "the PC couldn't start the chat for degoog task $($k.n) by itself. Reply 'go' in the degoog control chat." "lane`:$($k.key)"
+        # signed out: the sign-in note alone ('go' can't help until the PC is signed in again)
+        if ((Start-Why $of "lane start (task $($k.n))") -ne 'signin') { Notify "the PC couldn't start the chat for degoog task $($k.n) by itself. Reply 'go' in the degoog control chat." "lane`:$($k.key)" }
         break
       }
     }

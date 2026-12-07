@@ -4878,8 +4878,8 @@ export const ladderStatus = () => ({ n: LAD.n, snip: LAD.snip, page: LAD.page, g
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v203
-const CT_VER = "v203";
+// clean-titles v204
+const CT_VER = "v204";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12722,7 +12722,9 @@ try {
   $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
   if ((Test-Path $dd) -and (Test-Path $sf)) {
     $js = Get-Content $sf -Raw | ConvertFrom-Json
-    if ($js.AutoStart -ne $true) { $js | Add-Member -NotePropertyName AutoStart -NotePropertyValue $true -Force; [IO.File]::WriteAllText($sf, ($js | ConvertTo-Json -Depth 20)) }
+    # v204 (NEXT task 9: the PC is a headless server): it starts in the tray, its Dashboard window never opens by itself
+    $ch = $false; foreach ($kv in @(@('AutoStart', $true), @('OpenUIOnStartupDisabled', $true))) { if ($js.($kv[0]) -ne $kv[1]) { $js | Add-Member -NotePropertyName $kv[0] -NotePropertyValue $kv[1] -Force; $ch = $true } }
+    if ($ch) { [IO.File]::WriteAllText($sf, ($js | ConvertTo-Json -Depth 20)) }
     if (-not (Get-ItemProperty $run -Name 'Docker Desktop' -ErrorAction SilentlyContinue)) { New-ItemProperty $run -Name 'Docker Desktop' -Value ('"' + $dd + '"') -PropertyType String -Force | Out-Null }
     Write-Host 'Docker Desktop starts when you sign in: yes'
   }
@@ -12775,7 +12777,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v203): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v204): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
