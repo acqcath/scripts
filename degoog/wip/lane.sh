@@ -8,6 +8,12 @@
 #   sh lane.sh save "done: X; next: Y"   after each meaningful step (v209, NEXT task 16): adds the line to this lane's
 #                        resume note and beats now, so a cut-off lane's restart resumes instead of redoing. Put gate
 #                        decisions in it too ("gate: picked route 2, probe ok").
+#   sh lane.sh check [vNNN]  (v215, NEXT task 23) exit 6 = task N's text on main changed since the claim (Alex edited a
+#                        running task): prints the change. release.sh runs it and refuses; save prints it; beat records it
+#                        for build.py to print. Clear it with ONE of:
+#   sh lane.sh ack covered "<how>"   this lane now does the new part too
+#   sh lane.sh ack split M           the new part is task M, added to NEXT.md "## Open" in this branch; the release's Lane
+#                        log line must name M in its next: (check vNNN enforces both)
 #   sh lane.sh done vNNN after the release merged (release.sh calls it): retires lane-tN (deletes are refused from cloud
 #                        chats, so it gets a 'released' marker commit that claim ignores).
 # Resume (v209): each beat's commit message on lane-tN carries the note (Task / Base / one line per save). A claim that
@@ -21,6 +27,7 @@
 set -u
 R=acqcath/scripts; STALE=30
 gd=$(git rev-parse --absolute-git-dir) || exit 1; cf="$gd/lane-claim"; nf="$gd/lane-note"
+tf="$gd/lane-task"; sf="$gd/lane-split"; chf="$gd/lane-changed"   # v215: task text at claim/ack, split tasks, last seen change
 top=$(git rev-parse --show-toplevel)
 GEN="degoog/wip/MAP.md degoog/wip/files/index.js degoog/wip/files/ct-page.js degoog/install.ps1"
 now=$(date -u +%s)
@@ -55,6 +62,24 @@ note_msg() {
   t=$(sed -n 's/^Task: //p' "$nf" 2>/dev/null | head -1); [ -n "$t" ] || t=$(tkey "$line")
   { echo "Task: $t"; echo "Base: $b"; sed -n '/^- /p' "$nf" 2>/dev/null; } > "$nf.new" && mv "$nf.new" "$nf"
 }
+# task N's whole entry on main (its "N. " line up to the next task, heading or blank line), claim stamp dropped (v215)
+task_text() { git show "$ms:degoog/wip/NEXT.md" 2>/dev/null | awk -v n="$1" '
+  on && ($0 ~ /^[0-9]+\. / || $0 ~ /^## / || $0 ~ /^[ \t]*$/) {exit}
+  $0 ~ ("^" n "\\. ") {on=1; sub(/\[claimed [^]]*\] /, "")}
+  on {print}'; }
+# 0 = task N on main is what this lane claimed (or last acked); 6 = it changed: prints the change (v215, NEXT task 23:
+# "i dont want my things to go unsolved"). A pre-v215 claim has no record: the text now becomes it.
+check_text() {
+  cur=$(task_text "$n")
+  [ -n "$cur" ] || { rm -f "$chf"; return 0; }   # task gone from main (released or deleted): nothing new to cover
+  [ -f "$tf" ] || { printf '%s\n' "$cur" > "$tf"; return 0; }
+  if [ "$cur" = "$(cat "$tf")" ]; then rm -f "$chf"; return 0; fi
+  { echo "lane: task $n CHANGED on main since this lane claimed it (- what you read, + now):"
+    printf '%s\n' "$cur" > "$tf.now"; diff "$tf" "$tf.now" | sed -n 's/^[<>]/&/p' | sed 's/^</-/; s/^>/+/'; rm -f "$tf.now"
+    echo "lane: the release is refused until you either cover the new part here, then 'sh lane.sh ack covered \"<how>\"',"
+    echo "      or add it to NEXT.md \"## Open\" as a new task M, name M in your Lane log line's next:, then 'sh lane.sh ack split M'"; } > "$chf"
+  cat "$chf"; return 6
+}
 stamp_of() { printf '%s\n' "$1" | sed -n 's/^[0-9]*\. .*\[claimed \([^]]*\)\].*/\1/p'; }
 beat_mins() { d=$(gh api "repos/$R/branches/lane-t$1" --jq .commit.commit.committer.date 2>/dev/null) && [ -n "$d" ] && mins "$d" || echo 999; }
 case "${1:-}" in
@@ -84,15 +109,19 @@ claim)
     echo "lane: another chat claimed task $n at the same time: stop, change nothing"; exit 9
   fi
   gh api -X DELETE "repos/$R/git/refs/heads/$br" >/dev/null 2>&1
-  printf '%s|%s\n' "$n" "$stamp" > "$cf"; rm -f "$nf.lines"
+  printf '%s|%s\n' "$n" "$stamp" > "$cf"; rm -f "$nf.lines" "$sf" "$chf"
+  task_text "$n" > "$tf"   # v215: what this lane works on; check/save/release compare main's text with it
   resume "$n"
   { echo "Task: $(tkey "$line")"; echo "Base: $(git rev-parse HEAD)"; cat "$nf.lines" 2>/dev/null; } > "$nf"; rm -f "$nf.lines"
+  echo "lane: task $n as recorded (if it differs from what you read, this is the one to do):"; sed 's/^/  /' "$tf"
   echo "lane: claimed task $n at $stamp UTC (PR #$pr). After each meaningful step: sh lane.sh save \"done: ..; next: ..\" (builds also beat by themselves)."
   ;;
 save)
   [ -f "$cf" ] || { echo "lane: no claim in this checkout (run 'sh lane.sh claim N' first)"; exit 1; }
   echo "- $(date -u '+%m-%d %H:%M') ${2:?note text}" >> "$nf"
-  sh "$0" beat
+  sh "$0" beat || exit $?
+  sh "$0" check >/dev/null 2>&1 || cat "$chf"   # v215: an edit to the task made while this lane works shows up here
+  exit 0
   ;;
 beat)
   [ -f "$cf" ] || exit 0
@@ -100,10 +129,38 @@ beat)
   line=$(task_line "$n") || exit 0   # task gone from main: released or deleted, nothing left to keep alive
   st=$(stamp_of "$line")
   if [ "$st" != "$stamp" ]; then echo "lane: task $n was taken over by another chat (its claim $st, yours $stamp): stop, change nothing more"; exit 9; fi
+  check_text >/dev/null || true   # v215: builds beat silently; build.py prints $chf
   note_msg; tmp=$(mktemp)
   cp "$gd/index" "$tmp" 2>/dev/null; GIT_INDEX_FILE="$tmp" git add -A -- "$top/degoog" 2>/dev/null
   tree=$(GIT_INDEX_FILE="$tmp" git write-tree); rm -f "$tmp"
   c=$(git commit-tree "$tree" -p HEAD -m "lane t$n: work in progress (lane.sh beat)" -m "$(cat "$nf")") && git push -q -f origin "$c:refs/heads/lane-t$n" 2>/dev/null || echo "lane: beat push failed (the claim stamp still counts for 30 min)"
+  ;;
+check)
+  [ -f "$cf" ] || exit 0
+  n=$(cut -d'|' -f1 "$cf"); fetch_main
+  check_text || exit 6
+  [ -n "${2:-}" ] && [ -s "$sf" ] || exit 0
+  # split tasks: each must be an open task in this branch's NEXT.md and named in the release's Lane log next:
+  nx="$top/degoog/wip/NEXT.md"; ll=$(grep "^- .* done $2\b" "$nx" | tail -1 | sed -n 's/.*next:\(.*\)/\1/p')
+  for m in $(cat "$sf"); do
+    grep -q "^$m\. " "$nx" || { echo "lane: split task $m is not in NEXT.md: add it under \"## Open\""; exit 6; }
+    printf '%s\n' "$ll" | grep -q "\b$m\b" || { echo "lane: the Lane log line for $2 must name split task $m in its next:"; exit 6; }
+  done
+  ;;
+ack)
+  [ -f "$cf" ] || { echo "lane: no claim in this checkout"; exit 1; }
+  n=$(cut -d'|' -f1 "$cf"); fetch_main; cur=$(task_text "$n")
+  case "${2:-}" in
+  covered) how=${3:?how the new part is covered}; echo "- $(date -u '+%m-%d %H:%M') ack: task $n edit covered: $how" >> "$nf";;
+  split) m=${3:?new task number}; case "$m" in *[!0-9]*) echo "lane: split takes a task number"; exit 1;; esac
+    [ "$m" != "$n" ] || { echo "lane: split needs a NEW task number"; exit 1; }
+    if git show "$ms:degoog/wip/NEXT.md" | grep -q "^$m\. "; then echo "lane: task $m already exists on main: pick a free number"; exit 1; fi
+    grep -q "^$m\. " "$top/degoog/wip/NEXT.md" || { echo "lane: add task $m to NEXT.md \"## Open\" first (self-contained: the new part of task $n)"; exit 1; }
+    echo "$m" >> "$sf"; echo "- $(date -u '+%m-%d %H:%M') ack: task $n edit split into task $m" >> "$nf";;
+  *) echo "usage: sh lane.sh ack covered \"<how>\" | ack split M"; exit 1;;
+  esac
+  [ -n "$cur" ] && printf '%s\n' "$cur" > "$tf"; rm -f "$chf"
+  sh "$0" beat
   ;;
 done)
   [ -f "$cf" ] || exit 0
@@ -113,7 +170,7 @@ done)
     c=$(GIT_COMMITTER_DATE='2000-01-01T00:00:00Z' git commit-tree "$(git rev-parse 'HEAD^{tree}')" -p HEAD -m "lane t$n: released ${2:-} (lane.sh done)") \
       && git push -q -f origin "$c:refs/heads/lane-t$n" 2>/dev/null
   fi
-  rm -f "$cf" "$nf"
+  rm -f "$cf" "$nf" "$tf" "$sf" "$chf"
   ;;
-*) echo "usage: sh lane.sh claim N | save \"note\" | beat | done vNNN"; exit 1 ;;
+*) echo "usage: sh lane.sh claim N | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | done vNNN"; exit 1 ;;
 esac

@@ -17,6 +17,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   claim is free: the next start's `lane.sh claim` takes it over and resumes (v209: applies the dead lane's work from `lane-tN`, prints its `lane.sh save` note;
   a dead lane's open release PR is closed by the next release.sh). main changes only on a merged claim or release, so a
   lane dying between steps never touches degoog. No task given = the first unclaimed one.
+- Edits reach running lanes (v215, task 23): edit a task here anytime; its lane sees the new text (`lane.sh save`, builds) and
+  can't release until it covers it (`lane.sh ack covered`) or splits it into a new task (`lane.sh ack split M`, Lane log `next:` M).
 - Who starts lanes (v200, v208): the PC job (../autoupdate-job.ps1 `Start-Lanes`) on every wake it already has (release,
   ⚑, its own retry time; never a timer) starts one chat per startable task, top of "## Open" first (order = priority:
   put urgent tasks on top), no count cap, never two with the same `[area: x]` (task 25). Startable = no
@@ -30,13 +32,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-23. [claimed 2026-12-07 19:28:30] FIRST. [area: lanetools] No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
-   edited since doesnt it read once then just run everything? i dont want my things to go unsolved"). Small. Enforce in
-   code, not notes: `lane.sh claim N` records a hash of task N's text in NEXT.md; `lane.sh save` and release.sh re-read
-   origin/main's NEXT.md and, if task N's text changed since the claim, print the new text and refuse the release until
-   the lane covers it or splits the uncovered part into a new task (Lane log `next:` names it). Probe: claim, edit the
-   task on main, release must refuse, then pass once handled. Today's backstop task 20 stays until 19 is checked.
-
 22. [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
    for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
@@ -147,3 +142,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 18:36 task 1 (top box picks): done v212 (no page reading: ladder kill signal met, shadow stopped; card: questions in spare lines answered in place, long names wrap, tap a fact = its result lights up, long-press = copy, swipe = next meaning) ; next: 19, 21, then 22 (top box actions)
 - 2026-12-07 18:52 task 19 (speed): done v213 (measuring: feed `spd`, real searches, per tab and phone/PC; page-1 Web results no longer wait for the card/product data, late card fills the box in place) ; next: 19 (step 2: biggest `spd` cost + top box model time), 20 (blank space, not covered)
 - 2026-12-07 19:29 task 25 (lanes: no cap, area rule): done v214 ; next: 22 (pcjob, free now), 2
+- 2026-12-07 19:45 task 23 (edits to a running task never lost): done v215 (lane.sh claim records the task text; save/builds show an edit made on main; release.sh refuses until `ack covered` or `ack split M`; test/lane_check.sh runs on every release) ; next: none

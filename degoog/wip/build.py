@@ -104,6 +104,9 @@ build_map()
 try:
     import subprocess as _sp
     _gd = _sp.run(['git', 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True).stdout.strip()
+    # v215 (NEXT task 23): the last beat saw this lane's task edited on main: say so in every build until it's acked
+    if _gd and os.path.exists(os.path.join(_gd, 'lane-changed')):
+        print(open(os.path.join(_gd, 'lane-changed'), encoding='utf-8').read())
     if _gd and os.path.exists(os.path.join(_gd, 'lane-claim')):
         _sp.Popen(['sh', 'lane.sh', 'beat'], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, start_new_session=True)
 except Exception:
