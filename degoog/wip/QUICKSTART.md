@@ -14,7 +14,17 @@
 ## Ranking check (v207, NEXT task 14)
 Feed `rk` = per intent (nav/item/info) how often the best result is in the top 3 of Startpage's order (`sp`), degoog's
 merge (`vote`), Bing (`bing`), the server's order (`dg`, `dgSp` on Startpage-answered searches) and the page (`pg`,
-`box`); `rk.pr` = probe searches. Code: server/15-rk.js, page/08 `rkReport`. Numbers (fill in once n >= 30): none yet.
+`box`); `rk.pr` = probe searches. Code: server/15-rk.js, page/08 `rkReport`. v211 adds `pgDg` (server top 3 on the searches
+the page reported: compare pg with it, not with dg), `hid` (page misses where the target was hidden: cap/copies),
+`navLed` (searches navLead moved), and nav targets are compared by site. Numbers:
+- 2026-12-07 ~17:00 (v210, since v207): info n 283: sp 30/83 (36%), dgSp 28/83 (34%), dg 94/283 (33%), vote 90/283
+  (32%), bing 16/98 (16%), pg 3/27 (11%), box 1. nav n 13 (by page): sp 5, dg 5, vote 4, bing 12, pg 0/2. item n 0
+  (no search matched a Wikipedia article by name: check rkTarget's item rule if it stays 0). Probes: info 29 (sp 5,
+  vote 7, bing 7), nav 4 (sp 2, bing 1).
+  Read: googleLead keeps Startpage's rate (no change); Bing's order is worse than vote (fallback stays); site
+  searches rarely had the named site top 3 in Startpage, often in Bing -> v211 navLead (server/11): the named site
+  leads when any engine has it top 3. Page pg 11% unpaired, box 1 -> measured again with pgDg/hid. The info target
+  (reranker's best) is only a proxy: every order scores ~33%.
 
 ## Every degoog chat, first: Flags
 ⚑ (degoog's tab row, every tab) saves reports on the server: the search, tab, chosen problem chips (core FLAG_CATS), optional note, context (viewport, load ms, visible blocks), top 10 results. Plus two layout snapshots (v99, page/06 `snapTake`: box closed when ⚑ was tapped, box open at Save): every visible thing with place/size/text, the gap under the tabs, and `bugs` it detected (past the screen edge, text cut off, overlaps, failed pictures, placeholders left, focused box hidden by the keyboard), page errors and recent layout shifts. Read `bugs` first: the user expects the exact issue they saw to be found from it.

@@ -228,7 +228,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
-  try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
+  try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
   // personalized order uses it only if it's in hand by then: it never adds a wait
   const pv = {};
@@ -347,9 +347,42 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // it never reorders.
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
-export const googleLead = (result) => {
+// v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
+// "something borrowed blooms" had 2 reddit threads above the brand's own site, and the ranking check (rk.nav, 2026-12-07)
+// had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
+// has that site in its own top 3, so a look-alike name deep in the list never jumps up; not a site you Lowered or an
+// anti-SEO-listed one; pictures stay first. Its first result moves; the rest of the order is unchanged.
+const navLead = (rs, q, tier) => {
+  const nav = navName(q);
+  if (!nav) return false;
+  const host = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
+  const named = (h) => h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
+  const best = new Map(); // host -> its best position in any engine's own order (0 = first)
+  for (const r of rs) {
+    const h = host(r);
+    if (!h || !named(h) || tier(r) === 2 || r.visual) continue;
+    const p = r.ctPos ? Math.min(...Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v)) : Infinity;
+    best.set(h, Math.min(best.get(h) ?? Infinity, p));
+  }
+  const site = [...best].filter(([, p]) => p <= 2).sort((a, b) => a[1] - b[1])[0];
+  if (!site) return false;
+  const i = rs.findIndex((r) => host(r) === site[0] && !r.visual);
+  const at = rs.findIndex((r) => !r.visual);
+  if (i <= at) return false;
+  const [r] = rs.splice(i, 1);
+  rs.splice(at, 0, r);
+  return true;
+};
+export const googleLead = (result, q = "") => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
+  const led0 = googleLead0(result);
+  try { if (q && navLead(result.results, q, (r) => (seoListed(r.url) || (typeof r.ctBase === "number" && typeof r.score === "number" && r.score < r.ctBase) ? 2 : 1))) NAVL.n++; } catch {}
+  return led0;
+};
+export const NAVL = { n: 0 };
+const googleLead0 = (result) => {
+  const rs = result.results;
   // v185: a site on the public anti-SEO lists (server/06 seoListed) is in the Lowered tier unless you Prefer it
   const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 || seoListed(r.url) ? 2 : 1; };
   const ks = rs.map((r, i) => ({ r, i, g: gPos(r), t: tier(r) }));
