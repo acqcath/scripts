@@ -1,0 +1,54 @@
+#!/bin/sh
+# v215 (NEXT task 23, Alex: "i dont want my things to go unsolved"): an edit to a running task must stop its release
+# until the lane covers it or splits it off. Offline: a throwaway repo + local bare "origin", no GitHub.
+#   sh test/lane_check.sh   (from degoog/wip) -> "lane_check: ok", exit 0; any failure prints why, exit 1
+set -u
+src=$(cd "$(dirname "$0")/.." && pwd)/lane.sh
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+fail() { echo "lane_check: FAIL: $*"; exit 1; }
+git init -q --bare "$t/origin.git"
+git init -q -b main "$t/w" && cd "$t/w" && git config user.email t@t && git config user.name t
+mkdir -p degoog/wip && cp "$src" degoog/wip/lane.sh
+cat > degoog/wip/NEXT.md <<'E'
+## Open
+7. [claimed 2026-01-01 00:00:00] First task. Two lines,
+   second line.
+8. [area: x] Other task.
+
+## Lane log
+- 2026-01-01 00:00 task 1: done v1 ; next: none
+E
+git add -A && git commit -qm init && git remote add origin "$t/origin.git" && git push -q origin main
+gd=$(git rev-parse --absolute-git-dir); cd degoog/wip
+# what `claim 7` leaves (its GitHub part skipped)
+echo "7|2026-01-01 00:00:00" > "$gd/lane-claim"; printf 'Task: 7. First\nBase: x\n' > "$gd/lane-note"
+git fetch -q origin main; ms=$(git rev-parse FETCH_HEAD)
+eval "$(sed -n '/^task_text()/,/on {print}/p' lane.sh)"
+task_text 7 > "$gd/lane-task"
+grep -q 'second line' "$gd/lane-task" && ! grep -q 'Other task\|claimed' "$gd/lane-task" || fail "task_text took the wrong lines: $(cat "$gd/lane-task")"
+sh lane.sh check >/dev/null || fail "unchanged task refused"
+# Alex edits the running task on main (and someone re-stamps it: a stamp alone is no edit)
+edit() { cd "$t/w" && git pull -q origin main && sed -i "$1" degoog/wip/NEXT.md && git commit -qam edit && git push -q origin main && cd degoog/wip; }
+edit 's/^7\. \[claimed [^]]*\]/7. [claimed 2026-01-01 00:10:00]/'
+sh lane.sh check >/dev/null || fail "a new claim stamp alone counted as an edit"
+echo "7|2026-01-01 00:10:00" > "$gd/lane-claim"   # that stamp is this lane's (beat refuses a lane taken over)
+edit '/second line\./a\   UPDATED: also do the new thing.'
+sh lane.sh check >"$t/out"; [ $? = 6 ] || fail "edited task not refused"
+grep -q '^+.*new thing' "$t/out" || fail "the new text was not printed: $(cat "$t/out")"
+sh lane.sh save "done: x; next: y" 2>/dev/null | grep -q 'new thing' || fail "save did not show the edit"
+# covered -> passes
+sh lane.sh ack covered "did the new thing" >/dev/null 2>&1
+sh lane.sh check >/dev/null || fail "still refused after ack covered"
+grep -q 'ack: task 7 edit covered' "$gd/lane-note" || fail "ack not in the resume note"
+# second edit, split route: refused until task 9 exists and the Lane log names it
+edit 's/also do the new thing\./also do the new thing. And a third thing./'
+sh lane.sh check >/dev/null; [ $? = 6 ] || fail "second edit not refused"
+sh lane.sh ack split 8 >/dev/null 2>&1 && fail "split into an existing task accepted"
+sh lane.sh ack split 9 >/dev/null 2>&1 && fail "split accepted before task 9 was written"
+sed -i 's/^8\. /9. The third thing (split from 7).\n8. /' NEXT.md
+sh lane.sh ack split 9 >/dev/null 2>&1 || fail "split into new task 9 refused"
+echo "- 2026-01-01 01:00 task 7: done v2 ; next: none" >> NEXT.md
+sh lane.sh check v2 >/dev/null; [ $? = 6 ] || fail "release passed without naming split task 9 in next:"
+sed -i 's/done v2 ; next: none/done v2 ; next: 9/' NEXT.md
+sh lane.sh check v2 >/dev/null || fail "release refused with task 9 named"
+echo "lane_check: ok"
