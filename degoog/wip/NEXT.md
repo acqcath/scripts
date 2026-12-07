@@ -55,11 +55,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    shut (e.g. BROWSER set to a no-op), puts the sign-in URL into the note on degoog's page, and feeds the code Alex pastes
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
-12. [claimed 2026-12-07 05:46] Settings > General (Alex's screenshot, Mac browser, 2026-12-07 05:37 UTC, v204): (a) an empty card sits under About at the
-   bottom of the page: find what renders it (likely a plugin/section with no content) and remove it or fill it, on every
-   settings tab and platform; (b) a Shortcuts tab is listed, but Alex wants no keyboard shortcuts in degoog: make sure none
-   are active and hide that tab if it only configures shortcuts; (c) About says "Last checked 12/2/2026", 5 days stale: find
-   why degoog's own update check stopped running and fix it, or hide the line if the PC watcher makes it meaningless.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
@@ -74,3 +69,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 05:00 task 9 (PC headless, no windows): done v204 ; next: none (task 10 waits on a `signin` note)
 - 2026-12-07 05:24 task 3 (PC CLI on the new account): done, no release (feed 05:23: job.sent 05:03, flags 0, no job.failed, v204) ; next: none
 - 2026-12-07 05:46 task 11 (data waits off Alex's searching): done v205 ; next: none (12 claimed; 1, 2 now count saved + probe searches; 5 waits on 2026-12-13 or a ⚑)
+- 2026-12-07 05:52 task 12 (settings: empty card, shortcuts, stale update check): done v206 ; next: none

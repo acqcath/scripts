@@ -4997,8 +4997,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v205
-const CT_VER = "v205";
+// clean-titles v206
+const CT_VER = "v206";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -11153,6 +11153,51 @@ h = preRe.test(h) ? h.replace(preRe, () => pre) : h.replace("</head>", () => `${
 fs.writeFileSync(f, h);
 console.log(`public suffix list: ${pslUrl} (${psl.length} chars)`);
 console.log(`page script: ${ctUrl} (${code.length} chars, cached by the browser)`);
+// Settings page (v206, NEXT task 12). (1) "Last checked" in Settings > General > About stayed at the day the browser
+// last finished degoog's own check (12/2 on Alex's Mac, 2026-12-07): degoog runs it only at the END of the General
+// tab's setup chain (theme, region, sync... each awaited), so any step that stalls or fails, or a settings tab left open
+// or restored from the back/forward cache, skips it. This small script does the same check by itself (degoog's route,
+// its localStorage keys, its hourly interval) on load, on back/forward restore and when the tab comes back into view;
+// the date changes only when the check really answered. (2) No keyboard shortcuts (Alex: none in degoog): degoog gets
+// no shortcut config (window.__DEGOOG_SHORTCUTS__ = null, so its initShortcuts registers nothing: built-in "/" and any
+// plugin's) and Settings no longer lists the Shortcuts tab. Idempotent; when degoog's code changes nothing is patched.
+try {
+  const sf = "/app/src/public/settings.html";
+  let s = fs.readFileSync(sf, "utf8");
+  const js = `(function(){var H=36e5,K="last-update-check",V="last-update-check-version",busy=false;
+var num=function(v){var m=/(\\d+)\\.(\\d+)\\.(\\d+)/.exec(v||"");return m?[+m[1],+m[2],+m[3]]:null};
+var newer=function(a,b){a=num(a);b=num(b);if(!a||!b)return false;for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false};
+var run=function(n){var el=document.getElementById("settings-update-check-lastchecked");if(!el){if(n<40)setTimeout(function(){run(n+1)},250);return}
+var last=0;try{last=Date.parse(localStorage.getItem(K)||"")||0}catch(e){}
+if(Date.now()-last<=H){el.textContent=new Date(last).toLocaleDateString();return}
+if(busy)return;busy=true;var h={};try{var t=sessionStorage.getItem("degoog-settings-token");if(t)h["x-settings-token"]=t}catch(e){}
+fetch("/api/settings/update-check",{headers:h}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j)return;var now=new Date();
+try{localStorage.setItem(K,now.toUTCString())}catch(e){}el.textContent=now.toLocaleDateString();var nv=j.newest;if(!nv||nv==="Unknown")return;
+try{localStorage.setItem(V,nv)}catch(e){}var ne=document.getElementById("settings-update-check-newestversion");if(ne)ne.textContent=nv;
+var row=el.closest(".setting-row,.settings-row")||el.parentNode&&el.parentNode.parentNode,cur=row&&row.textContent,na=document.getElementById("settings-update-check-newversionavailable");
+if(na&&cur)na.hidden=!newer(nv,(/(\\d+\\.\\d+\\.\\d+)/.exec(cur)||[])[1])}).catch(function(){}).then(function(){busy=false})};
+run(0);addEventListener("pageshow",function(e){if(e.persisted)run(0)});document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")run(0)})})();
+`;
+  const url = put("settings", js);
+  const tag = `<script src="${url}" id="ct-settings"></script>`;
+  const re = /<script src="\/public\/ct\/settings\.[0-9a-f]+\.js" id="ct-settings"><\/script>/;
+  if (re.test(s)) s = s.replace(re, () => tag);
+  else if (s.includes("</body>")) s = s.replace("</body>", () => `${tag}\n</body>`);
+  fs.writeFileSync(sf, s); console.log(`settings update check: ${re.test(s) ? url : "not placed"}`);
+} catch (e) { console.log(`settings update check: not placed (${e.message})`); }
+try {
+  const rf = "/app/src/server/routes/pages/render.tsx";
+  let s = fs.readFileSync(rf, "utf8");
+  const a = 'windowGlobalScript("__DEGOOG_SHORTCUTS__", shortcutsConfig)', b = 'windowGlobalScript("__DEGOOG_SHORTCUTS__", null)';
+  if (s.includes(b)) console.log("shortcuts off: in place");
+  else if (s.split(a).length === 2) { fs.writeFileSync(rf, s.replace(a, () => b)); console.log("shortcuts off: patched"); }
+  else console.log("shortcuts off: degoog's code changed, not patched");
+  const tf = "/app/src/shared/settings-tabs.ts";
+  let t = fs.readFileSync(tf, "utf8");
+  const nav = /\n[ \t]*\{ id: "shortcuts", icon: "[^"]*" \},/;
+  if (nav.test(t)) { fs.writeFileSync(tf, t.replace(nav, "")); console.log("shortcuts tab: hidden"); }
+  else console.log(t.includes('id: "shortcuts"') ? "shortcuts tab: degoog's code changed, not hidden" : "shortcuts tab: hidden already");
+} catch (e) { console.log(`shortcuts off: not patched (${e.message})`); }
 // Results hook: degoog's search step hands each search's results to clean-titles before sending them (the answer AI
 // scores relevance and picks the featured snippet on the server, so nothing moves on the phone). Idempotent; when
 // degoog's code doesn't match (an update changed it), nothing is patched and the page keeps its word rules.
@@ -12301,6 +12346,10 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-label { display: flex; align-items: center; gap: 12px; height: 28px; line-height: 28px; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-copied { top: 0; line-height: 28px; }
+/* Settings page (v206, NEXT task 12): degoog makes its settings-search "no results" card at load without `hidden` (it
+   only sets hidden once you type), so an empty card sat under the last section on every settings tab. Shown only
+   while it has text (a search with no hits). */
+#settings-search-no-results:empty, #settings-search-no-results[hidden] { display: none !important; }
 
 '@)
 [IO.File]::WriteAllText("$t\setcss.js", @'
@@ -12896,7 +12945,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v205): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v206): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
