@@ -23,13 +23,16 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-1. [wait: ladder n >= 30] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
-   wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
+1. [wait: ladder n + ladder.pr.n >= 30] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
+   wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Since v205 the
+   counts survive releases and fixed probe searches add to `ladder.pr` (GATE v205: if `pr` and the real counts disagree
+   once both have n >= 10, use the real ones only). Feed 2026-12-07 05:38: n 11, gain 1 lost 7, blocked 25/33 (already
+   over half of fetched, v195's "don't build page reading" side). Unapproved
    proposals stay unbuilt; where a proposal conflicts with v194's rule (the knowledge card keeps the source's fact order), that rule wins.
-2. [wait: blk.altP >= 20 panels] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
+2. [wait: blk.altP + blk.pr.altP >= 20 panels] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
    v203 found v196's `alt` (0/23 on 2026-12-07 04:50) counts EVERY page-1 Web search that lost a page, product or not, so
    it can't fire the kill signal; v203 adds `blk.altP` (same, product searches only) and `blk.base` (product panels that
-   lost nothing and had >= 2 facts). Once `altP` counts >= 20 panels, apply GATE.md v203's kill signal: altP >= 60% (or
+   lost nothing and had >= 2 facts; v205: counts survive releases, probe searches add `blk.pr`, compared per GATE v205). Once `altP` counts >= 20 panels, apply GATE.md v203's kill signal: altP >= 60% (or
    within 15 points of `base`) = done (delete this task); below = build the next alternative (Wikidata / the maker's
    page by the same model number) under its own GATE line. Also watch `blk.blocked` (29/185 on 2026-12-07): above half
    of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop the title-mismatch rule in
@@ -37,11 +40,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 4. [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
-5. [wait: ~20 Web + 5 Images searches on v199] Check v199 (NEXT task 1, built 2026-12-06) live once ~20 Web + 5 Images searches have run: (a) a "More from <site>"
+5. [wait: 2026-12-13, or a ⚑ about (a)-(d)] Check v199 (NEXT task 1, built 2026-12-06) live once ~20 Web + 5 Images searches have run: (a) a "More from <site>"
    box shows only for well-fitting different pages (else the fold line); (b) the "N folded · off-topic, duplicates"
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
+   (v205: these are page checks only Alex's own screen shows, so no probe can count them; the search-count wait was met,
+   76 Web searches on v204 alone.)
 10. [wait: a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'] Sign the PC's Claude CLI in from afar
    (big work: gate it). v204 stopped every window on the PC: a signed-out CLI now only shows the note "the PC's Claude CLI
    is signed out ... Say 'sign the PC back in' in the degoog control chat" (key `signin`, autoupdate-job.ps1 `Start-Why`;
@@ -50,13 +55,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    shut (e.g. BROWSER set to a no-op), puts the sign-in URL into the note on degoog's page, and feeds the code Alex pastes
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
-11. [claimed 2026-12-07 05:39] Stop the data waits depending on Alex's own searching (Alex, 2026-12-07: "how is it still waiting"; tasks 1, 2, 5 sat
-   for hours: feed at 05:12 UTC showed ladder n 3/30, blk.altP 0/3). Big work: gate it. Likely route: the PC job runs a
-   fixed, representative probe set of searches through degoog on idle wakes (Web + Images, incl. product searches), tagged
-   so they never touch personalization, recorded searches or report counts, at a pace that can't slow Alex's searches;
-   the ladder/blk/v199 counters take them. Then re-word the waits of 1, 2, 5 to the new counters. Kill signal: probe results
-   disagree with real-search numbers once both exist = keep real searches as the deciding data.
-
 12. [claimed 2026-12-07 05:46] Settings > General (Alex's screenshot, Mac browser, 2026-12-07 05:37 UTC, v204): (a) an empty card sits under About at the
    bottom of the page: find what renders it (likely a plugin/section with no content) and remove it or fill it, on every
    settings tab and platform; (b) a Shortcuts tab is listed, but Alex wants no keyboard shortcuts in degoog: make sure none
@@ -75,3 +73,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 05:05 task 2 (blocked sites step 2): done v203 ; next: none (alt 0/23 counted non-product searches; v203 adds blk.altP/base, task 2 re-waits on altP >= 20)
 - 2026-12-07 05:00 task 9 (PC headless, no windows): done v204 ; next: none (task 10 waits on a `signin` note)
 - 2026-12-07 05:24 task 3 (PC CLI on the new account): done, no release (feed 05:23: job.sent 05:03, flags 0, no job.failed, v204) ; next: none
+- 2026-12-07 05:46 task 11 (data waits off Alex's searching): done v205 ; next: none (12 claimed; 1, 2 now count saved + probe searches; 5 waits on 2026-12-13 or a ⚑)

@@ -76,7 +76,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpByTitle` :454
   - `kpRun` :468
 
-## server/04-pages.js (421 lines)
+## server/04-pages.js (427 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -97,31 +97,32 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :171
   - `pgWords` :186
   - `pageBlocked` :187
-  - `hostBlocked` :196
-  - `hostSkip` :197
-  - `hostMark` :198
-  - `blkStatus` :210
-  - `_blkReset` :211
-  - `qvFor` :212
-  - `ldNum` :238
-  - `metaTag` :239
-  - `ldImg` :240
-  - `ldOffers` :242
-  - `productFrom` :254
-  - `nameKey` :272
-  - `listPrice` :278
-  - `productMerge` :279
-  - `pageHtml` :300
-  - `productFor` :318
-  - `productRun` :325
-  - `starLine` :359
-  - `starsFor` :365
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :377
-  - `srcKind` :380
-  - `ago` :391
-  - `num` :392
-  - `srcCard` :393
-  - `srcFor` :403
+  - `pbNew` :198
+  - `hostBlocked` :200
+  - `hostSkip` :201
+  - `hostMark` :202
+  - `blkStatus` :214
+  - `_blkReset` :215
+  - `qvFor` :216
+  - `ldNum` :242
+  - `metaTag` :243
+  - `ldImg` :244
+  - `ldOffers` :246
+  - `productFrom` :258
+  - `nameKey` :276
+  - `listPrice` :282
+  - `productMerge` :283
+  - `pageHtml` :304
+  - `productFor` :322
+  - `productRun` :329
+  - `starLine` :365
+  - `starsFor` :371
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :383
+  - `srcKind` :386
+  - `ago` :397
+  - `num` :398
+  - `srcCard` :399
+  - `srcFor` :409
 
 ## server/05-sports.js (92 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
@@ -377,7 +378,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (461 lines)
+## server/11-rank.js (465 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -393,32 +394,32 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceParse` :103
   - `glAsk` :159
   - `glanceFor` :168
-  - `sidesFor` :187
-  - `sideWait` :203
-  - `speedAdd` :208
-  - `median` :209
-  - `rankWait` :210
-  - `globalThis.__ctResults` :211
-- **Video channels (v164)** :250
-  - `ytId` :257
-  - `chOf` :267
-  - `chWith` :279
-- **Thin Web results look wider (v160)** :286
-  - `relaxQ` :295
-  - `aiOnTopic` :303
-  - `widen` :304
-- **Google's order leads (v153)** :334
-  - `googleLead` :344
-  - `leadStatus` :360
-- **Engine health from your own searches (v152)** :362
-  - `engFailing` :368
-  - `engAdd` :369
-  - `engStatus` :383
-  - `ctResults` :389
-  - `prodWith` :423
-  - `rankPart` :430
+  - `sidesFor` :188
+  - `sideWait` :204
+  - `speedAdd` :209
+  - `median` :210
+  - `rankWait` :211
+  - `globalThis.__ctResults` :212
+- **Video channels (v164)** :254
+  - `ytId` :261
+  - `chOf` :271
+  - `chWith` :283
+- **Thin Web results look wider (v160)** :290
+  - `relaxQ` :299
+  - `aiOnTopic` :307
+  - `widen` :308
+- **Google's order leads (v153)** :338
+  - `googleLead` :348
+  - `leadStatus` :364
+- **Engine health from your own searches (v152)** :366
+  - `engFailing` :372
+  - `engAdd` :373
+  - `engStatus` :387
+  - `ctResults` :393
+  - `prodWith` :427
+  - `rankPart` :434
 
-## server/12-routes.js (598 lines)
+## server/12-routes.js (599 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -515,17 +516,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `etrialAfterEval` :232
   - `etrialStatus` :233
 
-## server/15-ladder.js (58 lines)
-  - `ladPush` :12
-  - `ladWords` :13
-  - `ladText` :14
-  - `ladBlocked` :21
-  - `ladSign` :23
-  - `ladPage` :24
-  - `ladStep` :36
-  - `ladderKick` :52
-  - `ladderQueue` :56
-  - `ladderStatus` :57
+## server/15-ladder.js (65 lines)
+  - `ladNew` :13
+  - `ladPush` :16
+  - `ladWords` :17
+  - `ladText` :18
+  - `ladBlocked` :25
+  - `ladSign` :27
+  - `ladPage` :28
+  - `ladStep` :40
+  - `ladderKick` :58
+  - `ladderQueue` :62
+  - `ladSum` :63
+  - `ladderStatus` :64
+
+## server/16-probe.js (102 lines)
+  - `prNorm` :35
+  - `_probeSet` :38
+  - `probeKind` :41
+  - `probeMark` :48
+  - `ctrFile` :53
+  - `ctrSnap` :54
+  - `ctrPut` :55
+  - `ctrApply` :56
+  - `ctrWrite` :64
+  - `ctrSave` :66
+  - `ctrLoad` :67
+  - `prSleep` :70
+  - `prIdle` :71
+  - `probeSearch` :72
+  - `probeRun` :77
+  - `probeKick` :96
+  - `probeStatus` :101
 
 ## page/01-base.js (237 lines)
   - `bridge` :3

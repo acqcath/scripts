@@ -171,13 +171,14 @@ export const glanceFor = (b) => {
   // v187: cached per search words (not per exact result list), so the results hook's early ask (below) is the one the
   // page gets: the facts start when the results are ready, not after the page paints
   return cached(`g|${q.toLowerCase()}`, async () => {
-    GLANCE.asked++;
+    const mine = !probeKind(q); // v205: probe/self-check searches stay out of the speed/ok numbers (no queueing on them)
+    if (mine) GLANCE.asked++;
     const t0 = Date.now();
     const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300);
     if (t == null) return undefined; // no model answer: not cached
-    speedAdd(SPEED.glance, Date.now() - t0);
+    if (mine) speedAdd(SPEED.glance, Date.now() - t0);
     const v = glanceParse(t, rs);
-    if (v) GLANCE.ok++;
+    if (v && mine) GLANCE.ok++;
     try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
     // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
     try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
@@ -211,7 +212,10 @@ export const rankWait = (runs) => { const m = median(runs); return m != null && 
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
-  try { searchSeen(); } catch {}
+  // v205 (NEXT task 11): a probe or self-check search (server/16-probe.js) is not degoog in use: it never moves the
+  // last-search time (installs and idle work don't wait on it) and is never recorded or personalized
+  const pk = (() => { try { return probeKind(query); } catch { return ""; } })();
+  try { if (!pk) searchSeen(); } catch {}
   // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
   try {
@@ -227,7 +231,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
   // personalized order uses it only if it's in hand by then: it never adds a wait
   const pv = {};
-  try { if (persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
+  try { if (!pk && persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try {
     // v187: the at-a-glance facts start as soon as the engines answered (Web page 1), in parallel with the reranker's
     // wait (hook median 0.8 s), so the page's /glance ask finds them running or done (cached per search words)
@@ -238,8 +242,8 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     } catch {}
     await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
     let live = null;
-    try { live = persLive(result, query, params, pv.v || null); } catch {}
-    try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
+    if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
+    if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
     speedAdd(SPEED.hook, Date.now() - t0);
     seoBusy(-1);
