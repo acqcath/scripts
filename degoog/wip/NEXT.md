@@ -41,7 +41,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
-9. PC = headless server, never touched (Alex, 2026-12-07; /CLAUDE.md "The PC is only a
+9. [claimed 2026-12-07 04:56] PC = headless server, never touched (Alex, 2026-12-07; /CLAUDE.md "The PC is only a
    server"). In ../autoupdate-job.ps1 the reports-session start falls back to a VISIBLE window + notification when
    the headless start fails (sign-in or a question on screen, lines ~37-38 and ~83-85). Replace that fallback: stay
    headless, and write a Needs Alex note instead (v202's `Notify "<message, action last>" '<key>'` + `Clear-Note '<key>'` once fixed), saying what's needed. Then sweep the job and
