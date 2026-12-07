@@ -23,7 +23,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-15. FIRST, before any other task. Usage-proof every lane (Alex, 2026-12-07 06:0x UTC, at 97% usage: "make sure that i never have to
+15. [claimed 2026-12-07 07:29:09] FIRST, before any other task. Usage-proof every lane (Alex, 2026-12-07 06:0x UTC, at 97% usage: "make sure that i never have to
    pay attention to usage and theres nothing that can go wrong if all my scheduled shit gets blocked at any step of the way").
    Big work: gate it. Goal: a lane cut off at ANY step (usage limit, refused tool, crashed or never-started scheduled run)
    leaves degoog working and its task restarts by itself, with Alex never told about usage. Do:
