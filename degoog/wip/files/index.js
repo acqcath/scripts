@@ -5222,7 +5222,9 @@ export const PROBE_Q = [
 export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
 const prNorm = (q) => String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
 const SELF_S = new Set(CT_SELF.map(prNorm)), PROBE_LIVE = new Map();
-let PROBE_BATCH = 12, PROBE_DAY = 48, PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
+// v218: PROBE_DAY 0 = no probe searches. GATE v205's kill signal fired (probe vs real `blk.altP` 6/13 vs 5/33, 31
+// points apart): real searches decide. Tagging, self-check handling and saved counters stay.
+let PROBE_BATCH = 12, PROBE_DAY = 0, PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
 export const _probeSet = (o) => { ({ batch: PROBE_BATCH = PROBE_BATCH, day: PROBE_DAY = PROBE_DAY, idle: PROBE_IDLE = PROBE_IDLE, gap: PROBE_GAP = PROBE_GAP } = o || {}); }; // tests
 // "probe" for a probe search (until PROBE_HOLD after it started: the ladder/product work runs after the hook),
 // "self" for the installer's self-check, "" for a real search

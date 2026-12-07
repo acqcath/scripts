@@ -5229,7 +5229,9 @@ export const PROBE_Q = [
 export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
 const prNorm = (q) => String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
 const SELF_S = new Set(CT_SELF.map(prNorm)), PROBE_LIVE = new Map();
-let PROBE_BATCH = 12, PROBE_DAY = 48, PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
+// v218: PROBE_DAY 0 = no probe searches. GATE v205's kill signal fired (probe vs real `blk.altP` 6/13 vs 5/33, 31
+// points apart): real searches decide. Tagging, self-check handling and saved counters stay.
+let PROBE_BATCH = 12, PROBE_DAY = 0, PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
 export const _probeSet = (o) => { ({ batch: PROBE_BATCH = PROBE_BATCH, day: PROBE_DAY = PROBE_DAY, idle: PROBE_IDLE = PROBE_IDLE, gap: PROBE_GAP = PROBE_GAP } = o || {}); }; // tests
 // "probe" for a probe search (until PROBE_HOLD after it started: the ladder/product work runs after the hook),
 // "self" for the installer's self-check, "" for a real search
@@ -5300,8 +5302,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v217
-const CT_VER = "v217";
+// clean-titles v218
+const CT_VER = "v218";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -13607,7 +13609,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v217): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v218): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
