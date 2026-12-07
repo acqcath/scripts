@@ -56,7 +56,7 @@ const topGap = () => {
   // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
   // under the header and the tabs. Only the first showing one can be the highest.
   first(lay.querySelectorAll("#results-list > :not(.result-item)"));
-  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  for (const e of [...lay.querySelectorAll("#ct-needs, #ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
     if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row

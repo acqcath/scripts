@@ -242,31 +242,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :170
   - `doiNames` :174
 
-## server/09-flags.js (188 lines)
+## server/09-flags.js (198 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
-  - `readFlags` :11
-  - `saveFlags` :12
-  - `flagIssue` :13
-  - `flagOpen` :16
-  - `flagCats` :22
-  - `flagCtxClean` :25
-  - `flagSnapClean` :37
-  - `flagLogClean` :45
-  - `flagUrl` :69
-  - `flagPick` :70
-  - `flagPrompt` :105
-  - `aiAsk` :109
-  - `aiSummaryAsk` :110
-  - `flagCount` :137
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :138
-  - `flagDue` :140
-  - `fixedNews` :143
-  - `flagPrune` :156
-  - `pcWrite` :161
-  - `pcListen` :173
-  - `searchSeen` :183
+  - `needsRead` :12
+  - `needsText` :19
+  - `readFlags` :21
+  - `saveFlags` :22
+  - `flagIssue` :23
+  - `flagOpen` :26
+  - `flagCats` :32
+  - `flagCtxClean` :35
+  - `flagSnapClean` :47
+  - `flagLogClean` :55
+  - `flagUrl` :79
+  - `flagPick` :80
+  - `flagPrompt` :115
+  - `aiAsk` :119
+  - `aiSummaryAsk` :120
+  - `flagCount` :147
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :148
+  - `flagDue` :150
+  - `fixedNews` :153
+  - `flagPrune` :166
+  - `pcWrite` :171
+  - `pcListen` :183
+  - `searchSeen` :193
 
 ## server/10-hist.js (116 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -416,7 +418,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :423
   - `rankPart` :430
 
-## server/12-routes.js (590 lines)
+## server/12-routes.js (598 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -425,46 +427,47 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/flag` :53
   - route `/flags` :73
   - route `/fixednews` :103
-  - route `/vis` :114
-  - route `/status` :127
-  - route `/needs` :140
-  - route `/seen` :153
-  - route `/shape` :159
-  - route `/askai` :165
-  - route `/glance` :171
-  - route `/sumai` :177
-  - route `/sides` :183
-  - route `/speed` :189
-  - route `/cut` :195
-  - route `/rank` :201
-  - route `/near` :212
-  - route `/fix` :222
-  - route `/qs` :242
-  - route `/relay` :256
-  - route `/sites` :276
-  - route `/why` :294
-  - route `/wd` :299
-  - route `/product` :308
-  - route `/qv` :321
-  - route `/qvs` :329
-  - route `/arch` :338
-  - route `/kp` :346
-  - route `/ctx` :355
-  - route `/sports` :366
-  - route `/cmu` :374
-  - route `/eol` :382
-  - route `/aiimg` :392
-  - route `/seo` :402
-  - route `/history` :413
-  - route `/import` :423
-  - route `/delete` :429
-  - route `/refind` :435
-  - route `/rec` :441
-  - route `/prefs` :446
-  - route `/perf` :452
-  - route `/learn` :468
-  - route `/yt` :481
-  - route `/hd` :491
+  - route `/needsnews` :115
+  - route `/vis` :124
+  - route `/status` :137
+  - route `/needs` :148
+  - route `/seen` :161
+  - route `/shape` :167
+  - route `/askai` :173
+  - route `/glance` :179
+  - route `/sumai` :185
+  - route `/sides` :191
+  - route `/speed` :197
+  - route `/cut` :203
+  - route `/rank` :209
+  - route `/near` :220
+  - route `/fix` :230
+  - route `/qs` :250
+  - route `/relay` :264
+  - route `/sites` :284
+  - route `/why` :302
+  - route `/wd` :307
+  - route `/product` :316
+  - route `/qv` :329
+  - route `/qvs` :337
+  - route `/arch` :346
+  - route `/kp` :354
+  - route `/ctx` :363
+  - route `/sports` :374
+  - route `/cmu` :382
+  - route `/eol` :390
+  - route `/aiimg` :400
+  - route `/seo` :410
+  - route `/history` :421
+  - route `/import` :431
+  - route `/delete` :437
+  - route `/refind` :443
+  - route `/rec` :449
+  - route `/prefs` :454
+  - route `/perf` :460
+  - route `/learn` :476
+  - route `/yt` :489
+  - route `/hd` :499
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -637,7 +640,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :317
   - `tools` :329
 
-## page/06-flag.js (474 lines)
+## page/06-flag.js (497 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -654,9 +657,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagBtn` :430
 - **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :447
   - `fixedNote` :451
-  - `globalThis.__ctSnap` :471
-  - `globalThis.__ctLog` :472
-  - `globalThis.__ctRecBugs` :473
+  - `needsDraw` :475
+  - `needsNote` :489
+  - `globalThis.__ctSnap` :494
+  - `globalThis.__ctLog` :495
+  - `globalThis.__ctRecBugs` :496
 
 ## page/07-layout.js (305 lines)
   - `topGap` :5
@@ -762,7 +767,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productPass` :322
   - `sideRow` :372
 
-## page/11-init.js (172 lines)
+## page/11-init.js (174 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
@@ -771,7 +776,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `safe` :53
   - `tabRescue` :58
   - `init` :73
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :130
 
 ## core.js (705 lines)
 - **Sites: registrable domain via the public suffix list** :4
@@ -993,7 +998,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1087 lines)
+## custom.css (1091 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1102,9 +1107,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Loading placeholders in the shape of what comes (script :1040
 - A picture tile's frame before (and, on screen, after) its picture arrives :1054
 - "Fixed" note (page/06 fixedNote) :1062
-- The tab row and the Tools fields under it always sit above the results for taps :1073
-- v161 :1076
-- v187 ⚑ (the user :1081
+- Needs Alex (v202) :1065
+- The tab row and the Tools fields under it always sit above the results for taps :1077
+- v161 :1080
+- v187 ⚑ (the user :1085
 
 ## vision/app.py (277 lines)
   - `load` :21

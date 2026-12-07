@@ -1,21 +1,32 @@
 # The update job, run by the watcher ($watcher below; one hidden process started at logon) whenever something happens:
 # a new release, a ⚑ report, or a retry this job asked for (next-run.txt). Fetched at main's exact commit each time, so
 # fixes to it apply by themselves. Installs only when degoog/install.ps1 on main changed. Silent when everything
-# passes; a Windows notification only when something needs you. Log: %LOCALAPPDATA%\clean-titles\last-run.txt
+# passes; never a notification (v202): what needs Alex becomes a note on degoog's page. Log: %LOCALAPPDATA%\clean-titles\last-run.txt
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
 $mark = Join-Path $dir 'installed.txt'
 $log = Join-Path $dir 'last-run.txt'
 # Container engine: Podman once degoog/to-podman.ps1 moved this PC (its marker file), else Docker; every docker call below goes through this
 $ctPodman = (Test-Path (Join-Path $env:LOCALAPPDATA 'clean-titles\engine-podman.txt')) -and [bool](Get-Command podman.exe -ErrorAction SilentlyContinue)
 if ($ctPodman) { function docker { & podman.exe @args } }
-function Notify($text) {
+# No toasts, no notifications (Alex 2026-12-07, NEXT task 8, v202). Something only Alex can do becomes a PC note
+# (needs-pc.txt: key<TAB>UTC<TAB>text, one per key); Push-Needs hands it to degoog with NEXT.md's "## Needs Alex"
+# lines, shown as a note at the top of Web until Clear-Note drops it (its cause is gone).
+$pcNeedsF = Join-Path $dir 'needs-pc.txt'
+function Notify($text, $key = 'misc') {
   try {
-    [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
-    $x = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
-    $t = $x.GetElementsByTagName('text')
-    $t.Item(0).AppendChild($x.CreateTextNode('degoog update')) | Out-Null
-    $t.Item(1).AppendChild($x.CreateTextNode($text)) | Out-Null
-    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))
+    $t = ([string]$text -replace '^degoog:\s*', '') -replace '\s+', ' '
+    $all = @(); if (Test-Path $pcNeedsF) { $all = @(Get-Content $pcNeedsF -Encoding UTF8 | Where-Object { $_ }) }
+    if (@($all | Where-Object { $p = $_ -split "`t", 3; $p[0] -eq $key -and $p[2] -eq $t }).Count) { return } # same note: keeps its date
+    $l = @($all | Where-Object { ($_ -split "`t")[0] -ne $key })
+    $l += "$key`t$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC`t$t"
+    Set-Content -Path $pcNeedsF -Value $l -Encoding UTF8
+  } catch {}
+}
+function Clear-Note($pat) {
+  try {
+    if (-not (Test-Path $pcNeedsF)) { return }
+    $l = @(Get-Content $pcNeedsF -Encoding UTF8); $k = @($l | Where-Object { $_ -and -not (($_ -split "`t")[0] -like $pat) })
+    if ($k.Count -ne $l.Count) { if ($k.Count) { Set-Content -Path $pcNeedsF -Value $k -Encoding UTF8 } else { Remove-Item $pcNeedsF -ErrorAction SilentlyContinue } }
   } catch {}
 }
 # A problem goes onto the degoog server (update-issue.txt in the plugin folder), where the flag box in degoog offers
@@ -82,7 +93,7 @@ function New-ReportsSession($repo) {
   $got = & $take; if ($got) { Set-Content -Path $att -Value "ok $(Get-Date -Format s)"; return $got }
   # didn't work hidden (sign-in or a question on screen): the same in a visible window; a later run picks the id up
   $vw = Start-Process conhost.exe -ArgumentList (@('powershell.exe') + $args0 + '900') -PassThru; if ($vw) { Set-Content -Path $att -Value "win $($vw.Id)" }
-  Notify "degoog: a Claude window opened to start the reports session. If it asks you to sign in or confirm, do that once; it closes itself."
+  Notify "the reports chat couldn't start by itself: the PC's Claude sign-in needs a look. Say 'reports chat won't start' in the degoog control chat." 'session'
   Log "$(Get-Date -Format s) reports session: hidden start found no session id, opened a visible window"
   return $null
 }
@@ -218,7 +229,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       $left = $null; try { $left = (docker exec $c bun /tmp/ct-flags.js 2>$null | Out-String) | ConvertFrom-Json -ErrorAction Stop } catch {}
       $still = if ($left -and $left.ids) { @(([string]$left.ids -split ',') | Where-Object { $_ -and (",$ids," -like "*,$_,*") }) } else { @() }
       if ($still.Count -or -not $left) { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id but the server still lists $($still.Count) as waiting; mark reply: $(Short $mk)" }
-      else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id" }
+      else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id"; Clear-Note 'send'; Clear-Note 'session' }
       Remove-Item (Join-Path $dir 'send-fail.txt') -ErrorAction SilentlyContinue
     } else {
       & $why "$(Get-Date -Format s) reports not sent to $(if ($id) { $id } else { 'no session (the old one is gone, a new one did not start)' }): $(Tail $r.text)"
@@ -237,14 +248,14 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
         if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when }
         Log "$(Get-Date -Format s) usage limit: $($w.n) report(s) wait until $($when.ToString('s'))"
         $lf = Join-Path $dir 'limit-notified.txt'; $key = $when.ToString('yyyy-MM-dd HH')
-        if (-not ((Test-Path $lf) -and ((Get-Content $lf -Raw).Trim() -eq $key))) { Set-Content -Path $lf -Value $key; Notify "degoog: Claude's usage limit is reached, so $($w.n) report(s) wait. They send by themselves at $($when.ToString('h:mm tt'))." }
+        if (-not ((Test-Path $lf) -and ((Get-Content $lf -Raw).Trim() -eq $key))) { Set-Content -Path $lf -Value $key }  # not pertinent (they send by themselves): log only, no note (v202)
         return
       }
       $sf = Join-Path $dir 'send-fail.txt'
       if (-not (Test-Path $sf) -or (Get-Item $sf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
         Set-Content -Path $sf -Value (Get-Date -Format s)
-        if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Start-Process conhost.exe -ArgumentList 'powershell.exe', '-NoProfile', '-Command', 'claude auth login'; Notify 'degoog: sign in to Claude in the window that just opened (one time), so reports can be sent.' }
-        else { Notify "degoog: reports couldn't be sent to Claude. Details: $jlog" }
+        if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Start-Process conhost.exe -ArgumentList 'powershell.exe', '-NoProfile', '-Command', 'claude auth login'; Notify "reports can't reach Claude: the PC's Claude CLI is signed out. Say 'sign the PC back in' in the degoog control chat." 'send' }
+        else { Notify "reports couldn't be sent to Claude (details in the PC's job.txt). Say 'reports aren't sending' in the degoog control chat." 'send' }
       }
     }
   } catch {
@@ -464,13 +475,14 @@ function Setup-Watcher {
         if (-not (Test-Path $nf) -or (Get-Item $nf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
           Set-Content -Path $nf -Value (Get-Date -Format s)
           Log "$(Get-Date -Format s) the old every-minute task can't be removed by this user: $($_.Exception.Message)"
-          Notify 'degoog: run the setup line once more in an admin PowerShell to remove the old every-minute task (the new watcher is already running).'
+          Notify "an old every-minute task on the PC needs admin rights to remove (the new watcher already runs). Say 'remove the old task' in the degoog control chat." 'oldtask'
         }
       } }
-    }
-  } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "degoog: the update watcher couldn't be set up. Details: $jlog" }
+    } else { Clear-Note 'oldtask' }
+    Clear-Note 'watcher'
+  } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "the PC's update watcher couldn't be set up, so releases won't install. Say 'fix the watcher' in the degoog control chat." 'watcher' }
 }
-# NEXT.md at main's commit, read once per job run (Toast-Needs and Start-Lanes share it); '' when it can't be read
+# NEXT.md at main's commit, read once per job run (Push-Needs and Start-Lanes share it); '' when it can't be read
 $script:nextMd = $null
 function Get-NextMd {
   if ($null -ne $script:nextMd) { return $script:nextMd }
@@ -479,28 +491,32 @@ function Get-NextMd {
   catch { Log "$(Get-Date -Format s) NEXT.md read failed: $($_.Exception.Message)"; $script:nextMd = '' }
   $script:nextMd
 }
-# PC backup for pertinent news (v201, NEXT task 7; Alex 2026-12-07: it must reach him unasked, never lost): on every
-# wake (no new timer) each line under NEXT.md "## Needs Alex" not toasted before gets the usual toast with its text,
-# once (sha256 of the trimmed line in needs-toasted.txt). The count goes on the status feed as `needs` (PostStatus).
-$needsF = Join-Path $dir 'needs-toasted.txt'
-$script:needsN = $null
-function Toast-Needs {
+# Needs Alex on degoog's page (v202, NEXT task 8; Alex 2026-12-07: no notifications, but it must reach him unasked and
+# never get lost): on every wake (no new timer) the "## Needs Alex" lines of NEXT.md (last good read kept in
+# needs-next.txt) plus the PC notes (Notify) go to degoog as needs.json in the plugin folder; degoog's page shows them
+# as one note at the top of Web on every device until the line leaves NEXT.md / the PC note is cleared. The server
+# counts them on the status feed (`needs`, PC ones in full as `needsPc`). Nothing is toasted.
+$needsNextF = Join-Path $dir 'needs-next.txt'
+function Push-Needs {
   try {
-    $md = Get-NextMd; if (-not $md) { return }
-    $sec = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Needs Alex*' }) | Select-Object -First 1
-    if ($null -eq $sec) { return }
-    $lines = @(($sec -split "`r?`n") | Select-Object -Skip 1 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() })
-    $script:needsN = $lines.Count
-    $seen = @(); if (Test-Path $needsF) { $seen = @(Get-Content $needsF) }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    foreach ($l in $lines) {
-      $h = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($l)) | ForEach-Object { $_.ToString('x2') })
-      if ($seen -contains $h) { continue }
-      Notify "Needs Alex: $l"
-      Add-Content -Path $needsF -Value $h; $seen += $h
-      Log "$(Get-Date -Format s) needs toasted: $(Short $l)"
+    $md = Get-NextMd
+    if ($md) {
+      $sec = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Needs Alex*' }) | Select-Object -First 1
+      $nl = @(); if ($null -ne $sec) { $nl = @(($sec -split "`r?`n") | Select-Object -Skip 1 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }) }
+      Set-Content -Path $needsNextF -Value $nl -Encoding UTF8
     }
-  } catch { Log "$(Get-Date -Format s) needs toast: $($_.Exception.Message)" }
+    $nl = @(); if (Test-Path $needsNextF) { $nl = @(Get-Content $needsNextF -Encoding UTF8 | Where-Object { $_ }) }
+    # podman-start.ps1 (sign-in start) leaves "...; failed: <what>" when containers didn't come up: a note until it's fine
+    $pl = Join-Path $dir 'podman-start.txt'
+    if ((Test-Path $pl) -and ((Get-Content $pl -Raw) -match 'failed: (\S.*)')) { Notify "after the PC started, $($Matches[1].Trim()) didn't come up. Say 'podman start failed' in the degoog control chat." 'podman' } else { Clear-Note 'podman' }
+    $pc = @(); if (Test-Path $pcNeedsF) { $pc = @(Get-Content $pcNeedsF -Encoding UTF8 | Where-Object { $_ } | ForEach-Object { $p = $_ -split "`t", 3; if ($p.Count -eq 3) { "$($p[1]) $($p[2])" } }) }
+    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    if (-not $c) { return }
+    $f = Join-Path $env:TEMP 'ct-needs.json'
+    [IO.File]::WriteAllText($f, (@{ next = @($nl); pc = @($pc); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
+    docker cp $f "${c}:/app/data/plugins/clean-titles/needs.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
+    Log "$(Get-Date -Format s) needs on degoog: $($nl.Count) from NEXT.md, $($pc.Count) from the PC"
+  } catch { Log "$(Get-Date -Format s) needs push: $($_.Exception.Message)" }
 }
 # After every job run (each install, each report saved or sent): the server posts its status to the ntfy feed Claude
 # reads; if that post fails from inside the container, the job posts the same text from Windows and logs both
@@ -511,12 +527,10 @@ function PostStatus {
     if (-not $c) { return }
     $js = Join-Path $env:TEMP 'ct-status.js'
     [IO.File]::WriteAllText($js, @'
-const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: "!cleantitles bridge status push=1__NEEDS__" }) });
+const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: "!cleantitles bridge status push=1" }) });
 const j = await r.json().catch(() => ({}));
 process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : JSON.stringify({ ok: false, why: `http ${r.status}` }));
 '@)
-    # the Needs Alex count (Toast-Needs) rides along as needs=N; unknown (NEXT.md unread) = left out
-    [IO.File]::WriteAllText($js, ([IO.File]::ReadAllText($js) -replace '__NEEDS__', $(if ($null -ne $script:needsN) { "&needs=$($script:needsN)" } else { '' })))
     docker cp $js "${c}:/tmp/ct-status.js" | Out-Null; Remove-Item -Force $js -ErrorAction SilentlyContinue
     $raw = (@(docker exec $c bun /tmp/ct-status.js 2>&1) | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
     docker exec $c rm -f /tmp/ct-status.js 2>&1 | Out-Null
@@ -534,7 +548,7 @@ process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g
 # at most 2 lanes running, the way New-ReportsSession starts one (claude --cloud in a headless console). Startable =
 # under "## Open", no [wait: ...], no claim younger than 3 h, and never started by this PC before (lanes-started.txt,
 # keyed by the task's text: one task is never started twice). Running = a claim < 3 h old, or a start from here < 3 h
-# old that has no claim yet. A start that needs a visible window is not tried: the toast says to reply 'go' in the
+# old that has no claim yet. A start that needs a visible window is not tried: a Needs Alex note (Notify) says to reply 'go' in the
 # degoog control chat (CONTROL.md), which is also the route whenever this PC is off.
 $laneF = Join-Path $dir 'lanes-started.txt'
 function Start-Lanes {
@@ -553,6 +567,8 @@ function Start-Lanes {
       [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimH = $claimH; mine = @($done | Where-Object { $_.key -eq $key }) }
     })
     $running = @($tasks | Where-Object { ($null -ne $_.claimH -and $_.claimH -lt 3) -or ($null -eq $_.claimH -and @($_.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 3 }).Count) }).Count
+    # a failed start's note goes once its task is claimed, waits or left the list (someone started it)
+    if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and $null -eq $_.claimH }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
     $free = 2 - $running
     foreach ($k in $tasks) {
       if ($free -le 0) { break }
@@ -571,13 +587,13 @@ function Start-Lanes {
       else {
         # kill signal (GATE v200): a start that needs a visible window = the control chat's 'go' instead; no retry
         Log "$(Get-Date -Format s) lane start failed: task $($k.n) (hidden start found no session id; not retried)"
-        Notify "degoog: couldn't start the next chat (task $($k.n)) by itself. Reply 'go' in the degoog control chat."
+        Notify "the PC couldn't start the chat for degoog task $($k.n) by itself. Reply 'go' in the degoog control chat." "lane`:$($k.key)"
         break
       }
     }
   } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)" }
 }
-function SendReports { SendReportsCore; Toast-Needs; PostStatus; Start-Lanes; Setup-Watcher }
+function SendReports { SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
 # install: while the check says it isn't up yet, the version is "pending" and only the self-check is re-run (every
 # 10 min, no reinstall, so degoog isn't restarted again). A failed install is retried after an hour (next-run.txt).
@@ -593,9 +609,9 @@ function Judge($sha, $out) {
     $n = 1; if (Test-Path $tried) { $p = (Get-Content $tried -Raw).Trim() -split ' '; if ($p.Count -ge 4 -and $p[0] -eq $sha -and $p[1] -eq 'pending') { $n = [int]$p[3] + 1 } }
     Set-Content -Path $tried -Value "$sha pending $(Get-Date -Format o) $n"
     NextRun (Get-Date).AddMinutes([math]::Min(10 * [math]::Pow(2, $n - 1), 360))
-    if ($n -eq 6) { Notify 'degoog: the AI part still is not up after 5 checks; the next checks back off (up to every 6 h).'; Issue "the AI part (ct-vision) is still not up after 5 self-checks for ${sha}`n$(Tail $out)" }
+    if ($n -eq 6) { Notify "the AI part (ct-vision) is still not up after 5 checks. Say 'AI is down' in the degoog control chat." 'ai'; Issue "the AI part (ct-vision) is still not up after 5 self-checks for ${sha}`n$(Tail $out)" }
   }
-  else { Set-Content -Path $mark -Value $sha; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue }
+  else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue }
 }
 try {
   # Version = a hash of the installer itself (raw files carry no commit id); unchanged file = 304, nothing to do
