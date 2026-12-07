@@ -30,7 +30,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-25. FIRST. [area: pcjob] Lanes: drop the daytime cap, run by area (Alex, 2026-12-07 19:2x UTC: "i will always have room to use
+25. [claimed 2026-12-07 19:28:34] FIRST. [area: pcjob] Lanes: drop the daytime cap, run by area (Alex, 2026-12-07 19:2x UTC: "i will always have room to use
    claude myself. dont do that kinda bs. just do whatever is optimal for token useage for the week and also doesnt
    unnecessarily take up extra time"). Small. autoupdate-job.ps1 `Start-Lanes`: no lane count cap and no hours rule
    (Alex 19:3x: "i dont see why there should be a daytime limit at all"; drop the 10:00-23:00 cap of 1 and the cap of 2; fix the comment near line 586 and this file's header line); never start a task whose first-line
