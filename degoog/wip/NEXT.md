@@ -40,6 +40,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    better if you find it; write the rule where every lane reads it.
    Note: /CLAUDE.md says lanes never call create_trigger and scheduled runs can't: weigh that first (GATE line), change the
    rule in CLAUDE.md with Alex's words if the route needs it.
+   Control 23:52 UTC: the status feed has had no message since 19:56 UTC, through the v218-v220 releases. Find out whether
+   that is the PC off or v219 breaking the job (install.ps1/autoupdate-job.ps1); fix it if it is ours. The 21:23 lane
+   went quiet after 21:30: continue from branch lane-t27.
+
 22. [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
    for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
