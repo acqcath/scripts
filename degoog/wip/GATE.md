@@ -18,7 +18,8 @@ Every Alex complaint becomes a permanent check (Alex, 2026-12-07: "idk how consi
 release that fixes it adds a test or headless render check that FAILS on the old build and passes on the new one (the
 positive control), covering every tab/size the rule applies to; all such checks run on every release, so a fixed thing
 can't quietly come back.
-Fresh-eyes review of every fix (Alex, 2026-12-07: "im not sure how good ur current fixes are"; today he caught a
+Fresh-eyes review of every BIG fix (small fixes skip it; the reviewer gets only the GATE line, the complaint and
+PRINCIPLES.md, never the codebase, to keep it cheap) (Alex, 2026-12-07: "im not sure how good ur current fixes are"; today he caught a
 build-while-typing plan that ignored his address-bar searches and a dictionary rule built as fold instead of drop):
 before building, a separate agent that wrote none of the plan critiques it against PRINCIPLES.md, Alex's stated
 rules (SNIPPETS.md, memory goals) and how Alex actually uses degoog (Zen/Safari address bar, phone + PC); after

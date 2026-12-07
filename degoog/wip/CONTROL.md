@@ -44,8 +44,8 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    edit via the small-edit path). Merge conflicting lane decisions here, writing the decision into its spec file.
 5. Trim the Lane log to the last 20 lines when it grows (never trim Needs Alex).
 6. Hand off this chat itself (Alex, 2026-12-07: "handoffs with the control chat so i dont waste tokens"): control
-   keeps no state in the chat (everything is in the repo), so a fresh control chat loses nothing. Past ~20 of Alex's
-   messages, or once heavy tool output has piled up, first write anything not yet in the repo (decisions, Needs Alex
+   keeps no state in the chat (everything is in the repo), so a fresh control chat loses nothing. Past ~10 of Alex's
+   messages (2026-12-07: this chat hit 40+ and burned tokens), or once heavy tool output has piled up, first write anything not yet in the repo (decisions, Needs Alex
    lines) and merge it, then end the reply with a horizontal rule, the bold line "**open a new chat and paste
    this:**" and a code block holding `DEGOOG CONTROL: read degoog/wip/CONTROL.md`. Never a scheduled chat for this
    (Alex never opens those). Keep each reply's own tool output small: cap output, read only what step 1 lists.

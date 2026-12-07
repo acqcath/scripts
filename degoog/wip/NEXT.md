@@ -30,6 +30,14 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
+22. Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
+   unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
+   for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
+   `Start-Lanes` runs tasks NEXT.md marks "small" on a cheaper model (Sonnet) and keeps Opus for big work; a small task
+   that fails its tests is retried once on Opus. (c) Cut lane reading: a lane reads QUICKSTART's fast-path section + its
+   task + MAP.md line ranges only, never whole spec files (grep the section). (d) Reports chat: rotate sooner when cost
+   per report rises (CostRetire exists: check it's firing). Report before/after cost per lane on the feed.
+
 21. Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
    better ways to go about filling in the snippet. i dont want random snippet info every time i want the same info for every
    search"). Big work: gate it. Spec: SNIPPETS.md, the SUPERSEDED line (fixed fields per kind, structured data first, AI only
