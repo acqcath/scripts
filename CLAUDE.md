@@ -20,8 +20,9 @@ Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never op
 Pertinent news must reach Alex unasked and never get lost (Alex, 2026-12-07). Pertinent = something only he can do,
    or degoog broken/degraded in a way he'd notice and no lane can fix now. For each: (1) add a line to NEXT.md
    "## Needs Alex" (`- <UTC> <self-contained message, action last>`; only the control chat removes it, once done);
-   (2) send ONE PushNotification whose text is the whole message (readable without opening the chat), last line
-   "**reply 'go' in the degoog control chat**". The PC job also toasts each new Needs Alex line (NEXT task 7). Nothing
+   (2) nothing else: Alex has notifications off (2026-12-07), so no PushNotification. He sees each line unasked
+   where he already looks: a note at the top of degoog itself until it's done (NEXT task 8) and a PC toast (task 7);
+   the control chat also restates them. Nothing
    else is pertinent: no release summaries, no FYI pushes.
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
 Messages to the user (the control chat or a chat he opened): when they must do something, it is the LAST line, fully bold, starting
