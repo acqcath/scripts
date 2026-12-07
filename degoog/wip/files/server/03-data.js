@@ -247,7 +247,10 @@ const KP_TYPES = [
   ["place", ["Q515", "Q1093829", "Q5119", "Q486972", "Q1549591", "Q3957", "Q532", "Q6256", "Q35657", "Q15284"], [["Country", "P17"], ["Population", "P1082"], ["Area", "P2046"]]],
   ["company", ["Q4830453", "Q6881511", "Q783794", "Q891723", "Q43229", "Q167037"], [["Founded", "P571"], ["CEO", "P169"], ["Headquarters", "P159"], ["Founders", "P112", 2]]],
   ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619"], ["Built", "P571"], ["Architect", "P84"]]],
-  ["film", ["Q11424", "Q5398426"], [["Released", "P577"], ["Director", "P57"], ["Running time", "P2047"]]],
+  ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Running time", "P2047"]]],
+  // v220 (NEXT task 21: same fields for every card of a kind): TV series were "films" (Released/Director/Running
+  // time, which series rarely have, so each showed a different leftover); a show's own fields
+  ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
   ["language", ["Q9143"], [["Designed by", "P287"], ["First appeared", "P571"], ["Latest version", "P348"]]],
   ["animal", ["Q16521"], [["Conservation status", "P141"]]],
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
@@ -376,6 +379,22 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   return "";
 }).filter(Boolean).join(", ");
 const _kp = new Map();
+// v220 (NEXT task 21, GATE v220): how often each kind's fields get a value, per source (s = structured: Wikidata/
+// Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
+// kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SNIPPETS REPLACED): a field filled rarely leaves its kind.
+export const FILL = { s: {}, a: {} };
+export const fillAdd = (src, kind, facts) => {
+  if (!kind) return;
+  const m = FILL[src] || (FILL[src] = {}), e = m[kind] || (m[kind] = { n: 0, f: {} });
+  e.n++;
+  for (const f of facts || []) if (f && f.k && f.v) e.f[f.k] = (e.f[f.k] || 0) + 1;
+  try { ctrSave(); } catch {}
+};
+export const fillStatus = () => {
+  const out = {};
+  for (const src of ["s", "a"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
+  return out;
+};
 // One meaning's card data (glance card) from its Wikidata item: h = {id, label, description}, ent = the item with
 // claims + enwiki sitelink. Shared by the search's top item, the other likely meanings and a tap on a meaning (v135).
 // Meanings besides the top item whose cards come in the first answer: what a phone's swipe row shows without
@@ -418,6 +437,7 @@ const kpCard = async (h, ent) => {
     }
     const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
+    try { if (!probeKind(h.label || plan.title)) fillAdd("s", plan.type || "other", kindFacts(plan.type, facts)); } catch {}
     v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
   }
   return v;

@@ -43,6 +43,12 @@ tokens as greedy, plain fallback on error, CT_CHAT_LOOKUP=0 turns it off; test/c
 once (the page's /sumai joins it). New `spd.ai.<gl|sum>`: gen (model ms), wait (queued), toks, mpt (ms/token with
 lookup) vs mptOff (every 5th answer decoded plain, 20 per ct-vision start: the A/B). Tag spd v217 (v213 numbers above).
 
+## Card fields (v220, NEXT task 21)
+Top-box cards: fixed fields per kind in files/answers.js `CARD_KINDS` (+ `CARD_ALIAS`, `kindFacts`; build.py copies them into
+the server). Sources: Wikidata/Wikipedia (server/03 KP_TYPES, kinds = its type names), a top page's JSON-LD (server/04
+productRun -> `ldFor`, page CT.ldGlance), repo/package APIs (srcCard), the model (GLANCE_SYS lists the kinds; glanceParse
+keeps only the kind's keys). Feed `fill`: `s.<kind>` structured / `a.<kind>` model = "n<cards> Field=<filled>..." (tag fill v220).
+
 ## Every degoog chat, first: Flags
 ⚑ (degoog's tab row, every tab) saves reports on the server: the search, tab, chosen problem chips (core FLAG_CATS), optional note, context (viewport, load ms, visible blocks), top 10 results. Plus two layout snapshots (v99, page/06 `snapTake`: box closed when ⚑ was tapped, box open at Save): every visible thing with place/size/text, the gap under the tabs, and `bugs` it detected (past the screen edge, text cut off, overlaps, failed pictures, placeholders left, focused box hidden by the keyboard), page errors and recent layout shifts. Read `bugs` first: the user expects the exact issue they saw to be found from it.
 **Replay a report (v111):** each ⚑ also carries `log`, the last 15 s of the search (page/06 `recPush`: visible area h/top, scroll, focus/blur, taps with what they hit and a near-missed button, clicks, plugin boxes moving, layout shifts, errors; kinds listed above `REC`). Save the newest flag (its JSON from the report prompt, or `{flags:[...]}` whole) to a file OUTSIDE the repo (searches stay private), then
