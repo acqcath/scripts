@@ -56,6 +56,20 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
+13. Web looks ugly (Alex, 2026-12-07 06:0x UTC, v206, screenshots of `something` on PC at ~870 px and ~1270 px wide: "i cant
+   lie this shit is still ugly as fuck"). Big work: gate it. Redesign the Web page's look so it beats Google/Kagi at a glance,
+   phone + PC, every tab; keep every SNIPPETS.md decision (rules there win; coordinate with task 1, don't build its picks).
+   Seen in the screenshots, all to fix, plus anything unnamed you catch:
+   (a) top box breaks SNIPPETS rules: a "From Wikipedia" source line and a long quoted Wikipedia paragraph (Alex wants no
+       source line and no quote: wiki-card facts scraped from results); facts sit in a ragged grid (Artist | Album, then
+       Released alone); the subtitle "Original song written and composed by George Harrison" reads like a raw description;
+   (b) meaning pills run off the right edge, clipped mid-word ("Lasgo s", "T"), no sign there's more;
+   (c) Related searches sits 2nd in the results as big pill buttons (5 full-width rows at 870 px) and pushes results down;
+   (d) a dictionary.com "Definition & Meaning" result on a non-definition search (Alex: definitions never appear unless asked);
+   (e) no hierarchy: titles, fact values, pills, related searches and links are all the same blue on near-black; visited
+       purple mixes in; spacing between blocks is uneven; at 1270 px the column sits left with a wide empty right side.
+   Render and measure both widths + phone before release (QUICKSTART screenshot path), every similar element on every tab.
+
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
 - 2026-12-06 22:16 task 6 (report cost on the feed): done v197 ; next: none (trims wait for 3+ sends, now task 4)
