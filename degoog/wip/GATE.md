@@ -13,7 +13,11 @@ feedback ... save tokens"): for look, wording, layout and keep/drop-a-feature ca
 words ARE the success signal and kill signal: no counters, probes or waits built for them (kill signal: "Alex says it's
 worse"). Build measurement only where one person can't see the effect: ranking across many searches, cost, speed,
 reliability, or a model's accuracy. Counters already built and running cost no tokens: keep them, don't wait on them
-for a taste call Alex can make. Same hook: one merged release per session (QUICKSTART rule 000: hand off).
+for a taste call Alex can make.
+Every Alex complaint becomes a permanent check (Alex, 2026-12-07: "idk how consistent ur fixes will fix things"): the
+release that fixes it adds a test or headless render check that FAILS on the old build and passes on the new one (the
+positive control), covering every tab/size the rule applies to; all such checks run on every release, so a fixed thing
+can't quietly come back. Same hook: one merged release per session (QUICKSTART rule 000: hand off).
 
 | Version | Goal + success number | Routes weighed (pick + why) | Riskiest assumption: probe + result | Kill signal |
 |---|---|---|---|---|
