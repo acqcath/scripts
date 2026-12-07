@@ -247,6 +247,16 @@ export const spdStatus = () => {
   return { srv: m(SPDS.srv), pg: m(SPDS.pg), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
 };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
+// v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
+// unless the search asks about the word; never folded. Status `dict`: searches that lost one, pages dropped
+export const DICTN = { s: 0, n: 0 };
+const dictDrop = (result, query) => {
+  if (!result || !Array.isArray(result.results) || dictAsk(query)) return;
+  const keep = result.results.filter((r) => !r || !dictOff(query, r.url || "", stripT(r.title || "")));
+  const d = result.results.length - keep.length;
+  if (!d) return;
+  result.results = keep; DICTN.s++; DICTN.n += d;
+};
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
@@ -265,6 +275,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   } catch {}
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
+  try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
@@ -282,6 +293,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
     await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);
+    try { dictDrop(result, query); } catch {} // widen can bring more
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}

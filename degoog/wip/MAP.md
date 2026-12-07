@@ -379,7 +379,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (553 lines)
+## server/11-rank.js (565 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -407,27 +407,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `spdSum` :244
   - `spdStatus` :245
   - `rankWait` :249
-  - `globalThis.__ctResults` :250
-- **Video channels (v164)** :297
-  - `ytId` :304
-  - `chOf` :314
-  - `chWith` :326
-- **Thin Web results look wider (v160)** :333
-  - `relaxQ` :342
-  - `aiOnTopic` :350
-  - `widen` :351
-- **Google's order leads (v153)** :381
-  - `navLead` :396
-  - `googleLead` :417
-  - `googleLead0` :425
-  - `leadStatus` :440
-- **Engine health from your own searches (v152)** :442
-  - `engFailing` :448
-  - `engAdd` :449
-  - `engStatus` :463
-  - `ctResults` :469
-  - `prodWith` :515
-  - `rankPart` :522
+  - `dictDrop` :253
+  - `globalThis.__ctResults` :260
+- **Video channels (v164)** :309
+  - `ytId` :316
+  - `chOf` :326
+  - `chWith` :338
+- **Thin Web results look wider (v160)** :345
+  - `relaxQ` :354
+  - `aiOnTopic` :362
+  - `widen` :363
+- **Google's order leads (v153)** :393
+  - `navLead` :408
+  - `googleLead` :429
+  - `googleLead0` :437
+  - `leadStatus` :452
+- **Engine health from your own searches (v152)** :454
+  - `engFailing` :460
+  - `engAdd` :461
+  - `engStatus` :475
+  - `ctResults` :481
+  - `prodWith` :527
+  - `rankPart` :534
 
 ## server/12-routes.js (612 lines)
   - `statusNow` :7
@@ -578,7 +579,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `probeKick` :102
   - `probeStatus` :107
 
-## page/01-base.js (259 lines)
+## page/01-base.js (250 lines)
   - `bridge` :3
   - `PERS` :19
   - `KEEP` :20
@@ -601,8 +602,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `stripTail` :173
   - `cleanTitle0` :184
   - `cleanTitle` :228
-  - `readQuery` :235
-  - `junk` :251
+  - `readQuery` :231
+  - `junk` :242
 
 ## page/02-list.js (579 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -663,7 +664,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :386
   - `scan` :395
 
-## page/04-early.js (388 lines)
+## page/04-early.js (390 lines)
   - `bangFor` :5
   - `markDrawn` :26
 - **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :31
@@ -681,7 +682,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wordsOf` :257
   - `extras` :261
 
-## page/05-sites-tools.js (385 lines)
+## page/05-sites-tools.js (387 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `goTo` :3
   - `rowHost` :9
@@ -694,8 +695,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `paaAnchor` :172
   - `paaPut` :174
   - `paa` :176
-  - `advParse` :319
-  - `tools` :331
+  - `advParse` :321
+  - `tools` :333
 
 ## page/06-flag.js (497 lines)
   - `flagPage` :8
@@ -845,7 +846,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :73
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :130
 
-## core.js (705 lines)
+## core.js (727 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -917,31 +918,34 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kindSet` :571
   - `listKinds` :572
 - **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :577
-  - `relToks` :583
-  - `relWords` :585
-  - `relIdent` :590
-  - `relHit` :591
-  - `matchShare` :592
-  - `relJudgeable` :598
-  - `relCore` :602
-  - `related` :609
-  - `topicToks` :615
-  - `topicOf` :616
-  - `tidyTitle` :628
-  - `fmtShares` :639
-  - `boxWorth` :640
-  - `blockPick` :645
-  - `boxSpot` :654
-  - `boxAt` :655
-  - `cutMedian` :661
-  - `blockGo` :662
-  - `blockShare` :665
-- **M4: answer shape and contested check, from the needs call** :666
-  - `shapePick` :668
-  - `questionStyle` :675
-  - `prodShow` :679
-  - `resultsSubject` :684
-  - `cardOff` :699
+- **Dictionary pages: dropped unless the search asks about the word** :582
+  - `dictAsk` :596
+  - `dictOff` :598
+  - `relToks` :605
+  - `relWords` :607
+  - `relIdent` :612
+  - `relHit` :613
+  - `matchShare` :614
+  - `relJudgeable` :620
+  - `relCore` :624
+  - `related` :631
+  - `topicToks` :637
+  - `topicOf` :638
+  - `tidyTitle` :650
+  - `fmtShares` :661
+  - `boxWorth` :662
+  - `blockPick` :667
+  - `boxSpot` :676
+  - `boxAt` :677
+  - `cutMedian` :683
+  - `blockGo` :684
+  - `blockShare` :687
+- **M4: answer shape and contested check, from the needs call** :688
+  - `shapePick` :690
+  - `questionStyle` :697
+  - `prodShow` :701
+  - `resultsSubject` :706
+  - `cardOff` :721
 
 ## answers.js (1055 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1

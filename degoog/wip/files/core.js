@@ -579,6 +579,28 @@ export const listKinds = (host, title) => {
 // description), or 2+ engines returned it (they agree), or the search is an identifier (15213, an ISBN, a tracking
 // number: every word has a digit) and the result is in the engines' top 3 (they look identifiers up directly).
 const REL_STOP = new Set("the and for with from what whats how who whos why when where which this that these those are was were you your can does did will about into than then there many much".split(" "));
+// ===== Dictionary pages: dropped unless the search asks about the word =====
+// v216 (NEXT task 17; SNIPPETS.md 2026-12-07, Alex: "i thought dictionary shouldnt show up ever unless i do [a
+// definition] search"): dictionary, thesaurus, spelling, pronunciation and acronym pages are DROPPED (not folded:
+// this beats "fold, never hide") from every tab, box, card, the top box's inputs and the folded row, unless the search
+// asks about a word. One rule for the server (copied into index.js by build.py: server/11 drops them right after the
+// engines answer, so no tab, box or AI input sees them) and the page (page/01 junk, page/04 related, page/05 PAA).
+export const DICT_SITE = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com|dictionary\.reverso\.net|powerthesaurus\.org|thesaurus\.plus|etymonline\.com|abbreviations\.com|acronymfinder\.com|allacronyms\.com|rhymezone\.com|forvo\.com|learnersdictionary\.com|ahdictionary\.com|dictionary\.apa\.org|spellcheck\.net|wordsmyth\.net|wordnik\.com|lexilogos\.com)$/i;
+// Titles that are a dictionary entry whatever the site ("Useing or Using - Which Spelling Is Correct?", "Under meaning in
+// Hindi"). Narrow on purpose (a drop can't be undone by a tap): not bare "definition", "spelling" or "meaning of" (High
+// Definition TV, Spelling Bee, Definition of Done, a song's meaning are not dictionary pages)
+export const DICT_TITLE = /\b(?:which spelling|correct spelling|definition (?:&|and) meaning|definition of \w+ by|meaning in (?:hindi|urdu|tamil|telugu|bengali|marathi|gujarati|kannada|malayalam|punjabi|nepali|english)|synonyms? (?:of|for)|antonyms? (?:of|for)|how to pronounce|pronunciation of|in a sentence|use .{1,20} in a sentence)\b/i;
+// Does the search ask about a word (or an equivalent: define x, x meaning, what does x mean, x synonym, how to say x)?
+// Not bare "word" (Microsoft Word), "mean" (Mean Girls) or "spells" (game spells)
+const DICT_ASK = /(?:^|\s)def\s|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
+export const dictAsk = (q) => DICT_ASK.test(String(q || ""));
+// a result (address, title) that is dictionary-like on a search that doesn't ask about the word
+export const dictOff = (q, url, title) => {
+  if (dictAsk(q)) return false;
+  let h = "";
+  try { h = new URL(url).hostname.replace(/^www\./, ""); } catch {}
+  return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
+};
 // "15-213", "10.1038" are one token (digit groups joined); words match by shared start (love / loves / lover)
 const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 // A model name split by a space ("dbr 12", "rtx 4090", "galaxy s 24") also counts written together ("dbr12")

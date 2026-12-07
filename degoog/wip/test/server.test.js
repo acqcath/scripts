@@ -1562,3 +1562,24 @@ test("v210: related searches keep only suggestions that share a word with the se
   expect(relKeep("python", "pythons snake")).toBe(true);
   expect(REL).toEqual({ n: 0, click: 0 });
 });
+
+// v216 (NEXT task 17): the server drops dictionary pages on every tab unless the search asks about the word
+test("server v216: dictionary pages dropped from results unless the search asks", async () => {
+  const srv = await import("../files/index.js");
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response("", { status: 404 });
+  const tdir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-dict-"));
+  srv.default.init({ id: "clean-titles", dir: tdir, fetch: globalThis.fetch });
+  try {
+    const mk = () => ({ results: [{ url: "https://www.merriam-webster.com/dictionary/under", title: "Under Definition &amp; Meaning", snippet: "x" }, { url: "https://example.com/under-armour", title: "Under Armour", snippet: "y" }] });
+    const n0 = srv.DICTN.n;
+    // not "web": test/speed.test.js counts this process's Web searches (same module instance); Web goes the same path
+    for (const type of ["images", "videos", "news", "forums"]) {
+      const a = mk(); await globalThis.__ctResults(a, "under", { type });
+      expect([type, a.results.map((r) => r.url)]).toEqual([type, ["https://example.com/under-armour"]]);
+    }
+    expect(srv.DICTN.n - n0).toBe(4);
+    const b = mk(); await globalThis.__ctResults(b, "under meaning", { type: "news" });
+    expect(b.results.some((r) => r.url.includes("merriam-webster"))).toBe(true);
+  } finally { globalThis.fetch = real; }
+}, 30000);

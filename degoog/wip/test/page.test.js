@@ -1439,9 +1439,9 @@ test("page v210: related searches sit at the end of page 1 as one row, links mar
   }
 });
 
-// v210 (NEXT task 13d): a dictionary page on a one-word search that doesn't ask about the word folds (never shown
-// mid-results, never hidden for good)
-test("page v210: dictionary result on a one-word non-definition search folds into the bottom row", async () => {
+// v216 (NEXT task 17; was v210's fold): a dictionary page on a search that doesn't ask about the word is dropped, not
+// folded: hidden and never in the folded row
+test("page v216: dictionary result on a non-definition search is dropped, not folded", async () => {
   const res = [
     { title: "Zorbelquix - Official site", url: "https://zorbelquix.com/", snippet: "Zorbelquix home page." },
     { title: "ZORBELQUIX Definition & Meaning", url: "https://www.dictionary.com/browse/zorbelquix", snippet: "Zorbelquix definition." },
@@ -1450,7 +1450,9 @@ test("page v210: dictionary result on a one-word non-definition search folds int
   const a = await run("zorbelquix", { res, engines: 40 });
   const d = [...a.document.querySelectorAll("#results-list .result-item")].find((x) => (x.querySelector("a.result-title")?.href || "").includes("dictionary.com"));
   expect(d.style.display).toBe("none");
-  expect(d.dataset.ctUnrel).toBe("1");
+  expect(d.dataset.ctHide).toBe("1");
+  expect(d.dataset.ctUnrel).toBe(undefined);
+  expect(a.document.querySelector(".ct-fold-unrel")?.textContent || "").not.toMatch(/folded/);
   const b = await run("zorbelquix meaning", { res, engines: 40 });
   const d2 = [...b.document.querySelectorAll("#results-list .result-item")].find((x) => (x.querySelector("a.result-title")?.href || "").includes("dictionary.com"));
   expect(d2.style.display).not.toBe("none");

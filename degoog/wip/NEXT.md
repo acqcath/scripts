@@ -94,13 +94,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
-17. [claimed 2026-12-07 19:28:27] [area: results] Dictionary pages never show at all unless the search asks for a definition (Alex, 2026-12-07 18:2x UTC: "i thought dictionary
-   shouldnt show up ever unless i do [a definition] search"). v210 FOLDS them, so they still sit in the folded row and come
-   back with a tap: wrong. This rule beats "fold, never hide" (that one is for off-intent junk): dictionary/definition
-   pages and anything dictionary-like are dropped from every tab, box, card and the folded row unless the search asks for
-   a definition or an equivalent ("define x", "x meaning", "what does x mean", "x synonym"...); write it into SNIPPETS.md
-   word for word. Small: no gate beyond "small: <why>"; then the control chat tells Alex.
-
 18. [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
@@ -143,3 +136,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 18:52 task 19 (speed): done v213 (measuring: feed `spd`, real searches, per tab and phone/PC; page-1 Web results no longer wait for the card/product data, late card fills the box in place) ; next: 19 (step 2: biggest `spd` cost + top box model time), 20 (blank space, not covered)
 - 2026-12-07 19:29 task 25 (lanes: no cap, area rule): done v214 ; next: 22 (pcjob, free now), 2
 - 2026-12-07 19:45 task 23 (edits to a running task never lost): done v215 (lane.sh claim records the task text; save/builds show an edit made on main; release.sh refuses until `ack covered` or `ack split M`; test/lane_check.sh runs on every release) ; next: none
+- 2026-12-07 19:34 task 17 (dictionary pages): done v216 (dropped, not folded, from every tab, box, card, top box inputs and the folded row unless the search asks about the word; "x meaning" chips / "what does x mean?" questions too; status `dict`) ; next: none
