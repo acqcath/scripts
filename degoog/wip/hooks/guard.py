@@ -43,7 +43,7 @@ if ver:
 if pre_existing:
     sys.exit(0)  # release.sh refuses it itself (number taken); don't record or block
 if done and (ver not in done):
-    block(f"BLOCKED: this session already released {done[-1]}. QUICKSTART rule 000: hand off now: open work + your Lane log line in NEXT.md (the degoog control chat starts the next chats; no create_trigger from a lane; see CLAUDE.md), don't release again here.")
+    block(f"BLOCKED: this session already released {done[-1]}. QUICKSTART rule 000: hand off now: open work + your Lane log line in NEXT.md (the PC job starts the next chats on its wake, the degoog control chat is the fallback; no create_trigger from a lane; see CLAUDE.md), don't release again here.")
 if ver and ver not in done:
     open(log, "a").write(ver + "\n")
 sys.exit(0)

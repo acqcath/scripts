@@ -495,7 +495,56 @@ process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g
     catch { Log "$(Get-Date -Format s) status post from Windows failed too: $($_.Exception.Message)" }
   } catch { Log "$(Get-Date -Format s) status post: $($_.Exception.Message)" }
 }
-function SendReports { SendReportsCore; PostStatus; Setup-Watcher }
+# Zero-touch hand-off (v200, NEXT task 6; Alex 2026-12-07: "i dont gotta do shit every time"): on every wake (a
+# release, a ⚑, a retry; never a timer) read NEXT.md at main's commit and start ONE new cloud chat per startable task,
+# at most 2 lanes running, the way New-ReportsSession starts one (claude --cloud in a headless console). Startable =
+# under "## Open", no [wait: ...], no claim younger than 3 h, and never started by this PC before (lanes-started.txt,
+# keyed by the task's text: one task is never started twice). Running = a claim < 3 h old, or a start from here < 3 h
+# old that has no claim yet. A start that needs a visible window is not tried: the toast says to reply 'go' in the
+# degoog control chat (CONTROL.md), which is also the route whenever this PC is off.
+$laneF = Join-Path $dir 'lanes-started.txt'
+function Start-Lanes {
+  try {
+    if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { return }
+    $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
+    $md = [string](Invoke-WebRequest "https://raw.githubusercontent.com/acqcath/scripts/$ref/degoog/wip/NEXT.md" -UseBasicParsing -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 30 -ErrorAction Stop).Content
+    $open = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1
+    if (-not $open) { return }
+    $nowU = (Get-Date).ToUniversalTime()
+    $done = @(); if (Test-Path $laneF) { $done = @(Get-Content $laneF | ForEach-Object { $p = $_ -split "`t"; if ($p.Count -ge 3) { [pscustomobject]@{ at = [datetime]::Parse($p[0], [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime(); key = $p[1]; how = $p[2] } } }) }
+    $tasks = @([regex]::Matches($open, '(?m)^(\d+)\.\s+(.*)$') | ForEach-Object {
+      $t = $_.Groups[2].Value; $claimH = $null
+      # a claim whose time can't be read counts as fresh (never a second chat on a claimed task)
+      if ($t -match '\[claimed') { $claimH = 0; if ($t -match '\[claimed (\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)') { try { $claimH = ($nowU - [datetime]::ParseExact("$($Matches[1]) $($Matches[2])", 'yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]'AssumeUniversal,AdjustToUniversal')).TotalHours } catch {} } }
+      $key = (($t -replace '\[(claimed|wait)[^\]]*\]', '') -replace '\s+', ' ').Trim(); if ($key.Length -gt 60) { $key = $key.Substring(0, 60) }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimH = $claimH; mine = @($done | Where-Object { $_.key -eq $key }) }
+    })
+    $running = @($tasks | Where-Object { ($null -ne $_.claimH -and $_.claimH -lt 3) -or ($null -eq $_.claimH -and @($_.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 3 }).Count) }).Count
+    $free = 2 - $running
+    foreach ($k in $tasks) {
+      if ($free -le 0) { break }
+      if ($k.wait -or ($null -ne $k.claimH -and $k.claimH -lt 3) -or $k.mine.Count) { continue }
+      $repo = Join-Path $dir 'repo'
+      if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
+      $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
+      Remove-Item $of -ErrorAction SilentlyContinue
+      [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task $($k.n).")
+      $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"", '200')
+      try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0) -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
+      $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
+      $how = if ($id -match "^$sessRe$") { 'ok' } else { 'fail' }
+      Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`t$how`t$id"
+      if ($how -eq 'ok') { Log "$(Get-Date -Format s) lane started: task $($k.n) in $id"; $free-- }
+      else {
+        # kill signal (GATE v200): a start that needs a visible window = the control chat's 'go' instead; no retry
+        Log "$(Get-Date -Format s) lane start failed: task $($k.n) (hidden start found no session id; not retried)"
+        Notify "degoog: couldn't start the next chat (task $($k.n)) by itself. Reply 'go' in the degoog control chat."
+        break
+      }
+    }
+  } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)" }
+}
+function SendReports { SendReportsCore; PostStatus; Start-Lanes; Setup-Watcher }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
 # install: while the check says it isn't up yet, the version is "pending" and only the self-check is re-run (every
 # 10 min, no reinstall, so degoog isn't restarted again). A failed install is retried after an hour (next-run.txt).

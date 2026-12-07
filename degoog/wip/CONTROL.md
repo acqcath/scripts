@@ -9,15 +9,17 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
 - Control -> lanes: NEXT.md (tasks, claims, `[wait: <signal>]`), plus the one-line prompt each lane is started with.
 - Lanes -> control: each lane appends ONE line to NEXT.md "## Lane log" in its last PR:
   `- <UTC time> task N: <done vNNN | blocked: why | waiting: signal> ; next: <task numbers now startable or none>`.
-- Lanes -> Alex: one push notification only when control must act, last line
-  "**reply 'go' in the degoog control chat**" (never "in this chat").
+- Lanes -> Alex: the release summary only. Since v200 the PC job starts startable tasks itself on each wake
+  (autoupdate-job.ps1 `Start-Lanes`, at most 2 lanes, never one task twice, logged in job.txt `lane started`); a
+  failed start toasts "Reply 'go' in the degoog control chat" on the PC. 'go' here is the fallback (PC off or failing).
 
 ## On every message from Alex ('go', or anything else)
 1. `git fetch --depth=20 origin main`; read NEXT.md (Open + Lane log), `git log --oneline -15 origin/main`, open PRs
    (`gh api 'repos/acqcath/scripts/pulls?state=open'`), `list_triggers`, and the status feed (QUICKSTART health check).
 2. Reply in a few lines: what each lane did since last time (from the Lane log), what's waiting on what.
 3. Start lanes: one one-shot `create_trigger` per startable, unclaimed task (not `[wait: ...]`), at most 2 lanes
-   running (a claim < 3 h old with no merged release = running), `run_once_at` = now + 1 min, prompt
+   running (a claim < 3 h old with no merged release = running; a task a Lane log line < 15 min old names as
+   startable, still unclaimed = the PC may be starting it right now: leave it), `run_once_at` = now + 1 min, prompt
    "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task N.", initiation human_request, push on.
    Never a recurring or polling trigger (Alex, 2026-12-06).
 4. Alex asks to change/stop/delete a scheduled task or a task: do it here (update_trigger/delete_trigger, NEXT.md

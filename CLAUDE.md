@@ -9,9 +9,10 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    in the release PR, write the open work into degoog/wip/NEXT.md AND append the Lane log line
    (`- <UTC> task N: done vNNN ; next: <startable tasks or none>`; release.sh refuses a release without it). Never
    call create_trigger from a lane (scheduled runs can't, and the control chat owns all scheduled tasks); never a
-   timer/polling scheduled task (the user, 2026-12-06: wastes tokens). If the line names startable tasks, end with
-   ONE notification whose last line is "**reply 'go' in the degoog control chat**"; if none, no notification
-   beyond the release summary. Never "reply in this chat".
+   timer/polling scheduled task (the user, 2026-12-06: wastes tokens). Startable tasks named on that line are started by
+   the PC job itself on its release wake (v200, autoupdate-job.ps1 `Start-Lanes`; it toasts "reply 'go' in the degoog
+   control chat" only if its start fails), so no 'go' notification from a lane: just the release summary, saying
+   which tasks the PC will start. Never "reply in this chat".
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
 Messages and notifications to the user: when they must do something, it is the LAST line, fully bold, starting
 with the action verb, no "You:" label (the user, 2026-12-07), e.g. "**reply 'go' in the degoog control chat**".
