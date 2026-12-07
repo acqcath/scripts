@@ -77,6 +77,51 @@ h = preRe.test(h) ? h.replace(preRe, () => pre) : h.replace("</head>", () => `${
 fs.writeFileSync(f, h);
 console.log(`public suffix list: ${pslUrl} (${psl.length} chars)`);
 console.log(`page script: ${ctUrl} (${code.length} chars, cached by the browser)`);
+// Settings page (v206, NEXT task 12). (1) "Last checked" in Settings > General > About stayed at the day the browser
+// last finished degoog's own check (12/2 on Alex's Mac, 2026-12-07): degoog runs it only at the END of the General
+// tab's setup chain (theme, region, sync... each awaited), so any step that stalls or fails, or a settings tab left open
+// or restored from the back/forward cache, skips it. This small script does the same check by itself (degoog's route,
+// its localStorage keys, its hourly interval) on load, on back/forward restore and when the tab comes back into view;
+// the date changes only when the check really answered. (2) No keyboard shortcuts (Alex: none in degoog): degoog gets
+// no shortcut config (window.__DEGOOG_SHORTCUTS__ = null, so its initShortcuts registers nothing: built-in "/" and any
+// plugin's) and Settings no longer lists the Shortcuts tab. Idempotent; when degoog's code changes nothing is patched.
+try {
+  const sf = "/app/src/public/settings.html";
+  let s = fs.readFileSync(sf, "utf8");
+  const js = `(function(){var H=36e5,K="last-update-check",V="last-update-check-version",busy=false;
+var num=function(v){var m=/(\\d+)\\.(\\d+)\\.(\\d+)/.exec(v||"");return m?[+m[1],+m[2],+m[3]]:null};
+var newer=function(a,b){a=num(a);b=num(b);if(!a||!b)return false;for(var i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false};
+var run=function(n){var el=document.getElementById("settings-update-check-lastchecked");if(!el){if(n<40)setTimeout(function(){run(n+1)},250);return}
+var last=0;try{last=Date.parse(localStorage.getItem(K)||"")||0}catch(e){}
+if(Date.now()-last<=H){el.textContent=new Date(last).toLocaleDateString();return}
+if(busy)return;busy=true;var h={};try{var t=sessionStorage.getItem("degoog-settings-token");if(t)h["x-settings-token"]=t}catch(e){}
+fetch("/api/settings/update-check",{headers:h}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j)return;var now=new Date();
+try{localStorage.setItem(K,now.toUTCString())}catch(e){}el.textContent=now.toLocaleDateString();var nv=j.newest;if(!nv||nv==="Unknown")return;
+try{localStorage.setItem(V,nv)}catch(e){}var ne=document.getElementById("settings-update-check-newestversion");if(ne)ne.textContent=nv;
+var row=el.closest(".setting-row,.settings-row")||el.parentNode&&el.parentNode.parentNode,cur=row&&row.textContent,na=document.getElementById("settings-update-check-newversionavailable");
+if(na&&cur)na.hidden=!newer(nv,(/(\\d+\\.\\d+\\.\\d+)/.exec(cur)||[])[1])}).catch(function(){}).then(function(){busy=false})};
+run(0);addEventListener("pageshow",function(e){if(e.persisted)run(0)});document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")run(0)})})();
+`;
+  const url = put("settings", js);
+  const tag = `<script src="${url}" id="ct-settings"></script>`;
+  const re = /<script src="\/public\/ct\/settings\.[0-9a-f]+\.js" id="ct-settings"><\/script>/;
+  if (re.test(s)) s = s.replace(re, () => tag);
+  else if (s.includes("</body>")) s = s.replace("</body>", () => `${tag}\n</body>`);
+  fs.writeFileSync(sf, s); console.log(`settings update check: ${re.test(s) ? url : "not placed"}`);
+} catch (e) { console.log(`settings update check: not placed (${e.message})`); }
+try {
+  const rf = "/app/src/server/routes/pages/render.tsx";
+  let s = fs.readFileSync(rf, "utf8");
+  const a = 'windowGlobalScript("__DEGOOG_SHORTCUTS__", shortcutsConfig)', b = 'windowGlobalScript("__DEGOOG_SHORTCUTS__", null)';
+  if (s.includes(b)) console.log("shortcuts off: in place");
+  else if (s.split(a).length === 2) { fs.writeFileSync(rf, s.replace(a, () => b)); console.log("shortcuts off: patched"); }
+  else console.log("shortcuts off: degoog's code changed, not patched");
+  const tf = "/app/src/shared/settings-tabs.ts";
+  let t = fs.readFileSync(tf, "utf8");
+  const nav = /\n[ \t]*\{ id: "shortcuts", icon: "[^"]*" \},/;
+  if (nav.test(t)) { fs.writeFileSync(tf, t.replace(nav, "")); console.log("shortcuts tab: hidden"); }
+  else console.log(t.includes('id: "shortcuts"') ? "shortcuts tab: degoog's code changed, not hidden" : "shortcuts tab: hidden already");
+} catch (e) { console.log(`shortcuts off: not patched (${e.message})`); }
 // Results hook: degoog's search step hands each search's results to clean-titles before sending them (the answer AI
 // scores relevance and picks the featured snippet on the server, so nothing moves on the phone). Idempotent; when
 // degoog's code doesn't match (an update changed it), nothing is patched and the page keeps its word rules.

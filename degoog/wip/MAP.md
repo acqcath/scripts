@@ -1004,7 +1004,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (130 lines)
+## inline.js (175 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)
@@ -1020,7 +1020,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1091 lines)
+## custom.css (1095 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1133,6 +1133,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - The tab row and the Tools fields under it always sit above the results for taps :1077
 - v161 :1080
 - v187 ⚑ (the user :1085
+- Settings page (v206, NEXT task 12) :1091
 
 ## vision/app.py (277 lines)
   - `load` :21

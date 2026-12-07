@@ -1088,3 +1088,7 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-label { display: flex; align-items: center; gap: 12px; height: 28px; line-height: 28px; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-copied { top: 0; line-height: 28px; }
+/* Settings page (v206, NEXT task 12): degoog makes its settings-search "no results" card at load without `hidden` (it
+   only sets hidden once you type), so an empty card sat under the last section on every settings tab. Shown only
+   while it has text (a search with no hits). */
+#settings-search-no-results:empty, #settings-search-no-results[hidden] { display: none !important; }
