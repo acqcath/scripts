@@ -14,10 +14,15 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    control chat" only if its start fails).
 Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never opens a lane, scheduled-task or reports
    chat, so nothing written there reaches him and no request made there will ever be answered or fulfilled. In those
-   chats: no summaries, no questions, no push notifications (create_trigger for lanes sets push off); the final reply
-   is ONE word (`done`, `waiting` or `blocked`), nothing else. Everything worth keeping goes to the repo in the PR:
-   result/blocker -> the Lane log line, open work -> NEXT.md, decisions -> their spec file, facts/timings ->
-   QUICKSTART. Something only Alex can do -> Lane log line `needs Alex: <action>`; the control chat relays it.
+   chats: no summaries, no questions; the final reply is ONE word (`done`, `waiting` or `blocked`). Everything worth
+   keeping goes to the repo in the PR: result/blocker -> the Lane log line, open work -> NEXT.md, decisions -> their
+   spec file, facts/timings -> QUICKSTART.
+Pertinent news must reach Alex unasked and never get lost (Alex, 2026-12-07). Pertinent = something only he can do,
+   or degoog broken/degraded in a way he'd notice and no lane can fix now. For each: (1) add a line to NEXT.md
+   "## Needs Alex" (`- <UTC> <self-contained message, action last>`; only the control chat removes it, once done);
+   (2) send ONE PushNotification whose text is the whole message (readable without opening the chat), last line
+   "**reply 'go' in the degoog control chat**". The PC job also toasts each new Needs Alex line (NEXT task 7). Nothing
+   else is pertinent: no release summaries, no FYI pushes.
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
 Messages to the user (the control chat or a chat he opened): when they must do something, it is the LAST line, fully bold, starting
 with the action verb, no "You:" label (the user, 2026-12-07), e.g. "**reply 'go' in the degoog control chat**".
