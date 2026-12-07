@@ -2046,6 +2046,17 @@ const fixFor = async (q) => (await check(q)).fix;
 // The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
 export const KEPT = new Set();
 export const MEANT = { n: 0, sw: 0, kept: 0 };
+// v210 (NEXT task 13c, Alex: "not sure if i really need this"): related searches judged from use. n = page-1 Web
+// searches that got related searches, click = searches that came from tapping one (saved in counters.json, tag rel)
+export const REL = { n: 0, click: 0 };
+// A suggestion is related only if it shares a word with the search (prefixes of 4+ letters count): bare names Bing
+// adds ("zayah", "nina" on a song search) are someone else's searches, not this one's
+export const relKeep = (q, s) => {
+  const ws = (t) => String(t || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const qw = ws(q).filter((w) => w.length >= 2), sw = ws(s);
+  if (!qw.length) return true;
+  return sw.some((w) => qw.some((x) => x === w || (Math.min(x.length, w.length) >= 4 && (x.startsWith(w) || w.startsWith(x)))));
+};
 export const keepOnce = (q) => { const qn = norm(q); if (!qn) return; KEPT.add(qn); _fix.delete(qn); MEANT.kept++; if (KEPT.size > 300) KEPT.delete(KEPT.values().next().value); };
 const MW = (s) => String(s || "").toLowerCase().replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{N}']+/u).map((x) => x.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean);
 const nearMeant = (w, y) => {
@@ -3822,7 +3833,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -4052,7 +4063,8 @@ export const routes = [
       const placeKey = (x) => { const m = /^(.+?) (in|at|near|from) (\S+(?: \S+){0,2})$/.exec(x); return m && m[3] !== "me" ? `${m[1]} ${m[2]}` : null; };
       const groups = new Map();
       for (const x of all) { const k = placeKey(x); if (k) groups.set(k, (groups.get(k) || 0) + 1); }
-      const related = all.filter((x) => { const k = placeKey(x); return !k || groups.get(k) < 2; }).slice(0, 8);
+      const related = all.filter((x) => { const k = placeKey(x); return (!k || groups.get(k) < 2) && relKeep(fix || q, x); }).slice(0, 8);
+      if (u.searchParams.get("w") && !probeKind(q)) { if (related.length) REL.n++; if (u.searchParams.get("rel")) REL.click++; ctrSave(); }
       return new Response(JSON.stringify({ fix, words, dym, via, related }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     },
   },
@@ -5062,10 +5074,10 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v207" };
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v207", rel: "v210" };
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
@@ -5073,6 +5085,7 @@ export const ctrApply = (j) => {
   if (t.lad === CTR_TAGS.lad) { ctrPut(LAD, j.lad); ctrPut(LADP, j.ladp); }
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
   if (t.rk === CTR_TAGS.rk) { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); }
+  if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
@@ -5117,8 +5130,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v209
-const CT_VER = "v209";
+// clean-titles v210
+const CT_VER = "v210";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6523,12 +6536,22 @@ const glanceFacts = (facts, q, name) => {
   return (facts || []).filter((f) => f && f.k && f.v).map((f, i) => ({ f, i, h: hit(f) })).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, GLANCE_ROWS).map((x) => x.f);
 };
 const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
+// Wikidata's description as the card's what-it-is line, short and plain (v210, NEXT task 13a: "Original song written
+// and composed by George Harrison" read like a raw description): no leading "original"/"official", any "written and
+// composed by" / "performed by" / "directed by"... becomes "by", and a long one keeps its first clause
+const shortWhat = (d) => {
+  let t = String(d || "").trim().replace(/\s+/g, " ");
+  t = t.replace(/^(?:an?\s+)?(?:original|official)\s+/i, "");
+  t = t.replace(/\b(?:(?:written|composed|performed|recorded|sung|produced|directed|created|developed|designed|founded|published|manufactured|released|made)(?:,? and (?:written|composed|performed|recorded|sung|produced|directed|created|developed|designed|published|released))?) by\b/gi, "by");
+  if (t.length > 48) { const m = /^(.{12,}?)(?:[,;]\s| \(| - | – )/.exec(t); if (m) t = m[1]; }
+  return t;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(kp.desc || ""), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kp.facts, kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -6870,7 +6893,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -6970,6 +6993,24 @@ try {
 } catch {}
 // n: its place among what arrives together (custom.css ctEnter: 20 ms apart, the 9th and later together)
 const fadeIn = (e, n = 0) => { if (n) e.style.setProperty("--ct-d", `${Math.min(n, 8) * 20}ms`); e.classList.add("ct-in"); e.addEventListener("animationend", () => { e.classList.remove("ct-in"); e.style.removeProperty("--ct-d"); }, { once: true }); return e; };
+// A sideways row of chips (meanings, related searches; v210 NEXT task 13b: chips ran off the right edge cut mid-word with
+// no sign of more): the side that has more fades out (classes ct-edge-l / ct-edge-r, a CSS mask), and a mouse wheel
+// over a row that can still move that way scrolls it sideways; at its end the page scrolls as usual.
+const edgeRow = (row) => {
+  if (!row || row._edge) return row;
+  row._edge = true;
+  const upd = () => { const max = row.scrollWidth - row.clientWidth; row.classList.toggle("ct-edge-l", row.scrollLeft > 2); row.classList.toggle("ct-edge-r", max > 2 && row.scrollLeft < max - 2); };
+  row.addEventListener("scroll", upd, { passive: true });
+  row.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const max = row.scrollWidth - row.clientWidth;
+    if (max <= 2 || (e.deltaY > 0 && row.scrollLeft >= max - 1) || (e.deltaY < 0 && row.scrollLeft <= 0)) return;
+    e.preventDefault(); row.scrollLeft += e.deltaY;
+  }, { passive: false });
+  try { new ResizeObserver(upd).observe(row); } catch {}
+  requestAnimationFrame(upd);
+  return row;
+};
 // One icon per site across the page: the first favicon seen for a host is used for every later result from it
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
@@ -7084,7 +7125,7 @@ const cleanTitle0 = (raw, href) => {
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
-// Dictionary, spelling and grammar pages only when the search is one word or asks about words (Bing adds them for
+// Dictionary, spelling and grammar pages only when the search asks about words (Bing adds them for
 // any word of a search: "using dbr 12 on a pole" got "Useing or Using – Which Spelling Is Correct?")
 const DICT = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com)$/i;
 const DICT_TITLE = /\b(?:which spelling|spelling|correct spelling|definition|definitions|meaning of|english meaning|synonyms?|antonyms?|how to pronounce|pronunciation|grammar rules?|in a sentence|use .{1,20} in a sentence)\b/i;
@@ -7096,10 +7137,14 @@ const readQuery = () => {
   try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
   try {
     const q = (new URL(href).searchParams.get("q") || "").trim();
-    wantsDict = q.split(/\s+/).length === 1 || /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
+    // v210 (NEXT task 13d; SNIPPETS.md 2026-12-05, Alex: definitions "never appear anywhere unless i explicitly say
+    // definition or some equivalent"): a one-word search no longer counts as asking (the v206 screenshot: a dictionary
+    // result on "something", the song); only wording that asks about the word does
+    wantsDict = /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
   } catch { wantsDict = true; }
 };
-// Results the page never shows: dictionary pages for non-word searches (Bing adds them for words like "under")
+// Dictionary pages on a search that doesn't ask about words (Bing adds them for words like "under"): off-intent, so
+// folded into the bottom row (v210: fold, never hide; page/02 row)
 const junk = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return false;
@@ -7607,7 +7652,7 @@ const hang = (box) => {
 const row = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return;
-  if (junk(el)) { el.style.display = "none"; return; }
+  if (junk(el)) { if (UF.key === searchId() && UF.why.has(el)) return; el.style.display = "none"; el.dataset.ctUnrel = "1"; ufAdd(UF, [el], "u"); return; }
   if (el.dataset.ctDup || el.dataset.ctHide) return; // never shown: no cleanup, no network work
   const text = a.textContent || "";
   let u = null;
@@ -8234,7 +8279,9 @@ const earlyStart = () => {
   const prevQs = tabPrev(q); tabAdd(q);
   // M2b: this tab's earlier searches pick the meaning of a name that has several (in hand by the results pass or unused)
   const ctxAsk = () => { if (prevQs.length) ask("ctx", key, { q: CT.kpQuery(q), p: JSON.stringify(prevQs) }); };
-  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}) });
+  // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
+  const fixW = webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!");
+  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
   if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
     ask("qs", key, { q });
     // Versions / support (endoflife.date): only the product name is sent; drawn with the results if in hand by then
@@ -8335,7 +8382,7 @@ const extras = () => {
   const go = (text, extra) => {
     const u = keyURL(key);
     u.searchParams.set("q", text);
-    for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
+    for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
     for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
     return u.toString();
   };
@@ -8436,8 +8483,8 @@ const extras = () => {
         const h = document.createElement("h3");
         h.textContent = "Related searches";
         const g = document.createElement("div");
-        g.className = "ct-rel-grid";
-        for (const r of j.related) g.append(link(r, go(r)));
+        g.className = "ct-rel-grid"; // v210: one sideways row of chips (page/01 edgeRow), not 2-column pill buttons
+        for (const r of j.related) g.append(link(r, go(r, { ct_rel: "1" })));
         box.append(h, g);
         // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
         // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
@@ -8451,7 +8498,7 @@ const extras = () => {
 const goTo = (text) => {
   const u = new URL(location.href);
   u.searchParams.set("q", text);
-  for (const k of ["page", "ct_from", "ct_keep", "ct_acc"]) u.searchParams.delete(k);
+  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
   return u.toString();
 };
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
@@ -10037,15 +10084,14 @@ const groups = () => {
       wrap.upd();
     }
   }
-  // Related searches (v194, page/04 extras built it): the same rule as every box. Its worth = the needs call's
-  // "related" block share (CT.blockShare) x the best possible fit (its items are searches, not pages with a score):
-  // before the first result worth less (CT.boxAt / boxSpot); worth more than none of them = not drawn (it never sits
-  // at the end of a page, where endless scroll pushes it out of reach). No AI scores: v193's place, page 1's end.
+  // Related searches (v210, NEXT task 13; Alex: "not sure if i really need this or whether its in a helpful place"):
+  // one compact sideways row at the end of page 1 (inside the list, so endless scroll's pages go below it), where
+  // people look once the results failed them; never mid-results (v194's worth placement put it 2nd and pushed results
+  // down). Whether it stays at all is decided from status `rel` (shown vs tapped; GATE v210).
   if (RELBOX.key === key && RELBOX.el && !RELBOX.done) {
     RELBOX.done = true;
-    const rsh = bShare("related");
-    if (rsh == null) list.append(fadeIn(RELBOX.el));
-    else { const at = place(rsh, rsh); if (at && at.before) at.before.before(fadeIn(RELBOX.el)); }
+    list.append(fadeIn(RELBOX.el));
+    edgeRow(RELBOX.el.querySelector(".ct-rel-grid"));
   }
   // Top stories: only when the results look like news (hot). Drawn in this same pass, before paint, and only if the
   // News answer started at page load is already in hand; otherwise nothing is added and the search is remembered,
@@ -10316,9 +10362,13 @@ const glHead = (a) => {
   if (a.what) head.append(mk("span", "ct-tb-mut", ` · ${a.what}`));
   return head;
 };
+// v210 (NEXT task 13a2, Alex: "all of the snippets look ugly as hell"): facts are one aligned list (labels in one
+// column, values in the next; every device), labels start with a capital, and a filler word the model left at the
+// start of a value goes ("price currently $129" -> "Price $129")
+const glVal = (v) => String(v || "").replace(/^(?:currently|presently|right now|now|as of now|today)[:,]?\s+(?=\S)/i, "");
 const glKV = (facts) => {
   const g = mk("div", "ct-tb-kv");
-  facts.forEach((f) => { const c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); c.title = `${f.k}: ${f.v}`; g.append(c); });
+  facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; g.append(c); });
   return g;
 };
 const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
@@ -10329,7 +10379,19 @@ const glCmd = (cmd) => {
   r.append(b);
   return r;
 };
-const glSum = (t) => (t ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
+// The closing summary only when it says something the facts don't (v210, Alex: "the summary sentence just repeats the
+// three facts"): most of its words already in the name/facts = left out. Never the Wikipedia article's own paragraph
+// (SNIPPETS: no quote, the card's facts are the answer; snipBody passes no text for kind "kp").
+const SUM_STOP = new Set("the and for with from that this are was were has have its it's into than then their there also which who what when where about over more most very can will been being such other".split(" "));
+const glSumNew = (t, facts, name) => {
+  const ws = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [];
+  const have = new Set(ws(`${name || ""} ${(facts || []).map((f) => `${f.k} ${f.v}`).join(" ")}`));
+  const own = ws(t).filter((w) => w.length >= 3 && !SUM_STOP.has(w));
+  if (!own.length) return false;
+  const hit = own.filter((w) => have.has(w) || [...have].some((h) => h.length >= 4 && w.length >= 4 && (h.startsWith(w) || w.startsWith(h)))).length;
+  return (facts || []).length < 2 || hit / own.length < 0.6;
+};
+const glSum = (t, facts, name) => (t && (!facts || glSumNew(t, facts, name)) ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
 const snipBody = (tx, a) => {
   tx.replaceChildren();
   if (a.kind !== "info") { tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`)); return; } // no facts and no AI: the plain line (v187: never a quoted sentence)
@@ -10339,7 +10401,7 @@ const snipBody = (tx, a) => {
   const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
   if (f === "answer") {
     tx.append(glHead(a));
-    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum));
+    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum, facts, `${a.name} ${g.lead || ""}`));
   } else if (f === "steps") {
     if (a.name) tx.append(glHead(a));
     if (g.cmd) tx.append(glCmd(g.cmd));
@@ -10373,7 +10435,7 @@ const snipBody = (tx, a) => {
     if (g.ctx && f !== "software") tx.append(f === "place" ? mk("div", "ct-snip-s", g.ctx) : muted(g.ctx));
     if (facts.length) tx.append(glKV(facts));
     if (g.cmd) tx.append(glCmd(g.cmd));
-    put(glSum(g.sum || a.x));
+    put(glSum(g.sum || (a.from === "kp" ? "" : a.x), facts, `${a.name} ${a.what || ""} ${g.lead || ""}`));
   }
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
@@ -10445,7 +10507,9 @@ const snipAI = (box, on) => {
     box.classList.remove("ct-snip-load");
     // No answer: why, in the same lines (no model set at all, or the model didn't answer)
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
-    tx.replaceChildren(mk("span", "ct-snip-s", t || why));
+    // v210: the box has no label row any more; AI text is marked by its own ✦ at the start
+    const sp = mk("span", "ct-snip-s"); sp.append(mk("span", "ct-ai-star", "✦ "), t || why);
+    tx.replaceChildren(sp);
     snipFit(tx);
   });
 };
@@ -10706,7 +10770,7 @@ const meanRow = (chips) => {
     if (c.title) a.title = c.title;
     row.append(a);
   }
-  return row;
+  return edgeRow(row);
 };
 const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.classList.contains("ct-mean")) m.after(el); else list.prepend(el); };
 const meanPass = () => {
@@ -11415,7 +11479,7 @@ html:root {
   --text-snippet: #bac2de !important;
   --text-cite: #9399b2 !important;
   --text-link: #89b4fa !important;
-  --text-link-visited: #cba6f7 !important;
+  --text-link-visited: #b4befe !important; /* v210: lavender, quieter than mauve (task 13e) */
   --primary: #89b4fa !important;
   --primary-hover: #74c7ec !important;
   --search-bar-bg: #313244 !important;
@@ -12498,6 +12562,68 @@ img.ct-ld { opacity: 0 !important; }
    while it has text (a search with no hits). */
 #settings-search-no-results:empty, #settings-search-no-results[hidden] { display: none !important; }
 
+/* ===== v210 (NEXT task 13, Alex 2026-12-07: "i cant lie this shit is still ugly as fuck"): one look, phone + PC =====
+   Hierarchy: only result titles are link blue; the top box's name, fact values, meaning chips and related searches are
+   plain text in the page's own colours; visited titles a quieter lavender (--text-link-visited, top of this file). */
+/* Top box: no header ("does it really need to say at a glance every time"): the label stays for screen readers only;
+   the ✦ AI switch sits at the top right, the first line flows around it (a float the size of the switch), and the box
+   loses the label row's 24 px (152 px: six lines + 8; the AI spot moves its ⌄ up beside its label to match) */
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 152px; }
+#at-a-glance > .ct-ans.ct-snip-open { height: auto; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-label { position: absolute; top: 0; right: 0; z-index: 1; height: 24px; line-height: 24px; gap: 0; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#at-a-glance > .ct-ans .ct-snip-ai { height: 24px; line-height: 24px; min-width: 72px; padding: 0 10px; border-radius: 12px; font-size: 12px; color: var(--text-secondary); }
+#at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; height: 144px; }
+#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: 84px; height: 24px; }
+#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 96px; }
+.ct-tb-pic { clear: right; margin-top: 0; }
+.ct-snip .ct-ai-star { color: var(--text-secondary); }
+/* the name reads as the box's title (plain text, a link only on hover), the what-it-is line quieter */
+.ct-info-n { color: var(--text-primary); font-size: 17px; }
+.ct-info-n:is(a):hover { text-decoration: underline; }
+/* Facts: one aligned list on every device (labels in one column, values in the next), never a ragged 2-column grid */
+.ct-snip > .ct-tb-kv { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); column-gap: 14px; }
+.ct-snip > .ct-tb-kv > .ct-tb-f { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.ct-tb-f > .ct-info-k { max-width: none; font-size: 14px; color: var(--text-secondary); }
+.ct-tb-f > b { font-weight: 500; color: var(--text-primary); }
+@supports not (grid-template-columns: subgrid) {
+  .ct-snip > .ct-tb-kv > .ct-tb-f { display: flex; }
+  .ct-tb-f > .ct-info-k { flex: 0 0 8.5em; }
+}
+/* AI spot: ⌄ beside its label, the spot 152 px like the box above (no shift when one replaces the other) */
+#at-a-glance > .ct-ai { height: 152px; }
+#at-a-glance > .ct-ai > .ct-ai-more { position: absolute; top: 0; right: 0; height: 22px; line-height: 22px; min-width: 44px; text-align: right; font-size: 16px; color: var(--text-secondary); }
+#at-a-glance > .ct-ai > .ct-ai-more::after { content: ""; position: absolute; inset: -11px 0; }
+/* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
+   never cut mid-word at a hard edge */
+.ct-mean-a { color: var(--text-primary) !important; border-color: rgba(88, 91, 112, .6); }
+.ct-mean-cur { background: var(--bg-hover, #45475a); }
+:is(.ct-mean, .ct-rel-grid).ct-edge-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+:is(.ct-mean, .ct-rel-grid).ct-edge-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
+:is(.ct-mean, .ct-rel-grid).ct-edge-l.ct-edge-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
+/* Related searches: one compact sideways row of chips at the end of page 1 (page/08), small heading */
+#ct-related { margin: 12px 0; }
+#ct-related h3 { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-secondary); margin: 0 0 8px; }
+#ct-related .ct-rel-grid { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+#ct-related .ct-rel-grid::-webkit-scrollbar { display: none; }
+#ct-related a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid rgba(88, 91, 112, .6); border-radius: 16px; background: none; font-size: 14px; line-height: 20px; max-width: 80%; }
+@media (hover: hover) { #ct-related a:hover { background: var(--bg-light); } }
+@media (pointer: coarse) { #ct-related a { min-height: 40px; border-radius: 20px; padding: 0 14px; } }
+@media (max-width: 767px) { #ct-related .ct-rel-grid { grid-template-columns: none; } }
+/* Box headings ("More from <site>", Discussions, Videos...) sized like a result title's neighbours, not above them;
+   "More …" buttons are a compact chip, not a full-width bar */
+.ct-gh { font-size: 16px; line-height: 22px; font-weight: 500; margin: 0 0 8px; color: var(--text-primary); }
+.ct-more { width: auto; display: inline-flex; height: 36px; padding: 0 16px; margin-top: 10px; border-radius: 18px; font-size: 13px; color: var(--text-secondary); }
+.ct-more:hover { color: var(--text-primary); }
+@media (max-width: 767px) and (pointer: coarse) { .ct-gh { font-size: 16px; line-height: 22px; } .ct-more { height: 40px; border-radius: 20px; } }
+/* Wide windows (v210, task 13e: "at 1270 px the column sits left with a wide empty right side"): on list tabs the
+   header, tabs and results keep one shared left edge, which now grows to centre the 44rem column once that is wider
+   than the old gutter (a smooth max(), so nothing jumps while resizing). Images/Videos keep the full width. */
+@media (min-width: 768px) {
+  #results-page:not(:has(#results-layout.media-mode)), #results-page.centered-mode:not(:has(#results-layout.media-mode)) { --ct-gut: max(clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem), calc((100vw - 44rem) / 2)); }
+}
+
 '@)
 [IO.File]::WriteAllText("$t\setcss.js", @'
 const fs = require("fs");
@@ -13092,7 +13218,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v209): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v210): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
