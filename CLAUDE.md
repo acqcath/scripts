@@ -10,8 +10,7 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    (`- <UTC> task N: done vNNN ; next: <startable tasks or none>`; release.sh refuses a release without it). Never
    call create_trigger from a lane (scheduled runs can't, and the control chat owns all scheduled tasks); never a
    timer/polling scheduled task (the user, 2026-12-06: wastes tokens). Startable tasks named on that line are started by
-   the PC job itself on its release wake (v200, autoupdate-job.ps1 `Start-Lanes`; it toasts "reply 'go' in the degoog
-   control chat" only if its start fails).
+   the PC job itself on its release wake (v200, autoupdate-job.ps1 `Start-Lanes`; a failed start becomes a Needs Alex note, task 8).
 Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never opens a lane, scheduled-task or reports
    chat, so nothing written there reaches them and no request made there will ever be answered or fulfilled. In those
    chats: no summaries, no questions; the final reply is ONE word (`done`, `waiting` or `blocked`). Everything worth
@@ -20,9 +19,9 @@ Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never op
 Pertinent news must reach Alex unasked and never get lost (Alex, 2026-12-07). Pertinent = something only they can do,
    or degoog broken/degraded in a way they'd notice and no lane can fix now. For each: (1) add a line to NEXT.md
    "## Needs Alex" (`- <UTC> <self-contained message, action last>`; only the control chat removes it, once done);
-   (2) nothing else: Alex has notifications off (2026-12-07), so no PushNotification. They see each line unasked
-   where they already look: a note at the top of degoog itself until it's done (NEXT task 8) and a PC toast (task 7);
-   the control chat also restates them. Nothing
+   (2) nothing else: Alex wants NO notifications (2026-12-07: no pushes, no toasts; "all the claude and degoog shit better stay on claude and degoog"). They see each line unasked
+   where they already look: a note at the top of degoog itself until it's done (NEXT task 8); the control chat also
+   restates them. Nothing
    else is pertinent: no release summaries, no FYI pushes.
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
 Messages to the user (the control chat or a chat they opened): when they must do something, it is the LAST line, fully bold, starting
