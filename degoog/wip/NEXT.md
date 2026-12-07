@@ -30,6 +30,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
+19. FIRST (before 17, 18). Speed (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow right now").
+   Big work: gate it. Speed is measured, not judged by eye (GATE.md). Feed at 18:29 UTC, v211, n 50 (ms): glance 2854
+   (top box; glBy chat 5169 over 5, model Qwen3-1.7B on the PC), prod 778, rank 182, kp 178, hook 147, gpu 143, queue 20;
+   engines Bing ~138, Brave Images ~720. Goal: time to first useful result and time to a complete page, phone over
+   tailscale + PC, every tab; first measure end to end where the wait actually is (server, engines, AI, page JS, network),
+   then fix the biggest costs at the source: nothing on the page may wait on the AI/top box (results first, box fills in
+   without shifting anything), cache what repeats, drop or defer work that doesn't earn its time (PRINCIPLES 9, 11).
+   Report before/after numbers on the feed and in QUICKSTART; the control chat tells Alex what changed.
+
 1. [claimed 2026-12-07 18:18:32] [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Since v205 the
    counts survive releases and fixed probe searches add to `ladder.pr` (GATE v205: if `pr` and the real counts disagree
