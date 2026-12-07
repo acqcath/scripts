@@ -5,7 +5,7 @@ const R = (url, pos = {}, ctRel) => ({ url, title: url, snippet: "", ctPos: pos,
 
 test("rk: intent target picked without any order", () => {
   const rs = [R("https://forum.example/r/x/1"), R("https://www.quillmartblooms.com/shop"), R("https://en.wikipedia.org/wiki/Quillmart")];
-  expect(S.rkTarget("quillmart blooms", rs)).toEqual({ k: "nav", key: "quillmartblooms.com/shop" });
+  expect(S.rkTarget("quillmart blooms", rs)).toEqual({ k: "nav", key: "@quillmartblooms.com" });
   expect(S.rkTarget("quillmart", [rs[0], rs[2]])).toEqual({ k: "item", key: "en.wikipedia.org/wiki/quillmart" });
   expect(S.rkTarget("zorbel", [R("https://en.wikipedia.org/wiki/Zorbel_(song)")]).k).toBe("item");
   expect(S.rkTarget("how do zorbels hum", [R("https://a.example/1", {}, 0.2), R("https://b.example/2", {}, 0.9)])).toEqual({ k: "info", key: "b.example/2" });
@@ -44,6 +44,38 @@ test("rk: top-3 per order, real vs probe buckets, page report", () => {
 
 test("rk: counters saved and read back under their tag", () => {
   const snap = S.ctrSnap();
-  expect(snap.tags.rk).toBe("v207");
+  expect(snap.tags.rk).toBe("v211");
   expect(Array.isArray(snap.rk.nav)).toBe(true);
+});
+
+test("rk v211: a site's name puts that site first when an engine has it top 3", () => {
+  const sp = (i) => ({ Startpage: i }), bg = (i) => ({ Bing: i });
+  // Startpage: 2 threads, then the site 4th; Bing has the site 1st
+  const rs = () => [R("https://forum.example/t/1", sp(0)), R("https://forum.example/t/2", sp(1)), R("https://q.example/a", sp(2)), R("https://www.zorbelflora.com/", { ...sp(3), ...bg(0) }), R("https://q.example/b", sp(4))];
+  const a = { results: rs() };
+  S.googleLead(a, "zorbel flora");
+  expect(a.results[0].url).toBe("https://www.zorbelflora.com/");
+  expect(a.results.slice(1).map((r) => r.url)).toEqual(["https://forum.example/t/1", "https://forum.example/t/2", "https://q.example/a", "https://q.example/b"]);
+  // no engine has it top 3: nothing moves
+  const b = { results: rs().map((r) => (r.url.includes("zorbel") ? { ...r, ctPos: { Startpage: 3, Bing: 5 } } : r)) };
+  S.googleLead(b, "zorbel flora");
+  expect(b.results[0].url).toBe("https://forum.example/t/1");
+  // not a site's name (4+ words / a question): nothing moves
+  const c = { results: rs() };
+  S.googleLead(c, "is zorbel flora any good");
+  expect(c.results[0].url).toBe("https://forum.example/t/1");
+  // a lowered site (score below its pre-rule score) is never moved up
+  const d = { results: rs().map((r) => (r.url.includes("zorbel") ? { ...r, score: 1, ctBase: 5 } : r)) };
+  S.googleLead(d, "zorbel flora");
+  expect(d.results[0].url).not.toBe("https://www.zorbelflora.com/");
+  // the page's report: a hidden target counts as hid; pgDg tracks the server's top 3 on reported searches
+  const e = { results: rs() }, pre = S.rkPre(e);
+  S.googleLead(e, "zorbel flora");
+  S.rkAdd(e, "zorbel flora", {}, pre, "");
+  const n0 = S.rkStatus().nav;
+  expect(S.rkPage("zorbel flora", [["https://forum.example/t/1"]], ["https://zorbelflora.com/about"])).toBe(true);
+  const n1 = S.rkStatus().nav;
+  expect(+n1.hid).toBe((+n0.hid || 0) + 1);
+  expect(n1.pgDg.split("/")[0]).toBe(String(+((n0.pgDg || "0/0").split("/")[0]) + 1));
+  expect(S.rkStatus().navLed >= 2).toBe(true);
 });

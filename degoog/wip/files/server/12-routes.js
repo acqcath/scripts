@@ -459,7 +459,7 @@ export const routes = [
     // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s) }); },
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
   },
   {
     // Page-load timings from the page (milliseconds only), last 60 kept in perf.json for the installer's self-check

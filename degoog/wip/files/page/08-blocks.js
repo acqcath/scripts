@@ -247,7 +247,8 @@ const rkReport = (key) => {
       if (searchId() !== key || !webTab) return;
       const q = new URLSearchParams(location.search).get("q") || "", list = document.getElementById("results-list");
       if (!q || !list || Number(new URLSearchParams(location.search).get("page") || 1) > 1) return;
-      bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list) })).catch(() => {});
+      const h = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display === "none").slice(0, 30).map((el) => { const x = el.querySelector("a.result-title"); return x ? x.href : ""; }).filter(Boolean); // v211: results the page hid (cap, copies)
+      bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list), h })).catch(() => {});
     } catch {}
   }, 5000);
 };

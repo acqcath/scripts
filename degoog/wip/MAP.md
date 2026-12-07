@@ -379,7 +379,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (467 lines)
+## server/11-rank.js (500 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -410,15 +410,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiOnTopic` :309
   - `widen` :310
 - **Google's order leads (v153)** :340
-  - `googleLead` :350
-  - `leadStatus` :366
-- **Engine health from your own searches (v152)** :368
-  - `engFailing` :374
-  - `engAdd` :375
-  - `engStatus` :389
-  - `ctResults` :395
-  - `prodWith` :429
-  - `rankPart` :436
+  - `navLead` :355
+  - `googleLead` :376
+  - `googleLead0` :384
+  - `leadStatus` :399
+- **Engine health from your own searches (v152)** :401
+  - `engFailing` :407
+  - `engAdd` :408
+  - `engStatus` :422
+  - `ctResults` :428
+  - `prodWith` :462
+  - `rankPart` :469
 
 ## server/12-routes.js (606 lines)
   - `statusNow` :7
@@ -532,19 +534,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ladSum` :63
   - `ladderStatus` :64
 
-## server/15-rk.js (85 lines)
-  - `rkNew` :16
-  - `rkKey` :20
-  - `rkWiki` :21
-  - `rkNorm` :22
-  - `rkTarget` :24
-  - `engOrder` :41
-  - `top3` :42
-  - `rkPre` :44
-  - `rkAdd` :46
-  - `rkPage` :69
-  - `rkSum` :83
-  - `rkStatus` :84
+## server/15-rk.js (99 lines)
+  - `rkNew` :23
+  - `rkKey` :27
+  - `rkWiki` :28
+  - `rkHost` :29
+  - `rkK` :30
+  - `rkFix` :32
+  - `rkNorm` :33
+  - `rkTarget` :35
+  - `engOrder` :52
+  - `top3` :53
+  - `rkPre` :55
+  - `rkAdd` :57
+  - `rkPage` :81
+  - `rkSum` :97
+  - `rkStatus` :98
 
 ## server/16-probe.js (107 lines)
   - `prNorm` :38
@@ -720,7 +725,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :285
   - `noUsage` :297
 
-## page/08-blocks.js (458 lines)
+## page/08-blocks.js (459 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -749,7 +754,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `placeAt` :216
   - `rkSlots` :232
   - `rkReport` :242
-  - `groups` :254
+  - `groups` :255
 
 ## page/09-answers.js (523 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2

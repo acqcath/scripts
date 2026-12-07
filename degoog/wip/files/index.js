@@ -3577,7 +3577,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
-  try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
+  try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
   // personalized order uses it only if it's in hand by then: it never adds a wait
   const pv = {};
@@ -3696,9 +3696,42 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // it never reorders.
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
-export const googleLead = (result) => {
+// v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
+// "something borrowed blooms" had 2 reddit threads above the brand's own site, and the ranking check (rk.nav, 2026-12-07)
+// had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
+// has that site in its own top 3, so a look-alike name deep in the list never jumps up; not a site you Lowered or an
+// anti-SEO-listed one; pictures stay first. Its first result moves; the rest of the order is unchanged.
+const navLead = (rs, q, tier) => {
+  const nav = navName(q);
+  if (!nav) return false;
+  const host = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
+  const named = (h) => h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
+  const best = new Map(); // host -> its best position in any engine's own order (0 = first)
+  for (const r of rs) {
+    const h = host(r);
+    if (!h || !named(h) || tier(r) === 2 || r.visual) continue;
+    const p = r.ctPos ? Math.min(...Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v)) : Infinity;
+    best.set(h, Math.min(best.get(h) ?? Infinity, p));
+  }
+  const site = [...best].filter(([, p]) => p <= 2).sort((a, b) => a[1] - b[1])[0];
+  if (!site) return false;
+  const i = rs.findIndex((r) => host(r) === site[0] && !r.visual);
+  const at = rs.findIndex((r) => !r.visual);
+  if (i <= at) return false;
+  const [r] = rs.splice(i, 1);
+  rs.splice(at, 0, r);
+  return true;
+};
+export const googleLead = (result, q = "") => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
+  const led0 = googleLead0(result);
+  try { if (q && navLead(result.results, q, (r) => (seoListed(r.url) || (typeof r.ctBase === "number" && typeof r.score === "number" && r.score < r.ctBase) ? 2 : 1))) NAVL.n++; } catch {}
+  return led0;
+};
+export const NAVL = { n: 0 };
+const googleLead0 = (result) => {
+  const rs = result.results;
   // v185: a site on the public anti-SEO lists (server/06 seoListed) is in the Lowered tier unless you Prefer it
   const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 || seoListed(r.url) ? 2 : 1; };
   const ks = rs.map((r, i) => ({ r, i, g: gPos(r), t: tier(r) }));
@@ -4274,7 +4307,7 @@ export const routes = [
     // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s) }); },
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
   },
   {
     // Page-load timings from the page (milliseconds only), last 60 kept in perf.json for the installer's self-check
@@ -4940,17 +4973,28 @@ export const ladderStatus = () => ({ pr: ladSum(LADP), n: LAD.n, snip: LAD.snip,
 //   sp   = Startpage's (Google's) own order (ctPos)       vote = degoog's merge (score) order, before googleLead
 //   bing = Bing's own order (fallback candidate)          dg   = what the server sends (googleLead, site rules, lists)
 //   pg   = what the page really shows: slots = results and boxes in #results-list (page/08 rkReport -> /rkp)
+// v211 (task 14, first read): a search naming a site that some engine has in its top 3 gets that site first (server/11
+// googleLead navLead); see QUICKSTART "Ranking check" for the numbers each decision came from.
 // Kill signal (task 14): dg or pg top-3 rate below sp's = the stage between them moves good results down: vote<sp
 // on searches Startpage missed = the fallback; dg<sp where sp answered = googleLead's tiers; pg<dg = the page
 // (site cap/copies, boxes above: `box` counts page reports with a box above a target the server had in its top 3).
 // Real searches count in RK, the fixed probe searches (16-probe.js, now with sites/known items added) in RKP
 // (status `rk.pr`); the installer's self-check nowhere. Saved across restarts with the other counters (16-probe).
-const rkNew = () => ({ nav: Array(11).fill(0), item: Array(11).fill(0), info: Array(11).fill(0) });
-// per kind: [0 n, 1 spN, 2 sp, 3 dg, 4 dgSp, 5 vote, 6 bingN, 7 bing, 8 pgN, 9 pg, 10 box]
+// v211: a nav target is the SITE (its host), not one page of it: "Startpage had the site's home page 1st" used to
+// miss when the merge's first page of that site was another page (nav sp 5/13 vs bing 12/13 on 2026-12-07).
+// pgDg = the server had the target top 3 on searches the page reported (pg vs dg on the same searches);
+// hid = page misses where the target was on the page but hidden (site cap, folded copy/look-alike).
+const RKL = 13;
+const rkNew = () => ({ nav: Array(RKL).fill(0), item: Array(RKL).fill(0), info: Array(RKL).fill(0) });
+// per kind: [0 n, 1 spN, 2 sp, 3 dg, 4 dgSp, 5 vote, 6 bingN, 7 bing, 8 pgN, 9 pg, 10 box, 11 pgDg, 12 hid]
 export const RK = rkNew(), RKP = rkNew();
 const RKC = new Map(); // normalized search -> {k, key, dg, t}: what the page's report is checked against (last 40, 10 min)
 const rkKey = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^(www|m)\./, "") + x.pathname.replace(/\/$/, "")).toLowerCase(); } catch { return ""; } };
 const rkWiki = (u) => { try { const x = new URL(u); return /(^|\.)wikipedia\.org$/i.test(x.hostname) && x.pathname.startsWith("/wiki/") ? decodeURIComponent(x.pathname.slice(6)) : ""; } catch { return ""; } };
+const rkHost = (u) => { try { return "@" + new URL(u).hostname.replace(/^(www|m)\./, "").toLowerCase(); } catch { return ""; } };
+const rkK = (k, u) => (k === "nav" ? rkHost(u) : rkKey(u));
+// counters read back from an older save: padded to RKL; v207's nav counts compared pages, not sites: dropped
+export const rkFix = (old) => { for (const R of [RK, RKP]) for (const k in R) { if (old === "v207" && k === "nav") R[k] = Array(RKL).fill(0); while (R[k].length < RKL) R[k].push(0); } };
 const rkNorm = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // rs = results in degoog's merge order (vote). Returns {k, key} or null (no target = not counted)
 export const rkTarget = (q, rs) => {
@@ -4959,7 +5003,7 @@ export const rkTarget = (q, rs) => {
   const nav = navName(q);
   if (nav) {
     const hit = xs.find((r) => { let h = ""; try { h = new URL(r.url).hostname.toLowerCase(); } catch {} const ls = h.split(".").slice(0, -1).filter((l) => l !== "www"); return ls.some((l) => navDist(nav, l) <= 1); });
-    if (hit) return { k: "nav", key: rkKey(hit.url) };
+    if (hit) return { k: "nav", key: rkHost(hit.url) };
   }
   const n = rkNorm(q), n2 = n.replace(/^the /, "");
   if (n) {
@@ -4971,7 +5015,7 @@ export const rkTarget = (q, rs) => {
   return best ? { k: "info", key: rkKey(best.url) } : null;
 };
 const engOrder = (rs, re) => rs.map((r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (re.test(k) && !/image|news|video/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return [b, r]; }).filter((x) => x[0] != null).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-const top3 = (list, key) => list.slice(0, 3).some((r) => rkKey(r.url) === key);
+const top3 = (list, t) => list.slice(0, 3).some((r) => rkK(t.k, r.url) === t.key);
 // before googleLead: degoog's merge order, as addresses
 export const rkPre = (result) => (result && Array.isArray(result.results) ? result.results.map((r) => r && r.url) : null);
 // after the results hook: count this search (pk = probeKind: "probe" -> RKP, "self" -> nowhere)
@@ -4985,35 +5029,38 @@ export const rkAdd = (result, query, params, pre, pk) => {
   const t = rkTarget(q, vote);
   if (!t) return;
   const C = (pk === "probe" ? RKP : RK)[t.k];
-  const sp = engOrder(rs, /startpage|google/i), bing = engOrder(rs, /bing/i), dg = top3(rs, t.key);
+  const sp = engOrder(rs, /startpage|google/i), bing = engOrder(rs, /bing/i), dg = top3(rs, t);
   C[0]++;
-  if (sp.length >= 3) { C[1]++; if (top3(sp, t.key)) C[2]++; if (dg) C[4]++; }
+  if (sp.length >= 3) { C[1]++; if (top3(sp, t)) C[2]++; if (dg) C[4]++; }
   if (dg) C[3]++;
-  if (top3(vote, t.key)) C[5]++;
-  if (bing.length >= 3) { C[6]++; if (top3(bing, t.key)) C[7]++; }
+  if (top3(vote, t)) C[5]++;
+  if (bing.length >= 3) { C[6]++; if (top3(bing, t)) C[7]++; }
   if (pk !== "probe") {
     RKC.set(rkNorm(q), { k: t.k, key: t.key, dg, t: Date.now() });
     if (RKC.size > 40) RKC.delete(RKC.keys().next().value);
   }
   try { ctrSave(); } catch {}
 };
-// The page's report (route /rkp): slots = [[address, ...] per result or box, top to bottom], first 10. Counted once.
-export const rkPage = (q, slots) => {
+// The page's report (route /rkp): slots = [[address, ...] per result or box, top to bottom], first 10; hid = addresses
+// of results the page hid (cap, copies, look-alikes; v211). Counted once.
+export const rkPage = (q, slots, hid) => {
   const c = RKC.get(rkNorm(q));
   if (!c || Date.now() - c.t > 600000 || !Array.isArray(slots)) return false;
   RKC.delete(rkNorm(q));
-  const keys = slots.slice(0, 10).map((s) => (Array.isArray(s) ? s : [s]).slice(0, 12).map((u) => rkKey(String(u || ""))));
+  const keys = slots.slice(0, 10).map((s) => (Array.isArray(s) ? s : [s]).slice(0, 12).map((u) => rkK(c.k, String(u || ""))));
   const i = keys.findIndex((ks) => ks.includes(c.key));
   const C = RK[c.k];
   C[8]++;
+  if (c.dg) C[11]++;
+  if (i < 0 && Array.isArray(hid) && hid.slice(0, 30).some((u) => rkK(c.k, String(u || "")) === c.key)) C[12]++;
   if (i >= 0 && i < 3) C[9]++;
   // a box (a slot of more than one address, or one marked "box") above a target the server had in its top 3
   else if (c.dg && slots.slice(0, i < 0 ? 3 : i).some((s) => Array.isArray(s) && (s.length !== 1 || s[0] === "box"))) C[10]++;
   try { ctrSave(); } catch {}
   return true;
 };
-const rkSum = (R) => Object.fromEntries(Object.entries(R).filter(([, c]) => c[0]).map(([k, c]) => [k, { n: c[0], sp: `${c[2]}/${c[1]}`, dg: `${c[3]}/${c[0]}`, dgSp: `${c[4]}/${c[1]}`, vote: `${c[5]}/${c[0]}`, bing: `${c[7]}/${c[6]}`, ...(c[8] ? { pg: `${c[9]}/${c[8]}`, box: c[10] } : {}) }]));
-export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP) });
+const rkSum = (R) => Object.fromEntries(Object.entries(R).filter(([, c]) => c[0]).map(([k, c]) => [k, { n: c[0], sp: `${c[2]}/${c[1]}`, dg: `${c[3]}/${c[0]}`, dgSp: `${c[4]}/${c[1]}`, vote: `${c[5]}/${c[0]}`, bing: `${c[7]}/${c[6]}`, ...(c[8] ? { pg: `${c[9]}/${c[8]}`, pgDg: `${c[11] || 0}/${c[8]}`, box: c[10], hid: c[12] || 0 } : {}) }]));
+export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP), navLed: NAVL.n }); // navLed: searches navLead moved (v211)
 // ----- server/16-probe.js: probe searches + saved counters, so data waits don't hang on Alex's own searching -----
 // NEXT task 11 (v205, GATE.md v205). Why: tasks 1, 2 and 5 waited hours for counts (ladder n >= 30, blk.altP >= 20)
 // that (a) lived in memory only, so every release's restart set them back to 0 (feed 2026-12-07: blk 0/0 at each new
@@ -5067,7 +5114,7 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v207", rel: "v210" };
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210" };
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
 export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
@@ -5077,7 +5124,7 @@ export const ctrApply = (j) => {
   const t = j.tags || {};
   if (t.lad === CTR_TAGS.lad) { ctrPut(LAD, j.lad); ctrPut(LADP, j.ladp); }
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
-  if (t.rk === CTR_TAGS.rk) { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); }
+  if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
   if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };

@@ -56,20 +56,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-14. [claimed 2026-12-07 18:16:30] [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Act on the ranking numbers (Alex, 2026-12-07:
-   "can u review that the rankings for shit are actually helpful"). v207 measures, per page-1 Web search, whether the
-   intent's best result (nav = the site named, item = the Wikipedia article named like the search, info = reranker's
-   best; picked without looking at any order, server/15-rk `rkTarget`) is in the top 3 of: `sp` Startpage's own order,
-   `vote` degoog's merge order, `bing` Bing's order, `dg` what the server sends (googleLead), `pg` what the page shows
-   (results + boxes as slots; `box` = page misses with a box above a target the server had top 3). Feed: `rk.<kind>`
-   {n, sp, dg, dgSp (dg on searches Startpage answered), vote, bing, pg, box}; probes (14 nav/item searches added) in
-   `rk.pr`. Apply GATE v207's kill signal stage by stage, write the numbers into QUICKSTART "Ranking check", fix/remove
-   the stage responsible (big work: gate it): dgSp < sp = googleLead's tiers (site rules / anti-SEO lists); vote and dg
-   below sp on searches Startpage missed = the fallback (use Bing's order when `bing` beats `vote`); pg < dg = page
-   (site cap/copies, contentAsk lead swap, boxes placed above: Related searches/Discussions; coordinate with task 13,
-   which owns Related searches' place and the dictionary result). Alex's screenshots (v206): `something borrowed
-   blooms` had 2+ reddit threads and Related searches above the brand's own site; `something` had r/beatles at #1.
-   Note: feed `lead` (53/141 on 2026-12-07) counts every tab, not only Web; don't read it as Startpage missing.
+14. [wait: rk.nav n >= 30 or rk.info pg n >= 30 (v211 counters; Alex's word on site searches decides sooner)] Ranking check, second read (Alex, 2026-12-07:
+   "can u review that the rankings for shit are actually helpful"). First read done in v211 (numbers + reading in
+   QUICKSTART "Ranking check"): googleLead and the vote fallback stay; site-name searches now lead with the named site
+   when an engine has it top 3 (server/11 navLead). Next, by GATE v211's kill signal: (a) `rk.nav` by site at n >= 30:
+   dg below sp or bing = drop/fix navLead; (b) `rk.info` pg vs `pgDg` (same searches) at pg n >= 30: gap > 15 points
+   with `hid` > half the misses = the page's site cap/copies hide the best result (planPage cap 2 in core.js): let
+   a reranker-best result through the cap; gap with few `hid` = boxes or the contentAsk lead swap (`box` counts boxes
+   above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
+   Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
@@ -89,3 +84,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 07:32 task 15 (usage-proof lanes): done v208 ; next: 13 (its 06:02 claim is dead: the PC restarts it on this release's wake)
 - 2026-12-07 10:20 task 16 (resume after a cut-off): done v209 ; next: none (13 claimed; 1, 2, 4, 5, 10, 14 wait)
 - 2026-12-07 10:55 task 13 (Web looks ugly): done v210 ; next: none (13 re-waits on `rel.n` >= 50: keep or drop Related searches)
+- 2026-12-07 18:20 task 14 (rankings helpful?): done v211 (site-name searches: the named site leads when an engine has it top 3; googleLead + fallback kept by the numbers; rk measures sites + pgDg/hid) ; next: none (14 re-waits on rk.nav or info pg n >= 30)
