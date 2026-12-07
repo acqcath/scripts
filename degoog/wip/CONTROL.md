@@ -31,7 +31,9 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    A `signin` note (the PC's Claude CLI signed out; nothing on the PC asks, v204) or Alex saying 'sign the PC back in':
    drop task 10's `[wait: ...]` and start it here (the signed-out PC can't start lanes).
 3. Start lanes: one one-shot `create_trigger` per startable task (not `[wait: ...]`, not live), top of "## Open" first, at most 2 lanes
-   running overnight, 1 from 10:00 to 23:00 New York time (v208, task 15: a claim is live while its stamp or a push to branch
+   at any hour, never two live lanes with the same `[area: x]` (Alex 2026-12-07: "i will always have room to use claude
+   myself ... just do whatever is optimal for token usage for the week and also doesnt unnecessarily take up extra
+   time": parallel lanes cost no extra tokens, only same-area lanes do, by clashing; no daytime cap) (v208, task 15: a claim is live while its stamp or a push to branch
    `lane-tN` (`gh api repos/acqcath/scripts/branches/lane-tN`) is < 30 min old; a dead one is restarted like an unclaimed task,
    the new chat's `lane.sh claim` takes it over; a task a Lane log line < 15 min old names as
    startable, still unclaimed = the PC may be starting it right now: leave it), `run_once_at` = now + 1 min, prompt
