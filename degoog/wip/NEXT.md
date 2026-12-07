@@ -41,13 +41,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
-7. [claimed 2026-12-07 03:08] PC backup for "## Needs Alex" (Alex, 2026-12-07: pertinent stuff must reach him even if he never asks, never lost):
+7. [claimed 2026-12-07 03:08] PC backup for "## Needs Alex" (Alex, 2026-12-07: pertinent stuff must reach them even if they never asks, never lost):
    in ../autoupdate-job.ps1, on every wake it already has (no new timer), read NEXT.md from main; for each line under
    "## Needs Alex" not yet toasted (remember hashes in %LOCALAPPDATA%\clean-titles\needs-toasted.txt), show the
    existing toast with that line's text. Also put the count on the status feed as `needs`. Small; no GATE needed
    beyond one line. Test: a fake Needs Alex line toasts once, not twice.
-8. [wait: task 7 released] Needs Alex on degoog's page (Alex, 2026-12-07: notifications are off; he never opens
-   scheduled chats; pertinent items must still reach him unasked and never get lost). Extend task 7's job step to
+8. [wait: task 7 released] Needs Alex on degoog's page (Alex, 2026-12-07: notifications are off; they never opens
+   scheduled chats; pertinent items must still reach them unasked and never get lost). Extend task 7's job step to
    hand the "## Needs Alex" lines to degoog (server data the plugin can read), and show them as one small note at
    the top of Web on every device, reusing the "fixed" note's look; unlike that note it stays on every load until the
    line leaves NEXT.md (control chat deletes it once done). Same module as task 7, so it waits for that release.
