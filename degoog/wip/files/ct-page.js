@@ -1,5 +1,5 @@
-// clean-titles v211
-const CT_VER = "v211";
+// clean-titles v212
+const CT_VER = "v212";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3120,7 +3120,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -3515,6 +3515,21 @@ document.addEventListener("click", async (e) => {
 // AI scores them against the search in /qs, the results' own scale); before the first result worth less, not drawn
 // when it beats none of them; only questions worth the result they push down stay (CT.blockPick). No AI: after the
 // 3rd result, as before.
+const QA_ANS = new Map();
+// The answer: of the question's top 8 results, the passage the answer AI (a reranker on the PC's GPU) says answers it
+// best; too weak an answer = no answer. Without the AI: the first result with a description.
+const qaGet = (text) => QA_ANS.get(text) || QA_ANS.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`, BG).then((r) => (r.ok ? r.json() : null))
+  .then(async (sj) => {
+    // Only results about the question's own words ("nose", "dry"), not just its question word ("why")
+    const c = (sj && Array.isArray(sj.results) ? sj.results : []).filter((x) => x && x.url && x.snippet).slice(0, 8).filter((x) => CT.qaAbout(text, `${x.title || ""} ${x.snippet}`));
+    if (!c.length) return null;
+    const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").trim();
+    const j = await bridge("rank", {}, JSON.stringify({ q: text, d: c.map((x) => `${strip(x.title)}. ${strip(x.snippet)}`) })).catch(() => null);
+    if (!j || !Array.isArray(j.s)) return c[0];
+    let bi = -1;
+    j.s.forEach((v, i) => { if (typeof v === "number" && (bi < 0 || v > j.s[bi])) bi = i; });
+    return bi >= 0 && j.s[bi] >= 0.02 ? c[bi] : null; // the best of them unless none is about the question at all
+  }).catch(() => null)).get(text);
 let paaFor = "";
 // 3rd visible result right now (degoog can redraw the list after People also ask was requested)
 const paaAnchor = () => [...(document.getElementById("results-list")?.querySelectorAll(".result-item, .ct-grp") || [])].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"))[2];
@@ -3590,21 +3605,8 @@ const paa = () => {
       });
       // Answers are fetched as the box comes near the screen, so a tap shows one at once; a question no page answers
       // is taken out before you get to it (no "Search for" stand-ins); fewer than 2 left: no box
-      const ans = new Map();
-      // The answer: of the question's top 8 results, the passage the answer AI (a reranker on the PC's GPU) says answers it
-      // best; too weak an answer = no answer. Without the AI: the first result with a description.
-      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`, BG).then((r) => (r.ok ? r.json() : null))
-        .then(async (sj) => {
-          // Only results about the question's own words ("nose", "dry"), not just its question word ("why")
-          const c = (sj && Array.isArray(sj.results) ? sj.results : []).filter((x) => x && x.url && x.snippet).slice(0, 8).filter((x) => CT.qaAbout(text, `${x.title || ""} ${x.snippet}`));
-          if (!c.length) return null;
-          const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").trim();
-          const j = await bridge("rank", {}, JSON.stringify({ q: text, d: c.map((x) => `${strip(x.title)}. ${strip(x.snippet)}`) })).catch(() => null);
-          if (!j || !Array.isArray(j.s)) return c[0];
-          let bi = -1;
-          j.s.forEach((v, i) => { if (typeof v === "number" && (bi < 0 || v > j.s[bi])) bi = i; });
-          return bi >= 0 && j.s[bi] >= 0.02 ? c[bi] : null; // the best of them unless none is about the question at all
-        }).catch(() => null)).get(text);
+      // v212: one answer fetch shared with the top box's spare-line questions (page/09 qaOpen)
+      const get = qaGet;
       // One page answers one question: a page already answering another question isn't repeated under this one
       const used = new Map();
       const own = (text) => (top) => { if (!top) return null; const u = used.get(top.url); if (u && u !== text) return null; used.set(top.url, text); return top; };
@@ -5328,9 +5330,13 @@ const infoTop = (g, kind) => {
   return true;
 };
 const snipFit = (tx) => {
+  tx.querySelectorAll(".ct-tb-qs").forEach((x) => x.remove()); // v212: spare-line questions are re-laid each fit
   const ss = [...tx.querySelectorAll(".ct-snip-s")], pic = tx.querySelector(".ct-tb-pic"), box = tx.closest(".ct-ans");
   const over = () => tx.scrollHeight > tx.clientHeight + 1;
   tx.classList.remove("ct-clamp");
+  // v212 (SNIPPETS 2026-12-06 picks, long names): the name wraps to 2 lines; still too long = "· kind" goes first
+  const hd = tx.querySelector(".ct-tb-h"), kd = hd && hd.querySelector(".ct-tb-mut");
+  if (kd) { kd.hidden = false; if (hd.scrollHeight > hd.clientHeight + 1) kd.hidden = true; }
   ss.forEach((x) => { x.hidden = false; if (x.style.webkitLineClamp) { x.classList.remove("ct-tb-clamp"); x.style.webkitLineClamp = ""; } });
   if (pic) pic.hidden = false;
   // v188: the picture never costs a fact: it goes first when anything doesn't fit beside it
@@ -5347,7 +5353,103 @@ const snipFit = (tx) => {
   // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
   const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
   if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
+  if (!cut && !trunc && !over()) snipQs(tx, box);
 };
+// v212 (SNIPPETS 2026-12-06 picks, spare lines): whole lines the card leaves empty hold the next questions people ask
+// (the People also ask list /qs already fetched for this search, best fit first); a tap answers it inside the card
+// (qaOpen, same answer fetch as the PAA box) with a back arrow. Never on the AI answer, an opened card or an answer.
+const QS_MAX = 3;
+const snipQs = (tx, box) => {
+  if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.qa || !["info", "nosnip"].includes(box.dataset.kind)) return;
+  const j = ready("qs", searchId());
+  if (!j || !Array.isArray(j.q) || !j.q.length) return;
+  const lh = parseFloat(getComputedStyle(tx).lineHeight) || 24, top = tx.getBoundingClientRect().top;
+  const used = Math.max(0, ...[...tx.children].filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom - top));
+  const n = Math.min(QS_MAX, Math.floor((tx.clientHeight - used) / lh));
+  if (n < 1) return;
+  const q0 = curQ().trim().toLowerCase(), ix = j.q.map((t, i) => i).filter((i) => String(j.q[i]).trim().toLowerCase() !== q0);
+  if (Array.isArray(j.s) && j.s.length === j.q.length) ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
+  const wrap = mk("div", "ct-tb-qs");
+  for (const i of ix.slice(0, n)) { const t = String(j.q[i]).trim(), b = mk("button", "ct-tb-q", t.charAt(0).toUpperCase() + t.slice(1)); b.type = "button"; b.dataset.q = t; wrap.append(b); }
+  if (!wrap.children.length) return;
+  tx.append(wrap);
+  while (wrap.children.length && tx.scrollHeight > tx.clientHeight + 1) wrap.lastElementChild.remove();
+  if (!wrap.children.length) wrap.remove();
+};
+// The question's answer in the card: "← question" (tap = back to the card), the answer passage, its page
+const qaOpen = (box, text) => {
+  const tx = box.querySelector(".ct-snip");
+  if (!tx || !box._ans) return;
+  box.dataset.qa = text;
+  const back = mk("button", "ct-snip-s ct-tb-back", `← ${text.charAt(0).toUpperCase()}${text.slice(1)}`); back.type = "button"; back.setAttribute("aria-label", `Back to the card (${text})`);
+  tx.replaceChildren(back, ...[0, 1, 2].map(() => mk("span", "ct-ai-line")));
+  box.classList.add("ct-snip-load");
+  qaGet(text).then((top) => {
+    if (box.dataset.qa !== text) return;
+    box.classList.remove("ct-snip-load");
+    const kids = [back];
+    if (!top) kids.push(mk("div", "ct-snip-s", "No page answers this one directly."));
+    else {
+      // the page first (one short line), then the answer, which keeps whatever lines are left ("…", a tap opens it)
+      const a = mk("a", "ct-snip-s ct-tb-qsrc", cleanTitle(top.title || top.url, top.url)); a.href = top.url; a.rel = "noopener";
+      kids.push(a, mk("div", "ct-snip-s ct-tb-sum ct-tb-qa", String(top.snippet || "").replace(/<[^>]+>/g, "").trim()));
+    }
+    tx.replaceChildren(...kids);
+    snipFit(tx);
+  });
+};
+const qaClose = (box) => { delete box.dataset.qa; box.classList.remove("ct-snip-load"); const tx = box.querySelector(".ct-snip"); if (tx && box._ans) { snipBody(tx, box._ans); snipFit(tx); } };
+// v212 (SNIPPETS 2026-12-06: taps): tap a fact = the result it came from (the first shown result whose title or text
+// carries the value, else all its words) scrolls into view and lights up; a "best" row lights up every result naming
+// it. Nothing found = the tap does what it did (opens the card).
+const litNorm = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}.%$€£]+/gu, " ").trim();
+const litFind = (v, all) => {
+  const n = litNorm(v), ws = n.split(" ").filter((w) => w.length > 1 || /\d/.test(w));
+  if (!n) return [];
+  const rows = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.hidden && !x.closest("[hidden]"));
+  const txt = rows.map((r) => ` ${litNorm([...r.querySelectorAll(".result-title, .result-snippet")].map((x) => x.textContent).join(" ") || r.textContent)} `);
+  let hit = rows.filter((r, i) => txt[i].includes(` ${n} `) || txt[i].includes(n));
+  if (!hit.length && ws.length) hit = rows.filter((r, i) => ws.every((w) => txt[i].includes(w)));
+  return all ? hit : hit.slice(0, 1);
+};
+const litUp = (rows) => {
+  if (!rows.length) return false;
+  rows[0].scrollIntoView({ block: "center", behavior: "smooth" });
+  rows.forEach((r) => { r.classList.remove("ct-lit"); void r.offsetWidth; r.classList.add("ct-lit"); setTimeout(() => r.classList.remove("ct-lit"), 2200); });
+  return true;
+};
+// Long-press a fact = copy its value ("Copied" in its place for a moment); the click that follows is eaten
+let lpT = 0, lpDone = false;
+document.addEventListener("pointerdown", (e) => {
+  const v = e.target && e.target.closest ? e.target.closest("#at-a-glance .ct-tb-f > b") : null;
+  clearTimeout(lpT); lpDone = false;
+  if (!v) return;
+  lpT = setTimeout(() => {
+    lpDone = true;
+    const val = v.textContent;
+    try { navigator.clipboard.writeText(val); } catch {}
+    v.textContent = "Copied"; setTimeout(() => { if (v.textContent === "Copied") v.textContent = val; }, 1200);
+  }, 550);
+});
+for (const ev of ["pointerup", "pointercancel", "pointermove"]) document.addEventListener(ev, (e) => { if (ev !== "pointermove" || Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 6) clearTimeout(lpT); }, true);
+document.addEventListener("contextmenu", (e) => { if (lpDone && e.target && e.target.closest && e.target.closest("#at-a-glance .ct-tb-f > b")) e.preventDefault(); });
+// Sideways swipe on the card = the next (left) / previous (right) meaning in the meanings row; not from the screen's
+// edges (the browser's own back/forward swipe lives there)
+let swX = null, swY = 0, swDone = false;
+document.addEventListener("touchstart", (e) => {
+  const c = e.touches.length === 1 && e.target.closest && e.target.closest('#at-a-glance > .ct-ans[data-kind="info"]'), x = c ? e.touches[0].clientX : 0;
+  swX = c && x > 24 && x < innerWidth - 24 ? x : null; swY = c ? e.touches[0].clientY : 0; swDone = false;
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (swX == null || !e.changedTouches.length) return;
+  const dx = e.changedTouches[0].clientX - swX, dy = e.changedTouches[0].clientY - swY; swX = null;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  const row = document.querySelector("#results-list > .ct-mean");
+  if (!row) return;
+  const cs = [...row.children], at = cs.findIndex((x) => x.classList.contains("ct-mean-cur")), nx = cs[at + (dx < 0 ? 1 : -1)];
+  if (at < 0 || !nx || nx.tagName !== "A") return;
+  swDone = true; nx.scrollIntoView({ block: "nearest", inline: "center" }); nx.click();
+}, { passive: true });
 // The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
 // spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
 // to the three lines; a tap on the text opens the rest. The choice is kept per search for this tab (ct-snipai).
@@ -5359,6 +5461,7 @@ const snipAI = (box, on) => {
   const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
   if (!a || !tx || !lab || !b) return;
   const q = curQ().trim().toLowerCase();
+  delete box.dataset.qa; // v212: a question opened in the card closes with the switch
   box.classList.remove("ct-snip-open");
   b.setAttribute("aria-pressed", on ? "true" : "false");
   if (!on) {
@@ -5389,6 +5492,13 @@ document.addEventListener("click", (e) => {
   const cp = t && t.closest(".ct-tb-copy");
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
+  const qb = t && t.closest("#at-a-glance .ct-tb-q");
+  if (qb) { const box = qb.closest(".ct-ans"); if (box) qaOpen(box, qb.dataset.q); return; }
+  const bk = t && t.closest("#at-a-glance .ct-tb-back");
+  if (bk) { const box = bk.closest(".ct-ans"); if (box) qaClose(box); return; }
+  if (lpDone || swDone) { lpDone = swDone = false; return; }
+  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-ol > li');
+  if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b") || {}).textContent, fv.matches("li")))) return;
   // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
   const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");
   if (tx && tx.closest(".ct-snip-more, .ct-snip-open")) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }

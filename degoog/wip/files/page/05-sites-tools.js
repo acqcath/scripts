@@ -152,6 +152,21 @@ document.addEventListener("click", async (e) => {
 // AI scores them against the search in /qs, the results' own scale); before the first result worth less, not drawn
 // when it beats none of them; only questions worth the result they push down stay (CT.blockPick). No AI: after the
 // 3rd result, as before.
+const QA_ANS = new Map();
+// The answer: of the question's top 8 results, the passage the answer AI (a reranker on the PC's GPU) says answers it
+// best; too weak an answer = no answer. Without the AI: the first result with a description.
+const qaGet = (text) => QA_ANS.get(text) || QA_ANS.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`, BG).then((r) => (r.ok ? r.json() : null))
+  .then(async (sj) => {
+    // Only results about the question's own words ("nose", "dry"), not just its question word ("why")
+    const c = (sj && Array.isArray(sj.results) ? sj.results : []).filter((x) => x && x.url && x.snippet).slice(0, 8).filter((x) => CT.qaAbout(text, `${x.title || ""} ${x.snippet}`));
+    if (!c.length) return null;
+    const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").trim();
+    const j = await bridge("rank", {}, JSON.stringify({ q: text, d: c.map((x) => `${strip(x.title)}. ${strip(x.snippet)}`) })).catch(() => null);
+    if (!j || !Array.isArray(j.s)) return c[0];
+    let bi = -1;
+    j.s.forEach((v, i) => { if (typeof v === "number" && (bi < 0 || v > j.s[bi])) bi = i; });
+    return bi >= 0 && j.s[bi] >= 0.02 ? c[bi] : null; // the best of them unless none is about the question at all
+  }).catch(() => null)).get(text);
 let paaFor = "";
 // 3rd visible result right now (degoog can redraw the list after People also ask was requested)
 const paaAnchor = () => [...(document.getElementById("results-list")?.querySelectorAll(".result-item, .ct-grp") || [])].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped"))[2];
@@ -227,21 +242,8 @@ const paa = () => {
       });
       // Answers are fetched as the box comes near the screen, so a tap shows one at once; a question no page answers
       // is taken out before you get to it (no "Search for" stand-ins); fewer than 2 left: no box
-      const ans = new Map();
-      // The answer: of the question's top 8 results, the passage the answer AI (a reranker on the PC's GPU) says answers it
-      // best; too weak an answer = no answer. Without the AI: the first result with a description.
-      const get = (text) => ans.get(text) || ans.set(text, fetch(`/api/search?q=${encodeURIComponent(text)}`, BG).then((r) => (r.ok ? r.json() : null))
-        .then(async (sj) => {
-          // Only results about the question's own words ("nose", "dry"), not just its question word ("why")
-          const c = (sj && Array.isArray(sj.results) ? sj.results : []).filter((x) => x && x.url && x.snippet).slice(0, 8).filter((x) => CT.qaAbout(text, `${x.title || ""} ${x.snippet}`));
-          if (!c.length) return null;
-          const strip = (t) => String(t || "").replace(/<[^>]+>/g, "").trim();
-          const j = await bridge("rank", {}, JSON.stringify({ q: text, d: c.map((x) => `${strip(x.title)}. ${strip(x.snippet)}`) })).catch(() => null);
-          if (!j || !Array.isArray(j.s)) return c[0];
-          let bi = -1;
-          j.s.forEach((v, i) => { if (typeof v === "number" && (bi < 0 || v > j.s[bi])) bi = i; });
-          return bi >= 0 && j.s[bi] >= 0.02 ? c[bi] : null; // the best of them unless none is about the question at all
-        }).catch(() => null)).get(text);
+      // v212: one answer fetch shared with the top box's spare-line questions (page/09 qaOpen)
+      const get = qaGet;
       // One page answers one question: a page already answering another question isn't repeated under this one
       const used = new Map();
       const own = (text) => (top) => { if (!top) return null; const u = used.get(top.url); if (u && u !== text) return null; used.set(top.url, text); return top; };

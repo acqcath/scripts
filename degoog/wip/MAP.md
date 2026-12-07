@@ -520,7 +520,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `etrialAfterEval` :232
   - `etrialStatus` :233
 
-## server/15-ladder.js (65 lines)
+## server/15-ladder.js (69 lines)
   - `ladNew` :13
   - `ladPush` :16
   - `ladWords` :17
@@ -530,9 +530,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ladPage` :28
   - `ladStep` :40
   - `ladderKick` :58
-  - `ladderQueue` :62
-  - `ladSum` :63
-  - `ladderStatus` :64
+  - `ladderQueue` :66
+  - `ladSum` :67
+  - `ladderStatus` :68
 
 ## server/15-rk.js (99 lines)
   - `rkNew` :23
@@ -669,7 +669,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wordsOf` :217
   - `extras` :221
 
-## page/05-sites-tools.js (383 lines)
+## page/05-sites-tools.js (385 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `goTo` :3
   - `rowHost` :9
@@ -678,11 +678,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `siteItems` :16
   - `settingsFetch` :94
   - `saveSite` :102
-  - `paaAnchor` :157
-  - `paaPut` :159
-  - `paa` :161
-  - `advParse` :317
-  - `tools` :329
+  - `qaGet` :158
+  - `paaAnchor` :172
+  - `paaPut` :174
+  - `paa` :176
+  - `advParse` :319
+  - `tools` :331
 
 ## page/06-flag.js (497 lines)
   - `flagPage` :8
@@ -756,7 +757,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :242
   - `groups` :255
 
-## page/09-answers.js (523 lines)
+## page/09-answers.js (631 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -779,16 +780,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snipBody` :261
   - `infoTop` :310
   - `snipFit` :327
-  - `snipAIKeep` :353
-  - `snipAIWas` :354
-  - `snipAI` :355
-  - `endOf` :398
-  - `ansPass` :403
-  - `glLabel` :463
-  - `snipWait` :464
-  - `glanceAsk` :470
-  - `ansCopy` :486
-  - `onlyPass` :500
+  - `snipQs` :357
+  - `qaOpen` :375
+  - `qaClose` :396
+  - `litNorm` :400
+  - `litFind` :401
+  - `litUp` :410
+  - `snipAIKeep` :453
+  - `snipAIWas` :454
+  - `snipAI` :455
+  - `endOf` :506
+  - `ansPass` :511
+  - `glLabel` :571
+  - `snipWait` :572
+  - `glanceAsk` :578
+  - `ansCopy` :594
+  - `onlyPass` :608
 
 ## page/10-panels.js (408 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1047,7 +1054,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1157 lines)
+## custom.css (1172 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1169,6 +1176,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Related searches :1136
 - Box headings ("More from <site>", Discussions, Videos :1145
 - Wide windows (v210, task 13e :1151
+- v212 (SNIPPETS 2026-12-06 picks) :1157
 
 ## vision/app.py (277 lines)
   - `load` :21
