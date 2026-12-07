@@ -30,6 +30,12 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
+21. Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
+   better ways to go about filling in the snippet. i dont want random snippet info every time i want the same info for every
+   search"). Big work: gate it. Spec: SNIPPETS.md, the SUPERSEDED line (fixed fields per kind, structured data first, AI only
+   fills a missing field off the critical path). Overrides anything task 1 built on per-search fact picking; coordinate
+   with 19 (speed: no AI on the critical path). Then the control chat tells Alex what changed.
+
 19. [claimed 2026-12-07 18:32:53] FIRST (before 17, 18). Speed (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow right now").
    Big work: gate it. Speed is measured, not judged by eye (GATE.md). Feed at 18:29 UTC, v211, n 50 (ms): glance 2854
    (top box; glBy chat 5169 over 5, model Qwen3-1.7B on the PC), prod 778, rank 182, kp 178, hook 147, gpu 143, queue 20;
