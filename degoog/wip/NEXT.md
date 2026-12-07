@@ -44,6 +44,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    that fails its tests is retried once on Opus. (c) Cut lane reading: a lane reads QUICKSTART's fast-path section + its
    task + MAP.md line ranges only, never whole spec files (grep the section). (d) Reports chat: rotate sooner when cost
    per report rises (CostRetire exists: check it's firing). Report before/after cost per lane on the feed.
+   ADDED (Alex, 2026-12-07: tasks "just progress as soon as they can progress"): a startable task must start the moment
+   its blocker releases, even if the PC job is off or failing: e.g. a finishing lane starts newly startable tasks itself
+   (create_trigger now+1 min, model claude-sonnet-5-5, notifications {}; lane.sh claim already blocks double starts), or
+   better if you find it; write the rule where every lane reads it.
 
 21. [claimed 2026-12-07 21:11:28] [area: topbox] Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
    better ways to go about filling in the snippet. i dont want random snippet info every time i want the same info for every
