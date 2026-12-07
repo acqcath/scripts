@@ -33,3 +33,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
+6. Zero-touch hand-off (Alex, 2026-12-07: "if handoff is rejected can we figure something else out that way i dont
+   gotta do shit every time"; at least act in one chat only, which the hub-chat line in /CLAUDE.md now covers). A
+   scheduled run can't create scheduled tasks (refused 2026-12-06 22:14), and a standing trigger was refused without
+   Alex's explicit OK. Build: the PC job (../autoupdate-job.ps1), after it installs a release, reads NEXT.md from
+   main; if a task is startable (not waiting on data: mark waiting tasks `[wait: <signal>]` in this file) and
+   unclaimed, it starts ONE new cloud chat the way `New-ReportsSession` does (`claude --cloud` in `conhost
+   --headless`) with the one-line hand-off prompt, at most 2 lanes, and logs it in job.txt. No timer: only on a
+   release wake. Big work: GATE line; probe = one headless `claude --cloud` start with a no-op prompt already works
+   for reports sessions (check job.txt `New-ReportsSession` lines). Kill signal: a chat started twice for one task,
+   or a start needing a visible window -> fall back to the hub chat 'go'.

@@ -11,7 +11,9 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    human_request, push on). If that call is refused or needs approval (scheduled runs can't create scheduled tasks),
    NEXT.md still holds the work. Never a timer/polling scheduled task as a fallback (the user, 2026-12-06: wastes
    tokens; same reason the PC has one sleeping watcher and no timers). Instead:
-   end with ONE notification whose last line is "**You:** reply 'go' in this chat to start the next degoog chat"
+   end with ONE notification whose last line is "**You:** reply 'go' in the degoog hub chat to start the next degoog chat:
+   https://claude.ai/code/session_01F1Z6B8t7TvRbkGQJVvtPN6" (the user, 2026-12-07: act in ONE conversation, never
+   in each task's chat; that hub chat, on 'go', reads NEXT.md on main and starts the chats).
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
 Messages and notifications to the user: when they must do something, it is the LAST line, starting "**You:**".
 When they don't, say nothing about it (no "You: nothing" line).
