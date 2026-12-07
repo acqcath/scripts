@@ -33,7 +33,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
-6. Zero-touch hand-off (Alex, 2026-12-07: "if handoff is rejected can we figure something else out that way i dont
+6. [claimed 2026-12-07 02:47 UTC] Zero-touch hand-off (Alex, 2026-12-07: "if handoff is rejected can we figure something else out that way i dont
    gotta do shit every time"; at least act in one chat only, which the hub-chat line in /CLAUDE.md now covers). A
    scheduled run can't create scheduled tasks (refused 2026-12-06 22:14), and a standing trigger was refused without
    Alex's explicit OK. Build: the PC job (../autoupdate-job.ps1), after it installs a release, reads NEXT.md from
