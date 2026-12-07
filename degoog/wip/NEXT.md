@@ -73,6 +73,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    a definition or an equivalent ("define x", "x meaning", "what does x mean", "x synonym"...); write it into SNIPPETS.md
    word for word. Small: no gate beyond "small: <why>"; then the control chat tells Alex.
 
+18. Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
+   everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
+   Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
+   product, ambiguous name, definition): list each place that breaks a principle, then fix at the source, applying each
+   fix everywhere it fits. Principle 11 rules the audit itself: only clear wins; removing a feature that doesn't earn its
+   place is a fix. Taste calls: decide by the principles + Alex's stated rules, then the control chat tells Alex what
+   changed (his reply is the test, GATE.md). Split into several releases if needed (Lane log `next: 18`). Coordinate with
+   tasks 1, 14, 17 (don't redo their work; list their gaps for them).
+
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
 - 2026-12-06 22:16 task 6 (report cost on the feed): done v197 ; next: none (trims wait for 3+ sends, now task 4)
