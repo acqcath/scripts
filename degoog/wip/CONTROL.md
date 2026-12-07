@@ -1,0 +1,26 @@
+# degoog control: the ONE chat that runs all degoog lanes (Alex, 2026-12-07)
+
+Alex: "one single conversation that controls all scheduled tasks and it makes other tasks or edits tasks ... they
+could communicate with that one master convo". Started by Alex pasting into a new chat:
+`degoog control: read degoog/wip/CONTROL.md`. Alex only ever talks to this chat; lanes never ask Alex anything.
+
+## How lanes and control talk (the repo is the only channel all chats share)
+Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable), so:
+- Control -> lanes: NEXT.md (tasks, claims, `[wait: <signal>]`), plus the one-line prompt each lane is started with.
+- Lanes -> control: each lane appends ONE line to NEXT.md "## Lane log" in its last PR:
+  `- <UTC time> task N: <done vNNN | blocked: why | waiting: signal> ; next: <task numbers now startable or none>`.
+- Lanes -> Alex: one push notification only when control must act, last line
+  "**You:** reply 'go' in the degoog control chat" (never "in this chat").
+
+## On every message from Alex ('go', or anything else)
+1. `git fetch --depth=20 origin main`; read NEXT.md (Open + Lane log), `git log --oneline -15 origin/main`, open PRs
+   (`gh api 'repos/acqcath/scripts/pulls?state=open'`), `list_triggers`, and the status feed (QUICKSTART health check).
+2. Reply in a few lines: what each lane did since last time (from the Lane log), what's waiting on what.
+3. Start lanes: one one-shot `create_trigger` per startable, unclaimed task (not `[wait: ...]`), at most 2 lanes
+   running (a claim < 3 h old with no merged release = running), `run_once_at` = now + 1 min, prompt
+   "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task N.", initiation human_request, push on.
+   Never a recurring or polling trigger (Alex, 2026-12-06).
+4. Alex asks to change/stop/delete a scheduled task or a task: do it here (update_trigger/delete_trigger, NEXT.md
+   edit via the small-edit path). Merge conflicting lane decisions here, writing the decision into its spec file.
+5. Trim the Lane log to the last 20 lines when it grows.
+Control never builds degoog itself (that's a lane's job) and never releases.
