@@ -94,15 +94,20 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
        purple mixes in; spacing between blocks is uneven; at 1270 px the column sits left with a wide empty right side.
    Render and measure both widths + phone before release (QUICKSTART screenshot path), every similar element on every tab.
 
-14. Review whether Web rankings are actually helpful (Alex, 2026-12-07 06:0x UTC: "can u review that the rankings for shit are
-   actually helpful"). Big work: gate it. Measure, don't eyeball: for the probe set + Alex's saved searches (private, never in
-   the repo), compare degoog's order to Startpage's (Google's order is meant to lead, /areas goal) and score each page 1
-   by whether the best result for the intent is #1-3 (navigational -> the official site first; known item -> the canonical
-   page; how/why -> the best explainer). Report the numbers in QUICKSTART, then fix whatever stage (merge, anti-SEO, folding,
-   personalization, boosts) moves good results down. Seen in Alex's screenshots (v206): `something borrowed blooms` puts
-   2+ reddit threads and Related searches above the brand's own site; `something` puts an r/beatles thread at #1 above
-   thebeatles.com and Spotify, and shows a dictionary.com definition. Kill signal: degoog's top-3 hit rate below
-   Startpage's alone = remove the reordering stage responsible.
+14. [wait: status `rk` (real) or `rk.pr` n >= 30 summed over nav+item+info] Act on the ranking numbers (Alex, 2026-12-07:
+   "can u review that the rankings for shit are actually helpful"). v207 measures, per page-1 Web search, whether the
+   intent's best result (nav = the site named, item = the Wikipedia article named like the search, info = reranker's
+   best; picked without looking at any order, server/15-rk `rkTarget`) is in the top 3 of: `sp` Startpage's own order,
+   `vote` degoog's merge order, `bing` Bing's order, `dg` what the server sends (googleLead), `pg` what the page shows
+   (results + boxes as slots; `box` = page misses with a box above a target the server had top 3). Feed: `rk.<kind>`
+   {n, sp, dg, dgSp (dg on searches Startpage answered), vote, bing, pg, box}; probes (14 nav/item searches added) in
+   `rk.pr`. Apply GATE v207's kill signal stage by stage, write the numbers into QUICKSTART "Ranking check", fix/remove
+   the stage responsible (big work: gate it): dgSp < sp = googleLead's tiers (site rules / anti-SEO lists); vote and dg
+   below sp on searches Startpage missed = the fallback (use Bing's order when `bing` beats `vote`); pg < dg = page
+   (site cap/copies, contentAsk lead swap, boxes placed above: Related searches/Discussions; coordinate with task 13,
+   which owns Related searches' place and the dictionary result). Alex's screenshots (v206): `something borrowed
+   blooms` had 2+ reddit threads and Related searches above the brand's own site; `something` had r/beatles at #1.
+   Note: feed `lead` (53/141 on 2026-12-07) counts every tab, not only Web; don't read it as Startpage missing.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
@@ -118,3 +123,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 05:24 task 3 (PC CLI on the new account): done, no release (feed 05:23: job.sent 05:03, flags 0, no job.failed, v204) ; next: none
 - 2026-12-07 05:46 task 11 (data waits off Alex's searching): done v205 ; next: none (12 claimed; 1, 2 now count saved + probe searches; 5 waits on 2026-12-13 or a ⚑)
 - 2026-12-07 05:52 task 12 (settings: empty card, shortcuts, stale update check): done v206 ; next: none
+- 2026-12-07 07:30 task 14 (are Web rankings helpful): done v207 (measuring: status `rk`) ; next: none (14 re-waits on rk n >= 30; 13, 15 claimed)

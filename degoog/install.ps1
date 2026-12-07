@@ -75,6 +75,30 @@ export const listKinds = (host, title) => {
   const h = String(host || "").toLowerCase().replace(/^www\./, ""), t = String(title || "");
   return { paper: kindHost(SCHOLAR, h), shop: kindHost(SHOP, h) || COMMERCE.test(t), puzzle: PUZZLE.test(t), social: kindHost(SOCIAL, h), forum: kindSet(FORUM_SITE, h), paywall: kindSet(PAYWALL_SITES, h) };
 };
+export const navName = (q) => {
+  const s = String(q || "").toLowerCase().trim();
+  if (!s || /[?:]|^!|\bsite:/.test(s)) return "";
+  const w = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (!w.length || w.length > 3) return "";
+  const j = w.join("");
+  return j.length >= 4 && j.length <= 30 && /\p{L}/u.test(j) ? j : "";
+};
+const lev = (a, b) => {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let k = 1; k <= b.length; k++) cur[k] = Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+};
+export const navDist = (name, site) => {
+  const l = String(site || "").toLowerCase().split(".")[0].replace(/-/g, "");
+  if (!name || !l) return 9;
+  if (l === name) return 0;
+  return name.length >= 6 ? lev(name, l) : 9;
+};
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -3548,6 +3572,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   } catch {}
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { engAdd(result.engineTimings); } catch {}
+  let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
   // personalized order uses it only if it's in hand by then: it never adds a wait
@@ -3562,6 +3587,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
     await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
+    try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
@@ -3796,7 +3822,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -4238,6 +4264,12 @@ export const routes = [
     method: "get",
     path: "/prefs",
     handler: () => new Response(JSON.stringify(SHOW), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }),
+  },
+  {
+    // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
+    method: "post",
+    path: "/rkp",
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s) }); },
   },
   {
     // Page-load timings from the page (milliseconds only), last 60 kept in perf.json for the installer's self-check
@@ -4893,6 +4925,90 @@ const ladderKick = () => {
 export const ladderQueue = (q, rs, v) => { const k = probeKind(q); if (LADQ.length >= 50 || k === "self") return; LADQ.push({ q, rs: rs.slice(0, 3), snip: !!v, sf: v && v.facts ? v.facts.length : 0, p: k === "probe" }); ladderKick(); };
 const ladSum = (L) => ({ n: L.n, snip: L.snip, page: L.page, gain: L.gain, lost: L.lost, p: ladSign(L.gain, L.lost), blocked: `${L.blocked}/${L.fetched}` });
 export const ladderStatus = () => ({ pr: ladSum(LADP), n: LAD.n, snip: LAD.snip, page: LAD.page, gain: LAD.gain, lost: LAD.lost, p: ladSign(LAD.gain, LAD.lost), fetchMs: median(LAD.fMs), modelMs: median(LAD.mMs), snipFacts: median(LAD.facts.map((f) => f[0])), pageFacts: median(LAD.facts.map((f) => f[1])), blocked: `${LAD.blocked}/${LAD.fetched}`, q: LADQ.length });
+// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207, GATE.md v207) -----
+// Alex (2026-12-07): "can u review that the rankings for shit are actually helpful". For every page-1 Web search the
+// result that best serves the search's intent is picked WITHOUT looking at any order (rkTarget):
+//   nav  = the search is a site's name (core navName, "asura scans" -> asurascans): that site's first result
+//   item = a Wikipedia article named exactly like the search (address /wiki/<Search>, "(…)" qualifier allowed): it
+//   info = otherwise the result the reranker scores highest (ctRel) among the first 20, when the reranker answered
+// and whether it sits in the top 3 of each order a stage could produce (counts only; never a search or an address):
+//   sp   = Startpage's (Google's) own order (ctPos)       vote = degoog's merge (score) order, before googleLead
+//   bing = Bing's own order (fallback candidate)          dg   = what the server sends (googleLead, site rules, lists)
+//   pg   = what the page really shows: slots = results and boxes in #results-list (page/08 rkReport -> /rkp)
+// Kill signal (task 14): dg or pg top-3 rate below sp's = the stage between them moves good results down: vote<sp
+// on searches Startpage missed = the fallback; dg<sp where sp answered = googleLead's tiers; pg<dg = the page
+// (site cap/copies, boxes above: `box` counts page reports with a box above a target the server had in its top 3).
+// Real searches count in RK, the fixed probe searches (16-probe.js, now with sites/known items added) in RKP
+// (status `rk.pr`); the installer's self-check nowhere. Saved across restarts with the other counters (16-probe).
+const rkNew = () => ({ nav: Array(11).fill(0), item: Array(11).fill(0), info: Array(11).fill(0) });
+// per kind: [0 n, 1 spN, 2 sp, 3 dg, 4 dgSp, 5 vote, 6 bingN, 7 bing, 8 pgN, 9 pg, 10 box]
+export const RK = rkNew(), RKP = rkNew();
+const RKC = new Map(); // normalized search -> {k, key, dg, t}: what the page's report is checked against (last 40, 10 min)
+const rkKey = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^(www|m)\./, "") + x.pathname.replace(/\/$/, "")).toLowerCase(); } catch { return ""; } };
+const rkWiki = (u) => { try { const x = new URL(u); return /(^|\.)wikipedia\.org$/i.test(x.hostname) && x.pathname.startsWith("/wiki/") ? decodeURIComponent(x.pathname.slice(6)) : ""; } catch { return ""; } };
+const rkNorm = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// rs = results in degoog's merge order (vote). Returns {k, key} or null (no target = not counted)
+export const rkTarget = (q, rs) => {
+  const xs = (rs || []).filter((r) => r && /^https?:\/\//.test(r.url || ""));
+  if (!xs.length) return null;
+  const nav = navName(q);
+  if (nav) {
+    const hit = xs.find((r) => { let h = ""; try { h = new URL(r.url).hostname.toLowerCase(); } catch {} const ls = h.split(".").slice(0, -1).filter((l) => l !== "www"); return ls.some((l) => navDist(nav, l) <= 1); });
+    if (hit) return { k: "nav", key: rkKey(hit.url) };
+  }
+  const n = rkNorm(q), n2 = n.replace(/^the /, "");
+  if (n) {
+    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2); });
+    if (w) return { k: "item", key: rkKey(w.url) };
+  }
+  let best = null;
+  for (const r of xs.slice(0, 20)) if (typeof r.ctRel === "number" && (!best || r.ctRel > best.ctRel)) best = r;
+  return best ? { k: "info", key: rkKey(best.url) } : null;
+};
+const engOrder = (rs, re) => rs.map((r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (re.test(k) && !/image|news|video/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return [b, r]; }).filter((x) => x[0] != null).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+const top3 = (list, key) => list.slice(0, 3).some((r) => rkKey(r.url) === key);
+// before googleLead: degoog's merge order, as addresses
+export const rkPre = (result) => (result && Array.isArray(result.results) ? result.results.map((r) => r && r.url) : null);
+// after the results hook: count this search (pk = probeKind: "probe" -> RKP, "self" -> nowhere)
+export const rkAdd = (result, query, params, pre, pk) => {
+  if (pk === "self" || !pre || !result || !Array.isArray(result.results)) return;
+  if (String((params && params.type) || "web") !== "web" || Number((params && params.page) || 1) > 1) return;
+  const q = String(query || "").trim();
+  if (!q || q.startsWith("!")) return;
+  const rs = result.results, by = new Map(rs.map((r) => [r && r.url, r]));
+  const vote = pre.map((u) => by.get(u)).filter(Boolean);
+  const t = rkTarget(q, vote);
+  if (!t) return;
+  const C = (pk === "probe" ? RKP : RK)[t.k];
+  const sp = engOrder(rs, /startpage|google/i), bing = engOrder(rs, /bing/i), dg = top3(rs, t.key);
+  C[0]++;
+  if (sp.length >= 3) { C[1]++; if (top3(sp, t.key)) C[2]++; if (dg) C[4]++; }
+  if (dg) C[3]++;
+  if (top3(vote, t.key)) C[5]++;
+  if (bing.length >= 3) { C[6]++; if (top3(bing, t.key)) C[7]++; }
+  if (pk !== "probe") {
+    RKC.set(rkNorm(q), { k: t.k, key: t.key, dg, t: Date.now() });
+    if (RKC.size > 40) RKC.delete(RKC.keys().next().value);
+  }
+  try { ctrSave(); } catch {}
+};
+// The page's report (route /rkp): slots = [[address, ...] per result or box, top to bottom], first 10. Counted once.
+export const rkPage = (q, slots) => {
+  const c = RKC.get(rkNorm(q));
+  if (!c || Date.now() - c.t > 600000 || !Array.isArray(slots)) return false;
+  RKC.delete(rkNorm(q));
+  const keys = slots.slice(0, 10).map((s) => (Array.isArray(s) ? s : [s]).slice(0, 12).map((u) => rkKey(String(u || ""))));
+  const i = keys.findIndex((ks) => ks.includes(c.key));
+  const C = RK[c.k];
+  C[8]++;
+  if (i >= 0 && i < 3) C[9]++;
+  // a box (a slot of more than one address, or one marked "box") above a target the server had in its top 3
+  else if (c.dg && slots.slice(0, i < 0 ? 3 : i).some((s) => Array.isArray(s) && (s.length !== 1 || s[0] === "box"))) C[10]++;
+  try { ctrSave(); } catch {}
+  return true;
+};
+const rkSum = (R) => Object.fromEntries(Object.entries(R).filter(([, c]) => c[0]).map(([k, c]) => [k, { n: c[0], sp: `${c[2]}/${c[1]}`, dg: `${c[3]}/${c[0]}`, dgSp: `${c[4]}/${c[1]}`, vote: `${c[5]}/${c[0]}`, bing: `${c[7]}/${c[6]}`, ...(c[8] ? { pg: `${c[9]}/${c[8]}`, box: c[10] } : {}) }]));
+export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP) });
 // ----- server/16-probe.js: probe searches + saved counters, so data waits don't hang on Alex's own searching -----
 // NEXT task 11 (v205, GATE.md v205). Why: tasks 1, 2 and 5 waited hours for counts (ladder n >= 30, blk.altP >= 20)
 // that (a) lived in memory only, so every release's restart set them back to 0 (feed 2026-12-07: blk 0/0 at each new
@@ -4924,6 +5040,9 @@ export const PROBE_Q = [
   "apple watch se battery life", "lego millennium falcon 75192", "philips hue starter kit", "nintendo switch oled specs",
   "how to unclog a drain", "what is inflation", "mitochondria function", "best time to visit iceland",
   "how to make cold brew coffee", "photosynthesis equation", "dewalt dcd791 drill",
+  // v207 (task 14): site names and known items, so the ranking check (server/15-rk) has nav/item searches too
+  "tailscale", "duolingo", "allrecipes", "the verge", "home depot", "patagonia", "warby parker", "proton mail",
+  "the beatles", "radiohead", "the great gatsby", "mount everest", "photosynthesis", "black hole",
 ];
 // the installer's self-check searches (files/ctcheck.js; test/probe.test.js checks each is still there)
 export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
@@ -4943,16 +5062,17 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203" };
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v207" };
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
   const t = j.tags || {};
   if (t.lad === CTR_TAGS.lad) { ctrPut(LAD, j.lad); ctrPut(LADP, j.ladp); }
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
+  if (t.rk === CTR_TAGS.rk) { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); }
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
@@ -4997,8 +5117,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v206
-const CT_VER = "v206";
+// clean-titles v207
+const CT_VER = "v207";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9735,11 +9855,38 @@ const placeAt = (worth, share, fmt = fmtNow()) => {
   return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
 };
 
+// v207 (NEXT task 14): where the search's best result really landed (server/15-rk: counts only, kept on this server).
+// Once per Web search, 5 s after its first pass (boxes placed, folds done): the first 10 things in the list top to
+// bottom, a result as [its address], a box as ["box", its addresses...]. Page 1 only (endless scroll adds below).
+let RKS = "";
+const rkSlots = (list) => {
+  const out = [];
+  for (const el of list.children) {
+    if (out.length >= 10) break;
+    if (el.style && el.style.display === "none") continue;
+    if (el.classList.contains("result-item")) { if (shown(el)) { const a = el.querySelector("a.result-title"); if (a) out.push([a.href]); } continue; }
+    if (isBox(el) || el.classList.contains("ct-grp") || el.classList.contains("ct-sl")) out.push(["box", ...[...el.querySelectorAll("a[href^='http']")].slice(0, 11).map((a) => a.href)]);
+  }
+  return out;
+};
+const rkReport = (key) => {
+  if (RKS === key) return;
+  RKS = key;
+  setTimeout(() => {
+    try {
+      if (searchId() !== key || !webTab) return;
+      const q = new URLSearchParams(location.search).get("q") || "", list = document.getElementById("results-list");
+      if (!q || !list || Number(new URLSearchParams(location.search).get("page") || 1) > 1) return;
+      bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list) })).catch(() => {});
+    } catch {}
+  }, 5000);
+};
 const groups = () => {
   if (!webTab || !SHOW) return;
   const list = document.getElementById("results-list");
   if (!list) return;
   const key = searchId();
+  rkReport(key);
   if (G.key !== key) {
     list.querySelectorAll(".ct-grp, .ct-sl").forEach((x) => x.remove());
     list.querySelectorAll(".ct-grouped").forEach((x) => x.classList.remove("ct-grouped"));
@@ -12945,7 +13092,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v206): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v207): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -378,7 +378,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (465 lines)
+## server/11-rank.js (467 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -400,26 +400,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `median` :210
   - `rankWait` :211
   - `globalThis.__ctResults` :212
-- **Video channels (v164)** :254
-  - `ytId` :261
-  - `chOf` :271
-  - `chWith` :283
-- **Thin Web results look wider (v160)** :290
-  - `relaxQ` :299
-  - `aiOnTopic` :307
-  - `widen` :308
-- **Google's order leads (v153)** :338
-  - `googleLead` :348
-  - `leadStatus` :364
-- **Engine health from your own searches (v152)** :366
-  - `engFailing` :372
-  - `engAdd` :373
-  - `engStatus` :387
-  - `ctResults` :393
-  - `prodWith` :427
-  - `rankPart` :434
+- **Video channels (v164)** :256
+  - `ytId` :263
+  - `chOf` :273
+  - `chWith` :285
+- **Thin Web results look wider (v160)** :292
+  - `relaxQ` :301
+  - `aiOnTopic` :309
+  - `widen` :310
+- **Google's order leads (v153)** :340
+  - `googleLead` :350
+  - `leadStatus` :366
+- **Engine health from your own searches (v152)** :368
+  - `engFailing` :374
+  - `engAdd` :375
+  - `engStatus` :389
+  - `ctResults` :395
+  - `prodWith` :429
+  - `rankPart` :436
 
-## server/12-routes.js (599 lines)
+## server/12-routes.js (605 lines)
   - `statusNow` :7
   - `statusText` :21
   - `statusPush` :26
@@ -465,10 +465,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/refind` :443
   - route `/rec` :449
   - route `/prefs` :454
-  - route `/perf` :460
-  - route `/learn` :476
-  - route `/yt` :489
-  - route `/hd` :499
+  - route `/rkp` :460
+  - route `/perf` :466
+  - route `/learn` :482
+  - route `/yt` :495
+  - route `/hd` :505
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -530,24 +531,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ladSum` :63
   - `ladderStatus` :64
 
-## server/16-probe.js (102 lines)
-  - `prNorm` :35
-  - `_probeSet` :38
-  - `probeKind` :41
-  - `probeMark` :48
-  - `ctrFile` :53
-  - `ctrSnap` :54
-  - `ctrPut` :55
-  - `ctrApply` :56
-  - `ctrWrite` :64
-  - `ctrSave` :66
-  - `ctrLoad` :67
-  - `prSleep` :70
-  - `prIdle` :71
-  - `probeSearch` :72
-  - `probeRun` :77
-  - `probeKick` :96
-  - `probeStatus` :101
+## server/15-rk.js (85 lines)
+  - `rkNew` :16
+  - `rkKey` :20
+  - `rkWiki` :21
+  - `rkNorm` :22
+  - `rkTarget` :24
+  - `engOrder` :41
+  - `top3` :42
+  - `rkPre` :44
+  - `rkAdd` :46
+  - `rkPage` :69
+  - `rkSum` :83
+  - `rkStatus` :84
+
+## server/16-probe.js (106 lines)
+  - `prNorm` :38
+  - `_probeSet` :41
+  - `probeKind` :44
+  - `probeMark` :51
+  - `ctrFile` :56
+  - `ctrSnap` :57
+  - `ctrPut` :58
+  - `ctrApply` :59
+  - `ctrWrite` :68
+  - `ctrSave` :70
+  - `ctrLoad` :71
+  - `prSleep` :74
+  - `prIdle` :75
+  - `probeSearch` :76
+  - `probeRun` :81
+  - `probeKick` :100
+  - `probeStatus` :105
 
 ## page/01-base.js (237 lines)
   - `bridge` :3
@@ -703,7 +718,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :285
   - `noUsage` :297
 
-## page/08-blocks.js (432 lines)
+## page/08-blocks.js (459 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -730,7 +745,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `fmtNow` :214
   - `isBox` :215
   - `placeAt` :216
-  - `groups` :228
+  - `rkSlots` :232
+  - `rkReport` :242
+  - `groups` :254
 
 ## page/09-answers.js (505 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
