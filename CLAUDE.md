@@ -18,14 +18,13 @@ Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never op
    keeping goes to the repo in the PR: result/blocker -> the Lane log line, open work -> NEXT.md, decisions -> their
    spec file, facts/timings -> QUICKSTART.
 Pertinent news must reach Alex unasked and never get lost (Alex, 2026-12-07). Pertinent = something only they can do,
-   or degoog broken/degraded in a way they.d notice and no lane can fix now. For each: (1) add a line to NEXT.md
+   or degoog broken/degraded in a way they'd notice and no lane can fix now. For each: (1) add a line to NEXT.md
    "## Needs Alex" (`- <UTC> <self-contained message, action last>`; only the control chat removes it, once done);
    (2) nothing else: Alex has notifications off (2026-12-07), so no PushNotification. They see each line unasked
    where they already look: a note at the top of degoog itself until it's done (NEXT task 8) and a PC toast (task 7);
    the control chat also restates them. Nothing
    else is pertinent: no release summaries, no FYI pushes.
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
-Alex: always "Alex" or they/them, never he/she (2026-12-07).
 Messages to the user (the control chat or a chat they opened): when they must do something, it is the LAST line, fully bold, starting
 with the action verb, no "You:" label (the user, 2026-12-07), e.g. "**reply 'go' in the degoog control chat**".
 When they don't, say nothing about it (no "You: nothing" line).
