@@ -19,7 +19,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   lane dying between steps never touches degoog. No task given = the first unclaimed one.
 - Who starts lanes (v200, v208): the PC job (../autoupdate-job.ps1 `Start-Lanes`) on every wake it already has (release,
   ⚑, its own retry time; never a timer) starts one chat per startable task, top of "## Open" first (order = priority:
-  put urgent tasks on top), at most 2 lanes at any hour, never two with the same `[area: x]` (task 25). Startable = no
+  put urgent tasks on top), no count cap, never two with the same `[area: x]` (task 25). Startable = no
   `[wait: <signal>]`, not live (above), no start from the PC in the last 20 min, fewer than 4 starts in 24 h. A task that
   died is simply started again; usage/rate limits are silent (lanes wait for the reset, never a note); only a start still
   failing after 6 h becomes a note on degoog's page. 'go' in the degoog control chat is the fallback (PC off). A task that
@@ -32,8 +32,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Open (2026-12-06)
 25. FIRST. [area: pcjob] Lanes: drop the daytime cap, run by area (Alex, 2026-12-07 19:2x UTC: "i will always have room to use
    claude myself. dont do that kinda bs. just do whatever is optimal for token useage for the week and also doesnt
-   unnecessarily take up extra time"). Small. autoupdate-job.ps1 `Start-Lanes`: at most 2 lanes at any hour (no
-   10:00-23:00 cap of 1; fix the comment near line 586 and this file's header line); never start a task whose first-line
+   unnecessarily take up extra time"). Small. autoupdate-job.ps1 `Start-Lanes`: no lane count cap and no hours rule
+   (Alex 19:3x: "i dont see why there should be a daytime limit at all"; drop the 10:00-23:00 cap of 1 and the cap of 2; fix the comment near line 586 and this file's header line); never start a task whose first-line
    `[area: x]` matches a live lane's (`all` = runs alone; no tag = no clash). Same Python-mirror probe as v208.
 23. FIRST. [area: lanetools] No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
    edited since doesnt it read once then just run everything? i dont want my things to go unsolved"). Small. Enforce in
