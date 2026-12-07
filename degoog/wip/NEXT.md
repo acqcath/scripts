@@ -42,4 +42,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    --headless`) with the one-line hand-off prompt, at most 2 lanes, and logs it in job.txt. No timer: only on a
    release wake. Big work: GATE line; probe = one headless `claude --cloud` start with a no-op prompt already works
    for reports sessions (check job.txt `New-ReportsSession` lines). Kill signal: a chat started twice for one task,
-   or a start needing a visible window -> fall back to the hub chat 'go'.
+   or a start needing a visible window -> fall back to 'go' in the degoog control chat (CONTROL.md).
+
+## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
+- 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
