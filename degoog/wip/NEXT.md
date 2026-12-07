@@ -65,7 +65,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    at n >= 20 and fix the next biggest column (v213: engines p90 2 s = Startpage timeouts; left, googleLead needs it);
    (d) Images visFlush (0.9 s): keep unless `spd.pg.images` shows it's large. Report before/after in QUICKSTART "Speed".
 
-2. [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
+2. [claimed 2026-12-07 21:14:32] [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
    v203 found v196's `alt` (0/23 on 2026-12-07 04:50) counts EVERY page-1 Web search that lost a page, product or not, so
    it can't fire the kill signal; v203 adds `blk.altP` (same, product searches only) and `blk.base` (product panels that
    lost nothing and had >= 2 facts; v205: counts survive releases, probe searches add `blk.pr`, compared per GATE v205). Once `altP` counts >= 20 panels, apply GATE.md v203's kill signal: altP >= 60% (or
