@@ -35,7 +35,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    unnecessarily take up extra time"). Small. autoupdate-job.ps1 `Start-Lanes`: no lane count cap and no hours rule
    (Alex 19:3x: "i dont see why there should be a daytime limit at all"; drop the 10:00-23:00 cap of 1 and the cap of 2; fix the comment near line 586 and this file's header line); never start a task whose first-line
    `[area: x]` matches a live lane's (`all` = runs alone; no tag = no clash). Same Python-mirror probe as v208.
-23. FIRST. [area: lanetools] No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
+23. [claimed 2026-12-07 19:28:30] FIRST. [area: lanetools] No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
    edited since doesnt it read once then just run everything? i dont want my things to go unsolved"). Small. Enforce in
    code, not notes: `lane.sh claim N` records a hash of task N's text in NEXT.md; `lane.sh save` and release.sh re-read
    origin/main's NEXT.md and, if task N's text changed since the claim, print the new text and refuse the release until
