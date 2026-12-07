@@ -32,7 +32,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-26. FIRST. [area: pcjob] The PC stopped starting lanes: v215, v216 and v217 named startable tasks (20, 21, 22) and nothing
+26. [claimed 2026-12-07 21:11:31] FIRST. [area: pcjob] The PC stopped starting lanes: v215, v216 and v217 named startable tasks (20, 21, 22) and nothing
    started from 19:45 to 21:08 UTC (no lane-tN pushes, no claims; feed job.prompt last 19:56); before v214 it also skipped
    19/20 after v213. Find why from job.txt (`lane started` / Start-Why lines, ship them on the feed if not already) and fix
    Start-Lanes at the source (v214's area/no-cap change is the first suspect). Probe: a release naming a startable task gets a
