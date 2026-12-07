@@ -14,7 +14,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   nothing, final reply `done`. A claim is live while its stamp or the lane's last push to branch `lane-tN` is < 30 min
   old; builds push that heartbeat by themselves (build.py -> `lane.sh beat`), a step with no build for 20+ min runs
   `sh lane.sh beat` itself. A lane cut off anywhere (usage limit, refused tool, crash) goes quiet, and 30 min later its
-  claim is free: the next start's `lane.sh claim` takes it over (the dead lane's work stays on `lane-tN` to reuse or drop;
+  claim is free: the next start's `lane.sh claim` takes it over and resumes (v209: applies the dead lane's work from `lane-tN`, prints its `lane.sh save` note;
   a dead lane's open release PR is closed by the next release.sh). main changes only on a merged claim or release, so a
   lane dying between steps never touches degoog. No task given = the first unclaimed one.
 - Who starts lanes (v200, v208): the PC job (../autoupdate-job.ps1 `Start-Lanes`) on every wake it already has (release,
