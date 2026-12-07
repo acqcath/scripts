@@ -57,7 +57,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    the ladder/blk/v199 counters take them. Then re-word the waits of 1, 2, 5 to the new counters. Kill signal: probe results
    disagree with real-search numbers once both exist = keep real searches as the deciding data.
 
-12. Settings > General (Alex's screenshot, Mac browser, 2026-12-07 05:37 UTC, v204): (a) an empty card sits under About at the
+12. [claimed 2026-12-07 05:46] Settings > General (Alex's screenshot, Mac browser, 2026-12-07 05:37 UTC, v204): (a) an empty card sits under About at the
    bottom of the page: find what renders it (likely a plugin/section with no content) and remove it or fill it, on every
    settings tab and platform; (b) a Shortcuts tab is listed, but Alex wants no keyboard shortcuts in degoog: make sure none
    are active and hide that tab if it only configures shortcuts; (c) About says "Last checked 12/2/2026", 5 days stale: find
