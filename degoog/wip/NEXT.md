@@ -30,11 +30,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-25. [claimed 2026-12-07 19:28:34] FIRST. [area: pcjob] Lanes: drop the daytime cap, run by area (Alex, 2026-12-07 19:2x UTC: "i will always have room to use
-   claude myself. dont do that kinda bs. just do whatever is optimal for token useage for the week and also doesnt
-   unnecessarily take up extra time"). Small. autoupdate-job.ps1 `Start-Lanes`: no lane count cap and no hours rule
-   (Alex 19:3x: "i dont see why there should be a daytime limit at all"; drop the 10:00-23:00 cap of 1 and the cap of 2; fix the comment near line 586 and this file's header line); never start a task whose first-line
-   `[area: x]` matches a live lane's (`all` = runs alone; no tag = no clash). Same Python-mirror probe as v208.
 23. [claimed 2026-12-07 19:28:30] FIRST. [area: lanetools] No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
    edited since doesnt it read once then just run everything? i dont want my things to go unsolved"). Small. Enforce in
    code, not notes: `lane.sh claim N` records a hash of task N's text in NEXT.md; `lane.sh save` and release.sh re-read
@@ -151,3 +146,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 18:20 task 14 (rankings helpful?): done v211 (site-name searches: the named site leads when an engine has it top 3; googleLead + fallback kept by the numbers; rk measures sites + pgDg/hid) ; next: none (14 re-waits on rk.nav or info pg n >= 30)
 - 2026-12-07 18:36 task 1 (top box picks): done v212 (no page reading: ladder kill signal met, shadow stopped; card: questions in spare lines answered in place, long names wrap, tap a fact = its result lights up, long-press = copy, swipe = next meaning) ; next: 19, 21, then 22 (top box actions)
 - 2026-12-07 18:52 task 19 (speed): done v213 (measuring: feed `spd`, real searches, per tab and phone/PC; page-1 Web results no longer wait for the card/product data, late card fills the box in place) ; next: 19 (step 2: biggest `spd` cost + top box model time), 20 (blank space, not covered)
+- 2026-12-07 19:29 task 25 (lanes: no cap, area rule): done v214 ; next: 22 (pcjob, free now), 2

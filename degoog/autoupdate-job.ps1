@@ -583,8 +583,10 @@ process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g
 #    chat's `lane.sh claim` takes the dead claim over and refuses a live one, so one task never has two chats.
 #  - Startable = under "## Open", no [wait: ...], not running, and not started 4 times in 24 h (then it waits for the
 #    next day: one task that keeps dying can't eat the usage window; job.txt `lane paused`).
-#  - At most 2 lanes overnight, 1 from 10:00 to 23:00 New York time (Alex's own Claude hours, ~30% of each window;
-#    the CLI has no read-only usage query: GATE v208), and none until a usage limit the CLI reported lifts.
+#  - No lane count cap and no hours rule (Alex, 2026-12-07, task 25: "i will always have room to use claude myself"):
+#    every startable task starts, top first, except one whose first-line [area: x] matches a running lane's (or one
+#    started this wake): never two lanes in one area; [area: all] runs alone; no tag = no clash. None start until a
+#    usage limit the CLI reported lifts.
 #  - A start refused for usage/rate limits is silent: job.txt only, no note anywhere; the wake when it lifts is the
 #    job's own retry time (NextRun, as reports do since v184). Any other failed start is retried on later wakes (30 min
 #    apart); only one still failing 6 h after it first failed becomes a note, worded so Alex fixes it from the phone.
@@ -612,16 +614,16 @@ function Start-Lanes {
       $live = ($null -ne $claimM -and $claimM -lt 30) -or ($lastOk.Count -and ($nowU - $lastOk[0].at).TotalMinutes -lt 20)
       # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
       if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true } }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimed = $null -ne $claimM; live = $live; mine = $mine }
+      $area = if ($t -match '\[area:\s*([^\]]+?)\s*\]') { $Matches[1].ToLower() } else { '' }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimed = $null -ne $claimM; live = $live; mine = $mine; area = $area }
     })
     # a failed start's note goes once its task is running, waits or left the list
     if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
-    $et = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId($nowU, 'Eastern Standard Time')
-    $cap = if ($et.Hour -ge 10 -and $et.Hour -lt 23) { 1 } else { 2 }
-    $free = $cap - @($tasks | Where-Object { $_.live }).Count
+    # task 25: areas of running lanes ('all' = nothing else runs beside it; '' = untagged, clashes with nothing but 'all')
+    $busy = New-Object System.Collections.Generic.List[string]; foreach ($lv in @($tasks | Where-Object { $_.live })) { $busy.Add($lv.area) }
     foreach ($k in $tasks) {
-      if ($free -le 0) { break }
       if ($k.wait -or $k.live) { continue }
+      if ($busy -contains 'all' -or ($k.area -eq 'all' -and $busy.Count) -or ($k.area -and $busy -contains $k.area)) { continue }
       $day = @($k.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 24 })
       if ($day.Count -ge 4) { if (-not @($k.mine | Where-Object { $_.how -eq 'paused' -and ($nowU - $_.at).TotalHours -lt 24 }).Count) { Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tpaused`t"; Log "$(Get-Date -Format s) lane paused: task $($k.n) started 4 times in 24 h without finishing" }; continue }
       $lastFail = @($k.mine | Where-Object { $_.how -eq 'fail' } | Sort-Object at | Select-Object -Last 1)
@@ -636,7 +638,7 @@ function Start-Lanes {
       $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
       if ($id -match "^$sessRe$") {
         Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tok`t$id"
-        Log "$(Get-Date -Format s) lane started: task $($k.n) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $free--; continue
+        Log "$(Get-Date -Format s) lane started: task $($k.n) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $busy.Add($k.area); continue
       }
       $why = Start-Why $of "lane start (task $($k.n))" $false
       if ($why -eq 'usage') {
