@@ -3,7 +3,7 @@
 Why: memory, chat text and scheduled-task prompts belong to one Claude account and don't move to another; the repo does
 (2026-12-06: the v194 task list and old design talk existed only on the old account). So:
 - Any chat that leaves work open writes it here, self-contained, in its last PR (done tasks deleted, not ticked).
-- Parallel lanes (the user, 2026-12-06: liked several chats at once): a hand-off schedules ONE chat per independent
+- Parallel lanes (the user, 2026-12-06: liked several chats at once): the degoog control chat (CONTROL.md) starts ONE chat per independent
   open task, at most 2 at a time (2026-12-06 cons check: lanes save wall time, not tokens; more = usage-limit
   bursts (99% hit 2026-12-04), clashing implicit decisions, and two releases at once make a ⚑ harder to pin on one), each prompt ONE line: "degoog: read
   degoog/wip/NEXT.md and QUICKSTART.md, then do task N." Tasks that touch the same module or depend on each other
@@ -46,3 +46,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
+- 2026-12-06 22:16 task 6 (report cost on the feed): done v197 ; next: none (trims wait for 3+ sends, now task 4)
+- 2026-12-06 22:27 task 2 (4 px shift at 390): done v198 ; next: task 1 (since done by v199)
+- 2026-12-06 22:41 task 1 (folds, PAA place, relevance): done v199 ; next: none (live check is task 5, waits on searches)
+- 2026-12-07 00:58 control setup (this file's Lane log + CONTROL.md): next: task 6 (zero-touch hand-off) is startable

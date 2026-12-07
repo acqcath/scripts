@@ -11,6 +11,8 @@ printf '{"tool_input":{"command":"sh release.sh %s"}}' "$v" | python3 "$(git rev
 mainv() { git fetch -q --depth=1 origin main:refs/remotes/origin/main 2>/dev/null || git fetch -q --depth=1 origin main; git show origin/main:degoog/install.ps1 | sed -n 's|^// clean-titles v\([0-9]*\)$|\1|p' | head -1; }
 chk() { m=$(mainv); [ "$n" -gt "$m" ] || { echo "release: $v already used (main is v$m): branch from origin/main as v$((m+1))"; exit 3; }; }
 chk
+# Lanes -> control chat (CONTROL.md, 2026-12-07): the release PR must carry this lane's Lane log line in NEXT.md
+grep -q "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" || { echo "release: add your Lane log line to degoog/wip/NEXT.md first (\"- <UTC> task N: done $v ; next: <startable tasks or none>\", format in CONTROL.md), commit, rerun"; exit 5; }
 # Parallel lanes (NEXT.md, 2026-12-06): another chat may have merged since this branch was cut. Rebase onto main;
 # conflicts only in generated files are settled by rebuilding them, any other conflict stops the release (exit 4).
 git fetch -q --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || git fetch -q --depth=50 origin main
@@ -35,4 +37,4 @@ echo "PR #$pr"
 chk
 gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged || { sleep 10; gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged; }
 # Rule 000: this session's one release is done; hand off now (the guard blocks a second one). Time read here, never typed.
-echo "HAND OFF NOW: open work into degoog/wip/NEXT.md, then create_trigger one-shot run_once_at=$(date -u -d '+2 min' +%Y-%m-%dT%H:%M:%SZ) initiation=human_request notifications={push:true}, one chat per independent NEXT.md task, max 2, prompt = the one line NEXT.md gives (CLAUDE.md). Refused or needs approval: one notification, last line \"**You:** reply go in this chat to start the next degoog chat\" (CLAUDE.md)."
+echo "HANDED OFF: the Lane log line in NEXT.md tells the degoog control chat (CONTROL.md). Do NOT call create_trigger. If that line names startable tasks: one notification, last line \"**You:** reply 'go' in the degoog control chat\"; else none (CLAUDE.md)."
