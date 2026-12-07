@@ -34,7 +34,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    page by the same model number) under its own GATE line. Also watch `blk.blocked` (29/185 on 2026-12-07): above half
    of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop the title-mismatch rule in
    `pageBlocked` (keep refusal codes + challenge marks).
-3. [wait: next ⚑ send] PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
+3. (wait met: feed job.sent 2026-12-07 05:03 UTC) PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
 4. [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
@@ -52,6 +52,12 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    shut (e.g. BROWSER set to a no-op), puts the sign-in URL into the note on degoog's page, and feeds the code Alex pastes
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
+11. Stop the data waits depending on Alex's own searching (Alex, 2026-12-07: "how is it still waiting"; tasks 1, 2, 5 sat
+   for hours: feed at 05:12 UTC showed ladder n 3/30, blk.altP 0/3). Big work: gate it. Likely route: the PC job runs a
+   fixed, representative probe set of searches through degoog on idle wakes (Web + Images, incl. product searches), tagged
+   so they never touch personalization, recorded searches or report counts, at a pace that can't slow Alex's searches;
+   the ladder/blk/v199 counters take them. Then re-word the waits of 1, 2, 5 to the new counters. Kill signal: probe results
+   disagree with real-search numbers once both exist = keep real searches as the deciding data.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
