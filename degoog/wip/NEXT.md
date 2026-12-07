@@ -65,6 +65,11 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
        Released alone); the subtitle "Original song written and composed by George Harrison" reads like a raw description;
    (b) meaning pills run off the right edge, clipped mid-word ("Lasgo s", "T"), no sign there's more;
    (c) Related searches sits 2nd in the results as big pill buttons (5 full-width rows at 870 px) and pushes results down;
+       Alex (06:0x, screenshot of `something borrowed blooms`): "not sure if i really need this or whether its in a helpful
+       place". Decide from data, not taste: measure related-search clicks (and searches abandoned/rephrased right after);
+       default = one compact row at the end of page 1 (where people look once results fail), never mid-results; drop
+       junk suggestions (bare names like "zayah", "nina"); none at all when the measured click rate says it's dead weight.
+       Same pass: the "More from <site>" heading and "More discussions" button are oversized vs the results around them;
    (d) a dictionary.com "Definition & Meaning" result on a non-definition search (Alex: definitions never appear unless asked);
    (e) no hierarchy: titles, fact values, pills, related searches and links are all the same blue on near-black; visited
        purple mixes in; spacing between blocks is uneven; at 1270 px the column sits left with a wide empty right side.
