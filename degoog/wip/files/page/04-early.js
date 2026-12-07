@@ -106,7 +106,7 @@ const cardCheck = () => {
   const bang = bangFor(q), m = bang && /^!(\S+)\s+(.+)$/.exec(bang);
   if (!m) { cardChecked = key; return; }
   // folded copies and "more from" results count (they say what the search found); unrelated ones don't
-  const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
+  const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel && !e.dataset.ctHide).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
   if (titles.length < 4) return; // results still coming
   cardChecked = key;
   const c = [...g.querySelectorAll(".command-result")].find((x) => x.style.display !== "none" && x.querySelector("h3, h4"));
@@ -369,14 +369,16 @@ const extras = () => {
         (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
-      if (webTab && j.related && j.related.length) {
+      // v216 (task 17): no "x meaning"/"x synonym" chips unless the search itself asks about the word
+      const rel = !Array.isArray(j.related) ? [] : CT.dictAsk(q) ? j.related : j.related.filter((r) => !CT.dictAsk(r));
+      if (webTab && rel.length) {
         const box = document.createElement("div");
         box.id = "ct-related";
         const h = document.createElement("h3");
         h.textContent = "Related searches";
         const g = document.createElement("div");
         g.className = "ct-rel-grid"; // v210: one sideways row of chips (page/01 edgeRow), not 2-column pill buttons
-        for (const r of j.related) g.append(link(r, go(r, { ct_rel: "1" })));
+        for (const r of rel) g.append(link(r, go(r, { ct_rel: "1" })));
         box.append(h, g);
         // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
         // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none

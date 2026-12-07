@@ -92,6 +92,22 @@ export const navDist = (name, site) => {
   if (l === name) return 0;
   return name.length >= 6 ? lev(name, l) : 9;
 };
+export const DICT_SITE = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com|dictionary\.reverso\.net|powerthesaurus\.org|thesaurus\.plus|etymonline\.com|abbreviations\.com|acronymfinder\.com|allacronyms\.com|rhymezone\.com|forvo\.com|learnersdictionary\.com|ahdictionary\.com|dictionary\.apa\.org|spellcheck\.net|wordsmyth\.net|wordnik\.com|lexilogos\.com)$/i;
+// Titles that are a dictionary entry whatever the site ("Useing or Using - Which Spelling Is Correct?", "Under meaning in
+// Hindi"). Narrow on purpose (a drop can't be undone by a tap): not bare "definition", "spelling" or "meaning of" (High
+// Definition TV, Spelling Bee, Definition of Done, a song's meaning are not dictionary pages)
+export const DICT_TITLE = /\b(?:which spelling|correct spelling|definition (?:&|and) meaning|definition of \w+ by|meaning in (?:hindi|urdu|tamil|telugu|bengali|marathi|gujarati|kannada|malayalam|punjabi|nepali|english)|synonyms? (?:of|for)|antonyms? (?:of|for)|how to pronounce|pronunciation of|in a sentence|use .{1,20} in a sentence)\b/i;
+// Does the search ask about a word (or an equivalent: define x, x meaning, what does x mean, x synonym, how to say x)?
+// Not bare "word" (Microsoft Word), "mean" (Mean Girls) or "spells" (game spells)
+const DICT_ASK = /(?:^|\s)def\s|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
+export const dictAsk = (q) => DICT_ASK.test(String(q || ""));
+// a result (address, title) that is dictionary-like on a search that doesn't ask about the word
+export const dictOff = (q, url, title) => {
+  if (dictAsk(q)) return false;
+  let h = "";
+  try { h = new URL(url).hostname.replace(/^www\./, ""); } catch {}
+  return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
+};
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -3605,6 +3621,16 @@ export const spdStatus = () => {
   return { srv: m(SPDS.srv), pg: m(SPDS.pg), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
 };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
+// v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
+// unless the search asks about the word; never folded. Status `dict`: searches that lost one, pages dropped
+export const DICTN = { s: 0, n: 0 };
+const dictDrop = (result, query) => {
+  if (!result || !Array.isArray(result.results) || dictAsk(query)) return;
+  const keep = result.results.filter((r) => !r || !dictOff(query, r.url || "", stripT(r.title || "")));
+  const d = result.results.length - keep.length;
+  if (!d) return;
+  result.results = keep; DICTN.s++; DICTN.n += d;
+};
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
@@ -3623,6 +3649,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   } catch {}
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
+  try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
@@ -3640,6 +3667,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
     await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);
+    try { dictDrop(result, query); } catch {} // widen can bring more
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
@@ -3921,7 +3949,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,

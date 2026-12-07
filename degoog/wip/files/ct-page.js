@@ -1,5 +1,5 @@
-// clean-titles v215
-const CT_VER = "v215";
+// clean-titles v216
+const CT_VER = "v216";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -582,6 +582,28 @@ const listKinds = (host, title) => {
 // description), or 2+ engines returned it (they agree), or the search is an identifier (15213, an ISBN, a tracking
 // number: every word has a digit) and the result is in the engines' top 3 (they look identifiers up directly).
 const REL_STOP = new Set("the and for with from what whats how who whos why when where which this that these those are was were you your can does did will about into than then there many much".split(" "));
+// ===== Dictionary pages: dropped unless the search asks about the word =====
+// v216 (NEXT task 17; SNIPPETS.md 2026-12-07, Alex: "i thought dictionary shouldnt show up ever unless i do [a
+// definition] search"): dictionary, thesaurus, spelling, pronunciation and acronym pages are DROPPED (not folded:
+// this beats "fold, never hide") from every tab, box, card, the top box's inputs and the folded row, unless the search
+// asks about a word. One rule for the server (copied into index.js by build.py: server/11 drops them right after the
+// engines answer, so no tab, box or AI input sees them) and the page (page/01 junk, page/04 related, page/05 PAA).
+const DICT_SITE = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com|dictionary\.reverso\.net|powerthesaurus\.org|thesaurus\.plus|etymonline\.com|abbreviations\.com|acronymfinder\.com|allacronyms\.com|rhymezone\.com|forvo\.com|learnersdictionary\.com|ahdictionary\.com|dictionary\.apa\.org|spellcheck\.net|wordsmyth\.net|wordnik\.com|lexilogos\.com)$/i;
+// Titles that are a dictionary entry whatever the site ("Useing or Using - Which Spelling Is Correct?", "Under meaning in
+// Hindi"). Narrow on purpose (a drop can't be undone by a tap): not bare "definition", "spelling" or "meaning of" (High
+// Definition TV, Spelling Bee, Definition of Done, a song's meaning are not dictionary pages)
+const DICT_TITLE = /\b(?:which spelling|correct spelling|definition (?:&|and) meaning|definition of \w+ by|meaning in (?:hindi|urdu|tamil|telugu|bengali|marathi|gujarati|kannada|malayalam|punjabi|nepali|english)|synonyms? (?:of|for)|antonyms? (?:of|for)|how to pronounce|pronunciation of|in a sentence|use .{1,20} in a sentence)\b/i;
+// Does the search ask about a word (or an equivalent: define x, x meaning, what does x mean, x synonym, how to say x)?
+// Not bare "word" (Microsoft Word), "mean" (Mean Girls) or "spells" (game spells)
+const DICT_ASK = /(?:^|\s)def\s|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
+const dictAsk = (q) => DICT_ASK.test(String(q || ""));
+// a result (address, title) that is dictionary-like on a search that doesn't ask about the word
+const dictOff = (q, url, title) => {
+  if (dictAsk(q)) return false;
+  let h = "";
+  try { h = new URL(url).hostname.replace(/^www\./, ""); } catch {}
+  return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
+};
 // "15-213", "10.1038" are one token (digit groups joined); words match by shared start (love / loves / lover)
 const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 // A model name split by a space ("dbr 12", "rtx 4090", "galaxy s 24") also counts written together ("dbr12")
@@ -1761,7 +1783,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -1993,32 +2015,23 @@ const cleanTitle0 = (raw, href) => {
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
-// Dictionary, spelling and grammar pages only when the search asks about words (Bing adds them for
-// any word of a search: "using dbr 12 on a pole" got "Useing or Using – Which Spelling Is Correct?")
-const DICT = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com)$/i;
-const DICT_TITLE = /\b(?:which spelling|spelling|correct spelling|definition|definitions|meaning of|english meaning|synonyms?|antonyms?|how to pronounce|pronunciation|grammar rules?|in a sentence|use .{1,20} in a sentence)\b/i;
 const readQuery = () => {
   if (location.href === href) return;
   href = location.href;
   try { qIdent = CT.relIdent(new URL(href).searchParams.get("q") || ""); } catch { qIdent = false; }
   try { webTab = !new URL(href).searchParams.get("type"); } catch { webTab = true; }
   try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
-  try {
-    const q = (new URL(href).searchParams.get("q") || "").trim();
-    // v210 (NEXT task 13d; SNIPPETS.md 2026-12-05, Alex: definitions "never appear anywhere unless i explicitly say
-    // definition or some equivalent"): a one-word search no longer counts as asking (the v206 screenshot: a dictionary
-    // result on "something", the song); only wording that asks about the word does
-    wantsDict = /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
-  } catch { wantsDict = true; }
+  // v216 (task 17): one rule with the server (core dictAsk); a one-word search doesn't count as asking (v210)
+  try { wantsDict = CT.dictAsk(new URL(href).searchParams.get("q") || ""); } catch { wantsDict = true; }
 };
-// Dictionary pages on a search that doesn't ask about words (Bing adds them for words like "under"): off-intent, so
-// folded into the bottom row (v210: fold, never hide; page/02 row)
+// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (v216, task 17; SNIPPETS.md
+// 2026-12-07). The server drops them already (server/11); this catches anything that reached the page another way
 const junk = (el) => {
   const a = el.querySelector("a.result-title");
-  if (!a) return false;
-  let h = "";
-  try { h = new URL(a.href).hostname; } catch {}
-  return !wantsDict && (DICT.test(h.replace(/^www\./, "")) || DICT_TITLE.test(a.textContent || ""));
+  if (!a || wantsDict) return false;
+  let q = "";
+  try { q = new URL(href).searchParams.get("q") || ""; } catch {}
+  return CT.dictOff(q, el.dataset.resultUrl || a.href, a.textContent || "");
 };
 
 // ----- page/02-list.js: list pass (Web): dedupe, site prefs, folds; tab/relevance passes; HD images; row() cleans one result -----
@@ -2097,7 +2110,7 @@ const tabPass = () => {
 const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null });
 const UF = ufNew("");
 const ufFlag = (w) => (w === "d" ? "ctDup" : "ctUnrel");
-const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el)) { st.why.set(el, why); st.out.push(el); } };
+const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el) && !el.dataset.ctHide) { st.why.set(el, why); st.out.push(el); } };
 const ufRow = (st, cls) => {
   const row = mk("div", `ct-fold ct-fold-unrel ct-fold-end${cls ? " " + cls : ""}`);
   const b = mk("button", "ct-fold-b", "");
@@ -2520,7 +2533,7 @@ const hang = (box) => {
 const row = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return;
-  if (junk(el)) { if (UF.key === searchId() && UF.why.has(el)) return; el.style.display = "none"; el.dataset.ctUnrel = "1"; ufAdd(UF, [el], "u"); return; }
+  if (junk(el)) { el.style.display = "none"; el.dataset.ctHide = "1"; return; } // v216: dropped, not folded (page/01 junk)
   if (el.dataset.ctDup || el.dataset.ctHide) return; // never shown: no cleanup, no network work
   const text = a.textContent || "";
   let u = null;
@@ -3122,7 +3135,7 @@ const cardCheck = () => {
   const bang = bangFor(q), m = bang && /^!(\S+)\s+(.+)$/.exec(bang);
   if (!m) { cardChecked = key; return; }
   // folded copies and "more from" results count (they say what the search found); unrelated ones don't
-  const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
+  const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel && !e.dataset.ctHide).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
   if (titles.length < 4) return; // results still coming
   cardChecked = key;
   const c = [...g.querySelectorAll(".command-result")].find((x) => x.style.display !== "none" && x.querySelector("h3, h4"));
@@ -3385,14 +3398,16 @@ const extras = () => {
         (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
-      if (webTab && j.related && j.related.length) {
+      // v216 (task 17): no "x meaning"/"x synonym" chips unless the search itself asks about the word
+      const rel = !Array.isArray(j.related) ? [] : CT.dictAsk(q) ? j.related : j.related.filter((r) => !CT.dictAsk(r));
+      if (webTab && rel.length) {
         const box = document.createElement("div");
         box.id = "ct-related";
         const h = document.createElement("h3");
         h.textContent = "Related searches";
         const g = document.createElement("div");
         g.className = "ct-rel-grid"; // v210: one sideways row of chips (page/01 edgeRow), not 2-column pill buttons
-        for (const r of j.related) g.append(link(r, go(r, { ct_rel: "1" })));
+        for (const r of rel) g.append(link(r, go(r, { ct_rel: "1" })));
         box.append(h, g);
         // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
         // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
@@ -3611,6 +3626,8 @@ const paa = () => {
           paaAt = { worth, share };
         }
       }
+      if (!CT.dictAsk(q)) qs = qs.filter((t) => !CT.dictAsk(t)); // v216 (task 17): no "what does x mean?" unless asked
+      if (qs.length < 2) return;
       const box = document.createElement("div");
       box.id = "ct-qa";
       const h = document.createElement("h3");

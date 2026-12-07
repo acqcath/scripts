@@ -74,7 +74,7 @@ const tabPass = () => {
 const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null });
 const UF = ufNew("");
 const ufFlag = (w) => (w === "d" ? "ctDup" : "ctUnrel");
-const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el)) { st.why.set(el, why); st.out.push(el); } };
+const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el) && !el.dataset.ctHide) { st.why.set(el, why); st.out.push(el); } };
 const ufRow = (st, cls) => {
   const row = mk("div", `ct-fold ct-fold-unrel ct-fold-end${cls ? " " + cls : ""}`);
   const b = mk("button", "ct-fold-b", "");
@@ -497,7 +497,7 @@ const hang = (box) => {
 const row = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return;
-  if (junk(el)) { if (UF.key === searchId() && UF.why.has(el)) return; el.style.display = "none"; el.dataset.ctUnrel = "1"; ufAdd(UF, [el], "u"); return; }
+  if (junk(el)) { el.style.display = "none"; el.dataset.ctHide = "1"; return; } // v216: dropped, not folded (page/01 junk)
   if (el.dataset.ctDup || el.dataset.ctHide) return; // never shown: no cleanup, no network work
   const text = a.textContent || "";
   let u = null;

@@ -208,6 +208,8 @@ const paa = () => {
           paaAt = { worth, share };
         }
       }
+      if (!CT.dictAsk(q)) qs = qs.filter((t) => !CT.dictAsk(t)); // v216 (task 17): no "what does x mean?" unless asked
+      if (qs.length < 2) return;
       const box = document.createElement("div");
       box.id = "ct-qa";
       const h = document.createElement("h3");

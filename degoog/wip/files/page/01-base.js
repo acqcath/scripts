@@ -228,31 +228,22 @@ const cleanTitle0 = (raw, href) => {
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
-// Dictionary, spelling and grammar pages only when the search asks about words (Bing adds them for
-// any word of a search: "using dbr 12 on a pole" got "Useing or Using – Which Spelling Is Correct?")
-const DICT = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com)$/i;
-const DICT_TITLE = /\b(?:which spelling|spelling|correct spelling|definition|definitions|meaning of|english meaning|synonyms?|antonyms?|how to pronounce|pronunciation|grammar rules?|in a sentence|use .{1,20} in a sentence)\b/i;
 const readQuery = () => {
   if (location.href === href) return;
   href = location.href;
   try { qIdent = CT.relIdent(new URL(href).searchParams.get("q") || ""); } catch { qIdent = false; }
   try { webTab = !new URL(href).searchParams.get("type"); } catch { webTab = true; }
   try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
-  try {
-    const q = (new URL(href).searchParams.get("q") || "").trim();
-    // v210 (NEXT task 13d; SNIPPETS.md 2026-12-05, Alex: definitions "never appear anywhere unless i explicitly say
-    // definition or some equivalent"): a one-word search no longer counts as asking (the v206 screenshot: a dictionary
-    // result on "something", the song); only wording that asks about the word does
-    wantsDict = /\b(define|definition|meaning|means?|synonyms?|antonyms?|pronounc\w*|spell\w*|dictionary|word|etymology|slang)\b/i.test(q);
-  } catch { wantsDict = true; }
+  // v216 (task 17): one rule with the server (core dictAsk); a one-word search doesn't count as asking (v210)
+  try { wantsDict = CT.dictAsk(new URL(href).searchParams.get("q") || ""); } catch { wantsDict = true; }
 };
-// Dictionary pages on a search that doesn't ask about words (Bing adds them for words like "under"): off-intent, so
-// folded into the bottom row (v210: fold, never hide; page/02 row)
+// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (v216, task 17; SNIPPETS.md
+// 2026-12-07). The server drops them already (server/11); this catches anything that reached the page another way
 const junk = (el) => {
   const a = el.querySelector("a.result-title");
-  if (!a) return false;
-  let h = "";
-  try { h = new URL(a.href).hostname; } catch {}
-  return !wantsDict && (DICT.test(h.replace(/^www\./, "")) || DICT_TITLE.test(a.textContent || ""));
+  if (!a || wantsDict) return false;
+  let q = "";
+  try { q = new URL(href).searchParams.get("q") || ""; } catch {}
+  return CT.dictOff(q, el.dataset.resultUrl || a.href, a.textContent || "");
 };
 
