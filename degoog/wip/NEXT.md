@@ -44,12 +44,14 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    row appears only at the very bottom after endless scroll ends; (c) People also ask sits where its worth beats
    the results, needs block `questions` present in /needs; (d) Images/Videos cards on unrelated searches fold.
    Any ⚑ about one of these: apply GATE.md v199's kill signal for it. No ⚑ by 2026-12-13 = delete this task.
-9. [claimed 2026-12-07 04:56] PC = headless server, never touched (Alex, 2026-12-07; /CLAUDE.md "The PC is only a
-   server"). In ../autoupdate-job.ps1 the reports-session start falls back to a VISIBLE window + notification when
-   the headless start fails (sign-in or a question on screen, lines ~37-38 and ~83-85). Replace that fallback: stay
-   headless, and write a Needs Alex note instead (v202's `Notify "<message, action last>" '<key>'` + `Clear-Note '<key>'` once fixed), saying what's needed. Then sweep the job and
-   setup scripts for anything else that shows a window, prompt or pop-up on the PC and do the same. Same module as
-   task 8 (v202, released). Also line ~254: a sign-in error starts a visible `claude auth login` window: same fix.
+10. [wait: a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'] Sign the PC's Claude CLI in from afar
+   (big work: gate it). v204 stopped every window on the PC: a signed-out CLI now only shows the note "the PC's Claude CLI
+   is signed out ... Say 'sign the PC back in' in the degoog control chat" (key `signin`, autoupdate-job.ps1 `Start-Why`;
+   job.txt logs the headless console's screen). Goal: Alex signs it in from his phone, never at the PC. Route to weigh
+   first: the job runs `claude auth login` (or `claude setup-token`) in a headless console with the PC's browser kept
+   shut (e.g. BROWSER set to a no-op), puts the sign-in URL into the note on degoog's page, and feeds the code Alex pastes
+   into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
+   cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
@@ -61,3 +63,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 03:15 task 7 (Needs Alex PC toast): done v201 ; next: task 8 (Needs Alex on degoog's page; its wait on this release is met)
 - 2026-12-07 03:22 task 8 (Needs Alex on degoog's page, no toasts): done v202 ; next: task 9
 - 2026-12-07 05:05 task 2 (blocked sites step 2): done v203 ; next: none (alt 0/23 counted non-product searches; v203 adds blk.altP/base, task 2 re-waits on altP >= 20)
+- 2026-12-07 05:00 task 9 (PC headless, no windows): done v204 ; next: none (task 10 waits on a `signin` note)

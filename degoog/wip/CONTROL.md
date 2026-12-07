@@ -22,6 +22,8 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    "## Needs Alex" line is restated (the bold last line if it's an action); delete a line only once it's done.
    The PC's own notes (status feed `needsPc`: sign-in, watcher, AI down, failed lane start) are restated the same way;
    they leave by themselves once the PC sees the cause gone (`Clear-Note`), so fix the cause, don't edit a file.
+   A `signin` note (the PC's Claude CLI signed out; nothing on the PC asks, v204) or Alex saying 'sign the PC back in':
+   drop task 10's `[wait: ...]` and start it here (the signed-out PC can't start lanes).
 3. Start lanes: one one-shot `create_trigger` per startable, unclaimed task (not `[wait: ...]`), at most 2 lanes
    running (a claim < 3 h old with no merged release = running; a task a Lane log line < 15 min old names as
    startable, still unclaimed = the PC may be starting it right now: leave it), `run_once_at` = now + 1 min, prompt

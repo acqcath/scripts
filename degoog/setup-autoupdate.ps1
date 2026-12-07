@@ -3,7 +3,7 @@
 # git), a ⚑ report saved in degoog, or a retry the job asked for. It installs only after degoog has had 15 s
 # without use and no game or other full-screen app is running (degoog restarts for a few seconds). Rerunning
 # this is safe; from an admin PowerShell it also removes the old every-minute task. Output of each run:
-# %LOCALAPPDATA%\clean-titles\last-run.txt (never the Desktop); a Windows notification only if something fails.
+# %LOCALAPPDATA%\clean-titles\last-run.txt (never the Desktop); never a notification or window: what needs you shows as a note on degoog's page.
 # Remove: delete "degoog clean-titles watcher" from shell:startup and end the hidden powershell running watcher.ps1.
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
