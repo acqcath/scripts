@@ -46,6 +46,11 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    "## Needs Alex" not yet toasted (remember hashes in %LOCALAPPDATA%\clean-titles\needs-toasted.txt), show the
    existing toast with that line's text. Also put the count on the status feed as `needs`. Small; no GATE needed
    beyond one line. Test: a fake Needs Alex line toasts once, not twice.
+8. [wait: task 7 released] Needs Alex on degoog's page (Alex, 2026-12-07: notifications are off; he never opens
+   scheduled chats; pertinent items must still reach him unasked and never get lost). Extend task 7's job step to
+   hand the "## Needs Alex" lines to degoog (server data the plugin can read), and show them as one small note at
+   the top of Web on every device, reusing the "fixed" note's look; unlike that note it stays on every load until the
+   line leaves NEXT.md (control chat deletes it once done). Same module as task 7, so it waits for that release.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
