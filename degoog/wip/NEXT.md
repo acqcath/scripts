@@ -104,7 +104,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
-17. [area: results] Dictionary pages never show at all unless the search asks for a definition (Alex, 2026-12-07 18:2x UTC: "i thought dictionary
+17. [claimed 2026-12-07 19:28:27] [area: results] Dictionary pages never show at all unless the search asks for a definition (Alex, 2026-12-07 18:2x UTC: "i thought dictionary
    shouldnt show up ever unless i do [a definition] search"). v210 FOLDS them, so they still sit in the folded row and come
    back with a tap: wrong. This rule beats "fold, never hide" (that one is for off-intent junk): dictionary/definition
    pages and anything dictionary-like are dropped from every tab, box, card and the folded row unless the search asks for
