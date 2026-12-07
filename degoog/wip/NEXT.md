@@ -66,6 +66,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
+17. Dictionary pages never show at all unless the search asks for a definition (Alex, 2026-12-07 18:2x UTC: "i thought dictionary
+   shouldnt show up ever unless i do [a definition] search"). v210 FOLDS them, so they still sit in the folded row and come
+   back with a tap: wrong. This rule beats "fold, never hide" (that one is for off-intent junk): dictionary/definition
+   pages and anything dictionary-like are dropped from every tab, box, card and the folded row unless the search asks for
+   a definition or an equivalent ("define x", "x meaning", "what does x mean", "x synonym"...); write it into SNIPPETS.md
+   word for word. Small: no gate beyond "small: <why>"; then the control chat tells Alex.
+
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
 - 2026-12-06 22:16 task 6 (report cost on the feed): done v197 ; next: none (trims wait for 3+ sends, now task 4)
