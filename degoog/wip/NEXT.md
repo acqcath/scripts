@@ -75,6 +75,16 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
        purple mixes in; spacing between blocks is uneven; at 1270 px the column sits left with a wide empty right side.
    Render and measure both widths + phone before release (QUICKSTART screenshot path), every similar element on every tab.
 
+14. Review whether Web rankings are actually helpful (Alex, 2026-12-07 06:0x UTC: "can u review that the rankings for shit are
+   actually helpful"). Big work: gate it. Measure, don't eyeball: for the probe set + Alex's saved searches (private, never in
+   the repo), compare degoog's order to Startpage's (Google's order is meant to lead, /areas goal) and score each page 1
+   by whether the best result for the intent is #1-3 (navigational -> the official site first; known item -> the canonical
+   page; how/why -> the best explainer). Report the numbers in QUICKSTART, then fix whatever stage (merge, anti-SEO, folding,
+   personalization, boosts) moves good results down. Seen in Alex's screenshots (v206): `something borrowed blooms` puts
+   2+ reddit threads and Related searches above the brand's own site; `something` puts an r/beatles thread at #1 above
+   thebeatles.com and Spotify, and shows a dictionary.com definition. Kill signal: degoog's top-3 hit rate below
+   Startpage's alone = remove the reordering stage responsible.
+
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
 - 2026-12-06 22:16 task 6 (report cost on the feed): done v197 ; next: none (trims wait for 3+ sends, now task 4)
