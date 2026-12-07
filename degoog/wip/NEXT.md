@@ -19,7 +19,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   lane dying between steps never touches degoog. No task given = the first unclaimed one.
 - Who starts lanes (v200, v208): the PC job (../autoupdate-job.ps1 `Start-Lanes`) on every wake it already has (release,
   ⚑, its own retry time; never a timer) starts one chat per startable task, top of "## Open" first (order = priority:
-  put urgent tasks on top), at most 2 lanes overnight and 1 from 10:00 to 23:00 New York time. Startable = no
+  put urgent tasks on top), at most 2 lanes at any hour, never two with the same `[area: x]` (task 25). Startable = no
   `[wait: <signal>]`, not live (above), no start from the PC in the last 20 min, fewer than 4 starts in 24 h. A task that
   died is simply started again; usage/rate limits are silent (lanes wait for the reset, never a note); only a start still
   failing after 6 h becomes a note on degoog's page. 'go' in the degoog control chat is the fallback (PC off). A task that
@@ -30,14 +30,19 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-23. FIRST. No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
+25. FIRST. [area: pcjob] Lanes: drop the daytime cap, run by area (Alex, 2026-12-07 19:2x UTC: "i will always have room to use
+   claude myself. dont do that kinda bs. just do whatever is optimal for token useage for the week and also doesnt
+   unnecessarily take up extra time"). Small. autoupdate-job.ps1 `Start-Lanes`: at most 2 lanes at any hour (no
+   10:00-23:00 cap of 1; fix the comment near line 586 and this file's header line); never start a task whose first-line
+   `[area: x]` matches a live lane's (`all` = runs alone; no tag = no clash). Same Python-mirror probe as v208.
+23. FIRST. [area: lanetools] No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
    edited since doesnt it read once then just run everything? i dont want my things to go unsolved"). Small. Enforce in
    code, not notes: `lane.sh claim N` records a hash of task N's text in NEXT.md; `lane.sh save` and release.sh re-read
    origin/main's NEXT.md and, if task N's text changed since the claim, print the new text and refuse the release until
    the lane covers it or splits the uncovered part into a new task (Lane log `next:` names it). Probe: claim, edit the
    task on main, release must refuse, then pass once handled. Today's backstop task 20 stays until 19 is checked.
 
-22. Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
+22. [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
    for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
    `Start-Lanes` runs tasks NEXT.md marks "small" on a cheaper model (Sonnet) and keeps Opus for big work; a small task
@@ -45,7 +50,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    task + MAP.md line ranges only, never whole spec files (grep the section). (d) Reports chat: rotate sooner when cost
    per report rises (CostRetire exists: check it's firing). Report before/after cost per lane on the feed.
 
-21. Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
+21. [area: topbox] Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
    better ways to go about filling in the snippet. i dont want random snippet info every time i want the same info for every
    search"). Big work: gate it. Spec: SNIPPETS.md, the SUPERSEDED line (fixed fields per kind, structured data first, AI only
    fills a missing field off the critical path). Overrides anything task 1 built on per-search fact picking; coordinate
@@ -53,7 +58,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    UPDATED 18:4x UTC (Alex: fields filled immediately on the first search, never "next time"): read SNIPPETS.md's
    REPLACED lines; if this task's lane started before them, its release must still cover them (or name task 21 as next).
 
-19. FIRST (before 17, 18). Speed, step 2 (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow
+19. [area: topbox] FIRST (before 17, 18). Speed, step 2 (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow
    right now"). Big work: gate it (GATE.md v213 has step 1). v213 measures where the wait is (feed `spd`: per tab and
    phone/PC first results, top box filled, request vs server time, size; server parts engines/meant/rank/widen; real
    searches only; QUICKSTART "Speed") and stopped the card/product data from holding page-1 Web results. Now: (a) read
@@ -99,14 +104,14 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
-17. Dictionary pages never show at all unless the search asks for a definition (Alex, 2026-12-07 18:2x UTC: "i thought dictionary
+17. [area: results] Dictionary pages never show at all unless the search asks for a definition (Alex, 2026-12-07 18:2x UTC: "i thought dictionary
    shouldnt show up ever unless i do [a definition] search"). v210 FOLDS them, so they still sit in the folded row and come
    back with a tap: wrong. This rule beats "fold, never hide" (that one is for off-intent junk): dictionary/definition
    pages and anything dictionary-like are dropped from every tab, box, card and the folded row unless the search asks for
    a definition or an equivalent ("define x", "x meaning", "what does x mean", "x synonym"...); write it into SNIPPETS.md
    word for word. Small: no gate beyond "small: <why>"; then the control chat tells Alex.
 
-18. Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
+18. [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
    product, ambiguous name, definition): list each place that breaks a principle, then fix at the source, applying each
@@ -115,9 +120,9 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    changed (his reply is the test, GATE.md). Split into several releases if needed (Lane log `next: 18`). Coordinate with
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
 
-20. Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
+20. [area: topbox] Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
    release covers it, delete this task; else do it (small unless it needs 19's loading change redone).
-24. Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
+24. [area: topbox] Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
    same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
    watch...); if the exact target isn't in the results, the best result of that type; kinds with no dominant next step (person, concept,
    contested) never get one. Nobody collects those counts yet: first route to weigh = the server counts, per kp/glance kind, the next word
