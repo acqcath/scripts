@@ -21,8 +21,10 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
 2. Reply in a few lines (never nudge Alex to say 'go' or to check back; nothing needed from Alex = say nothing about it, Alex 2026-12-07; never say the PC will do something "when it wakes": the job's wakes are internal and Alex reads it as the PC being asleep, so say what the feed shows, e.g. when it last reported): what each lane did since last time (from the Lane log), what's waiting on what; every
    "## Needs Alex" line is restated (the bold last line if it's an action); delete a line only once it's done.
    Every running or queued task gets a done-by time in ET (Alex, 2026-12-07: "u should always tell me when those tasks are
-   gonna be done"), from measured claim->release times in `git log` (2026-12-07: small 3-9 min, big ~25 min, +~2 min to
-   start; a queued task starts when a lane frees, at most 2 at once); next reply, compare with what happened and adjust.
+   gonna be done"), from the MEDIAN claim->release time of the last ~6 releases, recomputed from `git log` each time
+   (never a written round figure or the slow end: Alex says estimates run high), +~2 min to start; a queued task starts
+   when its area frees);
+   next reply, compare with what happened and adjust.
    Every release since the last reply that Alex could see or feel: say in plain words what changed and where to look
    (Alex, 2026-12-07: "tell me what changed and i'll give feedback"); Alex's reply is the test for those (GATE.md), so
    turn it straight into a task. Never queue a data wait for something Alex can judge by looking.
