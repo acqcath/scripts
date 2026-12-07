@@ -26,7 +26,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 1. [wait: ladder n >= 30] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
    proposals stay unbuilt; where a proposal conflicts with v194's rule (the knowledge card keeps the source's fact order), that rule wins.
-2. [wait: blk.alt >= 20 panels] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`): once
+2. [claimed 2026-12-07 04:57 UTC] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`): once
    `blk.alt` counts >= 20 panels, apply GATE.md v196's kill signal: alt >= 60% = done (delete this task); below =
    build the next alternative (Wikidata / the maker's page by the same model number) under its own GATE line. Also
    watch `blk.blocked`: above half of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop
