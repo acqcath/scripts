@@ -102,7 +102,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-20. FIRST, before the rest: Alex 23:54 UTC: "the page is so cufking slow rn". Find and fix it at the source (or
+20. [claimed 2026-12-07 23:56:27] FIRST, before the rest: Alex 23:54 UTC: "the page is so cufking slow rn". Find and fix it at the source (or
    revert the release that caused it). Suspects, unproven: v217-v220 (JSON-LD cards drawn "with the results", prompt
    lookup in the top box model, v219 job changes loading the PC). The status feed has been silent since 19:56 UTC and a
    load of the page from Alex's computer at 23:55 failed, so check whether the PC/container is struggling too.
