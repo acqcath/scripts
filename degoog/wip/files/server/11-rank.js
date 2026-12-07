@@ -227,6 +227,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   } catch {}
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { engAdd(result.engineTimings); } catch {}
+  let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
   try { if (googleLead(result)) LEAD.led++; LEAD.n++; } catch {}
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
   // personalized order uses it only if it's in hand by then: it never adds a wait
@@ -241,6 +242,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
     await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
+    try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise

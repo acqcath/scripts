@@ -11,6 +11,11 @@
 - Start from origin/main, not the checkout you were given: it can be stale (2026-12-06 the v199 chat's checkout sat 12 commits behind, so it missed 3 releases, the lane/claim rules and a claim on its task 2). First command: `git fetch -q --depth=30 origin main && git checkout -q -B work origin/main`, then read QUICKSTART/NEXT.
 - Cap every exploratory command's output (`| head -c 3000`, `cut -c1-200`): one uncapped grep+sed printed 75 KB into a chat (2026-12-06).
 
+## Ranking check (v207, NEXT task 14)
+Feed `rk` = per intent (nav/item/info) how often the best result is in the top 3 of Startpage's order (`sp`), degoog's
+merge (`vote`), Bing (`bing`), the server's order (`dg`, `dgSp` on Startpage-answered searches) and the page (`pg`,
+`box`); `rk.pr` = probe searches. Code: server/15-rk.js, page/08 `rkReport`. Numbers (fill in once n >= 30): none yet.
+
 ## Every degoog chat, first: Flags
 ⚑ (degoog's tab row, every tab) saves reports on the server: the search, tab, chosen problem chips (core FLAG_CATS), optional note, context (viewport, load ms, visible blocks), top 10 results. Plus two layout snapshots (v99, page/06 `snapTake`: box closed when ⚑ was tapped, box open at Save): every visible thing with place/size/text, the gap under the tabs, and `bugs` it detected (past the screen edge, text cut off, overlaps, failed pictures, placeholders left, focused box hidden by the keyboard), page errors and recent layout shifts. Read `bugs` first: the user expects the exact issue they saw to be found from it.
 **Replay a report (v111):** each ⚑ also carries `log`, the last 15 s of the search (page/06 `recPush`: visible area h/top, scroll, focus/blur, taps with what they hit and a near-missed button, clicks, plugin boxes moving, layout shifts, errors; kinds listed above `REC`). Save the newest flag (its JSON from the report prompt, or `{flags:[...]}` whole) to a file OUTSIDE the repo (searches stay private), then

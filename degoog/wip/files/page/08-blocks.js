@@ -225,11 +225,38 @@ const placeAt = (worth, share, fmt = fmtNow()) => {
   return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
 };
 
+// v207 (NEXT task 14): where the search's best result really landed (server/15-rk: counts only, kept on this server).
+// Once per Web search, 5 s after its first pass (boxes placed, folds done): the first 10 things in the list top to
+// bottom, a result as [its address], a box as ["box", its addresses...]. Page 1 only (endless scroll adds below).
+let RKS = "";
+const rkSlots = (list) => {
+  const out = [];
+  for (const el of list.children) {
+    if (out.length >= 10) break;
+    if (el.style && el.style.display === "none") continue;
+    if (el.classList.contains("result-item")) { if (shown(el)) { const a = el.querySelector("a.result-title"); if (a) out.push([a.href]); } continue; }
+    if (isBox(el) || el.classList.contains("ct-grp") || el.classList.contains("ct-sl")) out.push(["box", ...[...el.querySelectorAll("a[href^='http']")].slice(0, 11).map((a) => a.href)]);
+  }
+  return out;
+};
+const rkReport = (key) => {
+  if (RKS === key) return;
+  RKS = key;
+  setTimeout(() => {
+    try {
+      if (searchId() !== key || !webTab) return;
+      const q = new URLSearchParams(location.search).get("q") || "", list = document.getElementById("results-list");
+      if (!q || !list || Number(new URLSearchParams(location.search).get("page") || 1) > 1) return;
+      bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list) })).catch(() => {});
+    } catch {}
+  }, 5000);
+};
 const groups = () => {
   if (!webTab || !SHOW) return;
   const list = document.getElementById("results-list");
   if (!list) return;
   const key = searchId();
+  rkReport(key);
   if (G.key !== key) {
     list.querySelectorAll(".ct-grp, .ct-sl").forEach((x) => x.remove());
     list.querySelectorAll(".ct-grouped").forEach((x) => x.classList.remove("ct-grouped"));

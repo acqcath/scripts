@@ -29,6 +29,9 @@ export const PROBE_Q = [
   "apple watch se battery life", "lego millennium falcon 75192", "philips hue starter kit", "nintendo switch oled specs",
   "how to unclog a drain", "what is inflation", "mitochondria function", "best time to visit iceland",
   "how to make cold brew coffee", "photosynthesis equation", "dewalt dcd791 drill",
+  // v207 (task 14): site names and known items, so the ranking check (server/15-rk) has nav/item searches too
+  "tailscale", "duolingo", "allrecipes", "the verge", "home depot", "patagonia", "warby parker", "proton mail",
+  "the beatles", "radiohead", "the great gatsby", "mount everest", "photosynthesis", "black hole",
 ];
 // the installer's self-check searches (files/ctcheck.js; test/probe.test.js checks each is still there)
 export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
@@ -48,16 +51,17 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203" };
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v207" };
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
   const t = j.tags || {};
   if (t.lad === CTR_TAGS.lad) { ctrPut(LAD, j.lad); ctrPut(LADP, j.ladp); }
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
+  if (t.rk === CTR_TAGS.rk) { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); }
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
