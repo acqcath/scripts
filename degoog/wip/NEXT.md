@@ -30,6 +30,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
+23. FIRST. No edit to a running task gets lost (Alex, 2026-12-07 18:4x UTC: "im not sure if ur task 19 is actually being
+   edited since doesnt it read once then just run everything? i dont want my things to go unsolved"). Small. Enforce in
+   code, not notes: `lane.sh claim N` records a hash of task N's text in NEXT.md; `lane.sh save` and release.sh re-read
+   origin/main's NEXT.md and, if task N's text changed since the claim, print the new text and refuse the release until
+   the lane covers it or splits the uncovered part into a new task (Lane log `next:` names it). Probe: claim, edit the
+   task on main, release must refuse, then pass once handled. Today's backstop task 20 stays until 19 is checked.
+
 22. Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
    for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
