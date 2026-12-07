@@ -65,14 +65,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    at n >= 20 and fix the next biggest column (v213: engines p90 2 s = Startpage timeouts; left, googleLead needs it);
    (d) Images visFlush (0.9 s): keep unless `spd.pg.images` shows it's large. Report before/after in QUICKSTART "Speed".
 
-2. [claimed 2026-12-07 21:14:32] [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
-   v203 found v196's `alt` (0/23 on 2026-12-07 04:50) counts EVERY page-1 Web search that lost a page, product or not, so
-   it can't fire the kill signal; v203 adds `blk.altP` (same, product searches only) and `blk.base` (product panels that
-   lost nothing and had >= 2 facts; v205: counts survive releases, probe searches add `blk.pr`, compared per GATE v205). Once `altP` counts >= 20 panels, apply GATE.md v203's kill signal: altP >= 60% (or
-   within 15 points of `base`) = done (delete this task); below = build the next alternative (Wikidata / the maker's
-   page by the same model number) under its own GATE line. Also watch `blk.blocked` (29/185 on 2026-12-07): above half
-   of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop the title-mismatch rule in
-   `pageBlocked` (keep refusal codes + challenge marks).
 4. [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
@@ -103,6 +95,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    place is a fix. Taste calls: decide by the principles + Alex's stated rules, then the control chat tells Alex what
    changed (his reply is the test, GATE.md). Split into several releases if needed (Lane log `next: 18`). Coordinate with
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
+   Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
 20. [area: topbox] Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
    release covers it, delete this task; else do it (small unless it needs 19's loading change redone).
@@ -139,3 +132,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 19:45 task 23 (edits to a running task never lost): done v215 (lane.sh claim records the task text; save/builds show an edit made on main; release.sh refuses until `ack covered` or `ack split M`; test/lane_check.sh runs on every release) ; next: none
 - 2026-12-07 19:34 task 17 (dictionary pages): done v216 (dropped, not folded, from every tab, box, card, top box inputs and the folded row unless the search asks about the word; "x meaning" chips / "what does x mean?" questions too; status `dict`) ; next: none
 - 2026-12-07 19:41 task 19 (speed step 2): done v217 (top box model: prompt lookup decoding, A/B in spd.ai mpt vs mptOff; glance miss starts the summary at once; spd tag v217) ; next: 20 (blank space), 21; 19 re-waits on spd.ai.gl mptOff n >= 20
+- 2026-12-07 21:15 task 2 (blocked sites step 2): done v218 (tell Alex: nothing looks different; blocked sites aren't costing product panels facts (5/33 with a block vs 4/21 without), so no extra source was built; the 48 background test searches a day are off) ; next: 18
