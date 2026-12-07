@@ -101,7 +101,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    blooms` had 2+ reddit threads and Related searches above the brand's own site; `something` had r/beatles at #1.
    Note: feed `lead` (53/141 on 2026-12-07) counts every tab, not only Web; don't read it as Startpage missing.
 
-16. Lanes keep their progress through a cut-off (Alex, 2026-12-07: "for future when i dont tell u usage, i want things to be ok
+16. [claimed 2026-12-07 10:08:58] Lanes keep their progress through a cut-off (Alex, 2026-12-07: "for future when i dont tell u usage, i want things to be ok
    even if they get disrupted by usage midway. save credits by having progress not be totally ruined"). v208 restarts dead
    lanes; this makes the restart resume instead of redo: lane.sh (or release flow) commits + pushes WIP to the task's
    branch after each meaningful step with a short resume note there (done / next / gate decisions); `lane.sh claim N` on a
