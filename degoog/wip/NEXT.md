@@ -50,7 +50,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    shut (e.g. BROWSER set to a no-op), puts the sign-in URL into the note on degoog's page, and feeds the code Alex pastes
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
-11. Stop the data waits depending on Alex's own searching (Alex, 2026-12-07: "how is it still waiting"; tasks 1, 2, 5 sat
+11. [claimed 2026-12-07 05:39] Stop the data waits depending on Alex's own searching (Alex, 2026-12-07: "how is it still waiting"; tasks 1, 2, 5 sat
    for hours: feed at 05:12 UTC showed ladder n 3/30, blk.altP 0/3). Big work: gate it. Likely route: the PC job runs a
    fixed, representative probe set of searches through degoog on idle wakes (Web + Images, incl. product searches), tagged
    so they never touch personalization, recorded searches or report counts, at a pace that can't slow Alex's searches;
