@@ -48,6 +48,12 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    Needs Alex line) to degoog as server data the plugin reads; show them as one small note at the top of Web on every
    device, reusing the "fixed" note's look; unlike that note it stays on every load until the line leaves NEXT.md
    (the control chat deletes it once done). Update /CLAUDE.md, CONTROL.md and QUICKSTART to drop toast mentions.
+9. [wait: task 8 released] PC = headless server, never touched (Alex, 2026-12-07; /CLAUDE.md "The PC is only a
+   server"). In ../autoupdate-job.ps1 the reports-session start falls back to a VISIBLE window + notification when
+   the headless start fails (sign-in or a question on screen, lines ~37-38 and ~83-85). Replace that fallback: stay
+   headless, and write a Needs Alex note instead (task 8's mechanism), saying what's needed. Then sweep the job and
+   setup scripts for anything else that shows a window, prompt or pop-up on the PC and do the same. Same module as
+   task 8, so it waits for that release.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)

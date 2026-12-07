@@ -21,7 +21,11 @@ Pertinent news must reach Alex unasked and never get lost (Alex, 2026-12-07). Pe
    "## Needs Alex" (`- <UTC> <self-contained message, action last>`; only the control chat removes it, once done);
    (2) nothing else: Alex wants NO notifications (2026-12-07: no pushes, no toasts; "all the claude and degoog shit better stay on claude and degoog"). They see each line unasked
    where they already look: a note at the top of degoog itself until it's done (NEXT task 8); the control chat also
-   restates them. Nothing
+   restates them. The PC is only a server (Alex, 2026-12-07: "shit can still run on my pc since its hosting it. i
+   just dont wanna have to interact with it ever outside of claude and degoog"): anything may run there in the
+   background, but nothing may need Alex at the PC: no pop-ups, toasts, visible windows or sign-in prompts. If the
+   PC needs a human, that becomes a Needs Alex note (on degoog's page and in the control chat), worded so it can be
+   done from where they are. Nothing
    else is pertinent: no release summaries, no FYI pushes.
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.
 Messages to the user (the control chat or a chat they opened): when they must do something, it is the LAST line, fully bold, starting
