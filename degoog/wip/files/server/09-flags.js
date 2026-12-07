@@ -12,8 +12,8 @@ const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timin
 export const needsRead = () => {
   try {
     const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String(x || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
-    return { next: clean(j.next), pc: clean(j.pc) };
-  } catch { return { next: [], pc: [] }; }
+    return { next: clean(j.next), pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8) }; // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
+  } catch { return { next: [], pc: [], lanes: [] }; }
 };
 // the date in front of each line is for the repo; the page shows the message alone
 export const needsText = (l) => String(l).replace(/^\s*\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?\s*(?:UTC|Z)?\s*[:\-–]?\s*/, "").trim();

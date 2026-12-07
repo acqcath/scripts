@@ -24,7 +24,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   put urgent tasks on top), no count cap, never two with the same `[area: x]` (task 25). Startable = no
   `[wait: <signal>]`, not live (above), no start from the PC in the last 20 min, fewer than 4 starts in 24 h. A task that
   died is simply started again; usage/rate limits are silent (lanes wait for the reset, never a note); only a start still
-  failing after 6 h becomes a note on degoog's page. 'go' in the degoog control chat is the fallback (PC off). A task that
+  failing after 6 h becomes a note on degoog's page. v219: a failed start no longer stops the other tasks and gets its own retry wake 31 min later;
+  every wake's decisions (started / why not) are on the status feed as `job.lanes`. 'go' in the degoog control chat is the fallback (PC off). A task that
   waits on data or a ⚑ carries `[wait: <signal>]` on its FIRST line; whoever sees the signal met (control on 'go', a
   reports chat, a lane) removes the mark in a small-edit PR, and the next wake starts it.
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
@@ -32,11 +33,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Open (2026-12-06)
-26. [claimed 2026-12-07 21:11:31] FIRST. [area: pcjob] The PC stopped starting lanes: v215, v216 and v217 named startable tasks (20, 21, 22) and nothing
-   started from 19:45 to 21:08 UTC (no lane-tN pushes, no claims; feed job.prompt last 19:56); before v214 it also skipped
-   19/20 after v213. Find why from job.txt (`lane started` / Start-Why lines, ship them on the feed if not already) and fix
-   Start-Lanes at the source (v214's area/no-cap change is the first suspect). Probe: a release naming a startable task gets a
-   `lane started` within one wake. Small unless the cause is deep.
+27. [area: pcjob] Tasks start the moment they can, even with the PC off or failing (split from task 26 by its v219 lane; #333 put this text under
+   task 22 by mistake; v219 fixed the PC side: failed starts retry on their own wake, `job.lanes` on the feed). (Alex, 2026-12-07: tasks "just progress as soon as they can progress"): a startable task must start the moment
+   its blocker releases, even if the PC job is off or failing: e.g. a finishing lane starts newly startable tasks itself
+   (create_trigger now+1 min, model claude-sonnet-5-5, notifications {}; lane.sh claim already blocks double starts), or
+   better if you find it; write the rule where every lane reads it.
+   Note: /CLAUDE.md says lanes never call create_trigger and scheduled runs can't: weigh that first (GATE line), change the
+   rule in CLAUDE.md with Alex's words if the route needs it.
 22. [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
    for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
@@ -44,10 +47,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    that fails its tests is retried once on Opus. (c) Cut lane reading: a lane reads QUICKSTART's fast-path section + its
    task + MAP.md line ranges only, never whole spec files (grep the section). (d) Reports chat: rotate sooner when cost
    per report rises (CostRetire exists: check it's firing). Report before/after cost per lane on the feed.
-   ADDED (Alex, 2026-12-07: tasks "just progress as soon as they can progress"): a startable task must start the moment
-   its blocker releases, even if the PC job is off or failing: e.g. a finishing lane starts newly startable tasks itself
-   (create_trigger now+1 min, model claude-sonnet-5-5, notifications {}; lane.sh claim already blocks double starts), or
-   better if you find it; write the rule where every lane reads it.
 
 21. [claimed 2026-12-07 21:11:28] [area: topbox] Top box: the same fields for every search of a kind (Alex, 2026-12-07 18:3x UTC: "why does it need the pc's ai arent there
    better ways to go about filling in the snippet. i dont want random snippet info every time i want the same info for every
@@ -133,3 +132,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 19:34 task 17 (dictionary pages): done v216 (dropped, not folded, from every tab, box, card, top box inputs and the folded row unless the search asks about the word; "x meaning" chips / "what does x mean?" questions too; status `dict`) ; next: none
 - 2026-12-07 19:41 task 19 (speed step 2): done v217 (top box model: prompt lookup decoding, A/B in spd.ai mpt vs mptOff; glance miss starts the summary at once; spd tag v217) ; next: 20 (blank space), 21; 19 re-waits on spd.ai.gl mptOff n >= 20
 - 2026-12-07 21:15 task 2 (blocked sites step 2): done v218 (tell Alex: nothing looks different; blocked sites aren't costing product panels facts (5/33 with a block vs 4/21 without), so no extra source was built; the 48 background test searches a day are off) ; next: 18
+- 2026-12-07 21:16 task 26 (PC stopped starting lanes): done v219 (job.txt out of reach, so cause not proven: a failed start broke the loop for every task and waited for the next release/⚑ to retry (no wake), a usage hold was silent; now failures continue + retry wake 31 min, hold/skips logged, last 8 lane lines on the feed `job.lanes`; the ADDED "start the moment they can" ask split to task 27) ; next: 27, 22

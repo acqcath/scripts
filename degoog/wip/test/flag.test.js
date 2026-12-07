@@ -328,4 +328,11 @@ test("needs: the server reads the PC job's needs.json; /needsnews drops the date
   expect(srv.needsText("2026-12-07T03:30Z - x y")).toBe("x y");
   fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [] }));
   expect(await news()).toEqual([]);
+  // v219 (NEXT task 26): the PC's lane-start decisions ride along (status job.lanes), never as notes on the page
+  const ll = Array.from({ length: 10 }, (_, i) => `2026-12-07T21:0${i}:00 lanes this wake: started none; not started: 22 area pcjob busy ${i}`);
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [], lanes: ll }));
+  expect(srv.needsRead().lanes).toEqual(ll.slice(-8));
+  expect(await news()).toEqual([]);
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [] }));
+  expect(srv.needsRead().lanes).toEqual([]);
 });

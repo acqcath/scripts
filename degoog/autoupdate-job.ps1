@@ -542,7 +542,8 @@ function Push-Needs {
     $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
     if (-not $c) { return }
     $f = Join-Path $env:TEMP 'ct-needs.json'
-    [IO.File]::WriteAllText($f, (@{ next = @($nl); pc = @($pc); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
+    $ll = @(); if (Test-Path $laneLogF) { $ll = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ } | Select-Object -Last 8) }   # v219: job.lanes on the feed
+    [IO.File]::WriteAllText($f, (@{ next = @($nl); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
     docker cp $f "${c}:/app/data/plugins/clean-titles/needs.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
     Log "$(Get-Date -Format s) needs on degoog: $($nl.Count) from NEXT.md, $($pc.Count) from the PC"
   } catch { Log "$(Get-Date -Format s) needs push: $($_.Exception.Message)" }
@@ -591,6 +592,14 @@ process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g
 #    job's own retry time (NextRun, as reports do since v184). Any other failed start is retried on later wakes (30 min
 #    apart); only one still failing 6 h after it first failed becomes a note, worded so Alex fixes it from the phone.
 $laneF = Join-Path $dir 'lanes-started.txt'; $laneHoldF = Join-Path $dir 'lanes-hold.txt'
+# v219 (NEXT task 26: nothing started 19:45-21:08 UTC and job.txt was out of reach): every lane decision of a wake
+# (started, failed, held, skipped and why) is logged AND kept in lanes-log.txt (last 8); Push-Needs ships them in
+# needs.json and the server puts them on the status feed as job.lanes, so a silent gap is readable from any chat.
+$laneLogF = Join-Path $dir 'lanes-log.txt'
+function Lane-Log($line) {
+  $l = "$(Get-Date -Format s) $line"; Log $l
+  try { $k = @(); if (Test-Path $laneLogF) { $k = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ }) }; $k = @($k) + $l; Set-Content -Path $laneLogF -Value @($k | Select-Object -Last 8) -Encoding UTF8 } catch {}
+}
 function Lane-BeatMin($n, $nowU) {
   try { $b = Invoke-RestMethod "https://api.github.com/repos/acqcath/scripts/branches/lane-t$n" -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 20 -ErrorAction Stop; return ($nowU - ([datetime]$b.commit.commit.committer.date).ToUniversalTime()).TotalMinutes } catch { return $null }
 }
@@ -598,7 +607,7 @@ function Start-Lanes {
   try {
     if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { return }
     $nowU = (Get-Date).ToUniversalTime()
-    if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
+    if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { Lane-Log "lanes held: a usage limit, until $($hu.ToString('s')) (the job wakes itself then)"; return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
     $md = Get-NextMd; if (-not $md) { return }
     $open = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1
     if (-not $open) { return }
@@ -621,13 +630,16 @@ function Start-Lanes {
     if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
     # task 25: areas of running lanes ('all' = nothing else runs beside it; '' = untagged, clashes with nothing but 'all')
     $busy = New-Object System.Collections.Generic.List[string]; foreach ($lv in @($tasks | Where-Object { $_.live })) { $busy.Add($lv.area) }
+    # v219: why each task did not start this wake, one line (job.lanes on the feed)
+    $skip = New-Object System.Collections.Generic.List[string]; $started = New-Object System.Collections.Generic.List[string]
     foreach ($k in $tasks) {
-      if ($k.wait -or $k.live) { continue }
-      if ($busy -contains 'all' -or ($k.area -eq 'all' -and $busy.Count) -or ($k.area -and $busy -contains $k.area)) { continue }
+      if ($k.wait) { continue }
+      if ($k.live) { $skip.Add("$($k.n) running"); continue }
+      if ($busy -contains 'all' -or ($k.area -eq 'all' -and $busy.Count) -or ($k.area -and $busy -contains $k.area)) { $skip.Add("$($k.n) area $(if ($k.area) { $k.area } else { '-' }) busy"); continue }
       $day = @($k.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 24 })
-      if ($day.Count -ge 4) { if (-not @($k.mine | Where-Object { $_.how -eq 'paused' -and ($nowU - $_.at).TotalHours -lt 24 }).Count) { Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tpaused`t"; Log "$(Get-Date -Format s) lane paused: task $($k.n) started 4 times in 24 h without finishing" }; continue }
+      if ($day.Count -ge 4) { if (-not @($k.mine | Where-Object { $_.how -eq 'paused' -and ($nowU - $_.at).TotalHours -lt 24 }).Count) { Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tpaused`t"; Lane-Log "lane paused: task $($k.n) started 4 times in 24 h without finishing" }; $skip.Add("$($k.n) paused (4 starts in 24 h)"); continue }
       $lastFail = @($k.mine | Where-Object { $_.how -eq 'fail' } | Sort-Object at | Select-Object -Last 1)
-      if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { continue }
+      if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { $skip.Add("$($k.n) failed $([int]($nowU - $lastFail[0].at).TotalMinutes) min ago"); continue }
       $repo = Join-Path $dir 'repo'
       if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
@@ -638,7 +650,7 @@ function Start-Lanes {
       $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
       if ($id -match "^$sessRe$") {
         Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tok`t$id"
-        Log "$(Get-Date -Format s) lane started: task $($k.n) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $busy.Add($k.area); continue
+        Lane-Log "lane started: task $($k.n) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; $started.Add($k.n); Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $busy.Add($k.area); continue
       }
       $why = Start-Why $of "lane start (task $($k.n))" $false
       if ($why -eq 'usage') {
@@ -646,10 +658,13 @@ function Start-Lanes {
         $when = Limit-Until $script:limitText; Set-Content -Path $laneHoldF -Value $when.ToString('s')
         $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
         if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when }
-        Log "$(Get-Date -Format s) lane start for task $($k.n) hit a usage limit: lanes wait until $($when.ToString('s'))"; break
+        Lane-Log "lane start for task $($k.n) hit a usage limit: lanes wait until $($when.ToString('s'))"; $skip.Add("$($k.n)+ held (usage)"); break
       }
       Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tfail`t"
-      Log "$(Get-Date -Format s) lane start failed: task $($k.n) ($(if ($why) { $why } else { 'reason unknown' })); retried on a later wake"
+      Lane-Log "lane start failed: task $($k.n) ($(if ($why) { $why } else { 'reason unknown' })); retried in 31 min"
+      # v219: the retry gets its own wake (before, a failed start waited for the next release or ⚑, which can be hours)
+      $rt = (Get-Date).AddMinutes(31); $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
+      if (-not $cur -or $cur -le (Get-Date) -or $rt -lt $cur) { NextRun $rt }
       # a note only once starts have kept failing for 6 h (the first failure since the last good start)
       $okAt = @($k.mine | Where-Object { $_.how -eq 'ok' } | ForEach-Object { $_.at } | Sort-Object | Select-Object -Last 1)
       $f0 = @($k.mine | Where-Object { $_.how -eq 'fail' -and (-not $okAt.Count -or $_.at -gt $okAt[0]) } | ForEach-Object { $_.at } | Sort-Object | Select-Object -First 1)
@@ -657,8 +672,10 @@ function Start-Lanes {
         if ($why -eq 'signin') { Notify $signinNote 'signin' }
         else { Notify "the PC hasn't been able to start the chat for degoog task $($k.n) for 6 hours (job.txt says why). Reply 'go' in the degoog control chat." "lane`:$($k.key)" }
       }
-      break
+      # v219: one task failing no longer stops the others (only a signed-out CLI fails them all)
+      if ($why -eq 'signin') { $skip.Add("rest: CLI signed out"); break }
     }
+    if ($skip.Count -or $started.Count) { Lane-Log "lanes this wake: started $(if ($started.Count) { $started -join ',' } else { 'none' }); not started: $(if ($skip.Count) { $skip -join '; ' } else { '-' })" }
   } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)" }
 }
 function SendReports { SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
