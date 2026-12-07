@@ -58,7 +58,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    UPDATED 18:4x UTC (Alex: fields filled immediately on the first search, never "next time"): read SNIPPETS.md's
    REPLACED lines; if this task's lane started before them, its release must still cover them (or name task 21 as next).
 
-19. [area: topbox] FIRST (before 17, 18). Speed, step 2 (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow
+19. [claimed 2026-12-07 19:28:32] [area: topbox] FIRST (before 17, 18). Speed, step 2 (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow
    right now"). Big work: gate it (GATE.md v213 has step 1). v213 measures where the wait is (feed `spd`: per tab and
    phone/PC first results, top box filled, request vs server time, size; server parts engines/meant/rank/widen; real
    searches only; QUICKSTART "Speed") and stopped the card/product data from holding page-1 Web results. Now: (a) read
