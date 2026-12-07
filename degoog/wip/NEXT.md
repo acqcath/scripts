@@ -96,6 +96,9 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    changed (his reply is the test, GATE.md). Split into several releases if needed (Lane log `next: 18`). Coordinate with
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
 
+20. Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
+   release covers it, delete this task; else do it (small unless it needs 19's loading change redone).
+
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
 - 2026-12-06 22:16 task 6 (report cost on the feed): done v197 ; next: none (trims wait for 3+ sends, now task 4)
