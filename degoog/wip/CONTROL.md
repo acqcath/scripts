@@ -10,7 +10,7 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
 - Lanes -> control: each lane appends ONE line to NEXT.md "## Lane log" in its last PR:
   `- <UTC time> task N: <done vNNN | blocked: why | waiting: signal> ; next: <task numbers now startable or none>`.
 - Lanes -> Alex: one push notification only when control must act, last line
-  "**You:** reply 'go' in the degoog control chat" (never "in this chat").
+  "**reply 'go' in the degoog control chat**" (never "in this chat").
 
 ## On every message from Alex ('go', or anything else)
 1. `git fetch --depth=20 origin main`; read NEXT.md (Open + Lane log), `git log --oneline -15 origin/main`, open PRs
