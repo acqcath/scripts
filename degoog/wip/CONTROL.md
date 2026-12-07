@@ -11,7 +11,7 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
   `- <UTC time> task N: <done vNNN | blocked: why | waiting: signal> ; next: <task numbers now startable or none>`.
 - Lanes -> Alex: only pertinent items (CLAUDE.md "Pertinent news"): a NEXT.md "## Needs Alex" line, shown on degoog's
   page (v202: a note at the top of Web, every device, every load, until the line is deleted here); no notifications of any kind (Alex, 2026-12-07). Everything else stays in the repo; lane chats end with one word. Since v200 the PC job starts startable tasks itself on each wake
-  (autoupdate-job.ps1 `Start-Lanes`, at most 2 lanes, never one task twice, logged in job.txt `lane started`); a
+  (autoupdate-job.ps1 `Start-Lanes`, no count cap, never one task twice, never two in one `[area: x]`, logged in job.txt `lane started`); a
   failed start becomes a PC note on degoog's page (v202 `Notify`, gone once that task is claimed); nothing ever pops up on the PC (Alex: "all the
   claude and degoog shit better stay on claude and degoog"). 'go' here is the fallback (PC off or failing).
 
@@ -30,8 +30,8 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    they leave by themselves once the PC sees the cause gone (`Clear-Note`), so fix the cause, don't edit a file.
    A `signin` note (the PC's Claude CLI signed out; nothing on the PC asks, v204) or Alex saying 'sign the PC back in':
    drop task 10's `[wait: ...]` and start it here (the signed-out PC can't start lanes).
-3. Start lanes: one one-shot `create_trigger` per startable task (not `[wait: ...]`, not live), top of "## Open" first, at most 2 lanes
-   at any hour, never two live lanes with the same `[area: x]` (Alex 2026-12-07: "i will always have room to use claude
+3. Start lanes: one one-shot `create_trigger` per startable task (not `[wait: ...]`, not live), top of "## Open" first, no lane count cap and no
+   hours rule, only: never two live lanes with the same `[area: x]` (Alex 2026-12-07: "i will always have room to use claude
    myself ... just do whatever is optimal for token usage for the week and also doesnt unnecessarily take up extra
    time": parallel lanes cost no extra tokens, only same-area lanes do, by clashing; no daytime cap) (v208, task 15: a claim is live while its stamp or a push to branch
    `lane-tN` (`gh api repos/acqcath/scripts/branches/lane-tN`) is < 30 min old; a dead one is restarted like an unclaimed task,
