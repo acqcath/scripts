@@ -251,12 +251,18 @@ const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
 // decides the same way.
+let kpLateKey = "";
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
-  if (!list || !webTab || SHOW.kp === false || glanceOn(list) || drawnFor === key) return;
+  // v213 (NEXT task 19, speed): the results no longer wait for the card's data; when it lands after they're drawn it
+  // still fills the top box, in place (same size: nothing moves), once per search; no list card, meaning row or hidden
+  // result then (those would move what's already on screen)
+  const late = drawnFor === key;
+  if (!list || !webTab || SHOW.kp === false || glanceOn(list) || (late && kpLateKey === key)) return;
   const d = ready("kp", key), kp0 = d && d.kp;
   if (!kp0 || (early.get("kp") || {}).meanOnly) return;
+  kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   // Which meaning (v135): the user's pick for this search, else the one these results are about (CT.meaningPick)
@@ -283,6 +289,7 @@ const kpPass = () => {
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
   // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
   if (!m.ok && !song && !(best && kp === cards[best.id] && ((typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2) || best.id === mine || best.id === ctxId))) return;
+  if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });

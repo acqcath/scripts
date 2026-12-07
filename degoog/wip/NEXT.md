@@ -53,18 +53,20 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    UPDATED 18:4x UTC (Alex: fields filled immediately on the first search, never "next time"): read SNIPPETS.md's
    REPLACED lines; if this task's lane started before them, its release must still cover them (or name task 21 as next).
 
-19. [claimed 2026-12-07 18:32:53] FIRST (before 17, 18). Speed (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow right now").
-   Big work: gate it. Speed is measured, not judged by eye (GATE.md). Feed at 18:29 UTC, v211, n 50 (ms): glance 2854
-   (top box; glBy chat 5169 over 5, model Qwen3-1.7B on the PC), prod 778, rank 182, kp 178, hook 147, gpu 143, queue 20;
-   engines Bing ~138, Brave Images ~720. Goal: time to first useful result and time to a complete page, phone over
-   tailscale + PC, every tab; first measure end to end where the wait actually is (server, engines, AI, page JS, network),
-   then fix the biggest costs at the source: nothing on the page may wait on the AI/top box (results first, box fills in
-   without shifting anything), cache what repeats, drop or defer work that doesn't earn its time (PRINCIPLES 9, 11).
-   Blank space (Alex 18:3x UTC, v211: "why does the snippet format allow blank space"; task 13 (a2) named the gap under
-   the box and it's still there): the top box must never show empty space, reserved or padded. No-shift and no-blank are
-   both required: size any reserved slot to the content it will hold (or reserve nothing and place the box where it
-   can't push what's on screen), collapse to exact height the moment it fills, zero height when it has nothing. Check
-   every snippet kind, phone + PC; write the rule into SNIPPETS.md.
+19. FIRST (before 17, 18). Speed, step 2 (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow
+   right now"). Big work: gate it (GATE.md v213 has step 1). v213 measures where the wait is (feed `spd`: per tab and
+   phone/PC first results, top box filled, request vs server time, size; server parts engines/meant/rank/widen; real
+   searches only; QUICKSTART "Speed") and stopped the card/product data from holding page-1 Web results. Now: (a) read
+   `spd` (whatever n it has; more searches sharpen it, don't wait for them) and fix the biggest column at the source;
+   (b) the top box regardless: glance = Qwen3-1.7B through plain HF generate in ct-vision (files/vision/app.py `chat`,
+   feed chat median ~5.2 s, 6.4 s with queueing), and on a glance miss (gl 3/8 answered) the AI summary (/sumai,
+   `spd.sum`) only starts after it: weigh faster decoding (static cache / compile, a smaller output) and starting the
+   summary earlier, measured by `spd.pg.web|*.box` (coordinate with 21: fixed fields from structured data, AI off the
+   critical path); (c) Images/Videos cards wait up to 0.9 s for the vision score (page/03 visFlush): keep only if `spd`
+   shows it's small. Nothing on the page may wait on the AI/top box (results first, box fills in without shifting
+   anything); cache what repeats; drop or defer work that doesn't earn its time (PRINCIPLES 9, 11). Bump the `spd`
+   counters tag (server/16 CTR_TAGS) with a fix so before/after are apart; report before/after in QUICKSTART "Speed";
+   the control chat tells Alex what changed. The blank-space paragraph added here at 18:33 is task 20 (v213 didn't do it).
    Report before/after numbers on the feed and in QUICKSTART; the control chat tells Alex what changed.
 
 2. [no data wait: Alex 2026-12-07, "instead of those tests just tell me what changed and i'll give feedback"; build from what the counters show so far + Alex's screenshots, then the control chat tells Alex what changed] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
@@ -143,3 +145,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 10:55 task 13 (Web looks ugly): done v210 ; next: none (13 re-waits on `rel.n` >= 50: keep or drop Related searches)
 - 2026-12-07 18:20 task 14 (rankings helpful?): done v211 (site-name searches: the named site leads when an engine has it top 3; googleLead + fallback kept by the numbers; rk measures sites + pgDg/hid) ; next: none (14 re-waits on rk.nav or info pg n >= 30)
 - 2026-12-07 18:36 task 1 (top box picks): done v212 (no page reading: ladder kill signal met, shadow stopped; card: questions in spare lines answered in place, long names wrap, tap a fact = its result lights up, long-press = copy, swipe = next meaning) ; next: 19, 21, then 22 (top box actions)
+- 2026-12-07 18:52 task 19 (speed): done v213 (measuring: feed `spd`, real searches, per tab and phone/PC; page-1 Web results no longer wait for the card/product data, late card fills the box in place) ; next: 19 (step 2: biggest `spd` cost + top box model time), 20 (blank space, not covered)

@@ -1111,12 +1111,21 @@ const pageHtml = async (u, check = publicUrl, t = "") => {
 const _prod = new Map();
 // urls: the top result pages in order (up to 10; titles[i] = result i's title, for the robot-check rule): the first 6
 // whose hosts aren't being skipped for blocking are read, so a blocked store's place goes to the next result
+// v213 (task 19): the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
+// different list) comes while the results hook's run for the same search is still reading pages: it gets that run
+// (same search within 2 min, its pages among that run's) instead of reading the same pages a second time
+const _prodQ = new Map();
 export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   const key = `${q.toLowerCase()}\n${urls.join("\n")}`;
   const hit = _prod.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const qk = q.toLowerCase(), run = _prodQ.get(qk);
+  if (run && Date.now() - run.t < 120000 && urls.every((u) => run.u.has(u))) return run.p;
   const t0 = Date.now();
-  try { return await productRun(q, urls, check, key, titles); } finally { speedAdd(SPEED.prod, Date.now() - t0); }
+  const p = (async () => { try { return await productRun(q, urls, check, key, titles); } finally { speedAdd(SPEED.prod, Date.now() - t0); } })();
+  _prodQ.set(qk, { t: t0, p, u: new Set(urls) });
+  if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
+  return p;
 };
 const productRun = async (q, urls, check, key, titles = []) => {
   const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
@@ -3420,7 +3429,9 @@ export const sumFor = (b) => {
   const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
   if (!q) return Promise.resolve(null);
   return cached(`s|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
+    const t0 = Date.now();
     const t = await aiAsk([{ role: "system", content: SUM_SYS }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220);
+    if (t != null && !probeKind(q)) speedAdd(SPEED.sum, Date.now() - t0); // v213: the top box's AI summary time (after a glance miss)
     return t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
   }).then((v) => v || null);
 };
@@ -3554,9 +3565,45 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
-const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [], glance: [], glChat: [], glSum: [] };
+const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [], glance: [], glChat: [], glSum: [], sum: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+// ===== Speed where Alex waits (v213, NEXT task 19; GATE.md v213) =====
+// Real searches only (never probe or self-check ones). srv: per tab, the engines' wait (slowest engine's time, from
+// degoog's engineTimings) and the results hook's time and its parts (meant = typo re-search, rank = reranker + side
+// asks, widen = extra searches when few results are on topic). pg: per tab and phone/PC, what the page saw (page/04
+// spdMark -> /spd): first results drawn, top box filled, request time, answer size, page load. Last 100 each, saved
+// across restarts (server/16 ctrSave, tag spd); status `spd` = [p50, p90] and n. late = page-1 Web searches whose
+// card/product data came after the results (v213: they no longer wait for it).
+export const SPDS = { late: 0, srv: {}, pg: {} };
+const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
+export const pct = (a, p) => { if (!Array.isArray(a) || !a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
+export const spdHook = (result, params, pk, h, ph) => {
+  const e = Math.max(0, ...((result && result.engineTimings) || []).map((t) => (t && +t.time) || 0));
+  if (result) result.ctT = { e, h };
+  if (pk) return;
+  const ty = String((params && params.type) || "web").slice(0, 12) + (Number((params && params.page) || 1) > 1 ? "+" : "");
+  const o = SPDS.srv[ty] || (SPDS.srv[ty] = { n: 0 });
+  o.n++; spdPush(o, "e", e); spdPush(o, "h", h); spdPush(o, "meant", ph.meant); spdPush(o, "rank", ph.rank); spdPush(o, "widen", ph.widen);
+  try { ctrSave(); } catch {}
+};
+export const spdPage = (b) => {
+  if (!b || typeof b !== "object") return false;
+  const ty = String(b.ty || "web").replace(/[^a-z]/g, "").slice(0, 12) || "web", dev = b.dev === "phone" ? "phone" : "pc", k = `${ty}|${dev}`;
+  const o = SPDS.pg[k] || (SPDS.pg[k] = { n: 0, hit: 0, kpLate: 0, noBox: 0 });
+  o.n++;
+  if (b.kpLate) o.kpLate++;
+  if (b.noBox) o.noBox++;
+  if (b.load != null) spdPush(o, "load", +b.load);
+  if (b.hit) { o.hit++; } else { for (const f of ["first", "box", "net", "e", "h", "kb"]) if (b[f] != null) spdPush(o, f, +b[f]); }
+  try { ctrSave(); } catch {}
+  return true;
+};
+const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
+export const spdStatus = () => {
+  const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
+};
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
@@ -3574,7 +3621,9 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
+  const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
+  const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
   try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
@@ -3590,13 +3639,14 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       if (gq && !gq.startsWith("!") && String((params && params.type) || "web") === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
-    await Promise.all([ctResults(result, query, params).then(() => widen(result, query, params, hs)), chWith(result)]);
+    await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
     speedAdd(SPEED.hook, Date.now() - t0);
+    try { spdHook(result, params, pk, Date.now() - t0, ph); } catch {}
     seoBusy(-1);
     try { if (seoQueue(result) && !process.env.CT_NO_TIMERS) { const t = setTimeout(() => seoDrain(), 0); if (t.unref) t.unref(); } } catch {}
   }
@@ -3806,7 +3856,19 @@ const ctResults = async (result, query, params) => {
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
   // reranker already does (they run side by side), a late answer lands in productFor's cache for the page's own ask.
   const pw = type === "web" && Number((params && params.page) || 1) <= 1 ? prodWith(result, q, rs) : null;
-  try { await rankPart(result, q, rs, type); } finally { await doi; await kpw; await pw; }
+  // v213 (NEXT task 19, Alex: "optimize everything for speed"): the top box's data never holds the results. Whatever
+  // the card / product asks have by the time the reranker's part is done rides along (they ran side by side); a later
+  // answer lands in their caches, the page's own ask gets it and fills the top box in place (page/10 kpPass late,
+  // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
+  // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
+  try { await rankPart(result, q, rs, type); } finally {
+    await doi;
+    const side = [kpw, pw].filter(Boolean);
+    if (side.length) {
+      const held = await Promise.race([Promise.all(side).then(() => false), new Promise((r) => setTimeout(() => r(true), 0))]);
+      if (held && p1) SPDS.late++;
+    }
+  }
 };
 export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
@@ -3859,7 +3921,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } } });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}) }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -4302,6 +4364,12 @@ export const routes = [
     method: "get",
     path: "/prefs",
     handler: () => new Response(JSON.stringify(SHOW), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }),
+  },
+  {
+    // v213 (task 19): one search's timings as the page saw them (page/04 spdMark), numbers only, never the search
+    method: "post",
+    path: "/spd",
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ ok: spdPage(b) }); },
   },
   {
     // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
@@ -5118,10 +5186,10 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210" };
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v213" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
@@ -5130,6 +5198,7 @@ export const ctrApply = (j) => {
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
   if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
   if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
+  if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
