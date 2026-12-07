@@ -56,7 +56,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-13. Web looks ugly (Alex, 2026-12-07 06:0x UTC, v206, screenshots of `something` on PC at ~870 px and ~1270 px wide: "i cant
+13. [claimed 2026-12-07 06:02] Web looks ugly (Alex, 2026-12-07 06:0x UTC, v206, screenshots of `something` on PC at ~870 px and ~1270 px wide: "i cant
    lie this shit is still ugly as fuck"). Big work: gate it. Redesign the Web page's look so it beats Google/Kagi at a glance,
    phone + PC, every tab; keep every SNIPPETS.md decision (rules there win; coordinate with task 1, don't build its picks).
    Seen in the screenshots, all to fix, plus anything unnamed you catch:
