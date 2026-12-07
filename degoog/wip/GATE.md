@@ -17,7 +17,13 @@ for a taste call Alex can make.
 Every Alex complaint becomes a permanent check (Alex, 2026-12-07: "idk how consistent ur fixes will fix things"): the
 release that fixes it adds a test or headless render check that FAILS on the old build and passes on the new one (the
 positive control), covering every tab/size the rule applies to; all such checks run on every release, so a fixed thing
-can't quietly come back. Same hook: one merged release per session (QUICKSTART rule 000: hand off).
+can't quietly come back.
+Fresh-eyes review of every fix (Alex, 2026-12-07: "im not sure how good ur current fixes are"; today he caught a
+build-while-typing plan that ignored his address-bar searches and a dictionary rule built as fold instead of drop):
+before building, a separate agent that wrote none of the plan critiques it against PRINCIPLES.md, Alex's stated
+rules (SNIPPETS.md, memory goals) and how Alex actually uses degoog (Zen/Safari address bar, phone + PC); after
+building, it checks phone 390 + PC 1280 renders of the searches in Alex's complaint. Its objections are fixed or
+answered in the GATE line before release. Same hook: one merged release per session (QUICKSTART rule 000: hand off).
 
 | Version | Goal + success number | Routes weighed (pick + why) | Riskiest assumption: probe + result | Kill signal |
 |---|---|---|---|---|
