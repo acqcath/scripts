@@ -76,7 +76,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpByTitle` :454
   - `kpRun` :468
 
-## server/04-pages.js (409 lines)
+## server/04-pages.js (421 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -95,33 +95,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `privateIp` :160
   - `publicUrl` :161
 - **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :171
-  - `pgWords` :182
-  - `pageBlocked` :183
-  - `hostBlocked` :192
-  - `hostSkip` :193
-  - `hostMark` :194
-  - `blkStatus` :206
-  - `_blkReset` :207
-  - `qvFor` :208
-  - `ldNum` :234
-  - `metaTag` :235
-  - `ldImg` :236
-  - `ldOffers` :238
-  - `productFrom` :250
-  - `nameKey` :268
-  - `listPrice` :274
-  - `productMerge` :275
-  - `pageHtml` :296
-  - `productFor` :314
-  - `productRun` :321
-  - `starLine` :347
-  - `starsFor` :353
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :365
-  - `srcKind` :368
-  - `ago` :379
-  - `num` :380
-  - `srcCard` :381
-  - `srcFor` :391
+  - `pgWords` :186
+  - `pageBlocked` :187
+  - `hostBlocked` :196
+  - `hostSkip` :197
+  - `hostMark` :198
+  - `blkStatus` :210
+  - `_blkReset` :211
+  - `qvFor` :212
+  - `ldNum` :238
+  - `metaTag` :239
+  - `ldImg` :240
+  - `ldOffers` :242
+  - `productFrom` :254
+  - `nameKey` :272
+  - `listPrice` :278
+  - `productMerge` :279
+  - `pageHtml` :300
+  - `productFor` :318
+  - `productRun` :325
+  - `starLine` :359
+  - `starsFor` :365
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :377
+  - `srcKind` :380
+  - `ago` :391
+  - `num` :392
+  - `srcCard` :393
+  - `srcFor` :403
 
 ## server/05-sports.js (92 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2

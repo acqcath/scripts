@@ -26,11 +26,14 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 1. [wait: ladder n >= 30] Top box: build SNIPPETS.md "Claude's picks on what Alex delegated (2026-12-06)" (big work: gate it). Lookup ladder:
    wait for status `ladder` (v195 shadow probe) to reach n >= 30, then apply GATE.md v195's kill signal. Unapproved
    proposals stay unbuilt; where a proposal conflicts with v194's rule (the knowledge card keeps the source's fact order), that rule wins.
-2. [claimed 2026-12-07 04:57 UTC] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`): once
-   `blk.alt` counts >= 20 panels, apply GATE.md v196's kill signal: alt >= 60% = done (delete this task); below =
-   build the next alternative (Wikidata / the maker's page by the same model number) under its own GATE line. Also
-   watch `blk.blocked`: above half of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop
-   the title-mismatch rule in `pageBlocked` (keep refusal codes + challenge marks).
+2. [wait: blk.altP >= 20 panels] Blocked sites, step 2 (v196 built detect + memory-only skip + next result fills the slot; status `blk`).
+   v203 found v196's `alt` (0/23 on 2026-12-07 04:50) counts EVERY page-1 Web search that lost a page, product or not, so
+   it can't fire the kill signal; v203 adds `blk.altP` (same, product searches only) and `blk.base` (product panels that
+   lost nothing and had >= 2 facts). Once `altP` counts >= 20 panels, apply GATE.md v203's kill signal: altP >= 60% (or
+   within 15 points of `base`) = done (delete this task); below = build the next alternative (Wikidata / the maker's
+   page by the same model number) under its own GATE line. Also watch `blk.blocked` (29/185 on 2026-12-07): above half
+   of fetched, or a ⚑ about missing stars/card for a site that opens fine, = drop the title-mismatch rule in
+   `pageBlocked` (keep refusal codes + challenge marks).
 3. [wait: next ⚑ send] PC CLI was re-signed to the new account (Alex, 2026-12-06): after the next ⚑, the status feed `job` should show a
    send to a new reports session; if it fails, fix per QUICKSTART "Another Claude account".
 4. [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
@@ -57,3 +60,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 02:51 task 6 (zero-touch hand-off): done v200 ; next: none (1-5 all [wait: ...]; from now on the PC starts startable tasks itself)
 - 2026-12-07 03:15 task 7 (Needs Alex PC toast): done v201 ; next: task 8 (Needs Alex on degoog's page; its wait on this release is met)
 - 2026-12-07 03:22 task 8 (Needs Alex on degoog's page, no toasts): done v202 ; next: task 9
+- 2026-12-07 05:05 task 2 (blocked sites step 2): done v203 ; next: none (alt 0/23 counted non-product searches; v203 adds blk.altP/base, task 2 re-waits on altP >= 20)
