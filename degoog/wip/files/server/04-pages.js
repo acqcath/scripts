@@ -192,7 +192,11 @@ export const pageBlocked = (status, html, resTitle = "") => {
   const want = pgWords(resTitle), got = pgWords(title);
   return want.size > 0 && got.size > 0 && ![...want].some((w) => got.has(w));
 };
-const BLK = new Map(), BLK_FIRST = 30 * 60000, PB = { fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0, prodP: 0, prodP2: 0, base: 0, base2: 0 }, PROD_H = new Set();
+// v205 (NEXT task 11): PB persists across restarts (server/16-probe.js); the probe searches' panels count in PBP
+// (status `blk.pr`), the installer's self-check searches' panels nowhere (page fetch counts stay shared: a site's
+// blocking doesn't depend on who searched)
+const pbNew = () => ({ fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0, prodP: 0, prodP2: 0, base: 0, base2: 0 });
+const BLK = new Map(), BLK_FIRST = 30 * 60000, PB = pbNew(), PBP = pbNew(), PROD_H = new Set();
 export const hostBlocked = (h, now = Date.now()) => { const b = h && BLK.get(h); return !!b && now < b.until; };
 const hostSkip = (h) => { if (!hostBlocked(h)) return false; PB.skipped++; return true; };
 export const hostMark = (h, blocked, now = Date.now()) => {
@@ -207,8 +211,8 @@ export const hostMark = (h, blocked, now = Date.now()) => {
   BLK.delete(h); BLK.set(h, b);
   if (BLK.size > 2000) BLK.delete(BLK.keys().next().value);
 };
-export const blkStatus = (now = Date.now()) => ({ hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}`, altP: `${PB.prodP2}/${PB.prodP}`, base: `${PB.base2}/${PB.base}` });
-export const _blkReset = () => { BLK.clear(); PROD_H.clear(); for (const k in PB) PB[k] = 0; };
+export const blkStatus = (now = Date.now()) => ({ pr: { alt: `${PBP.prod2}/${PBP.prod}`, altP: `${PBP.prodP2}/${PBP.prodP}`, base: `${PBP.base2}/${PBP.base}` }, hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}`, altP: `${PB.prodP2}/${PB.prodP}`, base: `${PB.base2}/${PB.base}` });
+export const _blkReset = () => { BLK.clear(); PROD_H.clear(); for (const k in PB) PB[k] = 0; for (const k in PBP) PBP[k] = 0; };
 export const qvFor = async (u, check = publicUrl) => {
   const key = createHash("sha256").update(`qv\n${u}`).digest("hex").slice(0, 24);
   const hit = _qv.get(key);
@@ -344,10 +348,12 @@ const productRun = async (q, urls, check, key, titles = []) => {
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
   const two = !!v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2;
-  if (lost) {
-    PB.prod++; if (two) PB.prod2++;
-    if (v || lostH.some((h) => PROD_H.has(h))) { PB.prodP++; if (two) PB.prodP2++; }
-  } else if (v) { PB.base++; if (two) PB.base2++; }
+  const pk = probeKind(q), C = pk === "probe" ? PBP : PB;
+  if (pk === "self") {} else if (lost) {
+    C.prod++; if (two) C.prod2++;
+    if (v || lostH.some((h) => PROD_H.has(h))) { C.prodP++; if (two) C.prodP2++; }
+  } else if (v) { C.base++; if (two) C.base2++; }
+  ctrSave();
   if (_prod.size > 300) _prod.clear();
   _prod.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;

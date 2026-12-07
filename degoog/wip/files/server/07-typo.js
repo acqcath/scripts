@@ -511,7 +511,7 @@ export const meantSwap = async (result, query, params, hs) => {
   const type = String((params && params.type) || "web"), qn = norm(query);
   if (!hs || !result || !Array.isArray(result.results) || type !== "web" || Number((params && params.page) || 1) > 1 || !qn || skip(qn) || KEPT.has(qn)) return;
   const m = meantFrom(qn, result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url })));
-  MEANT.n++;
+  if (!probeKind(query)) MEANT.n++; // v205: probe/self-check searches aren't Alex's typing
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
   const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);

@@ -1,0 +1,101 @@
+// ----- server/16-probe.js: probe searches + saved counters, so data waits don't hang on Alex's own searching -----
+// NEXT task 11 (v205, GATE.md v205). Why: tasks 1, 2 and 5 waited hours for counts (ladder n >= 30, blk.altP >= 20)
+// that (a) lived in memory only, so every release's restart set them back to 0 (feed 2026-12-07: blk 0/0 at each new
+// version, ~10 releases a day), and (b) grew only when Alex searched. So:
+// 1. ctrSave/ctrLoad: the ladder and blocked-site counts (counts only, never a search or an address) are kept in
+//    counters.json in the plugin folder and read back at start. Each group carries the version its meaning was last
+//    changed in (CTR_TAGS); a different tag on disk = that group starts from 0 (a count with a new meaning).
+// 2. Probe searches: a fixed public list (PROBE_Q: products, questions, names, how-tos; never anything Alex searched)
+//    run through degoog's own /api/search, PROBE_BATCH at a time, from evalSchedule's existing wakes (2 min after a
+//    start, then every 6 h: no new timer), PROBE_DAY a day at most. Each waits until degoog has been idle PROBE_IDLE
+//    (no search, nothing being answered) and leaves PROBE_GAP after itself, so it can't slow Alex's searches.
+//    A probe search is tagged (probeKind) while it runs and its slow parts finish: it never moves the last-search
+//    time, is never recorded or personalized, stays out of typo/glance-speed numbers, and counts in its own buckets
+//    (status `ladder.pr`, `blk.pr`), so probe numbers can be checked against real-search numbers (GATE v205 kill
+//    signal: they disagree = real searches decide).
+// 3. The installer's self-check searches (ctcheck.js, CT_SELF) are tagged "self": counted nowhere, never recorded
+//    (before v205 they were ~16 of every release's blk panels, and recorded when Personalized was on).
+// Status `probe`: ran (since start), today, day, i (place in the list), at (last probe), err (why probes stopped).
+export const PROBE_Q = [
+  "sony wh-1000xm5", "dyson v15 detect", "kindle paperwhite signature edition", "lodge cast iron skillet 12 inch",
+  "anker 737 power bank", "logitech mx master 3s", "instant pot duo 7-in-1", "garmin forerunner 265",
+  "bose quietcomfort ultra earbuds", "ninja af101 air fryer", "samsung t7 shield 2tb", "rode nt-usb mini",
+  "how tall is mount kilimanjaro", "when did the berlin wall fall", "how many bones are in the human body",
+  "who wrote pride and prejudice", "how long to boil an egg", "what causes the northern lights",
+  "how far is the moon from earth", "population of canada", "what is a roth ira", "how does a heat pump work",
+  "speed of sound in air", "marie curie", "kyoto", "python asyncio tutorial", "how to change a bike tire",
+  "sourdough starter recipe", "jupiter", "tesla model 3 range", "git rebase vs merge", "how to remove a stripped screw",
+  "great barrier reef", "beethoven symphony 9", "rust ownership explained", "canon eos r50", "breville barista express",
+  "apple watch se battery life", "lego millennium falcon 75192", "philips hue starter kit", "nintendo switch oled specs",
+  "how to unclog a drain", "what is inflation", "mitochondria function", "best time to visit iceland",
+  "how to make cold brew coffee", "photosynthesis equation", "dewalt dcd791 drill",
+];
+// the installer's self-check searches (files/ctcheck.js; test/probe.test.js checks each is still there)
+export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
+const prNorm = (q) => String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
+const SELF_S = new Set(CT_SELF.map(prNorm)), PROBE_LIVE = new Map();
+let PROBE_BATCH = 12, PROBE_DAY = 48, PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
+export const _probeSet = (o) => { ({ batch: PROBE_BATCH = PROBE_BATCH, day: PROBE_DAY = PROBE_DAY, idle: PROBE_IDLE = PROBE_IDLE, gap: PROBE_GAP = PROBE_GAP } = o || {}); }; // tests
+// "probe" for a probe search (until PROBE_HOLD after it started: the ladder/product work runs after the hook),
+// "self" for the installer's self-check, "" for a real search
+export const probeKind = (q, now = Date.now()) => {
+  const k = prNorm(q);
+  if (!k) return "";
+  if (SELF_S.has(k)) return "self";
+  const u = PROBE_LIVE.get(k);
+  return u && now < u ? "probe" : "";
+};
+export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
+
+// ----- saved counters -----
+const CTR_TAGS = { lad: "v195", pb: "v203" };
+const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
+const ctrFile = () => `${DIR}/counters.json`;
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
+export const ctrApply = (j) => {
+  if (!j || typeof j !== "object") return;
+  const t = j.tags || {};
+  if (t.lad === CTR_TAGS.lad) { ctrPut(LAD, j.lad); ctrPut(LADP, j.ladp); }
+  if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
+  if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
+};
+let _ctrT = null, CTR_LOADED = false;
+export const ctrWrite = () => { try { fs.writeFileSync(`${ctrFile()}.tmp`, JSON.stringify(ctrSnap())); fs.renameSync(`${ctrFile()}.tmp`, ctrFile()); } catch {} };
+// at most one write per 5 s; nothing is written before the saved counts were read back (a restart would zero them)
+export const ctrSave = () => { if (!CTR_LOADED || _ctrT) return; _ctrT = setTimeout(() => { _ctrT = null; ctrWrite(); }, 5000); if (_ctrT.unref) _ctrT.unref(); };
+export const ctrLoad = () => { try { ctrApply(JSON.parse(fs.readFileSync(ctrFile(), "utf8"))); } catch {} CTR_LOADED = true; };
+
+// ----- the probe runs -----
+const prSleep = (ms) => new Promise((r) => { if (!ms) return r(); const t = setTimeout(r, ms); if (t.unref) t.unref(); });
+const prIdle = () => !SEO_BUSY && Date.now() - LAST_SEARCH >= PROBE_IDLE;
+const probeSearch = async (q) => {
+  const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/search?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(30000) });
+  try { await r.arrayBuffer(); } catch {}
+  return r.status;
+};
+export const probeRun = async (search = probeSearch) => {
+  for (let k = 0; k < PROBE_BATCH; k++) {
+    const day = new Date().toISOString().slice(0, 10);
+    if (PRB.day !== day) { PRB.day = day; PRB.today = 0; }
+    if (PRB.today >= PROBE_DAY) return;
+    while (!prIdle()) await prSleep(15000);
+    const q = PROBE_Q[PRB.i % PROBE_Q.length];
+    PRB.i = (PRB.i + 1) % PROBE_Q.length;
+    probeMark(q);
+    let st = 0;
+    try { st = await search(q); } catch (e) { st = 0; PRB.err = String((e && e.message) || e).slice(0, 80); }
+    if (st === 401 || st === 403) { PRB.err = `search API answered ${st} (needs a key?): probes stopped`; ctrSave(); return; }
+    if (st === 200) PRB.err = "";
+    PRB.ran++; PRB.today++; PRB.at = Date.now();
+    ctrSave();
+    await prSleep(PROBE_GAP);
+  }
+};
+let PRB_RUN = null;
+export const probeKick = () => {
+  if (PRB_RUN) return PRB_RUN;
+  PRB_RUN = probeRun().catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  return PRB_RUN;
+};
+export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}) });

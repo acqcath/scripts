@@ -30,7 +30,7 @@ test("blocked: a host is skipped for the median gap between its blocks, and forg
   S.hostMark("a.example", false, 300 * m);
   S.hostMark("a.example", true, 400 * m);
   expect(S.hostBlocked("a.example", 431 * m)).toBe(false); // history forgotten: back to 30 min
-  expect(S.blkStatus(400 * m)).toEqual({ hosts: 1, blocked: "3/4", skipped: 0, alt: "0/0", altP: "0/0", base: "0/0" });
+  expect(S.blkStatus(400 * m)).toEqual({ pr: { alt: "0/0", altP: "0/0", base: "0/0" }, hosts: 1, blocked: "3/4", skipped: 0, alt: "0/0", altP: "0/0", base: "0/0" });
 });
 test("blocked: the product panel reads the next result in a blocked store's place", async () => {
   S._blkReset();
