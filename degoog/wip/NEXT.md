@@ -35,6 +35,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    search"). Big work: gate it. Spec: SNIPPETS.md, the SUPERSEDED line (fixed fields per kind, structured data first, AI only
    fills a missing field off the critical path). Overrides anything task 1 built on per-search fact picking; coordinate
    with 19 (speed: no AI on the critical path). Then the control chat tells Alex what changed.
+   UPDATED 18:4x UTC (Alex: fields filled immediately on the first search, never "next time"): read SNIPPETS.md's
+   REPLACED lines; if this task's lane started before them, its release must still cover them (or name task 21 as next).
 
 19. [claimed 2026-12-07 18:32:53] FIRST (before 17, 18). Speed (Alex, 2026-12-07 18:2x UTC: "optimize everything for speed. its incredibly slow right now").
    Big work: gate it. Speed is measured, not judged by eye (GATE.md). Feed at 18:29 UTC, v211, n 50 (ms): glance 2854
