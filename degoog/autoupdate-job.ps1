@@ -80,12 +80,25 @@ try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
 # Why a headless start found no id, from the console text it left ("<id file>.screen"): logged, and what only Alex can
 # fix becomes a Needs Alex note (key 'signin', cleared by the next good start or send). Returns 'signin', 'question' or ''.
 $signinNote = "the PC's Claude CLI is signed out, so ⚑ reports and new task chats can't reach Claude. Say 'sign the PC back in' in the degoog control chat."
-function Start-Why($of, $what) {
+# v208 (NEXT task 15): a usage or rate limit is never Alex's business (Alex 2026-12-07: "make sure that i never have to
+# pay attention to usage"): 'usage' is checked first, logged only, never a note; $script:limitText keeps the screen for
+# Limit-Until. $note = $false: the caller decides when a failure is worth a note (lane starts: only after 6 h).
+$usageRe = 'usage limit|hit your limit|limit reached|limit will reset|resets? (?:at )?\d|rate.?limit|too many requests|\b429\b|overloaded|quota'
+function Start-Why($of, $what, $note = $true) {
   $sf = "$of.screen"; $t = if (Test-Path $sf) { (Get-Content $sf -Raw).Trim() } else { '' }; Remove-Item $sf -ErrorAction SilentlyContinue
-  $why = if ($t -match 'auth login|/login|log ?in|sign ?in|Not logged in|API key|subscription') { 'signin' } elseif ($t -match '\?|trust|proceed|Enter to|\(y/n\)|press') { 'question' } else { '' }
+  $script:limitText = $t
+  $why = if ($t -match $usageRe) { 'usage' } elseif ($t -match 'auth login|/login|log ?in|sign ?in|Not logged in|API key|subscription') { 'signin' } elseif ($t -match '\?|trust|proceed|Enter to|\(y/n\)|press') { 'question' } else { '' }
   Log "$(Get-Date -Format s) ${what}: hidden start found no session id ($(if ($why) { $why } else { 'reason unknown' })); screen: $(if ($t) { $t.Substring([Math]::Max(0, $t.Length - 400)) } else { '(empty)' })"
-  if ($why -eq 'signin') { Notify $signinNote 'signin' }
+  if ($note -and $why -eq 'signin') { Notify $signinNote 'signin' }
   $why
+}
+# When a usage/rate limit the CLI reported lifts ("...|<unix seconds>" or "resets 5pm"); none given = in an hour (v184's rule)
+function Limit-Until($t) {
+  $when = $null
+  if ($t -match '\|(\d{10})\b') { $when = [DateTimeOffset]::FromUnixTimeSeconds([long]$Matches[1]).LocalDateTime }
+  elseif ($t -match 'resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)') { $h = [int]$Matches[1] % 12; if ($Matches[3] -eq 'pm') { $h += 12 }; $when = (Get-Date).Date.AddHours($h).AddMinutes([int]('0' + $Matches[2])); if ($when -le (Get-Date)) { $when = $when.AddDays(1) } }
+  if (-not $when -or $when -le (Get-Date) -or $when -gt (Get-Date).AddDays(8)) { $when = (Get-Date).AddHours(1) }
+  $when.AddMinutes(1)
 }
 $newSessPrompt = 'Standing session for degoog clean-titles flag reports. Reports from the user''s update job arrive here as later messages; handle each one as degoog/wip/QUICKSTART.md says under Flags. Nothing to do yet: reply only with the word ready.'
 function New-ReportsSession($repo) {
@@ -104,7 +117,7 @@ function New-ReportsSession($repo) {
   $got = & $take; if ($got) { Set-Content -Path $att -Value "ok $(Get-Date -Format s)"; return $got }
   # didn't work hidden (sign-in or a question on screen): stays headless (v204, NEXT task 9); a sign-in is a note of
   # its own (Start-Why), anything else is this one; the next wake that needs a session tries again
-  if ((Start-Why $of 'reports session') -ne 'signin') { Notify "the chat for ⚑ reports couldn't start by itself on the PC (job.txt says why). Say 'reports chat won't start' in the degoog control chat." 'session' }
+  if ((Start-Why $of 'reports session') -notin 'signin', 'usage') { Notify "the chat for ⚑ reports couldn't start by itself on the PC (job.txt says why). Say 'reports chat won't start' in the degoog control chat." 'session' }
   return $null
 }
 function Send-ToSession($id, $text) {
@@ -261,9 +274,14 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
         if (-not ((Test-Path $lf) -and ((Get-Content $lf -Raw).Trim() -eq $key))) { Set-Content -Path $lf -Value $key }  # not pertinent (they send by themselves): log only, no note (v202)
         return
       }
+      # v208 (NEXT task 15): a send can fail for a moment (a refused tool, a dropped connection): the reports wait and
+      # go on a later wake; only a failure still there 6 h after the first one becomes a note (send-fail.txt = when the
+      # failing started, removed by the next good send)
       $sf = Join-Path $dir 'send-fail.txt'
-      if (-not (Test-Path $sf) -or (Get-Item $sf).LastWriteTime -lt (Get-Date).AddHours(-20)) {
-        Set-Content -Path $sf -Value (Get-Date -Format s)
+      if (-not (Test-Path $sf)) { Set-Content -Path $sf -Value (Get-Date -Format s) }
+      $f0 = $null; try { $f0 = [datetime](Get-Content $sf -Raw).Trim() } catch {}
+      if (-not $f0) { Set-Content -Path $sf -Value (Get-Date -Format s); $f0 = Get-Date }
+      if (((Get-Date) - $f0).TotalHours -ge 6) {
         # signed out: no `claude auth login` window on the PC (v204, NEXT task 9: it opened one); a note says what's needed
         if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Notify $signinNote 'signin' }
         else { Notify "reports couldn't be sent to Claude (details in the PC's job.txt). Say 'reports aren't sending' in the degoog control chat." 'send' }
@@ -554,36 +572,60 @@ process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g
     catch { Log "$(Get-Date -Format s) status post from Windows failed too: $($_.Exception.Message)" }
   } catch { Log "$(Get-Date -Format s) status post: $($_.Exception.Message)" }
 }
-# Zero-touch hand-off (v200, NEXT task 6; Alex 2026-12-07: "i dont gotta do shit every time"): on every wake (a
-# release, a ⚑, a retry; never a timer) read NEXT.md at main's commit and start ONE new cloud chat per startable task,
-# at most 2 lanes running, the way New-ReportsSession starts one (claude --cloud in a headless console). Startable =
-# under "## Open", no [wait: ...], no claim younger than 3 h, and never started by this PC before (lanes-started.txt,
-# keyed by the task's text: one task is never started twice). Running = a claim < 3 h old, or a start from here < 3 h
-# old that has no claim yet. A start that needs a visible window is not tried: a Needs Alex note (Notify) says to reply 'go' in the
-# degoog control chat (CONTROL.md), which is also the route whenever this PC is off.
-$laneF = Join-Path $dir 'lanes-started.txt'
+# Lanes start themselves and survive anything (v200 zero-touch hand-off, NEXT task 6; v208 usage-proof, NEXT task 15;
+# Alex 2026-12-07: "make sure that i never have to pay attention to usage and theres nothing that can go wrong if all
+# my scheduled shit gets blocked at any step of the way"). On every wake the job already has (a release, a ⚑, a retry
+# time; never a timer or a poll) read NEXT.md at main's commit and start one new cloud chat per startable task (claude
+# --cloud in a headless console, like New-ReportsSession), top of "## Open" first (the list's order is the priority).
+#  - Running = a claim stamp < 30 min old, a push to branch lane-tN < 30 min old (lane.sh beat; GitHub's API, no
+#    sign-in), or a start from here < 20 min old (the chat has not claimed yet). A lane that died anywhere (usage
+#    limit, refused tool, crash, a start that never ran) stops being running and its task is started again; the new
+#    chat's `lane.sh claim` takes the dead claim over and refuses a live one, so one task never has two chats.
+#  - Startable = under "## Open", no [wait: ...], not running, and not started 4 times in 24 h (then it waits for the
+#    next day: one task that keeps dying can't eat the usage window; job.txt `lane paused`).
+#  - At most 2 lanes overnight, 1 from 10:00 to 23:00 New York time (Alex's own Claude hours, ~30% of each window;
+#    the CLI has no read-only usage query: GATE v208), and none until a usage limit the CLI reported lifts.
+#  - A start refused for usage/rate limits is silent: job.txt only, no note anywhere; the wake when it lifts is the
+#    job's own retry time (NextRun, as reports do since v184). Any other failed start is retried on later wakes (30 min
+#    apart); only one still failing 6 h after it first failed becomes a note, worded so Alex fixes it from the phone.
+$laneF = Join-Path $dir 'lanes-started.txt'; $laneHoldF = Join-Path $dir 'lanes-hold.txt'
+function Lane-BeatMin($n, $nowU) {
+  try { $b = Invoke-RestMethod "https://api.github.com/repos/acqcath/scripts/branches/lane-t$n" -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 20 -ErrorAction Stop; return ($nowU - ([datetime]$b.commit.commit.committer.date).ToUniversalTime()).TotalMinutes } catch { return $null }
+}
 function Start-Lanes {
   try {
     if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { return }
+    $nowU = (Get-Date).ToUniversalTime()
+    if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
     $md = Get-NextMd; if (-not $md) { return }
     $open = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1
     if (-not $open) { return }
-    $nowU = (Get-Date).ToUniversalTime()
-    $done = @(); if (Test-Path $laneF) { $done = @(Get-Content $laneF | ForEach-Object { $p = $_ -split "`t"; if ($p.Count -ge 3) { [pscustomobject]@{ at = [datetime]::Parse($p[0], [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime(); key = $p[1]; how = $p[2] } } }) }
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $done = @(); if (Test-Path $laneF) { $done = @(Get-Content $laneF | ForEach-Object { $p = $_ -split "`t"; if ($p.Count -ge 3) { try { [pscustomobject]@{ at = [datetime]::Parse($p[0], $inv, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime(); key = $p[1]; how = $p[2] } } catch {} } }) }
     $tasks = @([regex]::Matches($open, '(?m)^(\d+)\.\s+(.*)$') | ForEach-Object {
-      $t = $_.Groups[2].Value; $claimH = $null
-      # a claim whose time can't be read counts as fresh (never a second chat on a claimed task)
-      if ($t -match '\[claimed') { $claimH = 0; if ($t -match '\[claimed (\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)') { try { $claimH = ($nowU - [datetime]::ParseExact("$($Matches[1]) $($Matches[2])", 'yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]'AssumeUniversal,AdjustToUniversal')).TotalHours } catch {} } }
+      $t = $_.Groups[2].Value; $claimM = $null
+      # an unreadable claim time counts as old: a dead lane's odd stamp must never block the task (lane.sh claim re-checks)
+      if ($t -match '\[claimed') { $claimM = 1e9; if ($t -match '\[claimed (\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)') { try { $claimM = ($nowU - [datetime]::ParseExact("$($Matches[1]) $($Matches[2])", 'yyyy-MM-dd HH:mm', $inv, [Globalization.DateTimeStyles]'AssumeUniversal,AdjustToUniversal')).TotalMinutes } catch {} } }
       $key = (($t -replace '\[(claimed|wait)[^\]]*\]', '') -replace '\s+', ' ').Trim(); if ($key.Length -gt 60) { $key = $key.Substring(0, 60) }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimH = $claimH; mine = @($done | Where-Object { $_.key -eq $key }) }
+      $mine = @($done | Where-Object { $_.key -eq $key })
+      $lastOk = @($mine | Where-Object { $_.how -eq 'ok' } | Sort-Object at | Select-Object -Last 1)
+      $live = ($null -ne $claimM -and $claimM -lt 30) -or ($lastOk.Count -and ($nowU - $lastOk[0].at).TotalMinutes -lt 20)
+      # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
+      if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true } }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimed = $null -ne $claimM; live = $live; mine = $mine }
     })
-    $running = @($tasks | Where-Object { ($null -ne $_.claimH -and $_.claimH -lt 3) -or ($null -eq $_.claimH -and @($_.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 3 }).Count) }).Count
-    # a failed start's note goes once its task is claimed, waits or left the list (someone started it)
-    if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and $null -eq $_.claimH }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
-    $free = 2 - $running
+    # a failed start's note goes once its task is running, waits or left the list
+    if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
+    $et = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId($nowU, 'Eastern Standard Time')
+    $cap = if ($et.Hour -ge 10 -and $et.Hour -lt 23) { 1 } else { 2 }
+    $free = $cap - @($tasks | Where-Object { $_.live }).Count
     foreach ($k in $tasks) {
       if ($free -le 0) { break }
-      if ($k.wait -or ($null -ne $k.claimH -and $k.claimH -lt 3) -or $k.mine.Count) { continue }
+      if ($k.wait -or $k.live) { continue }
+      $day = @($k.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 24 })
+      if ($day.Count -ge 4) { if (-not @($k.mine | Where-Object { $_.how -eq 'paused' -and ($nowU - $_.at).TotalHours -lt 24 }).Count) { Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tpaused`t"; Log "$(Get-Date -Format s) lane paused: task $($k.n) started 4 times in 24 h without finishing" }; continue }
+      $lastFail = @($k.mine | Where-Object { $_.how -eq 'fail' } | Sort-Object at | Select-Object -Last 1)
+      if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { continue }
       $repo = Join-Path $dir 'repo'
       if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
@@ -592,16 +634,28 @@ function Start-Lanes {
       $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"", '200')
       try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0) -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
       $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
-      $how = if ($id -match "^$sessRe$") { 'ok' } else { 'fail' }
-      Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`t$how`t$id"
-      if ($how -eq 'ok') { Log "$(Get-Date -Format s) lane started: task $($k.n) in $id"; Clear-Note 'signin'; $free-- }
-      else {
-        # kill signal (GATE v200): a start that needs a visible window = the control chat's 'go' instead; no retry
-        Log "$(Get-Date -Format s) lane start failed: task $($k.n) (hidden start found no session id; not retried)"
-        # signed out: the sign-in note alone ('go' can't help until the PC is signed in again)
-        if ((Start-Why $of "lane start (task $($k.n))") -ne 'signin') { Notify "the PC couldn't start the chat for degoog task $($k.n) by itself. Reply 'go' in the degoog control chat." "lane`:$($k.key)" }
-        break
+      if ($id -match "^$sessRe$") {
+        Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tok`t$id"
+        Log "$(Get-Date -Format s) lane started: task $($k.n) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $free--; continue
       }
+      $why = Start-Why $of "lane start (task $($k.n))" $false
+      if ($why -eq 'usage') {
+        # silent (Alex never hears about usage): no starts until the limit lifts, and the job wakes itself then
+        $when = Limit-Until $script:limitText; Set-Content -Path $laneHoldF -Value $when.ToString('s')
+        $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
+        if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when }
+        Log "$(Get-Date -Format s) lane start for task $($k.n) hit a usage limit: lanes wait until $($when.ToString('s'))"; break
+      }
+      Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tfail`t"
+      Log "$(Get-Date -Format s) lane start failed: task $($k.n) ($(if ($why) { $why } else { 'reason unknown' })); retried on a later wake"
+      # a note only once starts have kept failing for 6 h (the first failure since the last good start)
+      $okAt = @($k.mine | Where-Object { $_.how -eq 'ok' } | ForEach-Object { $_.at } | Sort-Object | Select-Object -Last 1)
+      $f0 = @($k.mine | Where-Object { $_.how -eq 'fail' -and (-not $okAt.Count -or $_.at -gt $okAt[0]) } | ForEach-Object { $_.at } | Sort-Object | Select-Object -First 1)
+      if ($f0.Count -and ($nowU - $f0[0]).TotalHours -ge 6) {
+        if ($why -eq 'signin') { Notify $signinNote 'signin' }
+        else { Notify "the PC hasn't been able to start the chat for degoog task $($k.n) for 6 hours (job.txt says why). Reply 'go' in the degoog control chat." "lane`:$($k.key)" }
+      }
+      break
     }
   } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)" }
 }
