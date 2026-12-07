@@ -115,7 +115,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 20. Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
    release covers it, delete this task; else do it (small unless it needs 19's loading change redone).
-22. Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
+24. Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
    same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
    watch...); if the exact target isn't in the results, the best result of that type; kinds with no dominant next step (person, concept,
    contested) never get one. Nobody collects those counts yet: first route to weigh = the server counts, per kp/glance kind, the next word
