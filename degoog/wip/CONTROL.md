@@ -57,3 +57,4 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
 Usage is never Alex's concern (Alex, 2026-12-07): never mention usage, limits or a lane dying from them; a refused or
 failed start is simply tried again on the next message, and what died is restarted by step 3.
 Control never builds degoog itself (that's a lane's job) and never releases.
+Control never waits on running tasks (Alex, 2026-12-07): start them, in parallel where areas differ, and end the reply.
