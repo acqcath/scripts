@@ -98,13 +98,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-24. [claimed 2026-12-08 01:23:30] [area: topbox] Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
-   same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
-   watch...); if the exact target isn't in the results, the best result of that type; kinds with no dominant next step (person, concept,
-   contested) never get one. Nobody collects those counts yet: first route to weigh = the server counts, per kp/glance kind, the next word
-   of the autocomplete suggestions it already gets for card searches (counts only, persisted like v205's ctrSave; probe searches add theirs),
-   a kind's action = a word with a clear majority once n is enough (set the bar in the gate). Existing `act` (repo/package cards) stays.
-   Coordinate with 21 (fixed fields per kind): the action is one more fixed field of the kind.
+24. [area: topbox] [wait: feed `actw.at` = 456/456 (v223 counters; fills by itself within hours of the install)] Top box actions,
+   step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
+   autocomplete adds after 24 fixed public names per CARD_KINDS kind; feed `actw.<kind>` = "n<names> word=<first added>/<added>".
+   Now read it and decide: a kind gets an action only if one word that names a next step (not a kind word like "movie") is added
+   for >= 60% of n >= 20 names and clearly leads the runner-up; person / contested / no such word = none (none anywhere = drop
+   this task). Then build: one more fixed field of the kind, same spot (the card's action button); target = the exact page if in
+   the results, else the best result of that type. Existing `act` (repo/package cards) stays. Gate it (fresh-eyes review).
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 - 2026-12-06 22:14 task 4 (blocked sites): done v196 ; next: none (step 2 waits on `blk.alt` >= 20)
@@ -140,3 +140,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 00:57 task 22 (burn fewer tokens): blocked: PR #347 merge refused by the permission check, waits for Alex's OK ; next: none
 - 2026-12-08 01:15 task 29 (top box blank space): done v222 (tell Alex: the top box is now only as tall as what's in it, no empty space; while an answer loads it holds 4 lines, tap for more; nothing to show = no box) ; next: 24
 - 2026-12-08 01:25 task 22: PR #347 merged by control after Alex OK'd the syntax check (autoupdate-job.ps1 parses with 0 errors) ; next: 24, 28
+- 2026-12-08 01:31 task 24 (top box actions) step 1: done v223 (server counts which word autocomplete adds per card kind, from a fixed public name list; feed `actw`; nothing visible; autocomplete is unreachable from the cloud, so the data is collected on the PC) (cost $0.62 sonnet-5-5, 17 req, 53% before first edit) ; next: none (step 2 waits on `actw.at` 456/456)

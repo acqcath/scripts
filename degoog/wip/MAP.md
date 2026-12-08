@@ -564,7 +564,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkSum` :97
   - `rkStatus` :98
 
-## server/16-probe.js (111 lines)
+## server/16-actw.js (74 lines)
+  - `_actwSet` :32
+  - `actWords` :34
+  - `actwAdd` :44
+  - `actwLoop` :51
+  - `actwKick` :68
+  - `actwStatus` :69
+
+## server/16-probe.js (112 lines)
   - `prNorm` :38
   - `_probeSet` :43
   - `probeKind` :46
@@ -573,15 +581,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctrSnap` :59
   - `ctrPut` :60
   - `ctrApply` :61
-  - `ctrWrite` :73
-  - `ctrSave` :75
-  - `ctrLoad` :76
-  - `prSleep` :79
-  - `prIdle` :80
-  - `probeSearch` :81
-  - `probeRun` :86
-  - `probeKick` :105
-  - `probeStatus` :110
+  - `ctrWrite` :74
+  - `ctrSave` :76
+  - `ctrLoad` :77
+  - `prSleep` :80
+  - `prIdle` :81
+  - `probeSearch` :82
+  - `probeRun` :87
+  - `probeKick` :106
+  - `probeStatus` :111
 
 ## page/01-base.js (250 lines)
   - `bridge` :3
