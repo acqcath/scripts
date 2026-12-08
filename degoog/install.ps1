@@ -5398,8 +5398,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v220
-const CT_VER = "v220";
+// clean-titles v221
+const CT_VER = "v221";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7583,7 +7583,12 @@ const ufRow = (st, cls) => {
   row.append(b);
   st.lab = () => {
     const n = st.out.length, ks = ["u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : "off-topic"));
-    b.replaceChildren(st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`, mk("span", st.open ? "ct-chev ct-chev-up" : "ct-chev", "⌄"));
+    const text = st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`;
+    // v221 (⚠ the page froze): lab runs in every DOM-change pass, so it writes ONLY when what it says changed. Writing
+    // the same words again is itself a DOM change, which ran the pass again, forever (the browser's "page is slowing
+    // down"). The rule for anything a pass redraws.
+    if (b.firstChild && b.firstChild.textContent === text) return;
+    b.replaceChildren(text, mk("span", st.open ? "ct-chev ct-chev-up" : "ct-chev", "⌄"));
     b.setAttribute("aria-expanded", String(st.open));
   };
   b.addEventListener("click", () => {
@@ -13771,7 +13776,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v220): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v221): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

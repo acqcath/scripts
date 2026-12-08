@@ -43,6 +43,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    Control 00:10 UTC 2026-12-08: the feed's `ver v221` posts from 00:02 on (ai false, small n) are not on main, so they
    look like a lane's test server posting to the real status topic: not the PC, don't count them for the wait above.
    Confirm, and stop test servers from posting there (add a gate check).
+   Task 20's lane 00:1x: confirmed, they were its local degoog running the built plugin (server stopped). The gate check
+   is still to do.
 
 22. [claimed 2026-12-08 00:11:05] [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
@@ -102,15 +104,11 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-20. [claimed 2026-12-07 23:56:27] FIRST, before the rest: Alex 23:54 UTC: "the page is so cufking slow rn". Find and fix it at the source (or
-   revert the release that caused it). Suspects, unproven: v217-v220 (JSON-LD cards drawn "with the results", prompt
-   lookup in the top box model, v219 job changes loading the PC). The status feed has been silent since 19:56 UTC and a
-   load of the page from Alex's computer at 23:55 failed, so check whether the PC/container is struggling too.
-   Alex's screenshot 23:55: PC, Zen, Web search "prada lhomme", scrolled down: Zen warns "This page is slowing down
-   Zen" = our page script is hogging the main thread (loop, observer feeding itself, or per-scroll work). Reproduce in
-   headless Chrome with that search + endless scroll, profile, fix at the source, add a gate check for main-thread long
-   tasks / mutation churn so it can't come back, and release this alone first (split the blank space part if needed). [area: topbox] Top box blank space: the paragraph added to task 19 at 18:33 UTC, after 19's lane had already started reading. If 19's
-   release covers it, delete this task; else do it (small unless it needs 19's loading change redone).
+29. [area: topbox] Top box blank space (split from task 20; Alex 2026-12-07 18:3x UTC: "why does the snippet format allow
+   blank space"): the top box must never show empty space, reserved or padded. No-shift and no-blank are both required:
+   size any reserved slot to the content it will hold (or reserve nothing and place the box where it can't push what's on
+   screen), collapse to exact height the moment it fills, zero height when it has nothing. Check every snippet kind,
+   phone + PC; write the rule into SNIPPETS.md.
 24. [area: topbox] Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
    same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
    watch...); if the exact target isn't in the results, the best result of that type; kinds with no dominant next step (person, concept,
@@ -148,3 +146,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 21:16 task 26 (PC stopped starting lanes): done v219 (job.txt out of reach, so cause not proven: a failed start broke the loop for every task and waited for the next release/⚑ to retry (no wake), a usage hold was silent; now failures continue + retry wake 31 min, hold/skips logged, last 8 lane lines on the feed `job.lanes`; the ADDED "start the moment they can" ask split to task 27) ; next: 27, 22
 - 2026-12-07 21:22 task 21 (same fields per kind): done v220 (CARD_KINDS: fixed rows per kind for every source, never reordered by wording; JSON-LD recipe/film/book/app/shop cards with the results; the model names a kind and fills only its fields; feed `fill`) ; next: none (21 step 2 waits on `fill` n >= 30)
 - 2026-12-07 23:59 task 27 (starts without the PC): done, no release (`lane.sh claim next` + Needs Alex: the GitHub-triggered task only he can make) ; next: 24 (22 pcjob free now); 28 waits
+- 2026-12-08 00:17 task 20 (page freezes, "so slow"): done v221 (cause: the "N folded" row at the end of the results rewrote itself in every DOM pass, an endless loop that froze the tab once scrolled to the end, PC and phone, Web and Images; tell Alex it is fixed) ; next: 29 (top box blank space, split off)

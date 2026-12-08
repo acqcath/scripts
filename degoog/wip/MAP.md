@@ -609,7 +609,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :231
   - `junk` :242
 
-## page/02-list.js (579 lines)
+## page/02-list.js (584 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -620,24 +620,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ufFlag` :76
   - `ufAdd` :77
   - `ufRow` :78
-  - `ufCheck` :100
-  - `aiAbout` :122
-  - `aiKeep` :127
-  - `relPass` :129
-  - `forumPass` :194
-  - `forumLab` :223
-  - `listPass` :229
-  - `siteBox` :290
-  - `foldPass` :313
-  - `canHD` :386
-  - `sizeHint` :398
-  - `lowres` :406
-  - `hdImg` :407
-  - `newsPic` :455
-  - `picKey` :474
-  - `hang` :486
-  - `row` :497
-  - `aiImg` :578
+  - `ufCheck` :105
+  - `aiAbout` :127
+  - `aiKeep` :132
+  - `relPass` :134
+  - `forumPass` :199
+  - `forumLab` :228
+  - `listPass` :234
+  - `siteBox` :295
+  - `foldPass` :318
+  - `canHD` :391
+  - `sizeHint` :403
+  - `lowres` :411
+  - `hdImg` :412
+  - `newsPic` :460
+  - `picKey` :479
+  - `hang` :491
+  - `row` :502
+  - `aiImg` :583
 
 ## page/03-images.js (416 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
