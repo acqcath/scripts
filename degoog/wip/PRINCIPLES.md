@@ -3,6 +3,11 @@
 Every change and every audit is judged against these. Specific rules (SNIPPETS.md, NEXT.md, memory goals) apply them;
 where a specific rule and a principle clash, the specific rule wins and the decision is written into its spec file.
 
+## Justified (Alex, 2026-12-07: "can everything be justifiable pls. thats gotta be a rule")
+Everything on screen (each element, count, size, spacing, order, position) has a reason from research, Alex's data or
+feedback, or sound logic, written in its spec. "It was already there" is not one. No reason = remove it or find the right
+value; counts follow what's actually worth showing, never a fixed number picked by hand.
+
 ## Consistency
 1. One rule per kind of thing: true on one tab/device/browser = true on all; a fix in one place is applied everywhere it fits.
 2. Predictable: the same kind of thing always looks the same, sits in the same place, does the same thing when tapped.

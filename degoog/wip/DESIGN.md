@@ -20,3 +20,9 @@ Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
 - Alex, 2026-12-07: "i think discussions and forums text might be a smidge too small. u tlel me tho". Control's read of his
   PC screenshot: thread titles are smaller than the main result titles and the section heading is smaller still, so match
   titles to the main results and set the heading above them.
+
+- Alex: "i also dont get why discussions and forums are 4. is that justifiable. can everything be justifiable pls". It is a
+  hand-picked constant (files/page/08-blocks.js, `box("forum", ..., 4, ...)`): not justified. Count by what's worth showing.
+- Alex: "same with images cant this be better somehow" (Images row on Web, same search, a discomfort question). Control's
+  read: stock photos don't help that question, so the row shouldn't appear unless pictures answer the search; when it does,
+  its size and count need reasons too.
