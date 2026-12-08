@@ -181,10 +181,6 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   expect(A.meaningPick([{ id: "Q1", cov: 0 }], () => true, "")).toBeNull();
   expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q4", "Q2", "Q1"]);
   expect(A.meaningSwitch("python", py, [])).toHaveLength(3); // no results read yet: the row, nothing marked
-  // after a tap: same row, the chosen one marked, "All meanings" back to the plain search
-  const after = A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "python family of snakes");
-  expect(after.map((c) => [c.text, c.q, c.cur])).toEqual([["All meanings", "python", false], ["general-purpose programming language", "python general-purpose programming language", false], ["genus of reptiles", "python genus of reptiles", false], ["family of snakes", "python family of snakes", true]]);
-  expect(A.meaningAfter(A.meaningSwitch("python", py, lang), "python", "anything else")).toBeNull();
 });
 
 test("meaning switcher v193: Wikipedia's primary topic shown when results cover it; v194 chips: Wikidata's description, not one guessed word", () => {
@@ -317,6 +313,36 @@ test("snipMarks (v184): search words and the asked-for number/date/price in bold
   expect(b("python list comprehension", "A list comprehension builds a list.")).toEqual(["list comprehension", "list"]);
   expect(A.snipMarks("!g x", "text")).toEqual([["text", false]]);
   for (const [q, t] of [["how old is the earth", "Earth is about 4.54 billion years old."], ["x", "no match here"]]) expect(A.snipMarks(q, t).map((x) => x[0]).join("")).toBe(t);
+});
+
+// v232 (SNIPPETS Round 2 rule 1, Alex 2026-12-08: "it should always be pill at the top", "no All", "the disambiguation
+// is for the whole search", "default to first meaning"): one row, no "All" pill, the first meaning = the plain search and
+// marked, every other pill = the whole search with its qualifier, the same row marked on a switched search
+test("meanings row v232: no All pill, first meaning on by default, pills switch the whole search", () => {
+  const py = [{ id: "Q1", label: "Python", desc: "general-purpose programming language" }, { id: "Q2", label: "Python", desc: "genus of reptiles" }, { id: "Q3", label: "Pythonidae", desc: "family of snakes" }];
+  const lang = Array.from({ length: 6 }, (_, i) => `Python ${i}: a tutorial for the programming language`);
+  const ch = A.meaningSwitch("python", py, lang);
+  const row = A.meaningRow(ch, "python", "python");
+  expect(row.map((c) => [c.text, c.q, c.cur])).toEqual([["general-purpose programming language", "python", true], ["genus of reptiles", "python genus of reptiles", false], ["family of snakes", "python family of snakes", false]]);
+  expect(row.some((c) => /all meanings/i.test(c.text))).toBe(false);
+  // a pill tapped: its own search, the same row with it marked; the first pill leads back to the plain search
+  expect(A.meaningRow(ch, "python", "Python family of snakes").map((c) => [c.q, c.cur])).toEqual([["python", false], ["python genus of reptiles", false], ["python family of snakes", true]]);
+  expect(A.meaningRow(ch, "python", "anything else")).toBeNull();
+  // mixed results, nothing covered: still a row, the first meaning (ties = Wikipedia's primary topic, then Wikidata order) on
+  const tie = A.meaningSwitch("brelt", [{ id: "Q1", label: "Brelt", desc: "card game", wiki: "Brelt (game)" }, { id: "Q2", label: "Brelt", desc: "town in Zarnovia", wiki: "Brelt" }], []);
+  expect(A.meaningRow(tie, "brelt", "brelt").map((c) => [c.id, c.cur])).toEqual([["Q2", true], ["Q1", false]]);
+  // shares decide when every meaning has one
+  const sc = A.meaningRow([{ id: "Q1", text: "a", sc: 0.2, prim: true }, { id: "Q2", text: "b", sc: 0.7 }], "x", "x");
+  expect(sc.map((c) => [c.id, c.q])).toEqual([["Q2", "x"], ["Q1", "x a"]]);
+  expect(A.meaningRow([{ id: "Q1", text: "a" }], "x", "x")).toBeNull(); // one meaning: no row
+});
+test("meanings row v232: the page has no All pill, no in-card swap; the server waits for the row's data on every tab", () => {
+  const fs = require("fs"), page = fs.readFileSync(`${__dirname}/../files/page/10-panels.js`, "utf8"), srv = fs.readFileSync(`${__dirname}/../files/server/11-rank.js`, "utf8");
+  expect(page.includes("All meanings")).toBe(false);
+  expect(/glanceSwap|kpSel\(/.test(page)).toBe(false);
+  expect(srv.includes("if (meanW) await meanW;")).toBe(true);
+  expect(/kn = pg1 \? kpQuery\(q\)/.test(srv)).toBe(true);
+  expect(fs.readFileSync(`${__dirname}/../../install.ps1`, "utf8").includes("__ctPre?.(query")).toBe(true);
 });
 
 // v194: chips are Wikipedia's qualifier or Wikidata's description shortened to fit; meaning vectors (ms) decide and order

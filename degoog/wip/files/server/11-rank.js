@@ -522,18 +522,28 @@ const ctResults = async (result, query, params) => {
   // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
   // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
   // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
-  const p1 = type === "web" && Number((params && params.page) || 1) <= 1, kn = p1 ? kpQuery(q) : null;
+  // v232 (SNIPPETS Round 2 rule 1): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
+  // (up to sideWait; kpFor already started before the engines, __ctPre), so it is drawn with them, never later.
+  // The meanings' shares are kept per name (MEANM, the first answer for 12 h): every tab and device orders the
+  // pills, and picks the default, the same way.
+  const pg1 = Number((params && params.page) || 1) <= 1, p1 = type === "web" && pg1, kn = pg1 ? kpQuery(q) : null;
   const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
-  const kpw = kn || ent ? Promise.race([(async () => {
-    const n = (kn || q).toLowerCase();
-    const [v, rc] = await Promise.all([kn ? kpFor(kn).catch(() => null) : null, ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null) : null]);
-    const res = rc && rc.title && !(v && v.title === rc.title) ? (({ alts, cards, ms, res: _r, ...c }) => c)(rc) : null;
+  const n = (kn || q).toLowerCase();
+  const vP = kn ? kpFor(kn).catch(() => null) : Promise.resolve(null);
+  const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs) : null)).catch(() => null);
+  const got = { v: null, res: null, ms: null };
+  const put = () => {
+    const v = got.v, res = got.res && got.res.title && !(v && v.title === got.res.title) ? got.res : null;
     if (!v && !res) return;
-    const kp = { ...(v || {}), ...(res ? { res } : {}) };
-    result.ctKp = { n, kp };
-    const ms = v && v.alts ? await meanScores(v, rs).catch(() => null) : null;
-    if (ms) result.ctKp = { n, kp: { ...kp, ms } };
-  })(), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
+    result.ctKp = { n, kp: { ...(v || {}), ...(res ? { res } : {}), ...(got.ms ? { ms: got.ms } : {}) } };
+  };
+  const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
+  const kpw = kn || ent ? Promise.race([Promise.all([
+    vP.then((v) => { got.v = v; put(); }),
+    ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null).then((rc) => { if (rc) { const { alts, cards, ms, res: _r, ...c } = rc; got.res = c; put(); } }) : null,
+    msP.then((ms) => { got.ms = ms; put(); }),
+  ]), wait()]) : null;
+  const meanW = kn ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
@@ -546,12 +556,33 @@ const ctResults = async (result, query, params) => {
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, q, rs, type); } finally {
     await doi;
+    if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
     const side = [kpw, pw].filter(Boolean);
     if (side.length) {
       const held = await Promise.race([Promise.all(side).then(() => false), new Promise((r) => setTimeout(() => r(true), 0))]);
       if (held && p1) SPDS.late++;
     }
   }
+};
+// v232: meanings' shares per name, kept 12 h and never replaced meanwhile (the first answer's, any tab): the same row
+// order and default pill on every tab and device
+const MEANM = new Map();
+const meanFor = async (n, v, rs) => {
+  const hit = MEANM.get(n);
+  if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.ms;
+  const ms = await meanScores(v, rs).catch(() => null);
+  if (ms) { MEANM.set(n, { t: Date.now(), ms }); if (MEANM.size > 2000) MEANM.delete(MEANM.keys().next().value); }
+  return ms;
+};
+// v232: called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
+// (meanings row + card) runs during the engine wait, so the results rarely wait for it
+globalThis.__ctPre = (query, params) => {
+  try {
+    const q = String(query || "").trim().slice(0, 300);
+    if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
+    const kn = kpQuery(q);
+    if (kn) kpFor(kn).catch(() => {});
+  } catch {}
 };
 export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)

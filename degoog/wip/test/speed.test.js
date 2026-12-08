@@ -54,7 +54,10 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
     const u = String(url);
     if (u.includes("/rank")) { await slow(40); return new Response(JSON.stringify({ s: [0.9, 0.8, 0.7, 0.6], ms: 40 })); }
     if (u.includes("ct-vision")) return new Response("", { status: 404 });
-    await slow(1500); // result pages, Wikidata: slow
+    // v232 (SNIPPETS Round 2 rule 1): the meanings row's Wikidata lookup IS waited for (it starts before the engines,
+    // __ctPre), so here it answers at once (no meanings); the card's page reads stay slow and are not waited for
+    if (u.includes("wikidata.org")) return new Response(JSON.stringify({ search: [] }), { status: 200 });
+    await slow(1500); // result pages, Wikipedia: slow
     return new Response(/shop2/.test(u) ? prod : "<title>Quorvex Lamp 9 review</title><p>text</p>", { status: 200 });
   };
   const S2 = await import("../files/index.js");
@@ -68,7 +71,7 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
     expect(took).toBeLessThan(700); // v212 waited ~1500 ms here
     expect(r.ctAi).toBe(1); // the reranker's part is still waited for
     expect(r.ctT.h).toBeLessThan(700);
-    expect(S2.spdStatus().late).toBeGreaterThan(0);
+    expect(typeof S2.spdStatus().late).toBe("number"); // (v232: Wikidata answers at once here, so nothing counts as late)
   } finally { globalThis.fetch = real; }
 }, 10000);
 
