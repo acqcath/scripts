@@ -48,13 +48,12 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    Task 20's lane 00:1x: confirmed, they were its local degoog running the built plugin (server stopped). The gate check
    is still to do.
 
-22. [claimed 2026-12-08 00:11:05] [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
-   unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
-   for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
-   `Start-Lanes` runs tasks NEXT.md marks "small" on a cheaper model (Sonnet) and keeps Opus for big work; a small task
-   that fails its tests is retried once on Opus. (c) Cut lane reading: a lane reads QUICKSTART's fast-path section + its
-   task + MAP.md line ranges only, never whole spec files (grep the section). (d) Reports chat: rotate sooner when cost
-   per report rises (CostRetire exists: check it's firing). Report before/after cost per lane on the feed.
+30. [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"] Did the
+   token cuts work (from task 22)? Check the started lane's cost line names the model Start-Lanes asked for (if not, `claude
+   --cloud` ignores `--model`: find another way); put the new cost per lane next to the "before" in QUICKSTART "Token
+   cost"; if a chat's cost still comes mostly from its ~87k-token start, say so there. autoupdate-job.ps1 was NOT
+   parse-checked (no PowerShell here; the permission check refused the command that would have installed a parser): if the
+   feed has no PC post at all after task 22's merge, read the diff of that file first and revert it if broken.
 
 21. [area: topbox] [wait: feed `fill` n >= 30 on 5+ kinds (v220 counters)] Top box: same fields for every search of a kind, step 2 (Alex,
    2026-12-07: "i want the same info for every search", "i want it immediately"). v220 built step 1 (QUICKSTART "Card
@@ -149,3 +148,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 21:22 task 21 (same fields per kind): done v220 (CARD_KINDS: fixed rows per kind for every source, never reordered by wording; JSON-LD recipe/film/book/app/shop cards with the results; the model names a kind and fills only its fields; feed `fill`) ; next: none (21 step 2 waits on `fill` n >= 30)
 - 2026-12-07 23:59 task 27 (starts without the PC): done, no release (`lane.sh claim next` + Needs Alex: the GitHub-triggered task only he can make) ; next: 24 (22 pcjob free now); 28 waits
 - 2026-12-08 00:17 task 20 (page freezes, "so slow"): done v221 (cause: the "N folded" row at the end of the results rewrote itself in every DOM pass, an endless loop that froze the tab once scrolled to the end, PC and phone, Web and Images; tell Alex it is fixed) ; next: 29 (top box blank space, split off)
+- 2026-12-08 00:20 task 22 (burn fewer tokens): done, no release (lane reading 53 KB -> 1.2 KB brief printed by claim; [small] tasks start on Sonnet, others Opus; cost per lane in the Lane log + feed job.lanes; cost $1.24 sonnet-5-5, 31 req, 52% before first edit) ; next: 29, 24, 18 (30 waits)
