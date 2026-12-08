@@ -336,3 +336,26 @@ test("needs: the server reads the PC job's needs.json; /needsnews drops the date
   fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [] }));
   expect(srv.needsRead().lanes).toEqual([]);
 });
+
+test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits are read, PS string objects are plain", async () => {
+  const fs2 = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const srv = await import("../files/index.js");
+  const big = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`k${i}`, { p10: 9.14, new10: 62.8, ms: 165 }]));
+  const st = { ver: "v1", job: { lanes: Array(8).fill("x".repeat(200)) }, issue: "", etrial: big, actw: { at: "456/456", a: "y".repeat(2000) }, flags: 0 };
+  const s = srv.statusSplit(st), all = [s.core, ...s.parts];
+  for (const m of all) expect(Buffer.byteLength(m)).toBeLessThanOrEqual(3900);
+  const merged = {};
+  for (const m of all) for (const [k, v] of Object.entries(JSON.parse(m))) merged[k] = v && typeof v === "object" && !Array.isArray(v) ? { ...merged[k], ...v } : v;
+  expect(JSON.parse(s.core).job.lanes.length).toBe(8);
+  expect(Object.keys(merged.etrial).length).toBe(150);
+  expect(merged.actw.at).toBe("456/456");
+  const w = { actw: { at: "456/456" }, fill: { a: "n31 x", b: "n40", c: "n2" }, rk: { nav: { n: 16 }, info: { pg: "7/65" } }, needsPc: ["the PC is signed out"], job: { lanes: ["lane started: task 3 (opus)"] } };
+  for (const e of ["actw.at=456/456", "fill.*>=30 x2", "rk.nav.n>=30 or rk.info.pg>=30", "needsPc~signed", "job.lanes~lane started: task"]) expect(srv.waitMet(w, e)).toBe(true);
+  for (const e of ["fill.*>=30 x3", "rk.nav.n>=30", "no.such>=1", "manual", ""]) expect(srv.waitMet(w, e)).toBe(false);
+  const dir = fs2.mkdtempSync(path.join(os.tmpdir(), "ct-needs-"));
+  srv._setDegoog({}, dir);
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [{ value: "a b", PSPath: "x" }], pc: [], lanes: [{ value: "lane started: task 3", PSPath: "x" }], waits: [{ n: "24", when: "actw.at=456/456" }] }));
+  expect(srv.needsRead().next).toEqual(["a b"]);
+  expect(srv.needsRead().lanes).toEqual(["lane started: task 3"]);
+  expect(srv.needsRead().waits).toEqual([{ n: "24", when: "actw.at=456/456" }]);
+});
