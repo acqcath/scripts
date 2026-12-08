@@ -22,6 +22,9 @@ grep -q "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" 
 # waits until the lane covered the new text or split it into a new task its Lane log next: names (lane.sh check/ack)
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1 && python3 test/lanecost_check.py >/dev/null 2>&1) || { echo "release: test/lane_check.sh or test/lanecost_check.py fails: fix that first"; exit 6; }
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh check "$v") || { echo "release: refused (exit 6): task changed on main since the claim; do what lane.sh printed above, commit, rerun"; exit 6; }
+# v233 (task 45): the lane's work is committed here, so the PR carries it (v233's first PR #397 merged with only its
+# lane-cost line: the lane's changes were staged, not committed, and nothing here committed them)
+git add -A -- "$(git rev-parse --show-toplevel)/degoog" && { git diff --cached --quiet || git commit -q -m "$v: lane work"; }
 # Parallel lanes (NEXT.md, 2026-12-06): another chat may have merged since this branch was cut. Rebase onto main;
 # conflicts only in generated files are settled by rebuilding them, any other conflict stops the release (exit 4).
 git fetch -q --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || git fetch -q --depth=50 origin main
