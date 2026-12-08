@@ -833,7 +833,8 @@ test("the top box is always on top, whatever its worth, and never a quoted sente
     const top = a.document.querySelector("#at-a-glance > .ct-ans");
     expect(top?.dataset.kind).toBe("nosnip");
     expect(top.textContent).not.toContain("spanning the Golden Gate strait"); // no quote while the facts load
-    expect(top.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(5); // loading lines, same fixed box
+    expect(top.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(4); // loading lines = the slot the answer is cut to
+    expect(top.dataset.lines).toBe("4");
     await new Promise((x) => setTimeout(x, 30));
     const info = a.document.querySelector("#at-a-glance > .ct-ans");
     expect(info?.dataset.kind).toBe("info");
@@ -1286,7 +1287,8 @@ test("page: a one-word search gets the top box; no facts -> the AI; ✦ AI swaps
   expect(box.textContent).toContain("board-game counter");
   expect(box.querySelector(".ct-snip-ai")?.textContent).toBe("✦ AI");
   box.querySelector(".ct-snip-ai").dispatchEvent(new f.win.MouseEvent("click", { bubbles: true }));
-  expect(box.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(5);
+  expect(box.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(4);
+  expect(box.dataset.lines).toBeUndefined(); // your tap: the answer may take its own height
   await new Promise((x) => setTimeout(x, 30));
   expect(box.querySelector(".ct-snip").textContent).toContain("small round counter");
   expect(f.win.sessionStorage.getItem("ct-snipai2")).toContain('["zorbel",true]');
@@ -1306,7 +1308,7 @@ test("page: a one-word search gets the top box; no facts -> the AI; ✦ AI swaps
   // no facts, no model: says so in the box
   const off = await run("zorbel", { res, store: { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: false } }) }, bridge: { glance: { data: { a: null }, delay: 5 } } });
   await new Promise((x) => setTimeout(x, 40));
-  expect(off.document.querySelector("#at-a-glance > .ct-ans .ct-snip").textContent).toContain("AI not ready yet");
+  expect(off.document.querySelector("#at-a-glance > .ct-ans")).toBeNull(); // v222: nothing to show = no box at all
   expect(off.win.sessionStorage.getItem("ct-snip")).toBeNull(); // no quoted-sentence memory any more
 });
 
