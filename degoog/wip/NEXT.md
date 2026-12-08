@@ -89,7 +89,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
-18. [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
+18. [claimed 2026-12-08 02:33:35] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
    product, ambiguous name, definition): list each place that breaks a principle, then fix at the source, applying each
