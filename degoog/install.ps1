@@ -5526,8 +5526,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v227
-const CT_VER = "v227";
+// clean-titles v228
+const CT_VER = "v228";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7987,8 +7987,8 @@ const foldPass = () => {
       continue;
     }
     // Tap: the folded results open in place under the line, smaller and set in under their site's first result (a
-    // level below it, like sitelinks), with "Show less" after the last one to fold them away again, from the top line
-    // too (v120: once open they could only be scrolled past)
+    // level below it, like sitelinks), folded away again from the top line (v120: once open they could only be scrolled
+    // past), or from "Show less" after the last one when the top line would be off screen there
     const keep = els.map((el) => ({ cap: el.dataset.ctCap, sim: el.dataset.ctSim }));
     const less = mk("div", "ct-fold ct-fold-less");
     const lb = mk("button", "ct-fold-b", "Show less");
@@ -8003,6 +8003,8 @@ const foldPass = () => {
         els[els.length - 1].after(less);
         b.firstChild.textContent = `Hide ${els.length} from ${f.label || f.site}`;
         b.querySelector(".ct-chev").classList.add("ct-chev-up");
+        // one button is enough while the top one can stay on screen: "Show less" only for a list taller than the screen
+        if (less.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= innerHeight) less.remove();
         return;
       }
       els.forEach((el, i) => { el.style.display = "none"; el.classList.remove("ct-sub"); if (keep[i].cap) el.dataset.ctCap = keep[i].cap; if (keep[i].sim) el.dataset.ctSim = keep[i].sim; });
@@ -14011,7 +14013,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v227): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v228): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -1165,6 +1165,17 @@ test("a site's extra results that fit weakly stay a fold line", async () => {
   expect(document.querySelector(".ct-site")).toBe(null);
   expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).toContain("3 more from");
 });
+test("an opened fold has one button; \"Show less\" too only when it is taller than the screen", async () => {
+  const { win, document } = await siteRun(DIFF, 0.1);
+  const b = [...document.querySelectorAll(".ct-fold-b")].find((x) => x.textContent.includes("3 more from"));
+  b.click();
+  expect(b.textContent).toContain("Hide 3 from");
+  expect(document.querySelector(".ct-fold-less")).toBe(null);
+  b.click();
+  win.HTMLElement.prototype.getBoundingClientRect = function () { const y = this.classList.contains("ct-fold-less") ? win.innerHeight + 50 : 0; return { top: y, bottom: y, left: 0, right: 0, width: 0, height: 0 }; };
+  b.click();
+  expect(document.querySelector(".ct-fold-less").textContent).toContain("Show less");
+});
 test("one page told again (titles alike) stays a fold line even when it fits", async () => {
   const { document } = await siteRun(["Brookvale ferry timetable page 1", "Brookvale ferry timetable page 2", "Brookvale ferry timetable page 3", "Brookvale ferry timetable page 4", "Brookvale ferry timetable page 5"], 0.9);
   expect(document.querySelector(".ct-site")).toBe(null);

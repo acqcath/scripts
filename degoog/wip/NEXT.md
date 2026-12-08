@@ -36,10 +36,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-35. [claimed 2026-12-08 02:50:36] [small] [area: list] Small fix (Alex, 2026-12-07: "why are there two buttons for this"): an opened site fold with one
-   result shows "Hide 1 from <site>" and "Show less" (files/page/02-list.js ~l.359). Show the bottom "Show less" only when
-   the opened list is long enough that the top button has scrolled out of view; apply to every fold. Lane log says "small fix".
-
 32. [small] [area: pcjob] [wait: control chat; needs a PowerShell parse check, which the safety check refused to lanes; when: manual] Leftover of
    task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
@@ -160,3 +156,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 02:39 task 31 (remove the needs-you note): done v225 (tell Alex: the "things need you" note is gone from degoog; Needs Alex lines and PC notes now reach you only in the control chat; PC job cleanup left as task 32, nothing visible) (cost $0.76 sonnet-5-5, 18 req, 42% before first edit) ; next: none
 - 2026-12-08 02:50 task 18 (principles audit) part 1: done v226 (what Alex will notice: the plain quoted-sentence box with 'Found on' is gone, results start right under the tabs when there's no answer; on the phone the selected tab (e.g. Videos) is always in view; Images 'folded' button lines up with the pictures) (cost $1.75 sonnet-5-5, 56 req, 20% before first edit) ; next: 18, 34
 - 2026-12-08 02:46 task 33: done v227 (a report sent while degoog restarts for an update is kept on the device and sent by itself, once; same for Prefer/Lower/Hide and "Not for this topic"; "Couldn't send" only if degoog refuses it) (cost $0.71 sonnet-5-5, 17 req, 41% before first edit) ; next: none
+- 2026-12-08 02:52 task 35: done v228 (small fix: an opened fold has only its top "Hide" button; "Show less" at the bottom appears only when the opened list is taller than the screen) (cost $0.33 sonnet-5-5, 11 req, 41% before first edit) ; next: none
