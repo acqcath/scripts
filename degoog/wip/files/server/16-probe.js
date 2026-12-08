@@ -53,10 +53,10 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
+const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220", actw: "v223" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, actw: ACTW, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
@@ -67,6 +67,7 @@ export const ctrApply = (j) => {
   if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
+  if (t.actw === CTR_TAGS.actw) ctrPut(ACTW, j.actw); // task 24: next-word counts per card kind
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
