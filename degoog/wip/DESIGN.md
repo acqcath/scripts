@@ -26,3 +26,5 @@ Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
 - Alex: "same with images cant this be better somehow" (Images row on Web, same search, a discomfort question). Control's
   read: stock photos don't help that question, so the row shouldn't appear unless pictures answer the search; when it does,
   its size and count need reasons too.
+- Alex: "also can the related searches thing be a toggle. im honestly not finding them too helpful" (second doubt, see
+  SNIPPETS.md 2026-12-07). Control's pick: remove it outright rather than add a setting; if Alex wants the toggle, default off.
