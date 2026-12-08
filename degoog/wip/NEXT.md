@@ -32,6 +32,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
+- 2026-12-08 00:57 The token-saving change you asked for is built but not in effect: the permission check refused to merge it (PR #347). One risk: it changes the PC's update script, which could not be syntax-checked. To turn it on, tell the degoog control chat: merge PR #347
 
 ## Open (2026-12-06)
 28. [area: pcjob] [wait: a release merged after 2026-12-07 23:59 UTC, and 20 min later the status feed still shows nothing newer than v217] Is the PC
@@ -46,7 +47,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    Task 20's lane 00:1x: confirmed, they were its local degoog running the built plugin (server stopped). The gate check
    is still to do.
 
-22. [claimed 2026-12-08 00:56:32] [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
+22. [area: pcjob] [wait: Alex's OK to merge PR #347] BUILT, in PR #347, not merged (the permission check refused it): do not rebuild or merge without that OK; once OK'd, NEXT.md in #347 needs updating to main first. Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
    for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
    `Start-Lanes` runs tasks NEXT.md marks "small" on a cheaper model (Sonnet) and keeps Opus for big work; a small task
@@ -147,3 +148,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 21:22 task 21 (same fields per kind): done v220 (CARD_KINDS: fixed rows per kind for every source, never reordered by wording; JSON-LD recipe/film/book/app/shop cards with the results; the model names a kind and fills only its fields; feed `fill`) ; next: none (21 step 2 waits on `fill` n >= 30)
 - 2026-12-07 23:59 task 27 (starts without the PC): done, no release (`lane.sh claim next` + Needs Alex: the GitHub-triggered task only he can make) ; next: 24 (22 pcjob free now); 28 waits
 - 2026-12-08 00:17 task 20 (page freezes, "so slow"): done v221 (cause: the "N folded" row at the end of the results rewrote itself in every DOM pass, an endless loop that froze the tab once scrolled to the end, PC and phone, Web and Images; tell Alex it is fixed) ; next: 29 (top box blank space, split off)
+- 2026-12-08 00:57 task 22 (burn fewer tokens): blocked: PR #347 merge refused by the permission check, waits for Alex's OK ; next: none
