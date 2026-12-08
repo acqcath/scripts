@@ -83,6 +83,7 @@ Decided rules (the boards show each):
 10. Kinds (feed fill, 2026-12-08): cut animal (22 cards, 0 fields) and other (mixed fields); fix product Price (2/16: from shops' JSON-LD offers in the results), business Hours (1/10: results' JSON-LD), company CEO (1/7: source it or drop); keep the rest; app + language fold into software.
 11. Consistency is site-wide (not just the top box): whatever you do on the page, nothing shown moves, jumps, gets replaced or behaves differently for the same thing.
 12. Design method: no "log it, then decide" fixes; a concrete mechanism now.
+13. Details (Alex 2026-12-08, tappable picks, each the recommended one): ✦ on a card = "AI answer about it, in place" (card body swaps to the answer with a back arrow, box keeps its spot); tap a fact = "Jump to the result it came from" (scrolls to it and lights it up; long-press copies); misspelled search = "Auto-fix when sure, show undo line" ("Showing golden gate bridge · search golden gat brige instead"; unsure = search as typed); health = "Drug card + plain AI answer" (named drug: Used for / Common side effects from official labels; symptoms: AI answer from the top results, no diagnosis).
 
 ## No blank space (v222, NEXT task 29)
 2026-12-07 18:3x UTC (Alex, word for word): "why does the snippet format allow blank space"
