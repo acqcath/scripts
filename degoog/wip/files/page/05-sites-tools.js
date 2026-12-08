@@ -209,7 +209,7 @@ const paa = () => {
         const at = placeAt(worth, share, fmt);
         if (at) {
           if (!at.before) return; // worth more than none of the results: not drawn
-          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4).map((x) => x.t);
+          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4, 2, at.nws).map((x) => x.t); // v229: count by worth, no cap
           if (qs.length < 2) return;
           paaAt = { worth, share };
         }

@@ -459,3 +459,24 @@ test("core v216: dictAsk / dictOff", () => {
   expect(C.dictOff("something beatles", "https://songmeanings.com/x", "Something by The Beatles - meaning of the lyrics")).toBe(false);
   expect(C.dictOff("britannica beatles", "https://www.britannica.com/topic/the-Beatles", "The Beatles | History")).toBe(false);
 });
+
+// v229 (DESIGN.md): a card shows only when the search names its subject; one shared word is not naming it
+test("v229 namesIt: the search must name the card's thing", () => {
+  expect(C.namesIt("wearing sports goggles uncomfy", "Intraocular pressure while wearing swimming goggles", "doi.org a study")).toBe(false);
+  expect(C.namesIt("yamaha dbr10 specs", "Yamaha DBR10", "powered speaker")).toBe(true);
+  expect(C.namesIt("how did george harrison die", "George Harrison", "")).toBe(true);
+  expect(C.namesIt("tailscale", "tailscale/tailscale", "GitHub repository")).toBe(true);
+  expect(C.namesIt("dbr10 review", "Yamaha DBR10", "powered speaker")).toBe(true);
+});
+// v229 (Alex: "why are discussions and forums 4"): with the worths of the results it pushes down, each extra item must
+// beat the next result it costs: the count comes from the scores, not a cap
+test("v229 blockPick: each item must beat the next result it pushes down", () => {
+  const it = (ai) => ({ ai });
+  const xs = [it(0.9), it(0.8), it(0.7), it(0.6), it(0.5), it(0.4)];
+  // share 1: items 0.9, 0.8, 0.7 beat results 0.75, 0.72, 0.65; item 0.6 loses to 0.62
+  expect(C.blockPick(xs, 1, 0.3, 4, 2, [0.75, 0.72, 0.65, 0.62, 0.3]).map((r) => r.ai)).toEqual([0.9, 0.8, 0.7]);
+  // weak results below: more than the old cap of 4 stay
+  expect(C.blockPick(xs, 1, 0.1, 4, 2, [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]).length).toBe(6);
+  // without the list, the old rule and cap
+  expect(C.blockPick(xs, 1, 0.1, 4).length).toBe(4);
+});

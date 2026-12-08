@@ -222,7 +222,9 @@ const placeAt = (worth, share, fmt = fmtNow()) => {
   const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
   // at the end it pushes down the next page's results, which rank below the last one here
   const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
-  return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
+  // v229: every result it would push down, in order (CT.blockPick: each item must beat the next one it costs)
+  const nws = rels.slice(Math.min(i, v.length - 1)).map((r) => (typeof r === "number" ? fmt.text * r : null));
+  return i >= v.length ? { after: v[v.length - 1], nw, share, nws } : { before: v[i], nw, share, nws };
 };
 
 // v207 (NEXT task 14): where the search's best result really landed (server/15-rk: counts only, kept on this server).
@@ -316,13 +318,15 @@ const groups = () => {
     let s = G[kind];
     if (painted(s)) return; // on screen already: never grows
     let c = rows.filter((r) => r !== top && test(r) && !used(r.el) && !r.el.dataset.ctUnrel && !painted(r.el));
-    if (!s && extra && extra.length) {
+    // v229: items fetched from another search join only when their worth is known (no scores = only what the engines
+    // ranked here gets grouped; nothing fetched is shown on a guess)
+    if (!s && extra && extra.length && at && typeof at.nw === "number") {
       const have = new Set(rows.map((r) => r.href.split("#")[0]));
       c = c.concat(extra.filter((r) => !have.has(r.href.split("#")[0]) && have.add(r.href.split("#")[0])));
     }
     if (!s && c.length < 2) return;
     // only what's worth the results it pushes down (CT.blockPick); a box already drawn may take more, never fewer
-    c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2);
+    c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2, at && !s && !isRow ? at.nws : null); // a sideways row costs one slot whatever it holds
     if (!s && c.length < 2) return;
     if (!s) {
       const first = c.find((r) => r.el && r.el.style.display !== "none") || c.find((r) => r.el);
@@ -389,9 +393,12 @@ const groups = () => {
     const th = visThr();
     const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg((() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })())).slice(0, 12) : [];
     // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
+    // v229 (DESIGN.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
+    // the row shows only when the search's needs say pictures help and they're worth the results they push down; no
+    // worth data = no row (it used to show a full row on a guess). The Images tab is one tap away either way.
     const keep = at && typeof at.nw === "number" ? new Set(CT.blockPick(pics.map((x) => ({ x, ai: x.ctRel })), at.share, at.nw, pics.length).map((p) => p.x)) : null;
     if (keep) pics.splice(0, pics.length, ...pics.filter((x) => keep.has(x)));
-    if (t && pics.length >= (keep ? 2 : 4)) {
+    if (t && keep && pics.length >= 2) {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
       for (const x of pics) {

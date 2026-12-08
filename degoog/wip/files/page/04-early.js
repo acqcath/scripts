@@ -369,21 +369,9 @@ const extras = () => {
         (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
-      // v216 (task 17): no "x meaning"/"x synonym" chips unless the search itself asks about the word
-      const rel = !Array.isArray(j.related) ? [] : CT.dictAsk(q) ? j.related : j.related.filter((r) => !CT.dictAsk(r));
-      if (webTab && rel.length) {
-        const box = document.createElement("div");
-        box.id = "ct-related";
-        const h = document.createElement("h3");
-        h.textContent = "Related searches";
-        const g = document.createElement("div");
-        g.className = "ct-rel-grid"; // v210: one sideways row of chips (page/01 edgeRow), not 2-column pill buttons
-        for (const r of rel) g.append(link(r, go(r, { ct_rel: "1" })));
-        box.append(h, g);
-        // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
-        // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
-        RELBOX.key = key; RELBOX.el = box; RELBOX.done = false;
-      }
+      // v229 (DESIGN.md; Alex twice: "not sure if i really need this", "im honestly not finding them too helpful"): no
+      // Related searches row. Cut, not a setting: it didn't earn its place (PRINCIPLES "Earns its place"), and the
+      // address bar's own suggestions already do this job where Alex starts searches
     })(ready("fix", key));
 };
 

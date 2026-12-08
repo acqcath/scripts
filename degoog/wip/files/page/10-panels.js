@@ -279,7 +279,8 @@ const kpPass = () => {
   let m = kp && kp.title && kp.name ? CT.kpMatch(kp.title, urls, kp.hosts, kp.desc) : { ok: false, wiki: [] };
   // v194: the name's own card isn't what the results hold (or the search isn't a bare name): the card of what the
   // results are about (server kp.res), when its article is among them, in the same top box and layout
-  const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
+  // v229: only a thing the search names (CT.namesIt), the same rule as every other card
+  const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name && CT.namesIt(q, r0.name, "") ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
   if (mr && mr.ok) { kp = r0; m = mr; }
   if (!kp || !kp.title || !kp.name) return;
   // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
@@ -290,13 +291,16 @@ const kpPass = () => {
   // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
   if (!m.ok && !song && !(best && kp === cards[best.id] && ((typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2) || best.id === mine || best.id === ctxId))) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
+  { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
-  if (!infoTop(CT.kpGlance(kp, q), "kp")) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
+  const put = infoTop(CT.kpGlance(kp, q), "kp");
+  if (put === null) return; // v229: this search's box showed something else before
+  if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   if (chips && kp !== r0) { list.prepend(glRow()); meanKey = key; }
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
@@ -307,14 +311,12 @@ const kpPass = () => {
 // are drawn, so it goes in before paint only when it can (never pushing seen results): otherwise at the first result
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
-// v165 ⚑ (a made-up word got a GitHub repo card, its page scored 0.003 by the answer AI): a card shows only when it
-// names the search, or the answer AI says its page is about the search (FOLD, the same line results fold at)
+// v165 ⚑ (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
 const prodAbout = (d, q) => {
   if (!d) return null;
-  const words = CT.relWords(q);
-  if (!words.length || CT.matchShare(words, `${d.link || ""} ${d.name || ""} ${d.what || ""}`) > 0) return d;
-  const ai = d.link ? AIW.get(aiKey(d.link)) : null;
-  return ai && aiAbout(ai.p) ? d : null;
+  // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
+  // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
+  return CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`) ? d : null;
 };
 // v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
 const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q);
@@ -352,7 +354,8 @@ const productPass = () => {
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
   // v172 ⚑: product / repo / package facts are the top box (in place, same size: fine even after paint)
-  if (infoTop(PD.d, "prod")) { PD.done = true; return; }
+  const put = infoTop(PD.d, "prod");
+  if (put || put === null) { PD.done = true; return; } // v229: null = this search's box showed something else before
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
     // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)

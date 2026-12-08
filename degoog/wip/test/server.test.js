@@ -1589,3 +1589,12 @@ test("server v216: dictionary pages dropped from results unless the search asks"
     expect(b.results.some((r) => r.url.includes("merriam-webster"))).toBe(true);
   } finally { globalThis.fetch = real; }
 }, 30000);
+
+// v229 (DESIGN.md: a "Concept" card titled with the search, "Origin: Reddit"): the word card only on a definition search
+test("v229: the glance word format shows only when the search asks what a word means", async () => {
+  const S = await import("../files/index.js");
+  const rs = [{ t: "Sports goggles feel uncomfortable - Reddit", s: "Sports goggles press on the nose bridge, users on Reddit say.", u: "https://www.reddit.com/r/x/1" }, { t: "Goggles fit guide", s: "Fit matters: the frame presses on the nose.", u: "https://example.com/fit" }];
+  const j = '{"format": "word", "name": "wearing sports goggles uncomfy", "type": "concept", "lead": "Sports goggles press on the nose bridge", "facts": [["Origin", "Reddit"]]}';
+  expect(S.glanceParse(j, rs, "wearing sports goggles uncomfy")).toBe(null);
+  expect(S.glanceParse(j, rs, "define goggles")).not.toBe(null);
+});

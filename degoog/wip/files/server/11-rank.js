@@ -94,7 +94,7 @@ const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results 
   GL_KINDS + 
   'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
   'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
-  'word (a word or concept): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
+  'word (only when the search asks what a word means): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
   'For software also "cmd": the install command if the results give one (copied exactly); for a recipe "ctx": key ingredients in one line.\n' +
   'best ("best X", recommendations): "items": [["pick name", "what it is best for"]] at most 5, the picks the results recommend most.\n' +
   'news (recent events): "items": [["what happened, a few words", "date as the results give it"]] at most 3, newest first.\n' +
@@ -105,7 +105,7 @@ const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results 
 const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
 export const GL_FORMATS = ["answer", "entity", "steps", "vs", "recipe", "place", "word", "software", "best", "news", "contested", "other"];
 const glFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const glanceParse = (txt, rs) => {
+export const glanceParse = (txt, rs, q) => {
   const m = /\{[\s\S]*\}/.exec(String(txt || ""));
   if (!m) return null;
   let j; try { j = JSON.parse(m[0]); } catch { return null; }
@@ -158,6 +158,9 @@ export const glanceParse = (txt, rs) => {
   }
   // each format needs its own core; without it, the facts (2+) still make an "other" card, else nothing
   const core = { answer: !!out.lead, steps: !!(out.steps || out.cmd), vs: !!out.cols, word: !!out.lead, best: !!out.items, news: !!out.items, contested: out.of != null };
+  // v229 (DESIGN.md: a "Concept" card titled with the search itself, "Origin: Reddit"): the word format is the
+  // dictionary-like card, so it shows only when the search asks what a word means (the same rule as dictionary pages)
+  if (format === "word" && q !== undefined && !dictAsk(q)) return null;
   if (format in core && !core[format]) return null; // v220: a format without its core is nothing (no picked facts to fall back on)
   if (["entity", "recipe", "place", "software"].includes(format) && facts.length < 2 && !(format === "software" && out.cmd && facts.length >= 1)) {
     if (!out.lead) return null;
@@ -192,7 +195,7 @@ export const glanceFor = (b) => {
     const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300, mine);
     if (t == null) return undefined; // no model answer: not cached
     if (mine) speedAdd(SPEED.glance, Date.now() - t0);
-    const v = glanceParse(t, rs);
+    const v = glanceParse(t, rs, q);
     if (v && mine) GLANCE.ok++;
     if (v && mine && v.kind) try { fillAdd("a", v.kind, v.facts); } catch {}
     try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
