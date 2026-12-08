@@ -1,5 +1,5 @@
-// clean-titles v232
-const CT_VER = "v232";
+// clean-titles v234
+const CT_VER = "v234";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1399,6 +1399,33 @@ const kpMatch = (title, urls, hosts = [], desc = "") => {
   });
   return { ok, wiki };
 };
+// v234 (NEXT task 41(d), Alex 2026-12-08: a perfume search got a card about a plant; "theres always a time and
+// place"): a Wikidata card shows only when the page-1 results clearly agree on the thing AND its kind. items: the top
+// results in page order, [{url, text}] (text = title + snippet). Most of the top 5 must be about it: the thing's own
+// encyclopedia page or official site (kpMatch), or a result whose title, snippet or address names it (the name's
+// words in a row). Its kind: when results name it, at least one also says what it is (a word of the thing's own
+// description that the name and the search don't already hold: "planet" vs "element" for Mercury); a description with
+// no such word passes on the name alone. Pure (no clock, no order dependence beyond the results' own).
+const kpAgree = (kp, items, q = "") => {
+  if (!kp || !kp.name || !kp.title) return false;
+  const top = (items || []).filter((r) => r && r.url).slice(0, 5);
+  if (!top.length) return false;
+  const name = kpWords0(String(kp.name).replace(/\s*\([^)]*\)\s*$/, "")).join(" ");
+  let sh = ""; try { sh = kp.site ? new URL(kp.site).hostname.replace(/^www\./, "") : ""; } catch {}
+  const hosts = [...(kp.hosts || []), ...(sh ? [sh] : [])];
+  const skip = new Set([...meanWords(kp.name), ...meanWords(q)]);
+  const own = new Set([...meanWords(kp.desc)].filter((w) => !skip.has(w)));
+  const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
+  let about = 0, named = 0, kind = 0;
+  for (const r of top) {
+    if (kpMatch(kp.title, [r.url], hosts, kp.desc).ok) { about++; continue; }
+    const w = ` ${kpWords0(`${r.text || ""} ${path(r.url)}`).join(" ")} `;
+    if (!name || !w.includes(` ${name} `)) continue;
+    about++; named++;
+    if (!own.size || [...meanWords(`${r.text || ""} ${path(r.url).replace(/[-_/]+/g, " ")}`)].some((x) => own.has(x))) kind++;
+  }
+  return about * 2 > top.length && (named === 0 || kind > 0);
+};
 // v194: the card's thing comes from the RESULTS, not from trimming the search (v193 kpShorter cut "<name> <what>"
 // searches by word count, so "how did <name> die" never got a card). Most of the top results' titles name it:
 // (1) an encyclopedia article among the top 10 (English Wikipedia / Wikiwand) whose title most of the top 6 results
@@ -1458,7 +1485,6 @@ const CARD_KINDS = {
   game: ["Made by", "Released", "Platforms"],
   band: ["Origin", "Formed", "Genre"],
   software: ["Made by", "Latest version", "Runs on", "Price"],
-  animal: ["Conservation status"],
   medication: ["Used for", "Side effects"],
   product: ["Price", "Rating", "Released", "Made by", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "OS"],
   recipe: ["Total time", "Serves", "Calories", "Rating"],
@@ -1899,7 +1925,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -6195,13 +6221,19 @@ const kpPass = () => {
   // v229: only a thing the search names (CT.namesIt), the same rule as every other card
   const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name && CT.namesIt(q, r0.name, "") ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
   if (mr && mr.ok) { kp = r0; m = mr; }
-  if (!kp || !kp.title || !kp.name) return;
-  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
-  // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
-  // a song or single by that name
+  // v234 (Round 2 rule 10): a cut kind (animal, "other": no CARD_KINDS kind) has no card; its row data stays (meanPass)
+  if (!kp || !kp.title || !kp.name || !CT.cardKind(kp.type)) return;
+  // v234 (task 41(d), the perfume search that got a plant card): only when the search names the thing AND the page-1
+  // results clearly agree on it and its kind (CT.kpAgree: most of the top 5), or the meaning holds most of the top
+  // results by meaning vectors (sc > 1/2); a song's lyrics/chords search (v172) by that song's name. Else no card.
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
-  // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
-  if (!m.ok && !song && !(best && kp === cards[best.id] && (typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2))) return;
+  const top5 = rows.slice(0, 5).map((r, i) => ({ url: urls[i], text: r.textContent || "" }));
+  // A name with 2+ meanings: every meaning's name is in every result, so only the meaning vectors can say which one
+  // the results agree on (fresh-eyes review v234: "dune", "mercury")
+  const shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
+  const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : CT.kpAgree(kp, top5, q));
+  // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
+  if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
   { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result

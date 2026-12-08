@@ -650,6 +650,33 @@ export const kpMatch = (title, urls, hosts = [], desc = "") => {
   });
   return { ok, wiki };
 };
+// v234 (NEXT task 41(d), Alex 2026-12-08: a perfume search got a card about a plant; "theres always a time and
+// place"): a Wikidata card shows only when the page-1 results clearly agree on the thing AND its kind. items: the top
+// results in page order, [{url, text}] (text = title + snippet). Most of the top 5 must be about it: the thing's own
+// encyclopedia page or official site (kpMatch), or a result whose title, snippet or address names it (the name's
+// words in a row). Its kind: when results name it, at least one also says what it is (a word of the thing's own
+// description that the name and the search don't already hold: "planet" vs "element" for Mercury); a description with
+// no such word passes on the name alone. Pure (no clock, no order dependence beyond the results' own).
+export const kpAgree = (kp, items, q = "") => {
+  if (!kp || !kp.name || !kp.title) return false;
+  const top = (items || []).filter((r) => r && r.url).slice(0, 5);
+  if (!top.length) return false;
+  const name = kpWords0(String(kp.name).replace(/\s*\([^)]*\)\s*$/, "")).join(" ");
+  let sh = ""; try { sh = kp.site ? new URL(kp.site).hostname.replace(/^www\./, "") : ""; } catch {}
+  const hosts = [...(kp.hosts || []), ...(sh ? [sh] : [])];
+  const skip = new Set([...meanWords(kp.name), ...meanWords(q)]);
+  const own = new Set([...meanWords(kp.desc)].filter((w) => !skip.has(w)));
+  const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
+  let about = 0, named = 0, kind = 0;
+  for (const r of top) {
+    if (kpMatch(kp.title, [r.url], hosts, kp.desc).ok) { about++; continue; }
+    const w = ` ${kpWords0(`${r.text || ""} ${path(r.url)}`).join(" ")} `;
+    if (!name || !w.includes(` ${name} `)) continue;
+    about++; named++;
+    if (!own.size || [...meanWords(`${r.text || ""} ${path(r.url).replace(/[-_/]+/g, " ")}`)].some((x) => own.has(x))) kind++;
+  }
+  return about * 2 > top.length && (named === 0 || kind > 0);
+};
 // v194: the card's thing comes from the RESULTS, not from trimming the search (v193 kpShorter cut "<name> <what>"
 // searches by word count, so "how did <name> die" never got a card). Most of the top results' titles name it:
 // (1) an encyclopedia article among the top 10 (English Wikipedia / Wikiwand) whose title most of the top 6 results
@@ -709,7 +736,6 @@ export const CARD_KINDS = {
   game: ["Made by", "Released", "Platforms"],
   band: ["Origin", "Formed", "Genre"],
   software: ["Made by", "Latest version", "Runs on", "Price"],
-  animal: ["Conservation status"],
   medication: ["Used for", "Side effects"],
   product: ["Price", "Rating", "Released", "Made by", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "OS"],
   recipe: ["Total time", "Serves", "Calories", "Rating"],

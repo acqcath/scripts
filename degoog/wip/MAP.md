@@ -63,16 +63,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `semStart` :220
   - `cmuFor` :222
 - **Knowledge panel data (Wikidata + Wikipedia), server part** :242
-  - `kpPlan` :278
-  - `ibDate` :301
-  - `ibTpl` :307
-  - `ibClean` :320
-  - `kpInfobox` :330
-  - `hostOf` :359
-  - `kpText` :362
-  - `fillAdd` :387
-  - `fillStatus` :394
-  - `kpCard` :404
+  - `kpPlan` :275
+  - `ibDate` :298
+  - `ibTpl` :304
+  - `ibClean` :317
+  - `kpInfobox` :327
+  - `hostOf` :356
+  - `kpText` :359
+  - `fillAdd` :384
+  - `fillStatus` :391
+  - `kpCard` :401
   - `kpById` :447
   - `kpFor` :462
   - `kpByTitle` :475
@@ -849,7 +849,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :678
   - `onlyPass` :692
 
-## page/10-panels.js (387 lines)
+## page/10-panels.js (393 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -867,11 +867,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `askOpen` :188
   - `glanceOn` :223
   - `kpPass` :229
-  - `prodAbout` :283
-  - `prodCard` :290
-  - `prodEarly` :292
-  - `productPass` :300
-  - `sideRow` :351
+  - `prodAbout` :289
+  - `prodCard` :296
+  - `prodEarly` :298
+  - `productPass` :306
+  - `sideRow` :357
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -986,7 +986,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :725
   - `cardOff` :740
 
-## answers.js (1152 lines)
+## answers.js (1178 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1038,53 +1038,54 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpQuery` :615
   - `kpNorm` :624
   - `kpMatch` :633
-  - `kpWords0` :659
-  - `kpEnc` :660
-  - `kpFromResults` :666
-  - `kpLine` :684
-  - `cardKind` :721
-  - `kindKey` :740
-  - `kindFacts` :743
-  - `glanceFacts` :761
-  - `capFirst` :762
-  - `shortWhat` :766
-  - `glWords` :775
-  - `glanceClean` :776
-  - `kpGlance` :783
-  - `glMoney` :789
-  - `prodGlance` :791
-  - `srcGlance` :805
-  - `ldGlance` :810
-  - `meanFold` :827
-  - `meanWords` :828
-  - `prim` :831
-  - `chipText` :836
-  - `meaningSwitch` :851
-  - `meaningPick` :882
-  - `sameMeaning` :894
-  - `meaningOrder` :901
-  - `meaningRow` :906
-  - `visualQ` :921
-  - `deeplUrl` :926
-  - `answer` :936
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :943
-  - `snipStem` :954
-  - `snipQuery` :955
-  - `snipMarks` :965
-  - `snipSentences` :990
-  - `wholeSentence` :1015
-  - `HAS_NUM` :1023
-  - `HAS_DATE` :1024
-  - `mentions` :1025
-  - `snipBlocked` :1027
-  - `snipMore` :1044
-  - `featuredSnippetAI` :1056
-  - `featuredSnippet` :1071
-  - `snipOk` :1109
-  - `storePage` :1116
-  - `leadSnippet` :1123
-  - `qaStem` :1144
-  - `qaAbout` :1145
+  - `kpAgree` :660
+  - `kpWords0` :686
+  - `kpEnc` :687
+  - `kpFromResults` :693
+  - `kpLine` :711
+  - `cardKind` :747
+  - `kindKey` :766
+  - `kindFacts` :769
+  - `glanceFacts` :787
+  - `capFirst` :788
+  - `shortWhat` :792
+  - `glWords` :801
+  - `glanceClean` :802
+  - `kpGlance` :809
+  - `glMoney` :815
+  - `prodGlance` :817
+  - `srcGlance` :831
+  - `ldGlance` :836
+  - `meanFold` :853
+  - `meanWords` :854
+  - `prim` :857
+  - `chipText` :862
+  - `meaningSwitch` :877
+  - `meaningPick` :908
+  - `sameMeaning` :920
+  - `meaningOrder` :927
+  - `meaningRow` :932
+  - `visualQ` :947
+  - `deeplUrl` :952
+  - `answer` :962
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :969
+  - `snipStem` :980
+  - `snipQuery` :981
+  - `snipMarks` :991
+  - `snipSentences` :1016
+  - `wholeSentence` :1041
+  - `HAS_NUM` :1049
+  - `HAS_DATE` :1050
+  - `mentions` :1051
+  - `snipBlocked` :1053
+  - `snipMore` :1070
+  - `featuredSnippetAI` :1082
+  - `featuredSnippet` :1097
+  - `snipOk` :1135
+  - `storePage` :1142
+  - `leadSnippet` :1149
+  - `qaStem` :1170
+  - `qaAbout` :1171
 
 ## ctcheck.js (244 lines)
   - `row` :8

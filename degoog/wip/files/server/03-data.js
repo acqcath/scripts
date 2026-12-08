@@ -253,7 +253,7 @@ const KP_TYPES = [
   ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
   // v231 (task 41(c)): apps, programs and programming languages are one kind, software
   ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
-  ["animal", ["Q16521"], [["Conservation status", "P141"]]],
+  // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
   // effects, best-ranked first, labelled as what they are)
   ["medication", ["Q12140", "Q28885102"], [["Used for", "P2175", 2], ["Side effects", "P1909", 2]]],
@@ -265,9 +265,6 @@ const KP_TYPES = [
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
-// Any other kind of thing (v140): the at-a-glance facts it has, from the properties most things of that kind are
-// summed up by (who made it, when, what it belongs to, where), in that order, so no kind ends up with an empty card
-const KP_ANY = [["By", "P175|P50|P170|P178|P86|P112", 2], ["Part of", "P361"], ["Released", "P577", 1, "year"], ["Founded", "P571", 1, "year"], ["Length", "P2047"], ["Genre", "P136"], ["Country", "P17"], ["Location", "P131"], ["Headquarters", "P159"]];
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
 const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
@@ -280,7 +277,7 @@ export const kpPlan = (ent, up = {}) => {
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
   const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y))));
   const rows = [];
-  for (const [k, props, max = 1, fmt = ""] of t ? t[2] : KP_ANY) {
+  for (const [k, props, max = 1, fmt = ""] of t ? t[2] : []) { // v234: no KP_ANY, the "other" kind is cut (rule 10)
     for (const prop of props.split("|")) {
       const vals = wdBest(cl[prop]).map(wdValue).filter(Boolean).slice(0, max);
       if (vals.length) { rows.push({ k, prop, vals, max, ...(fmt ? { fmt } : {}) }); break; }
@@ -438,7 +435,10 @@ const kpCard = async (h, ent) => {
     }
     const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
-    try { if (!probeKind(h.label || plan.title)) fillAdd("s", plan.type || "other", kindFacts(plan.type, facts)); } catch {}
+    // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
+    // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
+    if (!plan.type) facts = [];
+    try { if (plan.type && !probeKind(h.label || plan.title)) fillAdd("s", plan.type, kindFacts(plan.type, facts)); } catch {}
     v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
   }
   return v;
