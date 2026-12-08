@@ -36,14 +36,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-31. [claimed 2026-12-08 02:36:38] [small] [area: neednote] Remove the "N things need you" note from degoog completely (Alex, 2026-12-07, with a screenshot:
-   "get rid of that things need shit. completely. it should only show up in this degoog control chat never on my degoog").
-   Delete the page card + CSS (files/page/06-flag.js `needsNote`), the /needsnews route and needs.json reader, their tests, and
-   the PC job's push of it (autoupdate-job.ps1 Push-Needs; keep the status feed's `needsPc`, control reads it). This covers
-   Needs Alex lines AND PC notes: none may ever show on degoog. Reword CLAUDE.md, CONTROL.md and QUICKSTART so the control chat
-   is the only place they reach Alex ("## Needs Alex" stays). If the PC job half is blocked by a permission check, release the
-   page/server half anyway (that alone removes the note). Add the GATE.md regression check. Task 18 runs alongside: it leaves
-   this note to you.
+32. [small] [area: pcjob] [wait: control chat; needs a PowerShell parse check, which the safety check refused to lanes; when: manual] Leftover of
+   task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
+   "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
+   there and in setup-autoupdate.ps1 that say notes show on degoog's page.
 
 30. [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"; when: job.lanes~lane started: task] Did the
    token cuts work (from task 22)? Check the started lane's cost line names the model Start-Lanes asked for (if not, `claude
@@ -146,3 +142,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 01:31 task 24 (top box actions) step 1: done v223 (server counts which word autocomplete adds per card kind, from a fixed public name list; feed `actw`; nothing visible; autocomplete is unreachable from the cloud, so the data is collected on the PC) (cost $0.62 sonnet-5-5, 17 req, 53% before first edit) ; next: none (step 2 waits on `actw.at` 456/456)
 - 2026-12-08 02:29 task 28 (status feed, task starting): done v224 (feed lane list readable, every status message under 4096 bytes with the rest on the -stats topic, test servers do not post, releases refused if a branch name or a wait is not machine-readable; waits of 14 and 24 were already met and are removed. PC job half NOT merged: syntax check refused, branch t28-pcjob. Why 18/28 sat: 18 [all] is blocked while any lane counts as running (a start counts 20 min even after its release) and no later wake follows; 28 most likely had a start that never claimed, same missing wake; not provable, the lane list was unreadable. Can still stall until t28-pcjob merges: a dead lane or skipped task until the next release or flag, met waits. Can still stall after: PC off or asleep, signed-out CLI, `when: manual` waits (4, 10 needs the note), a NEXT.md edit pushed without release.sh whose wait lacks when:, more than 4 failed lanes a day) (cost $1.02 sonnet-5-5, 20 req, 60% before first edit) ; next: 24, 14
 - 2026-12-08 02:40 task 28: t28-pcjob merged by control after Alex OK'd the syntax check (parses with 0 errors) ; next: none
+- 2026-12-08 02:39 task 31 (remove the needs-you note): done v225 (tell Alex: the "things need you" note is gone from degoog; Needs Alex lines and PC notes now reach you only in the control chat; PC job cleanup left as task 32, nothing visible) ; next: none

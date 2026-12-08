@@ -79,7 +79,6 @@ const init = () => {
   }
   safe("tabrescue", tabRescue);
   safe("fixed", fixedNote);
-  safe("needs", needsNote);
   safe("query", readQuery);
   safe("early", earlyStart);
   safe("usage", () => noUsage(document.body));
@@ -99,7 +98,6 @@ const init = () => {
   new MutationObserver((muts) => {
     passReset();
     safe("query", readQuery);
-    safe("needs", needsDraw);
     safe("early", earlyStart);
     safe("answer", ansPass);
     safe("list", listPass);

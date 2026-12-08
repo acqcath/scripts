@@ -2412,15 +2412,14 @@ const doiNames = async (rs) => {
 const flagsFile = () => `${DIR}/flags.json`, issueFile = () => `${DIR}/update-issue.txt`;
 // The installer's last "install timing (s)" line (written by ../install.ps1 after its self-check), shown in status and reports
 const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timing.txt`, "utf8").trim().slice(0, 300); } catch { return ""; } };
-// Needs Alex (v202, NEXT task 8): what only Alex can do, from the PC job (needs.json: NEXT.md "## Needs Alex" lines in
-// `next`, the PC's own notes in `pc`, each "<UTC> <message, action last>"); shown at the top of Web until they leave the file
+// The PC job's part of the status feed (needs.json): its own notes (`pc`, feed `needsPc`), lane starts, waits. Only for
+// the control chat: nothing from it is ever shown on degoog's pages (Alex, 2026-12-07, NEXT task 31).
 export const needsRead = () => {
   try {
     const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String((x && x.value !== undefined ? x.value : x) || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
-    return { next: clean(j.next), pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) }; // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
-  } catch { return { next: [], pc: [], lanes: [], waits: [] }; }
+    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) }; // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
+  } catch { return { pc: [], lanes: [], waits: [] }; }
 };
-// the date in front of each line is for the repo; the page shows the message alone
 // NEXT task 28: a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still
 // starts its task. Clauses joined by " or ": a.b>=30 | a.b=text | a.b~text | a.*>=30 x5 (5+ children pass). A number
 // is read from 30, "n30 ...", "7/30" (the 30) or {n: 30}.
@@ -2434,7 +2433,6 @@ export const waitMet = (st, expr) => String(expr || "").split(/\s+or\s+/).some((
   const pass = (x) => op === ">=" ? waitNum(x) >= +want : op === "=" ? String(x) === want : (typeof x === "string" ? x : JSON.stringify(x)).includes(want);
   return star ? Object.values(v).filter(pass).length >= +(k || 1) : pass(v);
 });
-export const needsText = (l) => String(l).replace(/^\s*\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?\s*(?:UTC|Z)?\s*[:\-–]?\s*/, "").trim();
 let FLAGS = null;
 const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs.readFileSync(flagsFile(), "utf8")); FLAGS = j && Array.isArray(j.list) ? j : { list: [], issueAt: 0 }; } catch { FLAGS = { list: [], issueAt: 0 }; } return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
@@ -4077,7 +4075,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, fill: fillStatus(), actw: actwStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { needs: n.next.length + n.pc.length, ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, fill: fillStatus(), actw: actwStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -4089,7 +4087,7 @@ const STATUS_ERR = { why: "", at: 0 };
 // under it (`more` names the keys there), at most every 30 min.
 const STATUS_MAX = 3900; // the PC adds "via" when it posts for the server
 const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
-const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "issue", "post", "needs", "needsPc", "job", "timing"];
+const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "issue", "post", "needsPc", "job", "timing"];
 export const statusSplit = (st) => {
   const core = {}, rest = [];
   const keys = [...STATUS_FIRST.filter((k) => k in st), ...Object.keys(st).filter((k) => !STATUS_FIRST.includes(k)).sort((a, b) => bytes(st[a] ?? null) - bytes(st[b] ?? null))];
@@ -4211,16 +4209,6 @@ export const routes = [
       F.list = flagPrune(F.list);
       if (items.length || F.list.length !== n0) saveFlags();
       return jsonOut({ items });
-    },
-  },
-  {
-    // Needs Alex note (v202, NEXT task 8): {items: [message]} on every load, every device, until the PC job's
-    // needs.json no longer has the line (NEXT.md line deleted by the control chat, or the PC note's cause gone)
-    method: "post",
-    path: "/needsnews",
-    async handler() {
-      const n = needsRead();
-      return jsonOut({ items: [...n.next, ...n.pc].map(needsText).filter(Boolean) });
     },
   },
   {

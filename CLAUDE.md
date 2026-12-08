@@ -20,12 +20,12 @@ Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never op
 Pertinent news must reach Alex unasked and never get lost (Alex, 2026-12-07). Pertinent = something only they can do,
    or degoog broken/degraded in a way they'd notice and no lane can fix now. For each: (1) add a line to NEXT.md
    "## Needs Alex" (`- <UTC> <self-contained message, action last>`; only the control chat removes it, once done);
-   (2) nothing else: Alex wants NO notifications (2026-12-07: no pushes, no toasts; "all the claude and degoog shit better stay on claude and degoog"). They see each line unasked
-   where they already look: a note at the top of degoog's Web tab until it's done (v202 /needsnews; PC-side ones = feed `needsPc`); the control chat also
-   restates them. The PC is only a server (Alex, 2026-12-07: "shit can still run on my pc since its hosting it. i
+   (2) nothing else: Alex wants NO notifications (2026-12-07: no pushes, no toasts) and NOTHING about these on degoog
+   itself (task 31: "it should only show up in this degoog control chat never on my degoog"). The control chat is the
+   only place they reach Alex: it restates every Needs Alex line and PC note (feed `needsPc`). The PC is only a server (Alex, 2026-12-07: "shit can still run on my pc since its hosting it. i
    just dont wanna have to interact with it ever outside of claude and degoog"): anything may run there in the
    background, but nothing may need Alex at the PC: no pop-ups, toasts, visible windows or sign-in prompts. If the
-   PC needs a human, that becomes a Needs Alex note (on degoog's page and in the control chat), worded so it can be
+   PC needs a human, that becomes a PC note the control chat restates, worded so it can be
    done from where they are. Nothing
    else is pertinent: no release summaries, no FYI pushes.
    (the user gave preemptive permission for anything degoog needs: never ask anything else). Skip the hand-off only if the user already handed off or said to wait.

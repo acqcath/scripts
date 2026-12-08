@@ -282,8 +282,11 @@ test("report prompt (v184): open snapshot = only what changed, short addresses, 
   expect(n.note).toBe("n"); expect(n.log.ev.length).toBe(1);
 });
 
-test("needs: Needs Alex lines show as one note at the top of Web, on every load, until the server drops them (v202)", async () => {
-  const draw = async (url, items) => {
+// NEXT task 31 (Alex: "get rid of that things need shit. completely"): even with notes on the PC and a server that would
+// answer, no page draws them or asks for them, and the server has no route or style for them
+test("needs: nothing about Needs Alex or PC notes ever reaches a degoog page (task 31)", async () => {
+  const msg = "the AI part is down. Say 'AI is down' in the degoog control chat.";
+  for (const url of ["https://degoog.local/search?q=kalimba", "https://degoog.local/search?q=kalimba&type=images", "https://degoog.local/"]) {
     const win = new Window({ url });
     const { document } = win;
     document.body.innerHTML = '<div id="results-tabs"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div><div id="results-list"></div></div></div>';
@@ -291,7 +294,7 @@ test("needs: Needs Alex lines show as one note at the top of Web, on every load,
     win.fetch = async (u, init) => {
       const q = init && init.body ? JSON.parse(init.body).query || "" : "";
       let out = { ok: 1 };
-      if (/bridge needsnews /.test(q)) { asked++; out = { items }; }
+      if (/bridge needsnews /.test(q)) { asked++; out = { items: [msg] }; }
       return new win.Response(JSON.stringify({ html: JSON.stringify(out).replace(/&/g, "&amp;").replace(/</g, "&lt;") }), { status: 200, headers: { "Content-Type": "application/json" } });
     };
     class MO { constructor() {} observe() {} disconnect() {} takeRecords() { return []; } }
@@ -299,41 +302,25 @@ test("needs: Needs Alex lines show as one note at the top of Web, on every load,
     globalThis.__ctAIW = win.__ctAIW = new Map(); globalThis.__ctPUBW = win.__ctPUBW = new Map();
     new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8")}\n}`)(scope);
     await new Promise((r) => setTimeout(r, 30));
-    const n = document.getElementById("ct-needs");
-    const r = { asked, n: !!n, text: n ? n.textContent : "", first: n ? n.parentElement.firstElementChild === n && n.parentElement.id === "results-main" : false };
+    expect(asked).toBe(0);
+    expect(document.body.textContent).not.toContain("AI is down");
     await win.happyDOM.close();
-    return r;
-  };
-  const msg = "the PC couldn't start the chat for degoog task 9 by itself. Reply 'go' in the degoog control chat.";
-  const a = await draw("https://degoog.local/search?q=kalimba", [msg]);
-  expect(a.asked).toBe(1);
-  expect(a.n && a.first).toBe(true);
-  expect(a.text).toContain("Needs you");
-  expect(a.text).toContain("Reply 'go'");
-  expect((await draw("https://degoog.local/search?q=kalimba", [msg])).n).toBe(true); // every load, not told once
-  expect((await draw("https://degoog.local/search?q=kalimba&type=images", [msg])).n).toBe(false); // Web only
-  expect((await draw("https://degoog.local/search?q=kalimba", [])).n).toBe(false); // gone once the line is gone
+  }
+  const srv = await import("../files/index.js");
+  expect(srv.routes.some((x) => x.path === "/needsnews")).toBe(false);
+  expect(fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8")).not.toMatch(/ct-needs/);
 });
 
-test("needs: the server reads the PC job's needs.json; /needsnews drops the dates, /status counts them (v202)", async () => {
+test("needs: the PC job's notes and lane starts reach only the status feed (needsPc, job.lanes)", async () => {
   const fs2 = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
   const srv = await import("../files/index.js");
   const dir = fs2.mkdtempSync(path.join(os.tmpdir(), "ct-needs-"));
   srv._setDegoog({}, dir);
-  const rt = (p) => srv.routes.find((x) => x.path === p);
-  const news = async () => (await (await rt("/needsnews").handler(new Request("http://l/needsnews", { method: "POST" }))).json()).items;
-  expect(await news()).toEqual([]);
-  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: ["2026-12-07 03:30 UTC Tailscale signed out on the phone. Sign back in in the Tailscale app."], pc: ["2026-12-07 03:31 UTC the AI part is down. Say 'AI is down' in the degoog control chat."] }));
-  expect(await news()).toEqual(["Tailscale signed out on the phone. Sign back in in the Tailscale app.", "the AI part is down. Say 'AI is down' in the degoog control chat."]);
-  expect(srv.needsText("2026-12-07T03:30Z - x y")).toBe("x y");
-  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [] }));
-  expect(await news()).toEqual([]);
-  // v219 (NEXT task 26): the PC's lane-start decisions ride along (status job.lanes), never as notes on the page
   const ll = Array.from({ length: 10 }, (_, i) => `2026-12-07T21:0${i}:00 lanes this wake: started none; not started: 22 area pcjob busy ${i}`);
-  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [], lanes: ll }));
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ pc: ["2026-12-07 03:31 UTC the AI part is down."], lanes: ll }));
+  expect(srv.needsRead().pc).toEqual(["2026-12-07 03:31 UTC the AI part is down."]);
   expect(srv.needsRead().lanes).toEqual(ll.slice(-8));
-  expect(await news()).toEqual([]);
-  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [], pc: [] }));
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ pc: [] }));
   expect(srv.needsRead().lanes).toEqual([]);
 });
 
@@ -354,8 +341,8 @@ test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits ar
   for (const e of ["fill.*>=30 x3", "rk.nav.n>=30", "no.such>=1", "manual", ""]) expect(srv.waitMet(w, e)).toBe(false);
   const dir = fs2.mkdtempSync(path.join(os.tmpdir(), "ct-needs-"));
   srv._setDegoog({}, dir);
-  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ next: [{ value: "a b", PSPath: "x" }], pc: [], lanes: [{ value: "lane started: task 3", PSPath: "x" }], waits: [{ n: "24", when: "actw.at=456/456" }] }));
-  expect(srv.needsRead().next).toEqual(["a b"]);
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ pc: [{ value: "a b", PSPath: "x" }], lanes: [{ value: "lane started: task 3", PSPath: "x" }], waits: [{ n: "24", when: "actw.at=456/456" }] }));
+  expect(srv.needsRead().pc).toEqual(["a b"]);
   expect(srv.needsRead().lanes).toEqual(["lane started: task 3"]);
   expect(srv.needsRead().waits).toEqual([{ n: "24", when: "actw.at=456/456" }]);
 });
