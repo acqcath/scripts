@@ -41,6 +41,16 @@ Claude's picks on what Alex delegated (2026-12-06, decided by delegation; build 
 - Always a snippet, lookup ladder: structured data for the thing the results are about -> the top 3 pages' text read by the model, every fact checked against its page -> result snippets -> a short answer paragraph from those pages -> only then AI answer / "no quick answer". Gate: ~50 searches, card coverage and fill time per step vs today; stop at the snippet step if page reading adds little or is noticeably slower.
 => Built v212 (NEXT task 1): lookup ladder decided by GATE v195's kill signal (2026-12-07: 67 searches, page text gave a card 5 times where snippets didn't and lost 36; 127 of 200 pages blocked) = no page reading: structured data -> result snippets -> AI answer / "no quick answer" (shadow probe stopped). Spare whole lines = next questions (tap = answer in the card, ← back). Long names wrap to 2 lines, then "· kind" goes. Tap a fact = its result lights up below (a best-X row: every result naming it); long-press a fact = copy; swipe the card sideways = next meaning (not from the screen edges). Size unchanged (one fixed box, tap grows it). Actions per kind: NEXT task 22 (needs autocomplete counts first).
 
+## No blank space (v222, NEXT task 29)
+2026-12-07 18:3x UTC (Alex, word for word): "why does the snippet format allow blank space"
+Rule (every kind, phone and PC; replaces the "one fixed height" size pick of 2026-12-06):
+- The top box is exactly as tall as what it holds (up to 6 lines closed; your tap opens the rest). No minimum height, no padding to a size.
+- While an answer is still coming it keeps a slot of 4 lines, and that answer is cut to the slot, so a late answer never grows the box. A shorter one closes the rest at once.
+- Late data never makes a box on screen taller; only your tap does (✦ AI, a question, the text, a meaning).
+- Nothing to show = no box (no "unavailable" or "no quick answer" line left standing). Once closed, late data doesn't reopen it above the results; the card goes lower, where nothing on screen moves.
+- Every closed piece is a whole number of 24 px lines; a picture shrinks to the text beside it, or goes.
+Check: test/headless/run.cjs `box` column (height/blank px; over 8 px blank fails the run).
+
 ## Proposed in the 2026-12-05 revision chat, NOT yet approved (inspiration for the next revision round)
 - Card idea: headline = what you'd want right now (live score during a game, next game on a Tuesday, install command, open/closed); plain words, labels only where a value is ambiguous; one fixed size (4 lines phone / 3 PC); last line = next questions people ask (engine autocomplete), tap swaps the card in place, ✦ lives there; tap a fact = the result it came from lights up below; tap the headline = card grows in place.
 - Long titles: Alex prefers "…" when too long; proposal: PC 1 line + "…", phone up to 2 lines + "…", "· type" kept after the cut, ✦ on line 1, a 2-line title pushes out the lowest-ranked fact, full title on hover/long-press.

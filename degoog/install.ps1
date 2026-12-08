@@ -5398,8 +5398,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v221
-const CT_VER = "v221";
+// clean-titles v222
+const CT_VER = "v222";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -10554,18 +10554,27 @@ const aiWanted = (q) => {
 // the placeholder lines once it streams. It never grows by itself: ⌄ opens it (your tap). No panel within degoog's
 // slot limit (SLOT_PLUGIN_TIMEOUT_MS 10 s, + 2 s for the trip) after the results, or a failed answer
 // -> "AI summary unavailable" in the same space.
+// v222 (task 29, Alex: "why does the snippet format allow blank space"; SNIPPETS "No blank space"): the top box is as
+// tall as what it holds and no taller. Only while an answer is still coming does it keep a slot, of the lines that
+// answer is cut to (4, phone and PC), so a late answer never grows it; a shorter one closes the rest at once.
+const slotLines = () => 4;
+const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style.setProperty("--ct-lines", String(n)); } else { delete box.dataset.lines; box.style.removeProperty("--ct-lines"); } };
+const waitLines = (n) => Array.from({ length: n }, () => mk("span", "ct-ai-line"));
+// "painted" = on the screen at least one frame: from then on nothing but your tap may make it taller
+const seen = (el) => requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.seen = "1"; }));
 const AIS = { key: "", got: false, fail: false, open: false, t: 0, shape: undefined, asked: false };
 const aiBox = () => {
   const box = mk("div", "ct-ai");
   const label = mk("div", "ct-ai-label");
   label.append(mk("span", "ct-ai-star", "✦"), " AI summary");
   const text = mk("div", "ct-ai-text");
-  for (let i = 0; i < 3; i++) text.append(mk("span", "ct-ai-line"));
+  text.append(...waitLines(slotLines()));
   text.append(mk("div", "ct-ai-err", "AI summary unavailable"));
   const more = mk("button", "ct-ai-more", "⌄");
   more.type = "button";
   more.setAttribute("aria-label", "Show the whole AI summary");
   box.append(label, text, more);
+  seen(box);
   return box;
 };
 const aiPass = (g, key) => {
@@ -10595,6 +10604,27 @@ const aiPass = (g, key) => {
   box.classList.toggle("ct-ai-open", AIS.open && !AIS.fail);
   box.classList.toggle("ct-shape", !!AIS.shape);
   g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
+  if (!AIS.shape && AIS.got && !AIS.fail) aiHug(box, g);
+};
+// ai-summary writes into its own panel over the spot's lines: when its text has stood still for 1.5 s the spot takes
+// exactly its height (at most the slot), and ⌄ shows only when there is more than that
+const aiHug = (box, g) => {
+  const st = g.querySelector(".ct-ai-panel .glance-ai-stream");
+  if (!st || st.dataset.state === "pending" || box._hugT || box._hugged === st.textContent) return;
+  const was = st.textContent;
+  box._hugT = setTimeout(() => {
+    box._hugT = 0;
+    if (!box.isConnected) return;
+    if (st.textContent !== was) return aiHug(box, g);
+    box._hugged = was;
+    const tx = box.querySelector(".ct-ai-text"), max = slotLines() * 24, h = st.scrollHeight;
+    if (!h) return;
+    tx.replaceChildren(...[...tx.children].filter((c) => !c.classList.contains("ct-ai-line")));
+    tx.style.height = `${Math.min(h, max)}px`;
+    box.style.setProperty("--ct-ai-h", tx.style.height);
+    g.style.setProperty("--ct-ai-h", tx.style.height);
+    box.classList.toggle("ct-ai-clip", h > max + 1);
+  }, 1500);
 };
 // No AI summary (failed or never came): the spot's own "unavailable" line (v187: never a quoted sentence)
 const aiFb = () => {};
@@ -10614,6 +10644,8 @@ const shapeAsk = (g, key) => {
     box.querySelector(".ct-ai-label").replaceChildren(mk("span", "ct-ai-star", "✦"), ` AI summary · ${SHAPE_NAME[a.k] || ""}`);
     box.querySelector(".ct-ai-text").append(shapeBody(a, rs));
     box.classList.add("ct-shaped");
+    const tx = box.querySelector(".ct-ai-text");
+    box.classList.toggle("ct-ai-clip", tx.scrollHeight > tx.clientHeight + 1);
   }, back);
 };
 const shapeBody = (a, rs) => {
@@ -10839,18 +10871,26 @@ const snipBody = (tx, a) => {
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
 // (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
-const infoTop = (g, kind) => {
+const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
   if (kind === "ai" && cur && cur.dataset.kind === "info") return false;
+  // Late data keeps the room that is already on screen, never more; no room left (the box had nothing and closed) = it
+  // doesn't push the results, the caller puts the card where nothing seen moves
+  const spot = cur || kids.find((x) => x.classList.contains("ct-ai") && !x.classList.contains("ct-ai-fail"));
+  if (!spot && !tapped && drawnFor === searchId()) return false;
+  let lines = 0;
+  if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || slotLines(); }
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: g.pic || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   const card = ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
+  setLines(card, lines);
   top.style.display = ""; top.prepend(card);
+  seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
@@ -10866,7 +10906,7 @@ const snipFit = (tx) => {
   const hd = tx.querySelector(".ct-tb-h"), kd = hd && hd.querySelector(".ct-tb-mut");
   if (kd) { kd.hidden = false; if (hd.scrollHeight > hd.clientHeight + 1) kd.hidden = true; }
   ss.forEach((x) => { x.hidden = false; if (x.style.webkitLineClamp) { x.classList.remove("ct-tb-clamp"); x.style.webkitLineClamp = ""; } });
-  if (pic) pic.hidden = false;
+  if (pic) { pic.hidden = false; pic.style.width = pic.style.height = ""; }
   // v188: the picture never costs a fact: it goes first when anything doesn't fit beside it
   if (pic && over()) pic.hidden = true;
   let cut = 0;
@@ -10878,6 +10918,12 @@ const snipFit = (tx) => {
     for (let n = 3; n >= 1; n--) { last.style.webkitLineClamp = String(n); if (!over()) break; if (n === 1) { last.hidden = true; last.classList.remove("ct-tb-clamp"); last.style.webkitLineClamp = ""; } }
   }
   if (over()) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of the last line
+  // v222: beside a short card the picture shrinks to the text's height (under 48 px it goes): no blank under the text
+  if (pic && !pic.hidden) {
+    const end = Math.max(0, ...ss.filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom));
+    const p = pic.getBoundingClientRect(), room = Math.floor(end - p.top);
+    if (end && p.height && room < p.height) { if (room >= 48) pic.style.width = pic.style.height = `${room}px`; else pic.hidden = true; }
+  }
   // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
   const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
   if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
@@ -10893,7 +10939,7 @@ const snipQs = (tx, box) => {
   if (!j || !Array.isArray(j.q) || !j.q.length) return;
   const lh = parseFloat(getComputedStyle(tx).lineHeight) || 24, top = tx.getBoundingClientRect().top;
   const used = Math.max(0, ...[...tx.children].filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom - top));
-  const n = Math.min(QS_MAX, Math.floor((tx.clientHeight - used) / lh));
+  const n = Math.min(QS_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
   if (n < 1) return;
   const q0 = curQ().trim().toLowerCase(), ix = j.q.map((t, i) => i).filter((i) => String(j.q[i]).trim().toLowerCase() !== q0);
   if (Array.isArray(j.s) && j.s.length === j.q.length) ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
@@ -10909,8 +10955,9 @@ const qaOpen = (box, text) => {
   const tx = box.querySelector(".ct-snip");
   if (!tx || !box._ans) return;
   box.dataset.qa = text;
+  setLines(box, 0);
   const back = mk("button", "ct-snip-s ct-tb-back", `← ${text.charAt(0).toUpperCase()}${text.slice(1)}`); back.type = "button"; back.setAttribute("aria-label", `Back to the card (${text})`);
-  tx.replaceChildren(back, ...[0, 1, 2].map(() => mk("span", "ct-ai-line")));
+  tx.replaceChildren(back, ...waitLines(3));
   box.classList.add("ct-snip-load");
   qaGet(text).then((top) => {
     if (box.dataset.qa !== text) return;
@@ -10999,13 +11046,19 @@ const snipAI = (box, on) => {
   }
   box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
   lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
-  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(Number(box.dataset.lines) || slotLines()));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
   p.then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
-    // No answer: why, in the same lines (no model set at all, or the model didn't answer)
+    // v222: nothing to show and you didn't ask = no box at all (never an empty one, never a "nothing here" line); a
+    // card that had facts goes back to them
+    if (!t && !box._tapped) {
+      if (a.kind === "nosnip") { box.remove(); ansVal = null; aiVal = false; } else snipAI(box, false);
+      return;
+    }
+    // No answer to your tap: why, in the same lines (no model set at all, or the model didn't answer)
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
     // v210: the box has no label row any more; AI text is marked by its own ✦ at the start
     const sp = mk("span", "ct-snip-s"); sp.append(mk("span", "ct-ai-star", "✦ "), t || why);
@@ -11017,7 +11070,7 @@ const snipAI = (box, on) => {
 document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
   const b = t && t.closest(".ct-snip-ai");
-  if (b) { const box = b.closest(".ct-ans"); if (box) snipAI(box, !box.classList.contains("ct-snip-aion")); return; }
+  if (b) { const box = b.closest(".ct-ans"); if (box) { box._tapped = true; setLines(box, 0); snipAI(box, !box.classList.contains("ct-snip-aion")); } return; }
   const cp = t && t.closest(".ct-tb-copy");
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
@@ -11087,6 +11140,7 @@ const ansPass = () => {
   // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
   g.style.display = ""; g.prepend(card);
+  seen(card);
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
@@ -11107,7 +11161,8 @@ const snipWait = (box) => {
   const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
   if (!tx || !lab) return;
   box.classList.add("ct-snip-load", "ct-gl-wait"); lab.textContent = "At a glance";
-  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
+  setLines(box, slotLines());
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(slotLines()));
 };
 const glanceAsk = (key, card) => {
   const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
@@ -11402,7 +11457,7 @@ const glanceSwap = (id, a) => {
   const show = (kp) => {
     if (!kp || !kp.title || !box.isConnected) { location.href = a.href; return; }
     GL.cards[want] = kp; GL.pick = id; kpSel(GL.q, id);
-    if (box.classList.contains("ct-ans")) { box.remove(); infoTop(CT.kpGlance(kp, GL.q), "kp"); }
+    if (box.classList.contains("ct-ans")) infoTop(CT.kpGlance(kp, GL.q), "kp", true);
     else { const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp"); box.replaceWith(nb); fadeIn(nb); }
     const old = document.querySelector("#results-list > .ct-mean");
     if (old) { const nr = glRow(); old.replaceWith(nr); nr.scrollLeft = old.scrollLeft; }
@@ -12741,8 +12796,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans-text { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--text-primary); overflow-wrap: anywhere; }
 /* v150: a snippet is the AI spot's size (3 lines of 24px), whatever its length: short ones are filled with the next
    sentences of the same page (page/09 snipFit), a long first sentence is clamped */
-.ct-ans-text.ct-snip { height: 144px; overflow: hidden; }
-.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; }
+.ct-ans-text.ct-snip { max-height: calc(var(--ct-lines, 6) * 24px); overflow: hidden; }
+.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-lines, 6); line-clamp: var(--ct-lines, 6); }
 .ct-ans-src { display: inline-block; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-link); text-decoration: none; overflow-wrap: anywhere; }
 .ct-ans-src:visited { color: var(--text-link-visited); }
 .ct-ans-src:hover { text-decoration: underline; }
@@ -12751,12 +12806,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
    source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 176px; padding: 0; overflow: hidden; box-sizing: border-box; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; overflow: visible; }
-.ct-snip-open .ct-ans-text.ct-snip { height: auto; overflow: visible; }
+.ct-snip-open .ct-ans-text.ct-snip { max-height: none !important; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
 .ct-snip-aion:not(.ct-snip-load) .ct-snip.ct-clamp { cursor: pointer; }
-.ct-snip.ct-ai-wait, .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; justify-content: space-around; }
+.ct-snip.ct-ai-wait, .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; }
+.ct-snip .ct-ai-line { flex: none; margin: 7px 0; } /* one waiting line = one 24 px text line */
 .ct-snip-foot { display: flex; align-items: center; gap: 12px; height: 28px; }
 .ct-snip-foot .ct-ans-src { flex: 1 1 auto; min-width: 0; min-height: 0; margin: 0; display: block; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v178 ⚑ (a tap on its edge missed it): one width for every label (✦ AI / Info / Snippet / Hide AI), so it never
@@ -12789,9 +12845,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip > .ct-tb-ol, .ct-snip > .ct-tb-ul { margin: 0; padding-left: 0; list-style-position: inside; } /* inside: each item clips its own overflow ("…"), which would hide an outside number */
 .ct-tb-ol > li, .ct-tb-ul > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-snip-open .ct-tb-ol > li, .ct-snip-open .ct-tb-ul > li { white-space: normal; }
-.ct-snip > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 32px; margin: 2px 0 6px; padding: 0 4px 0 10px; border-radius: 6px; background: var(--bg-light); }
+.ct-snip > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 24px; margin: 0; padding: 0 1px 0 8px; border-radius: 6px; background: var(--bg-light); }
 .ct-tb-cmd > code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-tb-copy { position: relative; flex: none; height: 26px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.ct-tb-copy { position: relative; flex: none; height: 22px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .ct-tb-copy::after { content: ""; position: absolute; inset: -6px; }
 .ct-snip > .ct-tb-vs { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
 .ct-tb-vs > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -12807,25 +12863,27 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* ===== AI summary spot: fixed size from before the results are drawn (label 18 + 4 + 3 lines of 24 + ⌄ line 28) =====
    ai-summary's panel stays degoog's child of #at-a-glance and is laid over the spot's 3 lines (takes no room). */
 #at-a-glance:has(> .ct-ai) { position: relative; display: flex; flex-direction: column; }
-#at-a-glance > .ct-ai { order: -1; position: relative; height: 176px; margin: 16px 0 8px; overflow: hidden; }
-.ct-ai-label { font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
-.ct-ai-text { position: relative; display: flex; flex-direction: column; justify-content: space-around; height: 126px; margin-top: 4px; }
+#at-a-glance > .ct-ai { order: -1; position: relative; margin: 16px 0 8px; overflow: hidden; }
+#at-a-glance > .ct-ai.ct-ai-fail { display: none; } /* nothing to show = no room taken */
+.ct-ai-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* v222: screen readers only, as on the card */
+.ct-ai-text { position: relative; display: flex; flex-direction: column; height: 96px; overflow: hidden; }
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
+.ct-ai-text > .ct-ai-line { flex: none; margin: 7px 0; }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
 .ct-ai-err { display: none; position: absolute; inset: 0; font-size: 15px; line-height: 24px; color: var(--text-secondary); background: var(--bg); }
-.ct-ai-more { display: block; width: auto; margin: 0; border-radius: 0; height: 28px; min-width: 44px; padding: 0; border: 0; background: none; color: var(--text-link); font-size: 18px; line-height: 28px; text-align: left; cursor: pointer; }
+.ct-ai-more { display: none; position: absolute; right: 0; bottom: 0; z-index: 2; width: auto; margin: 0; border-radius: 4px; height: 24px; min-width: 44px; padding: 0; border: 0; background: var(--bg); color: var(--text-link); font-size: 18px; line-height: 20px; cursor: pointer; }
+.ct-ai.ct-ai-clip > .ct-ai-more { display: block; }
 .ct-ai-more:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
 .ct-ai.ct-ai-fail .ct-ai-err { display: block; }
 .ct-ai.ct-ai-fb .ct-ai-err { color: var(--text-primary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ct-ai.ct-ai-fb .ct-ai-label a { color: inherit; text-decoration: none; }
-.ct-ai.ct-ai-fail .ct-ai-more { visibility: hidden; }
 /* The panel over the 3 lines: its own title, sources row, skeleton, buttons and chat hidden until opened */
-#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 38px; /* spot's margin 16 + label 18 + 4 */ height: 120px; margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
+#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 16px; /* the spot's margin */ height: var(--ct-ai-h, 96px); margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-title, #at-a-glance > .ct-ai-panel .glance-ai-head, #at-a-glance > .ct-ai-panel .glance-ai-rail, #at-a-glance > .ct-ai-panel .glance-ai-expand, #at-a-glance > .ct-ai-panel .glance-ai-collapse, #at-a-glance > .ct-ai-panel .glance-ai-chat, #at-a-glance > .ct-ai-panel .glance-ai-skeleton, #at-a-glance > .ct-ai-panel .glance-ai-writing, #at-a-glance > .ct-ai-panel .glance-ai-thinking-stream, #at-a-glance > .ct-ai-panel .glance-ai-thinking-label { display: none !important; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-body, #at-a-glance > .ct-ai-panel .glance-ai, #at-a-glance > .ct-ai-panel .glance-ai-summary-wrap { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: 120px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: var(--ct-ai-h, 96px); overflow: hidden; -webkit-mask-image: none; mask-image: none; }
 #at-a-glance > .ct-ai-panel .glance-ai-stream, #at-a-glance > .ct-ai-panel .glance-ai-stream * { font-size: 15px !important; line-height: 24px !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { min-height: 120px; background: var(--bg); }
+#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { background: var(--bg); }
 #at-a-glance > .ct-ai-panel:has(.glance-ai-stream[data-state="error"]) { visibility: hidden; }
 /* Opened with ⌄ (your tap): ai-summary's own panel at its own size, follow-up chat included; the spot steps aside */
 #at-a-glance.ct-ai-opened > .ct-ai { display: none; }
@@ -12995,10 +13053,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* ===== M4: shaped answer in the AI spot (same 122px box; ⌄ opens it), both-sides panel ===== */
 #at-a-glance > .ct-ai.ct-shaped .ct-ai-line { display: none; }
-#at-a-glance > .ct-ai.ct-shaped .ct-ai-text { display: block; overflow: hidden; }
+#at-a-glance > .ct-ai.ct-shaped .ct-ai-text { display: block; height: auto; max-height: 96px; overflow: hidden; }
 #at-a-glance > .ct-ai.ct-shape.ct-ai-open { height: auto; }
-#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-text { height: auto; }
-#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-more { visibility: hidden; height: 8px; }
+#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-text { height: auto; max-height: none; }
+#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-more { display: none; }
 .ct-sh { font-size: 15px; line-height: 24px; color: var(--text-primary); }
 .ct-sh ol { margin: 0; padding: 0 0 0 22px; }
 .ct-sh-time { list-style: none; padding: 0 !important; }
@@ -13086,13 +13144,12 @@ img.ct-ld { opacity: 0 !important; }
 /* Top box: no header ("does it really need to say at a glance every time"): the label stays for screen readers only;
    the ✦ AI switch sits at the top right, the first line flows around it (a float the size of the switch), and the box
    loses the label row's 24 px (152 px: six lines + 8; the AI spot moves its ⌄ up beside its label to match) */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 152px; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-label { position: absolute; top: 0; right: 0; z-index: 1; height: 24px; line-height: 24px; gap: 0; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #at-a-glance > .ct-ans .ct-snip-ai { height: 24px; line-height: 24px; min-width: 72px; padding: 0 10px; border-radius: 12px; font-size: 12px; color: var(--text-secondary); }
 #at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; height: 144px; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; min-height: 24px; }
 #at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: 84px; height: 24px; }
 #at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 96px; }
 .ct-tb-pic { clear: right; margin-top: 0; }
@@ -13146,6 +13203,9 @@ img.ct-ld { opacity: 0 !important; }
    a tapped fact lights up the result it came from */
 .ct-snip > .ct-tb-h.ct-snip-s:not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
 .ct-tb-h > .ct-tb-mut[hidden] { display: none; }
+/* v222: every closed piece is a whole number of 24 px lines, so a slot cut to N lines fills exactly (14 px keys beside
+   16 px values made rows 25 px: the last one fell out and left its line blank) */
+.ct-ans:not(.ct-snip-open) .ct-snip > .ct-tb-kv > .ct-tb-f { height: 24px; }
 .ct-tb-qs { display: block; }
 .ct-tb-q, .ct-tb-back { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; font: inherit; line-height: 24px; text-align: left; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-q::before { content: "?"; display: inline-block; width: 1.25em; font-weight: 600; opacity: .7; }
@@ -13776,7 +13836,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v221): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v222): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
