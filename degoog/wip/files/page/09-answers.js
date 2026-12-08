@@ -339,9 +339,29 @@ const snipBody = (tx, a) => {
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
 // (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
+// v229 (DESIGN.md, Alex: "it just changed, can we stop it from changing all the time"): the same search shows the same
+// top box. Its data arrives at different speeds (a card asked late lands in a cache, so the next load had it early and
+// put a different card on top minutes later). So the first thing a search's top box showed is remembered in this
+// browser for as long as the server keeps its results (12 h): a later load shows that again, never another card;
+// "ai" = it fell back to the AI answer. A tap (a meaning pick) is yours and isn't held to it.
+const BOXM = "ct-boxm", BOXM_MS = 12 * 3600 * 1000;
+const boxId = (kind, name) => (kind === "ai" ? "ai" : `${kind === "prod" ? "prod" : "kp"}:${String(name || "").toLowerCase().trim()}`);
+const boxWas = (q) => { try { const m = JSON.parse(localStorage.getItem(BOXM) || "{}"), e = m[q.trim().toLowerCase()]; return e && Date.now() - e.t < BOXM_MS ? e.id : ""; } catch { return ""; } };
+const boxSet = (q, id) => {
+  try {
+    const k = q.trim().toLowerCase(), m = JSON.parse(localStorage.getItem(BOXM) || "{}");
+    if (m[k] && Date.now() - m[k].t < BOXM_MS) return;
+    for (const [x, e] of Object.entries(m)) if (!e || Date.now() - e.t >= BOXM_MS) delete m[x];
+    const ks = Object.keys(m); if (ks.length >= 300) delete m[ks[0]];
+    m[k] = { id, t: Date.now() }; localStorage.setItem(BOXM, JSON.stringify(m));
+  } catch {}
+};
+// null = this search's box showed something else before: the caller draws nothing (not a list card either)
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
+  const was = tapped ? "" : boxWas(curQ());
+  if (was && was !== boxId(kind, g.name)) return null;
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
@@ -362,6 +382,7 @@ const infoTop = (g, kind, tapped) => {
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
+  if (!tapped) boxSet(curQ(), boxId(kind, g.name));
   spdMark("box");
   return true;
 };
@@ -410,7 +431,12 @@ const snipQs = (tx, box) => {
   const n = Math.min(QS_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
   if (n < 1) return;
   const q0 = curQ().trim().toLowerCase(), ix = j.q.map((t, i) => i).filter((i) => String(j.q[i]).trim().toLowerCase() !== q0);
-  if (Array.isArray(j.s) && j.s.length === j.q.length) ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
+  // v229 (DESIGN.md: "Why do skiers wear goggles?" under "wearing sports goggles uncomfy"): a question gets a line only
+  // when it fits the search as well as a result must to stay unfolded (aiAbout, the same line results fold at); no
+  // scores = no questions (a filler line on a guess is worse than a shorter box)
+  if (!Array.isArray(j.s) || j.s.length !== j.q.length) return;
+  for (let k = ix.length - 1; k >= 0; k--) if (typeof j.s[ix[k]] !== "number" || !aiAbout(j.s[ix[k]])) ix.splice(k, 1);
+  ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
   const wrap = mk("div", "ct-tb-qs");
   for (const i of ix.slice(0, n)) { const t = String(j.q[i]).trim(), b = mk("button", "ct-tb-q", t.charAt(0).toUpperCase() + t.slice(1)); b.type = "button"; b.dataset.q = t; wrap.append(b); }
   if (!wrap.children.length) return;
@@ -634,7 +660,7 @@ const snipWait = (box) => {
 };
 const glanceAsk = (key, card) => {
   const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
-  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
+  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); boxSet(q, "ai"); } };
   if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
   if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }

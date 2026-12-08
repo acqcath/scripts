@@ -384,7 +384,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (591 lines)
+## server/11-rank.js (594 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -398,43 +398,43 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glNums` :105
   - `glFold` :107
   - `glanceParse` :108
-  - `glAsk` :174
-  - `glanceFor` :183
-  - `sidesFor` :204
-  - `sideWait` :220
-  - `speedAdd` :225
-  - `median` :226
-- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :227
-  - `spdAi` :239
-  - `spdPush` :247
-  - `pct` :248
-  - `spdHook` :249
-  - `spdPage` :258
-  - `spdSum` :270
-  - `spdStatus` :271
-  - `rankWait` :275
-  - `dictDrop` :279
-  - `globalThis.__ctResults` :286
-- **Video channels (v164)** :335
-  - `ytId` :342
-  - `chOf` :352
-  - `chWith` :364
-- **Thin Web results look wider (v160)** :371
-  - `relaxQ` :380
-  - `aiOnTopic` :388
-  - `widen` :389
-- **Google's order leads (v153)** :419
-  - `navLead` :434
-  - `googleLead` :455
-  - `googleLead0` :463
-  - `leadStatus` :478
-- **Engine health from your own searches (v152)** :480
-  - `engFailing` :486
-  - `engAdd` :487
-  - `engStatus` :501
-  - `ctResults` :507
-  - `prodWith` :553
-  - `rankPart` :560
+  - `glAsk` :177
+  - `glanceFor` :186
+  - `sidesFor` :207
+  - `sideWait` :223
+  - `speedAdd` :228
+  - `median` :229
+- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :230
+  - `spdAi` :242
+  - `spdPush` :250
+  - `pct` :251
+  - `spdHook` :252
+  - `spdPage` :261
+  - `spdSum` :273
+  - `spdStatus` :274
+  - `rankWait` :278
+  - `dictDrop` :282
+  - `globalThis.__ctResults` :289
+- **Video channels (v164)** :338
+  - `ytId` :345
+  - `chOf` :355
+  - `chWith` :367
+- **Thin Web results look wider (v160)** :374
+  - `relaxQ` :383
+  - `aiOnTopic` :391
+  - `widen` :392
+- **Google's order leads (v153)** :422
+  - `navLead` :437
+  - `googleLead` :458
+  - `googleLead0` :466
+  - `leadStatus` :481
+- **Engine health from your own searches (v152)** :483
+  - `engFailing` :489
+  - `engAdd` :490
+  - `engStatus` :504
+  - `ctResults` :510
+  - `prodWith` :556
+  - `rankPart` :563
 
 ## server/12-routes.js (657 lines)
   - `statusNow` :7
@@ -683,7 +683,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :386
   - `scan` :395
 
-## page/04-early.js (390 lines)
+## page/04-early.js (378 lines)
   - `bangFor` :5
   - `markDrawn` :26
 - **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :31
@@ -767,7 +767,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :285
   - `noUsage` :297
 
-## page/08-blocks.js (459 lines)
+## page/08-blocks.js (466 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -794,11 +794,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `fmtNow` :214
   - `isBox` :215
   - `placeAt` :216
-  - `rkSlots` :232
-  - `rkReport` :242
-  - `groups` :255
+  - `rkSlots` :234
+  - `rkReport` :244
+  - `groups` :257
 
-## page/09-answers.js (688 lines)
+## page/09-answers.js (714 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -824,26 +824,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glSumNew` :284
   - `glSum` :292
   - `snipBody` :293
-  - `infoTop` :342
-  - `snipFit` :368
-  - `snipQs` :404
-  - `qaOpen` :422
-  - `qaClose` :444
-  - `litNorm` :448
-  - `litFind` :449
-  - `litUp` :458
-  - `snipAIKeep` :501
-  - `snipAIWas` :502
-  - `snipAI` :503
-  - `endOf` :561
-  - `ansPass` :566
-  - `glLabel` :627
-  - `snipWait` :628
-  - `glanceAsk` :635
-  - `ansCopy` :651
-  - `onlyPass` :665
+  - `boxId` :348
+  - `boxWas` :349
+  - `boxSet` :350
+  - `infoTop` :360
+  - `snipFit` :389
+  - `snipQs` :425
+  - `qaOpen` :448
+  - `qaClose` :470
+  - `litNorm` :474
+  - `litFind` :475
+  - `litUp` :484
+  - `snipAIKeep` :527
+  - `snipAIWas` :528
+  - `snipAI` :529
+  - `endOf` :587
+  - `ansPass` :592
+  - `glLabel` :653
+  - `snipWait` :654
+  - `glanceAsk` :661
+  - `ansCopy` :677
+  - `onlyPass` :691
 
-## page/10-panels.js (416 lines)
+## page/10-panels.js (419 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -862,11 +865,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceSwap` :235
   - `glanceOn` :249
   - `kpPass` :255
-  - `prodAbout` :312
-  - `prodCard` :320
-  - `prodEarly` :322
-  - `productPass` :330
-  - `sideRow` :380
+  - `prodAbout` :315
+  - `prodCard` :322
+  - `prodEarly` :324
+  - `productPass` :332
+  - `sideRow` :383
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -879,7 +882,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :73
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
-## core.js (727 lines)
+## core.js (746 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -959,26 +962,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `relIdent` :612
   - `relHit` :613
   - `matchShare` :614
-  - `relJudgeable` :620
-  - `relCore` :624
-  - `related` :631
-  - `topicToks` :637
-  - `topicOf` :638
-  - `tidyTitle` :650
-  - `fmtShares` :661
-  - `boxWorth` :662
-  - `blockPick` :667
-  - `boxSpot` :676
-  - `boxAt` :677
-  - `cutMedian` :683
-  - `blockGo` :684
-  - `blockShare` :687
-- **M4: answer shape and contested check, from the needs call** :688
-  - `shapePick` :690
-  - `questionStyle` :697
-  - `prodShow` :701
-  - `resultsSubject` :706
-  - `cardOff` :721
+  - `namesIt` :623
+  - `relJudgeable` :630
+  - `relCore` :634
+  - `related` :641
+  - `topicToks` :647
+  - `topicOf` :648
+  - `tidyTitle` :660
+  - `fmtShares` :671
+  - `boxWorth` :672
+  - `blockPick` :681
+  - `boxSpot` :695
+  - `boxAt` :696
+  - `cutMedian` :702
+  - `blockGo` :703
+  - `blockShare` :706
+- **M4: answer shape and contested check, from the needs call** :707
+  - `shapePick` :709
+  - `questionStyle` :716
+  - `prodShow` :720
+  - `resultsSubject` :725
+  - `cardOff` :740
 
 ## answers.js (1120 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
@@ -1105,7 +1109,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1177 lines)
+## custom.css (1201 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1229,6 +1233,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Wide windows (v210, task 13e :1153
 - v212 (SNIPPETS 2026-12-06 picks) :1159
 - v222 :1164
+- ===== v229 (DESIGN :1177
+- headings :1186
+- titles :1188
+- the name line mixes the title and body sizes :1191
+- body :1195
+- meta :1199
 
 ## vision/app.py (302 lines)
   - `load` :21

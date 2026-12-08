@@ -21,7 +21,7 @@ html:root {
 
 /* DESCRIPTION SIZE: change these two numbers to resize the descriptions on every tab (PC, then iPhone) */
 /* Lines a description may use (every tab, results and answer blocks): phones get 3 lines of slightly smaller text (v141, ⚑: 2 lines cut most descriptions mid-sentence on a phone) */
-html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px; --ct-desc-lines: 2; }
+html:root { --ct-desc-pc: 15px; --ct-desc-phone: 15px; --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* v229: one body size (type scale at the end) */
 @media (max-width: 767px) and (pointer: coarse) { html:root { --ct-desc-lines: 3; } }
 /* v50: dates moved out of the description onto the source line, after the site name ("site · yesterday"):
    one line, never wrapped, same 13px/18px as the site name so the line height never changes */
@@ -1174,3 +1174,27 @@ img.ct-ld { opacity: 0 !important; }
 #results-list .result-item.ct-lit { animation: ct-lit 2.2s ease-out; border-radius: 8px; }
 @keyframes ct-lit { 0%, 35% { background: color-mix(in srgb, var(--text-link, #1a73e8) 14%, transparent); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { #results-list .result-item.ct-lit { animation: none; outline: 2px solid color-mix(in srgb, var(--text-link, #1a73e8) 40%, transparent); } }
+/* ===== v229 (DESIGN.md: "one type scale and spacing, phone + PC"; Alex: the top box "tighter and smaller than the
+   results under it", forum text "a smidge too small", headings below the titles they group) =====
+   Four sizes, set by role, the same roles on every tab; only the values differ between phone and PC:
+   heading (a block's name, above what it groups) > title (every title: results, threads, the top box's name) > body
+   (all reading text: snippets, the top box's facts and answer, buttons) > meta (what you scan past: sources, counts,
+   dates, small chips). Body was 13 px on phones (under the 14-17 px body size of Apple's and Google's guidelines) and
+   16 in the top box but 15 under it: now one body size everywhere. The top box keeps its 24 px line grid (v222). */
+html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b: 15px; --ct-m: 13px; }
+@media (max-width: 767px) and (pointer: coarse) { html:root { --ct-h: 20px; --ct-h-lh: 26px; --ct-t: 18px; --ct-t-lh: 23px; } }
+/* headings: above the titles they group, in the page's text colour (a link to the block's tab sits below them) */
+.ct-gh, #ct-qa h3 { font-size: var(--ct-h) !important; line-height: var(--ct-h-lh) !important; font-weight: 600 !important; }
+/* titles */
+.ct-ft, #results-list > .result-item.ct-sub .result-title { font-size: var(--ct-t) !important; line-height: var(--ct-t-lh) !important; }
+#at-a-glance .ct-info-n { font-size: var(--ct-t); line-height: 24px; font-weight: 500; }
+/* the name line mixes the title and body sizes: every piece is a 24 px box aligned to the top, so the line stays one
+   24 px grid line (baseline-aligned, the bigger name grew it to ~26 px and the box's fit then dropped a piece: a 22 px
+   jump, caught headless) */
+#at-a-glance .ct-tb-h { line-height: 24px; } #at-a-glance .ct-tb-h > * { line-height: 24px; vertical-align: top; }
+/* body */
+.ct-fs, .ct-sl-t, .ct-fold-b, #ct-qa summary, .ct-gl-facts, .ct-gl-act, #at-a-glance > .ct-ans > .ct-ans-text, .ct-tb-f > .ct-info-k, .ct-tb-f > b { font-size: var(--ct-b) !important; }
+.ct-fs { line-height: var(--ct-desc-lh-phone) !important; }
+@media (min-width: 768px) { .ct-fs { line-height: 22px !important; } }
+/* meta */
+.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, .ct-tb-qsrc, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }

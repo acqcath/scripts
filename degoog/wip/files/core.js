@@ -616,6 +616,16 @@ export const matchShare = (words, text) => {
   const toks = [...new Set(relToks(text))];
   return words.filter((w) => toks.some((t) => relHit(w, t))).length / words.length;
 };
+// v229 (DESIGN.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
+// specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
+// other ("dbr10 review" / "Yamaha DBR10"). A word or two in common is not naming it ("wearing sports goggles uncomfy"
+// vs a paper on eye pressure under swimming goggles).
+export const namesIt = (q, name, more = "") => {
+  const qw = relWords(q), nw = relWords(name || "");
+  if (!qw.length) return true;
+  const sq = matchShare(qw, `${name || ""} ${more}`), sn = nw.length ? matchShare(nw, q) : 0;
+  return sq > 0.5 || sn === 1 || (sq >= 0.5 && sn >= 0.5);
+};
 // A search made mostly of common words (a quote, "who are you who do you work for") can't be judged by its words: no check
 export const relJudgeable = (q) => { const t = relToks(q); return t.length > 0 && relWords(q).length * 2 >= t.length; };
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
@@ -664,11 +674,20 @@ export const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x)
 // What a box holds (user, 2026-11-28: no more than is worth it): every item costs the reader the result it pushes
 // down, so an item stays only while it's worth (share x fit) at least that result's worth (nw); best fit first.
 // Fewer than min (2 for a new box: one item is just a result) = none. No fit scores (no AI) = degoog's order up to cap.
-export const blockPick = (items, share, nw, cap, min = 2) => {
+// v229 (DESIGN.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
+// the box would push down, in order from its spot) item k must beat the k-th of them, so each extra item has to be
+// worth the next result it costs; the count falls out of the scores and no hand-picked cap applies. The cap only
+// limits the no-AI fallback.
+export const blockPick = (items, share, nw, cap, min = 2, nws) => {
   const xs = items || [];
   if (typeof share !== "number" || typeof nw !== "number" || !xs.some((r) => typeof r.ai === "number")) return xs.slice(0, Math.max(0, cap));
-  // ...and never more than the box's cap (v172 ⚑: 18 threads in "Discussions and forums" when every one fit well)
-  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai).slice(0, cap == null ? undefined : Math.max(0, cap));
+  const sorted = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai);
+  let k;
+  if (Array.isArray(nws) && nws.length) {
+    k = [];
+    let last = nw;
+    for (let i = 0; i < sorted.length; i++) { const w = typeof nws[i] === "number" ? (last = nws[i]) : last; if (share * sorted[i].ai < w) break; k.push(sorted[i]); }
+  } else k = sorted.slice(0, cap == null ? undefined : Math.max(0, cap)); // (v172 ⚑: 18 threads when every one fit well)
   return k.length >= min ? k : [];
 };
 // Two boxes are never stacked: a box whose spot is right under another one goes under the next result instead

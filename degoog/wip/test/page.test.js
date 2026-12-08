@@ -1428,28 +1428,17 @@ test("page: lyrics search: a leading thread joins Discussions; similar videos st
   expect(new URL(o.visible[0].querySelector("a.result-title").href).hostname).toBe("www.reddit.com");
 });
 
-// v210 (NEXT task 13c): Related searches = one row at the end of page 1, whatever the worth; taps are counted (ct_rel)
-test("page v210: related searches sit at the end of page 1 as one row, links marked for the tap count", async () => {
+// v229 (DESIGN.md; Alex twice: "not finding them too helpful"): no Related searches row at all, whatever the worth
+test("page v229: no Related searches row, even when the server sends related searches", async () => {
   const ps = [0.99, 0.97, 0.95, 0.93, 0.9, 0.88, 0.86, 0.84];
   const res = ps.map((p, i) => ({ title: `Zorbel quandry guide part ${i + 1}`, url: `https://alpha${i}.com/zorbel-${i}`, snippet: "Zorbel quandry explained in plain words." }));
   const aiw = res.map((r, i) => [new URL(r.url).hostname.replace(/^www\./, "") + new URL(r.url).pathname, { p: ps[i], best: null }]);
-  const needs = (rel) => ({ n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0, related: rel, web: 0.3 }, ms: 5, cut: null } });
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0, related: 0.282, web: 0.3 }, ms: 5, cut: null } };
   const fix = { fix: null, words: [], dym: null, related: ["zorbel quandry tips", "zorbel quandry history"] };
-  for (const rel of [0.282, 0.24]) {
-    const calls = [];
-    const a = await run("zorbel quandry", { res, aiw, calls, engines: 40, bridge: { needs: { data: needs(rel), delay: 1 }, fix: { data: fix, delay: 1 } } });
-    const box = a.document.getElementById("ct-related");
-    expect(box).not.toBeNull();
-    expect(box.parentElement.id).toBe("results-list");
-    expect([...box.parentElement.children].filter((x) => x.classList.contains("result-item")).every((x) => x.compareDocumentPosition(box) & 4)).toBe(true); // after every result
-    const links = [...box.querySelectorAll("a")];
-    expect(links.length).toBe(2);
-    expect(new URL(links[0].href).searchParams.get("ct_rel")).toBe("1");
-    const fx = calls.find((x) => x.route === "fix");
-    expect(fx.params.get("w")).toBe("1");
-    expect(fx.params.get("rel")).toBe(null);
-    expect(a.errors).toEqual([]);
-  }
+  const a = await run("zorbel quandry", { res, aiw, engines: 40, bridge: { needs: { data: needs, delay: 1 }, fix: { data: fix, delay: 1 } } });
+  expect(a.document.getElementById("ct-related")).toBeNull();
+  expect(a.document.querySelector(".ct-rel-grid")).toBeNull();
+  expect(a.errors).toEqual([]);
 });
 
 // v216 (NEXT task 17; was v210's fold): a dictionary page on a search that doesn't ask about the word is dropped, not
