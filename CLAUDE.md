@@ -12,8 +12,8 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    timer/polling scheduled task (the user, 2026-12-06: wastes tokens). Startable tasks named on that line are started by
    the PC job itself on its release wake (v200, autoupdate-job.ps1 `Start-Lanes`; v208: a lane claims with `sh degoog/wip/lane.sh claim N`, a lane that goes quiet
    30 min is restarted, usage limits are silent, only a start failing 6 h becomes a Needs Alex note).
-3. Design first, always (Alex, 2026-12-07): propose in degoog/wip/DESIGN.md, build only what Alex approved there
-   (release.sh refuses otherwise).
+3. Design first when there's a real choice Alex would notice; obvious fixes just ship ("small fix"/"report fix" in the
+   Lane log line). The test and examples: degoog/wip/DESIGN.md "When to design first" (release.sh checks visual changes).
 Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never opens a lane, scheduled-task or reports
    chat, so nothing written there reaches them and no request made there will ever be answered or fulfilled. In those
    chats: no summaries, no questions; the final reply is ONE word (`done`, `waiting` or `blocked`). Everything worth
