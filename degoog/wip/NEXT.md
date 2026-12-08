@@ -36,7 +36,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-45. [area: pcjob] PC job went silent (status feed 2026-12-08 ~10:00 UTC): job.lanes has no entry since 2026-12-07T23:47
+45. [claimed 2026-12-08 10:06:31] [area: pcjob] PC job went silent (status feed 2026-12-08 ~10:00 UTC): job.lanes has no entry since 2026-12-07T23:47
    (PC local time) although the job runs (job.prompt 09:59 UTC) and degoog-ping fired on every push; the feed still shows
    v228 although v229 is on main. Causes, all fixed in one release: (a) the watcher's Main-Sha (git ls-remote) failing keeps
    the OLD main sha forever, so the job never sees a new main (no install, old job, old NEXT.md); (b) every read of main
