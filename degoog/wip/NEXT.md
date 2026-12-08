@@ -6,7 +6,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Parallel lanes (the user, 2026-12-06: liked several chats at once): the degoog control chat (CONTROL.md) starts ONE chat per independent
   open task, at most 2 at a time (2026-12-06 cons check: lanes save wall time, not tokens; more = usage-limit
   bursts (99% hit 2026-12-04), clashing implicit decisions, and two releases at once make a ⚑ harder to pin on one), each prompt ONE line: "degoog: read
-  degoog/wip/NEXT.md and QUICKSTART.md, then do task N." Tasks that touch the same module or depend on each other
+  degoog/wip/NEXT.md and QUICKSTART.md, then do task N." (the PC's own prompt points at `lane.sh claim N`, task 22). Tasks that touch the same module or depend on each other
   are one lane. Releases stay safe in parallel: release.sh refuses a number main already used (exit 3 = rebranch
   from origin/main as the next number) and each chat still releases once.
 - Claim first (v208, task 15): a chat's FIRST command after reading is `cd degoog/wip && sh lane.sh claim N` (stamps
@@ -28,13 +28,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
   every wake's decisions (started / why not) are on the status feed as `job.lanes`. 'go' in the degoog control chat is the fallback (PC off). A task that
   waits on data or a ⚑ carries `[wait: <signal>]` on its FIRST line; whoever sees the signal met (control on 'go', a
   reports chat, a lane) removes the mark in a small-edit PR, and the next wake starts it.
+- Size (task 22, tokens): put `[small]` on a task's FIRST line when it is a small fix or check (not "big work: gate it");
+  the PC starts it on Sonnet (half Opus's price), and on Opus if that chat doesn't finish it.
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-28. [area: pcjob] [wait: a release merged after 2026-12-07 23:59 UTC, and 20 min later the status feed still shows nothing newer than v217] Is the PC
+28. [small] [area: pcjob] [wait: a release merged after 2026-12-07 23:59 UTC, and 20 min later the status feed still shows nothing newer than v217] Is the PC
    still installing and reporting? (from task 27) No status message 19:56 -> 23:58 UTC, no sign v218-v220 were installed. The silence
    began before v218 (21:15) and v219 (21:16), so v219 didn't start it; v219's job diff reads fine (not parse-checked: the
    permission check refused running a downloaded PowerShell). Server posts only on a restart, a ⚑, an engine change or every 6 h,
@@ -72,7 +74,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    at n >= 20 and fix the next biggest column (v213: engines p90 2 s = Startpage timeouts; left, googleLead needs it);
    (d) Images visFlush (0.9 s): keep unless `spd.pg.images` shows it's large. Report before/after in QUICKSTART "Speed".
 
-4. [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
+4. [small] [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
 10. [wait: a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'] Sign the PC's Claude CLI in from afar
@@ -84,7 +86,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-14. [wait: rk.nav n >= 30 or rk.info pg n >= 30 (v211 counters; Alex's word on site searches decides sooner)] Ranking check, second read (Alex, 2026-12-07:
+14. [small] [wait: rk.nav n >= 30 or rk.info pg n >= 30 (v211 counters; Alex's word on site searches decides sooner)] Ranking check, second read (Alex, 2026-12-07:
    "can u review that the rankings for shit are actually helpful"). First read done in v211 (numbers + reading in
    QUICKSTART "Ranking check"): googleLead and the vote fallback stay; site-name searches now lead with the named site
    when an engine has it top 3 (server/11 navLead). Next, by GATE v211's kill signal: (a) `rk.nav` by site at n >= 30:

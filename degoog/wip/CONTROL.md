@@ -40,7 +40,7 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
    `lane-tN` (`gh api repos/acqcath/scripts/branches/lane-tN`) is < 30 min old; a dead one is restarted like an unclaimed task,
    the new chat's `lane.sh claim` takes it over; a task a Lane log line < 15 min old names as
    startable, still unclaimed = the PC may be starting it right now: leave it), `run_once_at` = now + 1 min, prompt
-   "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task N.", initiation human_request, notifications {} (push off: Alex never opens lane chats).
+   "degoog task N: from fresh origin/main run 'cd degoog/wip && sh lane.sh claim N', then do what it prints. Do not read NEXT.md, QUICKSTART.md or any spec file whole.", initiation human_request, notifications {} (push off: Alex never opens lane chats).
    Never a recurring or polling trigger (Alex, 2026-12-06).
    A task made from a complaint or screenshot: create_trigger is refused unless Alex's message asks to start it (2026-12-07,
    twice). Alex 2026-12-07: not answering the start line without objecting = permission to start it, for any degoog task,

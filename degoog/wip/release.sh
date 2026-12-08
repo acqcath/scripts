@@ -15,7 +15,7 @@ chk
 grep -q "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" || { echo "release: add your Lane log line to degoog/wip/NEXT.md first (\"- <UTC> task N: done $v ; next: <startable tasks or none>\", format in CONTROL.md), commit, rerun"; exit 5; }
 # v215 (NEXT task 23, Alex: "i dont want my things to go unsolved"): Alex may edit a task while its lane runs; the release
 # waits until the lane covered the new text or split it into a new task its Lane log next: names (lane.sh check/ack)
-(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1) || { echo "release: test/lane_check.sh fails: fix lane.sh first"; exit 6; }
+(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1 && python3 test/lanecost_check.py >/dev/null 2>&1) || { echo "release: test/lane_check.sh or test/lanecost_check.py fails: fix that first"; exit 6; }
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh check "$v") || { echo "release: refused (exit 6): task changed on main since the claim; do what lane.sh printed above, commit, rerun"; exit 6; }
 # Parallel lanes (NEXT.md, 2026-12-06): another chat may have merged since this branch was cut. Rebase onto main;
 # conflicts only in generated files are settled by rebuilding them, any other conflict stops the release (exit 4).
@@ -37,6 +37,8 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
 fi
 # v208 (NEXT task 15): a lane taken over by another chat (it went 30+ min without a sign of life) must not release
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh beat) || { echo "release: lane.sh says this chat lost its task: stop, release nothing"; exit 9; }
+# NEXT task 22: what this lane cost goes into its Lane log line (feed job.lanes "lane cost:"); never stops a release
+(cd "$(git rev-parse --show-toplevel)/degoog/wip" && python3 lanecost.py --stamp "$v" && { git diff --quiet -- NEXT.md || git commit -q -m "$v: lane cost" -- NEXT.md; }) || true
 # v208: a branch with this number already on GitHub = another chat's release in flight (pushed or PR touched < 30 min
 # ago: take the next number) or a dead lane's leftover (its PR closed, the branch replaced): never blocks this release
 force=

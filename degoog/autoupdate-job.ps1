@@ -54,10 +54,11 @@ $sessRe = '(session_[A-Za-z0-9]{16,}|cse_[A-Za-z0-9]{16,})'
 # Run inside a console: starts `claude --cloud "<prompt>"`, reads the console text every 2 s until a session id shows,
 # saves it, then closes claude (the session keeps running in the cloud)
 $newSessPs = @'
-param($promptFile, $outFile, $repo, $waitSec)
+param($promptFile, $outFile, $repo, $waitSec, $model)
 Set-Location -LiteralPath $repo
 $q = [IO.File]::ReadAllText($promptFile)
-$p = Start-Process claude -ArgumentList '--cloud', ('"' + $q + '"') -NoNewWindow -PassThru
+$a = @('--cloud', ('"' + $q + '"')); if ($model) { $a = @('--model', $model) + $a }   # lanes only (NEXT task 22)
+$p = Start-Process claude -ArgumentList $a -NoNewWindow -PassThru
 $re = '(session_[A-Za-z0-9]{16,}|cse_[A-Za-z0-9]{16,})'
 $end = (Get-Date).AddSeconds([int]$waitSec); $id = $null
 while (-not $id -and (Get-Date) -lt $end) {
@@ -224,7 +225,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     $rot = if (Test-Path $rf) { (Get-Content $rf -Raw).Trim() } else { '' }; $rotF = Join-Path $dir 'reports-session-rotated.txt'
     $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
     if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and ([int]$cnt[1] -ge 30 -or ($costWhy = CostRetire $id ([int]$cnt[1])))))) {
-      if ($retired -notcontains $id) { Add-Content -Path $retF -Value $id }; $retired += $id; Log "$(Get-Date -Format s) reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
+      if ($retired -notcontains $id) { Add-Content -Path $retF -Value $id }; $retired += $id; Lane-Log "reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
       Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
     }
     if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
@@ -531,6 +532,7 @@ function Push-Needs {
     $md = Get-NextMd
     if ($md) {
       $sec = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Needs Alex*' }) | Select-Object -First 1
+      $script:spend = @([regex]::Matches($md, '(?m)^- .*? done (v\d+)\b.*\(cost (~?\$[\d.]+ [\w.-]+)') | Select-Object -Last 5 | ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value)" })
       $nl = @(); if ($null -ne $sec) { $nl = @(($sec -split "`r?`n") | Select-Object -Skip 1 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }) }
       Set-Content -Path $needsNextF -Value $nl -Encoding UTF8
     }
@@ -543,6 +545,7 @@ function Push-Needs {
     if (-not $c) { return }
     $f = Join-Path $env:TEMP 'ct-needs.json'
     $ll = @(); if (Test-Path $laneLogF) { $ll = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ } | Select-Object -Last 8) }   # v219: job.lanes on the feed
+    if ($script:spend) { $ll = @($ll | Select-Object -Last 7) + "lane cost: $($script:spend -join '; ')" }   # NEXT task 22
     [IO.File]::WriteAllText($f, (@{ next = @($nl); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
     docker cp $f "${c}:/app/data/plugins/clean-titles/needs.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
     Log "$(Get-Date -Format s) needs on degoog: $($nl.Count) from NEXT.md, $($pc.Count) from the PC"
@@ -617,14 +620,14 @@ function Start-Lanes {
       $t = $_.Groups[2].Value; $claimM = $null
       # an unreadable claim time counts as old: a dead lane's odd stamp must never block the task (lane.sh claim re-checks)
       if ($t -match '\[claimed') { $claimM = 1e9; if ($t -match '\[claimed (\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)') { try { $claimM = ($nowU - [datetime]::ParseExact("$($Matches[1]) $($Matches[2])", 'yyyy-MM-dd HH:mm', $inv, [Globalization.DateTimeStyles]'AssumeUniversal,AdjustToUniversal')).TotalMinutes } catch {} } }
-      $key = (($t -replace '\[(claimed|wait)[^\]]*\]', '') -replace '\s+', ' ').Trim(); if ($key.Length -gt 60) { $key = $key.Substring(0, 60) }
+      $key = (($t -replace '\[(claimed|wait|small)[^\]]*\]', '') -replace '\s+', ' ').Trim(); if ($key.Length -gt 60) { $key = $key.Substring(0, 60) }
       $mine = @($done | Where-Object { $_.key -eq $key })
       $lastOk = @($mine | Where-Object { $_.how -eq 'ok' } | Sort-Object at | Select-Object -Last 1)
       $live = ($null -ne $claimM -and $claimM -lt 30) -or ($lastOk.Count -and ($nowU - $lastOk[0].at).TotalMinutes -lt 20)
       # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
       if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true } }
       $area = if ($t -match '\[area:\s*([^\]]+?)\s*\]') { $Matches[1].ToLower() } else { '' }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimed = $null -ne $claimM; live = $live; mine = $mine; area = $area }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimed = $null -ne $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
     })
     # a failed start's note goes once its task is running, waits or left the list
     if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
@@ -644,13 +647,16 @@ function Start-Lanes {
       if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
       Remove-Item $of, "$of.screen" -ErrorAction SilentlyContinue
-      [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, "degoog: read degoog/wip/NEXT.md and QUICKSTART.md, then do task $($k.n).")
-      $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"", '200')
+      [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, "degoog task $($k.n): from fresh origin/main run 'cd degoog/wip && sh lane.sh claim $($k.n)', then do what it prints. Do not read NEXT.md, QUICKSTART.md or any spec file whole.")
+      # NEXT task 22 (tokens): a task marked [small] gets Sonnet (half Opus's price) the first time; one that did not
+      # finish (its tests failed, it died) and every other task gets Opus
+      $model = if ($k.small -and -not @($k.mine | Where-Object { $_.how -eq 'ok' }).Count) { 'sonnet' } else { 'opus' }
+      $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"", '200', $model)
       try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0) -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
       $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
       if ($id -match "^$sessRe$") {
         Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tok`t$id"
-        Lane-Log "lane started: task $($k.n) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; $started.Add($k.n); Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $busy.Add($k.area); continue
+        Lane-Log "lane started: task $($k.n) ($model) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; $started.Add($k.n); Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $busy.Add($k.area); continue
       }
       $why = Start-Why $of "lane start (task $($k.n))" $false
       if ($why -eq 'usage') {
