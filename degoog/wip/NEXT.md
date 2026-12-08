@@ -104,7 +104,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-29. [area: topbox] Top box blank space (split from task 20; Alex 2026-12-07 18:3x UTC: "why does the snippet format allow
+29. [claimed 2026-12-08 00:56:37] [area: topbox] Top box blank space (split from task 20; Alex 2026-12-07 18:3x UTC: "why does the snippet format allow
    blank space"): the top box must never show empty space, reserved or padded. No-shift and no-blank are both required:
    size any reserved slot to the content it will hold (or reserve nothing and place the box where it can't push what's on
    screen), collapse to exact height the moment it fills, zero height when it has nothing. Check every snippet kind,
