@@ -102,6 +102,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    changed (his reply is the test, GATE.md). Split into several releases if needed (Lane log `next: 18`). Coordinate with
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
+   From Alex's PC screenshot (2026-12-07, `wearing sports goggles uncomfy`: "are all the fonts here good and the sizing as
+   well?"): the top box heading just repeats the search + "Concept"; the "Origin: Reddit" row means nothing; "Why do skiers
+   wear goggles?" / "Why are kids wearing goggles?" are off the question; the box is set tighter and smaller than the results
+   under it (one type scale and line spacing, every card kind, phone + PC).
 
 24. [area: topbox] Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
