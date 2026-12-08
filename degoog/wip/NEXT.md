@@ -93,6 +93,12 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
+34. [area: topbox] Top box fixes from Alex's screenshot (split from task 18; judge by PRINCIPLES.md).
+   From Alex's PC screenshot (2026-12-07, `wearing sports goggles uncomfy`: "are all the fonts here good and the sizing as
+   well?"): the top box heading just repeats the search + "Concept"; the "Origin: Reddit" row means nothing; "Why do skiers
+   wear goggles?" / "Why are kids wearing goggles?" are off the question; the box is set tighter and smaller than the results
+   under it (one type scale and line spacing, every card kind, phone + PC).
+
 18. [claimed 2026-12-08 02:33:35] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
@@ -102,10 +108,11 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    changed (his reply is the test, GATE.md). Split into several releases if needed (Lane log `next: 18`). Coordinate with
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
-   From Alex's PC screenshot (2026-12-07, `wearing sports goggles uncomfy`: "are all the fonts here good and the sizing as
-   well?"): the top box heading just repeats the search + "Concept"; the "Origin: Reddit" row means nothing; "Why do skiers
-   wear goggles?" / "Why are kids wearing goggles?" are off the question; the box is set tighter and smaller than the results
-   under it (one type scale and line spacing, every card kind, phone + PC).
+     Release 1 done (v226): degoog's quoted-sentence box, off-screen active tab on phone, Images fold margin. Left to audit
+     (don't redo the rest: Web 7 intents, all tabs, ⚑ box at 390+1280 with the answer AI off showed nothing else clear):
+     top box + AI answers with the AI on and product panels (need live data: feed / reports), News rows on phone with real
+     news items (no snippet, 16 px further in than other tabs), our Settings sections, notes, Tools. Local real degoog for
+     renders: QUICKSTART "Sandbox limits" (engines are ESM, `export const type`; DEGOOG_DANGEROUSLY_NO_PASSWORD=true for Settings).
 
 24. [area: topbox] Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
@@ -153,3 +160,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 02:29 task 28 (status feed, task starting): done v224 (feed lane list readable, every status message under 4096 bytes with the rest on the -stats topic, test servers do not post, releases refused if a branch name or a wait is not machine-readable; waits of 14 and 24 were already met and are removed. PC job half NOT merged: syntax check refused, branch t28-pcjob. Why 18/28 sat: 18 [all] is blocked while any lane counts as running (a start counts 20 min even after its release) and no later wake follows; 28 most likely had a start that never claimed, same missing wake; not provable, the lane list was unreadable. Can still stall until t28-pcjob merges: a dead lane or skipped task until the next release or flag, met waits. Can still stall after: PC off or asleep, signed-out CLI, `when: manual` waits (4, 10 needs the note), a NEXT.md edit pushed without release.sh whose wait lacks when:, more than 4 failed lanes a day) (cost $1.02 sonnet-5-5, 20 req, 60% before first edit) ; next: 24, 14
 - 2026-12-08 02:40 task 28: t28-pcjob merged by control after Alex OK'd the syntax check (parses with 0 errors) ; next: none
 - 2026-12-08 02:39 task 31 (remove the needs-you note): done v225 (tell Alex: the "things need you" note is gone from degoog; Needs Alex lines and PC notes now reach you only in the control chat; PC job cleanup left as task 32, nothing visible) (cost $0.76 sonnet-5-5, 18 req, 42% before first edit) ; next: none
+- 2026-12-08 02:50 task 18 (principles audit) part 1: done v226 (what Alex will notice: the plain quoted-sentence box with 'Found on' is gone, results start right under the tabs when there's no answer; on the phone the selected tab (e.g. Videos) is always in view; Images 'folded' button lines up with the pictures) ; next: 18, 34
