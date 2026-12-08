@@ -436,7 +436,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :553
   - `rankPart` :560
 
-## server/12-routes.js (649 lines)
+## server/12-routes.js (657 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -447,50 +447,50 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `statusSoon` :85
   - `globalThis.__ctStatusSoon` :86
   - route `/flag` :92
-  - route `/flags` :112
-  - route `/fixednews` :142
-  - route `/vis` :153
-  - route `/status` :166
-  - route `/needs` :177
-  - route `/seen` :190
-  - route `/shape` :196
-  - route `/askai` :202
-  - route `/glance` :208
-  - route `/sumai` :222
-  - route `/sides` :228
-  - route `/speed` :234
-  - route `/cut` :240
-  - route `/rank` :246
-  - route `/near` :257
-  - route `/fix` :267
-  - route `/qs` :288
-  - route `/relay` :302
-  - route `/sites` :322
-  - route `/why` :340
-  - route `/wd` :345
-  - route `/product` :354
-  - route `/qv` :367
-  - route `/qvs` :375
-  - route `/arch` :384
-  - route `/kp` :392
-  - route `/ctx` :401
-  - route `/sports` :412
-  - route `/cmu` :420
-  - route `/eol` :428
-  - route `/aiimg` :438
-  - route `/seo` :448
-  - route `/history` :459
-  - route `/import` :469
-  - route `/delete` :475
-  - route `/refind` :481
-  - route `/rec` :487
-  - route `/prefs` :492
-  - route `/spd` :498
-  - route `/rkp` :504
-  - route `/perf` :510
-  - route `/learn` :526
-  - route `/yt` :539
-  - route `/hd` :549
+  - route `/flags` :120
+  - route `/fixednews` :150
+  - route `/vis` :161
+  - route `/status` :174
+  - route `/needs` :185
+  - route `/seen` :198
+  - route `/shape` :204
+  - route `/askai` :210
+  - route `/glance` :216
+  - route `/sumai` :230
+  - route `/sides` :236
+  - route `/speed` :242
+  - route `/cut` :248
+  - route `/rank` :254
+  - route `/near` :265
+  - route `/fix` :275
+  - route `/qs` :296
+  - route `/relay` :310
+  - route `/sites` :330
+  - route `/why` :348
+  - route `/wd` :353
+  - route `/product` :362
+  - route `/qv` :375
+  - route `/qvs` :383
+  - route `/arch` :392
+  - route `/kp` :400
+  - route `/ctx` :409
+  - route `/sports` :420
+  - route `/cmu` :428
+  - route `/eol` :436
+  - route `/aiimg` :446
+  - route `/seo` :456
+  - route `/history` :467
+  - route `/import` :477
+  - route `/delete` :483
+  - route `/refind` :489
+  - route `/rec` :495
+  - route `/prefs` :500
+  - route `/spd` :506
+  - route `/rkp` :512
+  - route `/perf` :518
+  - route `/learn` :534
+  - route `/yt` :547
+  - route `/hd` :557
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -596,31 +596,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `probeKick` :106
   - `probeStatus` :111
 
-## page/01-base.js (250 lines)
-  - `bridge` :3
-  - `PERS` :19
-  - `KEEP` :20
-  - `tabQs` :25
-  - `tabAdd` :26
-  - `tabPrev` :33
-  - `aiKey` :44
-  - `fadeIn` :98
-  - `edgeRow` :102
-  - `favOf` :119
-  - `lineUp` :120
-  - `urlId` :134
-  - `sgKey` :143
-  - `searchId` :156
-  - `keyURL` :158
-  - `sameSearch` :159
-  - `curQ` :162
-  - `shaped` :163
-  - `nameLike` :172
-  - `stripTail` :173
-  - `cleanTitle0` :184
-  - `cleanTitle` :228
-  - `readQuery` :231
-  - `junk` :242
+## page/01-base.js (252 lines)
+  - `bridgeReq` :3
+  - `bridgeOut` :11
+  - `bridge` :17
+  - `PERS` :21
+  - `KEEP` :22
+  - `tabQs` :27
+  - `tabAdd` :28
+  - `tabPrev` :35
+  - `aiKey` :46
+  - `fadeIn` :100
+  - `edgeRow` :104
+  - `favOf` :121
+  - `lineUp` :122
+  - `urlId` :136
+  - `sgKey` :145
+  - `searchId` :158
+  - `keyURL` :160
+  - `sameSearch` :161
+  - `curQ` :164
+  - `shaped` :165
+  - `nameLike` :174
+  - `stripTail` :175
+  - `cleanTitle0` :186
+  - `cleanTitle` :230
+  - `readQuery` :233
+  - `junk` :244
 
 ## page/02-list.js (584 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -699,7 +701,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wordsOf` :257
   - `extras` :261
 
-## page/05-sites-tools.js (396 lines)
+## page/05-sites-tools.js (402 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `goTo` :3
   - `rowHost` :9
@@ -708,15 +710,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `siteItems` :16
   - `settingsFetch` :94
   - `saveSite` :102
-  - `qaGet` :158
-  - `paaAnchor` :172
-  - `paaPut` :174
-  - `paa` :176
-  - `advParse` :321
-  - `tabSee` :335
-  - `tools` :342
+  - `qaGet` :164
+  - `paaAnchor` :178
+  - `paaPut` :180
+  - `paa` :182
+  - `advParse` :327
+  - `tabSee` :341
+  - `tools` :348
 
-## page/06-flag.js (474 lines)
+## page/06-flag.js (529 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -729,13 +731,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snapTake` :175
   - `curType` :252
   - `flagBox` :254
-  - `flagPlace` :415
-  - `flagBtn` :430
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :447
-  - `fixedNote` :451
-  - `globalThis.__ctSnap` :471
-  - `globalThis.__ctLog` :472
-  - `globalThis.__ctRecBugs` :473
+  - `flagRefused` :406
+- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :421
+  - `outStored` :427
+  - `outAll` :428
+  - `outSave` :429
+  - `outAdd` :430
+  - `outDrop` :434
+  - `post` :440
+  - `outFlush` :447
+  - `outNow` :466
+  - `flagPlace` :470
+  - `flagBtn` :485
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :502
+  - `fixedNote` :506
+  - `globalThis.__ctSnap` :526
+  - `globalThis.__ctLog` :527
+  - `globalThis.__ctRecBugs` :528
 
 ## page/07-layout.js (305 lines)
   - `topGap` :5

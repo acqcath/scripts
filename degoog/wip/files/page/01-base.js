@@ -1,18 +1,20 @@
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
-const bridge = (route, params = {}, body) => {
+const bridgeReq = (route, params, body) => {
   const qs = new URLSearchParams(params);
   if (body !== undefined) qs.set("__body", body);
-  const q = `!cleantitles bridge ${route} ${qs}`;
-  // Always POST: on iPhone the GET form failed ("Load failed") while POST got through
-  const req = fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }), cache: "no-store", ...(body !== undefined && body.length < 50000 ? { keepalive: true } : {}) });
-  return req.then((r) => (r.ok ? r.json() : null)).then((j) => {
-    if (!j || typeof j.html !== "string") return null;
-    const t = document.createElement("textarea");
-    t.innerHTML = j.html;
-    try { return JSON.parse(t.value); } catch { return null; }
-  });
+  const payload = JSON.stringify({ query: `!cleantitles bridge ${route} ${qs}` });
+  // Always POST: on iPhone the GET form failed ("Load failed") while POST got through.
+  // keepalive has a 64 KB limit on what is actually sent (encoded, often 2-3x the body): over it the browser refuses
+  return fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, cache: "no-store", ...(body !== undefined && payload.length < 60000 ? { keepalive: true } : {}) });
 };
+const bridgeOut = (j) => {
+  if (!j || typeof j.html !== "string") return null;
+  const t = document.createElement("textarea");
+  t.innerHTML = j.html;
+  try { return JSON.parse(t.value); } catch { return null; }
+};
+const bridge = (route, params = {}, body) => bridgeReq(route, params, body).then((r) => (r.ok ? r.json() : null)).then(bridgeOut);
 // Personalized results (M1, Settings; default off), as the server last said (ct-show, page/08). Off: nothing about
 // your searches is kept in this browser past the open tab (KEEP = sessionStorage), and what earlier versions kept
 // is deleted; on: localStorage, and the recorder (page/03) sends the results you open to your server.
