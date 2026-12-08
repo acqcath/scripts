@@ -33,28 +33,23 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
+- 2026-12-08 02:29 UTC A fix so degoog tasks never stop starting themselves is written but not installed: the safety check blocked testing it. Reply 'OK the PC job syntax check (task 28)' in the degoog control chat.
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-28. [claimed 2026-12-08 02:25:34] [area: pcjob] Status feed fixes (control, 2026-12-08: the PC does install and report, feed v222, so the old
-   question is closed). (a) Every `job.lanes` entry reads `[object Object]` (likely Get-Content strings serialized with
-   their properties in Push-Needs ConvertTo-Json: send plain strings); task 30 can't read its numbers until this is fixed.
-   (b) Keep the status under ntfy's 4096 bytes (~8 KB now, an attachment that expires after 3 h). (c) Gate check: test
-   servers never post to the real status topic.
-   (d) ADDED (Alex, 2026-12-07 ET: "can u keep it fully future proof (not accounting for anthropic)"): task starting never
-   stalls from anything on our side. Cover: release and claim branch names keep matching the GitHub-triggered task's filter
-   `(v|next-t)[0-9].*` (a check that fails the release otherwise); a task that dies halfway gets restarted; a wait that is
-   met with nothing merged still gets its task started; find why the PC had not started 18/28 6+ min after v223 (01:32 UTC
-   2026-12-08). No timers or polling (Alex, 2026-12-06): use events the PC already wakes on. Say in the Lane log what can
-   still stall.
-
-30. [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"] Did the
+28. [area: pcjob] [wait: Alex OKs a syntax check of autoupdate-job.ps1 in the control chat; when: manual] Task starting
+   never stalls, PC job half (v224 shipped the server and release.sh half). The change is the one commit on branch
+   `t28-pcjob` (only degoog/autoupdate-job.ps1): the permission check refused this lane's PowerShell syntax check, so it
+   is NOT merged. After Alex's OK: parse it (0 errors), merge it to main, delete this task and the QUICKSTART "until
+   t28-pcjob is merged" words. It sends plain lane strings, sends each task's `when:`, starts met waits, and wakes once
+   when a running lane would count as dead (a one-time next-run.txt wake, no periodic timer).
+30. [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"; when: job.lanes~lane started: task] Did the
    token cuts work (from task 22)? Check the started lane's cost line names the model Start-Lanes asked for (if not, `claude
    --cloud` ignores `--model`: find another way); put the new cost per lane next to the "before" in QUICKSTART "Token
    cost"; if a chat's cost still comes mostly from its ~87k-token start, say so there. autoupdate-job.ps1 parses with 0 errors (control, 2026-12-08); if the
    feed has no PC post at all after task 22's merge, read the diff of that file first and revert it if broken.
 
-21. [area: topbox] [wait: feed `fill` n >= 30 on 5+ kinds (v220 counters)] Top box: same fields for every search of a kind, step 2 (Alex,
+21. [area: topbox] [wait: feed `fill` n >= 30 on 5+ kinds (v220 counters); when: fill.*>=30 x5] Top box: same fields for every search of a kind, step 2 (Alex,
    2026-12-07: "i want the same info for every search", "i want it immediately"). v220 built step 1 (QUICKSTART "Card
    fields"; GATE v220): CARD_KINDS, every source mapped into it, JSON-LD kind cards with the results, the model limited
    to a kind's fields. Left, by the numbers: (a) fill-rate rule: a field under ~70% in `s.<kind>` leaves its kind (or
@@ -64,7 +59,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    2-3 specs that define that product type") from Wikidata class / JSON-LD category. Big work: gate each. Then the control
    chat tells Alex what changed (v220: same rows per kind, recipes/films/books/apps/shops from the pages' own data).
 
-19. [area: topbox] [wait: spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain)] Speed, step 3 (Alex,
+19. [area: topbox] [wait: spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain); when: spd.ai.gl.n>=100] Speed, step 3 (Alex,
    2026-12-07: "optimize everything for speed. its incredibly slow right now"). v217 (GATE v217) made the top box's model
    decode with prompt lookup and starts the AI summary at once on a glance miss. Next, by GATE v217's kill signal: (a)
    `spd.ai.gl.look` 0 with gen set = lookup fails on the PC (fallback): find why; (b) mpt p50 not below ~0.8x mptOff =
@@ -72,10 +67,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    at n >= 20 and fix the next biggest column (v213: engines p90 2 s = Startpage timeouts; left, googleLead needs it);
    (d) Images visFlush (0.9 s): keep unless `spd.pg.images` shows it's large. Report before/after in QUICKSTART "Speed".
 
-4. [small] [wait: 3+ sends with job.cost] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
+4. [small] [wait: 3+ sends with job.cost; when: manual] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
-10. [wait: a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'] Sign the PC's Claude CLI in from afar
+10. [wait: a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'; when: needsPc~sign] Sign the PC's Claude CLI in from afar
    (big work: gate it). v204 stopped every window on the PC: a signed-out CLI now only shows the note "the PC's Claude CLI
    is signed out ... Say 'sign the PC back in' in the degoog control chat" (key `signin`, autoupdate-job.ps1 `Start-Why`;
    job.txt logs the headless console's screen). Goal: Alex signs it in from his phone, never at the PC. Route to weigh
@@ -84,7 +79,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-14. [small] [wait: rk.nav n >= 30 or rk.info pg n >= 30 (v211 counters; Alex's word on site searches decides sooner)] Ranking check, second read (Alex, 2026-12-07:
+14. [small] Ranking check, second read (Alex, 2026-12-07:
    "can u review that the rankings for shit are actually helpful"). First read done in v211 (numbers + reading in
    QUICKSTART "Ranking check"): googleLead and the vote fallback stay; site-name searches now lead with the named site
    when an engine has it top 3 (server/11 navLead). Next, by GATE v211's kill signal: (a) `rk.nav` by site at n >= 30:
@@ -104,7 +99,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-24. [area: topbox] [wait: feed `actw.at` = 456/456 (v223 counters; fills by itself within hours of the install)] Top box actions,
+24. [area: topbox] Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
    autocomplete adds after 24 fixed public names per CARD_KINDS kind; feed `actw.<kind>` = "n<names> word=<first added>/<added>".
    Now read it and decide: a kind gets an action only if one word that names a next step (not a kind word like "movie") is added
@@ -147,3 +142,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 01:15 task 29 (top box blank space): done v222 (tell Alex: the top box is now only as tall as what's in it, no empty space; while an answer loads it holds 4 lines, tap for more; nothing to show = no box) ; next: 24
 - 2026-12-08 01:25 task 22: PR #347 merged by control after Alex OK'd the syntax check (autoupdate-job.ps1 parses with 0 errors) ; next: 24, 28
 - 2026-12-08 01:31 task 24 (top box actions) step 1: done v223 (server counts which word autocomplete adds per card kind, from a fixed public name list; feed `actw`; nothing visible; autocomplete is unreachable from the cloud, so the data is collected on the PC) (cost $0.62 sonnet-5-5, 17 req, 53% before first edit) ; next: none (step 2 waits on `actw.at` 456/456)
+- 2026-12-08 02:29 task 28 (status feed, task starting): done v224 (feed lane list readable, every status message under 4096 bytes with the rest on the -stats topic, test servers do not post, releases refused if a branch name or a wait is not machine-readable; waits of 14 and 24 were already met and are removed. PC job half NOT merged: syntax check refused, branch t28-pcjob. Why 18/28 sat: 18 [all] is blocked while any lane counts as running (a start counts 20 min even after its release) and no later wake follows; 28 most likely had a start that never claimed, same missing wake; not provable, the lane list was unreadable. Can still stall until t28-pcjob merges: a dead lane or skipped task until the next release or flag, met waits. Can still stall after: PC off or asleep, signed-out CLI, `when: manual` waits (4, 10 needs the note), a NEXT.md edit pushed without release.sh whose wait lacks when:, more than 4 failed lanes a day) (cost $1.02 sonnet-5-5, 20 req, 60% before first edit) ; next: 24, 14

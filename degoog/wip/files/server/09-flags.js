@@ -11,11 +11,24 @@ const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timin
 // `next`, the PC's own notes in `pc`, each "<UTC> <message, action last>"); shown at the top of Web until they leave the file
 export const needsRead = () => {
   try {
-    const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String(x || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
-    return { next: clean(j.next), pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8) }; // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
-  } catch { return { next: [], pc: [], lanes: [] }; }
+    const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String((x && x.value !== undefined ? x.value : x) || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
+    return { next: clean(j.next), pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) }; // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
+  } catch { return { next: [], pc: [], lanes: [], waits: [] }; }
 };
 // the date in front of each line is for the repo; the page shows the message alone
+// NEXT task 28: a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still
+// starts its task. Clauses joined by " or ": a.b>=30 | a.b=text | a.b~text | a.*>=30 x5 (5+ children pass). A number
+// is read from 30, "n30 ...", "7/30" (the 30) or {n: 30}.
+const waitNum = (v) => typeof v === "number" ? v : v && typeof v.n === "number" ? v.n : typeof v === "string" ? +((/^n(\d+)\b/.exec(v) || /^\d+\/(\d+)$/.exec(v) || /^(\d+(?:\.\d+)?)$/.exec(v) || [])[1] ?? NaN) : NaN;
+export const waitMet = (st, expr) => String(expr || "").split(/\s+or\s+/).some((c) => {
+  const m = /^([\w.|*-]+?)\s*(>=|=|~)\s*(.+?)(?:\s+x\s*(\d+))?$/.exec(c.trim());
+  if (!m) return false;
+  const [, p, op, want, k] = m, star = p.endsWith(".*");
+  const v = (star ? p.slice(0, -2) : p).split(".").reduce((o, key) => (o && typeof o === "object" ? o[key] : undefined), st);
+  if (v === undefined || v === null) return false;
+  const pass = (x) => op === ">=" ? waitNum(x) >= +want : op === "=" ? String(x) === want : (typeof x === "string" ? x : JSON.stringify(x)).includes(want);
+  return star ? Object.values(v).filter(pass).length >= +(k || 1) : pass(v);
+});
 export const needsText = (l) => String(l).replace(/^\s*\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?\s*(?:UTC|Z)?\s*[:\-–]?\s*/, "").trim();
 let FLAGS = null;
 const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs.readFileSync(flagsFile(), "utf8")); FLAGS = j && Array.isArray(j.list) ? j : { list: [], issueAt: 0 }; } catch { FLAGS = { list: [], issueAt: 0 }; } return FLAGS; };
@@ -168,10 +181,16 @@ export const flagPrune = (list) => (list || []).filter((f) => !f.told);
 // on: rev = what's waiting to be sent (changes with each new ⚑ or update problem; "" = nothing), last = when the last
 // search ran, so an update never restarts degoog in the middle of a search
 let LAST_SEARCH = 0, _pcT = null, _pcAt = 0;
+let WAITS_MET = "";
+const waitsCheck = (st) => {
+  const met = needsRead().waits.filter((w) => waitMet(st, w.when)).map((w) => w.n).join(",");
+  if (met !== WAITS_MET) { WAITS_MET = met; pcWrite(); }
+};
 const pcWrite = () => {
   const open = flagOpen(), i = flagIssue();
   const rev = flagDue(open, i) ? `${open.length ? Math.max(...open.map((f) => f.id)) : 0}|${i ? i.t : 0}` : "";
-  const j = JSON.stringify({ rev, last: LAST_SEARCH });
+  // task 28: waits that are met change rev too, so the PC job wakes and starts them (it reads `met`)
+  const j = JSON.stringify({ rev: WAITS_MET ? `${rev || "0|0"}|w:${WAITS_MET}` : rev, last: LAST_SEARCH, met: WAITS_MET ? WAITS_MET.split(",") : [] });
   try { fs.writeFileSync(`${DIR}/pc.json.tmp`, j); fs.renameSync(`${DIR}/pc.json.tmp`, `${DIR}/pc.json`); } catch {}
   for (const c of PC_SOCKS) { try { c.write(j + "\n"); } catch {} }
   _pcAt = Date.now();

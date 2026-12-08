@@ -18,20 +18,59 @@ let statusT = 0, statusLast = "";
 // e.g. ntfy's 429, still counted as posted). Shown on /status, in the feed's next post and in the report prompt, and
 // the PC job posts the status itself from Windows when this is set (autoupdate-job.ps1 `PostStatus`).
 const STATUS_ERR = { why: "", at: 0 };
+// NEXT task 28: ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
+// one message under that (health first, then whatever still fits); the rest goes to <topic>-stats in parts, each also
+// under it (`more` names the keys there), at most every 30 min.
+const STATUS_MAX = 3900; // the PC adds "via" when it posts for the server
+const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
+const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "issue", "post", "needs", "needsPc", "job", "timing"];
+export const statusSplit = (st) => {
+  const core = {}, rest = [];
+  const keys = [...STATUS_FIRST.filter((k) => k in st), ...Object.keys(st).filter((k) => !STATUS_FIRST.includes(k)).sort((a, b) => bytes(st[a] ?? null) - bytes(st[b] ?? null))];
+  for (const k of keys) {
+    if (st[k] === undefined) continue;
+    if (bytes({ ...core, [k]: st[k] }) <= STATUS_MAX - 300) core[k] = st[k]; else rest.push(k);
+  }
+  const parts = [];
+  let cur = {};
+  const put = (k, v) => {
+    const next = { ...cur, [k]: cur[k] && typeof v === "object" ? { ...cur[k], ...v } : v };
+    if (bytes(next) <= STATUS_MAX - 100) { cur = next; return; }
+    if (Object.keys(cur).length) { parts.push(cur); cur = {}; return put(k, v); }
+    // one value too big by itself: its entries go one by one (readers merge the parts), a long string is cut
+    if (v && typeof v === "object") { for (const [kk, vv] of Object.entries(v)) put(k, { [kk]: bytes(vv) > STATUS_MAX / 2 ? JSON.stringify(vv).slice(0, 1500) : vv }); }
+    else cur = { [k]: String(v).slice(0, 1500) };
+  };
+  for (const k of rest) put(k, st[k]);
+  if (Object.keys(cur).length) parts.push(cur);
+  if (rest.length) core.more = rest;
+  return { core: JSON.stringify(core), parts: parts.map((p, i) => JSON.stringify({ part: `${i + 1}/${parts.length}`, ver: st.ver, ...p })) };
+};
 const statusText = async () => {
   const st = await statusNow(); delete st.aiMs; delete st.up;
   st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
-  return JSON.stringify(st);
+  try { waitsCheck(st); } catch {}
+  return statusSplit(st);
+};
+// only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
+const statusReal = () => process.env.NODE_ENV !== "test" && !process.env.CT_NO_TIMERS && fs.existsSync(`${DIR}/needs.json`);
+const ntfy = async (topic, body) => {
+  const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
 const statusPush = async (force) => {
   statusT = 0;
-  if (process.env.NODE_ENV === "test") return { ok: false, why: "test" };
+  if (!statusReal()) return { ok: false, why: "test" };
   let txt = "";
   try {
-    txt = await statusText();
+    const s = await statusText(); txt = s.core;
+    const parts = s.parts.join("\n"), age = Date.now() - statusPush.statsAt;
+    if (parts && (age > 5.5 * 3600e3 || (age > 1800e3 && parts !== statusPush.stats))) {
+      for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
+      statusPush.stats = parts; statusPush.statsAt = Date.now();
+    }
     if (!force && txt === statusLast && Date.now() - statusPush.at < 5.5 * 3600e3) return { ok: true, txt, same: true };
-    const r = await fetch(`https://ntfy.sh/${STATUS_TOPIC}`, { method: "POST", body: txt, signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
+    await ntfy(STATUS_TOPIC, txt);
     statusLast = txt; statusPush.at = Date.now(); STATUS_ERR.why = ""; STATUS_ERR.at = 0;
     return { ok: true, txt };
   } catch (e) {
@@ -41,7 +80,7 @@ const statusPush = async (force) => {
     return { ok: false, txt, why: STATUS_ERR.why };
   }
 };
-statusPush.at = 0;
+statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = "";
 // a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
 const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
 globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering

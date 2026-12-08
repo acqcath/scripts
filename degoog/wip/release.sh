@@ -5,6 +5,11 @@
 # same number in between), pushes, opens the PR, merges it squash. Exit 3 = number taken: rebranch from origin/main.
 set -e
 v=$1; n=${v#v}
+# task 28: the GitHub-triggered scheduled task fires on head branches matching (v|next-t)[0-9].* ; the branch is $v
+printf '%s' "$v" | grep -qE '^v[0-9]+$' || { echo "release: the version must be vNNN (it names the branch that starts the next tasks)"; exit 1; }
+# task 28: every waiting task says what ends its wait in a form the server checks (or "when: manual"), on its first line
+bad=$(awk '/^## /{on=/^## Open/; next} on && /^[0-9]+\. / && /\[wait:/ && !/\[wait:[^]]*when:[^]]*\]/ {print $1}' "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" | tr '\n' ' ')
+[ -z "$bad" ] || { echo "release: task(s) $bad wait without 'when:' (format: [wait: text; when: a.b>=30 or c.d=text | manual], QUICKSTART \"Task starting\")"; exit 7; }
 # v184: the repo guard runs here too, not only as a Claude Code hook: hooks don't load in claude.ai chats (probed
 # 2026-12-04: a guarded command ran unblocked), so the gate line and one-release-per-session were never enforced there
 printf '{"tool_input":{"command":"sh release.sh %s"}}' "$v" | python3 "$(git rev-parse --show-toplevel)/degoog/wip/hooks/guard.py" || exit 2
