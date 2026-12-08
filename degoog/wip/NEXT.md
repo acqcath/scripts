@@ -36,6 +36,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
+36. [area: report] ⚑ screenshot (DESIGN.md Decided v229): optional; a paperclip button + paste into the report box (phone: photo picker), thumbnail with a remove ×, stored with the report on the server and sent to the reports chat with it. No status line. Test: a report with an image reaches the reports payload; the box at 390 and 1280 has no layout shift.
+37. [area: topbox] Same box on every device (DESIGN.md Decided v229; fresh-eyes objection): move the v229 browser memo (page/09 boxWas/boxSet) to the server, keyed by the normalized search in the results cache (12 h): the page reports what its box showed, every later load on any device gets it with the results, and every card path honours it.
 32. [small] [area: pcjob] [wait: control chat; needs a PowerShell parse check, which the safety check refused to lanes; when: manual] Leftover of
    task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
@@ -47,7 +49,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    cost"; if a chat's cost still comes mostly from its ~87k-token start, say so there. autoupdate-job.ps1 parses with 0 errors (control, 2026-12-08); if the
    feed has no PC post at all after task 22's merge, read the diff of that file first and revert it if broken.
 
-21. [area: topbox] [wait: redesign (DESIGN.md) decided, then feed `fill` n >= 30 on 5+ kinds (v220 counters); when: manual] Top box: same fields for every search of a kind, step 2 (Alex,
+21. [area: topbox] [wait: feed `fill` n >= 30 on 5+ kinds (v220 counters); when: manual] Top box: same fields for every search of a kind, step 2 (Alex,
    2026-12-07: "i want the same info for every search", "i want it immediately"). v220 built step 1 (QUICKSTART "Card
    fields"; GATE v220): CARD_KINDS, every source mapped into it, JSON-LD kind cards with the results, the model limited
    to a kind's fields. Left, by the numbers: (a) fill-rate rule: a field under ~70% in `s.<kind>` leaves its kind (or
@@ -87,13 +89,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
-34. [wait: redesign (DESIGN.md) decided; when: manual] [area: topbox] Top box fixes from Alex's screenshot (split from task 18; judge by PRINCIPLES.md).
-   From Alex's PC screenshot (2026-12-07, `wearing sports goggles uncomfy`: "are all the fonts here good and the sizing as
-   well?"): the top box heading just repeats the search + "Concept"; the "Origin: Reddit" row means nothing; "Why do skiers
-   wear goggles?" / "Why are kids wearing goggles?" are off the question; the box is set tighter and smaller than the results
-   under it (one type scale and line spacing, every card kind, phone + PC).
-
-18. [claimed 2026-12-08 02:33:35] [wait: redesign (DESIGN.md) decided; when: manual] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
+18. [claimed 2026-12-08 02:33:35] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
    product, ambiguous name, definition): list each place that breaks a principle, then fix at the source, applying each
@@ -108,7 +104,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
      news items (no snippet, 16 px further in than other tabs), our Settings sections, notes, Tools. Local real degoog for
      renders: QUICKSTART "Sandbox limits" (engines are ESM, `export const type`; DEGOOG_DANGEROUSLY_NO_PASSWORD=true for Settings).
 
-24. [wait: redesign (DESIGN.md) decided; when: manual] [area: topbox] Top box actions,
+24. [area: topbox] Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
    autocomplete adds after 24 fixed public names per CARD_KINDS kind; feed `actw.<kind>` = "n<names> word=<first added>/<added>".
    Now read it and decide: a kind gets an action only if one word that names a next step (not a kind word like "movie") is added
@@ -157,3 +153,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 02:50 task 18 (principles audit) part 1: done v226 (what Alex will notice: the plain quoted-sentence box with 'Found on' is gone, results start right under the tabs when there's no answer; on the phone the selected tab (e.g. Videos) is always in view; Images 'folded' button lines up with the pictures) (cost $1.75 sonnet-5-5, 56 req, 20% before first edit) ; next: 18, 34
 - 2026-12-08 02:46 task 33: done v227 (a report sent while degoog restarts for an update is kept on the device and sent by itself, once; same for Prefer/Lower/Hide and "Not for this topic"; "Couldn't send" only if degoog refuses it) (cost $0.71 sonnet-5-5, 17 req, 41% before first edit) ; next: none
 - 2026-12-08 02:52 task 35: done v228 (small fix: an opened fold has only its top "Hide" button; "Show less" at the bottom appears only when the opened list is taller than the screen) (cost $0.33 sonnet-5-5, 11 req, 41% before first edit) ; next: none
+- 2026-12-08 07:24 task 34+redesign: done v229 ; next: 36, 37, 18, 24

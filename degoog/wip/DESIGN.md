@@ -43,3 +43,15 @@ how it looks). **Its weight grows with how much the decision shapes the result a
 - Small (bug, typo, minor tweak): fix the real cause, check it fits the rest, ship.
 - A bug that comes from a bad design is design work, sized to the design, not the symptom.
 Make the best choice yourself and build it; no approval step. Alex judges the result and their feedback revises it.
+
+## Decided (v229, 2026-12-08; Claude's calls, Alex: "make the best calls, and build them")
+- Top box shows a card only when the search names its subject (core namesIt: most of the search's words are in the card, or all of the card name's words are in the search, or each holds half of the other). No "its page is about the search" fallback (that is how the goggles paper got in).
+- The glance "word" card (dictionary-like) only when the search asks what a word means.
+- Same search, same box: the first thing a search's box showed (a card, or the AI answer) is kept in this browser for 12 h (the results cache life); later loads never show another card. A meaning tap is yours and isn't held to it. Every device the same: task 37 (server-side memo).
+- Next questions in the box's spare lines only when they fit the search as well as an unfolded result must; no scores = none (a filler line on a guess is worse than a shorter box).
+- Block counts (forum threads, People also ask, papers): item k must beat the k-th result it pushes down. No cap when scores exist: a thread row is shorter than a result, so a block never outgrows what it displaces. Side-scrolling rows (videos, images, news) cost one slot.
+- Images row only when the search's needs say pictures help and they are worth the results they push down; no worth data = no row (deliberate: the Images tab is one tap away). Fetched extras (threads from another search) likewise.
+- No Related searches row (Alex twice: not helpful). The address bar's suggestions and the tabs are the next step.
+- Type: four sizes by role, the same roles on every tab: heading (block names, above what they group) > title (results, threads, the top box's name) > body (snippets, facts, answers, buttons) > meta (sources, counts, dates). Phone body 13 -> 15 px (Apple HIG body 17 pt, Material 14-16 sp; Alex: forum text too small). The top box keeps its 24 px line grid.
+- Fold: one button per opened fold (v228, another lane).
+- ⚑ screenshot: yes, optional (paperclip + paste), task 36: the report's DOM capture misses what the device really rendered.
