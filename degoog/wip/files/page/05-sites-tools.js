@@ -330,6 +330,15 @@ const advParse = (q) => {
   o.all = s.replace(/\s+/g, " ").trim();
   return o;
 };
+// v226 (task 18): the tab strip swipes on a phone, so the tab in use (Videos, last) could sit off screen with no tab
+// looking selected. Brought into view once per drawn tab, so it never fights a swipe; only the strip moves.
+const tabSee = () => {
+  const row = document.getElementById("results-tabs"), a = row && row.querySelector(".results-tab.active");
+  if (!a || a.__ctSeen || !row.clientWidth) return;
+  a.__ctSeen = true;
+  const r = row.getBoundingClientRect(), t = a.getBoundingClientRect();
+  if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+};
 const tools = () => {
   const tabs = document.getElementById("results-tabs");
   if (!tabs || !tabs.firstElementChild || document.getElementById("ct-tools")) return;

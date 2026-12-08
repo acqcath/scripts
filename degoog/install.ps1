@@ -5518,8 +5518,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v225
-const CT_VER = "v225";
+// clean-titles v226
+const CT_VER = "v226";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9338,6 +9338,15 @@ const advParse = (q) => {
   o.all = s.replace(/\s+/g, " ").trim();
   return o;
 };
+// v226 (task 18): the tab strip swipes on a phone, so the tab in use (Videos, last) could sit off screen with no tab
+// looking selected. Brought into view once per drawn tab, so it never fights a swipe; only the strip moves.
+const tabSee = () => {
+  const row = document.getElementById("results-tabs"), a = row && row.querySelector(".results-tab.active");
+  if (!a || a.__ctSeen || !row.clientWidth) return;
+  a.__ctSeen = true;
+  const r = row.getBoundingClientRect(), t = a.getBoundingClientRect();
+  if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+};
 const tools = () => {
   const tabs = document.getElementById("results-tabs");
   if (!tabs || !tabs.firstElementChild || document.getElementById("ct-tools")) return;
@@ -11822,7 +11831,7 @@ const init = () => {
   safe("scan", () => scan(document.body));
   safe("thumbs", () => thumbLoad(document.body));
   safe("skeleton", () => skel(document.body));
-  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
+  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
   safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
   safe("drawn", markDrawn);
   // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
@@ -11836,7 +11845,7 @@ const init = () => {
     safe("rel", relPass);
     safe("cardcheck", cardCheck);
     for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
-    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
+    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
     safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
     safe("drawn", markDrawn); safe("skellearn", skelLearn);
     safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
@@ -12172,6 +12181,7 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px;
    unrelated fold is outlined and muted (it holds what was set aside). Same pill on every tab. */
 .ct-fold { margin: 0 0 8px; }
 .ct-fold-img { margin: 8px 0 24px; } /* Images tab: under the grid, left edge with the images */
+@media (max-width: 767px) { .ct-fold-img { margin-left: 8px; } } /* v226: the phone grid is inset 8px */
 .ct-fold-b { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 10px; border: 1px solid transparent; border-radius: 999px; background: var(--bg-light); font: inherit; font-size: 13.5px; line-height: 18px; font-weight: 500; color: var(--text-primary); cursor: pointer; }
 .ct-fold-b:hover { background: var(--bg-hover); }
 .ct-fold-b:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -12876,6 +12886,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* ===== Answer card (local answers): a rich result, not a box. Gray label line -> 24px answer (or 18px blue title)
    -> one gray detail line. Same layout on PC and phone. ===== */
 #at-a-glance:has(> .ct-ans) > :not(.ct-ans) { display: none !important; }
+/* v226 (task 18; Alex v187: no quoted sentence anywhere): degoog's own box (one sentence quoted from a result, its
+   link, "Found on: <engine>") never shows, with or without our top box. Only that box has .glance-sources. */
+.results-slot-panel:has(.glance-box > .glance-sources), .glance-box:has(> .glance-sources) { display: none !important; }
 .ct-ans { position: relative; margin: 16px 0 8px; padding: 2px 0; cursor: default; border-radius: 8px; }
 .ct-ans[data-copy] { cursor: copy; }
 .ct-ans:focus-visible { outline: 2px solid var(--text-link); outline-offset: 4px; }
@@ -13927,7 +13940,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v225): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v226): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

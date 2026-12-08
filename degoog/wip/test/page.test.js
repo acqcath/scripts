@@ -1502,3 +1502,20 @@ test("v221: a pass with nothing new leaves the folded row alone (no redraw loop)
   fire([x]); fire([x]);
   expect(b.firstChild === words).toBe(true);
 });
+
+test("v226: the tab in use is scrolled into the swipeable strip once, never against a swipe", () => {
+  const src = CODE.slice(CODE.indexOf("const tabSee = "), CODE.indexOf("const tools = "));
+  const box = (left, width) => () => ({ left, right: left + width, width });
+  const tab = { getBoundingClientRect: box(480, 70) };
+  const row = { clientWidth: 390, scrollLeft: 0, getBoundingClientRect: box(0, 390), querySelector: () => tab };
+  const tabSee = new Function("document", `${src}; return tabSee;`)({ getElementById: () => row });
+  tabSee();
+  expect(row.scrollLeft).toBe(320);
+  row.scrollLeft = 0; tabSee();
+  expect(row.scrollLeft).toBe(0);
+});
+
+test("v226: degoog's own quoted-sentence box never shows", () => {
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).toContain(".results-slot-panel:has(.glance-box > .glance-sources), .glance-box:has(> .glance-sources) { display: none !important; }");
+});
