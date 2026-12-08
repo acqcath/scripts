@@ -3,7 +3,10 @@
 # fixes to it apply by themselves. Installs only when degoog/install.ps1 on main changed. Silent when everything
 # passes; never a notification (v202): what needs Alex becomes a note on degoog's page. Log: %LOCALAPPDATA%\clean-titles\last-run.txt
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
-$mark = Join-Path $dir 'installed.txt'
+# NEXT task 45: git and the Claude CLI for EVERY part of the job (before, only SendReportsCore added these, and only
+# when reports waited, so Start-Lanes ran with the watcher's logon PATH and returned silently when it lacked them)
+$env:Path = "$env:Path;$env:USERPROFILE\.local\bin;$env:ProgramFiles\Git\cmd;$(Join-Path $dir 'mingit')\cmd;$env:APPDATA\npm"
+$mark =Join-Path $dir 'installed.txt'
 $log = Join-Path $dir 'last-run.txt'
 # Container engine: Podman once degoog/to-podman.ps1 moved this PC (its marker file), else Docker; every docker call below goes through this
 $ctPodman = (Test-Path (Join-Path $env:LOCALAPPDATA 'clean-titles\engine-podman.txt')) -and [bool](Get-Command podman.exe -ErrorAction SilentlyContinue)
@@ -358,19 +361,59 @@ function Git-Exe {
   foreach ($p in @("$env:ProgramFiles\Git\cmd\git.exe", (Join-Path $d 'mingit\cmd\git.exe'))) { if (-not $g -and (Test-Path $p)) { $g = $p } }
   $g
 }
-# main's commit, straight from GitHub (git ls-remote: not cached)
+# main's commit, straight from GitHub (git ls-remote: not cached), else GitHub's API (NEXT task 45: a failing ls-remote
+# used to keep the OLD commit forever, so the job never saw a new main: v229 never installed, lanes ran on old NEXT.md).
+# '' when both fail: the job then reads main by name, and $script:mainWhy (CT_MAINERR) puts the reason on the feed.
+$script:mainWhy = ''
 function Main-Sha {
-  $g = Git-Exe; if (-not $g) { return '' }
-  try { $env:GIT_TERMINAL_PROMPT = '0'; $l = & $g -c credential.helper= ls-remote https://github.com/acqcath/scripts refs/heads/main 2>$null | Out-String; if ($l -match '([0-9a-f]{40})') { return $Matches[1] } } catch {}
+  $why = @()
+  $g = Git-Exe
+  if ($g) { try { $env:GIT_TERMINAL_PROMPT = '0'; $l = & $g -c credential.helper= ls-remote https://github.com/acqcath/scripts refs/heads/main 2>&1 | Out-String; if ($l -match '([0-9a-f]{40})') { $script:mainWhy = ''; return $Matches[1] }; $why += "ls-remote: $(($l -replace '\s+', ' ').Trim())" } catch { $why += "ls-remote: $($_.Exception.Message)" } } else { $why += 'git not found' }
+  try {
+    $req = [Net.HttpWebRequest]::Create('https://api.github.com/repos/acqcath/scripts/commits/main'); $req.UserAgent = 'degoog-clean-titles-watcher'; $req.Accept = 'application/vnd.github.sha'; $req.Timeout = 30000
+    $res = $req.GetResponse(); $sr = New-Object IO.StreamReader($res.GetResponseStream()); $b = $sr.ReadToEnd(); $sr.Close(); $res.Close()
+    if ($b -match '^\s*([0-9a-f]{40})\s*$') { $script:mainWhy = ''; WLog "main's commit from GitHub's API ($($why -join '; '))"; return $Matches[1] }
+    $why += 'api: unexpected answer'
+  } catch { $why += "api: $($_.Exception.Message)" }
+  $script:mainWhy = ($why -join '; '); if ($script:mainWhy.Length -gt 300) { $script:mainWhy = $script:mainWhy.Substring(0, 300) }
+  WLog "main's commit unreadable: $($script:mainWhy)"
   ''
 }
-function Fetch($url, $file) {
+# one file of main at $ref by raw.githubusercontent, else git (the job's sparse clone in repo\), else GitHub's API
+# (NEXT task 45: raw alone is rate-limited per internet address, and a failed download kept the old job running)
+function Fetch($path, $ref, $file) {
+  $errs = @()
   try {
-    $req = [Net.HttpWebRequest]::Create($url); $req.UserAgent = 'degoog-clean-titles-watcher'; $req.Timeout = 30000
+    $req = [Net.HttpWebRequest]::Create("https://raw.githubusercontent.com/acqcath/scripts/$ref/$path"); $req.UserAgent = 'degoog-clean-titles-watcher'; $req.Timeout = 30000
     $res = $req.GetResponse(); $sr = New-Object IO.StreamReader($res.GetResponseStream(), [Text.Encoding]::UTF8)
     $b = $sr.ReadToEnd(); $sr.Close(); $res.Close()
     if ($b.Length -gt 100) { [IO.File]::WriteAllText($file, $b, (New-Object Text.UTF8Encoding $true)); return $true }
-  } catch { WLog "download failed ${url}: $($_.Exception.Message)" }
+    $errs += 'raw: short answer'
+  } catch { $errs += "raw: $($_.Exception.Message)" }
+  $g = Git-Exe
+  if ($g) {
+    try {
+      $env:GIT_TERMINAL_PROMPT = '0'; $repo = Join-Path $d 'repo'
+      if (-not (Test-Path (Join-Path $repo '.git'))) { & $g clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; & $g -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
+      $o = & $g -C $repo -c credential.helper= fetch -q --depth 1 origin $ref 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0) { throw "fetch: $(($o -replace '\s+', ' ').Trim())" }
+      # git writes the file itself (byte for byte: no console code page in between); the index entry is put back
+      $tmp = Join-Path $d 'fetch-tmp'; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+      $o =& $g -C $repo --work-tree=$tmp checkout FETCH_HEAD -- $path 2>&1 | Out-String; $rc = $LASTEXITCODE
+      & $g -C $repo reset -q -- $path 2>&1 | Out-Null
+      $src = Join-Path $tmp ($path -replace '/', '\')
+      if ($rc -eq 0 -and (Test-Path $src) -and (Get-Item $src).Length -gt 100) { Copy-Item $src $file -Force; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; WLog "got $path through git ($($errs -join '; '))"; return $true }
+      $errs += "git: $(($o -replace '\s+', ' ').Trim())"
+    } catch { $errs += "git: $($_.Exception.Message)" }
+  }
+  try {
+    $req = [Net.HttpWebRequest]::Create("https://api.github.com/repos/acqcath/scripts/contents/$($path)?ref=$ref"); $req.UserAgent = 'degoog-clean-titles-watcher'; $req.Accept = 'application/vnd.github.raw'; $req.Timeout = 30000
+    $res = $req.GetResponse(); $sr = New-Object IO.StreamReader($res.GetResponseStream(), [Text.Encoding]::UTF8)
+    $b = $sr.ReadToEnd(); $sr.Close(); $res.Close()
+    if ($b.Length -gt 100) { [IO.File]::WriteAllText($file, $b, (New-Object Text.UTF8Encoding $true)); WLog "got $path through GitHub's API ($($errs -join '; '))"; return $true }
+    $errs += 'api: short answer'
+  } catch { $errs += "api: $($_.Exception.Message)" }
+  WLog "download failed ${path} at ${ref}: $($errs -join '; ')"
   $false
 }
 # The job at that exact commit (no cache can serve it stale), run as its own process, so nothing it does can stop
@@ -380,15 +423,15 @@ function Get-Files($sha) {
   $ref = if ($sha) { $sha } else { 'main' }
   $have = if (Test-Path "$j.sha") { (Get-Content "$j.sha" -Raw).Trim() } else { '' }
   if (-not $sha -or $have -ne $sha -or -not (Test-Path $j) -or -not (Test-Path $wjs)) {
-    $a = Fetch "https://raw.githubusercontent.com/acqcath/scripts/$ref/degoog/autoupdate-job.ps1" $j
-    $b = Fetch "https://raw.githubusercontent.com/acqcath/scripts/$ref/degoog/wip/files/ct-wait.js" $wjs
+    $a = Fetch 'degoog/autoupdate-job.ps1' $ref $j
+    $b = Fetch 'degoog/wip/files/ct-wait.js' $ref $wjs
     if ($a -and $b) { Set-Content -Path "$j.sha" -Value $ref }
   }
 }
 function Run-Job($sha) {
   Get-Files $sha
   if (-not (Test-Path $j)) { WLog 'no job to run yet'; return }
-  $env:CT_MAIN = $sha; $env:CT_WATCHER = '1'
+  $env:CT_MAIN = $sha; $env:CT_WATCHER = '1'; $env:CT_MAINERR = $script:mainWhy
   $p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$j`"" -WindowStyle Hidden -PassThru
   # a run that hangs (a stuck download or docker call) is stopped after 30 min, so the watcher always goes back to sleep
   if (-not $p.WaitForExit(1800000)) { try { $p.Kill() } catch {}; WLog "job for $sha ran over 30 min: stopped" } else { WLog "job ran for $sha (exit $($p.ExitCode))" }
@@ -444,7 +487,8 @@ while ($true) {
     }
     WLog "woke: $($ev.kind)"
     if ($ev.kind -eq 'update') { $since = [string]$ev.id; Set-Content -Path $sinceF -Value $since }
-    if ($ev.kind -ne 'reports') { $sha2 = Main-Sha; if ($sha2) { $sha = $sha2 }; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
+    # NEXT task 45: an unreadable main commit is '' (main by name), never the last one seen (that froze installs)
+    if ($ev.kind -ne 'reports') { $sha = Main-Sha; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
     $mode = 'wait'
     $pre = Rev $c
     Run-Job $sha
@@ -511,13 +555,62 @@ function Setup-Watcher {
     Clear-Note 'watcher'
   } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "the PC's update watcher couldn't be set up, so releases won't install. Say 'fix the watcher' in the degoog control chat." 'watcher' }
 }
+# NEXT task 45: one file of main (at CT_MAIN's commit, else main by name) by three routes, so one failing route can't
+# stop installs or lanes again (2026-12-08: v229 never installed and lanes went silent for hours while the job ran):
+# raw.githubusercontent (rate-limited per internet address, and the campus address is shared), then git (the sparse
+# clone in repo\, which Start-Lanes also uses), then GitHub's API. $null when all three fail; $script:readWhy says why.
+function Http-Text($url, $accept, $timeout) {
+  $req = [Net.HttpWebRequest]::Create($url); $req.UserAgent = 'degoog-clean-titles-updater'; $req.Timeout = $timeout * 1000; $req.ReadWriteTimeout = $timeout * 1000
+  if ($accept) { $req.Accept = $accept }
+  $res = $req.GetResponse(); try { $sr = New-Object IO.StreamReader($res.GetResponseStream(), [Text.Encoding]::UTF8); $b = $sr.ReadToEnd(); $sr.Close() } finally { $res.Close() }
+  if (-not $b) { throw 'empty answer' }
+  $b
+}
+function Job-Git {
+  $g = (Get-Command git -ErrorAction SilentlyContinue).Source
+  foreach ($p in @("$env:ProgramFiles\Git\cmd\git.exe", (Join-Path $dir 'mingit\cmd\git.exe'))) { if (-not $g -and (Test-Path $p)) { $g = $p } }
+  $g
+}
+# git with its output read as UTF-8 bytes (PowerShell's own pipe decodes with the console's code page and would mangle
+# ⚑ and the like in install.ps1); throws with git's own error text
+function Git-Out($argline, $sec = 120) {
+  $g = Job-Git; if (-not $g) { throw 'git not found' }
+  $psi = New-Object Diagnostics.ProcessStartInfo $g, $argline
+  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
+  $psi.StandardOutputEncoding = [Text.Encoding]::UTF8; $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
+  $p = [Diagnostics.Process]::Start($psi); $eT = $p.StandardError.ReadToEndAsync(); $o = $p.StandardOutput.ReadToEnd()
+  if (-not $p.WaitForExit($sec * 1000)) { try { $p.Kill() } catch {}; throw 'git timed out' }
+  if ($p.ExitCode -ne 0) { throw "git exit $($p.ExitCode): $(Short $eT.Result)" }
+  $o
+}
+function Repo-Dir {
+  $repo = Join-Path $dir 'repo'
+  if (-not (Test-Path (Join-Path $repo '.git'))) { $null = Git-Out "clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts `"$repo`"" 300; $null = Git-Out "-C `"$repo`" sparse-checkout set degoog" }
+  $repo
+}
+$script:readWhy = ''
+function Read-Main($path, $timeout = 30) {
+  $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
+  $errs = @()
+  try { return (Http-Text "https://raw.githubusercontent.com/acqcath/scripts/$ref/$path" '*/*' $timeout) } catch { $errs += "raw: $(Short $_.Exception.Message)" }
+  try {
+    $repo = Repo-Dir
+    $null = Git-Out "-C `"$repo`" -c credential.helper= fetch -q --depth 1 origin $ref"
+    $b = Git-Out "-C `"$repo`" show FETCH_HEAD:$path"
+    if ($b) { Log "$(Get-Date -Format s) read $path through git ($($errs -join '; '))"; return $b.TrimStart([char]0xFEFF) }
+    $errs += 'git: empty'
+  } catch { $errs += "git: $(Short $_.Exception.Message)" }
+  try { $b = Http-Text "https://api.github.com/repos/acqcath/scripts/contents/$($path)?ref=$ref" 'application/vnd.github.raw' $timeout; Log "$(Get-Date -Format s) read $path through GitHub's API ($($errs -join '; '))"; return $b } catch { $errs += "api: $(Short $_.Exception.Message)" }
+  $script:readWhy = $errs -join '; '
+  Log "$(Get-Date -Format s) $path unreadable by every route: $($script:readWhy)"
+  $null
+}
 # NEXT.md at main's commit, read once per job run (Push-Needs and Start-Lanes share it); '' when it can't be read
 $script:nextMd = $null
 function Get-NextMd {
   if ($null -ne $script:nextMd) { return $script:nextMd }
-  $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
-  try { $script:nextMd = [string](Invoke-WebRequest "https://raw.githubusercontent.com/acqcath/scripts/$ref/degoog/wip/NEXT.md" -UseBasicParsing -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 30 -ErrorAction Stop).Content }
-  catch { Log "$(Get-Date -Format s) NEXT.md read failed: $($_.Exception.Message)"; $script:nextMd = '' }
+  $b = Read-Main 'degoog/wip/NEXT.md'
+  $script:nextMd = if ($null -eq $b) { '' } else { [string]$b }
   $script:nextMd
 }
 # Needs Alex on degoog's page (v202, NEXT task 8; Alex 2026-12-07: no notifications, but it must reach him unasked and
@@ -604,6 +697,14 @@ function Lane-Log($line) {
   $l = "$(Get-Date -Format s) $line"; Log $l
   try { $k = @(); if (Test-Path $laneLogF) { $k = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ }) }; $k = @($k) + $l; Set-Content -Path $laneLogF -Value @($k | Select-Object -Last 8) -Encoding UTF8 } catch {}
 }
+# NEXT task 45: a stop that used to be silent (an early return, an error) writes a job.lanes line, once per reason per
+# channel ('lanes', 'install', 'main'), so job.lanes can't go quiet while the job keeps running; the same reason again
+# goes to job.txt only (the feed keeps 8 lines). Clear-Stop once that channel worked, so a recurrence shows again.
+function Stop-Log($key, $why) {
+  $f = Join-Path $dir "stop-$key.txt"; $last = ''; try { if (Test-Path $f) { $last = (Get-Content $f -Raw).Trim() } } catch {}
+  if ($last -ne $why) { Lane-Log "${key}: $why"; try { Set-Content -Path $f -Value $why } catch {} } else { Log "$(Get-Date -Format s) ${key}: $why (again)" }
+}
+function Clear-Stop($key) { Remove-Item (Join-Path $dir "stop-$key.txt") -ErrorAction SilentlyContinue }
 function Lane-BeatMin($n, $nowU) {
   try { $b = Invoke-RestMethod "https://api.github.com/repos/acqcath/scripts/branches/lane-t$n" -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 20 -ErrorAction Stop; return ($nowU - ([datetime]$b.commit.commit.committer.date).ToUniversalTime()).TotalMinutes } catch { return $null }
 }
@@ -616,12 +717,12 @@ function Met-Waits {
 }
 function Start-Lanes {
   try {
-    if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { return }
+    if (-not ((Job-Git) -and (Get-Command claude -ErrorAction SilentlyContinue))) { Stop-Log 'lanes' "none started: $(if (-not (Job-Git)) { 'git' } else { 'the Claude CLI' }) not found on the PC (PATH $(Short $env:Path))"; return }
     $nowU = (Get-Date).ToUniversalTime()
     if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { Wake-At $hu; Lane-Log "lanes held: a usage limit, until $($hu.ToString('s')) (the job wakes itself then)"; return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
-    $md = Get-NextMd; if (-not $md) { Wake-At (Get-Date).AddMinutes(10); return }
+    $md = Get-NextMd; if (-not $md) { Wake-At (Get-Date).AddMinutes(10); Stop-Log 'lanes' "none started: NEXT.md unreadable at $(if ($env:CT_MAIN) { $env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length)) } else { 'main' }) ($($script:readWhy)); next try in 10 min"; return }
     $open = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1
-    if (-not $open) { return }
+    if (-not $open) { Stop-Log 'lanes' "none started: NEXT.md has no '## Open' section ($($md.Length) chars read)"; return }
     $inv = [Globalization.CultureInfo]::InvariantCulture
     $done = @(); if (Test-Path $laneF) { $done = @(Get-Content $laneF | ForEach-Object { $p = $_ -split "`t"; if ($p.Count -ge 3) { try { [pscustomobject]@{ at = [datetime]::Parse($p[0], $inv, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime(); key = $p[1]; how = $p[2] } } catch {} } }) }
     $met = @(Met-Waits)
@@ -656,7 +757,7 @@ function Start-Lanes {
       $lastFail = @($k.mine | Where-Object { $_.how -eq 'fail' } | Sort-Object at | Select-Object -Last 1)
       if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { Wake-At (Get-Date).AddMinutes(31 - ($nowU - $lastFail[0].at).TotalMinutes); $skip.Add("$($k.n) failed $([int]($nowU - $lastFail[0].at).TotalMinutes) min ago"); continue }
       $repo = Join-Path $dir 'repo'
-      if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
+      if (-not (Test-Path (Join-Path $repo '.git'))) { $repo = Repo-Dir }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
       Remove-Item $of, "$of.screen" -ErrorAction SilentlyContinue
       [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, "degoog task $($k.n): from fresh origin/main run 'cd degoog/wip && sh lane.sh claim $($k.n)', then do what it prints. Do not read NEXT.md, QUICKSTART.md or any spec file whole.")
@@ -692,8 +793,9 @@ function Start-Lanes {
       # v219: one task failing no longer stops the others (only a signed-out CLI fails them all)
       if ($why -eq 'signin') { $skip.Add("rest: CLI signed out"); break }
     }
-    if ($skip.Count -or $started.Count) { Lane-Log "lanes this wake: started $(if ($started.Count) { $started -join ',' } else { 'none' }); not started: $(if ($skip.Count) { $skip -join '; ' } else { '-' })" }
-  } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)"; Wake-At (Get-Date).AddMinutes(31) }
+    if ($skip.Count -or $started.Count) { Lane-Log "lanes this wake: started $(if ($started.Count) { $started -join ',' } else { 'none' }); not started: $(if ($skip.Count) { $skip -join '; ' } else { '-' })"; Clear-Stop 'lanes' }
+    else { Stop-Log 'lanes' "none started: nothing startable ($($tasks.Count) open tasks, all waiting)" }
+  } catch { Stop-Log 'lanes' "stopped by an error: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber)); retried in 31 min"; Wake-At (Get-Date).AddMinutes(31) }
 }
 function SendReports { SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
@@ -705,15 +807,17 @@ function Judge($sha, $out) {
   elseif ($out -match 'All PASS \(clean-titles self-check\)') { $ok = $true; Issue '' }
   elseif ($out -match '(\d+) FAIL \(clean-titles self-check\)') { $ok = $true; Issue "self-check after updating to ${sha}: $($Matches[1]) FAIL`n$(Tail $out)" }
   else { $ok = $false; Issue "the update to $sha didn't finish`n$(Tail $out)" }
-  if (-not $ok) { Set-Content -Path $tried -Value "$sha fail $(Get-Date -Format o)"; NextRun (Get-Date).AddMinutes(60) }
+  # NEXT task 45: every install's outcome on the feed (job.lanes), not only in last-run.txt on the PC
+  if (-not $ok) { Set-Content -Path $tried -Value "$sha fail $(Get-Date -Format o)"; NextRun (Get-Date).AddMinutes(60); Stop-Log 'install' "installer $sha didn't finish: retried in 1 h (last-run.txt)" }
   elseif ($aiPending) {
+    Stop-Log 'install' "installer $sha installed; the AI part isn't up yet: self-check again later"
     # n-th check in a row that found the AI not up yet: the next one waits twice as long (10 min, 20, 40... up to 6 h)
     $n = 1; if (Test-Path $tried) { $p = (Get-Content $tried -Raw).Trim() -split ' '; if ($p.Count -ge 4 -and $p[0] -eq $sha -and $p[1] -eq 'pending') { $n = [int]$p[3] + 1 } }
     Set-Content -Path $tried -Value "$sha pending $(Get-Date -Format o) $n"
     NextRun (Get-Date).AddMinutes([math]::Min(10 * [math]::Pow(2, $n - 1), 360))
     if ($n -eq 6) { Notify "the AI part (ct-vision) is still not up after 5 checks. Say 'AI is down' in the degoog control chat." 'ai'; Issue "the AI part (ct-vision) is still not up after 5 self-checks for ${sha}`n$(Tail $out)" }
   }
-  else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue }
+  else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue; Stop-Log 'install' "installer $sha installed ($(if ($out -match '(\d+) FAIL \(clean-titles self-check\)') { "$($Matches[1]) self-check FAIL" } else { 'self-check passed' }))" }
 }
 try {
   # Version = a hash of the installer itself (raw files carry no commit id); unchanged file = 304, nothing to do
@@ -721,18 +825,24 @@ try {
   # main unchanged since the last look = nothing to do but the reports (the watcher passes main's commit in CT_MAIN)
   $seen = Join-Path $dir 'main-seen.txt'
   $tPend = (Test-Path $tried) -and ((Get-Content $tried -Raw) -notmatch ' ok ')
-  if ($env:CT_MAIN -and -not $tPend -and (Test-Path $seen) -and (Get-Content $seen -Raw).Trim() -eq $env:CT_MAIN -and (Test-Path $inst)) { SendReports; return }
-  $code = if ($env:CT_MAIN) { (Invoke-WebRequest "https://raw.githubusercontent.com/acqcath/scripts/$($env:CT_MAIN)/degoog/install.ps1" -UseBasicParsing -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 60 -ErrorAction Stop).Content } else { (Get-Cond 'https://raw.githubusercontent.com/acqcath/scripts/main/degoog/install.ps1' $inst '*/*').body }
+  # NEXT task 45: the watcher couldn't read main's commit (git ls-remote and GitHub's API both failed): main is read by name
+  if ($env:CT_MAINERR) { Stop-Log 'main' "the watcher couldn't read main's commit ($env:CT_MAINERR): reading main by name" } else { Clear-Stop 'main' }
+  if ($env:CT_MAIN -and -not $tPend -and (Test-Path $seen) -and (Get-Content $seen -Raw).Trim() -eq $env:CT_MAIN -and (Test-Path $inst)) { Stop-Log 'install' "nothing new: main $($env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length))) already looked at"; SendReports; return }
+  # NEXT task 45: install.ps1 by any route (raw, git, API); main by name keeps the cheap ETag check first
+  $code = $null
+  if (-not $env:CT_MAIN) { try { $code = (Get-Cond 'https://raw.githubusercontent.com/acqcath/scripts/main/degoog/install.ps1' $inst '*/*').body } catch { Log "$(Get-Date -Format s) install.ps1 raw read failed: $($_.Exception.Message)" } }
+  if (-not $code) { $code = Read-Main 'degoog/install.ps1' 60 }
+  if (-not $code) { throw "install.ps1 unreadable by every route ($($script:readWhy))" }
   if ($env:CT_MAIN) { [IO.File]::WriteAllText($inst, $code, (New-Object Text.UTF8Encoding $true)); Set-Content -Path $seen -Value $env:CT_MAIN }
-  if ($code -notmatch 'clean-titles') { SendReports; return }
+  if ($code -notmatch 'clean-titles') { Stop-Log 'install' "main's install.ps1 doesn't look like degoog's ($($code.Length) chars): not installed"; SendReports; return }
   $sha = -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($code)) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
-  if ((Test-Path $mark) -and ((Get-Content $mark -Raw).Trim() -eq $sha)) { SendReports; return }
+  if ((Test-Path $mark) -and ((Get-Content $mark -Raw).Trim() -eq $sha)) { Stop-Log 'install' "up to date: main's install.ps1 is $(if ($code -match '(?m)^// clean-titles (v\d+)') { $Matches[1] } else { 'unversioned' }), installed (installer $sha)"; SendReports; return }
   $t = if (Test-Path $tried) { (Get-Content $tried -Raw).Trim() -split ' ' } else { @() }
   $age = if ($t.Count -ge 3) { ((Get-Date) - [datetime]$t[2]).TotalMinutes } else { 1e9 }
-  if ($t.Count -ge 3 -and $t[0] -eq $sha -and $t[1] -eq 'fail' -and $age -lt 60) { NextRun ([datetime]$t[2]).AddMinutes(60); SendReports; return }
+  if ($t.Count -ge 3 -and $t[0] -eq $sha -and $t[1] -eq 'fail' -and $age -lt 60) { NextRun ([datetime]$t[2]).AddMinutes(60); Stop-Log 'install' "installer $sha failed $([int]$age) min ago: retried after an hour"; SendReports; return }
   if ($t.Count -ge 3 -and $t[0] -eq $sha -and $t[1] -eq 'pending') {
     $wait = [math]::Min(10 * [math]::Pow(2, [math]::Max(0, [int]$(if ($t.Count -ge 4) { $t[3] } else { 1 }) - 1)), 360)
-    if ($age -lt $wait) { NextRun ([datetime]$t[2]).AddMinutes($wait); SendReports; return }
+    if ($age -lt $wait) { NextRun ([datetime]$t[2]).AddMinutes($wait); Stop-Log 'install' "installer $sha installed; the AI part isn't up yet: self-check again in $([int]($wait - $age)) min"; SendReports; return }
     # self-check only, from the installer already downloaded (no reinstall, no degoog restart)
     $m = [regex]::Match($code, "WriteAllText\(`"\`$env:TEMP\\ct-check\.js`", @'\r?\n([\s\S]*?)\r?\n'@\)")
     $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
@@ -754,6 +864,7 @@ try {
   Judge $sha $out
 } catch {
   Log "update check failed $(Get-Date -Format s): $($_.Exception.Message)"
+  Stop-Log 'install' "update check failed: $(Short $_.Exception.Message); retried in 10 min"
   NextRun (Get-Date).AddMinutes(10) # GitHub down or a download timed out: the watcher tries again then
 }
 SendReports
