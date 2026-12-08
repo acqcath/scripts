@@ -36,7 +36,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-35. [small] [area: list] Small fix (Alex, 2026-12-07: "why are there two buttons for this"): an opened site fold with one
+35. [claimed 2026-12-08 02:50:36] [small] [area: list] Small fix (Alex, 2026-12-07: "why are there two buttons for this"): an opened site fold with one
    result shows "Hide 1 from <site>" and "Show less" (files/page/02-list.js ~l.359). Show the bottom "Show less" only when
    the opened list is long enough that the top button has scrolled out of view; apply to every fold. Lane log says "small fix".
 
