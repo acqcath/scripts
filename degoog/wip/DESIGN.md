@@ -54,4 +54,5 @@ Make the best choice yourself and build it; no approval step. Alex judges the re
 - No Related searches row (Alex twice: not helpful). The address bar's suggestions and the tabs are the next step.
 - Type: four sizes by role, the same roles on every tab: heading (block names, above what they group) > title (results, threads, the top box's name) > body (snippets, facts, answers, buttons) > meta (sources, counts, dates). Phone body 13 -> 15 px (Apple HIG body 17 pt, Material 14-16 sp; Alex: forum text too small). The top box keeps its 24 px line grid.
 - Fold: one button per opened fold (v228, another lane).
-- ⚑ screenshot: yes, optional (paperclip + paste), task 36: the report's DOM capture misses what the device really rendered.
+- ⚑ screenshot: always, automatic (Alex 2026-12-08): the page renders its own viewport to an image with each report (no real screenshot exists without a prompt; none on iPhone Safari), task 36.
+- Top box name: body size, semibold (Alex 2026-12-08: the title-size name isn't doing it), task 38.
