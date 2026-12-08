@@ -34,10 +34,10 @@ starts. Unverified until Alex creates it: a release then starts a chat; if it ne
 
 ## Task starting (NEXT task 28)
 - Waits: `[wait: text; when: <expr>]` on the task's first line. The server checks `<expr>` against its status after changes
-  and every 6 h; a met one wakes the PC job, which starts it (PC side: not until t28-pcjob is merged, task 28). `a.b>=30`, `a.b=text`, `a.b~text`, `a.*>=30 x5`, joined by
+  and every 6 h; a met one wakes the PC job, which starts it. `a.b>=30`, `a.b=text`, `a.b~text`, `a.*>=30 x5`, joined by
   ` or `; `manual` = only a person ends it. release.sh refuses a wait without `when:`. A lane that leaves its task open
   must change or drop the wait, or it is started again (4 a day at most).
-- Until t28-pcjob is merged, a dead lane restarts only on the next release or flag; after, the job wakes once for it.
+- A dead lane: the job wakes once for it.
 - Status feed: the main topic is one message under 4096 bytes; keys named in `more` are on
   `degoog-ct-status-8ad2948359f5-stats` (parts; `since=12h`).
 
