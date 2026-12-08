@@ -36,7 +36,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-28. [area: pcjob] Status feed fixes (control, 2026-12-08: the PC does install and report, feed v222, so the old
+28. [claimed 2026-12-08 02:25:34] [area: pcjob] Status feed fixes (control, 2026-12-08: the PC does install and report, feed v222, so the old
    question is closed). (a) Every `job.lanes` entry reads `[object Object]` (likely Get-Content strings serialized with
    their properties in Push-Needs ConvertTo-Json: send plain strings); task 30 can't read its numbers until this is fixed.
    (b) Keep the status under ntfy's 4096 bytes (~8 KB now, an attachment that expires after 3 h). (c) Gate check: test
