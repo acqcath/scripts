@@ -143,6 +143,8 @@ claim)
   { echo "Task: $(tkey "$line")"; echo "Base: $(git rev-parse HEAD)"; cat "$nf.lines" 2>/dev/null; } > "$nf"; rm -f "$nf.lines"
   echo "lane: task $n as recorded (if it differs from what you read, this is the one to do):"; sed 's/^/  /' "$tf"
   echo "lane: claimed task $n at $stamp UTC (PR #$pr). After each meaningful step: sh lane.sh save \"done: ..; next: ..\" (builds also beat by themselves)."
+  # NEXT task 22 (tokens): this is a lane's reading; whole docs are not (every later request pays for them again)
+  awk '/^## /{on=/^## Lane brief/} on' "$top/degoog/wip/QUICKSTART.md"
   ;;
 save)
   [ -f "$cf" ] || { echo "lane: no claim in this checkout (run 'sh lane.sh claim N' first)"; exit 1; }
