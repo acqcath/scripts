@@ -36,11 +36,17 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-28. [small] [area: pcjob] Status feed fixes (control, 2026-12-08: the PC does install and report, feed v222, so the old
+28. [area: pcjob] Status feed fixes (control, 2026-12-08: the PC does install and report, feed v222, so the old
    question is closed). (a) Every `job.lanes` entry reads `[object Object]` (likely Get-Content strings serialized with
    their properties in Push-Needs ConvertTo-Json: send plain strings); task 30 can't read its numbers until this is fixed.
    (b) Keep the status under ntfy's 4096 bytes (~8 KB now, an attachment that expires after 3 h). (c) Gate check: test
    servers never post to the real status topic.
+   (d) ADDED (Alex, 2026-12-07 ET: "can u keep it fully future proof (not accounting for anthropic)"): task starting never
+   stalls from anything on our side. Cover: release and claim branch names keep matching the GitHub-triggered task's filter
+   `(v|next-t)[0-9].*` (a check that fails the release otherwise); a task that dies halfway gets restarted; a wait that is
+   met with nothing merged still gets its task started; find why the PC had not started 18/28 6+ min after v223 (01:32 UTC
+   2026-12-08). No timers or polling (Alex, 2026-12-06): use events the PC already wakes on. Say in the Lane log what can
+   still stall.
 
 30. [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"] Did the
    token cuts work (from task 22)? Check the started lane's cost line names the model Start-Lanes asked for (if not, `claude
