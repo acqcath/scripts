@@ -40,18 +40,18 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    result shows "Hide 1 from <site>" and "Show less" (files/page/02-list.js ~l.359). Show the bottom "Show less" only when
    the opened list is long enough that the top button has scrolled out of view; apply to every fold. Lane log says "small fix".
 
-32. [small] [area: pcjob] [wait: redesign approved by Alex, then control chat; needs a PowerShell parse check, which the safety check refused to lanes; when: manual] Leftover of
+32. [small] [area: pcjob] [wait: control chat; needs a PowerShell parse check, which the safety check refused to lanes; when: manual] Leftover of
    task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
    there and in setup-autoupdate.ps1 that say notes show on degoog's page.
 
-30. [small] [area: pcjob] [wait: redesign approved by Alex, then feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"; when: manual] Did the
+30. [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"; when: job.lanes~lane started: task] Did the
    token cuts work (from task 22)? Check the started lane's cost line names the model Start-Lanes asked for (if not, `claude
    --cloud` ignores `--model`: find another way); put the new cost per lane next to the "before" in QUICKSTART "Token
    cost"; if a chat's cost still comes mostly from its ~87k-token start, say so there. autoupdate-job.ps1 parses with 0 errors (control, 2026-12-08); if the
    feed has no PC post at all after task 22's merge, read the diff of that file first and revert it if broken.
 
-21. [area: topbox] [wait: redesign approved by Alex, then feed `fill` n >= 30 on 5+ kinds (v220 counters); when: manual] Top box: same fields for every search of a kind, step 2 (Alex,
+21. [area: topbox] [wait: redesign (DESIGN.md) decided, then feed `fill` n >= 30 on 5+ kinds (v220 counters); when: manual] Top box: same fields for every search of a kind, step 2 (Alex,
    2026-12-07: "i want the same info for every search", "i want it immediately"). v220 built step 1 (QUICKSTART "Card
    fields"; GATE v220): CARD_KINDS, every source mapped into it, JSON-LD kind cards with the results, the model limited
    to a kind's fields. Left, by the numbers: (a) fill-rate rule: a field under ~70% in `s.<kind>` leaves its kind (or
@@ -61,7 +61,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    2-3 specs that define that product type") from Wikidata class / JSON-LD category. Big work: gate each. Then the control
    chat tells Alex what changed (v220: same rows per kind, recipes/films/books/apps/shops from the pages' own data).
 
-19. [area: topbox] [wait: redesign approved by Alex, then spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain); when: manual] Speed, step 3 (Alex,
+19. [area: topbox] [wait: spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain); when: spd.ai.gl.n>=100] Speed, step 3 (Alex,
    2026-12-07: "optimize everything for speed. its incredibly slow right now"). v217 (GATE v217) made the top box's model
    decode with prompt lookup and starts the AI summary at once on a glance miss. Next, by GATE v217's kill signal: (a)
    `spd.ai.gl.look` 0 with gen set = lookup fails on the PC (fallback): find why; (b) mpt p50 not below ~0.8x mptOff =
@@ -69,10 +69,10 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    at n >= 20 and fix the next biggest column (v213: engines p90 2 s = Startpage timeouts; left, googleLead needs it);
    (d) Images visFlush (0.9 s): keep unless `spd.pg.images` shows it's large. Report before/after in QUICKSTART "Speed".
 
-4. [small] [wait: redesign approved by Alex, then 3+ sends with job.cost; when: manual] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
+4. [small] [wait: 3+ sends with job.cost; when: manual] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
-10. [wait: redesign approved by Alex, then a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'; when: manual] Sign the PC's Claude CLI in from afar
+10. [wait: a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'; when: needsPc~sign] Sign the PC's Claude CLI in from afar
    (big work: gate it). v204 stopped every window on the PC: a signed-out CLI now only shows the note "the PC's Claude CLI
    is signed out ... Say 'sign the PC back in' in the degoog control chat" (key `signin`, autoupdate-job.ps1 `Start-Why`;
    job.txt logs the headless console's screen). Goal: Alex signs it in from his phone, never at the PC. Route to weigh
@@ -81,7 +81,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-14. [wait: redesign approved by Alex; when: manual] [small] Ranking check, second read (Alex, 2026-12-07:
+14. [small] Ranking check, second read (Alex, 2026-12-07:
    "can u review that the rankings for shit are actually helpful"). First read done in v211 (numbers + reading in
    QUICKSTART "Ranking check"): googleLead and the vote fallback stay; site-name searches now lead with the named site
    when an engine has it top 3 (server/11 navLead). Next, by GATE v211's kill signal: (a) `rk.nav` by site at n >= 30:
@@ -91,13 +91,13 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
    Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
-34. [wait: redesign approved by Alex; when: manual] [area: topbox] Top box fixes from Alex's screenshot (split from task 18; judge by PRINCIPLES.md).
+34. [wait: redesign (DESIGN.md) decided; when: manual] [area: topbox] Top box fixes from Alex's screenshot (split from task 18; judge by PRINCIPLES.md).
    From Alex's PC screenshot (2026-12-07, `wearing sports goggles uncomfy`: "are all the fonts here good and the sizing as
    well?"): the top box heading just repeats the search + "Concept"; the "Origin: Reddit" row means nothing; "Why do skiers
    wear goggles?" / "Why are kids wearing goggles?" are off the question; the box is set tighter and smaller than the results
    under it (one type scale and line spacing, every card kind, phone + PC).
 
-18. [claimed 2026-12-08 02:33:35] [wait: redesign approved by Alex; when: manual] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
+18. [claimed 2026-12-08 02:33:35] [wait: redesign (DESIGN.md) decided; when: manual] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
    product, ambiguous name, definition): list each place that breaks a principle, then fix at the source, applying each
@@ -111,9 +111,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
      top box + AI answers with the AI on and product panels (need live data: feed / reports), News rows on phone with real
      news items (no snippet, 16 px further in than other tabs), our Settings sections, notes, Tools. Local real degoog for
      renders: QUICKSTART "Sandbox limits" (engines are ESM, `export const type`; DEGOOG_DANGEROUSLY_NO_PASSWORD=true for Settings).
-   PAUSED (Alex, 2026-12-07: design first): a running lane releases nothing more; write findings under this task and stop.
 
-24. [wait: redesign approved by Alex; when: manual] [area: topbox] Top box actions,
+24. [wait: redesign (DESIGN.md) decided; when: manual] [area: topbox] Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
    autocomplete adds after 24 fixed public names per CARD_KINDS kind; feed `actw.<kind>` = "n<names> word=<first added>/<added>".
    Now read it and decide: a kind gets an action only if one word that names a next step (not a kind word like "movie") is added

@@ -1,4 +1,4 @@
-# degoog redesign (design first; nothing gets built until Alex approves it)
+# degoog redesign (think it through, pick, build)
 
 Alex, 2026-12-07, word for word: "ok btw it just change.d can we stop it from changing all the time esus christ. also i
 dont think some of these things are even relevant at all, the general condition of it is shit right now. please stop
@@ -9,12 +9,12 @@ focusing on just making shit, lets focus on designing shit better"
 - Then it changed to an unrelated research paper (swimming goggles and eye pressure; Cited by, Published in, Open access).
 - Both sit above good results that answer the search. Text is tighter and smaller than the results under it.
 
-## What the design must settle (look and keep/drop calls: Alex's feedback is the test; show him mockups, one pick)
+## What the design must settle (make the call; Alex's feedback on the result is the test)
 - When the top box appears at all (nothing is better than something irrelevant).
 - What is shown never gets replaced or moves once it's on screen.
 - Every element of Web, Images, Videos, Forums, News, Science: keep, change or remove.
 - One type scale and spacing, phone + PC.
-- His open question: reports with a real screenshot (proposed: optional paste/attach in the report box; not approved).
+- His open question: reports with a real screenshot (idea: optional paste/attach in the report box; decide in the redesign).
 Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
 
 - Alex, 2026-12-07: "i think discussions and forums text might be a smidge too small. u tlel me tho". Control's read of his
@@ -32,14 +32,14 @@ Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
   important". Opened "N from facebook.com" fold shows both "Hide 1 from facebook.com" and "Show less" (same job): one
   control per action, everywhere something folds or expands. Design quality outranks shipping anything.
 
-## When to design first (Alex, 2026-12-07)
-Alex: "bug fixes and small minor things and other stuff that might not benefit from that process so much are left out.
-but things that benefit from this should go thru this process"
-The test: **is there a real choice Alex would notice?** (could they reasonably want it to turn out another way?)
-- Yes -> design first: show them the pick (mockup or plain words), build what they approve. E.g. what the top box shows and
-  when, how many forum threads, text sizes, adding or removing a section, a changed behavior.
-- No, one obviously right result -> just do it. E.g. something broken, two buttons doing one job on one item, a typo,
-  speed, invisible plumbing, restoring an approved look. Its Lane log line says "small fix" or "report fix".
-- Unsure -> design first. A "small" fix that turns out to need a choice stops and goes to design.
-
-## Approved (one line each, added only after Alex says yes: `- approved task N: <what>, "<Alex's words>"`)
+## How we design (Alex, 2026-12-07; replaces the earlier approval gate and visual-only test)
+Alex: "i also want u to just make the best choice. the real emphasis is that the way u design things (not just visually,
+this is a super important distinction) plays a much larger role for bigger stuff and a smaller role in bug fixing"
+**Design is deciding how a thing should work** (what it does, when and why, how it behaves and fails, how it's built, and
+how it looks). **Its weight grows with how much the decision shapes the result and how costly a wrong one is.**
+- Big (new feature, an area that feels bad, something many parts rest on): start from what Alex is trying to do, compare
+  real alternatives incl. removing it, think through edge cases and how it fits everything else, probe the shakiest
+  assumption (GATE.md), then build.
+- Small (bug, typo, minor tweak): fix the real cause, check it fits the rest, ship.
+- A bug that comes from a bad design is design work, sized to the design, not the symptom.
+Make the best choice yourself and build it; no approval step. Alex judges the result and their feedback revises it.
