@@ -37,6 +37,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
+31. [small] [area: neednote] Remove the "N things need you" note from degoog completely (Alex, 2026-12-07, with a screenshot:
+   "get rid of that things need shit. completely. it should only show up in this degoog control chat never on my degoog").
+   Delete the page card + CSS (files/page/06-flag.js `needsNote`), the /needsnews route and needs.json reader, their tests, and
+   the PC job's push of it (autoupdate-job.ps1 Push-Needs; keep the status feed's `needsPc`, control reads it). This covers
+   Needs Alex lines AND PC notes: none may ever show on degoog. Reword CLAUDE.md, CONTROL.md and QUICKSTART so the control chat
+   is the only place they reach Alex ("## Needs Alex" stays). If the PC job half is blocked by a permission check, release the
+   page/server half anyway (that alone removes the note). Add the GATE.md regression check. Task 18 runs alongside: it leaves
+   this note to you.
+
 28. [area: pcjob] [wait: Alex OKs a syntax check of autoupdate-job.ps1 in the control chat; when: manual] Task starting
    never stalls, PC job half (v224 shipped the server and release.sh half). The change is the one commit on branch
    `t28-pcjob` (only degoog/autoupdate-job.ps1): the permission check refused this lane's PowerShell syntax check, so it
