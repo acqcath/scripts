@@ -82,7 +82,12 @@ const ufRow = (st, cls) => {
   row.append(b);
   st.lab = () => {
     const n = st.out.length, ks = ["u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : "off-topic"));
-    b.replaceChildren(st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`, mk("span", st.open ? "ct-chev ct-chev-up" : "ct-chev", "⌄"));
+    const text = st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`;
+    // v221 (⚠ the page froze): lab runs in every DOM-change pass, so it writes ONLY when what it says changed. Writing
+    // the same words again is itself a DOM change, which ran the pass again, forever (the browser's "page is slowing
+    // down"). The rule for anything a pass redraws.
+    if (b.firstChild && b.firstChild.textContent === text) return;
+    b.replaceChildren(text, mk("span", st.open ? "ct-chev ct-chev-up" : "ct-chev", "⌄"));
     b.setAttribute("aria-expanded", String(st.open));
   };
   b.addEventListener("click", () => {

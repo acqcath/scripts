@@ -22,7 +22,10 @@ const stubRec = (qs) => ({
   // titles differ enough that they don't fold as copies of each other (the list then looks like a real page)
   searches: qs.map((q) => ({ q, results: Array.from({ length: 30 }, (_, i) => ({ title: `${q}: ${STUB_T[i % STUB_T.length]}${i >= STUB_T.length ? ` (${["guide", "notes", "faq"][Math.floor(i / STUB_T.length) - 1]})` : ""} - Site ${i % 9}`,
     url: `https://www.site${i % 9}-${["docs", "blog", "wiki"][i % 3]}.com/${q.replace(/\W+/g, "-")}-${STUB_T[i % STUB_T.length].replace(/\W+/g, "-")}-p${i}`, snippet: `${STUB_S[i % STUB_S.length]} ${STUB_S[(i * 7 + 3) % STUB_S.length]} (${q}, ${2000 + i}).`,
-    publishedDate: i % 4 ? "" : "2026-10-0" + ((i % 9) + 1), sources: ["bing", "startpage"].slice(0, 1 + (i % 2)) })) })),
+    publishedDate: i % 4 ? "" : "2026-10-0" + ((i % 9) + 1), sources: ["bing", "startpage"].slice(0, 1 + (i % 2)) }))
+    // page 2 repeats page 1's first result (a tracking-tag copy): it folds, so the bottom "N folded" row is drawn and
+    // checked on every case (v221)
+    .flatMap((r, i, a) => (i === a.length - 1 ? [r, { ...a[0], url: a[0].url + "?utm_source=again" }] : [r])) })),
 });
 if (STUB) process.env.CT_HEADER = "1";
 const TPL = fs.readFileSync(path.join(W, "test/fixtures/result.html"), "utf8");
@@ -82,8 +85,21 @@ const page = (q) => {
       const ctxB = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
       const p = await ctxB.newPage();
       const errors = [];
+      // v221 (Alex: "this page is slowing down"): a redraw loop = DOM changes answering DOM changes without the browser
+      // ever getting a turn. 200 such rounds in one go = fail; the page is emptied so the loop ends and the run goes on
+      await p.addInitScript(() => {
+        let n = 0;
+        addEventListener("DOMContentLoaded", () => new MutationObserver((ms, mo) => {
+          if (!n) setTimeout(() => { n = 0; });
+          if (++n < 200) return;
+          mo.disconnect();
+          const t = ms[ms.length - 1].target;
+          console.error(`clean-titles redraw loop at <${t.nodeName} ${t.className}> "${String(t.textContent).slice(0, 40)}"`);
+          document.body.innerHTML = "";
+        }).observe(document.body, { childList: true, subtree: true }));
+      });
       p.on("pageerror", (e) => errors.push(String(e)));
-      p.on("console", (m) => { if (m.type() === "error" && /clean-titles/.test(m.text())) errors.push(m.text()); });
+      p.on("console", (m) => { if (m.type() === "error" && /clean-titles/.test(m.text())) errors.push(m.text()); if (/redraw loop/.test(m.text())) { console.log(`FAIL ${q} ${tab} ${width}: ${m.text()}`); process.exit(1); } });
       await p.route("**/*", (r) => {
         const u = new URL(r.request().url());
         if (u.pathname === "/search") return r.fulfill({ status: 200, contentType: "text/html", body: page(q) });

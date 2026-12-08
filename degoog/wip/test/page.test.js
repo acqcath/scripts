@@ -1488,3 +1488,15 @@ test("page v212: spare card lines = questions answered in place; a tapped fact l
   expect(lit[0].textContent).toContain("1,280 m");
   expect(r.errors).toEqual([]);
 });
+// v221 (Alex 2026-12-07: "the page is so cufking slow rn", the browser's "this page is slowing down"): the folded row
+// was rewritten in every pass, and that write started the next pass, forever. A pass with nothing new writes nothing
+test("v221: a pass with nothing new leaves the folded row alone (no redraw loop)", async () => {
+  const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const { document, fire } = await run("qzxqz", { res, aiw });
+  await new Promise((r) => setTimeout(r, 700));
+  const b = document.querySelector(".ct-fold-end .ct-fold-b"), words = b.firstChild;
+  const x = document.createElement("div"); document.getElementById("results-list").parentElement.append(x);
+  fire([x]); fire([x]);
+  expect(b.firstChild === words).toBe(true);
+});
