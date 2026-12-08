@@ -13,7 +13,8 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
   page (v202: a note at the top of Web, every device, every load, until the line is deleted here); no notifications of any kind (Alex, 2026-12-07). Everything else stays in the repo; lane chats end with one word. Since v200 the PC job starts startable tasks itself on each wake
   (autoupdate-job.ps1 `Start-Lanes`, no count cap, never one task twice, never two in one `[area: x]`, logged in job.txt `lane started`); a
   failed start becomes a PC note on degoog's page (v202 `Notify`, gone once that task is claimed); nothing ever pops up on the PC (Alex: "all the
-  claude and degoog shit better stay on claude and degoog"). 'go' here is the fallback (PC off or failing).
+  claude and degoog shit better stay on claude and degoog"). 'go' here is the fallback (PC off or failing). Once Alex has made the GitHub-triggered scheduled
+  task (QUICKSTART "Starting tasks without the PC"), releases start tasks without the PC too: never edit or duplicate it with a cron one.
 
 ## On every message from Alex ('go', or anything else)
 1. `git fetch --depth=20 origin main`; read NEXT.md (Open + Lane log), `git log --oneline -15 origin/main`, open PRs
