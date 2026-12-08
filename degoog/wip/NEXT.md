@@ -46,7 +46,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    Task 20's lane 00:1x: confirmed, they were its local degoog running the built plugin (server stopped). The gate check
    is still to do.
 
-22. [claimed 2026-12-08 00:11:05] [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
+22. [claimed 2026-12-08 00:56:32] [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
    for reports) and what each lane spends on reading vs building; put the numbers in QUICKSTART. (b) The PC's
    `Start-Lanes` runs tasks NEXT.md marks "small" on a cheaper model (Sonnet) and keeps Opus for big work; a small task
