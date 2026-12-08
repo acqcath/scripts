@@ -1,5 +1,17 @@
 # clean-titles: quickstart (read this instead of all of HANDOFF.md; grep HANDOFF.md for details)
 
+## Lane brief (`lane.sh claim` prints this: a lane's whole reading, NEXT task 22)
+- Read only this, your task (printed above) and the code you change: MAP.md line ranges (`grep -n <name> MAP.md`, then
+  `sed -n A,Bp`). Never a whole spec or note file (QUICKSTART, NEXT, SNIPPETS, NOTES, HANDOFF, GATE, MAP, install.ps1):
+  grep the heading or word and read that part. Design or behavior change: PRINCIPLES.md (short) + the SNIPPETS.md
+  section. Cap command output (`| head -c 3000`). Every request re-reads everything already in the chat.
+- Build + test: `bun install && CT_VERSION=vNN python3 build.py && bun test`, then `CT_VERSION=vNN python3
+  patch_installer.py vNN`; vNN = main's newest + 1. Release once: GATE.md line `| vNNN | ... |` (all columns; "small: why"),
+  NEXT.md Lane log line `- <UTC> task N: done vNNN ; next: <tasks or none>`, delete your task there, then
+  `sh release.sh vNNN "title" "body"`. Headless check and other limits: grep QUICKSTART "Sandbox limits".
+- After each meaningful step: `sh lane.sh save "done: ..; next: .."`. Open work, facts and decisions go in the repo; Alex
+  never reads this chat (final reply one word).
+
 ## Fast paths (use these exactly; read the rest only when the task needs it)
 - Open tasks / hand-offs: degoog/wip/NEXT.md is the only place (account-independent). Lane claim = ONE command right after reading (v208): `cd degoog/wip && sh lane.sh claim N` (exit 9 = live in another chat: stop; no `[claimed]` hand edits). It also keeps the claim alive: every build.py run pushes a heartbeat to branch `lane-tN`; 30 min without one = the lane is dead and the next chat takes it over (NEXT.md header). Branch deletes are refused from cloud chats (gh api DELETE: 403 from the proxy, measured 2026-12-07), so `lane.sh done` can't drop lane-tN and claim-t* branches stay: harmless, liveness is judged by age only. The PC job starts each startable task's chat itself on every wake (v200 `Start-Lanes`: headless `claude --cloud` like `New-ReportsSession`, %LOCALAPPDATA%\clean-titles\lanes-started.txt, job.txt `lane started`/`lane start failed`); a task waiting on data carries `[wait: <signal>]` on its first line. Resume, don't redo (v209, NEXT task 16; Alex: progress must survive a cut-off): after each meaningful step (a probe, a gate decision, a module done, tests green) run `sh lane.sh save "done: <what>; next: <what>"` (gate picks go in it too); it pushes the work in progress + the note to lane-tN. A `claim` that takes over a dead lane applies that lane's work to the checkout (generated files left out: rebuild) and prints its note: carry on from the last `next`, never redo a `done` line. Released lanes get a marker commit (`lane.sh done vNNN`), so a reused task number starts fresh. Edited task (v215, NEXT task 23): `claim` records task N's text (and prints it: that is the one to do); if Alex/control edits it on main meanwhile, `save` and every build print the change and release.sh refuses (exit 6) until `sh lane.sh ack covered "<how>"` or, with the new part added to NEXT.md as task M and named in the Lane log `next:`, `sh lane.sh ack split M` (test/lane_check.sh, run by every release). Read it after this file; a chat leaving work open updates it in its last PR; a scheduled hand-off prompt is one line pointing to it.
 - Principles every change and audit is judged by: degoog/wip/PRINCIPLES.md (Alex-approved 2026-12-07). Read it before any design or behavior change.
@@ -19,6 +31,19 @@ Needs Alex; docs code.claude.com/docs/en/routines): fires on a merged PR whose h
 = a release, or its own claim. Its chat runs `lane.sh claim next`; that claim's `next-tN-*` branch fires it again, so
 every startable task gets a chat and the last one stops at exit 9. With the PC working, `claim` already blocks double
 starts. Unverified until Alex creates it: a release then starts a chat; if it never does, check the task's filters.
+
+## Token cost (NEXT task 22)
+- Measure: `python3 lanecost.py` (this chat's own transcript x list price); release.sh puts it in the Lane log line and the
+  PC job puts the last 5 on the feed (`job.lanes`, "lane cost:"). List price per MTok (2026-12-08): Sonnet 5.5 $2 in /
+  $10 out / $0.10 cache read; Opus 5.5 exactly double.
+- Before (this task's lane, 2026-12-08, old reading rule, Sonnet 5.5): 29 requests $1.16, 56% before the first edit (partway to release).
+  A chat starts at ~87k tokens (system prompt and tools, not ours to cut); NEXT.md + QUICKSTART.md added ~15k more to
+  every request (53 KB). The lane brief is 1.2 KB. After: read the "lane cost" figures of the next releases.
+- Model: Start-Lanes starts a task tagged `[small]` with `--model sonnet`, everything else (and a small task started
+  again) with `--model opus`. Not yet seen working: check the first PC-started lane's cost line names that model.
+
+- Reports chat: `CostRetire` reads right (retires once a report costs more than a fresh chat's first); never seen firing from
+  here. A retire now shows on the feed (`job.lanes`, "reports session ... retired").
 
 ## Ranking check (v207, NEXT task 14)
 Feed `rk` = per intent (nav/item/info) how often the best result is in the top 3 of Startpage's order (`sp`), degoog's
