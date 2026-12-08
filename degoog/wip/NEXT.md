@@ -36,7 +36,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-33. [small] [area: flags] A report never fails because of an update (Alex, 2026-12-07: "i just got a couldnt send error in reports
+33. [claimed 2026-12-08 02:42:34] [small] [area: flags] A report never fails because of an update (Alex, 2026-12-07: "i just got a couldnt send error in reports
    ... whyd that happen"; the time matches the v225 install restarting degoog, not proven). The page (files/page/06-flag.js,
    the send behind "Couldn't send. Try again.") should keep an unsent report on the device and send it by itself once degoog
    answers again (across reloads, never twice), with nothing to retap; the error shows only for a real refusal. Check the other
