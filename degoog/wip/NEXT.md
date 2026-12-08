@@ -170,4 +170,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 08:20 control note: next: 38, 36, 37, 18, 24
 - 2026-12-08 08:40 control note: next: 38, 36, 41, 40, 39, 42
 - 2026-12-08 08:55 control note: next: 38, 36, 40, 39 (41, 42 wait for the top box design round)
-- 2026-12-08 10:12 task 45: done v230 (PC job: main read raw -> git -> API, watcher never keeps an old main commit, every silent stop now a job.lanes line; found: v229 was merged without its install.ps1 (main's installer stayed v228, so the PC rightly stayed on v228); v230's installer carries v229's code, and the job's "up to date" line now names main's installer version) ; next: none
+- 2026-12-08 10:12 task 45: done v230 (PC job: main read raw -> git -> API, watcher never keeps an old main commit, every silent stop now a job.lanes line; found: v229 was merged without its install.ps1 (main's installer stayed v228, so the PC rightly stayed on v228); v230's installer carries v229's code, and the job's "up to date" line now names main's installer version) (cost $4.37 opus-5-5, 57 req, 38% before first edit) ; next: none
