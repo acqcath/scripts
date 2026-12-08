@@ -31,18 +31,15 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
+- 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-27. [claimed 2026-12-07 23:56:38] [area: pcjob] Tasks start the moment they can, even with the PC off or failing (split from task 26 by its v219 lane; #333 put this text under
-   task 22 by mistake; v219 fixed the PC side: failed starts retry on their own wake, `job.lanes` on the feed). (Alex, 2026-12-07: tasks "just progress as soon as they can progress"): a startable task must start the moment
-   its blocker releases, even if the PC job is off or failing: e.g. a finishing lane starts newly startable tasks itself
-   (create_trigger now+1 min, model claude-sonnet-5-5, notifications {}; lane.sh claim already blocks double starts), or
-   better if you find it; write the rule where every lane reads it.
-   Note: /CLAUDE.md says lanes never call create_trigger and scheduled runs can't: weigh that first (GATE line), change the
-   rule in CLAUDE.md with Alex's words if the route needs it.
-   Control 23:52 UTC: the status feed has had no message since 19:56 UTC, through the v218-v220 releases. Find out whether
-   that is the PC off or v219 breaking the job (install.ps1/autoupdate-job.ps1); fix it if it is ours. The 21:23 lane
-   went quiet after 21:30: continue from branch lane-t27.
+28. [area: pcjob] [wait: a release merged after 2026-12-07 23:59 UTC, and 20 min later the status feed still shows nothing newer than v217] Is the PC
+   still installing and reporting? (from task 27) No status message 19:56 -> 23:58 UTC, no sign v218-v220 were installed. The silence
+   began before v218 (21:15) and v219 (21:16), so v219 didn't start it; v219's job diff reads fine (not parse-checked: the
+   permission check refused running a downloaded PowerShell). Server posts only on a restart, a ⚑, an engine change or every 6 h,
+   so check watcher/job first. Also keep the status under ntfy's 4096 bytes (it is ~6 KB, so it is stored as an attachment that
+   expires after 3 h). If the feed shows a newer ver, delete this task but still do the size fix.
 
 22. [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
@@ -147,3 +144,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 21:15 task 2 (blocked sites step 2): done v218 (tell Alex: nothing looks different; blocked sites aren't costing product panels facts (5/33 with a block vs 4/21 without), so no extra source was built; the 48 background test searches a day are off) ; next: 18
 - 2026-12-07 21:16 task 26 (PC stopped starting lanes): done v219 (job.txt out of reach, so cause not proven: a failed start broke the loop for every task and waited for the next release/⚑ to retry (no wake), a usage hold was silent; now failures continue + retry wake 31 min, hold/skips logged, last 8 lane lines on the feed `job.lanes`; the ADDED "start the moment they can" ask split to task 27) ; next: 27, 22
 - 2026-12-07 21:22 task 21 (same fields per kind): done v220 (CARD_KINDS: fixed rows per kind for every source, never reordered by wording; JSON-LD recipe/film/book/app/shop cards with the results; the model names a kind and fills only its fields; feed `fill`) ; next: none (21 step 2 waits on `fill` n >= 30)
+- 2026-12-07 23:59 task 27 (starts without the PC): done, no release (`lane.sh claim next` + Needs Alex: the GitHub-triggered task only he can make) ; next: 24 (22 pcjob free now); 28 waits

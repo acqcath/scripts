@@ -51,4 +51,15 @@ echo "- 2026-01-01 01:00 task 7: done v2 ; next: none" >> NEXT.md
 sh lane.sh check v2 >/dev/null; [ $? = 6 ] || fail "release passed without naming split task 9 in next:"
 sed -i 's/done v2 ; next: none/done v2 ; next: 9/' NEXT.md
 sh lane.sh check v2 >/dev/null || fail "release refused with task 9 named"
+# task 27: what `claim next` takes (offline: no gh, so a claim's age is its stamp's)
+nt() { cd "$t/w" && git pull -q origin main && printf '## Open\n%b\n## Lane log\n' "$1" > degoog/wip/NEXT.md && git commit -qam next --allow-empty && git push -q origin main && cd degoog/wip && PATH="$t/nogh:$PATH" sh lane.sh next-task; }
+mkdir -p "$t/nogh"; printf '#!/bin/sh\nexit 1\n' > "$t/nogh/gh"; chmod +x "$t/nogh/gh"
+git checkout -q -- . 2>/dev/null; git clean -qfd 2>/dev/null
+now=$(date -u '+%Y-%m-%d %H:%M:%S'); old='2026-01-01 00:00:00'
+r=$(nt "1. [wait: x] a\n2. [area: p] b\n"); [ "$r" = 2 ] || fail "next: waiting task not skipped ($r)"
+r=$(nt "1. [claimed $now] [area: p] a\n2. [area: p] b\n3. [area: q] c\n"); [ "$r" = 3 ] || fail "next: live task or its area not skipped ($r)"
+r=$(nt "1. [claimed $old] [area: p] a\n2. b\n"); [ "$r" = 1 ] || fail "next: dead claim not taken over ($r)"
+r=$(nt "1. [claimed $now] [area: all] a\n2. b\n"); [ -z "$r" ] || fail "next: started beside a live area-all task ($r)"
+r=$(nt "1. [claimed $now] a\n2. [area: all] b\n3. c\n"); [ "$r" = 3 ] || fail "next: area-all started beside a live task ($r)"
+r=$(nt "1. [wait: x] a\n"); [ -z "$r" ] || fail "next: offered a waiting task ($r)"
 echo "lane_check: ok"

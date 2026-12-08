@@ -3,6 +3,10 @@
 # shit gets blocked at any step of the way"). A lane can die anywhere (usage limit, refused tool, crash); its claim must
 # never block the next lane, and two live chats must never work one task. One command each, run from degoog/wip:
 #   sh lane.sh claim N   the lane's FIRST push. Exit 9 = task N is live in another chat (or gone): stop, change nothing.
+#   sh lane.sh claim next  (task 27) claims the top startable task and prints its number; exit 9 = nothing startable.
+#                        Startable = under "## Open", no [wait: ...] on its first line, not live, no live task in its
+#                        [area: x] (all = runs alone). For the GitHub-triggered scheduled task (QUICKSTART "Starting
+#                        tasks without the PC"); its claim branch is next-tN-*, which fires that task again for the rest.
 #   sh lane.sh beat      keeps this chat's claim alive: pushes its work in progress to branch lane-tN (build.py runs it
 #                        by itself; release.sh checks it). Exit 9 = another chat took the task over: stop, change nothing.
 #   sh lane.sh save "done: X; next: Y"   after each meaningful step (v209, NEXT task 16): adds the line to this lane's
@@ -82,9 +86,33 @@ check_text() {
 }
 stamp_of() { printf '%s\n' "$1" | sed -n 's/^[0-9]*\. .*\[claimed \([^]]*\)\].*/\1/p'; }
 beat_mins() { d=$(gh api "repos/$R/branches/lane-t$1" --jq .commit.commit.committer.date 2>/dev/null) && [ -n "$d" ] && mins "$d" || echo 999; }
+# task 27: the top startable task's number (same rules as the PC's Start-Lanes: first-line tags only), or nothing
+next_task() {
+  open=$(git show "$ms:degoog/wip/NEXT.md" | awk '/^## /{on=/^## Open/; next} on && /^[0-9]+\. /')
+  busy=" "; free=""
+  for m in $(printf '%s\n' "$open" | sed -n 's/^\([0-9]*\)\. .*/\1/p'); do
+    l=$(printf '%s\n' "$open" | grep -m1 "^$m\. "); st=$(stamp_of "$l")
+    ar=$(printf '%s\n' "$l" | sed -n 's/.*\[area: *\([^] ]*\) *\].*/\1/p'); ar=${ar:--}
+    if [ -n "$st" ] && { [ "$(mins "$st")" -lt $STALE ] || [ "$(beat_mins "$m")" -lt $STALE ]; }; then busy="$busy$ar "; continue; fi
+    case "$l" in *"[wait:"*) continue;; esac
+    free="$free$m:$ar "
+  done
+  case "$busy" in *" all "*) return 0;; esac
+  for f in $free; do
+    ar=${f#*:}
+    if [ "$ar" = all ]; then [ "$busy" = " " ] || continue
+    elif [ "$ar" != - ]; then case "$busy" in *" $ar "*) continue;; esac; fi
+    echo "${f%%:*}"; return 0
+  done
+}
 case "${1:-}" in
+next-task) fetch_main; next_task ;;   # what `claim next` would take (test/lane_check.sh)
 claim)
-  n=${2:?task number}; fetch_main
+  n=${2:?task number or next}; fetch_main; pre=claim
+  if [ "$n" = next ]; then
+    n=$(next_task); pre=next
+    [ -n "$n" ] || { echo "lane: no startable task: stop, change nothing"; exit 9; }
+  fi
   line=$(task_line "$n") || { echo "lane: task $n is not in NEXT.md on main (done or renumbered): stop, change nothing"; exit 9; }
   st=$(stamp_of "$line")
   if [ -n "$st" ]; then
@@ -92,7 +120,7 @@ claim)
     if [ "$a" -lt $STALE ] || [ "$b" -lt $STALE ]; then echo "lane: task $n is live in another chat (claimed $a min ago, last beat $b min ago): stop, change nothing"; exit 9; fi
     echo "lane: task $n's claim ($st) is dead (no sign of life for 30+ min): taking it over"
   fi
-  stamp=$(date -u '+%Y-%m-%d %H:%M:%S'); br="claim-t$n-$(date -u +%H%M%S)"
+  stamp=$(date -u '+%Y-%m-%d %H:%M:%S'); br="$pre-t$n-$(date -u +%H%M%S)"
   tmp=$(mktemp -d); git show "$ms:degoog/wip/NEXT.md" > "$tmp/next"
   # the stamp goes right after "N. ", replacing an old one
   sed -i "s/^$n\. \(\[claimed [^]]*\] \)\{0,1\}/$n. [claimed $stamp] /" "$tmp/next"
@@ -172,5 +200,5 @@ done)
   fi
   rm -f "$cf" "$nf" "$tf" "$sf" "$chf"
   ;;
-*) echo "usage: sh lane.sh claim N | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | done vNNN"; exit 1 ;;
+*) echo "usage: sh lane.sh claim N|next | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | done vNNN"; exit 1 ;;
 esac
