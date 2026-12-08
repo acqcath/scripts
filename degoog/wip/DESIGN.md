@@ -28,3 +28,6 @@ Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
   its size and count need reasons too.
 - Alex: "also can the related searches thing be a toggle. im honestly not finding them too helpful" (second doubt, see
   SNIPPETS.md 2026-12-07). Control's pick: remove it outright rather than add a setting; if Alex wants the toggle, default off.
+- Alex: "why are there two buttons for this. pls lets really focus on design over just making shit pls. this is so so so
+  important". Opened "N from facebook.com" fold shows both "Hide 1 from facebook.com" and "Show less" (same job): one
+  control per action, everywhere something folds or expands. Design quality outranks shipping anything.
