@@ -9,10 +9,10 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
 - Control -> lanes: NEXT.md (tasks, claims, `[wait: <signal>]`), plus the one-line prompt each lane is started with.
 - Lanes -> control: each lane appends ONE line to NEXT.md "## Lane log" in its last PR:
   `- <UTC time> task N: <done vNNN | blocked: why | waiting: signal> ; next: <task numbers now startable or none>`.
-- Lanes -> Alex: only pertinent items (CLAUDE.md "Pertinent news"): a NEXT.md "## Needs Alex" line, shown on degoog's
-  page (v202: a note at the top of Web, every device, every load, until the line is deleted here); no notifications of any kind (Alex, 2026-12-07). Everything else stays in the repo; lane chats end with one word. Since v200 the PC job starts startable tasks itself on each wake
+- Lanes -> Alex: only pertinent items (CLAUDE.md "Pertinent news"): a NEXT.md "## Needs Alex" line, restated here until
+  deleted. This control chat is the ONLY place it reaches Alex, never degoog's pages (task 31); no notifications of any kind (Alex, 2026-12-07). Everything else stays in the repo; lane chats end with one word. Since v200 the PC job starts startable tasks itself on each wake
   (autoupdate-job.ps1 `Start-Lanes`, no count cap, never one task twice, never two in one `[area: x]`, logged in job.txt `lane started`); a
-  failed start becomes a PC note on degoog's page (v202 `Notify`, gone once that task is claimed); nothing ever pops up on the PC (Alex: "all the
+  failed start becomes a PC note on the status feed (v202 `Notify`, gone once that task is claimed); nothing ever pops up on the PC (Alex: "all the
   claude and degoog shit better stay on claude and degoog"). 'go' here is the fallback (PC off or failing). Once Alex has made the GitHub-triggered scheduled
   task (QUICKSTART "Starting tasks without the PC"), releases start tasks without the PC too: never edit or duplicate it with a cron one.
 

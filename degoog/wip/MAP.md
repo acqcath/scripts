@@ -247,36 +247,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :172
   - `doiNames` :176
 
-## server/09-flags.js (217 lines)
+## server/09-flags.js (215 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
   - `needsRead` :12
-  - `waitNum` :22
-  - `waitMet` :23
-  - `needsText` :32
-  - `readFlags` :34
-  - `saveFlags` :35
-  - `flagIssue` :36
-  - `flagOpen` :39
-  - `flagCats` :45
-  - `flagCtxClean` :48
-  - `flagSnapClean` :60
-  - `flagLogClean` :68
-  - `flagUrl` :92
-  - `flagPick` :93
-  - `flagPrompt` :128
-  - `aiAsk` :132
-  - `aiSummaryAsk` :133
-  - `flagCount` :160
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :161
-  - `flagDue` :163
-  - `fixedNews` :166
-  - `flagPrune` :179
-  - `waitsCheck` :185
-  - `pcWrite` :189
-  - `pcListen` :202
-  - `searchSeen` :212
+  - `waitNum` :21
+  - `waitMet` :22
+  - `readFlags` :32
+  - `saveFlags` :33
+  - `flagIssue` :34
+  - `flagOpen` :37
+  - `flagCats` :43
+  - `flagCtxClean` :46
+  - `flagSnapClean` :58
+  - `flagLogClean` :66
+  - `flagUrl` :90
+  - `flagPick` :91
+  - `flagPrompt` :126
+  - `aiAsk` :130
+  - `aiSummaryAsk` :131
+  - `flagCount` :158
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :159
+  - `flagDue` :161
+  - `fixedNews` :164
+  - `flagPrune` :177
+  - `waitsCheck` :183
+  - `pcWrite` :187
+  - `pcListen` :200
+  - `searchSeen` :210
 
 ## server/10-hist.js (116 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -437,7 +436,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :553
   - `rankPart` :560
 
-## server/12-routes.js (659 lines)
+## server/12-routes.js (649 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -450,49 +449,48 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/flag` :92
   - route `/flags` :112
   - route `/fixednews` :142
-  - route `/needsnews` :154
-  - route `/vis` :163
-  - route `/status` :176
-  - route `/needs` :187
-  - route `/seen` :200
-  - route `/shape` :206
-  - route `/askai` :212
-  - route `/glance` :218
-  - route `/sumai` :232
-  - route `/sides` :238
-  - route `/speed` :244
-  - route `/cut` :250
-  - route `/rank` :256
-  - route `/near` :267
-  - route `/fix` :277
-  - route `/qs` :298
-  - route `/relay` :312
-  - route `/sites` :332
-  - route `/why` :350
-  - route `/wd` :355
-  - route `/product` :364
-  - route `/qv` :377
-  - route `/qvs` :385
-  - route `/arch` :394
-  - route `/kp` :402
-  - route `/ctx` :411
-  - route `/sports` :422
-  - route `/cmu` :430
-  - route `/eol` :438
-  - route `/aiimg` :448
-  - route `/seo` :458
-  - route `/history` :469
-  - route `/import` :479
-  - route `/delete` :485
-  - route `/refind` :491
-  - route `/rec` :497
-  - route `/prefs` :502
-  - route `/spd` :508
-  - route `/rkp` :514
-  - route `/perf` :520
-  - route `/learn` :536
-  - route `/yt` :549
-  - route `/hd` :559
+  - route `/vis` :153
+  - route `/status` :166
+  - route `/needs` :177
+  - route `/seen` :190
+  - route `/shape` :196
+  - route `/askai` :202
+  - route `/glance` :208
+  - route `/sumai` :222
+  - route `/sides` :228
+  - route `/speed` :234
+  - route `/cut` :240
+  - route `/rank` :246
+  - route `/near` :257
+  - route `/fix` :267
+  - route `/qs` :288
+  - route `/relay` :302
+  - route `/sites` :322
+  - route `/why` :340
+  - route `/wd` :345
+  - route `/product` :354
+  - route `/qv` :367
+  - route `/qvs` :375
+  - route `/arch` :384
+  - route `/kp` :392
+  - route `/ctx` :401
+  - route `/sports` :412
+  - route `/cmu` :420
+  - route `/eol` :428
+  - route `/aiimg` :438
+  - route `/seo` :448
+  - route `/history` :459
+  - route `/import` :469
+  - route `/delete` :475
+  - route `/refind` :481
+  - route `/rec` :487
+  - route `/prefs` :492
+  - route `/spd` :498
+  - route `/rkp` :504
+  - route `/perf` :510
+  - route `/learn` :526
+  - route `/yt` :539
+  - route `/hd` :549
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -717,7 +715,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `advParse` :321
   - `tools` :333
 
-## page/06-flag.js (497 lines)
+## page/06-flag.js (474 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -734,11 +732,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagBtn` :430
 - **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :447
   - `fixedNote` :451
-  - `needsDraw` :475
-  - `needsNote` :489
-  - `globalThis.__ctSnap` :494
-  - `globalThis.__ctLog` :495
-  - `globalThis.__ctRecBugs` :496
+  - `globalThis.__ctSnap` :471
+  - `globalThis.__ctLog` :472
+  - `globalThis.__ctRecBugs` :473
 
 ## page/07-layout.js (305 lines)
   - `topGap` :5
@@ -859,7 +855,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productPass` :330
   - `sideRow` :380
 
-## page/11-init.js (174 lines)
+## page/11-init.js (172 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
@@ -868,7 +864,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `safe` :53
   - `tabRescue` :58
   - `init` :73
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :130
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
 ## core.js (727 lines)
 - **Sites: registrable domain via the public suffix list** :4
@@ -1096,7 +1092,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1177 lines)
+## custom.css (1173 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1205,21 +1201,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Loading placeholders in the shape of what comes (script :1043
 - A picture tile's frame before (and, on screen, after) its picture arrives :1057
 - "Fixed" note (page/06 fixedNote) :1065
-- Needs Alex (v202) :1068
-- The tab row and the Tools fields under it always sit above the results for taps :1080
-- v161 :1083
-- v187 ⚑ (the user :1088
-- Settings page (v206, NEXT task 12) :1094
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1099
-- Top box :1102
-- Facts :1118
-- AI spot :1127
-- Meaning chips :1131
-- Related searches :1138
-- Box headings ("More from <site>", Discussions, Videos :1147
-- Wide windows (v210, task 13e :1153
-- v212 (SNIPPETS 2026-12-06 picks) :1159
-- v222 :1164
+- The tab row and the Tools fields under it always sit above the results for taps :1076
+- v161 :1079
+- v187 ⚑ (the user :1084
+- Settings page (v206, NEXT task 12) :1090
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1095
+- Top box :1098
+- Facts :1114
+- AI spot :1123
+- Meaning chips :1127
+- Related searches :1134
+- Box headings ("More from <site>", Discussions, Videos :1143
+- Wide windows (v210, task 13e :1149
+- v212 (SNIPPETS 2026-12-06 picks) :1155
+- v222 :1160
 
 ## vision/app.py (302 lines)
   - `load` :21

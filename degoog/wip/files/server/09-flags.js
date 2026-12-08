@@ -7,15 +7,14 @@
 const flagsFile = () => `${DIR}/flags.json`, issueFile = () => `${DIR}/update-issue.txt`;
 // The installer's last "install timing (s)" line (written by ../install.ps1 after its self-check), shown in status and reports
 const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timing.txt`, "utf8").trim().slice(0, 300); } catch { return ""; } };
-// Needs Alex (v202, NEXT task 8): what only Alex can do, from the PC job (needs.json: NEXT.md "## Needs Alex" lines in
-// `next`, the PC's own notes in `pc`, each "<UTC> <message, action last>"); shown at the top of Web until they leave the file
+// The PC job's part of the status feed (needs.json): its own notes (`pc`, feed `needsPc`), lane starts, waits. Only for
+// the control chat: nothing from it is ever shown on degoog's pages (Alex, 2026-12-07, NEXT task 31).
 export const needsRead = () => {
   try {
     const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String((x && x.value !== undefined ? x.value : x) || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
-    return { next: clean(j.next), pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) }; // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
-  } catch { return { next: [], pc: [], lanes: [], waits: [] }; }
+    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) }; // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
+  } catch { return { pc: [], lanes: [], waits: [] }; }
 };
-// the date in front of each line is for the repo; the page shows the message alone
 // NEXT task 28: a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still
 // starts its task. Clauses joined by " or ": a.b>=30 | a.b=text | a.b~text | a.*>=30 x5 (5+ children pass). A number
 // is read from 30, "n30 ...", "7/30" (the 30) or {n: 30}.
@@ -29,7 +28,6 @@ export const waitMet = (st, expr) => String(expr || "").split(/\s+or\s+/).some((
   const pass = (x) => op === ">=" ? waitNum(x) >= +want : op === "=" ? String(x) === want : (typeof x === "string" ? x : JSON.stringify(x)).includes(want);
   return star ? Object.values(v).filter(pass).length >= +(k || 1) : pass(v);
 });
-export const needsText = (l) => String(l).replace(/^\s*\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?\s*(?:UTC|Z)?\s*[:\-–]?\s*/, "").trim();
 let FLAGS = null;
 const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs.readFileSync(flagsFile(), "utf8")); FLAGS = j && Array.isArray(j.list) ? j : { list: [], issueAt: 0 }; } catch { FLAGS = { list: [], issueAt: 0 }; } return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
