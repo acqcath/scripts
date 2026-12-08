@@ -21,6 +21,7 @@ test("flag: prompt fits Claude's link, dropping snippets then older reports, nev
 
 // The ⚑ in the tab row: Save stores; the count shows on the ⚑; Send is a claude.ai/code link with everything waiting
 import fs from "node:fs";
+import * as srv from "../files/index.js";
 import { Window } from "happy-dom";
 test("flag: ⚑ box saves; no count, no send link", async () => {
   const win = new Window({ url: "https://degoog.local/search?q=nike%20shoes" });
@@ -345,4 +346,86 @@ test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits ar
   expect(srv.needsRead().pc).toEqual(["a b"]);
   expect(srv.needsRead().lanes).toEqual(["lane started: task 3"]);
   expect(srv.needsRead().waits).toEqual([{ n: "24", when: "actw.at=456/456" }]);
+});
+
+// NEXT task 33 (Alex: "i just got a couldnt send error in reports"): degoog restarting for an update never fails a report
+const outPage = async (win, answer, other) => {
+  const { document } = win;
+  document.body.innerHTML = '<div id="results-header"><div id="results-search-bar"></div><a id="nav-settings-results" href="/settings"></a></div><div id="results-tabs"><div class="results-tab active" data-type="web">All</div></div><div id="results-list"><div class="result-item" data-result-url="https://www.nike.com/"><a class="result-title" href="https://www.nike.com/">Nike</a></div></div>';
+  win.fetch = async (url, init) => {
+    const q = init && init.body ? JSON.parse(init.body).query || "" : "";
+    if (other && String(url).startsWith("/api/settings/")) return other(String(url), init);
+    const a = /bridge flag __body/.test(q) ? answer(JSON.parse(new URLSearchParams(q.replace(/^!cleantitles bridge flag /, "")).get("__body"))) : { out: {} };
+    return new win.Response(JSON.stringify({ html: JSON.stringify(a.out || {}) }), { status: a.status || 200 });
+  };
+  class MO { observe() {} disconnect() {} takeRecords() { return []; } }
+  const scope = new Proxy(win, { has: () => true, get: (t, k) => { if (k === "MutationObserver") return MO; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; }, set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.__ctAIW = win.__ctAIW = new Map(); globalThis.__ctPUBW = win.__ctPUBW = new Map();
+  new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8")}\n}`)(scope);
+  await new Promise((r) => setTimeout(r, 30));
+  return async (note) => {
+    document.getElementById("ct-flag").click();
+    const box = document.getElementById("ct-flagbox");
+    box.querySelector("textarea").value = note;
+    box.dispatchEvent(new win.Event("submit", { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 30));
+  };
+};
+test("flag: unsent while degoog is down, sent by itself after a reload, once; the error only for a real refusal", async () => {
+  const url = "https://degoog.local/search?q=nike%20shoes", got = [];
+  // restarting: no connection, then 502 from in front of it, then up but the plugin not loaded yet
+  for (const down of [() => { throw new TypeError("Load failed"); }, () => ({ status: 502 }), () => ({ status: 404 })]) {
+    const a = new Window({ url });
+    await (await outPage(a, down))("broken");
+    expect(a.document.getElementById("ct-flagbox")).toBe(null); // no "Couldn't send"
+    const kept = a.localStorage.getItem("ct-outbox");
+    expect(JSON.parse(kept).length).toBe(1);
+    await a.happyDOM.close();
+    const b = new Window({ url }); // the reload
+    b.localStorage.setItem("ct-outbox", kept);
+    const n = got.length;
+    await outPage(b, (d) => { got.push(d); return { out: { n: 1 } }; });
+    expect(got.length).toBe(n + 1); expect(got[n].note).toBe("broken"); expect(got[n].cid).toBeTruthy();
+    expect(b.localStorage.getItem("ct-outbox")).toBe(null);
+    b.dispatchEvent(new b.Event("online")); b.dispatchEvent(new b.Event("pageshow"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(got.length).toBe(n + 1);
+    await b.happyDOM.close();
+  }
+  const w = new Window({ url });
+  await (await outPage(w, () => ({ status: 413 })))("too big");
+  expect(w.document.querySelector("#ct-flagbox .ct-flag-st").textContent).toBe("Couldn't send. Try again.");
+  expect(w.document.querySelector("#ct-flagbox textarea").value).toBe("too big");
+  expect(w.localStorage.getItem("ct-outbox")).toBe(null);
+  await w.happyDOM.close();
+});
+test("flag: the server saves a report sent twice only once, with the time it was sent", async () => {
+  const dir = fs.mkdtempSync("/tmp/ctflag-");
+  srv._setDegoog(null, dir);
+  const at = Date.now() - 60000;
+  const send = () => srv.default.execute(`bridge flag ${new URLSearchParams({ __body: JSON.stringify({ cid: "c-1", at, q: "once only", note: "x" }) })}`);
+  await send(); await send();
+  const list = JSON.parse(fs.readFileSync(`${dir}/flags.json`, "utf8")).list.filter((f) => f.q === "once only");
+  expect(list.length).toBe(1); expect(list[0].t).toBe(at);
+});
+test("flag: a Prefer/Lower/Hide tap while degoog is down is kept and saved by itself", async () => {
+  const url = "https://degoog.local/search?q=nike%20shoes", sent = [];
+  const tap = async (win) => {
+    win.document.getElementById("results-list").insertAdjacentHTML("beforeend", '<div class="result-actions" data-host="nike.com"><div class="result-actions-menu"><div class="ct-seg"><button class="ct-seg-b" data-ct-site="lower">Lower</button></div></div></div>');
+    win.document.querySelector(".ct-seg-b").click();
+    await new Promise((r) => setTimeout(r, 30));
+  };
+  const a = new Window({ url });
+  await outPage(a, () => ({ out: {} }), () => { throw new TypeError("Load failed"); });
+  await tap(a);
+  expect(a.document.querySelector(".ct-seg-note")).toBe(null);
+  const kept = a.localStorage.getItem("ct-outbox");
+  expect(JSON.parse(kept)[0].d).toEqual({ site: "nike.com", pref: "lower", was: false });
+  await a.happyDOM.close();
+  const b = new Window({ url });
+  b.localStorage.setItem("ct-outbox", kept);
+  await outPage(b, () => ({ out: {} }), (u, init) => { sent.push(JSON.parse(init.body)); return new b.Response("{}"); });
+  expect(sent.map((x) => x.source)).toEqual(["nike.com"]);
+  expect(b.localStorage.getItem("ct-outbox")).toBe(null);
+  await b.happyDOM.close();
 });

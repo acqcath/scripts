@@ -36,12 +36,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-33. [claimed 2026-12-08 02:42:34] [small] [area: flags] A report never fails because of an update (Alex, 2026-12-07: "i just got a couldnt send error in reports
-   ... whyd that happen"; the time matches the v225 install restarting degoog, not proven). The page (files/page/06-flag.js,
-   the send behind "Couldn't send. Try again.") should keep an unsent report on the device and send it by itself once degoog
-   answers again (across reloads, never twice), with nothing to retap; the error shows only for a real refusal. Check the other
-   page->server writes for the same hole. Add the GATE.md regression check. Task 18 runs alongside: it leaves report sending to you.
-
 32. [small] [area: pcjob] [wait: redesign approved by Alex, then control chat; needs a PowerShell parse check, which the safety check refused to lanes; when: manual] Leftover of
    task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
@@ -162,3 +156,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-08 02:40 task 28: t28-pcjob merged by control after Alex OK'd the syntax check (parses with 0 errors) ; next: none
 - 2026-12-08 02:39 task 31 (remove the needs-you note): done v225 (tell Alex: the "things need you" note is gone from degoog; Needs Alex lines and PC notes now reach you only in the control chat; PC job cleanup left as task 32, nothing visible) (cost $0.76 sonnet-5-5, 18 req, 42% before first edit) ; next: none
 - 2026-12-08 02:50 task 18 (principles audit) part 1: done v226 (what Alex will notice: the plain quoted-sentence box with 'Found on' is gone, results start right under the tabs when there's no answer; on the phone the selected tab (e.g. Videos) is always in view; Images 'folded' button lines up with the pictures) (cost $1.75 sonnet-5-5, 56 req, 20% before first edit) ; next: 18, 34
+- 2026-12-08 02:46 task 33: done v227 (a report sent while degoog restarts for an update is kept on the device and sent by itself, once; same for Prefer/Lower/Hide and "Not for this topic"; "Couldn't send" only if degoog refuses it) ; next: none

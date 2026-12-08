@@ -66,7 +66,7 @@ document.addEventListener("click", async (e) => {
   e.stopPropagation();
   const q = String(curQ() || "").trim().toLowerCase();
   if (!q) return;
-  if (b.dataset.ctPers === "x") await bridge("rec", {}, JSON.stringify({ k: "x", q })).catch(() => {});
+  if (b.dataset.ctPers === "x") { outAdd("rec", JSON.stringify({ k: "x", q })); await Promise.race([outFlush(), new Promise((r) => setTimeout(r, 1500))]); }
   try { const a = JSON.parse(sessionStorage.getItem("ct-gord") || "[]"); if (!a.includes(q)) a.push(q); sessionStorage.setItem("ct-gord", JSON.stringify(a.slice(-50))); } catch {}
   location.reload();
 }, true);
@@ -98,22 +98,22 @@ const settingsFetch = (path, body) => {
   if (tok) h["x-settings-token"] = tok;
   return fetch(path, body ? { method: "POST", headers: h, credentials: "same-origin", body: JSON.stringify(body) } : { headers: h, credentials: "same-origin" });
 };
-// Returns "" when saved, else what to tell the user
-const saveSite = async (site, pref) => {
+// Returns "" when saved, null when degoog didn't answer (the outbox keeps it), else what to tell the user
+const saveSite = async (site, pref, wasHidden) => {
+  const bad = (r) => (r.status === 401 ? "Sign in to Settings first" : r.status === 404 || r.status === 429 || r.status >= 500 ? null : "Couldn't save");
   try {
-    if (SITES[site] === "hide" && pref !== "hide") {
+    if (wasHidden && pref !== "hide") {
       const g = await settingsFetch("/api/settings/general");
-      if (g.status === 401) return "Sign in to Settings first";
-      if (!g.ok) return "Couldn't save";
+      if (!g.ok) return bad(g);
       const j = await g.json();
       // degoog leaves a very long list out of this answer: writing it back would erase it
       if (j.degoogOversizedFields && j.degoogOversizedFields.domainBlockList) return "Block list too long: change it in Settings";
       const w = await settingsFetch("/api/settings/field", { key: "domainBlockList", value: CT.unblockText(j.domainBlockList || "", site) });
-      if (!w.ok) return w.status === 401 ? "Sign in to Settings first" : "Couldn't save";
+      if (!w.ok) return bad(w);
     }
     const r = await settingsFetch("/api/settings/domain-action", pref === "hide" ? { kind: "block", source: site } : { kind: "score", source: site, score: CT.SITE_SCORE[pref] });
-    return r.ok ? "" : r.status === 401 ? "Sign in to Settings first" : "Couldn't save";
-  } catch { return "Couldn't save"; }
+    return r.ok ? "" : bad(r);
+  } catch { return null; }
 };
 document.addEventListener("click", async (e) => {
   const b = e.target.closest && e.target.closest(".ct-seg-b");
@@ -124,8 +124,14 @@ document.addEventListener("click", async (e) => {
   const site = siteOf(wrap ? wrap.dataset.host : ""), pref = b.dataset.ctSite;
   if (!site || !seg || seg.dataset.busy) return;
   seg.dataset.busy = "1";
-  const msg = await saveSite(site, pref);
+  // a newer choice for this site replaces one still waiting to be sent
+  const mine = (x) => x.k === "site" && x.d.site === site;
+  const was = SITES[site] === "hide" || outAll().some((x) => mine(x) && x.d.was);
+  outDrop(mine);
+  let msg = await saveSite(site, pref, was);
   delete seg.dataset.busy;
+  // no answer: kept and sent later, and the page follows your tap now
+  if (msg === null) { outAdd("site", { site, pref, was }); outFlush(); msg = ""; }
   // Problem: said inside the menu, which stays open (fixed-height line, so the menu doesn't change size twice)
   let note = menu && menu.querySelector(".ct-seg-note");
   if (msg) { if (!note && menu) { note = mk("div", "ct-seg-note"); seg.after(note); } if (note) note.textContent = msg; return; }
@@ -133,7 +139,7 @@ document.addEventListener("click", async (e) => {
   if (pref === "normal") delete SITES[site]; else SITES[site] = pref;
   saveSites();
   // The server reads the lists again, so the Settings list shows this choice too
-  bridge("sites", {}).then(takeSites).catch(() => {});
+  if (!outAll().some(mine)) bridge("sites", {}).then(takeSites).catch(() => {});
   if (menu) menu.hidden = true;
   const tg = wrap && wrap.querySelector(".result-actions-toggle");
   if (tg) tg.setAttribute("aria-expanded", "false");

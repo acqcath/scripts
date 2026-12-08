@@ -378,20 +378,11 @@ const flagBox = (btn) => {
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
-    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
-    // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
-    // with the note and choices as they were, saying so.
+    const body = JSON.stringify({ cid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
+    // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
+    // until degoog answers. The box only comes back if degoog refuses it.
     sent = true; t.blur(); close();
-    const back = () => {
-      if (document.getElementById("ct-flagbox")) return;
-      flagBox(btn);
-      const b = document.getElementById("ct-flagbox");
-      if (!b) return;
-      b.querySelector("textarea").value = note;
-      for (const c of cats) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
-      const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
-    };
-    bridge("flag", {}, body).then((j) => { if (!j) back(); }).catch(back);
+    outAdd("flag", body); outFlush();
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -411,6 +402,70 @@ const flagBox = (btn) => {
   if (vv) { vv.addEventListener("resize", place); vv.addEventListener("scroll", place); }
   if (!TOUCH.matches) t.focus();
 };
+// A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
+const flagRefused = (body) => {
+  let d; try { d = JSON.parse(body); } catch { return; }
+  const dk = String(d.q || "").trim().toLowerCase(), btn = document.getElementById("ct-flag");
+  if (!btn || String(curQ() || "").trim().toLowerCase() !== dk) {
+    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
+    return;
+  }
+  if (document.getElementById("ct-flagbox")) return;
+  flagBox(btn);
+  const b = document.getElementById("ct-flagbox");
+  if (!b) return;
+  b.querySelector("textarea").value = d.note || "";
+  for (const c of d.cats || []) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
+  const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
+};
+// ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====
+// A report, a Prefer/Lower/Hide choice or "Not for this topic" that degoog didn't answer stays on this device and is
+// sent by itself once it answers (retried while this page is open, and by the next degoog page), then forgotten.
+// A sender answers "" = done, null = no answer yet, anything else = degoog said no (never retried).
+const OUTBOX = "ct-outbox";
+let outMem = []; // only what the browser's storage wouldn't take
+const outStored = () => { try { const a = JSON.parse(localStorage.getItem(OUTBOX) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+const outAll = () => [...outStored(), ...outMem];
+const outSave = (a) => { if (a.length) localStorage.setItem(OUTBOX, JSON.stringify(a)); else localStorage.removeItem(OUTBOX); };
+const outAdd = (k, d) => {
+  const it = { id: `${Date.now()}-${Math.random()}`, t: Date.now(), k, d };
+  try { outSave([...outStored(), it]); } catch { outMem.push(it); }
+};
+const outDrop = (gone) => {
+  outMem = outMem.filter((x) => !gone(x));
+  try { outSave(outStored().filter((x) => !gone(x))); } catch {}
+};
+// Refused = the route's own error, or the server turning the request itself down; anything else (no connection, 404
+// before the plugin is loaded, 502 from in front of it) is degoog not being there yet
+const post = (route, body) => bridgeReq(route, {}, body).then(async (r) => {
+  if (!r.ok) return [400, 403, 413, 414, 422].includes(r.status) ? "refused" : null;
+  const j = bridgeOut(await r.json());
+  return !j ? null : j.status >= 400 ? "refused" : "";
+});
+const OUT_SEND = { flag: (d) => post("flag", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
+let outRun = null, outTimer = 0, outWait = 2000;
+const outFlush = () => outRun || (outRun = (async () => {
+  clearTimeout(outTimer);
+  const tried = new Set();
+  for (let it; (it = outAll().find((x) => !tried.has(x.id))); ) {
+    tried.add(it.id);
+    const id = it.id, fresh = Date.now() - it.t < 7 * 864e5 && OUT_SEND[it.k];
+    let res = "";
+    if (fresh) try { res = await Promise.race([OUT_SEND[it.k](it.d), new Promise((r) => setTimeout(() => r(null), 20000))]); } catch { res = null; }
+    if (res === null) continue;
+    outDrop((x) => x.id === id);
+    if (res && it.k === "flag") safe("flagRefused", () => flagRefused(it.d));
+    if (fresh && it.k === "site") bridge("sites", {}).then(takeSites).catch(() => {});
+  }
+})().catch(() => {}).then(() => {
+  outRun = null;
+  if (!outAll().length) { outWait = 2000; return; }
+  outTimer = setTimeout(outFlush, outWait);
+  outWait = Math.min(outWait * 2, 30000);
+}));
+const outNow = () => { if (document.visibilityState !== "hidden" && outAll().length) { outWait = 2000; outFlush(); } };
+addEventListener("online", outNow); addEventListener("pageshow", outNow); document.addEventListener("visibilitychange", outNow);
+setTimeout(outNow);
 // ⚑ sits in the header right after the settings gear (same round button); its box still opens over the results
 const flagPlace = () => {
   const f = document.getElementById("ct-flag"), g = document.getElementById("nav-settings-results");

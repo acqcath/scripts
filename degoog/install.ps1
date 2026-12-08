@@ -4167,9 +4167,17 @@ export const routes = [
       const q = String(b.q || "").trim().slice(0, 300);
       if (!q) return jsonOut({ n: flagCount() });
       const F = readFlags(), now = Date.now();
+      // the page sends again until it hears back (cid = that one report): never saved twice
+      const cid = String(b.cid || "").slice(0, 40);
+      if (cid) {
+        if ((F.cids || []).includes(cid)) return jsonOut({ n: flagCount() });
+        F.cids = [...(F.cids || []), cid].slice(-200);
+      }
+      // a report that waited for degoog keeps the time you sent it
+      const at = +b.at > now - 7 * 864e5 && +b.at <= now ? +b.at : now;
       // ids stay unique even for two saves in the same millisecond
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
-      F.list.push({ id, t: now, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
+      F.list.push({ id, t: at, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
         page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) F.list = F.list.slice(-500);
@@ -5518,8 +5526,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v226
-const CT_VER = "v226";
+// clean-titles v227
+const CT_VER = "v227";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7372,19 +7380,21 @@ return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, ded
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
-const bridge = (route, params = {}, body) => {
+const bridgeReq = (route, params, body) => {
   const qs = new URLSearchParams(params);
   if (body !== undefined) qs.set("__body", body);
-  const q = `!cleantitles bridge ${route} ${qs}`;
-  // Always POST: on iPhone the GET form failed ("Load failed") while POST got through
-  const req = fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }), cache: "no-store", ...(body !== undefined && body.length < 50000 ? { keepalive: true } : {}) });
-  return req.then((r) => (r.ok ? r.json() : null)).then((j) => {
-    if (!j || typeof j.html !== "string") return null;
-    const t = document.createElement("textarea");
-    t.innerHTML = j.html;
-    try { return JSON.parse(t.value); } catch { return null; }
-  });
+  const payload = JSON.stringify({ query: `!cleantitles bridge ${route} ${qs}` });
+  // Always POST: on iPhone the GET form failed ("Load failed") while POST got through.
+  // keepalive has a 64 KB limit on what is actually sent (encoded, often 2-3x the body): over it the browser refuses
+  return fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, cache: "no-store", ...(body !== undefined && payload.length < 60000 ? { keepalive: true } : {}) });
 };
+const bridgeOut = (j) => {
+  if (!j || typeof j.html !== "string") return null;
+  const t = document.createElement("textarea");
+  t.innerHTML = j.html;
+  try { return JSON.parse(t.value); } catch { return null; }
+};
+const bridge = (route, params = {}, body) => bridgeReq(route, params, body).then((r) => (r.ok ? r.json() : null)).then(bridgeOut);
 // Personalized results (M1, Settings; default off), as the server last said (ct-show, page/08). Off: nothing about
 // your searches is kept in this browser past the open tab (KEEP = sessionStorage), and what earlier versions kept
 // is deleted; on: localStorage, and the recorder (page/03) sends the results you open to your server.
@@ -9074,7 +9084,7 @@ document.addEventListener("click", async (e) => {
   e.stopPropagation();
   const q = String(curQ() || "").trim().toLowerCase();
   if (!q) return;
-  if (b.dataset.ctPers === "x") await bridge("rec", {}, JSON.stringify({ k: "x", q })).catch(() => {});
+  if (b.dataset.ctPers === "x") { outAdd("rec", JSON.stringify({ k: "x", q })); await Promise.race([outFlush(), new Promise((r) => setTimeout(r, 1500))]); }
   try { const a = JSON.parse(sessionStorage.getItem("ct-gord") || "[]"); if (!a.includes(q)) a.push(q); sessionStorage.setItem("ct-gord", JSON.stringify(a.slice(-50))); } catch {}
   location.reload();
 }, true);
@@ -9106,22 +9116,22 @@ const settingsFetch = (path, body) => {
   if (tok) h["x-settings-token"] = tok;
   return fetch(path, body ? { method: "POST", headers: h, credentials: "same-origin", body: JSON.stringify(body) } : { headers: h, credentials: "same-origin" });
 };
-// Returns "" when saved, else what to tell the user
-const saveSite = async (site, pref) => {
+// Returns "" when saved, null when degoog didn't answer (the outbox keeps it), else what to tell the user
+const saveSite = async (site, pref, wasHidden) => {
+  const bad = (r) => (r.status === 401 ? "Sign in to Settings first" : r.status === 404 || r.status === 429 || r.status >= 500 ? null : "Couldn't save");
   try {
-    if (SITES[site] === "hide" && pref !== "hide") {
+    if (wasHidden && pref !== "hide") {
       const g = await settingsFetch("/api/settings/general");
-      if (g.status === 401) return "Sign in to Settings first";
-      if (!g.ok) return "Couldn't save";
+      if (!g.ok) return bad(g);
       const j = await g.json();
       // degoog leaves a very long list out of this answer: writing it back would erase it
       if (j.degoogOversizedFields && j.degoogOversizedFields.domainBlockList) return "Block list too long: change it in Settings";
       const w = await settingsFetch("/api/settings/field", { key: "domainBlockList", value: CT.unblockText(j.domainBlockList || "", site) });
-      if (!w.ok) return w.status === 401 ? "Sign in to Settings first" : "Couldn't save";
+      if (!w.ok) return bad(w);
     }
     const r = await settingsFetch("/api/settings/domain-action", pref === "hide" ? { kind: "block", source: site } : { kind: "score", source: site, score: CT.SITE_SCORE[pref] });
-    return r.ok ? "" : r.status === 401 ? "Sign in to Settings first" : "Couldn't save";
-  } catch { return "Couldn't save"; }
+    return r.ok ? "" : bad(r);
+  } catch { return null; }
 };
 document.addEventListener("click", async (e) => {
   const b = e.target.closest && e.target.closest(".ct-seg-b");
@@ -9132,8 +9142,14 @@ document.addEventListener("click", async (e) => {
   const site = siteOf(wrap ? wrap.dataset.host : ""), pref = b.dataset.ctSite;
   if (!site || !seg || seg.dataset.busy) return;
   seg.dataset.busy = "1";
-  const msg = await saveSite(site, pref);
+  // a newer choice for this site replaces one still waiting to be sent
+  const mine = (x) => x.k === "site" && x.d.site === site;
+  const was = SITES[site] === "hide" || outAll().some((x) => mine(x) && x.d.was);
+  outDrop(mine);
+  let msg = await saveSite(site, pref, was);
   delete seg.dataset.busy;
+  // no answer: kept and sent later, and the page follows your tap now
+  if (msg === null) { outAdd("site", { site, pref, was }); outFlush(); msg = ""; }
   // Problem: said inside the menu, which stays open (fixed-height line, so the menu doesn't change size twice)
   let note = menu && menu.querySelector(".ct-seg-note");
   if (msg) { if (!note && menu) { note = mk("div", "ct-seg-note"); seg.after(note); } if (note) note.textContent = msg; return; }
@@ -9141,7 +9157,7 @@ document.addEventListener("click", async (e) => {
   if (pref === "normal") delete SITES[site]; else SITES[site] = pref;
   saveSites();
   // The server reads the lists again, so the Settings list shows this choice too
-  bridge("sites", {}).then(takeSites).catch(() => {});
+  if (!outAll().some(mine)) bridge("sites", {}).then(takeSites).catch(() => {});
   if (menu) menu.hidden = true;
   const tg = wrap && wrap.querySelector(".result-actions-toggle");
   if (tg) tg.setAttribute("aria-expanded", "false");
@@ -9781,20 +9797,11 @@ const flagBox = (btn) => {
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
-    const body = JSON.stringify({ q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
-    // Gone the moment Send is tapped (v110); saved in the background. Only if that fails does the box come back,
-    // with the note and choices as they were, saying so.
+    const body = JSON.stringify({ cid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
+    // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
+    // until degoog answers. The box only comes back if degoog refuses it.
     sent = true; t.blur(); close();
-    const back = () => {
-      if (document.getElementById("ct-flagbox")) return;
-      flagBox(btn);
-      const b = document.getElementById("ct-flagbox");
-      if (!b) return;
-      b.querySelector("textarea").value = note;
-      for (const c of cats) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
-      const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
-    };
-    bridge("flag", {}, body).then((j) => { if (!j) back(); }).catch(back);
+    outAdd("flag", body); outFlush();
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -9814,6 +9821,70 @@ const flagBox = (btn) => {
   if (vv) { vv.addEventListener("resize", place); vv.addEventListener("scroll", place); }
   if (!TOUCH.matches) t.focus();
 };
+// A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
+const flagRefused = (body) => {
+  let d; try { d = JSON.parse(body); } catch { return; }
+  const dk = String(d.q || "").trim().toLowerCase(), btn = document.getElementById("ct-flag");
+  if (!btn || String(curQ() || "").trim().toLowerCase() !== dk) {
+    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
+    return;
+  }
+  if (document.getElementById("ct-flagbox")) return;
+  flagBox(btn);
+  const b = document.getElementById("ct-flagbox");
+  if (!b) return;
+  b.querySelector("textarea").value = d.note || "";
+  for (const c of d.cats || []) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
+  const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
+};
+// ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====
+// A report, a Prefer/Lower/Hide choice or "Not for this topic" that degoog didn't answer stays on this device and is
+// sent by itself once it answers (retried while this page is open, and by the next degoog page), then forgotten.
+// A sender answers "" = done, null = no answer yet, anything else = degoog said no (never retried).
+const OUTBOX = "ct-outbox";
+let outMem = []; // only what the browser's storage wouldn't take
+const outStored = () => { try { const a = JSON.parse(localStorage.getItem(OUTBOX) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+const outAll = () => [...outStored(), ...outMem];
+const outSave = (a) => { if (a.length) localStorage.setItem(OUTBOX, JSON.stringify(a)); else localStorage.removeItem(OUTBOX); };
+const outAdd = (k, d) => {
+  const it = { id: `${Date.now()}-${Math.random()}`, t: Date.now(), k, d };
+  try { outSave([...outStored(), it]); } catch { outMem.push(it); }
+};
+const outDrop = (gone) => {
+  outMem = outMem.filter((x) => !gone(x));
+  try { outSave(outStored().filter((x) => !gone(x))); } catch {}
+};
+// Refused = the route's own error, or the server turning the request itself down; anything else (no connection, 404
+// before the plugin is loaded, 502 from in front of it) is degoog not being there yet
+const post = (route, body) => bridgeReq(route, {}, body).then(async (r) => {
+  if (!r.ok) return [400, 403, 413, 414, 422].includes(r.status) ? "refused" : null;
+  const j = bridgeOut(await r.json());
+  return !j ? null : j.status >= 400 ? "refused" : "";
+});
+const OUT_SEND = { flag: (d) => post("flag", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
+let outRun = null, outTimer = 0, outWait = 2000;
+const outFlush = () => outRun || (outRun = (async () => {
+  clearTimeout(outTimer);
+  const tried = new Set();
+  for (let it; (it = outAll().find((x) => !tried.has(x.id))); ) {
+    tried.add(it.id);
+    const id = it.id, fresh = Date.now() - it.t < 7 * 864e5 && OUT_SEND[it.k];
+    let res = "";
+    if (fresh) try { res = await Promise.race([OUT_SEND[it.k](it.d), new Promise((r) => setTimeout(() => r(null), 20000))]); } catch { res = null; }
+    if (res === null) continue;
+    outDrop((x) => x.id === id);
+    if (res && it.k === "flag") safe("flagRefused", () => flagRefused(it.d));
+    if (fresh && it.k === "site") bridge("sites", {}).then(takeSites).catch(() => {});
+  }
+})().catch(() => {}).then(() => {
+  outRun = null;
+  if (!outAll().length) { outWait = 2000; return; }
+  outTimer = setTimeout(outFlush, outWait);
+  outWait = Math.min(outWait * 2, 30000);
+}));
+const outNow = () => { if (document.visibilityState !== "hidden" && outAll().length) { outWait = 2000; outFlush(); } };
+addEventListener("online", outNow); addEventListener("pageshow", outNow); document.addEventListener("visibilitychange", outNow);
+setTimeout(outNow);
 // ⚑ sits in the header right after the settings gear (same round button); its box still opens over the results
 const flagPlace = () => {
   const f = document.getElementById("ct-flag"), g = document.getElementById("nav-settings-results");
@@ -13940,7 +14011,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v226): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v227): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
