@@ -1371,7 +1371,10 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
     { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
     { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
   ];
-  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "thing", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Origin", v: "Example Isles" }] };
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }] };
+  // v234 (Round 2 rule 10): the same card with a cut kind (animal / "other": no type) is no card at all
+  const cut = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, type: "" } }, delay: 5 } } });
+  expect(cut.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]')).toBeNull();
   const a = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
   expect(a.errors).toEqual([]);
   const top = a.document.querySelectorAll("#at-a-glance > .ct-ans");

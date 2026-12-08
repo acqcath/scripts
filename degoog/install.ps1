@@ -132,7 +132,6 @@ export const CARD_KINDS = {
   game: ["Made by", "Released", "Platforms"],
   band: ["Origin", "Formed", "Genre"],
   software: ["Made by", "Latest version", "Runs on", "Price"],
-  animal: ["Conservation status"],
   medication: ["Used for", "Side effects"],
   product: ["Price", "Rating", "Released", "Made by", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "OS"],
   recipe: ["Total time", "Serves", "Calories", "Rating"],
@@ -629,7 +628,7 @@ const KP_TYPES = [
   ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
   // v231 (task 41(c)): apps, programs and programming languages are one kind, software
   ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
-  ["animal", ["Q16521"], [["Conservation status", "P141"]]],
+  // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
   // effects, best-ranked first, labelled as what they are)
   ["medication", ["Q12140", "Q28885102"], [["Used for", "P2175", 2], ["Side effects", "P1909", 2]]],
@@ -641,9 +640,6 @@ const KP_TYPES = [
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
-// Any other kind of thing (v140): the at-a-glance facts it has, from the properties most things of that kind are
-// summed up by (who made it, when, what it belongs to, where), in that order, so no kind ends up with an empty card
-const KP_ANY = [["By", "P175|P50|P170|P178|P86|P112", 2], ["Part of", "P361"], ["Released", "P577", 1, "year"], ["Founded", "P571", 1, "year"], ["Length", "P2047"], ["Genre", "P136"], ["Country", "P17"], ["Location", "P131"], ["Headquarters", "P159"]];
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
 const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
@@ -656,7 +652,7 @@ export const kpPlan = (ent, up = {}) => {
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
   const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y))));
   const rows = [];
-  for (const [k, props, max = 1, fmt = ""] of t ? t[2] : KP_ANY) {
+  for (const [k, props, max = 1, fmt = ""] of t ? t[2] : []) { // v234: no KP_ANY, the "other" kind is cut (rule 10)
     for (const prop of props.split("|")) {
       const vals = wdBest(cl[prop]).map(wdValue).filter(Boolean).slice(0, max);
       if (vals.length) { rows.push({ k, prop, vals, max, ...(fmt ? { fmt } : {}) }); break; }
@@ -814,7 +810,10 @@ const kpCard = async (h, ent) => {
     }
     const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
-    try { if (!probeKind(h.label || plan.title)) fillAdd("s", plan.type || "other", kindFacts(plan.type, facts)); } catch {}
+    // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
+    // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
+    if (!plan.type) facts = [];
+    try { if (plan.type && !probeKind(h.label || plan.title)) fillAdd("s", plan.type, kindFacts(plan.type, facts)); } catch {}
     v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
   }
   return v;
@@ -3598,7 +3597,7 @@ const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "p
 const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
   'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "sum": one plain sentence under 25 words in your own words.\n' +
   'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context.\n' +
-  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, software (apps, programs and programming languages), medication, animal): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
+  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, software (apps, programs and programming languages), medication): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
   GL_KINDS + 
   'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
   'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
@@ -5587,8 +5586,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v232
-const CT_VER = "v232";
+// clean-titles v234
+const CT_VER = "v234";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6988,6 +6987,33 @@ const kpMatch = (title, urls, hosts = [], desc = "") => {
   });
   return { ok, wiki };
 };
+// v234 (NEXT task 41(d), Alex 2026-12-08: a perfume search got a card about a plant; "theres always a time and
+// place"): a Wikidata card shows only when the page-1 results clearly agree on the thing AND its kind. items: the top
+// results in page order, [{url, text}] (text = title + snippet). Most of the top 5 must be about it: the thing's own
+// encyclopedia page or official site (kpMatch), or a result whose title, snippet or address names it (the name's
+// words in a row). Its kind: when results name it, at least one also says what it is (a word of the thing's own
+// description that the name and the search don't already hold: "planet" vs "element" for Mercury); a description with
+// no such word passes on the name alone. Pure (no clock, no order dependence beyond the results' own).
+const kpAgree = (kp, items, q = "") => {
+  if (!kp || !kp.name || !kp.title) return false;
+  const top = (items || []).filter((r) => r && r.url).slice(0, 5);
+  if (!top.length) return false;
+  const name = kpWords0(String(kp.name).replace(/\s*\([^)]*\)\s*$/, "")).join(" ");
+  let sh = ""; try { sh = kp.site ? new URL(kp.site).hostname.replace(/^www\./, "") : ""; } catch {}
+  const hosts = [...(kp.hosts || []), ...(sh ? [sh] : [])];
+  const skip = new Set([...meanWords(kp.name), ...meanWords(q)]);
+  const own = new Set([...meanWords(kp.desc)].filter((w) => !skip.has(w)));
+  const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
+  let about = 0, named = 0, kind = 0;
+  for (const r of top) {
+    if (kpMatch(kp.title, [r.url], hosts, kp.desc).ok) { about++; continue; }
+    const w = ` ${kpWords0(`${r.text || ""} ${path(r.url)}`).join(" ")} `;
+    if (!name || !w.includes(` ${name} `)) continue;
+    about++; named++;
+    if (!own.size || [...meanWords(`${r.text || ""} ${path(r.url).replace(/[-_/]+/g, " ")}`)].some((x) => own.has(x))) kind++;
+  }
+  return about * 2 > top.length && (named === 0 || kind > 0);
+};
 // v194: the card's thing comes from the RESULTS, not from trimming the search (v193 kpShorter cut "<name> <what>"
 // searches by word count, so "how did <name> die" never got a card). Most of the top results' titles name it:
 // (1) an encyclopedia article among the top 10 (English Wikipedia / Wikiwand) whose title most of the top 6 results
@@ -7047,7 +7073,6 @@ const CARD_KINDS = {
   game: ["Made by", "Released", "Platforms"],
   band: ["Origin", "Formed", "Genre"],
   software: ["Made by", "Latest version", "Runs on", "Price"],
-  animal: ["Conservation status"],
   medication: ["Used for", "Side effects"],
   product: ["Price", "Rating", "Released", "Made by", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "OS"],
   recipe: ["Total time", "Serves", "Calories", "Rating"],
@@ -7488,7 +7513,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -11784,13 +11809,19 @@ const kpPass = () => {
   // v229: only a thing the search names (CT.namesIt), the same rule as every other card
   const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name && CT.namesIt(q, r0.name, "") ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
   if (mr && mr.ok) { kp = r0; m = mr; }
-  if (!kp || !kp.title || !kp.name) return;
-  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
-  // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
-  // a song or single by that name
+  // v234 (Round 2 rule 10): a cut kind (animal, "other": no CARD_KINDS kind) has no card; its row data stays (meanPass)
+  if (!kp || !kp.title || !kp.name || !CT.cardKind(kp.type)) return;
+  // v234 (task 41(d), the perfume search that got a plant card): only when the search names the thing AND the page-1
+  // results clearly agree on it and its kind (CT.kpAgree: most of the top 5), or the meaning holds most of the top
+  // results by meaning vectors (sc > 1/2); a song's lyrics/chords search (v172) by that song's name. Else no card.
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
-  // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
-  if (!m.ok && !song && !(best && kp === cards[best.id] && (typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2))) return;
+  const top5 = rows.slice(0, 5).map((r, i) => ({ url: urls[i], text: r.textContent || "" }));
+  // A name with 2+ meanings: every meaning's name is in every result, so only the meaning vectors can say which one
+  // the results agree on (fresh-eyes review v234: "dune", "mercury")
+  const shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
+  const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : CT.kpAgree(kp, top5, q));
+  // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
+  if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
   { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
@@ -14154,7 +14185,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v232): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v234): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

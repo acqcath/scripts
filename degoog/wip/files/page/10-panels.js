@@ -254,13 +254,19 @@ const kpPass = () => {
   // v229: only a thing the search names (CT.namesIt), the same rule as every other card
   const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name && CT.namesIt(q, r0.name, "") ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
   if (mr && mr.ok) { kp = r0; m = mr; }
-  if (!kp || !kp.title || !kp.name) return;
-  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
-  // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
-  // a song or single by that name
+  // v234 (Round 2 rule 10): a cut kind (animal, "other": no CARD_KINDS kind) has no card; its row data stays (meanPass)
+  if (!kp || !kp.title || !kp.name || !CT.cardKind(kp.type)) return;
+  // v234 (task 41(d), the perfume search that got a plant card): only when the search names the thing AND the page-1
+  // results clearly agree on it and its kind (CT.kpAgree: most of the top 5), or the meaning holds most of the top
+  // results by meaning vectors (sc > 1/2); a song's lyrics/chords search (v172) by that song's name. Else no card.
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
-  // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
-  if (!m.ok && !song && !(best && kp === cards[best.id] && (typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2))) return;
+  const top5 = rows.slice(0, 5).map((r, i) => ({ url: urls[i], text: r.textContent || "" }));
+  // A name with 2+ meanings: every meaning's name is in every result, so only the meaning vectors can say which one
+  // the results agree on (fresh-eyes review v234: "dune", "mercury")
+  const shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
+  const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : CT.kpAgree(kp, top5, q));
+  // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
+  if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
   { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result

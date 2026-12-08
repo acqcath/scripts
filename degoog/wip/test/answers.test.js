@@ -345,6 +345,48 @@ test("meanings row v232: the page has no All pill, no in-card swap; the server w
   expect(fs.readFileSync(`${__dirname}/../../install.ps1`, "utf8").includes("__ctPre?.(query")).toBe(true);
 });
 
+// v234 (task 41(d), Alex 2026-12-08: a perfume search got a card about a plant): a Wikidata card only when the search
+// names it and most of the top 5 results are about that thing and its kind; animal/"other" kinds have no card at all
+test("v234 (d): a card shows only when the top results agree on the thing and its kind; animal and other kinds cut", () => {
+  const plant = { name: "Vetiver", title: "Chrysopogon zizanioides", desc: "species of grass in the family Poaceae", type: "" };
+  // recorded shape of the perfume search: shops and fragrance sites name "vetiver", none says what the plant card is
+  const perfume = [
+    ["https://www.fragrantica.com/perfume/Guerlain/Vetiver-1084.html", "Vetiver Guerlain cologne - a fragrance for men 1961. Top notes are bergamot, lemon and neroli"],
+    ["https://www.sephora.com/product/vetiver-eau-de-toilette-P12345", "Vetiver Eau de Toilette - Guerlain | Sephora. A woody, aromatic scent for men"],
+    ["https://www.basenotes.com/fragrances/vetiver-by-guerlain.2069", "Vetiver by Guerlain (1961) — Basenotes.com. Fragrance reviews and notes"],
+    ["https://en.wikipedia.org/wiki/Chrysopogon_zizanioides", "Chrysopogon zizanioides - Wikipedia. Vetiver is a perennial bunchgrass of the family Poaceae"],
+    ["https://www.guerlain.com/us/en-us/p/vetiver-eau-de-toilette-P013341.html", "Vetiver Eau de Toilette | GUERLAIN. The iconic men's fragrance"],
+  ].map(([url, text]) => ({ url, text }));
+  expect(A.kpAgree(plant, perfume, "guerlain vetiver")).toBe(false); // old rule: the Wikipedia article anywhere = card (it showed)
+  expect(A.kpMatch(plant.title, perfume.map((r) => r.url)).ok).toBe(true);
+  expect(A.cardKind("animal")).toBe(""); // and the plant's kind (taxon) is cut anyway
+  expect(A.cardKind("")).toBe("");
+  // the same plant searched as a plant: results agree
+  const grass = [
+    ["https://en.wikipedia.org/wiki/Chrysopogon_zizanioides", "Chrysopogon zizanioides - Wikipedia"],
+    ["https://www.britannica.com/plant/vetiver", "Vetiver | Description, Grass, Uses | Britannica. Vetiver, a perennial grass of the family Poaceae"],
+    ["https://plants.example.org/vetiver-grass", "Vetiver grass: growing erosion control hedges"],
+    ["https://news.example.com/x", "Something else entirely"],
+  ].map(([url, text]) => ({ url, text }));
+  expect(A.kpAgree(plant, grass, "vetiver")).toBe(true);
+  // a kept kind: Mercury the planet vs element results (name alone can't tell them apart; the kind word does)
+  const planet = { name: "Mercury", title: "Mercury (planet)", desc: "first planet from the Sun", type: "place" };
+  const elem = ["Mercury (element) - Wikipedia. Mercury is a chemical element with symbol Hg", "Mercury | Definition, Uses, Density | Britannica. chemical element, liquid metal", "Mercury poisoning: symptoms of the toxic metal", "Mercury facts: the liquid element", "Mercury thermometers and the element Hg"].map((text, i) => ({ url: `https://e${i}.example.com/mercury`, text }));
+  expect(A.kpAgree(planet, elem, "mercury")).toBe(false);
+  const sky = ["Mercury - NASA Science. The smallest planet in our solar system", "Mercury: facts about the planet closest to the Sun", "Mercury (planet) - Wikipedia", "Mercury transit 2032", "Mercury retrograde dates"].map((text, i) => ({ url: `https://p${i}.example.com/mercury`, text }));
+  expect(A.kpAgree(planet, sky, "mercury")).toBe(true);
+  // most of the top 5: an encyclopedia page at #5 and nothing else about it is not agreement
+  const person = { name: "Taylor Swift", title: "Taylor Swift", desc: "American singer-songwriter (born 1989)", site: "https://www.taylorswift.com/" };
+  const ts = [["https://en.wikipedia.org/wiki/Taylor_Swift", "Taylor Swift - Wikipedia"], ["https://www.taylorswift.com/", "Taylor Swift | Official Website"], ["https://www.instagram.com/taylorswift/", "Taylor Swift (@taylorswift) • Instagram"], ["https://news.example.com/a", "Taylor Swift, the singer, announces tour"], ["https://x.example.com/b", "Eras tour tickets"]].map(([url, text]) => ({ url, text }));
+  expect(A.kpAgree(person, ts, "taylor swift")).toBe(true);
+  expect(A.kpAgree(person, [ts[4], ts[4], ts[4], ts[4], ts[0]], "taylor swift")).toBe(false);
+  // the page runs every Wikidata card through it, after the cut-kind check
+  const page = require("fs").readFileSync(`${__dirname}/../files/page/10-panels.js`, "utf8");
+  expect(page.includes("!CT.cardKind(kp.type)) return;")).toBe(true);
+  expect(/CT\.kpAgree\(kp, top5, q\)/.test(page) && page.includes("!CT.namesIt(q, `${kp.name} ${kp.desc")).toBe(true);
+  expect(page.includes("shared ? !!(best && kp === cards[best.id] && best.sc > 0.5)")).toBe(true); // 2+ meanings: vectors only
+});
+
 // v194: chips are Wikipedia's qualifier or Wikidata's description shortened to fit; meaning vectors (ms) decide and order
 test("meaning switcher v194: description chips shortened to fit, /embed shares pick, mark and order the meanings", () => {
   expect(A.chipText({ desc: "fictional sea-going trading company founded by the brothers Quorn and Vell in 1790" })).toBe("fictional sea-going trading company…");

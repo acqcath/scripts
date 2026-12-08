@@ -370,13 +370,15 @@ test("server: knowledge panel data: type from P31, facts per type with labels, a
   const p2 = srv.kpPlan(pgh);
   expect(p2.rows.map((r) => srv.kpText(r, { Q30: "United States" }))).toEqual(["United States", "302,971 (2020)", "151.1 km² (58.3 sq mi)"]);
   expect(srv.kpPlan({ claims: { P31: [item("Q999999")] } }).rows).toEqual([]);
-  // v140 (⚑ 1795999286104): a song gets artist, album, year, length; any unknown kind still gets the facts it has
+  // v140 (⚑ 1795999286104): a song gets artist, album, year, length; (v234: an unknown kind gets none)
   const song = { claims: { P31: [item("Q7366")], P175: [item("Q1299")], P361: [item("Q173643")], P577: [snak({ time: "+1969-10-06T00:00:00Z", precision: 11 })], P2047: [snak({ amount: "+183", unit: "http://www.wikidata.org/entity/Q11574" })] }, sitelinks: { enwiki: { title: "Something (Beatles song)" } } };
   const ps = srv.kpPlan(song);
   expect(ps.type).toBe("song");
   expect(ps.rows.map((r) => [r.k, srv.kpText(r, { Q1299: "The Beatles", Q173643: "Abbey Road" })])).toEqual([["Artist", "The Beatles"], ["Album", "Abbey Road"], ["Released", "1969"], ["Length", "3:03"]]);
   const odd = srv.kpPlan({ claims: { P31: [item("Q999999")], P170: [item("Q5598")], P571: [snak({ time: "+1642-01-01T00:00:00Z", precision: 9 })] } });
-  expect(odd.rows.map((r) => [r.k, srv.kpText(r, { Q5598: "Rembrandt" })])).toEqual([["By", "Rembrandt"], ["Founded", "1642"]]);
+  expect(odd.rows).toEqual([]); // v234 (Round 2 rule 10): the "other" kind is cut, no card fields
+  const taxon = srv.kpPlan({ claims: { P31: [item("Q16521")], P141: [item("Q211005")] } });
+  expect([taxon.type, taxon.rows]).toEqual(["", []]); // v234: animal (taxon) cut too
   expect(srv.kpQuery("something")).toBe("something"); // the server asks for the same names the page does
   // Whole lookup with a fake network: 4 requests on the first search, none on the next
   const urls = [];
@@ -420,6 +422,30 @@ test("meaning switcher data: items named exactly the search, with an English Wik
   const k2 = await srv.kpFor("python");
   expect(k2.alts.map((x) => x.desc)).toEqual(["general-purpose programming language", "genus of reptiles", "family of snakes"]);
   expect(asked[0]).toBe("50");
+});
+
+test("v234 (Round 2 rule 10): a cut kind (planet, taxon) keeps its meanings row data (alts, qid, title) but has no card fields", async () => {
+  const srv = await import("../files/index.js");
+  const item = (id) => ({ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value: { "entity-type": "item", id } } } });
+  srv.default.init({ id: "clean-titles", fetch: async (u) => {
+    const q = new URL(u), a = q.searchParams.get("action");
+    if (q.hostname === "en.wikipedia.org") return new Response(JSON.stringify({ description: "planet", extract: "Mercury is the first planet from the Sun." }));
+    if (a === "wbsearchentities") return new Response(JSON.stringify({ search: [
+      { id: "Q308", label: "Mercury", description: "first planet from the Sun" },
+      { id: "Q925", label: "mercury", description: "chemical element with symbol Hg and atomic number 80" },
+      { id: "Q1", label: "Mercury", description: "Roman god of commerce" }] }));
+    if (a === "wbgetentities" && q.searchParams.get("props") === "sitelinks") return new Response(JSON.stringify({ entities: { Q308: { sitelinks: { enwiki: { title: "Mercury (planet)" } } }, Q925: { sitelinks: { enwiki: { title: "Mercury (element)" } } }, Q1: { sitelinks: { enwiki: { title: "Mercury (mythology)" } } } } }));
+    if (a === "wbgetentities") return new Response(JSON.stringify({ entities: {
+      Q308: { claims: { P31: [item("Q634")], P2067: [item("Q2")] }, sitelinks: { enwiki: { title: "Mercury (planet)" } } },
+      Q925: { claims: { P31: [item("Q11344")] }, sitelinks: { enwiki: { title: "Mercury (element)" } } },
+      Q1: { claims: { P31: [item("Q16521")], P141: [item("Q211005")] }, sitelinks: { enwiki: { title: "Mercury (mythology)" } } } } }));
+    if (a === "wbgetclaims") return new Response(JSON.stringify({ claims: {} }));
+    return new Response("", { status: 404 });
+  } });
+  const k = await srv.kpFor("mercury");
+  expect(k.alts.map((x) => x.id)).toEqual(["Q308", "Q925", "Q1"]);
+  expect([k.qid, k.title, k.type, k.facts]).toEqual(["Q308", "Mercury (planet)", "", []]);
+  expect(Object.values(k.cards || {}).every((c) => c.type === "" && c.facts.length === 0)).toBe(true);
 });
 
 test("Bing suggestions: exponential backoff from 1 minute, capped at 1 hour", async () => {
