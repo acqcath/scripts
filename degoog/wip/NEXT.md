@@ -98,7 +98,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-24. [area: topbox] Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
+24. [claimed 2026-12-08 01:23:30] [area: topbox] Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
    same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
    watch...); if the exact target isn't in the results, the best result of that type; kinds with no dominant next step (person, concept,
    contested) never get one. Nobody collects those counts yet: first route to weigh = the server counts, per kp/glance kind, the next word
