@@ -40,6 +40,9 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    permission check refused running a downloaded PowerShell). Server posts only on a restart, a ⚑, an engine change or every 6 h,
    so check watcher/job first. Also keep the status under ntfy's 4096 bytes (it is ~6 KB, so it is stored as an attachment that
    expires after 3 h). If the feed shows a newer ver, delete this task but still do the size fix.
+   Control 00:10 UTC 2026-12-08: the feed's `ver v221` posts from 00:02 on (ai false, small n) are not on main, so they
+   look like a lane's test server posting to the real status topic: not the PC, don't count them for the wait above.
+   Confirm, and stop test servers from posting there (add a gate check).
 
 22. [area: pcjob] Burn fewer tokens (Alex, 2026-12-07 18:4x UTC: "pls figure out a way to stop burning thru tokens so fast"). Small
    unless measuring needs more. (a) Measure first: per lane, tokens/cost from the PC CLI's own output (job.cost exists
