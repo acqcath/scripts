@@ -1,5 +1,5 @@
-// clean-titles v227
-const CT_VER = "v227";
+// clean-titles v228
+const CT_VER = "v228";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2459,8 +2459,8 @@ const foldPass = () => {
       continue;
     }
     // Tap: the folded results open in place under the line, smaller and set in under their site's first result (a
-    // level below it, like sitelinks), with "Show less" after the last one to fold them away again, from the top line
-    // too (v120: once open they could only be scrolled past)
+    // level below it, like sitelinks), folded away again from the top line (v120: once open they could only be scrolled
+    // past), or from "Show less" after the last one when the top line would be off screen there
     const keep = els.map((el) => ({ cap: el.dataset.ctCap, sim: el.dataset.ctSim }));
     const less = mk("div", "ct-fold ct-fold-less");
     const lb = mk("button", "ct-fold-b", "Show less");
@@ -2475,6 +2475,8 @@ const foldPass = () => {
         els[els.length - 1].after(less);
         b.firstChild.textContent = `Hide ${els.length} from ${f.label || f.site}`;
         b.querySelector(".ct-chev").classList.add("ct-chev-up");
+        // one button is enough while the top one can stay on screen: "Show less" only for a list taller than the screen
+        if (less.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= innerHeight) less.remove();
         return;
       }
       els.forEach((el, i) => { el.style.display = "none"; el.classList.remove("ct-sub"); if (keep[i].cap) el.dataset.ctCap = keep[i].cap; if (keep[i].sim) el.dataset.ctSim = keep[i].sim; });
