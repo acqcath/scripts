@@ -154,7 +154,7 @@ test("page: product glance card in the list on PC too (no side column), arriving
   expect(asked.some((q) => /bridge product /.test(q))).toBe(true);
   expect(card).toBeTruthy();
   expect(card.textContent).not.toContain("sellers"); // no store prices
-  expect([...card.querySelectorAll(".ct-gl-f dt")].map((x) => x.textContent)).toEqual(["List price", "Released"]); // v220: the product kind's fixed order, whatever the search adds
+  expect([...card.querySelectorAll(".ct-gl-f dt")].map((x) => x.textContent)).toEqual(["Price", "Released"]); // v220: the product kind's fixed order, whatever the search adds
   expect(card.querySelector(".ct-gl-act").getAttribute("href")).toBe("https://usa.yamaha.com/dbr10");
   expect(card.previousElementSibling && card.previousElementSibling.classList.contains("result-item")).toBe(true); // nothing on screen pushed down
 });

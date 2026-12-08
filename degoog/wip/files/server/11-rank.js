@@ -86,11 +86,11 @@ export const sumFor = (b) => {
 // v220 (NEXT task 21, Alex: "i want the same info for every search"): the model never picks its own keys: it names
 // the kind and fills that kind's fixed fields (answers.js CARD_KINDS, the same rows every card of the kind shows); glanceParse
 // keeps only those keys, in the kind's order. Product: the first 9 fields (the rest are Wikipedia-only).
-const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 9) : f).join(", ")}\n`).join("");
+const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 8) : f).join(", ")}\n`).join("");
 const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
   'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "sum": one plain sentence under 25 words in your own words.\n' +
   'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context.\n' +
-  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, app, software, medicine, animal, language): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
+  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, software (apps, programs and programming languages), medication, animal): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
   GL_KINDS + 
   'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
   'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
@@ -127,7 +127,7 @@ export const glanceParse = (txt, rs, q) => {
   let format = GL_FORMATS.includes(String(j.format || "").toLowerCase()) ? String(j.format).toLowerCase() : "other";
   // v220: the kind decides the rows (CARD_KINDS): named by the model, or implied by the old recipe/place/software formats;
   // no kind = no fact rows (a word keeps its one Origin row)
-  const kn = String(j.kind || "").toLowerCase().trim(), kind = CARD_KINDS[kn] ? kn : { recipe: "recipe", place: "business", software: "software" }[format] || "";
+  const kn = cardKind(j.kind), kind = kn || { recipe: "recipe", place: "business", software: "software" }[format] || "";
   const facts = kind ? kindFacts(kind, raw) : format === "word" ? raw.filter((f) => /^origin$/i.test(f.k)).map((f) => ({ k: "Origin", v: f.v })).slice(0, 1) : [];
   if (kind && !["entity", "recipe", "place", "software"].includes(format)) format = "entity";
   const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240), ...(kind ? { kind } : {}) };

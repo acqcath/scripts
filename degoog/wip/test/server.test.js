@@ -641,7 +641,7 @@ test("server: product panel: manufacturer makes a product, dates to the month, l
   const plan = srv.kpPlan(ph);
   expect(plan.type).toBe("product");
   expect(plan.site).toBe("https://www.apple.com/iphone-15-pro/");
-  expect(plan.rows.map((r) => [r.k, srv.kpText(r, { Q312: "Apple", Q4917: "United States dollar", Q79738: "gigabyte" })])).toEqual([["Released", "Sep 22, 2023"], ["Discontinued", "Sep 2024"], ["Launch price", "$999"], ["Manufacturer", "Apple"], ["Memory", "8 GB"]]);
+  expect(plan.rows.map((r) => [r.k, srv.kpText(r, { Q312: "Apple", Q4917: "United States dollar", Q79738: "gigabyte" })])).toEqual([["Released", "Sep 22, 2023"], ["Price", "$999"], ["Made by", "Apple"], ["Memory", "8 GB"]]);
   // A company is still a company, not a product
   expect(srv.kpPlan({ claims: { P31: [item("Q4830453")], P1716: [item("Q1")] } }).type).toBe("company");
   const wt = `'''iPhone 15 Pro''' {{Infobox mobile phone
@@ -657,7 +657,7 @@ test("server: product panel: manufacturer makes a product, dates to the month, l
 | colors = Black Titanium
 }}
 The iPhone 15 Pro is...`;
-  expect(srv.kpInfobox(wt)).toEqual([{ k: "Released", v: "Sep 22, 2023" }, { k: "Discontinued", v: "Sep 9, 2024" }, { k: "Launch price", v: "15 Pro: $999, 15 Pro Max: $1199" }, { k: "Processor", v: "Apple A17 Pro" }, { k: "Memory", v: "8 GB LPDDR5" }, { k: "Storage", v: "128 GB, 256 GB, 512 GB, 1 TB" }, { k: "Weight", v: "187 g" }, { k: "Display", v: "6.1 in" }]);
+  expect(srv.kpInfobox(wt)).toEqual([{ k: "Released", v: "Sep 22, 2023" }, { k: "Price", v: "15 Pro: $999, 15 Pro Max: $1199" }, { k: "Processor", v: "Apple A17 Pro" }, { k: "Memory", v: "8 GB LPDDR5" }, { k: "Storage", v: "128 GB, 256 GB, 512 GB, 1 TB" }, { k: "Weight", v: "187 g" }, { k: "Display", v: "6.1 in" }]);
   expect(srv.kpInfobox("no infobox here")).toEqual([]);
 });
 
@@ -1481,12 +1481,12 @@ test("v186: at-a-glance facts keep only what the results state", async () => {
   expect(out.kind).toBe("structure");
   // v220: only the structure kind's fields, in its order; the weight (not in the results), "unknown", a second Height
   // and keys outside the kind (Visitors, Hours) are dropped
-  expect(out.facts.map((f) => f.k)).toEqual(["Height", "Built"]);
+  expect(out.facts.map((f) => f.k)).toEqual(["Height", "Opened"]); // v230: Built = Opened (one label per meaning)
   // no kind: the model's own picks never show (v220); a lead alone stays a one-line answer
   expect(S.glanceParse('{"format": "entity", "facts": [["Height", "330 m"], ["Built", "1889"]]}', rs)).toBe(null);
   expect(S.glanceParse('{"format": "other", "lead": "330 m tall", "facts": [["Height", "330 m"], ["Built", "1889"]]}', rs).facts).toEqual([]);
   // a text value the results don't say is dropped (names, not only numbers, must be theirs)
-  expect(S.glanceParse('{"format": "entity", "kind": "structure", "facts": [["Height", "330 m"], ["Built", "1889"], ["Architect", "Maurice Koechlin"]]}', rs).facts.map((f) => f.k)).toEqual(["Height", "Built"]);
+  expect(S.glanceParse('{"format": "entity", "kind": "structure", "facts": [["Height", "330 m"], ["Built", "1889"], ["Architect", "Maurice Koechlin"]]}', rs).facts.map((f) => f.k)).toEqual(["Height", "Opened"]);
   expect(out.src).toEqual([0, 1]);
   expect(S.glanceParse("{}", rs)).toBe(null);
   expect(S.glanceParse('{"facts": [["Height", "330 m"]]}', rs)).toBe(null); // one fact is not a glance

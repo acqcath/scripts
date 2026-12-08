@@ -157,6 +157,7 @@ let kpKey = "";
 // default one ("All meanings": the one most of the results are about) and the user's own pick (if any)
 const GL = { key: "", chips: null, cards: {}, q: "", def: "", pick: "" };
 const glanceCard = (g, kind) => {
+  g = CT.glanceClean(g);
   const box = mk("aside", `ct-kp ct-glance ct-gl-${kind}`);
   box.setAttribute("aria-label", `About ${g.name}`);
   const head = mk("div", "ct-kp-head");
