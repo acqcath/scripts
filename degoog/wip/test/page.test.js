@@ -745,10 +745,12 @@ test("page: meaning switcher at the top on every tab; after a tap the same row w
   // News tab, same search: the row is there too (same data, asked on that tab)
   const n = await run("python", { res, engines: 40, type: "news", bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
   expect(n.document.querySelectorAll("#results-list > .ct-mean").length).toBe(1);
-  // after tapping "snakes": the next page shows the same row, "All meanings" first, snakes marked
+  // after tapping "snakes" (v232 rule 1: the whole search switched): the same row, no "All", snakes marked, the first
+  // pill back to the plain search; the Images tab of that search shows the same row
   const s2 = await run("python family of snakes", { res, session: store });
   const r2 = s2.document.querySelector("#results-list > .ct-mean");
-  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["All meanings", false], ["general-purpose programming language", false], ["genus of reptiles", false], ["family of snakes", true]]);
+  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", false], ["family of snakes", true]]);
+  expect(new URL(r2.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python");
   // a search with one meaning: no row
   const one = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts: alts.slice(0, 1) } }, delay: 5 } } });
   expect(one.document.querySelectorAll(".ct-mean").length).toBe(0);

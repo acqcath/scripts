@@ -144,6 +144,20 @@ try {
     else console.log("results hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`results hook: not patched (${e.message})`); }
+// v232 (SNIPPETS Round 2 rule 1): a pre-search hook, so the name's Wikidata lookup (the meanings row the results wait
+// for) runs during the engine wait (server/11 __ctPre). Idempotent; degoog's code changed = not patched (the lookup
+// then starts with the results hook, as before).
+try {
+  const sf = "/app/src/server/routes/search/search-routes.ts";
+  let s = fs.readFileSync(sf, "utf8");
+  if (s.includes("__ctPre")) console.log("pre-search hook: in place");
+  else {
+    let n = 0;
+    s = s.replace(/(const result = await handleSearch\(\{ query, \.\.\.(\w+) \}\);)/g, (m, all, p) => { n++; return `try { (globalThis as any).__ctPre?.(query, ${p}); } catch {}\n    ${all}`; });
+    if (n) { fs.writeFileSync(sf, s); console.log(`pre-search hook: patched ${n} search routes`); }
+    else console.log("pre-search hook: degoog's search route changed, not patched");
+  }
+} catch (e) { console.log(`pre-search hook: not patched (${e.message})`); }
 // Google's order (v153): degoog's merge adds 10..1 per engine plus 5 for every extra engine that has a result, so two
 // engines agreeing on a so-so page beat Google's (Startpage's) top explainer. Each merged result now carries where
 // every engine put it (ctPos) and its score before site rules (ctBase); the results hook (server/11 googleLead) puts

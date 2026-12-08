@@ -4030,18 +4030,28 @@ const ctResults = async (result, query, params) => {
   // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
   // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
   // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
-  const p1 = type === "web" && Number((params && params.page) || 1) <= 1, kn = p1 ? kpQuery(q) : null;
+  // v232 (SNIPPETS Round 2 rule 1): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
+  // (up to sideWait; kpFor already started before the engines, __ctPre), so it is drawn with them, never later.
+  // The meanings' shares are kept per name (MEANM, the first answer for 12 h): every tab and device orders the
+  // pills, and picks the default, the same way.
+  const pg1 = Number((params && params.page) || 1) <= 1, p1 = type === "web" && pg1, kn = pg1 ? kpQuery(q) : null;
   const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
-  const kpw = kn || ent ? Promise.race([(async () => {
-    const n = (kn || q).toLowerCase();
-    const [v, rc] = await Promise.all([kn ? kpFor(kn).catch(() => null) : null, ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null) : null]);
-    const res = rc && rc.title && !(v && v.title === rc.title) ? (({ alts, cards, ms, res: _r, ...c }) => c)(rc) : null;
+  const n = (kn || q).toLowerCase();
+  const vP = kn ? kpFor(kn).catch(() => null) : Promise.resolve(null);
+  const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs) : null)).catch(() => null);
+  const got = { v: null, res: null, ms: null };
+  const put = () => {
+    const v = got.v, res = got.res && got.res.title && !(v && v.title === got.res.title) ? got.res : null;
     if (!v && !res) return;
-    const kp = { ...(v || {}), ...(res ? { res } : {}) };
-    result.ctKp = { n, kp };
-    const ms = v && v.alts ? await meanScores(v, rs).catch(() => null) : null;
-    if (ms) result.ctKp = { n, kp: { ...kp, ms } };
-  })(), new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); })]) : null;
+    result.ctKp = { n, kp: { ...(v || {}), ...(res ? { res } : {}), ...(got.ms ? { ms: got.ms } : {}) } };
+  };
+  const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
+  const kpw = kn || ent ? Promise.race([Promise.all([
+    vP.then((v) => { got.v = v; put(); }),
+    ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null).then((rc) => { if (rc) { const { alts, cards, ms, res: _r, ...c } = rc; got.res = c; put(); } }) : null,
+    msP.then((ms) => { got.ms = ms; put(); }),
+  ]), wait()]) : null;
+  const meanW = kn ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
@@ -4054,12 +4064,33 @@ const ctResults = async (result, query, params) => {
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, q, rs, type); } finally {
     await doi;
+    if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
     const side = [kpw, pw].filter(Boolean);
     if (side.length) {
       const held = await Promise.race([Promise.all(side).then(() => false), new Promise((r) => setTimeout(() => r(true), 0))]);
       if (held && p1) SPDS.late++;
     }
   }
+};
+// v232: meanings' shares per name, kept 12 h and never replaced meanwhile (the first answer's, any tab): the same row
+// order and default pill on every tab and device
+const MEANM = new Map();
+const meanFor = async (n, v, rs) => {
+  const hit = MEANM.get(n);
+  if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.ms;
+  const ms = await meanScores(v, rs).catch(() => null);
+  if (ms) { MEANM.set(n, { t: Date.now(), ms }); if (MEANM.size > 2000) MEANM.delete(MEANM.keys().next().value); }
+  return ms;
+};
+// v232: called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
+// (meanings row + card) runs during the engine wait, so the results rarely wait for it
+globalThis.__ctPre = (query, params) => {
+  try {
+    const q = String(query || "").trim().slice(0, 300);
+    if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
+    const kn = kpQuery(q);
+    if (kn) kpFor(kn).catch(() => {});
+  } catch {}
 };
 export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
@@ -5556,8 +5587,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v231
-const CT_VER = "v231";
+// clean-titles v232
+const CT_VER = "v232";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7128,7 +7159,7 @@ const ldGlance = (d, q) => {
 // name and an English Wikipedia article, server/03 kpFor `alts`) -> one row of chips, each a search for one meaning.
 // The meaning the results are about is marked as the one you're on: when the page's results cover it and no other.
 // Mixed results: nothing marked. Never filters, reorders or learns: a chip is your tap to a new search, and after a
-// switch the row stays (sessionStorage, page/10) with "All meanings" one tap back to the plain search.
+// switch the row stays (sessionStorage, page/10); v232: no "All" pill, the first pill is the plain search (meaningRow).
 // No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
@@ -7206,11 +7237,19 @@ const sameMeaning = (q, prev) => {
   return [...s].every((x) => l.has(x));
 };
 const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || (typeof a.sc === "number" && typeof b.sc === "number" ? b.sc - a.sc : !!b.prim - !!a.prim || b.cov - a.cov));
-// After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
-const meaningAfter = (chips, base, q) => {
-  const s = String(q || "").trim().toLowerCase();
-  if (!Array.isArray(chips) || !chips.some((c) => String(c.q).toLowerCase() === s)) return null;
-  return [{ text: "All meanings", q: base, cur: false, title: base }, ...chips.map((c) => ({ ...c, q: c.cur ? `${base} ${c.text}` : c.q, cur: false })).map((c) => ({ ...c, cur: String(c.q).toLowerCase() === s }))];
+// v232 (SNIPPETS Round 2 rule 1): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
+// the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
+// search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
+// search on screen: its pill is marked; a search that is none of the row's pills gets no row (null).
+const meaningRow = (chips, base, q) => {
+  if (!Array.isArray(chips) || chips.length < 2) return null;
+  const b = String(base || "").trim(), s = String(q || "").trim().toLowerCase();
+  if (!b) return null;
+  const share = chips.every((c) => typeof c.sc === "number") ? (c) => c.sc : (c) => c.cov || 0;
+  const ord = chips.map((c, i) => [c, i]).sort(([x, i], [y, j]) => share(y) - share(x) || !!y.prim - !!x.prim || i - j).map(([c]) => c);
+  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...(typeof c.sc === "number" ? { sc: c.sc } : {}), prim: !!c.prim, cov: c.cov || 0 }));
+  const on = out.findIndex((c) => c.q.toLowerCase() === s);
+  return on < 0 ? null : out.map((c, i) => ({ ...c, cur: i === on }));
 };
 
 // ----- Images row (spec 12): searches that clearly want pictures, from their words -----
@@ -7449,7 +7488,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -8872,9 +8911,7 @@ const earlyStart = () => {
   if (dl) { location.replace(dl); return; }
   const from = (u.searchParams.get("ct_from") || "").trim();
   if (u.searchParams.get("type") === "images" && !q.startsWith("!")) visualSeen.add(qHash(q));
-  const prevQs = tabPrev(q); tabAdd(q);
-  // M2b: this tab's earlier searches pick the meaning of a name that has several (in hand by the results pass or unused)
-  const ctxAsk = () => { if (prevQs.length) ask("ctx", key, { q: CT.kpQuery(q), p: JSON.stringify(prevQs) }); };
+  tabAdd(q); // (v232: the meaning shown is the meanings row's, not guessed from this tab's earlier searches: M2b's ctx ask is gone)
   // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
   const fixW = webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!");
   ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
@@ -8893,7 +8930,7 @@ const earlyStart = () => {
     if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
-    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; else ctxAsk(); }
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
     // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the
     // whole search's words; nothing extra is asked from here). Not for searches another answer or a site owns.
     else if (SHOW.kp !== false && kpAny(q)) early.set("kp", { key, data: undefined, sig: JSON.stringify({ q: q.toLowerCase() }) });
@@ -11592,10 +11629,13 @@ const starsPass = () => {
   }).catch(() => {}), 0);
 };
 
-// Meaning switcher (spec 9, v105): one row of chips when the search's words name several things (CT.meaningSwitch
-// on the kp answer's alts); the meaning the results are about is marked. Every tab, phone and PC, at the very top of
-// the results; drawn before paint only (never moves what's on screen). After a tap, the next page shows the same row
-// with that chip marked and "All meanings" first (sessionStorage ct-mean: this tab of the browser only, never learned).
+// Meanings row (spec 9, v105; v232 SNIPPETS Round 2 rule 1): when the search's words name several things, ONE row of
+// pills right under the tabs, on every tab, phone and PC, never inside the box or anywhere else. No "All" pill: the
+// first meaning (most of the top results) is the plain search and is marked by default; every other pill switches the
+// WHOLE search to it ("mercury planet": engines, results, box, every tab). The row is kept for this browser tab
+// (sessionStorage ct-mean: {base, chips}), so a switched search and every tab show the same row with that pill
+// marked. Drawn in the pass that draws the results only (its data comes with them: server ctResults waits for it),
+// never later: it never moves what's on screen. One meaning: no row.
 let meanKey = "";
 const MEAN_KEY = "ct-mean";
 const meanRow = (chips) => {
@@ -11610,25 +11650,29 @@ const meanRow = (chips) => {
   return edgeRow(row);
 };
 const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.classList.contains("ct-mean")) m.after(el); else list.prepend(el); };
+const meanKept = (q) => { try { const st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); return (st && st.base && CT.meaningRow(st.chips, st.base, q)) || null; } catch { return null; } };
+// This search's own row from its meanings (kp.alts + the /embed shares kp.ms); kept for the pills' searches and tabs
+const meanOwn = (q, kp, rows) => {
+  const ch = kp && kp.alts ? CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms) : null;
+  const row = ch && CT.meaningRow(ch, q, q);
+  if (row) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips: ch })); } catch {}
+  return row;
+};
 const meanPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   if (!rows.length) return;
   const q = curQ();
-  let st = null; try { st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); } catch {}
-  let chips = st && st.base && String(st.base).toLowerCase() !== q.trim().toLowerCase() ? CT.meaningAfter(st.chips, st.base, q) : null;
-  if (!chips) {
+  let row = meanKept(q);
+  if (!row) {
     const d = ready("kp", key);
     if (d === undefined) return; // still waiting: the next pass before paint tries again
-    meanKey = key;
-    const alts = d && d.kp && d.kp.alts;
-    chips = alts && CT.meaningSwitch(q, alts, rows.map((x) => x.textContent || ""), d.kp.ms);
-    if (chips) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips })); } catch {}
+    row = meanOwn(q, d && d.kp, rows);
   }
   meanKey = key;
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  if (chips) list.prepend(meanRow(chips));
+  if (row) list.prepend(meanRow(row));
 };
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====
@@ -11646,9 +11690,6 @@ const kpWanted = (q, anyTab) => {
 // other answer, site or plain-list mode owns
 const kpAny = (q) => webTab && !!q && !shaped(q) && !bangFor(q) && !q.startsWith("!") && !CT.answer(q, Date.now(), { fx: FX }) && (() => { try { return !CT.namedSites(q, PSL()).size; } catch { return true; } })();
 let kpKey = "";
-// The card on screen for this search (v140): its meanings (the row above it), their cards, the meaning shown, the
-// default one ("All meanings": the one most of the results are about) and the user's own pick (if any)
-const GL = { key: "", chips: null, cards: {}, q: "", def: "", pick: "" };
 const glanceCard = (g, kind) => {
   g = CT.glanceClean(g);
   const box = mk("aside", `ct-kp ct-glance ct-gl-${kind}`);
@@ -11709,37 +11750,6 @@ const askOpen = (box, g) => {
   }
   f.querySelector("input").focus({ preventScroll: true });
 };
-// Picks are remembered for this search in this browser tab (sessionStorage ct-kpsel); "All meanings" forgets it
-const KPSEL = "ct-kpsel";
-const kpSel = (q, id) => { try { const m = JSON.parse(sessionStorage.getItem(KPSEL) || "{}"); if (id) m[q.toLowerCase()] = id; else delete m[q.toLowerCase()]; sessionStorage.setItem(KPSEL, JSON.stringify(m)); } catch {} };
-// The meanings row above the card (v140, the user: only there, never repeated inside the card): "All meanings" first,
-// then every meaning (most likely first, a fixed order), the one shown marked. A tap swaps the card in place (no new
-// search: its data came with the first answer or comes from one /kp?id= ask); a meaning whose card can't be had opens
-// its search instead (as does a tap with a modifier, for a new tab).
-const glRow = () => {
-  const chips = [{ text: "All meanings", q: GL.q, id: "", cur: !GL.pick, title: "The meaning most results are about" }, ...CT.meaningOrder(GL.chips, GL.def).map((c) => ({ ...c, cur: !!GL.pick && c.id === GL.pick }))];
-  const row = meanRow(chips);
-  [...row.children].forEach((a, i) => {
-    const c = chips[i];
-    if (c.cur) return;
-    a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); glanceSwap(c.id, a); });
-  });
-  return row;
-};
-const glanceSwap = (id, a) => {
-  const box = document.querySelector("#results-list > .ct-gl-kp") || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]'), want = id || GL.def;
-  if (!box || GL.key !== searchId() || !want) { location.href = a.href; return; }
-  const show = (kp) => {
-    if (!kp || !kp.title || !box.isConnected) { location.href = a.href; return; }
-    GL.cards[want] = kp; GL.pick = id; kpSel(GL.q, id);
-    if (box.classList.contains("ct-ans")) infoTop(CT.kpGlance(kp, GL.q), "kp", true);
-    else { const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp"); box.replaceWith(nb); fadeIn(nb); }
-    const old = document.querySelector("#results-list > .ct-mean");
-    if (old) { const nr = glRow(); old.replaceWith(nr); nr.scrollLeft = old.scrollLeft; }
-  };
-  if (GL.cards[want]) show(GL.cards[want]);
-  else { a.setAttribute("aria-busy", "true"); bridge("kp", { id: want }).then((j) => show(j && j.kp), () => { location.href = a.href; }); }
-};
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
 // The top spot of Web (v140): the card when there is one, else the AI answer (page/09: its spot is drawn from the
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
@@ -11759,17 +11769,15 @@ const kpPass = () => {
   kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
-  // Which meaning (v135): the user's pick for this search, else the one these results are about (CT.meaningPick)
+  // Which meaning (v232, rule 1): the meanings row's first pill (the one most of the results are about), the same one
+  // the row marks; a switched search ("mercury planet") is its own search with its own card
   const q = curQ();
   const cards = { ...(kp0.cards || {}) };
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
   const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || ""), kp0.ms) : null;
-  let mine = ""; try { mine = (JSON.parse(sessionStorage.getItem(KPSEL) || "{}"))[q.toLowerCase()] || ""; } catch {}
-  // ...then the meaning this tab's earlier searches point to (M2b, /ctx: only when it was in hand by now, never waited for)
-  const cx = ready("ctx", key), ctxId = (!mine && cx && cx.pick) || "";
-  const has = (id) => !!cards[id], best = chips && CT.meaningPick(chips, has, mine || ctxId);
+  const mrow = chips && CT.meaningRow(chips, q, q), best = mrow ? mrow[0] : null;
   const urls = rows.map((r) => r.querySelector("a.result-title")?.href || "");
-  let kp = best ? cards[best.id] : kp0;
+  let kp = best ? cards[best.id] || null : kp0;
   let m = kp && kp.title && kp.name ? CT.kpMatch(kp.title, urls, kp.hosts, kp.desc) : { ok: false, wiki: [] };
   // v194: the name's own card isn't what the results hold (or the search isn't a bare name): the card of what the
   // results are about (server kp.res), when its article is among them, in the same top box and layout
@@ -11777,25 +11785,21 @@ const kpPass = () => {
   const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name && CT.namesIt(q, r0.name, "") ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
   if (mr && mr.ok) { kp = r0; m = mr; }
   if (!kp || !kp.title || !kp.name) return;
-  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
-  // or by your pick / this tab's searches
+  // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning
   // ...or, for a song's lyrics or chords (v172 ⚑: "song info" on top; lyrics sites, not Wikipedia, fill those results),
   // a song or single by that name
   const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
   // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
-  if (!m.ok && !song && !(best && kp === cards[best.id] && ((typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2) || best.id === mine || best.id === ctxId))) return;
+  if (!m.ok && !song && !(best && kp === cards[best.id] && (typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2))) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
   { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
-  const def = (chips && CT.meaningPick(chips, has, "")) || null;
-  Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
-  document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   const put = infoTop(CT.kpGlance(kp, q), "kp");
   if (put === null) return; // v229: this search's box showed something else before
   if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
-  if (chips && kp !== r0) { list.prepend(glRow()); meanKey = key; }
+  // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
 };
@@ -12278,6 +12282,20 @@ try {
     else console.log("results hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`results hook: not patched (${e.message})`); }
+// v232 (SNIPPETS Round 2 rule 1): a pre-search hook, so the name's Wikidata lookup (the meanings row the results wait
+// for) runs during the engine wait (server/11 __ctPre). Idempotent; degoog's code changed = not patched (the lookup
+// then starts with the results hook, as before).
+try {
+  const sf = "/app/src/server/routes/search/search-routes.ts";
+  let s = fs.readFileSync(sf, "utf8");
+  if (s.includes("__ctPre")) console.log("pre-search hook: in place");
+  else {
+    let n = 0;
+    s = s.replace(/(const result = await handleSearch\(\{ query, \.\.\.(\w+) \}\);)/g, (m, all, p) => { n++; return `try { (globalThis as any).__ctPre?.(query, ${p}); } catch {}\n    ${all}`; });
+    if (n) { fs.writeFileSync(sf, s); console.log(`pre-search hook: patched ${n} search routes`); }
+    else console.log("pre-search hook: degoog's search route changed, not patched");
+  }
+} catch (e) { console.log(`pre-search hook: not patched (${e.message})`); }
 // Google's order (v153): degoog's merge adds 10..1 per engine plus 5 for every extra engine that has a result, so two
 // engines agreeing on a so-so page beat Google's (Startpage's) top explainer. Each merged result now carries where
 // every engine put it (ctPos) and its score before site rules (ctBase); the results hook (server/11 googleLead) puts
@@ -14136,7 +14154,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v231): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v232): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

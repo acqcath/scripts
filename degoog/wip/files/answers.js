@@ -821,7 +821,7 @@ export const ldGlance = (d, q) => {
 // name and an English Wikipedia article, server/03 kpFor `alts`) -> one row of chips, each a search for one meaning.
 // The meaning the results are about is marked as the one you're on: when the page's results cover it and no other.
 // Mixed results: nothing marked. Never filters, reorders or learns: a chip is your tap to a new search, and after a
-// switch the row stays (sessionStorage, page/10) with "All meanings" one tap back to the plain search.
+// switch the row stays (sessionStorage, page/10); v232: no "All" pill, the first pill is the plain search (meaningRow).
 // No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
@@ -899,11 +899,19 @@ export const sameMeaning = (q, prev) => {
   return [...s].every((x) => l.has(x));
 };
 export const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || (typeof a.sc === "number" && typeof b.sc === "number" ? b.sc - a.sc : !!b.prim - !!a.prim || b.cov - a.cov));
-// After a switch: the same row, with the chosen chip as the one you're on and "All meanings" back to the plain search
-export const meaningAfter = (chips, base, q) => {
-  const s = String(q || "").trim().toLowerCase();
-  if (!Array.isArray(chips) || !chips.some((c) => String(c.q).toLowerCase() === s)) return null;
-  return [{ text: "All meanings", q: base, cur: false, title: base }, ...chips.map((c) => ({ ...c, q: c.cur ? `${base} ${c.text}` : c.q, cur: false })).map((c) => ({ ...c, cur: String(c.q).toLowerCase() === s }))];
+// v232 (SNIPPETS Round 2 rule 1): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
+// the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
+// search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
+// search on screen: its pill is marked; a search that is none of the row's pills gets no row (null).
+export const meaningRow = (chips, base, q) => {
+  if (!Array.isArray(chips) || chips.length < 2) return null;
+  const b = String(base || "").trim(), s = String(q || "").trim().toLowerCase();
+  if (!b) return null;
+  const share = chips.every((c) => typeof c.sc === "number") ? (c) => c.sc : (c) => c.cov || 0;
+  const ord = chips.map((c, i) => [c, i]).sort(([x, i], [y, j]) => share(y) - share(x) || !!y.prim - !!x.prim || i - j).map(([c]) => c);
+  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...(typeof c.sc === "number" ? { sc: c.sc } : {}), prim: !!c.prim, cov: c.cov || 0 }));
+  const on = out.findIndex((c) => c.q.toLowerCase() === s);
+  return on < 0 ? null : out.map((c, i) => ({ ...c, cur: i === on }));
 };
 
 // ----- Images row (spec 12): searches that clearly want pictures, from their words -----
