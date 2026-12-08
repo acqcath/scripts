@@ -32,8 +32,14 @@ Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
   important". Opened "N from facebook.com" fold shows both "Hide 1 from facebook.com" and "Show less" (same job): one
   control per action, everywhere something folds or expands. Design quality outranks shipping anything.
 
-## Always (Alex, 2026-12-07: "can u make it so we're always focused on the design before we just implement shit")
-Every change to how degoog looks or behaves: design it, show Alex (mockup or plain words), build only what they approve.
-Enforced by release.sh (exit 8). Fixing something broken back to its approved look needs no new approval ("report fix").
+## When to design first (Alex, 2026-12-07)
+Alex: "bug fixes and small minor things and other stuff that might not benefit from that process so much are left out.
+but things that benefit from this should go thru this process"
+The test: **is there a real choice Alex would notice?** (could they reasonably want it to turn out another way?)
+- Yes -> design first: show them the pick (mockup or plain words), build what they approve. E.g. what the top box shows and
+  when, how many forum threads, text sizes, adding or removing a section, a changed behavior.
+- No, one obviously right result -> just do it. E.g. something broken, two buttons doing one job on one item, a typo,
+  speed, invisible plumbing, restoring an approved look. Its Lane log line says "small fix" or "report fix".
+- Unsure -> design first. A "small" fix that turns out to need a choice stops and goes to design.
 
 ## Approved (one line each, added only after Alex says yes: `- approved task N: <what>, "<Alex's words>"`)
