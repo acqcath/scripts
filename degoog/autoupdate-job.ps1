@@ -268,8 +268,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
         if (-not $when -or $when -le (Get-Date) -or $when -gt (Get-Date).AddDays(8)) { $when = (Get-Date).AddHours(1) }
         $when = $when.AddMinutes(1)
         # the earliest wake wins (an install retry due sooner keeps its time; the send happens on that run anyway)
-        $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
-        if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when }
+        Wake-At $when
         Log "$(Get-Date -Format s) usage limit: $($w.n) report(s) wait until $($when.ToString('s'))"
         $lf = Join-Path $dir 'limit-notified.txt'; $key = $when.ToString('yyyy-MM-dd HH')
         if (-not ((Test-Path $lf) -and ((Get-Content $lf -Raw).Trim() -eq $key))) { Set-Content -Path $lf -Value $key }  # not pertinent (they send by themselves): log only, no note (v202)
@@ -536,7 +535,7 @@ function Push-Needs {
       $nl = @(); if ($null -ne $sec) { $nl = @(($sec -split "`r?`n") | Select-Object -Skip 1 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }) }
       Set-Content -Path $needsNextF -Value $nl -Encoding UTF8
     }
-    $nl = @(); if (Test-Path $needsNextF) { $nl = @(Get-Content $needsNextF -Encoding UTF8 | Where-Object { $_ }) }
+    $nl = @(); if (Test-Path $needsNextF) { $nl = @(Get-Content $needsNextF -Encoding UTF8 | Where-Object { $_ } | ForEach-Object { "$_" }) }   # plain strings: Get-Content ones serialize as objects
     # podman-start.ps1 (sign-in start) leaves "...; failed: <what>" when containers didn't come up: a note until it's fine
     $pl = Join-Path $dir 'podman-start.txt'
     if ((Test-Path $pl) -and ((Get-Content $pl -Raw) -match 'failed: (\S.*)')) { Notify "after the PC started, $($Matches[1].Trim()) didn't come up. Say 'podman start failed' in the degoog control chat." 'podman' } else { Clear-Note 'podman' }
@@ -544,9 +543,11 @@ function Push-Needs {
     $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
     if (-not $c) { return }
     $f = Join-Path $env:TEMP 'ct-needs.json'
-    $ll = @(); if (Test-Path $laneLogF) { $ll = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ } | Select-Object -Last 8) }   # v219: job.lanes on the feed
+    $ll = @(); if (Test-Path $laneLogF) { $ll = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ } | Select-Object -Last 8 | ForEach-Object { "$_" }) }   # v219: job.lanes on the feed
     if ($script:spend) { $ll = @($ll | Select-Object -Last 7) + "lane cost: $($script:spend -join '; ')" }   # NEXT task 22
-    [IO.File]::WriteAllText($f, (@{ next = @($nl); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
+    # task 28: the "when:" of each waiting task, checked by the server against its status (met ones wake this job)
+    $waits = @(); if ($md) { $o = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1; $waits = @([regex]::Matches([string]$o, '(?m)^(\d+)\.\s.*\[wait:[^\]]*?\bwhen:\s*([^\]]+?)\s*\]') | ForEach-Object { @{ n = "$($_.Groups[1].Value)"; when = "$($_.Groups[2].Value)" } }) }
+    [IO.File]::WriteAllText($f, (@{ waits = @($waits); next = @($nl); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
     docker cp $f "${c}:/app/data/plugins/clean-titles/needs.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
     Log "$(Get-Date -Format s) needs on degoog: $($nl.Count) from NEXT.md, $($pc.Count) from the PC"
   } catch { Log "$(Get-Date -Format s) needs push: $($_.Exception.Message)" }
@@ -606,16 +607,24 @@ function Lane-Log($line) {
 function Lane-BeatMin($n, $nowU) {
   try { $b = Invoke-RestMethod "https://api.github.com/repos/acqcath/scripts/branches/lane-t$n" -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 20 -ErrorAction Stop; return ($nowU - ([datetime]$b.commit.commit.committer.date).ToUniversalTime()).TotalMinutes } catch { return $null }
 }
+# task 28: a one-time wake (next-run.txt, the same one a failed install uses), never moved later; no periodic timer
+function Wake-At($when) { $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }; if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when } }
+# the waiting tasks the server says are met (pc.json `met`)
+function Met-Waits {
+  try { $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1; if ($c) { $j = (docker exec $c cat /app/data/plugins/clean-titles/pc.json 2>$null | Out-String) | ConvertFrom-Json; return @($j.met | ForEach-Object { "$_" }) } } catch {}
+  @()
+}
 function Start-Lanes {
   try {
     if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { return }
     $nowU = (Get-Date).ToUniversalTime()
-    if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { Lane-Log "lanes held: a usage limit, until $($hu.ToString('s')) (the job wakes itself then)"; return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
-    $md = Get-NextMd; if (-not $md) { return }
+    if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { Wake-At $hu; Lane-Log "lanes held: a usage limit, until $($hu.ToString('s')) (the job wakes itself then)"; return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
+    $md = Get-NextMd; if (-not $md) { Wake-At (Get-Date).AddMinutes(10); return }
     $open = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1
     if (-not $open) { return }
     $inv = [Globalization.CultureInfo]::InvariantCulture
     $done = @(); if (Test-Path $laneF) { $done = @(Get-Content $laneF | ForEach-Object { $p = $_ -split "`t"; if ($p.Count -ge 3) { try { [pscustomobject]@{ at = [datetime]::Parse($p[0], $inv, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime(); key = $p[1]; how = $p[2] } } catch {} } }) }
+    $met = @(Met-Waits)
     $tasks = @([regex]::Matches($open, '(?m)^(\d+)\.\s+(.*)$') | ForEach-Object {
       $t = $_.Groups[2].Value; $claimM = $null
       # an unreadable claim time counts as old: a dead lane's odd stamp must never block the task (lane.sh claim re-checks)
@@ -623,11 +632,14 @@ function Start-Lanes {
       $key = (($t -replace '\[(claimed|wait|small)[^\]]*\]', '') -replace '\s+', ' ').Trim(); if ($key.Length -gt 60) { $key = $key.Substring(0, 60) }
       $mine = @($done | Where-Object { $_.key -eq $key })
       $lastOk = @($mine | Where-Object { $_.how -eq 'ok' } | Sort-Object at | Select-Object -Last 1)
-      $live = ($null -ne $claimM -and $claimM -lt 30) -or ($lastOk.Count -and ($nowU - $lastOk[0].at).TotalMinutes -lt 20)
+      # left = minutes until this task stops counting as running (task 28: the job wakes then, so a dead lane restarts)
+      $left = 0; if ($null -ne $claimM -and $claimM -lt 30) { $left = 30 - $claimM }
+      if ($lastOk.Count -and ($nowU - $lastOk[0].at).TotalMinutes -lt 20) { $left = [math]::Max($left, 20 - ($nowU - $lastOk[0].at).TotalMinutes) }
+      $live = $left -gt 0
       # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
-      if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true } }
+      if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true; $left = 30 - $bm } }
       $area = if ($t -match '\[area:\s*([^\]]+?)\s*\]') { $Matches[1].ToLower() } else { '' }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = $t -match '\[wait:'; claimed = $null -ne $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = ($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value); left = $left; claimed = $null -ne $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
     })
     # a failed start's note goes once its task is running, waits or left the list
     if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
@@ -636,13 +648,13 @@ function Start-Lanes {
     # v219: why each task did not start this wake, one line (job.lanes on the feed)
     $skip = New-Object System.Collections.Generic.List[string]; $started = New-Object System.Collections.Generic.List[string]
     foreach ($k in $tasks) {
+      if ($k.live) { Wake-At (Get-Date).AddMinutes($k.left + 1); if (-not $k.wait) { $skip.Add("$($k.n) running") }; continue }
       if ($k.wait) { continue }
-      if ($k.live) { $skip.Add("$($k.n) running"); continue }
       if ($busy -contains 'all' -or ($k.area -eq 'all' -and $busy.Count) -or ($k.area -and $busy -contains $k.area)) { $skip.Add("$($k.n) area $(if ($k.area) { $k.area } else { '-' }) busy"); continue }
       $day = @($k.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 24 })
-      if ($day.Count -ge 4) { if (-not @($k.mine | Where-Object { $_.how -eq 'paused' -and ($nowU - $_.at).TotalHours -lt 24 }).Count) { Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tpaused`t"; Lane-Log "lane paused: task $($k.n) started 4 times in 24 h without finishing" }; $skip.Add("$($k.n) paused (4 starts in 24 h)"); continue }
+      if ($day.Count -ge 4) { if (-not @($k.mine | Where-Object { $_.how -eq 'paused' -and ($nowU - $_.at).TotalHours -lt 24 }).Count) { Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tpaused`t"; Lane-Log "lane paused: task $($k.n) started 4 times in 24 h without finishing" }; Wake-At (Get-Date).AddHours(24 - ($nowU - (@($day | Sort-Object at)[$day.Count - 4]).at).TotalHours).AddMinutes(1); $skip.Add("$($k.n) paused (4 starts in 24 h)"); continue }
       $lastFail = @($k.mine | Where-Object { $_.how -eq 'fail' } | Sort-Object at | Select-Object -Last 1)
-      if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { $skip.Add("$($k.n) failed $([int]($nowU - $lastFail[0].at).TotalMinutes) min ago"); continue }
+      if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { Wake-At (Get-Date).AddMinutes(31 - ($nowU - $lastFail[0].at).TotalMinutes); $skip.Add("$($k.n) failed $([int]($nowU - $lastFail[0].at).TotalMinutes) min ago"); continue }
       $repo = Join-Path $dir 'repo'
       if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
@@ -656,7 +668,7 @@ function Start-Lanes {
       $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
       if ($id -match "^$sessRe$") {
         Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tok`t$id"
-        Lane-Log "lane started: task $($k.n) ($model) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; $started.Add($k.n); Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $busy.Add($k.area); continue
+        Lane-Log "lane started: task $($k.n) ($model) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' })"; $started.Add($k.n); Clear-Note 'signin'; Clear-Note ([WildcardPattern]::Escape("lane:$($k.key)")); $busy.Add($k.area); Wake-At (Get-Date).AddMinutes(21); continue
       }
       $why = Start-Why $of "lane start (task $($k.n))" $false
       if ($why -eq 'usage') {
@@ -669,8 +681,7 @@ function Start-Lanes {
       Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tfail`t"
       Lane-Log "lane start failed: task $($k.n) ($(if ($why) { $why } else { 'reason unknown' })); retried in 31 min"
       # v219: the retry gets its own wake (before, a failed start waited for the next release or ⚑, which can be hours)
-      $rt = (Get-Date).AddMinutes(31); $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
-      if (-not $cur -or $cur -le (Get-Date) -or $rt -lt $cur) { NextRun $rt }
+      Wake-At (Get-Date).AddMinutes(31)
       # a note only once starts have kept failing for 6 h (the first failure since the last good start)
       $okAt = @($k.mine | Where-Object { $_.how -eq 'ok' } | ForEach-Object { $_.at } | Sort-Object | Select-Object -Last 1)
       $f0 = @($k.mine | Where-Object { $_.how -eq 'fail' -and (-not $okAt.Count -or $_.at -gt $okAt[0]) } | ForEach-Object { $_.at } | Sort-Object | Select-Object -First 1)
@@ -682,7 +693,7 @@ function Start-Lanes {
       if ($why -eq 'signin') { $skip.Add("rest: CLI signed out"); break }
     }
     if ($skip.Count -or $started.Count) { Lane-Log "lanes this wake: started $(if ($started.Count) { $started -join ',' } else { 'none' }); not started: $(if ($skip.Count) { $skip -join '; ' } else { '-' })" }
-  } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)" }
+  } catch { Log "$(Get-Date -Format s) lane start: $($_.Exception.Message)"; Wake-At (Get-Date).AddMinutes(31) }
 }
 function SendReports { SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
