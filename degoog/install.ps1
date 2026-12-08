@@ -3575,7 +3575,7 @@ const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results 
   GL_KINDS + 
   'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
   'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
-  'word (a word or concept): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
+  'word (only when the search asks what a word means): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
   'For software also "cmd": the install command if the results give one (copied exactly); for a recipe "ctx": key ingredients in one line.\n' +
   'best ("best X", recommendations): "items": [["pick name", "what it is best for"]] at most 5, the picks the results recommend most.\n' +
   'news (recent events): "items": [["what happened, a few words", "date as the results give it"]] at most 3, newest first.\n' +
@@ -3586,7 +3586,7 @@ const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results 
 const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
 export const GL_FORMATS = ["answer", "entity", "steps", "vs", "recipe", "place", "word", "software", "best", "news", "contested", "other"];
 const glFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const glanceParse = (txt, rs) => {
+export const glanceParse = (txt, rs, q) => {
   const m = /\{[\s\S]*\}/.exec(String(txt || ""));
   if (!m) return null;
   let j; try { j = JSON.parse(m[0]); } catch { return null; }
@@ -3639,6 +3639,9 @@ export const glanceParse = (txt, rs) => {
   }
   // each format needs its own core; without it, the facts (2+) still make an "other" card, else nothing
   const core = { answer: !!out.lead, steps: !!(out.steps || out.cmd), vs: !!out.cols, word: !!out.lead, best: !!out.items, news: !!out.items, contested: out.of != null };
+  // v229 (DESIGN.md: a "Concept" card titled with the search itself, "Origin: Reddit"): the word format is the
+  // dictionary-like card, so it shows only when the search asks what a word means (the same rule as dictionary pages)
+  if (format === "word" && q !== undefined && !dictAsk(q)) return null;
   if (format in core && !core[format]) return null; // v220: a format without its core is nothing (no picked facts to fall back on)
   if (["entity", "recipe", "place", "software"].includes(format) && facts.length < 2 && !(format === "software" && out.cmd && facts.length >= 1)) {
     if (!out.lead) return null;
@@ -3673,7 +3676,7 @@ export const glanceFor = (b) => {
     const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300, mine);
     if (t == null) return undefined; // no model answer: not cached
     if (mine) speedAdd(SPEED.glance, Date.now() - t0);
-    const v = glanceParse(t, rs);
+    const v = glanceParse(t, rs, q);
     if (v && mine) GLANCE.ok++;
     if (v && mine && v.kind) try { fillAdd("a", v.kind, v.facts); } catch {}
     try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
@@ -5526,8 +5529,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v228
-const CT_VER = "v228";
+// clean-titles v230
+const CT_VER = "v230";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6147,6 +6150,16 @@ const matchShare = (words, text) => {
   const toks = [...new Set(relToks(text))];
   return words.filter((w) => toks.some((t) => relHit(w, t))).length / words.length;
 };
+// v229 (DESIGN.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
+// specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
+// other ("dbr10 review" / "Yamaha DBR10"). A word or two in common is not naming it ("wearing sports goggles uncomfy"
+// vs a paper on eye pressure under swimming goggles).
+const namesIt = (q, name, more = "") => {
+  const qw = relWords(q), nw = relWords(name || "");
+  if (!qw.length) return true;
+  const sq = matchShare(qw, `${name || ""} ${more}`), sn = nw.length ? matchShare(nw, q) : 0;
+  return sq > 0.5 || sn === 1 || (sq >= 0.5 && sn >= 0.5);
+};
 // A search made mostly of common words (a quote, "who are you who do you work for") can't be judged by its words: no check
 const relJudgeable = (q) => { const t = relToks(q); return t.length > 0 && relWords(q).length * 2 >= t.length; };
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
@@ -6195,11 +6208,20 @@ const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x) => typ
 // What a box holds (user, 2026-11-28: no more than is worth it): every item costs the reader the result it pushes
 // down, so an item stays only while it's worth (share x fit) at least that result's worth (nw); best fit first.
 // Fewer than min (2 for a new box: one item is just a result) = none. No fit scores (no AI) = degoog's order up to cap.
-const blockPick = (items, share, nw, cap, min = 2) => {
+// v229 (DESIGN.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
+// the box would push down, in order from its spot) item k must beat the k-th of them, so each extra item has to be
+// worth the next result it costs; the count falls out of the scores and no hand-picked cap applies. The cap only
+// limits the no-AI fallback.
+const blockPick = (items, share, nw, cap, min = 2, nws) => {
   const xs = items || [];
   if (typeof share !== "number" || typeof nw !== "number" || !xs.some((r) => typeof r.ai === "number")) return xs.slice(0, Math.max(0, cap));
-  // ...and never more than the box's cap (v172 ⚑: 18 threads in "Discussions and forums" when every one fit well)
-  const k = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai).slice(0, cap == null ? undefined : Math.max(0, cap));
+  const sorted = xs.filter((r) => typeof r.ai === "number" && share * r.ai >= nw).sort((a, b) => b.ai - a.ai);
+  let k;
+  if (Array.isArray(nws) && nws.length) {
+    k = [];
+    let last = nw;
+    for (let i = 0; i < sorted.length; i++) { const w = typeof nws[i] === "number" ? (last = nws[i]) : last; if (share * sorted[i].ai < w) break; k.push(sorted[i]); }
+  } else k = sorted.slice(0, cap == null ? undefined : Math.max(0, cap)); // (v172 ⚑: 18 threads when every one fit well)
   return k.length >= min ? k : [];
 };
 // Two boxes are never stacked: a box whose spot is right under another one goes under the next result instead
@@ -7376,7 +7398,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, kindFacts, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, kindFacts, glanceFacts, shortWhat, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningAfter, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -9000,21 +9022,9 @@ const extras = () => {
         (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
-      // v216 (task 17): no "x meaning"/"x synonym" chips unless the search itself asks about the word
-      const rel = !Array.isArray(j.related) ? [] : CT.dictAsk(q) ? j.related : j.related.filter((r) => !CT.dictAsk(r));
-      if (webTab && rel.length) {
-        const box = document.createElement("div");
-        box.id = "ct-related";
-        const h = document.createElement("h3");
-        h.textContent = "Related searches";
-        const g = document.createElement("div");
-        g.className = "ct-rel-grid"; // v210: one sideways row of chips (page/01 edgeRow), not 2-column pill buttons
-        for (const r of rel) g.append(link(r, go(r, { ct_rel: "1" })));
-        box.append(h, g);
-        // v194 (the user: v193's "end of page 1" was a bandaid): placed like every other box, by page/08 blocks:
-        // before the first result its worth beats (needs share "related" x CT.boxAt), not drawn when it beats none
-        RELBOX.key = key; RELBOX.el = box; RELBOX.done = false;
-      }
+      // v229 (DESIGN.md; Alex twice: "not sure if i really need this", "im honestly not finding them too helpful"): no
+      // Related searches row. Cut, not a setting: it didn't earn its place (PRINCIPLES "Earns its place"), and the
+      // address bar's own suggestions already do this job where Alex starts searches
     })(ready("fix", key));
 };
 
@@ -9229,7 +9239,7 @@ const paa = () => {
         const at = placeAt(worth, share, fmt);
         if (at) {
           if (!at.before) return; // worth more than none of the results: not drawn
-          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4).map((x) => x.t);
+          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4, 2, at.nws).map((x) => x.t); // v229: count by worth, no cap
           if (qs.length < 2) return;
           paaAt = { worth, share };
         }
@@ -10475,7 +10485,9 @@ const placeAt = (worth, share, fmt = fmtNow()) => {
   const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
   // at the end it pushes down the next page's results, which rank below the last one here
   const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
-  return i >= v.length ? { after: v[v.length - 1], nw, share } : { before: v[i], nw, share };
+  // v229: every result it would push down, in order (CT.blockPick: each item must beat the next one it costs)
+  const nws = rels.slice(Math.min(i, v.length - 1)).map((r) => (typeof r === "number" ? fmt.text * r : null));
+  return i >= v.length ? { after: v[v.length - 1], nw, share, nws } : { before: v[i], nw, share, nws };
 };
 
 // v207 (NEXT task 14): where the search's best result really landed (server/15-rk: counts only, kept on this server).
@@ -10569,13 +10581,15 @@ const groups = () => {
     let s = G[kind];
     if (painted(s)) return; // on screen already: never grows
     let c = rows.filter((r) => r !== top && test(r) && !used(r.el) && !r.el.dataset.ctUnrel && !painted(r.el));
-    if (!s && extra && extra.length) {
+    // v229: items fetched from another search join only when their worth is known (no scores = only what the engines
+    // ranked here gets grouped; nothing fetched is shown on a guess)
+    if (!s && extra && extra.length && at && typeof at.nw === "number") {
       const have = new Set(rows.map((r) => r.href.split("#")[0]));
       c = c.concat(extra.filter((r) => !have.has(r.href.split("#")[0]) && have.add(r.href.split("#")[0])));
     }
     if (!s && c.length < 2) return;
     // only what's worth the results it pushes down (CT.blockPick); a box already drawn may take more, never fewer
-    c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2);
+    c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2, at && !s && !isRow ? at.nws : null); // a sideways row costs one slot whatever it holds
     if (!s && c.length < 2) return;
     if (!s) {
       const first = c.find((r) => r.el && r.el.style.display !== "none") || c.find((r) => r.el);
@@ -10642,9 +10656,12 @@ const groups = () => {
     const th = visThr();
     const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg((() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })())).slice(0, 12) : [];
     // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
+    // v229 (DESIGN.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
+    // the row shows only when the search's needs say pictures help and they're worth the results they push down; no
+    // worth data = no row (it used to show a full row on a guess). The Images tab is one tap away either way.
     const keep = at && typeof at.nw === "number" ? new Set(CT.blockPick(pics.map((x) => ({ x, ai: x.ctRel })), at.share, at.nw, pics.length).map((p) => p.x)) : null;
     if (keep) pics.splice(0, pics.length, ...pics.filter((x) => keep.has(x)));
-    if (t && pics.length >= (keep ? 2 : 4)) {
+    if (t && keep && pics.length >= 2) {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
       for (const x of pics) {
@@ -11050,9 +11067,29 @@ const snipBody = (tx, a) => {
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
 // (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
+// v229 (DESIGN.md, Alex: "it just changed, can we stop it from changing all the time"): the same search shows the same
+// top box. Its data arrives at different speeds (a card asked late lands in a cache, so the next load had it early and
+// put a different card on top minutes later). So the first thing a search's top box showed is remembered in this
+// browser for as long as the server keeps its results (12 h): a later load shows that again, never another card;
+// "ai" = it fell back to the AI answer. A tap (a meaning pick) is yours and isn't held to it.
+const BOXM = "ct-boxm", BOXM_MS = 12 * 3600 * 1000;
+const boxId = (kind, name) => (kind === "ai" ? "ai" : `${kind === "prod" ? "prod" : "kp"}:${String(name || "").toLowerCase().trim()}`);
+const boxWas = (q) => { try { const m = JSON.parse(localStorage.getItem(BOXM) || "{}"), e = m[q.trim().toLowerCase()]; return e && Date.now() - e.t < BOXM_MS ? e.id : ""; } catch { return ""; } };
+const boxSet = (q, id) => {
+  try {
+    const k = q.trim().toLowerCase(), m = JSON.parse(localStorage.getItem(BOXM) || "{}");
+    if (m[k] && Date.now() - m[k].t < BOXM_MS) return;
+    for (const [x, e] of Object.entries(m)) if (!e || Date.now() - e.t >= BOXM_MS) delete m[x];
+    const ks = Object.keys(m); if (ks.length >= 300) delete m[ks[0]];
+    m[k] = { id, t: Date.now() }; localStorage.setItem(BOXM, JSON.stringify(m));
+  } catch {}
+};
+// null = this search's box showed something else before: the caller draws nothing (not a list card either)
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
+  const was = tapped ? "" : boxWas(curQ());
+  if (was && was !== boxId(kind, g.name)) return null;
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
@@ -11073,6 +11110,7 @@ const infoTop = (g, kind, tapped) => {
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
+  if (!tapped) boxSet(curQ(), boxId(kind, g.name));
   spdMark("box");
   return true;
 };
@@ -11121,7 +11159,12 @@ const snipQs = (tx, box) => {
   const n = Math.min(QS_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
   if (n < 1) return;
   const q0 = curQ().trim().toLowerCase(), ix = j.q.map((t, i) => i).filter((i) => String(j.q[i]).trim().toLowerCase() !== q0);
-  if (Array.isArray(j.s) && j.s.length === j.q.length) ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
+  // v229 (DESIGN.md: "Why do skiers wear goggles?" under "wearing sports goggles uncomfy"): a question gets a line only
+  // when it fits the search as well as a result must to stay unfolded (aiAbout, the same line results fold at); no
+  // scores = no questions (a filler line on a guess is worse than a shorter box)
+  if (!Array.isArray(j.s) || j.s.length !== j.q.length) return;
+  for (let k = ix.length - 1; k >= 0; k--) if (typeof j.s[ix[k]] !== "number" || !aiAbout(j.s[ix[k]])) ix.splice(k, 1);
+  ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
   const wrap = mk("div", "ct-tb-qs");
   for (const i of ix.slice(0, n)) { const t = String(j.q[i]).trim(), b = mk("button", "ct-tb-q", t.charAt(0).toUpperCase() + t.slice(1)); b.type = "button"; b.dataset.q = t; wrap.append(b); }
   if (!wrap.children.length) return;
@@ -11345,7 +11388,7 @@ const snipWait = (box) => {
 };
 const glanceAsk = (key, card) => {
   const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
-  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
+  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); boxSet(q, "ai"); } };
   if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
   if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
@@ -11677,7 +11720,8 @@ const kpPass = () => {
   let m = kp && kp.title && kp.name ? CT.kpMatch(kp.title, urls, kp.hosts, kp.desc) : { ok: false, wiki: [] };
   // v194: the name's own card isn't what the results hold (or the search isn't a bare name): the card of what the
   // results are about (server kp.res), when its article is among them, in the same top box and layout
-  const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
+  // v229: only a thing the search names (CT.namesIt), the same rule as every other card
+  const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name && CT.namesIt(q, r0.name, "") ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
   if (mr && mr.ok) { kp = r0; m = mr; }
   if (!kp || !kp.title || !kp.name) return;
   // backed by an encyclopedia page among the results, or by the results themselves: 2+ of them about this meaning,
@@ -11688,13 +11732,16 @@ const kpPass = () => {
   // (v194: with meaning vectors, "2+ results" = the meaning holds most of the top results, sc > 1/2)
   if (!m.ok && !song && !(best && kp === cards[best.id] && ((typeof best.sc === "number" ? best.sc > 0.5 : best.cov >= 2) || best.id === mine || best.id === ctxId))) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
+  { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   const def = (chips && CT.meaningPick(chips, has, "")) || null;
   Object.assign(GL, { key, chips, cards, q, def: (def && def.id) || kp0.qid || (best && best.id) || "", pick: best && mine && best.id === mine ? mine : "" });
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
-  if (!infoTop(CT.kpGlance(kp, q), "kp")) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
+  const put = infoTop(CT.kpGlance(kp, q), "kp");
+  if (put === null) return; // v229: this search's box showed something else before
+  if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   if (chips && kp !== r0) { list.prepend(glRow()); meanKey = key; }
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
@@ -11705,14 +11752,12 @@ const kpPass = () => {
 // are drawn, so it goes in before paint only when it can (never pushing seen results): otherwise at the first result
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
-// v165 ⚑ (a made-up word got a GitHub repo card, its page scored 0.003 by the answer AI): a card shows only when it
-// names the search, or the answer AI says its page is about the search (FOLD, the same line results fold at)
+// v165 ⚑ (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
 const prodAbout = (d, q) => {
   if (!d) return null;
-  const words = CT.relWords(q);
-  if (!words.length || CT.matchShare(words, `${d.link || ""} ${d.name || ""} ${d.what || ""}`) > 0) return d;
-  const ai = d.link ? AIW.get(aiKey(d.link)) : null;
-  return ai && aiAbout(ai.p) ? d : null;
+  // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
+  // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
+  return CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`) ? d : null;
 };
 // v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
 const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q);
@@ -11750,7 +11795,8 @@ const productPass = () => {
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
   // v172 ⚑: product / repo / package facts are the top box (in place, same size: fine even after paint)
-  if (infoTop(PD.d, "prod")) { PD.done = true; return; }
+  const put = infoTop(PD.d, "prod");
+  if (put || put === null) { PD.done = true; return; } // v229: null = this search's box showed something else before
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
     // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)
@@ -12240,7 +12286,7 @@ html:root {
 
 /* DESCRIPTION SIZE: change these two numbers to resize the descriptions on every tab (PC, then iPhone) */
 /* Lines a description may use (every tab, results and answer blocks): phones get 3 lines of slightly smaller text (v141, ⚑: 2 lines cut most descriptions mid-sentence on a phone) */
-html:root { --ct-desc-pc: 15px; --ct-desc-phone: 13px; --ct-desc-lh-phone: 18px; --ct-desc-lines: 2; }
+html:root { --ct-desc-pc: 15px; --ct-desc-phone: 15px; --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* v229: one body size (type scale at the end) */
 @media (max-width: 767px) and (pointer: coarse) { html:root { --ct-desc-lines: 3; } }
 /* v50: dates moved out of the description onto the source line, after the site name ("site · yesterday"):
    one line, never wrapped, same 13px/18px as the site name so the line height never changes */
@@ -13393,6 +13439,30 @@ img.ct-ld { opacity: 0 !important; }
 #results-list .result-item.ct-lit { animation: ct-lit 2.2s ease-out; border-radius: 8px; }
 @keyframes ct-lit { 0%, 35% { background: color-mix(in srgb, var(--text-link, #1a73e8) 14%, transparent); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { #results-list .result-item.ct-lit { animation: none; outline: 2px solid color-mix(in srgb, var(--text-link, #1a73e8) 40%, transparent); } }
+/* ===== v229 (DESIGN.md: "one type scale and spacing, phone + PC"; Alex: the top box "tighter and smaller than the
+   results under it", forum text "a smidge too small", headings below the titles they group) =====
+   Four sizes, set by role, the same roles on every tab; only the values differ between phone and PC:
+   heading (a block's name, above what it groups) > title (every title: results, threads, the top box's name) > body
+   (all reading text: snippets, the top box's facts and answer, buttons) > meta (what you scan past: sources, counts,
+   dates, small chips). Body was 13 px on phones (under the 14-17 px body size of Apple's and Google's guidelines) and
+   16 in the top box but 15 under it: now one body size everywhere. The top box keeps its 24 px line grid (v222). */
+html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b: 15px; --ct-m: 13px; }
+@media (max-width: 767px) and (pointer: coarse) { html:root { --ct-h: 20px; --ct-h-lh: 26px; --ct-t: 18px; --ct-t-lh: 23px; } }
+/* headings: above the titles they group, in the page's text colour (a link to the block's tab sits below them) */
+.ct-gh, #ct-qa h3 { font-size: var(--ct-h) !important; line-height: var(--ct-h-lh) !important; font-weight: 600 !important; }
+/* titles */
+.ct-ft, #results-list > .result-item.ct-sub .result-title { font-size: var(--ct-t) !important; line-height: var(--ct-t-lh) !important; }
+#at-a-glance .ct-info-n { font-size: var(--ct-t); line-height: 24px; font-weight: 500; }
+/* the name line mixes the title and body sizes: every piece is a 24 px box aligned to the top, so the line stays one
+   24 px grid line (baseline-aligned, the bigger name grew it to ~26 px and the box's fit then dropped a piece: a 22 px
+   jump, caught headless) */
+#at-a-glance .ct-tb-h { line-height: 24px; } #at-a-glance .ct-tb-h > * { line-height: 24px; vertical-align: top; }
+/* body */
+.ct-fs, .ct-sl-t, .ct-fold-b, #ct-qa summary, .ct-gl-facts, .ct-gl-act, #at-a-glance > .ct-ans > .ct-ans-text, .ct-tb-f > .ct-info-k, .ct-tb-f > b { font-size: var(--ct-b) !important; }
+.ct-fs { line-height: var(--ct-desc-lh-phone) !important; }
+@media (min-width: 768px) { .ct-fs { line-height: 22px !important; } }
+/* meta */
+.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, .ct-tb-qsrc, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
 
 '@)
 [IO.File]::WriteAllText("$t\setcss.js", @'
@@ -14013,7 +14083,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v228): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v230): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

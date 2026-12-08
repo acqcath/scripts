@@ -206,7 +206,7 @@ Feature notes per module and version (what each part does, file:function, status
   pushed down /tmp/ct-pc.sock and seen by fs.watch), or the job's own retry time (next-run.txt: a failed install in
   1 h, "AI pending" 10 -> 20 -> ... 360 min). Installs and retries wait until 15 s after degoog was last used (a search or a page call; pc.json
   `last`) and while Windows reports a full-screen app (SHQueryUserNotificationState 2/3/4; the user saw ~20 s lag
-  spikes from installs mid-game). Each job run is its own process, stopped after 30 min. Logs: watcher.txt (wakes), job.txt (reports sent or not, session, failures; last-run.txt is only the last install's output). Reports already waiting when the watcher starts are sent then (v97: they used to count as handled and never went).
+  spikes from installs mid-game). Each job run is its own process, stopped after 30 min. Reads of main (v230, NEXT task 45): commit by ls-remote, else GitHub API (never the last one seen); files by raw, else git (repo\ sparse clone), else the API; every early stop of Start-Lanes/the install writes a job.lanes line once per reason (`lanes:`/`install:`/`main:`; test/pcjob.test.js). Logs: watcher.txt (wakes), job.txt (reports sent or not, session, failures; last-run.txt is only the last install's output). Reports already waiting when the watcher starts are sent then (v97: they used to count as handled and never went).
   There is no scheduled task any more: the old every-minute task's last run empties its launcher (update.ps1) and starts
   the watcher; the watcher's first job run removes the task (if it was made from an admin terminal it can't: the user
   is notified once to rerun ../setup-autoupdate.ps1 as admin). Never add a timer, poll or fallback check: the user
