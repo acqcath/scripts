@@ -128,7 +128,7 @@ export const qvFrom = (html, base = "") => {
       fact("Rating", star(ldRating(pick))); fact("Runs on", ldTxt(pick.operatingSystem, 80)); fact("Category", ldTxt(pick.applicationCategory, 60));
     } else if (t === "Movie" || t === "TVSeries" || t === "Book") {
       kind = t === "Book" ? "book" : "movie";
-      fact("Rating", star(ldRating(pick))); fact(t === "Book" ? "Author" : "Director", ldTxt(pick.author || pick.director, 120)); fact("Released", ldDay(pick.datePublished || pick.dateCreated)); fact(t === "Book" ? "Pages" : "Running time", t === "Book" ? ldTxt(pick.numberOfPages, 10) : isoDur(pick.duration));
+      fact("Rating", star(ldRating(pick))); fact(t === "Book" ? "Author" : "Director", ldTxt(pick.author || pick.director, 120)); fact("Released", ldDay(pick.datePublished || pick.dateCreated)); fact(t === "Book" ? "Pages" : "Length", t === "Book" ? ldTxt(pick.numberOfPages, 10) : isoDur(pick.duration));
     } else if (LOCAL.test(t)) {
       kind = "place";
       const a = ld1(pick.address);
@@ -280,6 +280,21 @@ const nameKey = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/
 // The maker's own list price (v104, the user: no store prices): its page's lowest offer in its main currency; no maker
 // page = no price
 const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true } : null; };
+// v231 (SNIPPETS Round 2 rules 6 + 10: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
+// among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
+// pages) = that price, otherwise the range lo–hi, never one shop at random
+export const shopPrice = (ps) => {
+  const one = (ps || []).map((m) => (m && m.offers && m.offers.length ? [...m.offers].filter((o) => o.p > 0).sort((a, b) => a.p - b.p)[0] : null)).filter(Boolean);
+  if (!one.length) return null;
+  const cn = {}; for (const o of one) cn[o.cur] = (cn[o.cur] || 0) + 1;
+  const cur = Object.keys(cn).sort((a, b) => cn[b] - cn[a])[0], all = one.filter((o) => o.cur === cur).map((o) => o.p).sort((a, b) => a - b);
+  // a used/accessory/other-size listing far from the rest isn't this product's price: outside half to twice the median = left out
+  const med = all[Math.floor(all.length / 2)], xs = all.filter((x) => x >= med / 2 && x <= med * 2);
+  const vn = {}; for (const x of xs) vn[x] = (vn[x] || 0) + 1;
+  const top = Object.keys(vn).sort((a, b) => vn[b] - vn[a])[0];
+  if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true };
+  return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true };
+};
 export const productMerge = (items, score = []) => {
   const xs = items.map((p, i) => p && { ...p, s: typeof score[i] === "number" ? score[i] : null }).filter(Boolean);
   if (!xs.length) return null;
@@ -297,7 +312,7 @@ export const productMerge = (items, score = []) => {
   for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) specs.push([k, v]);
   const rels = same.map((p) => p.rel).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
   return { name: lead.name, brand: lead.brand || best.brand, img: lead.img || (same.find((p) => p.img) || {}).img || "", url: lead.url, pic: lead.pic || "",
-    price: listPrice(maker), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
+    price: maker ? listPrice(maker) : shopPrice(same), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
 };
 const PROD_HOPS = 4;
 // -> {html, url}, {blocked: true} (refused, robot check, or a host skipped for blocking), or null
@@ -335,7 +350,7 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
   return p;
 };
-const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "app", place: "business" };
+const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
 const LDQ = new Map();
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
 const productRun = async (q, urls, check, key, titles = []) => {

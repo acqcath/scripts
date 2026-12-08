@@ -109,55 +109,66 @@ export const dictOff = (q, url, title) => {
   return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
 };
 export const CARD_KINDS = {
-  person: ["Born", "Died", "Occupation"],
+  // v231 (task 41, SNIPPETS Round 2 rule 10 + task 41(c)): one label per meaning everywhere (Length for every duration,
+  // Made by for every maker, Price for the current price); Founders, Built, List/Launch price, Running time,
+  // Developer/Manufacturer, Discontinued/Predecessor/Successor, Occupation, Genre/Label extras gone; app + language
+  // folded into software. Product: its 4 fields, then at most 4 specs (PRODUCT_SPECS) in this order.
+  person: ["Born", "Died", "Known for"],
   place: ["Country", "Population", "Area"],
-  company: ["Founded", "CEO", "Headquarters", "Founders"],
-  structure: ["Location", "Height", "Opened", "Built", "Architect"],
-  film: ["Released", "Director", "Running time"],
+  company: ["Founded", "CEO", "Headquarters"],
+  structure: ["Location", "Height", "Opened", "Architect"],
+  film: ["Released", "Director", "Length"],
   show: ["First aired", "Network", "Seasons"],
   song: ["Artist", "Album", "Released", "Length"],
-  album: ["Artist", "Released", "Label", "Genre"],
-  book: ["Author", "Published", "Genre", "Series"],
-  game: ["Developer", "Released", "Platforms", "Genre"],
-  band: ["Origin", "Formed", "Genre", "Label"],
-  language: ["Designed by", "First appeared", "Latest version"],
+  album: ["Artist", "Released", "Label"],
+  book: ["Author", "Published", "Series"],
+  game: ["Made by", "Released", "Platforms"],
+  band: ["Origin", "Formed", "Genre"],
+  software: ["Made by", "Latest version", "Runs on", "Price"],
   animal: ["Conservation status"],
   medication: ["Used for", "Side effects"],
-  product: ["List price", "Launch price", "Released", "Rating", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "Discontinued", "Manufacturer", "OS", "Predecessor", "Successor"],
+  product: ["Price", "Rating", "Released", "Made by", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "OS"],
   recipe: ["Total time", "Serves", "Calories", "Rating"],
   business: ["Address", "Hours", "Rating", "Phone"],
-  app: ["Rating", "Runs on", "Category"],
-  software: ["Latest version", "License", "Platforms"],
 };
+export const PRODUCT_SPECS = 4;
+// Kinds sources or the model name that are one of the kinds above (v231: app + language are software)
+export const KIND_ALIAS = { app: "software", language: "software", "programming language": "software", organization: "company", organisation: "company", landmark: "structure", building: "structure", medicine: "medication", shop: "business", restaurant: "business" };
+export const cardKind = (k) => { const t = String(k || "").toLowerCase().trim(); return CARD_KINDS[t] ? t : KIND_ALIAS[t] || ""; };
 // Other names sources use for the same field (lowercase -> label); per kind where a word means different fields
 const CARD_ALIAS = {
-  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", "released": "Released", "price": "List price", "msrp": "List price", "time": "Total time", "total": "Total time", "servings": "Serves", "yield": "Serves", "opening hours": "Hours", "open": "Hours", "phone number": "Phone", "version": "Latest version", "latest": "Latest version", "platform": "Platforms", "os": "OS", "running time": "Running time", "runtime": "Running time", "length": "Length", "duration": "Length", "directed by": "Director", "founder": "Founders", "headquarters": "Headquarters", "hq": "Headquarters", "author": "Author", "writer": "Author", "developer": "Developer", "artist": "Artist", "singer": "Artist", "performer": "Artist", "network": "Network", "channel": "Network", "seasons": "Seasons" },
-  book: { released: "Published", "publication date": "Published", year: "Published" },
-  film: { "release date": "Released", year: "Released", length: "Running time", duration: "Running time" },
+  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", "released": "Released", "price": "Price", "list price": "Price", "launch price": "Price", "msrp": "Price", "time": "Total time", "total": "Total time", "servings": "Serves", "yield": "Serves", "opening hours": "Hours", "open": "Hours", "phone number": "Phone", "version": "Latest version", "latest": "Latest version", "platform": "Runs on", "platforms": "Runs on", "operating system": "Runs on", "os": "OS", "running time": "Length", "runtime": "Length", "length": "Length", "duration": "Length", "directed by": "Director", "headquarters": "Headquarters", "hq": "Headquarters", "author": "Author", "writer": "Author", "developer": "Made by", "manufacturer": "Made by", "maker": "Made by", "made by": "Made by", "designed by": "Made by", "publisher": "Made by", "brand": "Made by", "artist": "Artist", "singer": "Artist", "performer": "Artist", "network": "Network", "channel": "Network", "seasons": "Seasons" },
+  book: { released: "Published", "publication date": "Published", year: "Published", publisher: "" },
+  film: { "release date": "Released", year: "Released" },
   show: { released: "First aired", premiered: "First aired", "first episode": "First aired", "original network": "Network" },
-  song: { year: "Released", "running time": "Length" },
+  song: { year: "Released" },
   album: { year: "Released" },
-  game: { year: "Released", platform: "Platforms" },
+  game: { year: "Released", platform: "Platforms", platforms: "Platforms" },
   band: { "formed in": "Formed", "years active": "Formed", from: "Origin" },
-  person: { "date of birth": "Born", birth: "Born", "date of death": "Died", death: "Died", profession: "Occupation", "known as": "Occupation" },
+  person: { "date of birth": "Born", birth: "Born", "date of death": "Died", death: "Died", "notable work": "Known for", "notable works": "Known for", "known for": "Known for", occupation: "Known for", profession: "Known for" },
   place: { pop: "Population", "population": "Population" },
   company: { ceo: "CEO", "founded in": "Founded", "chief executive": "CEO" },
+  structure: { built: "Opened", completed: "Opened", "opened in": "Opened" },
+  product: { platform: "OS", platforms: "OS", "operating system": "OS" },
   recipe: { "cook time": "Total time", "prep time": "Total time", "ready in": "Total time" },
   business: { location: "Address", "hours today": "Hours" },
 };
 const kindKey = (t) => String(t || "").toLowerCase().replace(/[:_]+/g, " ").replace(/\s+/g, " ").trim();
 // facts [{k, v}] -> the kind's fields only, in the kind's order, labelled the kind's way; an unknown kind keeps the
 // source's own order (Wikidata's generic list for things of no known kind: fixed per thing, see server/03 KP_ANY)
-export const kindFacts = (kind, facts) => {
+export const kindFacts = (kind0, facts) => {
   const fs = (facts || []).filter((f) => f && f.k && f.v);
-  const want = CARD_KINDS[kind];
+  const kind = cardKind(kind0) || kind0, want = CARD_KINDS[kind];
   if (!want) return fs;
   const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
   for (const f of fs) {
     const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
     if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
   }
-  return want.filter((w) => by.has(w)).map((w) => by.get(w));
+  const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
+  if (kind !== "product") return out;
+  const base = want.slice(0, 4);
+  return [...out.filter((f) => base.includes(f.k)), ...out.filter((f) => !base.includes(f.k)).slice(0, PRODUCT_SPECS)];
 };
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
@@ -601,15 +612,16 @@ export const cmuFor = async (id, now = Date.now()) => {
 // Asked at page load for entity-like searches; the page shows it only when the results include the same Wikipedia
 // article (spec 3). Facts per type from the item's own "instance of" (P31) values, no subclass walking.
 const KP_TYPES = [
-  ["person", ["Q5"], [["Born", "P569"], ["Died", "P570"], ["Occupation", "P106", 2]]],
+  ["person", ["Q5"], [["Born", "P569"], ["Died", "P570"], ["Known for", "P800|P106", 2]]],
   ["place", ["Q515", "Q1093829", "Q5119", "Q486972", "Q1549591", "Q3957", "Q532", "Q6256", "Q35657", "Q15284"], [["Country", "P17"], ["Population", "P1082"], ["Area", "P2046"]]],
-  ["company", ["Q4830453", "Q6881511", "Q783794", "Q891723", "Q43229", "Q167037"], [["Founded", "P571"], ["CEO", "P169"], ["Headquarters", "P159"], ["Founders", "P112", 2]]],
-  ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619"], ["Built", "P571"], ["Architect", "P84"]]],
-  ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Running time", "P2047"]]],
+  ["company", ["Q4830453", "Q6881511", "Q783794", "Q891723", "Q43229", "Q167037"], [["Founded", "P571"], ["CEO", "P169"], ["Headquarters", "P159"]]],
+  ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619|P571"], ["Architect", "P84"]]],
+  ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Length", "P2047"]]],
   // v220 (NEXT task 21: same fields for every card of a kind): TV series were "films" (Released/Director/Running
   // time, which series rarely have, so each showed a different leftover); a show's own fields
   ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
-  ["language", ["Q9143"], [["Designed by", "P287"], ["First appeared", "P571"], ["Latest version", "P348"]]],
+  // v231 (task 41(c)): apps, programs and programming languages are one kind, software
+  ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
   ["animal", ["Q16521"], [["Conservation status", "P141"]]],
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
   // effects, best-ranked first, labelled as what they are)
@@ -617,18 +629,18 @@ const KP_TYPES = [
   // Works (v140, ⚑: "Something" showed no facts: songs, albums, books, games and shows had no type). Songs and
   // albums: who, on what, when (year: a glance), how long
   ["song", ["Q7366", "Q134556", "Q105543609", "Q2188189", "Q207628", "Q55850593"], [["Artist", "P175", 2], ["Album", "P361"], ["Released", "P577", 1, "year"], ["Length", "P2047"]]],
-  ["album", ["Q482994", "Q208569", "Q209939", "Q169930", "Q222910", "Q1242743"], [["Artist", "P175", 2], ["Released", "P577", 1, "year"], ["Label", "P264"], ["Genre", "P136"]]],
-  ["book", ["Q7725634", "Q571", "Q8261", "Q47461344", "Q277759"], [["Author", "P50", 2], ["Published", "P577", 1, "year"], ["Genre", "P136"], ["Series", "P179"]]],
-  ["game", ["Q7889"], [["Developer", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3], ["Genre", "P136"]]],
-  ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2], ["Label", "P264"]]],
+  ["album", ["Q482994", "Q208569", "Q209939", "Q169930", "Q222910", "Q1242743"], [["Artist", "P175", 2], ["Released", "P577", 1, "year"], ["Label", "P264"]]],
+  ["book", ["Q7725634", "Q571", "Q8261", "Q47461344", "Q277759"], [["Author", "P50", 2], ["Published", "P577", 1, "year"], ["Series", "P179"]]],
+  ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
+  ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
 // Any other kind of thing (v140): the at-a-glance facts it has, from the properties most things of that kind are
 // summed up by (who made it, when, what it belongs to, where), in that order, so no kind ends up with an empty card
 const KP_ANY = [["By", "P175|P50|P170|P178|P86|P112", 2], ["Part of", "P361"], ["Released", "P577", 1, "year"], ["Founded", "P571", 1, "year"], ["Length", "P2047"], ["Genre", "P136"], ["Country", "P17"], ["Location", "P131"], ["Headquarters", "P159"]];
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
-const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Discontinued", "P2669|P576"], ["Launch price", "P2284"], ["Manufacturer", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2], ["Predecessor", "P155"], ["Successor", "P156"]]];
-const KP_ORDER = ["Released", "Discontinued", "Launch price", "Manufacturer", "Processor", "Graphics", "Memory", "Storage", "Display", "Battery", "Camera", "OS", "Engine", "Weight", "Predecessor", "Successor"];
+const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
+const KP_ORDER = ["Price", "Released", "Made by", "Processor", "Graphics", "Memory", "Storage", "Display", "Battery", "Camera", "OS", "Engine", "Weight"];
 // entity JSON (wbgetentities) -> {type, rows: [{k, prop, vals: [wdValue...], max}], image, title}
 // up: {P31 value: its own "subclass of" (P279) values}, asked only when no P31 value is a known type
 // (Golden Gate Bridge is a "suspension bridge", which is a subclass of "bridge")
@@ -653,7 +665,7 @@ const CUR_SYM = { "united states dollar": "$", "euro": "€", "pound sterling": 
 const UNIT_ABBR = { "gigabyte": "GB", "megabyte": "MB", "terabyte": "TB", "kilobyte": "KB", "gibibyte": "GiB", "mebibyte": "MiB", "gram": "g", "kilogram": "kg", "millimetre": "mm", "centimetre": "cm", "inch": "in", "milliampere hour": "mAh", "watt": "W", "gigahertz": "GHz", "megahertz": "MHz", "megapixel": "MP" };
 // ----- Wikipedia infobox -> [{k, v}] (product specs). Wikitext of the article's lead section; values cleaned of
 // references, links and templates; dates from {{Start date|2023|9|22}} etc. written like Wikidata's ("Sep 22, 2023").
-const IB_KEYS = [["Released", /^(?:release_?date|released|first_?release|launch_?date|date_?released|introduced|introductory_?date)$/], ["Discontinued", /^(?:discontinued|discontinuation(?:_?date)?|end_?of_?production|production_?end|discontinued_?date)$/], ["Launch price", /^(?:price|introductory_?price|launch_?price|msrp|retail_?price|price_?launch|introductory_?price_?us)$/], ["Manufacturer", /^(?:manufacturer|maker)$/], ["Processor", /^(?:cpu|soc|processor|chipset)$/], ["Graphics", /^(?:gpu|graphics)$/], ["Memory", /^(?:memory|ram)$/], ["Storage", /^(?:storage|internal_?storage)$/], ["Display", /^(?:display|screen)$/], ["Battery", /^battery$/], ["Camera", /^(?:camera|rear_?camera|primary_?camera)$/], ["OS", /^(?:os|operating_?system|operatingsystem)$/], ["Engine", /^engine$/], ["Weight", /^(?:weight|mass)$/], ["Predecessor", /^predecessor$/], ["Successor", /^successor$/]];
+const IB_KEYS = [["Released", /^(?:release_?date|released|first_?release|launch_?date|date_?released|introduced|introductory_?date)$/], ["Price", /^(?:price|introductory_?price|launch_?price|msrp|retail_?price|price_?launch|introductory_?price_?us)$/], ["Made by", /^(?:manufacturer|maker)$/], ["Processor", /^(?:cpu|soc|processor|chipset)$/], ["Graphics", /^(?:gpu|graphics)$/], ["Memory", /^(?:memory|ram)$/], ["Storage", /^(?:storage|internal_?storage)$/], ["Display", /^(?:display|screen)$/], ["Battery", /^battery$/], ["Camera", /^(?:camera|rear_?camera|primary_?camera)$/], ["OS", /^(?:os|operating_?system|operatingsystem)$/], ["Engine", /^engine$/], ["Weight", /^(?:weight|mass)$/]];
 const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ibDate = (a) => {
   const n = a.filter((x) => !x.includes("=")).map((x) => x.trim()).filter(Boolean);
@@ -770,7 +782,7 @@ const kpCard = async (h, ent) => {
   if (!plan.title) why("kp", "no English Wikipedia article");
   if (plan.title) {
     const ids = [...new Set(plan.rows.flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 20);
-    const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Manufacturer") || { vals: [] }).vals.find((x) => x.id);
+    const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Made by") || { vals: [] }).vals.find((x) => x.id);
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
     const [lab, sum, raw, mk] = await Promise.all([
       ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }) : null,
@@ -1007,7 +1019,7 @@ export const qvFrom = (html, base = "") => {
       fact("Rating", star(ldRating(pick))); fact("Runs on", ldTxt(pick.operatingSystem, 80)); fact("Category", ldTxt(pick.applicationCategory, 60));
     } else if (t === "Movie" || t === "TVSeries" || t === "Book") {
       kind = t === "Book" ? "book" : "movie";
-      fact("Rating", star(ldRating(pick))); fact(t === "Book" ? "Author" : "Director", ldTxt(pick.author || pick.director, 120)); fact("Released", ldDay(pick.datePublished || pick.dateCreated)); fact(t === "Book" ? "Pages" : "Running time", t === "Book" ? ldTxt(pick.numberOfPages, 10) : isoDur(pick.duration));
+      fact("Rating", star(ldRating(pick))); fact(t === "Book" ? "Author" : "Director", ldTxt(pick.author || pick.director, 120)); fact("Released", ldDay(pick.datePublished || pick.dateCreated)); fact(t === "Book" ? "Pages" : "Length", t === "Book" ? ldTxt(pick.numberOfPages, 10) : isoDur(pick.duration));
     } else if (LOCAL.test(t)) {
       kind = "place";
       const a = ld1(pick.address);
@@ -1159,6 +1171,21 @@ const nameKey = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/
 // The maker's own list price (v104, the user: no store prices): its page's lowest offer in its main currency; no maker
 // page = no price
 const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true } : null; };
+// v231 (SNIPPETS Round 2 rules 6 + 10: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
+// among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
+// pages) = that price, otherwise the range lo–hi, never one shop at random
+export const shopPrice = (ps) => {
+  const one = (ps || []).map((m) => (m && m.offers && m.offers.length ? [...m.offers].filter((o) => o.p > 0).sort((a, b) => a.p - b.p)[0] : null)).filter(Boolean);
+  if (!one.length) return null;
+  const cn = {}; for (const o of one) cn[o.cur] = (cn[o.cur] || 0) + 1;
+  const cur = Object.keys(cn).sort((a, b) => cn[b] - cn[a])[0], all = one.filter((o) => o.cur === cur).map((o) => o.p).sort((a, b) => a - b);
+  // a used/accessory/other-size listing far from the rest isn't this product's price: outside half to twice the median = left out
+  const med = all[Math.floor(all.length / 2)], xs = all.filter((x) => x >= med / 2 && x <= med * 2);
+  const vn = {}; for (const x of xs) vn[x] = (vn[x] || 0) + 1;
+  const top = Object.keys(vn).sort((a, b) => vn[b] - vn[a])[0];
+  if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true };
+  return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true };
+};
 export const productMerge = (items, score = []) => {
   const xs = items.map((p, i) => p && { ...p, s: typeof score[i] === "number" ? score[i] : null }).filter(Boolean);
   if (!xs.length) return null;
@@ -1176,7 +1203,7 @@ export const productMerge = (items, score = []) => {
   for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) specs.push([k, v]);
   const rels = same.map((p) => p.rel).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
   return { name: lead.name, brand: lead.brand || best.brand, img: lead.img || (same.find((p) => p.img) || {}).img || "", url: lead.url, pic: lead.pic || "",
-    price: listPrice(maker), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
+    price: maker ? listPrice(maker) : shopPrice(same), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
 };
 const PROD_HOPS = 4;
 // -> {html, url}, {blocked: true} (refused, robot check, or a host skipped for blocking), or null
@@ -1214,7 +1241,7 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
   return p;
 };
-const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "app", place: "business" };
+const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
 const LDQ = new Map();
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
 const productRun = async (q, urls, check, key, titles = []) => {
@@ -3560,11 +3587,11 @@ export const sumFor = (b) => {
 // v220 (NEXT task 21, Alex: "i want the same info for every search"): the model never picks its own keys: it names
 // the kind and fills that kind's fixed fields (answers.js CARD_KINDS, the same rows every card of the kind shows); glanceParse
 // keeps only those keys, in the kind's order. Product: the first 9 fields (the rest are Wikipedia-only).
-const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 9) : f).join(", ")}\n`).join("");
+const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 8) : f).join(", ")}\n`).join("");
 const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
   'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "sum": one plain sentence under 25 words in your own words.\n' +
   'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context.\n' +
-  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, app, software, medicine, animal, language): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
+  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, software (apps, programs and programming languages), medication, animal): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
   GL_KINDS + 
   'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
   'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
@@ -3601,7 +3628,7 @@ export const glanceParse = (txt, rs, q) => {
   let format = GL_FORMATS.includes(String(j.format || "").toLowerCase()) ? String(j.format).toLowerCase() : "other";
   // v220: the kind decides the rows (CARD_KINDS): named by the model, or implied by the old recipe/place/software formats;
   // no kind = no fact rows (a word keeps its one Origin row)
-  const kn = String(j.kind || "").toLowerCase().trim(), kind = CARD_KINDS[kn] ? kn : { recipe: "recipe", place: "business", software: "software" }[format] || "";
+  const kn = cardKind(j.kind), kind = kn || { recipe: "recipe", place: "business", software: "software" }[format] || "";
   const facts = kind ? kindFacts(kind, raw) : format === "word" ? raw.filter((f) => /^origin$/i.test(f.k)).map((f) => ({ k: "Origin", v: f.v })).slice(0, 1) : [];
   if (kind && !["entity", "recipe", "place", "software"].includes(format)) format = "entity";
   const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240), ...(kind ? { kind } : {}) };
