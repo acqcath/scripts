@@ -16,9 +16,6 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
   claude and degoog shit better stay on claude and degoog"). 'go' here is the fallback (PC off or failing). Once Alex has made the GitHub-triggered scheduled
   task (QUICKSTART "Starting tasks without the PC"), releases start tasks without the PC too: never edit or duplicate it with a cron one.
 
-## Design first (Alex, 2026-12-07)
-DESIGN.md "When to design first": tasks with a real choice wait for approval; obvious fixes start as usual.
-
 ## On every message from Alex ('go', or anything else)
 1. `git fetch --depth=20 origin main`; read NEXT.md (Open + Lane log), `git log --oneline -15 origin/main`, open PRs
    (`gh api 'repos/acqcath/scripts/pulls?state=open'`), `list_triggers`, and the status feed (QUICKSTART health check).

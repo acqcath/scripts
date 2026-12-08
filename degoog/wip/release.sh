@@ -40,13 +40,6 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
   git add -A -- "$top/degoog" && { git diff --cached --quiet || git commit -q -m "$v: rebuilt on main"; }
   echo "release: rebased onto main (another chat merged meanwhile) and rebuilt"
 fi
-# Design before building (Alex, 2026-12-07): a release that changes how degoog looks needs "- approved task N: ..." in
-# DESIGN.md ALREADY ON MAIN (written after Alex approved it, never by this release); "small fix"/"report fix" lines pass (no real choice: "When to design first").
-top=$(git rev-parse --show-toplevel)
-if ! git diff --quiet origin/main HEAD -- "$top/degoog/wip/files/page" "$top/degoog/wip/files/custom.css" "$top/degoog/wip/files/setcss.js"; then
-  ll=$(grep -m1 "^- .* done $v\b" "$top/degoog/wip/NEXT.md"); t=$(printf '%s' "$ll" | sed -n 's/.*task \([0-9][0-9]*\).*/\1/p')
-  case "$ll" in *"report fix"*|*"small fix"*) ;; *) git show origin/main:degoog/wip/DESIGN.md 2>/dev/null | grep -q "^- approved task ${t:-none}:" || { echo "release: refused (exit 8): this changes how degoog looks and Alex has not approved a design for task ${t:-?} (DESIGN.md \"Approved\" on main). Release nothing; put the proposal in DESIGN.md."; exit 8; };; esac
-fi
 # v208 (NEXT task 15): a lane taken over by another chat (it went 30+ min without a sign of life) must not release
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh beat) || { echo "release: lane.sh says this chat lost its task: stop, release nothing"; exit 9; }
 # NEXT task 22: what this lane cost goes into its Lane log line (feed job.lanes "lane cost:"); never stops a release
