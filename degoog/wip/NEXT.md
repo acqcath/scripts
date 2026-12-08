@@ -37,7 +37,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
 
 ## Open (2026-12-06)
-31. [small] [area: neednote] Remove the "N things need you" note from degoog completely (Alex, 2026-12-07, with a screenshot:
+31. [claimed 2026-12-08 02:36:38] [small] [area: neednote] Remove the "N things need you" note from degoog completely (Alex, 2026-12-07, with a screenshot:
    "get rid of that things need shit. completely. it should only show up in this degoog control chat never on my degoog").
    Delete the page card + CSS (files/page/06-flag.js `needsNote`), the /needsnews route and needs.json reader, their tests, and
    the PC job's push of it (autoupdate-job.ps1 Push-Needs; keep the status feed's `needsPc`, control reads it). This covers
