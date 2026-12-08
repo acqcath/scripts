@@ -31,3 +31,9 @@ Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
 - Alex: "why are there two buttons for this. pls lets really focus on design over just making shit pls. this is so so so
   important". Opened "N from facebook.com" fold shows both "Hide 1 from facebook.com" and "Show less" (same job): one
   control per action, everywhere something folds or expands. Design quality outranks shipping anything.
+
+## Always (Alex, 2026-12-07: "can u make it so we're always focused on the design before we just implement shit")
+Every change to how degoog looks or behaves: design it, show Alex (mockup or plain words), build only what they approve.
+Enforced by release.sh (exit 8). Fixing something broken back to its approved look needs no new approval ("report fix").
+
+## Approved (one line each, added only after Alex says yes: `- approved task N: <what>, "<Alex's words>"`)
