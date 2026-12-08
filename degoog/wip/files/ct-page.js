@@ -1,5 +1,5 @@
-// clean-titles v221
-const CT_VER = "v221";
+// clean-titles v222
+const CT_VER = "v222";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5154,18 +5154,27 @@ const aiWanted = (q) => {
 // the placeholder lines once it streams. It never grows by itself: ⌄ opens it (your tap). No panel within degoog's
 // slot limit (SLOT_PLUGIN_TIMEOUT_MS 10 s, + 2 s for the trip) after the results, or a failed answer
 // -> "AI summary unavailable" in the same space.
+// v222 (task 29, Alex: "why does the snippet format allow blank space"; SNIPPETS "No blank space"): the top box is as
+// tall as what it holds and no taller. Only while an answer is still coming does it keep a slot, of the lines that
+// answer is cut to (4, phone and PC), so a late answer never grows it; a shorter one closes the rest at once.
+const slotLines = () => 4;
+const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style.setProperty("--ct-lines", String(n)); } else { delete box.dataset.lines; box.style.removeProperty("--ct-lines"); } };
+const waitLines = (n) => Array.from({ length: n }, () => mk("span", "ct-ai-line"));
+// "painted" = on the screen at least one frame: from then on nothing but your tap may make it taller
+const seen = (el) => requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.seen = "1"; }));
 const AIS = { key: "", got: false, fail: false, open: false, t: 0, shape: undefined, asked: false };
 const aiBox = () => {
   const box = mk("div", "ct-ai");
   const label = mk("div", "ct-ai-label");
   label.append(mk("span", "ct-ai-star", "✦"), " AI summary");
   const text = mk("div", "ct-ai-text");
-  for (let i = 0; i < 3; i++) text.append(mk("span", "ct-ai-line"));
+  text.append(...waitLines(slotLines()));
   text.append(mk("div", "ct-ai-err", "AI summary unavailable"));
   const more = mk("button", "ct-ai-more", "⌄");
   more.type = "button";
   more.setAttribute("aria-label", "Show the whole AI summary");
   box.append(label, text, more);
+  seen(box);
   return box;
 };
 const aiPass = (g, key) => {
@@ -5195,6 +5204,27 @@ const aiPass = (g, key) => {
   box.classList.toggle("ct-ai-open", AIS.open && !AIS.fail);
   box.classList.toggle("ct-shape", !!AIS.shape);
   g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
+  if (!AIS.shape && AIS.got && !AIS.fail) aiHug(box, g);
+};
+// ai-summary writes into its own panel over the spot's lines: when its text has stood still for 1.5 s the spot takes
+// exactly its height (at most the slot), and ⌄ shows only when there is more than that
+const aiHug = (box, g) => {
+  const st = g.querySelector(".ct-ai-panel .glance-ai-stream");
+  if (!st || st.dataset.state === "pending" || box._hugT || box._hugged === st.textContent) return;
+  const was = st.textContent;
+  box._hugT = setTimeout(() => {
+    box._hugT = 0;
+    if (!box.isConnected) return;
+    if (st.textContent !== was) return aiHug(box, g);
+    box._hugged = was;
+    const tx = box.querySelector(".ct-ai-text"), max = slotLines() * 24, h = st.scrollHeight;
+    if (!h) return;
+    tx.replaceChildren(...[...tx.children].filter((c) => !c.classList.contains("ct-ai-line")));
+    tx.style.height = `${Math.min(h, max)}px`;
+    box.style.setProperty("--ct-ai-h", tx.style.height);
+    g.style.setProperty("--ct-ai-h", tx.style.height);
+    box.classList.toggle("ct-ai-clip", h > max + 1);
+  }, 1500);
 };
 // No AI summary (failed or never came): the spot's own "unavailable" line (v187: never a quoted sentence)
 const aiFb = () => {};
@@ -5214,6 +5244,8 @@ const shapeAsk = (g, key) => {
     box.querySelector(".ct-ai-label").replaceChildren(mk("span", "ct-ai-star", "✦"), ` AI summary · ${SHAPE_NAME[a.k] || ""}`);
     box.querySelector(".ct-ai-text").append(shapeBody(a, rs));
     box.classList.add("ct-shaped");
+    const tx = box.querySelector(".ct-ai-text");
+    box.classList.toggle("ct-ai-clip", tx.scrollHeight > tx.clientHeight + 1);
   }, back);
 };
 const shapeBody = (a, rs) => {
@@ -5439,18 +5471,26 @@ const snipBody = (tx, a) => {
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
 // (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
-const infoTop = (g, kind) => {
+const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
   if (kind === "ai" && cur && cur.dataset.kind === "info") return false;
+  // Late data keeps the room that is already on screen, never more; no room left (the box had nothing and closed) = it
+  // doesn't push the results, the caller puts the card where nothing seen moves
+  const spot = cur || kids.find((x) => x.classList.contains("ct-ai") && !x.classList.contains("ct-ai-fail"));
+  if (!spot && !tapped && drawnFor === searchId()) return false;
+  let lines = 0;
+  if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || slotLines(); }
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: g.pic || "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   const card = ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
+  setLines(card, lines);
   top.style.display = ""; top.prepend(card);
+  seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
@@ -5466,7 +5506,7 @@ const snipFit = (tx) => {
   const hd = tx.querySelector(".ct-tb-h"), kd = hd && hd.querySelector(".ct-tb-mut");
   if (kd) { kd.hidden = false; if (hd.scrollHeight > hd.clientHeight + 1) kd.hidden = true; }
   ss.forEach((x) => { x.hidden = false; if (x.style.webkitLineClamp) { x.classList.remove("ct-tb-clamp"); x.style.webkitLineClamp = ""; } });
-  if (pic) pic.hidden = false;
+  if (pic) { pic.hidden = false; pic.style.width = pic.style.height = ""; }
   // v188: the picture never costs a fact: it goes first when anything doesn't fit beside it
   if (pic && over()) pic.hidden = true;
   let cut = 0;
@@ -5478,6 +5518,12 @@ const snipFit = (tx) => {
     for (let n = 3; n >= 1; n--) { last.style.webkitLineClamp = String(n); if (!over()) break; if (n === 1) { last.hidden = true; last.classList.remove("ct-tb-clamp"); last.style.webkitLineClamp = ""; } }
   }
   if (over()) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of the last line
+  // v222: beside a short card the picture shrinks to the text's height (under 48 px it goes): no blank under the text
+  if (pic && !pic.hidden) {
+    const end = Math.max(0, ...ss.filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom));
+    const p = pic.getBoundingClientRect(), room = Math.floor(end - p.top);
+    if (end && p.height && room < p.height) { if (room >= 48) pic.style.width = pic.style.height = `${room}px`; else pic.hidden = true; }
+  }
   // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
   const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
   if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
@@ -5493,7 +5539,7 @@ const snipQs = (tx, box) => {
   if (!j || !Array.isArray(j.q) || !j.q.length) return;
   const lh = parseFloat(getComputedStyle(tx).lineHeight) || 24, top = tx.getBoundingClientRect().top;
   const used = Math.max(0, ...[...tx.children].filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom - top));
-  const n = Math.min(QS_MAX, Math.floor((tx.clientHeight - used) / lh));
+  const n = Math.min(QS_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
   if (n < 1) return;
   const q0 = curQ().trim().toLowerCase(), ix = j.q.map((t, i) => i).filter((i) => String(j.q[i]).trim().toLowerCase() !== q0);
   if (Array.isArray(j.s) && j.s.length === j.q.length) ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
@@ -5509,8 +5555,9 @@ const qaOpen = (box, text) => {
   const tx = box.querySelector(".ct-snip");
   if (!tx || !box._ans) return;
   box.dataset.qa = text;
+  setLines(box, 0);
   const back = mk("button", "ct-snip-s ct-tb-back", `← ${text.charAt(0).toUpperCase()}${text.slice(1)}`); back.type = "button"; back.setAttribute("aria-label", `Back to the card (${text})`);
-  tx.replaceChildren(back, ...[0, 1, 2].map(() => mk("span", "ct-ai-line")));
+  tx.replaceChildren(back, ...waitLines(3));
   box.classList.add("ct-snip-load");
   qaGet(text).then((top) => {
     if (box.dataset.qa !== text) return;
@@ -5599,13 +5646,19 @@ const snipAI = (box, on) => {
   }
   box.classList.add("ct-snip-aion", "ct-snip-load"); snipAIKeep(q, true);
   lab.textContent = "✦ AI summary"; b.textContent = a.kind === "nosnip" ? "Hide AI" : a.kind === "info" ? "Info" : "Snippet";
-  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(Number(box.dataset.lines) || slotLines()));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
   p.then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
-    // No answer: why, in the same lines (no model set at all, or the model didn't answer)
+    // v222: nothing to show and you didn't ask = no box at all (never an empty one, never a "nothing here" line); a
+    // card that had facts goes back to them
+    if (!t && !box._tapped) {
+      if (a.kind === "nosnip") { box.remove(); ansVal = null; aiVal = false; } else snipAI(box, false);
+      return;
+    }
+    // No answer to your tap: why, in the same lines (no model set at all, or the model didn't answer)
     const why = AI_ON.model === false ? "AI not ready yet: its model is still loading (first start downloads it), or none is set." : "AI summary unavailable right now.";
     // v210: the box has no label row any more; AI text is marked by its own ✦ at the start
     const sp = mk("span", "ct-snip-s"); sp.append(mk("span", "ct-ai-star", "✦ "), t || why);
@@ -5617,7 +5670,7 @@ const snipAI = (box, on) => {
 document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
   const b = t && t.closest(".ct-snip-ai");
-  if (b) { const box = b.closest(".ct-ans"); if (box) snipAI(box, !box.classList.contains("ct-snip-aion")); return; }
+  if (b) { const box = b.closest(".ct-ans"); if (box) { box._tapped = true; setLines(box, 0); snipAI(box, !box.classList.contains("ct-snip-aion")); } return; }
   const cp = t && t.closest(".ct-tb-copy");
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
@@ -5687,6 +5740,7 @@ const ansPass = () => {
   // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
   g.style.display = ""; g.prepend(card);
+  seen(card);
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
@@ -5707,7 +5761,8 @@ const snipWait = (box) => {
   const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
   if (!tx || !lab) return;
   box.classList.add("ct-snip-load", "ct-gl-wait"); lab.textContent = "At a glance";
-  tx.classList.remove("ct-clamp"); tx.replaceChildren(...[0, 1, 2, 3, 4].map(() => mk("span", "ct-ai-line")));
+  setLines(box, slotLines());
+  tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(slotLines()));
 };
 const glanceAsk = (key, card) => {
   const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
@@ -6002,7 +6057,7 @@ const glanceSwap = (id, a) => {
   const show = (kp) => {
     if (!kp || !kp.title || !box.isConnected) { location.href = a.href; return; }
     GL.cards[want] = kp; GL.pick = id; kpSel(GL.q, id);
-    if (box.classList.contains("ct-ans")) { box.remove(); infoTop(CT.kpGlance(kp, GL.q), "kp"); }
+    if (box.classList.contains("ct-ans")) infoTop(CT.kpGlance(kp, GL.q), "kp", true);
     else { const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp"); box.replaceWith(nb); fadeIn(nb); }
     const old = document.querySelector("#results-list > .ct-mean");
     if (old) { const nr = glRow(); old.replaceWith(nr); nr.scrollLeft = old.scrollLeft; }

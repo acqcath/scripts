@@ -238,7 +238,7 @@ const glanceSwap = (id, a) => {
   const show = (kp) => {
     if (!kp || !kp.title || !box.isConnected) { location.href = a.href; return; }
     GL.cards[want] = kp; GL.pick = id; kpSel(GL.q, id);
-    if (box.classList.contains("ct-ans")) { box.remove(); infoTop(CT.kpGlance(kp, GL.q), "kp"); }
+    if (box.classList.contains("ct-ans")) infoTop(CT.kpGlance(kp, GL.q), "kp", true);
     else { const nb = glanceCard(CT.kpGlance(kp, GL.q), "kp"); box.replaceWith(nb); fadeIn(nb); }
     const old = document.querySelector("#results-list > .ct-mean");
     if (old) { const nr = glRow(); old.replaceWith(nr); nr.scrollLeft = old.scrollLeft; }

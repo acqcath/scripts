@@ -105,11 +105,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    tasks 1, 14, 17 (don't redo their work; list their gaps for them).
    Include product searches: most product panels are thin even when no page was blocked (`blk.base` 4/21 had 2+ facts, 2026-12-07).
 
-29. [claimed 2026-12-08 00:56:37] [area: topbox] Top box blank space (split from task 20; Alex 2026-12-07 18:3x UTC: "why does the snippet format allow
-   blank space"): the top box must never show empty space, reserved or padded. No-shift and no-blank are both required:
-   size any reserved slot to the content it will hold (or reserve nothing and place the box where it can't push what's on
-   screen), collapse to exact height the moment it fills, zero height when it has nothing. Check every snippet kind,
-   phone + PC; write the rule into SNIPPETS.md.
 24. [area: topbox] Top box actions (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; v212 built the rest of the picks; big work: gate it): one fixed action per card kind,
    same spot, picked from data: the word autocomplete most often adds after names of that kind (lyrics, recipe, install, directions, tickets,
    watch...); if the exact target isn't in the results, the best result of that type; kinds with no dominant next step (person, concept,
@@ -149,3 +144,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-07 23:59 task 27 (starts without the PC): done, no release (`lane.sh claim next` + Needs Alex: the GitHub-triggered task only he can make) ; next: 24 (22 pcjob free now); 28 waits
 - 2026-12-08 00:17 task 20 (page freezes, "so slow"): done v221 (cause: the "N folded" row at the end of the results rewrote itself in every DOM pass, an endless loop that froze the tab once scrolled to the end, PC and phone, Web and Images; tell Alex it is fixed) ; next: 29 (top box blank space, split off)
 - 2026-12-08 00:57 task 22 (burn fewer tokens): blocked: PR #347 merge refused by the permission check, waits for Alex's OK ; next: none
+- 2026-12-08 01:15 task 29 (top box blank space): done v222 (tell Alex: the top box is now only as tall as what's in it, no empty space; while an answer loads it holds 4 lines, tap for more; nothing to show = no box) ; next: 24

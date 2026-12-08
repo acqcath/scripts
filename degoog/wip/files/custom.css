@@ -754,8 +754,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans-text { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--text-primary); overflow-wrap: anywhere; }
 /* v150: a snippet is the AI spot's size (3 lines of 24px), whatever its length: short ones are filled with the next
    sentences of the same page (page/09 snipFit), a long first sentence is clamped */
-.ct-ans-text.ct-snip { height: 144px; overflow: hidden; }
-.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; }
+.ct-ans-text.ct-snip { max-height: calc(var(--ct-lines, 6) * 24px); overflow: hidden; }
+.ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-lines, 6); line-clamp: var(--ct-lines, 6); }
 .ct-ans-src { display: inline-block; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-link); text-decoration: none; overflow-wrap: anywhere; }
 .ct-ans-src:visited { color: var(--text-link-visited); }
 .ct-ans-src:hover { text-decoration: underline; }
@@ -764,12 +764,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
    source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 176px; padding: 0; overflow: hidden; box-sizing: border-box; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; overflow: visible; }
-.ct-snip-open .ct-ans-text.ct-snip { height: auto; overflow: visible; }
+.ct-snip-open .ct-ans-text.ct-snip { max-height: none !important; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
 .ct-snip-aion:not(.ct-snip-load) .ct-snip.ct-clamp { cursor: pointer; }
-.ct-snip.ct-ai-wait, .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; justify-content: space-around; }
+.ct-snip.ct-ai-wait, .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; }
+.ct-snip .ct-ai-line { flex: none; margin: 7px 0; } /* one waiting line = one 24 px text line */
 .ct-snip-foot { display: flex; align-items: center; gap: 12px; height: 28px; }
 .ct-snip-foot .ct-ans-src { flex: 1 1 auto; min-width: 0; min-height: 0; margin: 0; display: block; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v178 ⚑ (a tap on its edge missed it): one width for every label (✦ AI / Info / Snippet / Hide AI), so it never
@@ -802,9 +803,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip > .ct-tb-ol, .ct-snip > .ct-tb-ul { margin: 0; padding-left: 0; list-style-position: inside; } /* inside: each item clips its own overflow ("…"), which would hide an outside number */
 .ct-tb-ol > li, .ct-tb-ul > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-snip-open .ct-tb-ol > li, .ct-snip-open .ct-tb-ul > li { white-space: normal; }
-.ct-snip > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 32px; margin: 2px 0 6px; padding: 0 4px 0 10px; border-radius: 6px; background: var(--bg-light); }
+.ct-snip > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 24px; margin: 0; padding: 0 1px 0 8px; border-radius: 6px; background: var(--bg-light); }
 .ct-tb-cmd > code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-tb-copy { position: relative; flex: none; height: 26px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.ct-tb-copy { position: relative; flex: none; height: 22px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .ct-tb-copy::after { content: ""; position: absolute; inset: -6px; }
 .ct-snip > .ct-tb-vs { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
 .ct-tb-vs > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -820,25 +821,27 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* ===== AI summary spot: fixed size from before the results are drawn (label 18 + 4 + 3 lines of 24 + ⌄ line 28) =====
    ai-summary's panel stays degoog's child of #at-a-glance and is laid over the spot's 3 lines (takes no room). */
 #at-a-glance:has(> .ct-ai) { position: relative; display: flex; flex-direction: column; }
-#at-a-glance > .ct-ai { order: -1; position: relative; height: 176px; margin: 16px 0 8px; overflow: hidden; }
-.ct-ai-label { font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
-.ct-ai-text { position: relative; display: flex; flex-direction: column; justify-content: space-around; height: 126px; margin-top: 4px; }
+#at-a-glance > .ct-ai { order: -1; position: relative; margin: 16px 0 8px; overflow: hidden; }
+#at-a-glance > .ct-ai.ct-ai-fail { display: none; } /* nothing to show = no room taken */
+.ct-ai-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* v222: screen readers only, as on the card */
+.ct-ai-text { position: relative; display: flex; flex-direction: column; height: 96px; overflow: hidden; }
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
+.ct-ai-text > .ct-ai-line { flex: none; margin: 7px 0; }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
 .ct-ai-err { display: none; position: absolute; inset: 0; font-size: 15px; line-height: 24px; color: var(--text-secondary); background: var(--bg); }
-.ct-ai-more { display: block; width: auto; margin: 0; border-radius: 0; height: 28px; min-width: 44px; padding: 0; border: 0; background: none; color: var(--text-link); font-size: 18px; line-height: 28px; text-align: left; cursor: pointer; }
+.ct-ai-more { display: none; position: absolute; right: 0; bottom: 0; z-index: 2; width: auto; margin: 0; border-radius: 4px; height: 24px; min-width: 44px; padding: 0; border: 0; background: var(--bg); color: var(--text-link); font-size: 18px; line-height: 20px; cursor: pointer; }
+.ct-ai.ct-ai-clip > .ct-ai-more { display: block; }
 .ct-ai-more:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
 .ct-ai.ct-ai-fail .ct-ai-err { display: block; }
 .ct-ai.ct-ai-fb .ct-ai-err { color: var(--text-primary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ct-ai.ct-ai-fb .ct-ai-label a { color: inherit; text-decoration: none; }
-.ct-ai.ct-ai-fail .ct-ai-more { visibility: hidden; }
 /* The panel over the 3 lines: its own title, sources row, skeleton, buttons and chat hidden until opened */
-#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 38px; /* spot's margin 16 + label 18 + 4 */ height: 120px; margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
+#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 16px; /* the spot's margin */ height: var(--ct-ai-h, 96px); margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-title, #at-a-glance > .ct-ai-panel .glance-ai-head, #at-a-glance > .ct-ai-panel .glance-ai-rail, #at-a-glance > .ct-ai-panel .glance-ai-expand, #at-a-glance > .ct-ai-panel .glance-ai-collapse, #at-a-glance > .ct-ai-panel .glance-ai-chat, #at-a-glance > .ct-ai-panel .glance-ai-skeleton, #at-a-glance > .ct-ai-panel .glance-ai-writing, #at-a-glance > .ct-ai-panel .glance-ai-thinking-stream, #at-a-glance > .ct-ai-panel .glance-ai-thinking-label { display: none !important; }
 #at-a-glance > .ct-ai-panel .results-slot-panel-body, #at-a-glance > .ct-ai-panel .glance-ai, #at-a-glance > .ct-ai-panel .glance-ai-summary-wrap { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: 120px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: var(--ct-ai-h, 96px); overflow: hidden; -webkit-mask-image: none; mask-image: none; }
 #at-a-glance > .ct-ai-panel .glance-ai-stream, #at-a-glance > .ct-ai-panel .glance-ai-stream * { font-size: 15px !important; line-height: 24px !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { min-height: 120px; background: var(--bg); }
+#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { background: var(--bg); }
 #at-a-glance > .ct-ai-panel:has(.glance-ai-stream[data-state="error"]) { visibility: hidden; }
 /* Opened with ⌄ (your tap): ai-summary's own panel at its own size, follow-up chat included; the spot steps aside */
 #at-a-glance.ct-ai-opened > .ct-ai { display: none; }
@@ -1008,10 +1011,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* ===== M4: shaped answer in the AI spot (same 122px box; ⌄ opens it), both-sides panel ===== */
 #at-a-glance > .ct-ai.ct-shaped .ct-ai-line { display: none; }
-#at-a-glance > .ct-ai.ct-shaped .ct-ai-text { display: block; overflow: hidden; }
+#at-a-glance > .ct-ai.ct-shaped .ct-ai-text { display: block; height: auto; max-height: 96px; overflow: hidden; }
 #at-a-glance > .ct-ai.ct-shape.ct-ai-open { height: auto; }
-#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-text { height: auto; }
-#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-more { visibility: hidden; height: 8px; }
+#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-text { height: auto; max-height: none; }
+#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-more { display: none; }
 .ct-sh { font-size: 15px; line-height: 24px; color: var(--text-primary); }
 .ct-sh ol { margin: 0; padding: 0 0 0 22px; }
 .ct-sh-time { list-style: none; padding: 0 !important; }
@@ -1099,13 +1102,12 @@ img.ct-ld { opacity: 0 !important; }
 /* Top box: no header ("does it really need to say at a glance every time"): the label stays for screen readers only;
    the ✦ AI switch sits at the top right, the first line flows around it (a float the size of the switch), and the box
    loses the label row's 24 px (152 px: six lines + 8; the AI spot moves its ⌄ up beside its label to match) */
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { height: 152px; }
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-label { position: absolute; top: 0; right: 0; z-index: 1; height: 24px; line-height: 24px; gap: 0; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #at-a-glance > .ct-ans .ct-snip-ai { height: 24px; line-height: 24px; min-width: 72px; padding: 0 10px; border-radius: 12px; font-size: 12px; color: var(--text-secondary); }
 #at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; height: 144px; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; min-height: 24px; }
 #at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: 84px; height: 24px; }
 #at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 96px; }
 .ct-tb-pic { clear: right; margin-top: 0; }
@@ -1159,6 +1161,9 @@ img.ct-ld { opacity: 0 !important; }
    a tapped fact lights up the result it came from */
 .ct-snip > .ct-tb-h.ct-snip-s:not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
 .ct-tb-h > .ct-tb-mut[hidden] { display: none; }
+/* v222: every closed piece is a whole number of 24 px lines, so a slot cut to N lines fills exactly (14 px keys beside
+   16 px values made rows 25 px: the last one fell out and left its line blank) */
+.ct-ans:not(.ct-snip-open) .ct-snip > .ct-tb-kv > .ct-tb-f { height: 24px; }
 .ct-tb-qs { display: block; }
 .ct-tb-q, .ct-tb-back { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; font: inherit; line-height: 24px; text-align: left; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-q::before { content: "?"; display: inline-block; width: 1.25em; font-weight: 600; opacity: .7; }

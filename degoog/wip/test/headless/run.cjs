@@ -259,6 +259,25 @@ const page = (q) => {
         if (s) { s.click(); await new Promise((r) => setTimeout(r, 200)); chk("open"); s.click(); await new Promise((r) => setTimeout(r, 100)); }
         return out;
       });
+      // v222 (task 29): the top box holds no empty space: px between its bottom edge and the last thing drawn in it
+      const blank = await p.evaluate(() => {
+        const g = document.getElementById("at-a-glance");
+        if (!g) return null;
+        const boxes = [...g.children].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
+        if (!boxes.length) return null;
+        const bottom = Math.max(...boxes.map((r) => r.bottom));
+        let end = 0;
+        const rg = document.createRange();
+        for (const e of g.querySelectorAll("*")) {
+          if (!e.getClientRects().length || getComputedStyle(e).visibility === "hidden") continue;
+          let b = 0;
+          if (e.matches("img, svg, button, .ct-ai-line")) b = e.getBoundingClientRect().bottom + (e.matches(".ct-ai-line") ? 7 : 0);
+          else for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { rg.selectNodeContents(n); for (const r of rg.getClientRects()) b = Math.max(b, r.bottom); }
+          if (b <= bottom + 1) end = Math.max(end, b);
+        }
+        return { px: Math.round(bottom - end), h: Math.round(bottom - Math.min(...boxes.map((r) => r.top))) };
+      });
+      if (blank && blank.px > 8) errors.push(`top box: ${blank.px}px blank (box ${blank.h}px)`);
       if (tbo.length) { console.log("tb-overlap", q, tab, width, JSON.stringify(tbo.slice(0, 4))); errors.push(`top box fact overlap: ${tbo[0]}`); }
       if (process.env.CT_WIDE) console.log(q, width, await p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const b = e.getBoundingClientRect(); if (!(b.right > innerWidth + 0.5 && b.width > 0)) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true; }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)));
       if (process.env.CT_HEADER) console.log(width, await p.evaluate(() => { const t0 = document.getElementById("ct-tools"); const t = t0; window.__d = t0 && [getComputedStyle(t0.parentElement).display, getComputedStyle(t0).display, t0.parentElement.id, getComputedStyle(t0).marginLeft]; console.log(JSON.stringify(window.__d)), tabs = document.getElementById("results-tabs"), bar = document.getElementById("results-search-bar"), g = document.getElementById("nav-settings-results"); const R = (e) => e ? (({ left, right, top, bottom }) => [left, right, top, bottom].map(Math.round))(e.getBoundingClientRect()) : null; return { tools: R(t), ml: t && getComputedStyle(t).marginLeft, tabs: R(tabs), tw: tabs && tabs.style.getPropertyValue("--ct-tabs-w"), d: window.__d, bar: R(bar), gear: R(g) }; }));
@@ -343,7 +362,7 @@ const page = (q) => {
       await p.setViewportSize({ width, height: 392 }); await p.waitForTimeout(200); await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(300);
       gaps.push(await firstGap());
       const want = width < 768 ? 16 : 20, band = Math.max(...gaps.filter((x) => x != null).map((x) => Math.abs(x - gaps[0])));
-      rows.push({ width, tab, q, results: n, ...r, gap, band, gaps: gaps.join(" "), lost: more.lost, ahead: more.ahead, end: more.end, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
+      rows.push({ width, tab, q, results: n, box: blank ? `${blank.h}/${blank.px}` : "-", ...r, gap, band, gaps: gaps.join(" "), lost: more.lost, ahead: more.ahead, end: more.end, page2: more.ms, errors: errors.length ? errors.slice(0, 2) : 0 });
       await ctxB.close();
     }
   }
