@@ -16,3 +16,7 @@ focusing on just making shit, lets focus on designing shit better"
 - One type scale and spacing, phone + PC.
 - His open question: reports with a real screenshot (proposed: optional paste/attach in the report box; not approved).
 Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
+
+- Alex, 2026-12-07: "i think discussions and forums text might be a smidge too small. u tlel me tho". Control's read of his
+  PC screenshot: thread titles are smaller than the main result titles and the section heading is smaller still, so match
+  titles to the main results and set the heading above them.
