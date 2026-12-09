@@ -21,16 +21,6 @@ namespace ICloudNotesApp
         static readonly string CookieFile = System.IO.Path.Combine(Data, "cookies.json");
         static Task<CoreWebView2Environment>? env;
 
-        // notes keeps the sign-in whenever it runs; calendar only when notes isn't running
-        public static bool Owner
-        {
-            get
-            {
-                if (!Cal) return true;
-                try { using var m = Mutex.OpenExisting(NotesMutex); return false; } catch { return true; }
-            }
-        }
-
         public static Task<CoreWebView2Environment> Env()
         {
             Directory.CreateDirectory(Data);
