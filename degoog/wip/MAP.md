@@ -248,35 +248,36 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :172
   - `doiNames` :176
 
-## server/09-flags.js (215 lines)
+## server/09-flags.js (228 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
   - `needsRead` :12
   - `waitNum` :21
   - `waitMet` :22
-  - `readFlags` :32
-  - `saveFlags` :33
-  - `flagIssue` :34
-  - `flagOpen` :37
-  - `flagCats` :43
-  - `flagCtxClean` :46
-  - `flagSnapClean` :58
-  - `flagLogClean` :66
-  - `flagUrl` :90
-  - `flagPick` :91
-  - `flagPrompt` :126
-  - `aiAsk` :130
-  - `aiSummaryAsk` :131
-  - `flagCount` :158
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :159
-  - `flagDue` :161
-  - `fixedNews` :164
-  - `flagPrune` :177
-  - `waitsCheck` :183
-  - `pcWrite` :187
-  - `pcListen` :200
-  - `searchSeen` :210
+  - `flagResend` :36
+  - `readFlags` :43
+  - `saveFlags` :46
+  - `flagIssue` :47
+  - `flagOpen` :50
+  - `flagCats` :56
+  - `flagCtxClean` :59
+  - `flagSnapClean` :71
+  - `flagLogClean` :79
+  - `flagUrl` :103
+  - `flagPick` :104
+  - `flagPrompt` :139
+  - `aiAsk` :143
+  - `aiSummaryAsk` :144
+  - `flagCount` :171
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :172
+  - `flagDue` :174
+  - `fixedNews` :177
+  - `flagPrune` :190
+  - `waitsCheck` :196
+  - `pcWrite` :200
+  - `pcListen` :213
+  - `searchSeen` :223
 
 ## server/10-hist.js (116 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
