@@ -869,7 +869,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :678
   - `onlyPass` :692
 
-## page/10-panels.js (393 lines)
+## page/10-panels.js (395 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -884,14 +884,14 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpWanted` :154
   - `kpAny` :161
   - `glanceCard` :163
-  - `askOpen` :188
-  - `glanceOn` :223
-  - `kpPass` :229
-  - `prodAbout` :289
-  - `prodCard` :296
-  - `prodEarly` :298
-  - `productPass` :306
-  - `sideRow` :357
+  - `askOpen` :190
+  - `glanceOn` :225
+  - `kpPass` :231
+  - `prodAbout` :291
+  - `prodCard` :298
+  - `prodEarly` :300
+  - `productPass` :308
+  - `sideRow` :359
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -1008,7 +1008,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :735
   - `cardOff` :750
 
-## answers.js (1178 lines)
+## answers.js (1183 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1071,43 +1071,44 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glanceFacts` :787
   - `capFirst` :788
   - `shortWhat` :792
-  - `glWords` :801
-  - `glanceClean` :802
-  - `kpGlance` :809
-  - `glMoney` :815
-  - `prodGlance` :817
-  - `srcGlance` :831
-  - `ldGlance` :836
-  - `meanFold` :853
-  - `meanWords` :854
-  - `prim` :857
-  - `chipText` :862
-  - `meaningSwitch` :877
-  - `meaningPick` :908
-  - `sameMeaning` :920
-  - `meaningOrder` :927
-  - `meaningRow` :932
-  - `visualQ` :947
-  - `deeplUrl` :952
-  - `answer` :962
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :969
-  - `snipStem` :980
-  - `snipQuery` :981
-  - `snipMarks` :991
-  - `snipSentences` :1016
-  - `wholeSentence` :1041
-  - `HAS_NUM` :1049
-  - `HAS_DATE` :1050
-  - `mentions` :1051
-  - `snipBlocked` :1053
-  - `snipMore` :1070
-  - `featuredSnippetAI` :1082
-  - `featuredSnippet` :1097
-  - `snipOk` :1135
-  - `storePage` :1142
-  - `leadSnippet` :1149
-  - `qaStem` :1170
-  - `qaAbout` :1171
+  - `glWords` :804
+  - `glanceTwo` :806
+  - `glanceClean` :807
+  - `kpGlance` :814
+  - `glMoney` :820
+  - `prodGlance` :822
+  - `srcGlance` :836
+  - `ldGlance` :841
+  - `meanFold` :858
+  - `meanWords` :859
+  - `prim` :862
+  - `chipText` :867
+  - `meaningSwitch` :882
+  - `meaningPick` :913
+  - `sameMeaning` :925
+  - `meaningOrder` :932
+  - `meaningRow` :937
+  - `visualQ` :952
+  - `deeplUrl` :957
+  - `answer` :967
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :974
+  - `snipStem` :985
+  - `snipQuery` :986
+  - `snipMarks` :996
+  - `snipSentences` :1021
+  - `wholeSentence` :1046
+  - `HAS_NUM` :1054
+  - `HAS_DATE` :1055
+  - `mentions` :1056
+  - `snipBlocked` :1058
+  - `snipMore` :1075
+  - `featuredSnippetAI` :1087
+  - `featuredSnippet` :1102
+  - `snipOk` :1140
+  - `storePage` :1147
+  - `leadSnippet` :1154
+  - `qaStem` :1175
+  - `qaAbout` :1176
 
 ## ctcheck.js (244 lines)
   - `row` :8
@@ -1137,7 +1138,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1205 lines)
+## custom.css (1211 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1225,50 +1226,50 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Sports card :866
 - Knowledge panel (spec 3) :883
 - Glance card (v104) :891
-- Same-shape results (spec 8) :905
-- "Only reddit :907
-- "Open archived copy" :910
-- Images row (spec 12) :914
-- Quick view :922
-- Meaning switcher (v105) :935
-- the glance card's meanings (v135) :941
-- Ask AI in the glance card (v140) :943
-- Site icons are back (user, 2026-11-23) :961
-- Menu lines are tap targets :964
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :967
-- Line breaks, the middle ground (v146 ⚑) :980
-- Phones :991
-- Image/video preview :997
-- Preview (v108, every tab with one, phone and PC) :1001
-- PC :1006
-- Image AI :1010
-- v132 :1012
-- ===== M4 :1017
-- CJK opening bracket first in a title or snippet :1044
-- Loading placeholders in the shape of what comes (script :1048
-- v237 ⚑ "loading screens not unified across all tabs" :1055
-- A picture tile's frame before (and, on screen, after) its picture arrives :1065
-- "Fixed" note (page/06 fixedNote) :1073
-- The tab row and the Tools fields under it always sit above the results for taps :1084
-- v161 :1087
-- v187 ⚑ (the user :1092
-- Settings page (v206, NEXT task 12) :1098
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1103
-- Top box :1106
-- Facts :1122
-- AI spot :1131
-- Meaning chips :1135
-- Related searches :1142
-- Box headings ("More from <site>", Discussions, Videos :1151
-- Wide windows (v210, task 13e :1157
-- v212 (SNIPPETS 2026-12-06 picks) :1163
-- v222 :1168
-- ===== v229 (DESIGN :1181
-- headings :1190
-- titles :1192
-- the name line mixes the title and body sizes :1195
-- body :1199
-- meta :1203
+- Same-shape results (spec 8) :911
+- "Only reddit :913
+- "Open archived copy" :916
+- Images row (spec 12) :920
+- Quick view :928
+- Meaning switcher (v105) :941
+- the glance card's meanings (v135) :947
+- Ask AI in the glance card (v140) :949
+- Site icons are back (user, 2026-11-23) :967
+- Menu lines are tap targets :970
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :973
+- Line breaks, the middle ground (v146 ⚑) :986
+- Phones :997
+- Image/video preview :1003
+- Preview (v108, every tab with one, phone and PC) :1007
+- PC :1012
+- Image AI :1016
+- v132 :1018
+- ===== M4 :1023
+- CJK opening bracket first in a title or snippet :1050
+- Loading placeholders in the shape of what comes (script :1054
+- v237 ⚑ "loading screens not unified across all tabs" :1061
+- A picture tile's frame before (and, on screen, after) its picture arrives :1071
+- "Fixed" note (page/06 fixedNote) :1079
+- The tab row and the Tools fields under it always sit above the results for taps :1090
+- v161 :1093
+- v187 ⚑ (the user :1098
+- Settings page (v206, NEXT task 12) :1104
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1109
+- Top box :1112
+- Facts :1128
+- AI spot :1137
+- Meaning chips :1141
+- Related searches :1148
+- Box headings ("More from <site>", Discussions, Videos :1157
+- Wide windows (v210, task 13e :1163
+- v212 (SNIPPETS 2026-12-06 picks) :1169
+- v222 :1174
+- ===== v229 (DESIGN :1187
+- headings :1196
+- titles :1198
+- the name line mixes the title and body sizes :1201
+- body :1205
+- meta :1209
 
 ## vision/app.py (302 lines)
   - `load` :21

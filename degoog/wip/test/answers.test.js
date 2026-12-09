@@ -444,8 +444,8 @@ test("shortWhat v210: Wikidata descriptions as a short plain what-it-is line", (
 test("v220: every card of a kind shows the same fields in the same order", () => {
   const a = A.prodGlance({ name: "Pixel 9", brand: "Google", url: "https://store.google.com/p9", price: { lo: 799, hi: 799, cur: "USD", list: true }, rating: { v: 4.5, n: 120 }, specs: [["Battery", "4700 mAh"], ["Color", "Obsidian"], ["Display", "6.3 in"]], rel: "Aug 22, 2024" }, "pixel 9 battery");
   const b = A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price: { lo: 799, hi: 799, cur: "USD", list: true }, rating: { v: 4.4, n: 90 }, specs: [["Screen size", "6.2 in"], ["Battery life", "4000 mAh"], ["Weight", "167 g"]], rel: "Jan 31, 2024" }, "galaxy s24");
-  expect(A.glanceClean(a).facts.map((f) => f.k)).toEqual(["Price", "Rating", "Released", "Display"]);
-  expect(A.glanceClean(b).facts.map((f) => f.k)).toEqual(A.glanceClean(a).facts.map((f) => f.k));
+  expect(A.glanceClean(a).facts.map((f) => f.k)).toEqual(["Price", "Rating", "Released", "Display", "Battery"]);
+  expect(A.glanceClean(b).facts.map((f) => f.k).slice(0, 5)).toEqual(A.glanceClean(a).facts.map((f) => f.k));
   expect(a.facts.some((f) => f.k === "Color")).toBe(false);
   // Wikidata cards: a TV show's fields, not a film's; any wording gives the same rows
   const kp = { title: "Severance (TV series)", name: "Severance", type: "show", desc: "American TV series", facts: [{ k: "First aired", v: "2022" }, { k: "Network", v: "Apple TV+" }, { k: "Seasons", v: "2" }] };
@@ -497,4 +497,15 @@ test("v231: one field list per kind, no redundant labels, Price from shops, name
   expect(lang.type).toBe("software"); expect(lang.rows.map((r) => r.k)).toEqual(["Made by", "Latest version"]);
   expect(srv.kpPlan({ claims: { P31: [item("Q11424")], P2047: [snak({ amount: "+169", unit: "http://www.wikidata.org/entity/Q7727" })] } }).rows.map((r) => r.k)).toEqual(["Length"]);
   expect(srv.kpPlan({ claims: { P31: [item("Q7889")], P178: [item("Q8093")] } }).rows.map((r) => r.k)).toEqual(["Made by"]);
+});
+
+// v238 (task 41, Round 2 rule 4): product specs reach the PC card: up to 2 x GLANCE_ROWS rows kept, drawn in 2 columns
+// when every value is short; one long value = 1 column of GLANCE_ROWS. Fails on v237 (glanceClean cut at GLANCE_ROWS).
+test("v238: 2-column facts on PC hold twice the rows", () => {
+  const g = A.glanceClean(A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price: { lo: 799, hi: 799, cur: "USD" }, rating: { v: 4.4, n: 90 }, specs: [["Screen size", "6.2 in"], ["Battery life", "4000 mAh"], ["Weight", "167 g"]], rel: "Jan 31, 2024" }, "galaxy s24"));
+  expect(g.facts.map((f) => f.k)).toEqual(["Price", "Rating", "Released", "Display", "Battery", "Weight"]);
+  expect(A.glanceTwo(g.facts)).toBe(true);
+  expect(A.glanceTwo(g.facts.slice(0, A.GLANCE_ROWS))).toBe(false); // 4 or fewer: one column, nothing to gain
+  expect(A.glanceTwo([...g.facts, { k: "Known for", v: "a value far too long to sit in half the card" }])).toBe(false);
+  expect(A.glanceClean({ name: "X", facts: Array.from({ length: 12 }, (_, i) => ({ k: `K${i}`, v: "v" })) }).facts.length).toBe(A.GLANCE_ROWS * 2);
 });
