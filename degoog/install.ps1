@@ -5835,8 +5835,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v243
-const CT_VER = "v243";
+// clean-titles v245
+const CT_VER = "v245";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -13246,7 +13246,9 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
     /* Like Google News on phones: source, headline beside the picture, date; no description, so every
        card is the same height, text never wraps into the empty space under the picture, and 16px padding all round */
     & .result-body { padding: 16px !important; }
-    & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 16px !important; }
+    /* v245 (task 18): no-picture stories are plain list rows like Discussions (text on the column's edge, as on
+       every other tab); PC gets that from the grid's -16px outdent, phones have none, so no side padding here */
+    & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 0 !important; }
     & .result-snippet { font-size: 0 !important; line-height: 0 !important; margin-top: 6px !important; }
     & .result-snippet:not(:has(.result-date)) { display: none !important; }
     & .result-snippet .result-date { display: inline-block !important; font-size: 12.5px !important; line-height: 18px !important; }
@@ -14687,7 +14689,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v243): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v245): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
