@@ -2460,7 +2460,20 @@ export const waitMet = (st, expr) => String(expr || "").split(/\s+or\s+/).some((
   return star ? Object.values(v).filter(pass).length >= +(k || 1) : pass(v);
 });
 let FLAGS = null;
-const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs.readFileSync(flagsFile(), "utf8")); FLAGS = j && Array.isArray(j.list) ? j : { list: [], issueAt: 0 }; } catch { FLAGS = { list: [], issueAt: 0 }; } return FLAGS; };
+// One-time re-send (NEXT task 47): reports marked sent but not fixed count as unsent again, once per token, so the PC
+// sends them to the current reports session (2026-12-09: sends since the Claude account switch went to the old
+// account's reports chat, which nobody reads). A new token = one more re-send; told/fixed reports stay handled.
+export const FLAG_RESEND = "2026-12-09-account";
+export const flagResend = (F, token, fixed) => {
+  if (!F || !token || F.resend === token) return 0;
+  let n = 0;
+  for (const f of F.list || []) if (f.handed && !f.told && !(fixed && fixed[String(f.id)])) { delete f.handed; n++; }
+  F.resend = token;
+  return n;
+};
+const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs.readFileSync(flagsFile(), "utf8")); FLAGS = j && Array.isArray(j.list) ? j : { list: [], issueAt: 0 }; } catch { FLAGS = { list: [], issueAt: 0 }; }
+  if (FLAGS.resend !== FLAG_RESEND) { flagResend(FLAGS, FLAG_RESEND, typeof CT_FIXED === "object" ? CT_FIXED : null); saveFlags(); }
+  return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
 const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = st.mtimeMs; const text = fs.readFileSync(issueFile(), "utf8").trim(); return text && t > (readFlags().issueAt || 0) ? { t, text: text.slice(-3000) } : null; } catch { return null; } };
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never

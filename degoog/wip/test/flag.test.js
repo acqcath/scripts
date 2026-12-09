@@ -429,3 +429,13 @@ test("flag: a Prefer/Lower/Hide tap while degoog is down is kept and saved by it
   expect(b.localStorage.getItem("ct-outbox")).toBe(null);
   await b.happyDOM.close();
 });
+
+test("flag: one-time re-send (task 47): sent-but-unfixed reports wait again, once per token; fixed/told stay handled", async () => {
+  const { flagResend, FLAG_RESEND } = await import("../files/index.js");
+  const F = { list: [{ id: 1, handed: 5 }, { id: 2, handed: 5, told: 6 }, { id: 3, handed: 5 }, { id: 4 }] };
+  expect(flagResend(F, FLAG_RESEND, { 3: "v200" })).toBe(1);
+  expect(F.list.map((f) => !!f.handed)).toEqual([false, true, true, false]);
+  F.list[0].handed = 9;
+  expect(flagResend(F, FLAG_RESEND, {})).toBe(0); // same token: never again
+  expect(F.list[0].handed).toBe(9);
+});
