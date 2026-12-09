@@ -175,6 +175,7 @@ export const GLANCE = { asked: 0, ok: 0, by: "" };
 // own summary of the same search starts on the same model: they queue): /glance asks ct-vision's own chat model first
 // (its own lock on the GPU, nothing else queued on it), ai-summary's model only when that one is down or loading
 const glAsk = async (msgs, n, mine = true) => {
+  msgs = enMsgs(msgs); // v237: always English
   const t0 = Date.now(), meta = {};
   const v = await visChat(msgs, n, 20000, meta);
   if (v != null) { speedAdd(SPEED.glChat, Date.now() - t0); GLANCE.by = "chat"; if (mine) spdAi("gl", meta); return v; }

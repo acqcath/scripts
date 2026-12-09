@@ -60,7 +60,7 @@ const visApply = () => {
       // only a card still waiting decides: one already on screen never leaves or comes back (v132: shown pictures
       // folded away a moment later when a later batch moved the page's median, so the grid jumped)
       if (typeof p !== "number" || el.dataset.ctAi || !el.classList.contains("ct-vpend")) continue;
-      if (p < th.low && !el.dataset.ctUnrel) fold.push(el);
+      if (!el.dataset.ctUnrel && (p < th.low || (el.dataset.ctWeak && CT.mediaWeakFold(p, th.mid)))) fold.push(el);
       else if (p >= th.mid && el.dataset.ctUnrel && R && R.out.includes(el)) back.push(el);
     }
     for (const el of back) { R.out.splice(R.out.indexOf(el), 1); el.style.display = ""; delete el.dataset.ctUnrel; }
@@ -85,12 +85,15 @@ const mediaRel = (el, kind, text, title) => {
   const pg = IMGU.get(src) || IMGU.get(origOf(src)) || IMGU.get(im?.dataset.fallback || "") || "";
   const ai = pg ? AIW.get(aiKey(pg)) : null;
   if (ai) { R.bn = (R.bn || 0) + 1; if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); } }
+  const tw = (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length;
+  // words say little (v237): the image AI decides this one (visApply, CT.mediaWeakFold); no AI = it stays
+  if (!qIdent && CT.mediaWeak(qWords, text, tw)) el.dataset.ctWeak = "1";
   if (CT.related(qWords, qIdent, text, 0, 99)) {
     // names the search but the answer AI puts its page at or below the fold line: decided per batch (aiKeep's rule)
     if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
     R.rel.push(r); return;
   }
-  if ((String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3) return; // no real title ("Pin", none): nothing to judge, stays
+  if (tw < 3) return; // no real title ("Pin", none): the words can't judge it; the image AI does (ctWeak above)
   el.style.display = "none"; el.dataset.ctUnrel = "1";
   if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); }
   R.q.push([el, r]);

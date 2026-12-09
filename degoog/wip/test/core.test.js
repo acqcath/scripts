@@ -480,3 +480,17 @@ test("v229 blockPick: each item must beat the next result it pushes down", () =>
   // without the list, the old rule and cap
   expect(C.blockPick(xs, 1, 0.1, 4).length).toBe(4);
 });
+
+test("v237 images: cards whose words say little go to the image AI; folded only well under the page's typical score", async () => {
+  const { relWords, mediaWeak, mediaWeakFold } = await import("../files/core.js");
+  const w = relWords("acme widget deluxe");
+  expect(mediaWeak(w, "https://example.org/ Jane Doe", 2)).toBe(true); // short title, none of the words
+  expect(mediaWeak(w, "https://example.org/ IMG_6022", 2)).toBe(true);
+  expect(mediaWeak(w, "https://example.org/ Acme Widget Deluxe boxed set", 5)).toBe(false); // names it
+  expect(mediaWeak(w, "https://example.org/ Acme logo on a red mug", 6)).toBe(true); // 1 of 3 words
+  expect(mediaWeak(w, "https://example.org/ a long title about something else entirely", 7)).toBe(false); // words already fold it
+  expect(mediaWeak([], "anything", 1)).toBe(false); // nothing to judge with
+  expect(mediaWeakFold(0.01, 0.2)).toBe(true);
+  expect(mediaWeakFold(0.15, 0.2)).toBe(false); // near the page's typical score: stays
+  expect(mediaWeakFold(undefined, 0.2)).toBe(false); // no AI score: stays
+});

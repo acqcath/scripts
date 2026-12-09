@@ -251,6 +251,8 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 @media (max-width: 767px) {
   /* Same 8px margin on both sides of the screen (the right column ran into the edge) */
   #results-layout.media-mode, #results-layout.media-mode #results-main { padding-inline: 0 !important; margin-inline: 0 !important; max-width: none !important; width: 100% !important; box-sizing: border-box !important; }
+  /* v237: degoog's own placeholder (before ours replaces it) never shows more than the phone's 3 columns */
+  .skeleton-image-grid:not([data-ct-skel]) > :nth-child(n+4) { display: none !important; }
   :is(.image-grid, .skeleton-image-grid) { gap: 4px !important; padding: 8px 8px 24px !important; margin: 0 !important; width: 100% !important; box-sizing: border-box !important; }
   .image-column { gap: 10px !important; }
   .image-thumb-wrap { background: var(--bg-light) !important; }
@@ -851,7 +853,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #at-a-glance.ct-ai-opened > .ct-ai-panel { position: static; order: -1; height: auto; overflow: visible; }
 #at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-body { height: auto; }
 #at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-head, #at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-chat:not([hidden]), #at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-collapse:not([hidden]) { display: revert !important; }
-@media (prefers-reduced-motion: no-preference) { .ct-ai-line { animation: ctPulse 1.4s ease-in-out infinite; } }
+/* .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) */
 @keyframes ctPulse { 50% { opacity: .5; } }
 
 /* CMU card details: amber stars filled to the exact rating; people line folds into "+N"; phones show last names */
@@ -1050,12 +1052,15 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-skb { position: absolute; }
 .ct-skt { display: inline-block; height: .72em; vertical-align: middle; border-radius: 4px; }
 .ct-skimg .image-thumb-wrap { width: 100%; }
-:is(.ct-skb, .ct-skb-in, .ct-skt),
+/* v237 ⚑ "loading screens not unified across all tabs": ONE waiting look everywhere (the AI's waiting lines, degoog's own
+   lines/cards, measured rows, picture tiles): the same sweep, colours and speed */
+:is(.ct-skb, .ct-skb-in, .ct-skt, .ct-ai-line, .skeleton-line),
 :is(.image-card, .video-card).ct-vpend :is(.image-thumb-wrap, .video-thumb-wrap),
 :is(.image-thumb-wrap, .video-thumb-wrap, .result-thumbnail-wrap):has(img.ct-ld) {
   background: linear-gradient(90deg, var(--bg-light) 25%, var(--bg-hover) 50%, var(--bg-light) 75%) !important;
   background-size: 200% 100% !important; animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
+@media (prefers-reduced-motion: reduce) { :is(.ct-skb, .ct-skb-in, .ct-skt, .ct-ai-line, .skeleton-line) { animation: none; } }
 img.ct-ld { opacity: 0 !important; }
 /* A picture tile's frame before (and, on screen, after) its picture arrives: the expected shape, picture whole inside */
 .image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }

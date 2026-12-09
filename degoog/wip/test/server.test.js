@@ -1624,3 +1624,13 @@ test("v229: the glance word format shows only when the search asks what a word m
   expect(S.glanceParse(j, rs, "wearing sports goggles uncomfy")).toBe(null);
   expect(S.glanceParse(j, rs, "define goggles")).not.toBe(null);
 });
+
+test("v237: every AI text call asks for English", async () => {
+  const { enMsgs, EN_RULE } = await import("../files/index.js");
+  const a = enMsgs([{ role: "system", content: "S." }, { role: "user", content: "q" }]);
+  expect(a[0].content).toBe("S." + EN_RULE);
+  expect(a[1].content).toBe("q");
+  const b = enMsgs([{ role: "user", content: "q" }]);
+  expect(b[0].role).toBe("system");
+  expect(b.length).toBe(2);
+});
