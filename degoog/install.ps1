@@ -5464,7 +5464,7 @@ export const rkTarget = (q, rs) => {
   }
   const n = rkNorm(q), n2 = n.replace(/^the /, "");
   if (n) {
-    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2); });
+    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // v239: "beatles" = "The Beatles"
     if (w) return { k: "item", key: rkKey(w.url) };
   }
   let best = null;
@@ -5705,8 +5705,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v238
-const CT_VER = "v238";
+// clean-titles v239
+const CT_VER = "v239";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -14495,7 +14495,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v238): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v239): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -68,6 +68,14 @@ the page reported: compare pg with it, not with dg), `hid` (page misses where th
   searches rarely had the named site top 3 in Startpage, often in Bing -> v211 navLead (server/11): the named site
   leads when any engine has it top 3. Page pg 11% unpaired, box 1 -> measured again with pgDg/hid. The info target
   (reranker's best) is only a proxy: every order scores ~33%.
+- 2026-12-09 ~18:00 (v234 feed, since v207): nav n 99: dg 44/99, dgSp 26/36 vs sp 24/36, bing 23/36, vote 32/99 (dg beats both engines on the same
+  searches: navLead stays; the feed has no per-site split, `navLed` is in memory only, 0 after a restart). info n 3202: dg 1204 (38%), vote
+  1150 (36%), sp 413/993 (42%), bing 169/1061 (16%); page pg 21/178 (12%) vs pgDg 53/178 (30%): gap 18 pts, `hid` 1 (the site cap is
+  NOT the cause), `box` 23 of the 32 misses where the server had the target top 3 = the Discussions/video boxes above it take the top
+  slots (by design, Alex's boxes; a target inside a box counts as a hit). Decision v239: no change to boxes or the cap; re-read only if
+  a box-heavy search is flagged. item n was 0: rkTarget's Wikipedia rule never matched "beatles" to "The Beatles" (leading "the" was
+  stripped from the search only): v239 strips it from the title too; `item` should now count (read it at n >= 30 next time; its
+  target is the article, a proxy for "the answer", wrong for searches whose article is a disambiguation).
 
 ## Speed (v213, NEXT task 19)
 Feed `spd` (NOTES "Speed v213"): `pg.<tab>|<phone|pc>` = what Alex waits for on the device (first results, top box,

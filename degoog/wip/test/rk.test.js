@@ -79,3 +79,8 @@ test("rk v211: a site's name puts that site first when an engine has it top 3", 
   expect(n1.pgDg.split("/")[0]).toBe(String(+((n0.pgDg || "0/0").split("/")[0]) + 1));
   expect(S.rkStatus().navLed >= 2).toBe(true);
 });
+
+test("rk: item target ignores a leading 'the' on either side (v239)", () => {
+  expect(S.rkTarget("quillmart band", [R("https://en.wikipedia.org/wiki/The_Quillmart_Band")]).k).toBe("item");
+  expect(S.rkTarget("the quillmart band", [R("https://en.wikipedia.org/wiki/Quillmart_Band")]).k).toBe("item");
+});
