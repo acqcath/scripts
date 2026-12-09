@@ -5464,7 +5464,7 @@ export const rkTarget = (q, rs) => {
   }
   const n = rkNorm(q), n2 = n.replace(/^the /, "");
   if (n) {
-    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // v238: "beatles" = "The Beatles"
+    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // v239: "beatles" = "The Beatles"
     if (w) return { k: "item", key: rkKey(w.url) };
   }
   let best = null;
@@ -5705,8 +5705,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v238
-const CT_VER = "v238";
+// clean-titles v239
+const CT_VER = "v239";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7262,13 +7262,18 @@ const shortWhat = (d) => {
   if (t.length > 48) { const m = /^(.{12,}?)(?:[,;]\s| \(| - | – )/.exec(t); if (m) t = m[1]; }
   return t;
 };
+// v238 (Round 2 rules 2 + 4, task 41): keeps up to 2 x GLANCE_ROWS rows; the card draws them in 2 columns on PC when
+// every value is short (glanceTwo), so the same GLANCE_ROWS lines hold twice the facts; otherwise (phone, long values)
+// only the first GLANCE_ROWS show. Same kind = same height either way.
 // v231 (Round 2 rule 2: "no Made by Yamaha on a Yamaha card"): a fact whose value the name line already says (the
 // name or the what-it-is line, whole words) is not a row; every card passes through here before it is drawn
 const glWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const GLANCE_SHORT = 22; // a value this long or shorter fits half the PC card next to its label
+const glanceTwo = (facts) => Array.isArray(facts) && facts.length > GLANCE_ROWS && facts.every((f) => String(f.v).length <= GLANCE_SHORT && String(f.k).length <= 16);
 const glanceClean = (g) => {
   if (!g || !Array.isArray(g.facts)) return g;
   const line = ` ${glWords(`${g.name || ""} ${g.what || ""}`)} `;
-  const facts = g.facts.filter((f) => { const v = glWords(f && f.v); return !(v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `)); }).slice(0, GLANCE_ROWS);
+  const facts = g.facts.filter((f) => { const v = glWords(f && f.v); return !(v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `)); }).slice(0, GLANCE_ROWS * 2);
   return facts.length === g.facts.length && facts.every((f, i) => f === g.facts[i]) ? g : { ...g, facts };
 };
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
@@ -7642,7 +7647,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -12019,7 +12024,9 @@ const glanceCard = (g, kind) => {
   if (g.what) head.append(mk("div", "ct-kp-type", g.what));
   box.append(head);
   if (g.facts && g.facts.length) {
-    const facts = mk("dl", "ct-gl-facts");
+    // v238 (Round 2 rule 4): 2 columns on PC when every value is short (more facts in the same height); else the first
+    // GLANCE_ROWS only (CSS hides the rest; phone always 1 column of GLANCE_ROWS)
+    const facts = mk("dl", CT.glanceTwo(g.facts) ? "ct-gl-facts ct-gl-2c" : "ct-gl-facts");
     for (const f of g.facts) { const r = mk("div", "ct-gl-f"); r.append(mk("dt", "", f.k), mk("dd", "", f.v)); facts.append(r); }
     box.append(facts);
   }
@@ -13555,6 +13562,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-gl-f { display: contents; }
 .ct-gl-f dt { color: var(--text-secondary); }
 .ct-gl-f dd { margin: 0; min-width: 0; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.ct-gl-facts > .ct-gl-f:nth-child(n+5) { display: none; }
+@media (min-width: 768px) {
+  .ct-gl-facts.ct-gl-2c { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); column-gap: 12px; }
+  .ct-gl-facts.ct-gl-2c > .ct-gl-f:nth-child(n+5) { display: contents; }
+  .ct-gl-2c > .ct-gl-f:nth-child(even) > dt { padding-left: 12px; }
+}
 .ct-gl-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .ct-gl-act { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; font-size: 14px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
 .ct-gl-act:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
@@ -14482,7 +14495,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v238): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v239): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
