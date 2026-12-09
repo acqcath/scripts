@@ -90,7 +90,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-14. [small] Ranking check, second read (Alex, 2026-12-07:
+14. [claimed 2026-12-09 17:36:24] [small] Ranking check, second read (Alex, 2026-12-07:
    "can u review that the rankings for shit are actually helpful"). First read done in v211 (numbers + reading in
    QUICKSTART "Ranking check"): googleLead and the vote fallback stay; site-name searches now lead with the named site
    when an engine has it top 3 (server/11 navLead). Next, by GATE v211's kill signal: (a) `rk.nav` by site at n >= 30:
