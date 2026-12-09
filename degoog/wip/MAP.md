@@ -397,7 +397,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (626 lines)
+## server/11-rank.js (629 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -423,33 +423,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pct` :252
   - `spdHook` :253
   - `spdPage` :262
-  - `spdSum` :274
-  - `spdStatus` :275
-  - `rankWait` :279
-  - `dictDrop` :283
-  - `globalThis.__ctResults` :290
-- **Video channels (v164)** :339
-  - `ytId` :346
-  - `chOf` :356
-  - `chWith` :368
-- **Thin Web results look wider (v160)** :375
-  - `relaxQ` :384
-  - `aiOnTopic` :392
-  - `widen` :393
-- **Google's order leads (v153)** :423
-  - `navLead` :438
-  - `googleLead` :459
-  - `googleLead0` :467
-  - `leadStatus` :482
-- **Engine health from your own searches (v152)** :484
-  - `engFailing` :490
-  - `engAdd` :491
-  - `engStatus` :505
-  - `ctResults` :511
-  - `meanFor` :571
-  - `globalThis.__ctPre` :580
-  - `prodWith` :588
-  - `rankPart` :595
+  - `spdSum` :275
+  - `spdStatus` :276
+  - `rankWait` :280
+  - `dictDrop` :284
+  - `globalThis.__ctResults` :291
+- **Video channels (v164)** :342
+  - `ytId` :349
+  - `chOf` :359
+  - `chWith` :371
+- **Thin Web results look wider (v160)** :378
+  - `relaxQ` :387
+  - `aiOnTopic` :395
+  - `widen` :396
+- **Google's order leads (v153)** :426
+  - `navLead` :441
+  - `googleLead` :462
+  - `googleLead0` :470
+  - `leadStatus` :485
+- **Engine health from your own searches (v152)** :487
+  - `engFailing` :493
+  - `engAdd` :494
+  - `engStatus` :508
+  - `ctResults` :514
+  - `meanFor` :574
+  - `globalThis.__ctPre` :583
+  - `prodWith` :591
+  - `rankPart` :598
 
 ## server/12-routes.js (704 lines)
   - `statusNow` :7
@@ -615,6 +615,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `probeKick` :106
   - `probeStatus` :111
 
+## server/17-thumbs.js (103 lines)
+  - `thDir` :15
+  - `thHash` :16
+  - `thStat` :17
+  - `thIndex` :18
+  - `thTrim` :32
+  - `thOk` :42
+  - `thFetch` :43
+  - `thInner` :66
+  - `thWarm` :68
+  - `thServe` :84
+  - `globalThis.__ctImg` :101
+  - `_thReset` :102
+
 ## page/01-base.js (269 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
@@ -703,23 +717,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :400
   - `scan` :409
 
-## page/04-early.js (376 lines)
+## page/04-early.js (390 lines)
   - `bangFor` :5
   - `markDrawn` :26
 - **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :31
   - `spdSend` :40
-  - `spdBoxBusy` :47
-  - `spdMark` :48
-  - `glance` :67
-  - `cardCheck` :101
-  - `ask` :144
-  - `kpWith` :151
-  - `ready` :154
-  - `earlyStart` :156
-  - `nearWord` :243
-  - `lower` :254
-  - `wordsOf` :255
-  - `extras` :259
+  - `spdTh` :51
+  - `spdBoxBusy` :60
+  - `spdMark` :61
+  - `glance` :81
+  - `cardCheck` :115
+  - `ask` :158
+  - `kpWith` :165
+  - `ready` :168
+  - `earlyStart` :170
+  - `nearWord` :257
+  - `lower` :268
+  - `wordsOf` :269
+  - `extras` :273
 
 ## page/05-sites-tools.js (402 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1126,7 +1141,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (191 lines)
+## inline.js (204 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)
