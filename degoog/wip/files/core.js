@@ -639,6 +639,17 @@ export const relCore = (words, texts) => {
   return words.filter((w) => toks.filter((ts) => ts.some((t) => relHit(w, t))).length >= need);
 };
 export const related = (words, ident, text, engines, pos) => matchShare(words, text) > 0 || engines >= 2 || (ident && pos < 3);
+// v237 ⚑ (Images: "tighten up the image search ... but i dont want to be in a situation where i cant find the thing
+// im actually looking for"): a picture or video whose words say little: a short or no title with none of the search's
+// words (a person's name, "IMG_6022"), or a title naming under half of a 2+ word search. Its words can't decide, so
+// the image AI does: such a card folds when its picture scores well under this page's typical score (mediaWeakFold).
+// Folding never loses it: every folded card is one tap away in the "N unrelated" row at the grid's end.
+export const mediaWeak = (words, text, titleWords) => {
+  const s = matchShare(words, text);
+  return s === 0 ? titleWords < 3 : words.length >= 2 && s < 0.5;
+};
+export const MEDIA_WEAK = 0.4;
+export const mediaWeakFold = (p, mid) => typeof p === "number" && typeof mid === "number" && p < mid * MEDIA_WEAK;
 // Second look before a result is folded: words the related results share (in 15%+ of them, at least 3; one also in
 // 2+ of their titles) are the topic of this search ("tracking", "package" for a UPS number; "attention", "encoder"
 // for an arXiv id; "football", "pittsburgh" for steelers on Science). A result with 2+ of them stays: it uses other

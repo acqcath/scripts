@@ -1,5 +1,5 @@
-// clean-titles v236
-const CT_VER = "v236";
+// clean-titles v237
+const CT_VER = "v237";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -642,6 +642,17 @@ const relCore = (words, texts) => {
   return words.filter((w) => toks.filter((ts) => ts.some((t) => relHit(w, t))).length >= need);
 };
 const related = (words, ident, text, engines, pos) => matchShare(words, text) > 0 || engines >= 2 || (ident && pos < 3);
+// v237 ⚑ (Images: "tighten up the image search ... but i dont want to be in a situation where i cant find the thing
+// im actually looking for"): a picture or video whose words say little: a short or no title with none of the search's
+// words (a person's name, "IMG_6022"), or a title naming under half of a 2+ word search. Its words can't decide, so
+// the image AI does: such a card folds when its picture scores well under this page's typical score (mediaWeakFold).
+// Folding never loses it: every folded card is one tap away in the "N unrelated" row at the grid's end.
+const mediaWeak = (words, text, titleWords) => {
+  const s = matchShare(words, text);
+  return s === 0 ? titleWords < 3 : words.length >= 2 && s < 0.5;
+};
+const MEDIA_WEAK = 0.4;
+const mediaWeakFold = (p, mid) => typeof p === "number" && typeof mid === "number" && p < mid * MEDIA_WEAK;
 // Second look before a result is folded: words the related results share (in 15%+ of them, at least 3; one also in
 // 2+ of their titles) are the topic of this search ("tracking", "package" for a UPS number; "attention", "encoder"
 // for an arXiv id; "football", "pittsburgh" for steelers on Science). A result with 2+ of them stays: it uses other
@@ -1924,7 +1935,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2824,7 +2835,7 @@ const visApply = () => {
       // only a card still waiting decides: one already on screen never leaves or comes back (v132: shown pictures
       // folded away a moment later when a later batch moved the page's median, so the grid jumped)
       if (typeof p !== "number" || el.dataset.ctAi || !el.classList.contains("ct-vpend")) continue;
-      if (p < th.low && !el.dataset.ctUnrel) fold.push(el);
+      if (!el.dataset.ctUnrel && (p < th.low || (el.dataset.ctWeak && CT.mediaWeakFold(p, th.mid)))) fold.push(el);
       else if (p >= th.mid && el.dataset.ctUnrel && R && R.out.includes(el)) back.push(el);
     }
     for (const el of back) { R.out.splice(R.out.indexOf(el), 1); el.style.display = ""; delete el.dataset.ctUnrel; }
@@ -2849,12 +2860,15 @@ const mediaRel = (el, kind, text, title) => {
   const pg = IMGU.get(src) || IMGU.get(origOf(src)) || IMGU.get(im?.dataset.fallback || "") || "";
   const ai = pg ? AIW.get(aiKey(pg)) : null;
   if (ai) { R.bn = (R.bn || 0) + 1; if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); } }
+  const tw = (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length;
+  // words say little (v237): the image AI decides this one (visApply, CT.mediaWeakFold); no AI = it stays
+  if (!qIdent && CT.mediaWeak(qWords, text, tw)) el.dataset.ctWeak = "1";
   if (CT.related(qWords, qIdent, text, 0, 99)) {
     // names the search but the answer AI puts its page at or below the fold line: decided per batch (aiKeep's rule)
     if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
     R.rel.push(r); return;
   }
-  if ((String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3) return; // no real title ("Pin", none): nothing to judge, stays
+  if (tw < 3) return; // no real title ("Pin", none): the words can't judge it; the image AI does (ctWeak above)
   el.style.display = "none"; el.dataset.ctUnrel = "1";
   if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); }
   R.q.push([el, r]);
@@ -4831,6 +4845,11 @@ const skelLearn = () => {
     skelPut(skelKey(w), { rows: shapes });
   });
 };
+// A standard result row for a width with nothing measured yet (the list's text column is at most 44rem, custom.css)
+const skelDefRows = (w) => {
+  const c = Math.min(w, 704);
+  return [{ h: 106, gap: 24, ut: 2, top: 0, b: [[0, 3, 16, 16, 8], [24, 6, Math.round(c * 0.2), 10, 4], [0, 32, Math.round(c * 0.68), 15, 4], [0, 64, Math.round(c * 0.96), 10, 4], [0, 86, Math.round(c * 0.74), 10, 4]] }];
+};
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
 const skel = (root) => {
   for (const g of root.matches?.(".skeleton-results, .skeleton-image-grid") ? [root] : root.querySelectorAll?.(".skeleton-results, .skeleton-image-grid") || []) {
@@ -4840,7 +4859,9 @@ const skel = (root) => {
     const t = skelGet()[skelKey(w)];
     if (g.classList.contains("skeleton-image-grid")) {
       // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
-      const cols = w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6;
+      // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
+      // whatever width the placeholder measured before the page settled
+      const cols = PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6;
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
       const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
@@ -4865,12 +4886,14 @@ const skel = (root) => {
       g.replaceChildren(...colsEl);
       continue;
     }
-    if (!t || !t.rows || !t.rows.length) continue;
-    // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count)
+    // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
+    // Nothing measured yet on this device/width (v237 ⚑ "loading screens not unified across all tabs"): a standard
+    // result row (icon + site, title, two snippet lines) in the same look as everywhere else, not degoog's own grey cards
+    const rowsOf = t && t.rows && t.rows.length ? t.rows : skelDefRows(w);
     const more = g.classList.contains("skeleton-results--more"), n = more ? g.children.length || 3 : 0, cards = [];
     let y = 0;
     for (let i = 0; (more ? i < n : y < innerHeight * 1.2) && i < 30; i++) {
-      const s = t.rows[i % t.rows.length], c = document.createElement("div");
+      const s = rowsOf[i % rowsOf.length], c = document.createElement("div");
       c.className = "ct-skc";
       c.style.height = `${s.h}px`;
       c.style.marginBottom = `${s.gap}px`;
@@ -4880,7 +4903,7 @@ const skel = (root) => {
       y += s.h + s.gap;
     }
     g.classList.add("ct-skel-m");
-    if (!more && t.rows[0].top) g.style.paddingTop = `${t.rows[0].top}px`;
+    if (!more && rowsOf[0].top) g.style.paddingTop = `${rowsOf[0].top}px`;
     g.replaceChildren(...cards);
   }
 };

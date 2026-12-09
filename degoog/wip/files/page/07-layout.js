@@ -196,6 +196,11 @@ const skelLearn = () => {
     skelPut(skelKey(w), { rows: shapes });
   });
 };
+// A standard result row for a width with nothing measured yet (the list's text column is at most 44rem, custom.css)
+const skelDefRows = (w) => {
+  const c = Math.min(w, 704);
+  return [{ h: 106, gap: 24, ut: 2, top: 0, b: [[0, 3, 16, 16, 8], [24, 6, Math.round(c * 0.2), 10, 4], [0, 32, Math.round(c * 0.68), 15, 4], [0, 64, Math.round(c * 0.96), 10, 4], [0, 86, Math.round(c * 0.74), 10, 4]] }];
+};
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
 const skel = (root) => {
   for (const g of root.matches?.(".skeleton-results, .skeleton-image-grid") ? [root] : root.querySelectorAll?.(".skeleton-results, .skeleton-image-grid") || []) {
@@ -205,7 +210,9 @@ const skel = (root) => {
     const t = skelGet()[skelKey(w)];
     if (g.classList.contains("skeleton-image-grid")) {
       // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
-      const cols = w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6;
+      // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
+      // whatever width the placeholder measured before the page settled
+      const cols = PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6;
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
       const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
@@ -230,12 +237,14 @@ const skel = (root) => {
       g.replaceChildren(...colsEl);
       continue;
     }
-    if (!t || !t.rows || !t.rows.length) continue;
-    // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count)
+    // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
+    // Nothing measured yet on this device/width (v237 ⚑ "loading screens not unified across all tabs"): a standard
+    // result row (icon + site, title, two snippet lines) in the same look as everywhere else, not degoog's own grey cards
+    const rowsOf = t && t.rows && t.rows.length ? t.rows : skelDefRows(w);
     const more = g.classList.contains("skeleton-results--more"), n = more ? g.children.length || 3 : 0, cards = [];
     let y = 0;
     for (let i = 0; (more ? i < n : y < innerHeight * 1.2) && i < 30; i++) {
-      const s = t.rows[i % t.rows.length], c = document.createElement("div");
+      const s = rowsOf[i % rowsOf.length], c = document.createElement("div");
       c.className = "ct-skc";
       c.style.height = `${s.h}px`;
       c.style.marginBottom = `${s.gap}px`;
@@ -245,7 +254,7 @@ const skel = (root) => {
       y += s.h + s.gap;
     }
     g.classList.add("ct-skel-m");
-    if (!more && t.rows[0].top) g.style.paddingTop = `${t.rows[0].top}px`;
+    if (!more && rowsOf[0].top) g.style.paddingTop = `${rowsOf[0].top}px`;
     g.replaceChildren(...cards);
   }
 };
