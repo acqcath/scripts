@@ -103,7 +103,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
      Release 1 done (v226): degoog's quoted-sentence box, off-screen active tab on phone, Images fold margin. Left to audit
      (don't redo the rest: Web 7 intents, all tabs, ⚑ box at 390+1280 with the answer AI off showed nothing else clear):
      top box + AI answers with the AI on and product panels (need live data: feed / reports), our Settings sections, notes,
-     Tools. Release 2 done (v244): News stories without a picture on phones sat 16 px further in than every other tab's
+     Tools. Release 2 done (v245; #434 shipped only this note): News stories without a picture on phones sat 16 px further in than every other tab's
      text (and than Discussions rows they copy): side padding 0 there; the phone "no snippet" stays (deliberate, Google
      News style; principle 11: no clear win). Local real degoog for
      renders: QUICKSTART "Sandbox limits" (engines are ESM, `export const type`; DEGOOG_DANGEROUSLY_NO_PASSWORD=true for Settings).
@@ -183,4 +183,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-09 17:42 task 48: done v241 (Images: pictures cover their tile again (no letterboxed frame, v148 no-jump kept); no extra 16 px above the grid on PC/phone; the typo/"showing results for" line sits where the tab labels' text starts on every tab from the first paint (no move while pictures load); thumbnails + image-AI scores start the moment the Images answer arrives. ⚑ 1796796725414 1796796760756 1796807093096 1796807147982 -> fixed.json; no snippet reports among them; PC thumbnail cache left in task 40) (cost $2.65 opus-5-5, 53 req, 46% before first edit) ; next: 53
 - 2026-12-09 18:05 task 51: done v242 ("&" between words = "and" before the engines, every tab; spare-line questions that only repeat the search dropped) (cost $0.62 sonnet-5-5, 26 req, 61% before first edit) ; next: 54
 - 2026-12-09 22:15 task 40: done v243 (Images thumbnails kept on the PC: the first 24 start downloading the moment the Images answer exists, degoog's image proxy serves them from disk or joins the download; page reports first-screen thumbnail p50 as spd.pg.images.th, server spd.th hit/wait/fail + up (before) vs disk (after); GATE v243 kill signal) (cost $2.76 opus-5-5, 46 req, 54% before first edit) ; next: none
-- 2026-12-09 22:40 task 18 (principles audit) part 2: done v244 (on the phone, News stories without a picture now line up with the text on every other tab instead of sitting a finger-width further in) (cost $1.51 opus-5-5, 30 req, 72% before first edit) ; next: 18
+- 2026-12-09 22:40 task 18 (principles audit) part 2: done v245 (on the phone, News stories without a picture now line up with the text on every other tab instead of sitting a finger-width further in) (cost $1.51 opus-5-5, 30 req, 72% before first edit) ; next: 18
