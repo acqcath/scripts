@@ -239,7 +239,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // summary after a glance miss): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
-export const SPDS = { late: 0, srv: {}, pg: {}, ai: {} };
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, th: { hit: 0, miss: 0, wait: 0, fail: 0 } }; // th: server/17 thumbnails kept on the PC
 const spdAi = (kind, m) => {
   if (!m || typeof m.gen !== "number") return;
   const o = SPDS.ai[kind] || (SPDS.ai[kind] = { n: 0, look: 0 });
@@ -268,13 +268,14 @@ export const spdPage = (b) => {
   if (b.noBox) o.noBox++;
   if (b.load != null) spdPush(o, "load", +b.load);
   if (b.hit) { o.hit++; } else { for (const f of ["first", "box", "net", "e", "h", "kb"]) if (b[f] != null) spdPush(o, f, +b[f]); }
+  if (b.th != null) spdPush(o, "th", +b.th); // v243 (task 40): first screen's thumbnails, this search's p50 (cached searches too)
   try { ctrSave(); } catch {}
   return true;
 };
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), th: spdSum(SPDS.th || {}), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
 };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 // v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
@@ -303,6 +304,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
+  try { thWarm(result, params); } catch {} // v243 (task 40): Images thumbnails start downloading to the PC now (server/17)
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
@@ -329,6 +331,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
+    try { thWarm(result, params); } catch {} // a typo re-search or widen brought other pictures
     speedAdd(SPEED.hook, Date.now() - t0);
     try { spdHook(result, params, pk, Date.now() - t0, ph); } catch {}
     seoBusy(-1);

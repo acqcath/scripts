@@ -1,0 +1,102 @@
+// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----
+// degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
+// Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
+// while the answer is still on its way to the page, and kept on disk (DIR/thumbs, newest TH_MAX bytes; the engines'
+// own thumbnails, already the small box-sized version = lowest-res first, the sharp one stays an opt-in upgrade).
+// degoog's proxy route asks __ctImg (patched in by inline.js) right after it checked the signature: a kept thumbnail
+// is served from disk, one still on its way is waited for (one outside fetch, never two), any other Images thumbnail
+// is fetched and kept the same way; anything else (or any failure here) = degoog's own fetch, as before.
+// Status spd.th: hit/miss/wait/fail counts, up = outside fetch ms (what every thumbnail cost before), disk = ms to
+// serve a kept one. The page's own number is spd.pg.images|<dev>.th (page/04: first screen's thumbnails, p50).
+export const TH_MAX = 300 * 1024 * 1024, TH_WARM = 24, TH_ONE = 3 * 1024 * 1024;
+const TH_EXT = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif" };
+const TH_TYPE = Object.fromEntries(Object.entries(TH_EXT).map(([t, e]) => [e, t]));
+const TH = { idx: null, bytes: 0, fly: new Map(), known: new Map() }; // idx: hash -> {ext, size, at}; known: Images thumbnails seen (url -> at)
+const thDir = () => `${DIR}/thumbs`;
+const thHash = (u) => createHash("sha1").update(u).digest("hex");
+const thStat = () => SPDS.th || (SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 });
+const thIndex = () => {
+  if (TH.idx) return TH.idx;
+  TH.idx = new Map(); TH.bytes = 0;
+  try {
+    fs.mkdirSync(thDir(), { recursive: true });
+    for (const f of fs.readdirSync(thDir())) {
+      const m = /^([0-9a-f]{40})\.(\w+)$/.exec(f);
+      if (!m || !TH_TYPE[m[2]]) continue;
+      try { const s = fs.statSync(`${thDir()}/${f}`); TH.idx.set(m[1], { ext: m[2], size: s.size, at: s.mtimeMs }); TH.bytes += s.size; } catch {}
+    }
+  } catch {}
+  return TH.idx;
+};
+// oldest out until the folder is under 90% of TH_MAX
+const thTrim = () => {
+  if (TH.bytes <= TH_MAX) return;
+  const all = [...TH.idx.entries()].sort((a, b) => a[1].at - b[1].at);
+  for (const [h, e] of all) {
+    if (TH.bytes <= TH_MAX * 0.9) break;
+    try { fs.unlinkSync(`${thDir()}/${h}.${e.ext}`); } catch {}
+    TH.idx.delete(h); TH.bytes -= e.size;
+  }
+};
+// Only outside https/http hosts by name (never an address or this machine): the URL came from an engine's answer
+const thOk = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && /[a-z]/i.test(x.hostname.split(".").pop() || "") && !/^(localhost|.*\.local|.*\.internal)$/i.test(x.hostname); } catch { return false; } };
+const thFetch = (u) => {
+  const h = thHash(u);
+  if (TH.fly.has(h)) return TH.fly.get(h);
+  const p = (async () => {
+    const t0 = Date.now();
+    try {
+      let o = null; try { o = new URL(u).origin + "/"; } catch {}
+      const f = _fetch || fetch;
+      const r = await f(u, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", ...(o ? { Referer: o } : {}) }, signal: AbortSignal.timeout(8000), redirect: "follow" });
+      const type = String((r && r.headers && r.headers.get("content-type")) || "").split(";")[0].trim().toLowerCase();
+      if (!r || !r.ok || !TH_EXT[type]) { thStat().fail++; return null; }
+      const data = new Uint8Array(await r.arrayBuffer());
+      if (!data.length || data.length > TH_ONE) { thStat().fail++; return null; }
+      spdPush(thStat(), "up", Date.now() - t0);
+      const ext = TH_EXT[type], idx = thIndex();
+      try { fs.writeFileSync(`${thDir()}/${h}.${ext}.tmp`, data); fs.renameSync(`${thDir()}/${h}.${ext}.tmp`, `${thDir()}/${h}.${ext}`); const old = idx.get(h); if (old) TH.bytes -= old.size; idx.set(h, { ext, size: data.length, at: Date.now() }); TH.bytes += data.length; thTrim(); } catch {}
+      return { data, type };
+    } catch { thStat().fail++; return null; }
+    finally { TH.fly.delete(h); }
+  })();
+  TH.fly.set(h, p);
+  return p;
+};
+const thInner = (t) => { try { const x = new URL(String(t || ""), "http://local"); return /\/api\/proxy\/image$/.test(x.pathname) ? x.searchParams.get("url") || "" : /^https?:/.test(String(t)) ? String(t) : ""; } catch { return ""; } };
+// Results hook (server/11), Images answers only: remember every thumbnail, start fetching the first screen's now
+export const thWarm = (result, params) => {
+  try {
+    if (String((params && params.type) || "") !== "images" || !result || !Array.isArray(result.results)) return 0;
+    const idx = thIndex(), now = Date.now();
+    let n = 0;
+    for (const [i, r] of result.results.entries()) {
+      const u = thInner(r && r.thumbnail);
+      if (!u || !thOk(u)) continue;
+      TH.known.set(u, now);
+      if (i < TH_WARM && !idx.has(thHash(u))) { thFetch(u).catch(() => {}); n++; }
+    }
+    if (TH.known.size > 5000) for (const k of [...TH.known.keys()].slice(0, 1000)) TH.known.delete(k);
+    return n;
+  } catch { return 0; }
+};
+// degoog's proxy route (after its signature check): {data, type} = serve this; null = degoog fetches it itself
+export const thServe = async (u) => {
+  try {
+    if (!thOk(u)) return null;
+    const t0 = Date.now(), h = thHash(u), idx = thIndex(), e = idx.get(h);
+    if (e) {
+      try {
+        const data = await fs.promises.readFile(`${thDir()}/${h}.${e.ext}`);
+        e.at = Date.now(); thStat().hit++; spdPush(thStat(), "disk", Date.now() - t0);
+        return { data, type: TH_TYPE[e.ext] };
+      } catch { idx.delete(h); TH.bytes -= e.size; }
+    }
+    if (TH.fly.has(h)) { thStat().wait++; return await TH.fly.get(h); }
+    if (!TH.known.has(u)) return null; // not an Images thumbnail: degoog's own path
+    thStat().miss++;
+    return await thFetch(u);
+  } catch { return null; }
+};
+globalThis.__ctImg = thServe;
+export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.known.clear(); SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 }; };

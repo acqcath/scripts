@@ -158,6 +158,19 @@ try {
     else console.log("pre-search hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`pre-search hook: not patched (${e.message})`); }
+// v243 (task 40): degoog's image proxy asks the plugin first (server/17 __ctImg): an Images thumbnail already on the
+// PC's disk, or on its way there, is served from it; null or any error = degoog's own fetch. Idempotent; degoog's
+// code changed = not patched (thumbnails then load as before).
+try {
+  const pf = "/app/src/server/routes/proxy.ts";
+  let s = fs.readFileSync(pf, "utf8");
+  const a = `  if (!sig || !verifyProxyUrl(url, sig)) {\n    return c.body("Invalid or missing signature", 403);\n  }\n`;
+  if (s.includes("__ctImg")) console.log("thumbnail cache: in place");
+  else if (s.split(a).length === 2 && s.includes("SANDBOXED_IMAGE_CSP")) {
+    s = s.replace(a, () => `${a}  try { const ct = await (globalThis as any).__ctImg?.(url); if (ct && ct.data) return c.body(ct.data, 200, { "Content-Type": ct.type, "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff", [CSP_HEADER]: SANDBOXED_IMAGE_CSP }); } catch {}\n`);
+    fs.writeFileSync(pf, s); console.log("thumbnail cache: patched");
+  } else console.log("thumbnail cache: degoog's proxy changed, not patched");
+} catch (e) { console.log(`thumbnail cache: not patched (${e.message})`); }
 // Google's order (v153): degoog's merge adds 10..1 per engine plus 5 for every extra engine that has a result, so two
 // engines agreeing on a so-so page beat Google's (Startpage's) top explainer. Each merged result now carries where
 // every engine put it (ctPos) and its score before site rules (ctBase); the results hook (server/11 googleLead) puts

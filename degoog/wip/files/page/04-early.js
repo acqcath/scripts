@@ -41,8 +41,21 @@ const spdSend = () => {
   if (SPD.sent || !SPD.first) return;
   SPD.sent = true; clearTimeout(SPD.to);
   const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
-  const b = { ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  const th = spdTh();
+  const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
   bridge("spd", {}, JSON.stringify(b)).catch(() => {});
+};
+// v243 (task 40): Images tab: how long the first screen's thumbnails took, request to last byte, as the browser timed
+// them (Resource Timing; the grid's own <img> mostly finds the early download, page/01 mediaEarly): this search's p50
+try { performance.setResourceTimingBufferSize?.(2000); } catch {}
+const spdTh = () => {
+  try {
+    if (SPD.ty !== "images") return null;
+    const from = SPD.t ? SPD.t.t0 - 50 : SPD.first - 15000;
+    const d = performance.getEntriesByType("resource").filter((e) => e.startTime >= from && e.responseEnd > 0 && /\/api\/proxy\/image\?/.test(e.name))
+      .sort((a, b) => a.startTime - b.startTime).slice(0, 18).map((e) => e.responseEnd - e.startTime).sort((a, b) => a - b);
+    return d.length >= 3 ? Math.round(d[d.length >> 1]) : null;
+  } catch { return null; }
 };
 const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load");
 const spdMark = (what) => {
@@ -59,7 +72,8 @@ const spdMark = (what) => {
     if (what === "first" && !SPD.first) {
       SPD.first = now;
       // the box's state is read after this pass (the answer pass may draw its loading lines in it)
-      requestAnimationFrame(() => { if (SPD.key !== key) return; if (!SPD.ty || SPD.ty !== "web" || !spdBoxBusy()) { SPD.box = SPD.box || SPD.first; spdSend(); } else SPD.to = setTimeout(spdSend, 30000); });
+      requestAnimationFrame(() => { if (SPD.key !== key) return; if (SPD.ty === "images") { SPD.box = SPD.box || SPD.first; SPD.to = setTimeout(spdSend, 6000); } // its thumbnails' time too
+      else if (!SPD.ty || SPD.ty !== "web" || !spdBoxBusy()) { SPD.box = SPD.box || SPD.first; spdSend(); } else SPD.to = setTimeout(spdSend, 30000); });
     } else if (what === "kpLate") SPD.kpLate = 1;
     else if (what === "box" && SPD.first && !SPD.box && !spdBoxBusy()) { SPD.box = now; spdSend(); }
   } catch {}
