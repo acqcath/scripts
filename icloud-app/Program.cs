@@ -18,7 +18,7 @@ namespace ICloudNotesApp
         [STAThread]
         static void Main(string[] args)
         {
-            // one window per app: opening it again jumps to the one that's already open
+            // one window only: opening it again jumps to the one that's already open
             using var mutex = new Mutex(true, Web.MutexName, out bool first);
             using var show = new EventWaitHandle(false, EventResetMode.AutoReset, Web.MutexName + ".show");
             if (!first) { if (Array.IndexOf(args, "--hidden") < 0) { AllowSetForegroundWindow(-1); show.Set(); } return; }
@@ -36,7 +36,7 @@ namespace ICloudNotesApp
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
 
-        static readonly string WinFile = Path.Combine(Web.Data, Web.Cal ? "calwindow.json" : "window.json");
+        static readonly string WinFile = Path.Combine(Web.Data, "window.json");
         readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill };
         readonly bool isMain;
         readonly CoreWebView2NewWindowRequestedEventArgs? request;
@@ -91,9 +91,8 @@ namespace ICloudNotesApp
             core.WindowCloseRequested += (_, _) => Close();
             if (isMain)
             {
-                // notes and calendar share one web engine and one sign-in; whichever runs alone keeps it
                 core.NavigationCompleted += async (_, _) => await Web.SaveCookies(core);
-                if (Web.Owner) await Web.RestoreCookies(core); else Web.Log(Web.AppName + " start: joined the running notes sign-in");
+                await Web.RestoreCookies(core);
                 core.Navigate(Web.Home);
                 // sign-ins inside a page don't count as page loads, so also save every 15s
                 var timer = new System.Windows.Forms.Timer { Interval = 15000 };
