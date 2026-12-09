@@ -171,7 +171,9 @@ const glanceCard = (g, kind) => {
   if (g.what) head.append(mk("div", "ct-kp-type", g.what));
   box.append(head);
   if (g.facts && g.facts.length) {
-    const facts = mk("dl", "ct-gl-facts");
+    // v238 (Round 2 rule 4): 2 columns on PC when every value is short (more facts in the same height); else the first
+    // GLANCE_ROWS only (CSS hides the rest; phone always 1 column of GLANCE_ROWS)
+    const facts = mk("dl", CT.glanceTwo(g.facts) ? "ct-gl-facts ct-gl-2c" : "ct-gl-facts");
     for (const f of g.facts) { const r = mk("div", "ct-gl-f"); r.append(mk("dt", "", f.k), mk("dd", "", f.v)); facts.append(r); }
     box.append(facts);
   }
