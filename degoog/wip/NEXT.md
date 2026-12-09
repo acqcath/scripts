@@ -107,6 +107,12 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
      text (and than Discussions rows they copy): side padding 0 there; the phone "no snippet" stays (deliberate, Google
      News style; principle 11: no clear win). Local real degoog for
      renders: QUICKSTART "Sandbox limits" (engines are ESM, `export const type`; DEGOOG_DANGEROUSLY_NO_PASSWORD=true for Settings).
+       Release 3 done (v246): Tools, our Settings sections and notes audited. Fixed: typo fixer's Settings text claimed it
+       learns (only with Personalized results on); Browser history page used Google's palette (white on light-mode
+       devices) -> Catppuccin Mocha like degoog. Weighed and left (principle 11 close calls): plugin name/description
+       understates its scope; "Fixed in vNN" note vs the no-toasts rule (that rule covers Needs-Alex news); "+N more" in
+       that note carries a ✓. LEFT: only the live-data part: top box + AI answers with the AI on, product panels (feed /
+       reports; can't be faked in the sandbox).
 
 24. [area: topbox] Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
@@ -184,3 +190,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-09 18:05 task 51: done v242 ("&" between words = "and" before the engines, every tab; spare-line questions that only repeat the search dropped) (cost $0.62 sonnet-5-5, 26 req, 61% before first edit) ; next: 54
 - 2026-12-09 22:15 task 40: done v243 (Images thumbnails kept on the PC: the first 24 start downloading the moment the Images answer exists, degoog's image proxy serves them from disk or joins the download; page reports first-screen thumbnail p50 as spd.pg.images.th, server spd.th hit/wait/fail + up (before) vs disk (after); GATE v243 kill signal) (cost $2.76 opus-5-5, 46 req, 54% before first edit) ; next: none
 - 2026-12-09 22:40 task 18 (principles audit) part 2: done v245 (on the phone, News stories without a picture now line up with the text on every other tab instead of sitting a finger-width further in) (cost $1.51 opus-5-5, 30 req, 72% before first edit) ; next: 18
+- 2026-12-09 22:52 task 18 (principles audit) part 3: done v246 (Settings: the typo fixer no longer claims it learns unless Personalized results is on; the Browser history page now has degoog's dark colours instead of turning white on a light-mode phone; Tools and the notes checked, nothing else clear) ; next: 18

@@ -2240,7 +2240,8 @@ export const meantSwap = async (result, query, params, hs) => {
 
 export const interceptor = {
   name: "Clean Titles typo fixer",
-  description: "Fixes typos before searching, like Google's 'Showing results for', and learns from your results.",
+  // v246 (task 18): it learns only with Personalized results on (LEARN), the default is off, so say so (principle: Honest)
+  description: "Fixes typos before searching, like Google's 'Showing results for'. With Personalized results on, it also learns the names you search for.",
   init(ctx) {
     if (ctx && typeof ctx.fetch === "function" && !_fetch) _fetch = ctx.fetch;
     if (ctx && ctx.dir) DIR = ctx.dir;
@@ -2846,11 +2847,14 @@ export const histImport = async (buf) => {
 };
 const histLines = () => { try { return fs.readFileSync(HIST_IMP(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
 export const histCount = () => histLines().length;
-// The page Settings links to: import a file, delete everything kept
+// The page Settings links to: import a file, delete everything kept.
+// v246 (task 18, principle Consistency 2): degoog itself is always Catppuccin Mocha (custom.css top block, whatever
+// the device's light/dark setting), so this page uses the same colours and pill-shaped buttons like its others,
+// instead of Google's palette that turned white on a light-mode device.
 export const histPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Browser history</title>
-<style>:root{color-scheme:light dark;--fg:#1f1f1f;--mut:#5f6368;--bg:#fff;--line:#dadce0;--acc:#1a73e8;--bad:#c5221f}@media (prefers-color-scheme:dark){:root{--fg:#e8eaed;--mut:#9aa0a6;--bg:#202124;--line:#3c4043;--acc:#8ab4f8;--bad:#f28b82}}
+<style>:root{color-scheme:dark;--fg:#cdd6f4;--mut:#a6adc8;--bg:#1e1e2e;--line:#585b70;--acc:#89b4fa;--bad:#f38ba8}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px}h1{font-size:20px;margin:0 0 4px}p,li{color:var(--mut)}h2{font-size:16px;margin:24px 0 4px}
-button,label.b{display:inline-block;font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--acc);cursor:pointer}button.del{color:var(--bad)}#st{min-height:1.5em;color:var(--fg)}input[type=file]{display:none}</style></head><body><main>
+button,label.b{display:inline-block;font:inherit;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--acc);cursor:pointer}button.del{color:var(--bad)}#st{min-height:1.5em;color:var(--fg)}input[type=file]{display:none}</style></head><body><main>
 <h1>Browser history</h1><p id="n"></p>
 <h2>Import</h2><p>Only searches and the page you opened from each are kept, on this server, to bring back pages you return to. Nothing leaves it.</p>
 <ul><li>Chrome, Edge, Brave, Arc: the <b>History</b> file in your profile folder (close the browser first, or copy the file)</li><li>Firefox: <b>places.sqlite</b> in your profile folder</li><li>Safari on a Mac (iPhone history too, with iCloud Safari): <b>~/Library/Safari/History.db</b></li><li>Google Takeout: <b>My Activity/Search/MyActivity.json</b> or Chrome <b>BrowserHistory.json</b></li></ul>
@@ -5835,8 +5839,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v245
-const CT_VER = "v245";
+// clean-titles v246
+const CT_VER = "v246";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -14689,7 +14693,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v245): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v246): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

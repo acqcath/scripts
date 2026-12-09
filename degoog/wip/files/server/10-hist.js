@@ -98,11 +98,14 @@ export const histImport = async (buf) => {
 };
 const histLines = () => { try { return fs.readFileSync(HIST_IMP(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
 export const histCount = () => histLines().length;
-// The page Settings links to: import a file, delete everything kept
+// The page Settings links to: import a file, delete everything kept.
+// v246 (task 18, principle Consistency 2): degoog itself is always Catppuccin Mocha (custom.css top block, whatever
+// the device's light/dark setting), so this page uses the same colours and pill-shaped buttons like its others,
+// instead of Google's palette that turned white on a light-mode device.
 export const histPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Browser history</title>
-<style>:root{color-scheme:light dark;--fg:#1f1f1f;--mut:#5f6368;--bg:#fff;--line:#dadce0;--acc:#1a73e8;--bad:#c5221f}@media (prefers-color-scheme:dark){:root{--fg:#e8eaed;--mut:#9aa0a6;--bg:#202124;--line:#3c4043;--acc:#8ab4f8;--bad:#f28b82}}
+<style>:root{color-scheme:dark;--fg:#cdd6f4;--mut:#a6adc8;--bg:#1e1e2e;--line:#585b70;--acc:#89b4fa;--bad:#f38ba8}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px}h1{font-size:20px;margin:0 0 4px}p,li{color:var(--mut)}h2{font-size:16px;margin:24px 0 4px}
-button,label.b{display:inline-block;font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--acc);cursor:pointer}button.del{color:var(--bad)}#st{min-height:1.5em;color:var(--fg)}input[type=file]{display:none}</style></head><body><main>
+button,label.b{display:inline-block;font:inherit;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--acc);cursor:pointer}button.del{color:var(--bad)}#st{min-height:1.5em;color:var(--fg)}input[type=file]{display:none}</style></head><body><main>
 <h1>Browser history</h1><p id="n"></p>
 <h2>Import</h2><p>Only searches and the page you opened from each are kept, on this server, to bring back pages you return to. Nothing leaves it.</p>
 <ul><li>Chrome, Edge, Brave, Arc: the <b>History</b> file in your profile folder (close the browser first, or copy the file)</li><li>Firefox: <b>places.sqlite</b> in your profile folder</li><li>Safari on a Mac (iPhone history too, with iCloud Safari): <b>~/Library/Safari/History.db</b></li><li>Google Takeout: <b>My Activity/Search/MyActivity.json</b> or Chrome <b>BrowserHistory.json</b></li></ul>
