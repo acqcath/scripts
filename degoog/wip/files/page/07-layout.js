@@ -7,6 +7,7 @@ const topGap = () => {
   // Never while the report box is open: the phone keyboard moves and shrinks the visible area mid-measure (v110:
   // results ended up far below the tabs after a report); measured again when the box closes
   if (document.getElementById("ct-flagbox")) return;
+  lineUp(); // the typo line's place (page/01): settled in the same pass, before paint
   const tabs = document.getElementById("results-tabs"), lay = document.getElementById("results-layout");
   if (!tabs || !lay) return;
   // The answer area counts as empty when nothing in it is showing (hidden leftovers otherwise kept degoog's

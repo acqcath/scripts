@@ -10,18 +10,24 @@
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
 // Off for this page when the AI doesn't answer, and for 10 min in this browser (no waiting on a missing AI)
 let VISON = (() => { try { return Date.now() - Number(localStorage.getItem("ct-visoff") || 0) > 600000; } catch { return true; } })();
-const VS = { key: "", p: new Map(), q: [], t: 0 };
+const VS = { key: "", p: new Map(), w: new Map(), q: [], t: 0 }; // w: scores asked for and not back yet (url -> promise)
 const visThr = () => {
   const v = [...VS.p.values()].filter((x) => typeof x === "number").sort((a, b) => a - b);
   if (v.length < 6) return null;
   const med = v[Math.floor(v.length / 2)];
   return { low: Math.min(0.02, med * 0.05), mid: med };
 };
-const visAsk = (q, urls) => bridge("vis", {}, JSON.stringify({ q, u: urls })).then((j) => {
-  if (!j || !Array.isArray(j.p)) { VISON = false; try { localStorage.setItem("ct-visoff", String(Date.now())); } catch {} return null; }
-  urls.forEach((u, i) => VS.p.set(u, j.p[i]));
-  return j;
-}).catch(() => { VISON = false; return null; });
+const visAsk = (q, urls) => {
+  const key = VS.key;
+  const pr = bridge("vis", {}, JSON.stringify({ q, u: urls })).then((j) => {
+    if (VS.key === key) urls.forEach((u) => VS.w.delete(u));
+    if (!j || !Array.isArray(j.p)) { VISON = false; try { localStorage.setItem("ct-visoff", String(Date.now())); } catch {} return null; }
+    if (VS.key === key) urls.forEach((u, i) => VS.p.set(u, j.p[i]));
+    return j;
+  }).catch(() => { if (VS.key === key) urls.forEach((u) => VS.w.delete(u)); VISON = false; return null; });
+  urls.forEach((u) => VS.w.set(u, pr));
+  return pr;
+};
 const visQueue = (el, kind) => {
   if (!VISON) return;
   visKey();
@@ -39,10 +45,15 @@ const visFlush = () => {
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
   // shown cards enter like everything else (page/11 enterPass skips them while they wait)
   const show = () => { let n = 0; batch.forEach(([el]) => { if (!el.classList.contains("ct-vpend")) return; el.classList.remove("ct-vpend"); if (el.isConnected && el.style.display !== "none" && !ENTERED.has(el)) { ENTERED.add(el); fadeIn(el, n++); } }); };
+  // scores already in (asked when the tab's answer arrived, page/01 mediaEarly) don't wait; ones on their way are awaited,
+  // only the rest are asked now
+  const urls = [...new Set(batch.map(([el]) => el.dataset.ctV))], need = urls.filter((u) => !VS.p.has(u) && !VS.w.has(u));
+  const fin = () => { clearTimeout(timer); visApply(); show(); };
+  if (!need.length && urls.every((u) => VS.p.has(u))) { fin(); return; }
   const timer = setTimeout(show, 900);
-  visAsk(q0, [...new Set(batch.map(([el]) => el.dataset.ctV))]).then(() => { clearTimeout(timer); visApply(); show(); });
+  Promise.all([need.length ? visAsk(q0, need) : null, ...new Set(urls.map((u) => VS.w.get(u)).filter(Boolean))]).then(fin);
 };
-const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = key; VS.p.clear(); VS.q = []; } };
+const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = key; VS.p.clear(); VS.w.clear(); VS.q = []; } };
 // Web's Images row: pictures the AI sees as off-topic leave the row (also when the score comes after the row is drawn)
 const visRow = () => {
   const th = visThr();

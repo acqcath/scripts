@@ -1,5 +1,5 @@
-// clean-titles v240
-const CT_VER = "v240";
+// clean-titles v241
+const CT_VER = "v241";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1988,11 +1988,22 @@ const BG = { headers: { "X-CT-BG": "1" } };
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
 const PUBW = globalThis.__ctPUBW || (globalThis.__ctPUBW = new Map()); // doi.org result -> publisher name (server, Crossref)
 const aiKey = (u) => { try { const x = new URL(u, location.href); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search).toLowerCase(); } catch { return String(u || ""); } };
+// v238 ⚑ (1796796725414 "pictures take long to load", the image half of task 40): the Images tab's answer is read as it
+// arrives, before degoog draws the grid. The first screen's thumbnails start downloading now at high priority (the
+// grid's own <img> then finds them in the browser's cache) and the image AI is asked for every picture's score now, so
+// the cards' wait for their score (page/03 visFlush, up to 0.9 s) is mostly over by the time they're drawn.
+const mediaEarly = (j) => {
+  if (!j || !Array.isArray(j.results)) return;
+  const rs = j.results.filter((x) => x && x.thumbnail);
+  for (const x of rs.slice(0, 18)) { const im = new Image(); im.fetchPriority = "high"; im.decoding = "async"; im.src = x.thumbnail; }
+  if (typeof VISON !== "undefined" && VISON) { visKey(); const u = [...new Set(rs.slice(0, 40).map((x) => origOf(x.thumbnail)).filter((x) => x && !VS.p.has(x) && !VS.w.has(x)))]; if (u.length) visAsk(curQ(), u); }
+};
 window.fetch = async (input, init) => {
-  let path = "", search = false;
+  let path = "", search = false, media = false;
   try {
     const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
     if (u.origin === location.origin && u.pathname.startsWith("/api/plugin/")) path = u.pathname + u.search;
+    if (u.origin === location.origin && u.pathname === "/api/search" && u.searchParams.get("type") === "images") media = true;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
   // a background search for another question (People also ask): its verdicts are not about your results (v155)
@@ -2011,6 +2022,7 @@ window.fetch = async (input, init) => {
     } catch {}
     return r;
   }
+  if (!path && media && init !== BG) return _fetch0(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
   if (!path) return _fetch0(input, init);
   try { return await _fetch0(input, init); }
   catch (e) {
@@ -2063,16 +2075,21 @@ const edgeRow = (row) => {
 // One icon per site across the page: the first favicon seen for a host is used for every later result from it
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
+// v238 ⚑ (1796807093096, 1796807147982: on phone Images the line sat at the screen edge while pictures loaded, then
+// moved): ONE fixed place on every tab, like the tab row: its text starts where the tab labels' text starts. The tabs
+// are there before any result, so the line never waits for (or follows) what loads under it.
 const lineUp = () => {
-  // Lined up with the content under it on every tab and screen size: a result's text, or the edge of the picture grid
-  const main = document.getElementById("results-main");
-  const c = main && [...main.querySelectorAll("#results-list .result-item .result-title, #results-list .image-card, #results-list .video-card")].find((e) => e.offsetParent);
-  if (!c) return;
+  const fix = document.getElementById("ct-fix"), tabs = document.getElementById("results-tabs");
+  if (!fix || !tabs) return;
+  const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
+  const tn = lab && [...lab.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
+  if (!tn) return;
+  const r = document.createRange(); r.selectNodeContents(tn);
+  const want = r.getClientRects()[0];
+  if (!want) return;
   // Measured from the box's own left edge, so whatever wraps it (main's padding, theme margins) can't add to it
-  const fix = document.getElementById("ct-fix");
-  if (!fix) return;
-  const x = Math.round(c.getBoundingClientRect().left - fix.getBoundingClientRect().left);
-  if (Number.isFinite(x) && x >= 0 && x < 80) fix.style.setProperty("--ct-x", `${x}px`);
+  const x = Math.round(want.left - fix.getBoundingClientRect().left);
+  if (Number.isFinite(x) && x >= 0 && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
 };
 addEventListener("resize", () => requestAnimationFrame(lineUp), { passive: true });
 // Same search even if degoog tidied the address (e.g. dropped a #) meanwhile
@@ -2790,18 +2807,24 @@ const aiImg = (host) => { if (!AIIMG || !host) return false; for (let h = host; 
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
 // Off for this page when the AI doesn't answer, and for 10 min in this browser (no waiting on a missing AI)
 let VISON = (() => { try { return Date.now() - Number(localStorage.getItem("ct-visoff") || 0) > 600000; } catch { return true; } })();
-const VS = { key: "", p: new Map(), q: [], t: 0 };
+const VS = { key: "", p: new Map(), w: new Map(), q: [], t: 0 }; // w: scores asked for and not back yet (url -> promise)
 const visThr = () => {
   const v = [...VS.p.values()].filter((x) => typeof x === "number").sort((a, b) => a - b);
   if (v.length < 6) return null;
   const med = v[Math.floor(v.length / 2)];
   return { low: Math.min(0.02, med * 0.05), mid: med };
 };
-const visAsk = (q, urls) => bridge("vis", {}, JSON.stringify({ q, u: urls })).then((j) => {
-  if (!j || !Array.isArray(j.p)) { VISON = false; try { localStorage.setItem("ct-visoff", String(Date.now())); } catch {} return null; }
-  urls.forEach((u, i) => VS.p.set(u, j.p[i]));
-  return j;
-}).catch(() => { VISON = false; return null; });
+const visAsk = (q, urls) => {
+  const key = VS.key;
+  const pr = bridge("vis", {}, JSON.stringify({ q, u: urls })).then((j) => {
+    if (VS.key === key) urls.forEach((u) => VS.w.delete(u));
+    if (!j || !Array.isArray(j.p)) { VISON = false; try { localStorage.setItem("ct-visoff", String(Date.now())); } catch {} return null; }
+    if (VS.key === key) urls.forEach((u, i) => VS.p.set(u, j.p[i]));
+    return j;
+  }).catch(() => { if (VS.key === key) urls.forEach((u) => VS.w.delete(u)); VISON = false; return null; });
+  urls.forEach((u) => VS.w.set(u, pr));
+  return pr;
+};
 const visQueue = (el, kind) => {
   if (!VISON) return;
   visKey();
@@ -2819,10 +2842,15 @@ const visFlush = () => {
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
   // shown cards enter like everything else (page/11 enterPass skips them while they wait)
   const show = () => { let n = 0; batch.forEach(([el]) => { if (!el.classList.contains("ct-vpend")) return; el.classList.remove("ct-vpend"); if (el.isConnected && el.style.display !== "none" && !ENTERED.has(el)) { ENTERED.add(el); fadeIn(el, n++); } }); };
+  // scores already in (asked when the tab's answer arrived, page/01 mediaEarly) don't wait; ones on their way are awaited,
+  // only the rest are asked now
+  const urls = [...new Set(batch.map(([el]) => el.dataset.ctV))], need = urls.filter((u) => !VS.p.has(u) && !VS.w.has(u));
+  const fin = () => { clearTimeout(timer); visApply(); show(); };
+  if (!need.length && urls.every((u) => VS.p.has(u))) { fin(); return; }
   const timer = setTimeout(show, 900);
-  visAsk(q0, [...new Set(batch.map(([el]) => el.dataset.ctV))]).then(() => { clearTimeout(timer); visApply(); show(); });
+  Promise.all([need.length ? visAsk(q0, need) : null, ...new Set(urls.map((u) => VS.w.get(u)).filter(Boolean))]).then(fin);
 };
-const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = key; VS.p.clear(); VS.q = []; } };
+const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = key; VS.p.clear(); VS.w.clear(); VS.q = []; } };
 // Web's Images row: pictures the AI sees as off-topic leave the row (also when the score comes after the row is drawn)
 const visRow = () => {
   const th = visThr();
@@ -4661,6 +4689,7 @@ const topGap = () => {
   // Never while the report box is open: the phone keyboard moves and shrinks the visible area mid-measure (v110:
   // results ended up far below the tabs after a report); measured again when the box closes
   if (document.getElementById("ct-flagbox")) return;
+  lineUp(); // the typo line's place (page/01): settled in the same pass, before paint
   const tabs = document.getElementById("results-tabs"), lay = document.getElementById("results-layout");
   if (!tabs || !lay) return;
   // The answer area counts as empty when nothing in it is showing (hidden leftovers otherwise kept degoog's
