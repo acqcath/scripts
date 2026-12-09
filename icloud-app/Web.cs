@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
 
@@ -15,13 +14,9 @@ namespace ICloudNotesApp
 
     public static class Web
     {
-        // the same code builds two apps: iCloudNotes.exe and iCloudCalendar.exe
-        public static readonly bool Cal = string.Equals(System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name, "iCloudCalendar", StringComparison.OrdinalIgnoreCase);
-        public static readonly string AppName = Cal ? "iCloud Calendar" : "iCloud Notes";
-        public static readonly string Home = Cal ? "https://www.icloud.com/calendar" : "https://www.icloud.com/notes";
-        const string NotesMutex = "ahough.icloudnotes.app";
-        public static readonly string MutexName = Cal ? "ahough.icloudcal.app" : NotesMutex;
-        // both apps share this folder and its WebView2 profile, so they share one live sign-in
+        public const string AppName = "iCloud Notes";
+        public const string Home = "https://www.icloud.com/notes";
+        public const string MutexName = "ahough.icloudnotes.app";
         public static readonly string Data = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "iCloudNotesApp");
         static readonly string CookieFile = System.IO.Path.Combine(Data, "cookies.json");
         static Task<CoreWebView2Environment>? env;
@@ -53,7 +48,6 @@ namespace ICloudNotesApp
 
         public static async Task Ping(CoreWebView2 core)
         {
-            if (!Owner) return;
             try { await core.ExecuteScriptAsync("fetch('https://setup.icloud.com/setup/ws/1/validate',{method:'POST',credentials:'include',body:'null'})"); } catch { }
         }
 
@@ -62,7 +56,7 @@ namespace ICloudNotesApp
         static string? lastSaved;
         public static async Task SaveCookies(CoreWebView2 core)
         {
-            if (saving || !Owner) return;
+            if (saving) return;
             saving = true;
             try
             {
@@ -72,7 +66,7 @@ namespace ICloudNotesApp
                     c.IsHttpOnly, c.IsSecure, (int)c.SameSite)).ToList();
                 var json = JsonSerializer.Serialize(recs);
                 if (json == lastSaved) return;
-                var tmp = CookieFile + (Cal ? ".c.tmp" : ".n.tmp");
+                var tmp = CookieFile + ".tmp";
                 File.WriteAllText(tmp, json);
                 File.Move(tmp, CookieFile, true);
                 lastSaved = json;
@@ -103,7 +97,7 @@ namespace ICloudNotesApp
                     catch (Exception ex) { Log("restore failed " + r.Name + ": " + ex.Message); }
                 }
                 var now = await cm.GetCookiesAsync(Home);
-                Log(AppName + " start: " + recs.Count + " saved, " + now.Count + " loaded, last save " + File.GetLastWriteTime(CookieFile).ToString("s"));
+                Log("start: " + recs.Count + " saved, " + now.Count + " loaded, last save " + File.GetLastWriteTime(CookieFile).ToString("s"));
             }
             catch { }
         }
@@ -146,9 +140,9 @@ namespace ICloudNotesApp
         public static void Setup(CoreWebView2 core)
         {
             core.Settings.IsStatusBarEnabled = false;
-            core.WebResourceResponseReceived += (_, e) => { var u = e.Request.Uri; if (u.Contains("/validate") || u.Contains("/accountLogin")) Log((Cal ? "[cal] " : "") + new Uri(u).AbsolutePath + " " + e.Response.StatusCode); };
+            core.WebResourceResponseReceived += (_, e) => { var u = e.Request.Uri; if (u.Contains("/validate") || u.Contains("/accountLogin")) Log(new Uri(u).AbsolutePath + " " + e.Response.StatusCode); };
             try { core.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Dark; } catch { }
-            // a link to another site clicked inside a note or event: open it in Zen, stay put
+            // a link to another site clicked inside a note: open it in Zen, stay put
             core.NavigationStarting += (_, e) =>
             {
                 if (!e.IsUserInitiated || IsApple(e.Uri)) return;
