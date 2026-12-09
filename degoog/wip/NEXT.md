@@ -91,7 +91,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
 
-18. [claimed 2026-12-08 02:33:35] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
+18. [claimed 2026-12-09 22:18:48] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
    product, ambiguous name, definition): list each place that breaks a principle, then fix at the source, applying each
