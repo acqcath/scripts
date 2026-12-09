@@ -79,7 +79,7 @@ const flagCtx = () => {
   return { ver: typeof CT_VER === "string" ? CT_VER : "", vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, phone: PHONE.matches, load, boxes, passes, batches: BATCHES, why };
 };
 // ===== Layout snapshot: what the screen showed, as text, and anything that looks broken (any device) =====
-// No picture (a page can't take one without asking each time, and iPhone can't at all). Instead: every visible
+// As text (the picture, drawn by the page itself, is further down: shotTake, v236): every visible
 // thing on screen with its place, size and text, and checks that name a problem outright: something sticking out
 // past the screen edge, text cut off, things overlapping, pictures that failed, placeholders still showing, recent
 // jumps (layout shift), page errors, and the focused box hidden by the keyboard. Taken when ⚑ is tapped (box closed)
@@ -245,6 +245,150 @@ const snapTake = (state) => {
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
     ua: navigator.userAgent.slice(0, 160), gap, push: (() => { const l = document.getElementById("results-layout"); return l ? parseFloat(l.style.getPropertyValue("--ct-top")) || 0 : null; })(), bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
+// ===== Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page =====
+// A page can't take a real screenshot without a prompt each time (none at all on iPhone), so it draws itself: a copy
+// of the live page (shotTake, synchronous, so it's exactly the moment) with the page's own stylesheets as text, laid
+// out at the viewport's size inside an SVG foreignObject and painted to a canvas -> PNG (shotDraw, later, off the tap).
+// Pictures are inlined when the browser lets the page read them, else drawn as a grey box of their size; blocks
+// fully off screen are emptied to their own height (same layout, a much smaller copy); sticky things are pinned where
+// they showed; sideways-scrolled rows keep their scroll. The PNG is the viewport in CSS pixels (390 wide on a phone).
+const SHOT_URLS = new Map(); // url() in the CSS (fonts, backgrounds) -> data: URL, kept for the next report
+const SHOT_BOX = "background:rgba(128,128,128,.28)";
+const shotTake = (state) => {
+  const t0 = performance.now(), W = innerWidth, H = innerHeight, sx = scrollX, sy = scrollY;
+  const src = document.documentElement, root = src.cloneNode(true);
+  const a = [src, ...src.querySelectorAll("*")], b = [root, ...root.querySelectorAll("*")];
+  const drop = [], R = 60;
+  let emptied = 0, boxed = 0;
+  for (let i = 0; i < a.length; i++) {
+    const e = a[i], c = b[i];
+    if (!c || c.ctShotGone) continue;
+    const tag = e.tagName;
+    if (tag === "SCRIPT" || tag === "NOSCRIPT" || tag === "TEMPLATE" || tag === "STYLE" || tag === "LINK" || tag === "META" || tag === "IFRAME" || tag === "SOURCE") { drop.push(c); continue; }
+    if (e.parentElement && e.parentElement.tagName === "HEAD") continue;
+    if (e === src || e === document.body || e === document.head) continue;
+    const r = e.getBoundingClientRect();
+    // off screen (and nothing of it pinned on screen): emptied to its height, its own margins kept by the CSS
+    if ((r.bottom < -R || r.top > H + R) && r.height > 0 && !e.querySelector("#ct-flagbox, #ct-fixed, #ct-flag, [style*='fixed']")) {
+      const cs = getComputedStyle(e);
+      if (cs.position !== "fixed" && cs.position !== "sticky" && cs.display !== "inline" && cs.display !== "contents") {
+        for (const d of c.querySelectorAll("*")) d.ctShotGone = 1;
+        c.replaceChildren();
+        c.setAttribute("style", `${c.getAttribute("style") || ""};box-sizing:border-box;height:${r.height}px;min-height:0;max-height:none;padding:0;overflow:hidden`);
+        emptied++;
+        continue;
+      }
+    }
+    if (tag === "INPUT") { if (e.type === "checkbox" || e.type === "radio") { if (e.checked) c.setAttribute("checked", ""); else c.removeAttribute("checked"); } else c.setAttribute("value", e.value); }
+    else if (tag === "TEXTAREA") c.textContent = e.value;
+    else if (tag === "SELECT") { const o = c.querySelectorAll("option"); [...e.options].forEach((x, k) => { if (o[k]) { if (x.selected) o[k].setAttribute("selected", ""); else o[k].removeAttribute("selected"); } }); }
+    else if (tag === "IMG" || tag === "CANVAS" || tag === "VIDEO") {
+      let url = "";
+      const on = r.bottom > 0 && r.top < H && r.right > 0 && r.left < W && r.width > 0;
+      if (on) try {
+        const cv = document.createElement("canvas"), k = Math.min(1, 800 / Math.max(r.width, r.height));
+        cv.width = Math.max(1, Math.round(r.width * k)); cv.height = Math.max(1, Math.round(r.height * k));
+        if (tag === "IMG" && !(e.complete && e.naturalWidth)) throw 0;
+        cv.getContext("2d").drawImage(e, 0, 0, cv.width, cv.height);
+        url = cv.toDataURL("image/jpeg", 0.8); // throws when the picture is from another site that didn't allow it
+      } catch {}
+      const img = c.ownerDocument.createElement("img");
+      for (const at of ["class", "style", "width", "height", "alt", "id"]) if (c.getAttribute(at) != null) img.setAttribute(at, c.getAttribute(at));
+      img.setAttribute("src", url || "data:image/gif;base64,R0lGODlhAQABAAAAACw=");
+      if (!url) { img.setAttribute("style", `${img.getAttribute("style") || ""};${SHOT_BOX};width:${r.width}px;height:${r.height}px`); if (on) boxed++; }
+      c.replaceWith(img); b[i] = img;
+      continue;
+    }
+    const cs = getComputedStyle(e);
+    // sticky: pinned where it showed, its place in the flow kept by an empty box of its size
+    if (cs.position === "sticky") {
+      const ph = c.ownerDocument.createElement("div");
+      ph.setAttribute("style", `width:${r.width}px;height:${r.height}px;margin:${cs.margin};flex:none`);
+      c.before(ph);
+      c.setAttribute("style", `${c.getAttribute("style") || ""};position:fixed;top:${r.top}px;left:${r.left}px;width:${r.width}px;height:${r.height}px;margin:0;box-sizing:border-box`);
+    }
+    if ((e.scrollLeft || e.scrollTop) && e.children.length) for (const k of c.children) k.setAttribute("style", `${k.getAttribute("style") || ""};translate:${-e.scrollLeft}px ${-e.scrollTop}px`);
+  }
+  for (const c of drop) c.remove();
+  // the page scrolled: the whole copy moves up by it (relative, so fixed things stay on the viewport)
+  // text colour and the dark/light scheme the browser itself gives the page (a picture gets neither on its own)
+  root.classList.add("ct-shotroot");
+  const rcs = getComputedStyle(src), bcs = getComputedStyle(document.body), bodyC = root.querySelector("body");
+  root.setAttribute("style", `${root.getAttribute("style") || ""};position:relative;top:${-sy}px;left:${-sx}px;overflow:visible;color:${rcs.color};color-scheme:${rcs.colorScheme || "normal"}`);
+  if (bodyC) bodyC.setAttribute("style", `${bodyC.getAttribute("style") || ""};color:${bcs.color}`);
+  // The page's own CSS as text. @media is decided here, against the real screen (inside the SVG, pointer, hover and
+  // colour-scheme queries answer for a picture, not the phone): matching blocks are unwrapped, the rest dropped.
+  let css = "";
+  const fix = (t, base) => t.replace(/:root\b/g, ":is(html, .ct-shotroot)").replace(/url\((['"]?)([^'")]+)\1\)/g, (m, q, u) => /^(data:|#)/.test(u) ? m : `url("${(() => { try { return new URL(u, base).href; } catch { return u; } })()}")`);
+  const add = (rules, base) => {
+    for (const r of rules) {
+      if (r.type === 4) { let ok = false; try { ok = matchMedia(r.media.mediaText).matches; } catch {} if (ok) add(r.cssRules, base); }
+      else if (r.type === 3) { try { if (r.styleSheet) add(r.styleSheet.cssRules, r.styleSheet.href || base); } catch {} } // @import
+      else css += fix(r.cssText, base) + "\n"; // :root inside the SVG is the <svg>: its rules (theme colours) go to the copy's html (same specificity)
+    }
+  };
+  for (const sh of [...document.styleSheets, ...(document.adoptedStyleSheets || [])]) {
+    if (sh.disabled) continue;
+    try { if (sh.media && sh.media.mediaText && !matchMedia(sh.media.mediaText).matches) continue; } catch {}
+    let rules; try { rules = sh.cssRules; } catch { continue; } // another site's sheet the page can't read
+    add(rules, sh.href || location.href);
+  }
+  const bg = getComputedStyle(document.body).backgroundColor, bg0 = getComputedStyle(src).backgroundColor;
+  return { state, W, H, root, css, bg: bg0 !== "rgba(0, 0, 0, 0)" ? bg0 : bg !== "rgba(0, 0, 0, 0)" ? bg : "#fff", emptied, boxed, takeMs: Math.round(performance.now() - t0) };
+};
+// url()s in the CSS (fonts, backgrounds) fetched once and inlined (an SVG drawn as a picture loads nothing itself)
+const shotUrls = async (css, until) => {
+  const want = [...new Set([...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]).filter((u) => /^https?:/.test(u) && !SHOT_URLS.has(u)))].slice(0, 40);
+  await Promise.all(want.map(async (u) => {
+    try {
+      const ms = until - performance.now(); if (ms < 50) return;
+      const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw 0;
+      const bl = await r.blob(); if (bl.size > 1.5e6) throw 0;
+      SHOT_URLS.set(u, await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(bl); }));
+    } catch { SHOT_URLS.set(u, ""); }
+  }));
+  return css.replace(/url\("([^"]+)"\)/g, (m, u) => (SHOT_URLS.get(u) ? `url("${SHOT_URLS.get(u)}")` : /^https?:/.test(u) ? "none" : m));
+};
+// -> {state, w, h, png: base64, ms} or {state, err, ms}; never throws, gives up after 4 s
+const shotDraw = async (cap) => {
+  const t0 = performance.now(), until = t0 + 4000;
+  try {
+    const css = await shotUrls(cap.css, t0 + 2000);
+    const st = cap.root.ownerDocument.createElement("style");
+    st.textContent = css;
+    const head = cap.root.querySelector("head") || cap.root;
+    head.append(st);
+    const xml = new XMLSerializer().serializeToString(cap.root);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cap.W}" height="${cap.H}"><foreignObject x="0" y="0" width="100%" height="100%">${xml}</foreignObject></svg>`;
+    const img = new Image();
+    img.width = cap.W; img.height = cap.H;
+    const loaded = new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("svg would not load")); });
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await Promise.race([loaded, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), Math.max(100, until - performance.now())))]);
+    const cv = document.createElement("canvas");
+    cv.width = cap.W; cv.height = cap.H;
+    const g = cv.getContext("2d");
+    const paint = () => { g.fillStyle = cap.bg; g.fillRect(0, 0, cap.W, cap.H); g.drawImage(img, 0, 0, cap.W, cap.H); };
+    paint();
+    // Safari paints pictures inside an SVG late: a second paint once they've been decoded
+    if (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent)) { await new Promise((ok) => setTimeout(ok, 120)); paint(); }
+    const png = await new Promise((ok, no) => cv.toBlob((bl) => (bl ? ok(bl) : no(new Error("no png"))), "image/png"));
+    const b64 = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).replace(/^data:[^,]*,/, "")); f.onerror = no; f.readAsDataURL(png); });
+    return { state: cap.state, w: cap.W, h: cap.H, png: b64, ms: Math.round(performance.now() - t0) + cap.takeMs, emptied: cap.emptied, boxed: cap.boxed };
+  } catch (e) { return { state: cap.state, err: String((e && e.message) || e).slice(0, 120), ms: Math.round(performance.now() - t0) + cap.takeMs }; }
+};
+// One picture: taken now, drawn in the background (null when even the copy failed)
+const shotStart = (state) => { let cap; try { cap = shotTake(state); } catch (e) { return Promise.resolve({ state, err: `take: ${String((e && e.message) || e).slice(0, 100)}` }); } return new Promise((ok) => setTimeout(() => shotDraw(cap).then(ok), 0)); };
+// The pictures go after the report, each in parts small enough for a background send (the report never waits on them)
+const SHOT_PART = 45000;
+const shotSend = (cid, shots) => Promise.all(shots).then((all) => {
+  for (const s of all) {
+    if (!s.png) { outAdd("shot", JSON.stringify({ cid, state: s.state, err: s.err || "?", ms: s.ms, i: 0, n: 0 }), 1); continue; }
+    const n = Math.ceil(s.png.length / SHOT_PART);
+    for (let i = 0; i < n; i++) outAdd("shot", JSON.stringify({ cid, state: s.state, w: s.w, h: s.h, ms: s.ms, i, n, part: s.png.slice(i * SHOT_PART, (i + 1) * SHOT_PART) }), 1);
+  }
+  outFlush();
+}).catch(() => {});
 // The click that follows a tap the box handled on pointerdown is eaten wherever it lands (v111: Send closes the box
 // on pointerdown, so its click hit the page under the finger, e.g. a result link; found by the headless replay)
 let flagEat = -1e9;
@@ -312,6 +456,8 @@ const flagBox = (btn) => {
   // this call's close() threw, so the old box's listeners stayed and the top gap was never measured again)
   if (box) { if (box.ctClose) box.ctClose(); else box.remove(); return; }
   let snap0 = null; try { snap0 = snapTake("closed"); } catch {}
+  // the picture of the screen as it was when ⚑ was tapped (taken now, drawn in the background)
+  const shot0 = shotStart("closed");
   btn.setAttribute("aria-expanded", "true");
   box = document.createElement("form");
   box.id = "ct-flagbox"; box.ctClose = close;
@@ -364,8 +510,8 @@ const flagBox = (btn) => {
   });
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
-  // Which version this page runs (the auto-update installs new ones by itself): quiet, at the row's far end
-  acts.append(save, st, mk("span", "ct-flag-ver", `clean-titles ${typeof CT_VER === "string" ? CT_VER : ""}`));
+  // no version text in the row (task 36): the report carries it (ctx.ver)
+  acts.append(save, st);
   const head = mk("div", "ct-flag-top", "");
   const x = mk("button", "ct-flag-x", "×");
   x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", close);
@@ -378,11 +524,15 @@ const flagBox = (btn) => {
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
-    const body = JSON.stringify({ cid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
+    // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
+    const shot1 = shotStart("open");
+    const cid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: 2 });
     // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
-    // until degoog answers. The box only comes back if degoog refuses it.
+    // until degoog answers. The box only comes back if degoog refuses it. The pictures follow once drawn.
     sent = true; t.blur(); close();
     outAdd("flag", body); outFlush();
+    shotSend(cid, [shot0, shot1]);
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -427,8 +577,10 @@ let outMem = []; // only what the browser's storage wouldn't take
 const outStored = () => { try { const a = JSON.parse(localStorage.getItem(OUTBOX) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
 const outAll = () => [...outStored(), ...outMem];
 const outSave = (a) => { if (a.length) localStorage.setItem(OUTBOX, JSON.stringify(a)); else localStorage.removeItem(OUTBOX); };
-const outAdd = (k, d) => {
+// mem: kept in this page only (the pictures: big, and the report never depends on them)
+const outAdd = (k, d, mem) => {
   const it = { id: `${Date.now()}-${Math.random()}`, t: Date.now(), k, d };
+  if (mem) { outMem.push(it); return; }
   try { outSave([...outStored(), it]); } catch { outMem.push(it); }
 };
 const outDrop = (gone) => {
@@ -442,7 +594,7 @@ const post = (route, body) => bridgeReq(route, {}, body).then(async (r) => {
   const j = bridgeOut(await r.json());
   return !j ? null : j.status >= 400 ? "refused" : "";
 });
-const OUT_SEND = { flag: (d) => post("flag", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
+const OUT_SEND = { flag: (d) => post("flag", d), shot: (d) => post("flagshot", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
 let outRun = null, outTimer = 0, outWait = 2000;
 const outFlush = () => outRun || (outRun = (async () => {
   clearTimeout(outTimer);

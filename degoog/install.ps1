@@ -178,7 +178,7 @@ export const kindFacts = (kind0, facts) => {
 };
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
@@ -2483,14 +2483,91 @@ const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs
   return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
 const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = st.mtimeMs; const text = fs.readFileSync(issueFile(), "utf8").trim(); return text && t > (readFlags().issueAt || 0) ? { t, text: text.slice(-3000) } : null; } catch { return null; } };
+// ===== Pictures of the screen (NEXT task 36, v236) =====
+// Each ⚑ says how many pictures follow (`shots`, page/06 shotSend); they come as base64 parts through /flagshot and are
+// kept as <DIR>/shots/<flag id>-<closed|open>.png, never in flags.json (nor the repo, nor the status feed). A report
+// waits for its pictures at most SHOT_WAIT after it was saved, then goes without the missing ones.
+export const SHOT_WAIT = 30000;
+const shotDir = () => `${DIR}/shots`;
+export const shotFile = (id, state) => `${shotDir()}/${+id}-${state === "open" ? "open" : "closed"}.png`;
+// true = this report can go now (its pictures came, or failed, or it waited long enough)
+export const flagReady = (f, now = Date.now()) => !f.shotsWant || Object.keys(f.shots || {}).length >= f.shotsWant || now - (f.saved || f.t || 0) >= SHOT_WAIT;
+// One part of one picture ({cid, state, i, n, part, w, h, ms} or {cid, state, err}) -> "" (kept) | "done" | a reason it's
+// refused. Parts sit in memory until the picture is whole (a restart loses a half picture: the report goes without it).
+const SHOT_PARTS = new Map();
+export const shotPart = (F, b, now = Date.now()) => {
+  const cid = String((b && b.cid) || "").slice(0, 40), state = b && b.state === "open" ? "open" : "closed";
+  const f = cid && F.list.find((x) => x.cid === cid);
+  if (!f) return "no report";
+  f.shots = f.shots || {};
+  if (f.shots[state]) return "done";
+  const ms = Number.isFinite(+b.ms) ? Math.max(0, Math.min(60000, Math.round(+b.ms))) : null;
+  if (b.err !== undefined || !(+b.n > 0)) { f.shots[state] = { err: String(b.err || "no picture").slice(0, 120), ms }; return "done"; }
+  const n = Math.min(400, Math.round(+b.n)), i = Math.round(+b.i), part = String(b.part || "");
+  if (!(i >= 0 && i < n) || !/^[A-Za-z0-9+/=]*$/.test(part) || part.length > 60000) return "bad part";
+  const k = `${cid}|${state}`, have = SHOT_PARTS.get(k) || { n, parts: [], at: now };
+  have.parts[i] = part; SHOT_PARTS.set(k, have);
+  for (const [kk, v] of SHOT_PARTS) if (now - v.at > 10 * 60000) SHOT_PARTS.delete(kk);
+  if (have.parts.filter((x) => x !== undefined).length < have.n) return "";
+  SHOT_PARTS.delete(k);
+  const png = Buffer.from(have.parts.join(""), "base64");
+  // a PNG, and its size from its own header (IHDR), not from what the page claimed
+  if (png.length < 33 || png.readUInt32BE(0) !== 0x89504e47) { f.shots[state] = { err: "not a png", ms }; return "done"; }
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  try { fs.mkdirSync(shotDir(), { recursive: true }); fs.writeFileSync(shotFile(f.id, state), png); f.shots[state] = { w, h, bytes: png.length, ms }; }
+  catch (e) { f.shots[state] = { err: `save: ${String(e && e.message).slice(0, 80)}`, ms }; }
+  return "done";
+};
+// Pictures of reports that are gone from the list are deleted with them (and any older than 8 days)
+export const shotPrune = (list, now = Date.now()) => {
+  const keep = new Set((list || []).map((f) => String(+f.id)));
+  try { for (const n of fs.readdirSync(shotDir())) { const p = `${shotDir()}/${n}`; const id = n.split("-")[0]; if (!keep.has(id) || now - fs.statSync(p).mtimeMs > 8 * 864e5) fs.unlinkSync(p); } } catch {}
+};
+// Handing a picture to the reports chat: `claude -p --cloud` carries text only (probed v236: an image needs
+// stream-json input, which needs stream-json output, which --cloud refuses), so the picture is encrypted here
+// (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted to ntfy.sh as an
+// attachment (kept 3 h); the prompt carries its link and key, and `sh degoog/wip/shot.sh <url> <key> <out.png>` in the
+// reports chat gets it back. ntfy only ever holds random bytes; the key travels only in the prompt (to Anthropic).
+export const SHOT_TOPIC = "degoog-ct-shots-5b1e7d93c04a";
+export const shotSeal = (buf, key = randomBytes(32)) => {
+  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
+  return { blob: Buffer.concat([iv, c.update(buf), c.final(), c.getAuthTag()]), key: key.toString("base64url") };
+};
+export const shotOpen = (blob, key) => {
+  const d = createDecipheriv("aes-256-gcm", Buffer.from(key, "base64url"), blob.subarray(0, 12));
+  d.setAuthTag(blob.subarray(blob.length - 16));
+  return Buffer.concat([d.update(blob.subarray(12, blob.length - 16)), d.final()]);
+};
+const SHOT_LINKS = new Map(); // "<id>-<state>" -> {at, url, k} | {at, err}: one upload per picture per 2 h (ntfy keeps 3 h)
+export const shotLinks = async (f, put, now = Date.now()) => {
+  const out = [];
+  for (const [state, s] of Object.entries(f.shots || {})) {
+    if (!s || s.err) { out.push({ s: state, err: (s && s.err) || "none", ...(s && s.ms != null ? { ms: s.ms } : {}) }); continue; }
+    const key = `${f.id}-${state}`, c = SHOT_LINKS.get(key);
+    if (c && now - c.at < 2 * 3600e3 && c.url) { out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url: c.url, k: c.k }); continue; }
+    try {
+      const { blob, key: k } = shotSeal(fs.readFileSync(shotFile(f.id, state)));
+      const url = await put(blob);
+      SHOT_LINKS.set(key, { at: now, url, k });
+      out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url, k });
+    } catch (e) { out.push({ s: state, w: s.w, h: s.h, err: `upload: ${String((e && e.message) || e).slice(0, 100)}` }); }
+  }
+  return out;
+};
+export const shotPut = async (blob) => {
+  const r = await fetch(`https://ntfy.sh/${SHOT_TOPIC}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`ntfy http ${r.status}`);
+  const j = await r.json(), url = j && j.attachment && j.attachment.url;
+  if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");
+  return url;
+};
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
 const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing result"], ["outdated", "Outdated"],
-  ["order", "Wrong order"], ["layout", "Looks off"], ["broken", "Broken"], ["slow", "Slow"]];
+export const FLAG_CATS = [["missing", "Missing result"], ["order", "Wrong order"], ["outdated", "Outdated"], ["slow", "Slow"]]; // task 36: what the picture can't show
 export const flagCats = (a) => { const ok = new Set(FLAG_CATS.map((c) => c[0])); return [...new Set((Array.isArray(a) ? a : []).map(String))].filter((c) => ok.has(c)); };
 // Context sent with each flag, clipped to sane sizes: {vw, vh, dpr, phone, load: {name: ms}, boxes: [{box, n}],
 // passes: {page pass: ms on this search}, batches: observer runs}
@@ -2544,6 +2621,7 @@ export const flagPick = (flags, issue, max = 30000) => {
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
   const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n"
+    + ((flags || []).some((f) => (f.links || []).some((x) => x.url)) ? "shots = the screen as the page drew it: sh degoog/wip/shot.sh <url> <k> /tmp/<id>-<s>.png, then Read the PNG (never commit it).\n" : "")
     + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
   const REL = new Set(["offtopic", "spam", "missing", "outdated", "order"]);
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
@@ -2560,6 +2638,7 @@ export const flagPick = (flags, issue, max = 30000) => {
     const inPage = (t) => !!t && page.some((l) => l.includes(String(t).slice(0, 60)));
     const o = { id: f.id, at: new Date(f.t).toISOString().slice(0, 16) + "Z", q: f.q, tab: f.type };
     if (f.note) o.note = f.note; if ((f.cats || []).length) o.cats = f.cats;
+    if (f.links && f.links.length) o.shots = f.links;
     const cx = ctxC(f.ctx); if (cx) o.ctx = cx;
     o.snap = (f.snap || []).map((x, k, a) => snapC(x, k, full, k ? a[0] : null));
     o.top = (f.top || []).map((r) => topC(r, inPage, snip && rel));
@@ -2636,7 +2715,7 @@ const waitsCheck = (st) => {
   if (met !== WAITS_MET) { WAITS_MET = met; pcWrite(); }
 };
 const pcWrite = () => {
-  const open = flagOpen(), i = flagIssue();
+  const open = flagOpen().filter((f) => flagReady(f)), i = flagIssue();
   const rev = flagDue(open, i) ? `${open.length ? Math.max(...open.map((f) => f.id)) : 0}|${i ? i.t : 0}` : "";
   // task 28: waits that are met change rev too, so the PC job wakes and starts them (it reads `met`)
   const j = JSON.stringify({ rev: WAITS_MET ? `${rev || "0|0"}|w:${WAITS_MET}` : rev, last: LAST_SEARCH, met: WAITS_MET ? WAITS_MET.split(",") : [] });
@@ -4250,12 +4329,29 @@ export const routes = [
       const at = +b.at > now - 7 * 864e5 && +b.at <= now ? +b.at : now;
       // ids stay unique even for two saves in the same millisecond
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
-      F.list.push({ id, t: at, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
+      // shots: how many pictures of the screen follow (/flagshot); the report waits for them up to SHOT_WAIT
+      const shotsWant = Math.max(0, Math.min(2, Math.round(+b.shots || 0)));
+      F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
         page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
-      if (F.list.length > 500) F.list = F.list.slice(-500);
+      if (F.list.length > 500) { F.list = F.list.slice(-500); shotPrune(F.list); }
       saveFlags(); pcWrite(); statusSoon();
+      // its pictures didn't all come: it goes without them once SHOT_WAIT is over (the PC's watcher wakes on pc.json)
+      if (shotsWant && cid) { const w = setTimeout(() => pcWrite(), SHOT_WAIT + 500); if (w.unref) w.unref(); }
       return jsonOut({ n: flagCount() });
+    },
+  },
+  {
+    // One part of a ⚑'s picture of the screen (page/06 shotSend): {cid, state, i, n, part, w, h, ms} or {cid, state, err}
+    method: "post",
+    path: "/flagshot",
+    async handler(req) {
+      let b = {};
+      try { b = await req.json(); } catch {}
+      const F = readFlags(), r = shotPart(F, b);
+      if (r === "done") { saveFlags(); pcWrite(); }
+      // unknown report (already pruned) or a bad part: answered as done, so the page doesn't keep sending it
+      return jsonOut({ ok: true, ...(r && r !== "done" ? { why: r } : {}) });
     },
   },
   {
@@ -4263,7 +4359,8 @@ export const routes = [
     method: "post",
     path: "/flags",
     async handler(req) {
-      const open = flagOpen(), i = flagIssue();
+      // a report still waiting for its pictures (at most SHOT_WAIT) isn't sent yet
+      const open = flagOpen().filter((f) => flagReady(f)), i = flagIssue();
       // The PC job's reason a send failed (v106): shown on /status, so a check from any device sees it (no PC log)
       const why = new URL(req.url).searchParams.get("why");
       if (why !== null) { FLAG_JOB.why = String(why).slice(0, 300); FLAG_JOB.whyAt = Date.now(); statusSoon(); return jsonOut({ ok: true }); }
@@ -4284,7 +4381,11 @@ export const routes = [
       // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
-      if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now(); const pk = flagPick(open, i ? i.text : ""), prompt = (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
+      if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now();
+        // each picture as an encrypted ntfy link + key (uploaded once per 2 h; a failure is named in the prompt instead)
+        const withShots = [];
+        for (const f of open) withShots.push(f.shots && Object.keys(f.shots).length ? { ...f, links: await shotLinks(f, shotPut) } : f);
+        const pk = flagPick(withShots, i ? i.text : ""), prompt = (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },
@@ -4294,7 +4395,7 @@ export const routes = [
     path: "/fixednews",
     async handler() {
       const F = readFlags(), n0 = F.list.length, items = fixedNews(F.list, CT_FIXED);
-      F.list = flagPrune(F.list);
+      F.list = flagPrune(F.list); shotPrune(F.list);
       if (items.length || F.list.length !== n0) saveFlags();
       return jsonOut({ items });
     },
@@ -5599,8 +5700,8 @@ export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v235
-const CT_VER = "v235";
+// clean-titles v236
+const CT_VER = "v236";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6266,8 +6367,7 @@ const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing result"], ["outdated", "Outdated"],
-  ["order", "Wrong order"], ["layout", "Looks off"], ["broken", "Broken"], ["slow", "Slow"]];
+const FLAG_CATS = [["missing", "Missing result"], ["order", "Wrong order"], ["outdated", "Outdated"], ["slow", "Slow"]]; // task 36: what the picture can't show
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its
@@ -9636,7 +9736,7 @@ const flagCtx = () => {
   return { ver: typeof CT_VER === "string" ? CT_VER : "", vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, phone: PHONE.matches, load, boxes, passes, batches: BATCHES, why };
 };
 // ===== Layout snapshot: what the screen showed, as text, and anything that looks broken (any device) =====
-// No picture (a page can't take one without asking each time, and iPhone can't at all). Instead: every visible
+// As text (the picture, drawn by the page itself, is further down: shotTake, v236): every visible
 // thing on screen with its place, size and text, and checks that name a problem outright: something sticking out
 // past the screen edge, text cut off, things overlapping, pictures that failed, placeholders still showing, recent
 // jumps (layout shift), page errors, and the focused box hidden by the keyboard. Taken when ⚑ is tapped (box closed)
@@ -9802,6 +9902,150 @@ const snapTake = (state) => {
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
     ua: navigator.userAgent.slice(0, 160), gap, push: (() => { const l = document.getElementById("results-layout"); return l ? parseFloat(l.style.getPropertyValue("--ct-top")) || 0 : null; })(), bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
+// ===== Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page =====
+// A page can't take a real screenshot without a prompt each time (none at all on iPhone), so it draws itself: a copy
+// of the live page (shotTake, synchronous, so it's exactly the moment) with the page's own stylesheets as text, laid
+// out at the viewport's size inside an SVG foreignObject and painted to a canvas -> PNG (shotDraw, later, off the tap).
+// Pictures are inlined when the browser lets the page read them, else drawn as a grey box of their size; blocks
+// fully off screen are emptied to their own height (same layout, a much smaller copy); sticky things are pinned where
+// they showed; sideways-scrolled rows keep their scroll. The PNG is the viewport in CSS pixels (390 wide on a phone).
+const SHOT_URLS = new Map(); // url() in the CSS (fonts, backgrounds) -> data: URL, kept for the next report
+const SHOT_BOX = "background:rgba(128,128,128,.28)";
+const shotTake = (state) => {
+  const t0 = performance.now(), W = innerWidth, H = innerHeight, sx = scrollX, sy = scrollY;
+  const src = document.documentElement, root = src.cloneNode(true);
+  const a = [src, ...src.querySelectorAll("*")], b = [root, ...root.querySelectorAll("*")];
+  const drop = [], R = 60;
+  let emptied = 0, boxed = 0;
+  for (let i = 0; i < a.length; i++) {
+    const e = a[i], c = b[i];
+    if (!c || c.ctShotGone) continue;
+    const tag = e.tagName;
+    if (tag === "SCRIPT" || tag === "NOSCRIPT" || tag === "TEMPLATE" || tag === "STYLE" || tag === "LINK" || tag === "META" || tag === "IFRAME" || tag === "SOURCE") { drop.push(c); continue; }
+    if (e.parentElement && e.parentElement.tagName === "HEAD") continue;
+    if (e === src || e === document.body || e === document.head) continue;
+    const r = e.getBoundingClientRect();
+    // off screen (and nothing of it pinned on screen): emptied to its height, its own margins kept by the CSS
+    if ((r.bottom < -R || r.top > H + R) && r.height > 0 && !e.querySelector("#ct-flagbox, #ct-fixed, #ct-flag, [style*='fixed']")) {
+      const cs = getComputedStyle(e);
+      if (cs.position !== "fixed" && cs.position !== "sticky" && cs.display !== "inline" && cs.display !== "contents") {
+        for (const d of c.querySelectorAll("*")) d.ctShotGone = 1;
+        c.replaceChildren();
+        c.setAttribute("style", `${c.getAttribute("style") || ""};box-sizing:border-box;height:${r.height}px;min-height:0;max-height:none;padding:0;overflow:hidden`);
+        emptied++;
+        continue;
+      }
+    }
+    if (tag === "INPUT") { if (e.type === "checkbox" || e.type === "radio") { if (e.checked) c.setAttribute("checked", ""); else c.removeAttribute("checked"); } else c.setAttribute("value", e.value); }
+    else if (tag === "TEXTAREA") c.textContent = e.value;
+    else if (tag === "SELECT") { const o = c.querySelectorAll("option"); [...e.options].forEach((x, k) => { if (o[k]) { if (x.selected) o[k].setAttribute("selected", ""); else o[k].removeAttribute("selected"); } }); }
+    else if (tag === "IMG" || tag === "CANVAS" || tag === "VIDEO") {
+      let url = "";
+      const on = r.bottom > 0 && r.top < H && r.right > 0 && r.left < W && r.width > 0;
+      if (on) try {
+        const cv = document.createElement("canvas"), k = Math.min(1, 800 / Math.max(r.width, r.height));
+        cv.width = Math.max(1, Math.round(r.width * k)); cv.height = Math.max(1, Math.round(r.height * k));
+        if (tag === "IMG" && !(e.complete && e.naturalWidth)) throw 0;
+        cv.getContext("2d").drawImage(e, 0, 0, cv.width, cv.height);
+        url = cv.toDataURL("image/jpeg", 0.8); // throws when the picture is from another site that didn't allow it
+      } catch {}
+      const img = c.ownerDocument.createElement("img");
+      for (const at of ["class", "style", "width", "height", "alt", "id"]) if (c.getAttribute(at) != null) img.setAttribute(at, c.getAttribute(at));
+      img.setAttribute("src", url || "data:image/gif;base64,R0lGODlhAQABAAAAACw=");
+      if (!url) { img.setAttribute("style", `${img.getAttribute("style") || ""};${SHOT_BOX};width:${r.width}px;height:${r.height}px`); if (on) boxed++; }
+      c.replaceWith(img); b[i] = img;
+      continue;
+    }
+    const cs = getComputedStyle(e);
+    // sticky: pinned where it showed, its place in the flow kept by an empty box of its size
+    if (cs.position === "sticky") {
+      const ph = c.ownerDocument.createElement("div");
+      ph.setAttribute("style", `width:${r.width}px;height:${r.height}px;margin:${cs.margin};flex:none`);
+      c.before(ph);
+      c.setAttribute("style", `${c.getAttribute("style") || ""};position:fixed;top:${r.top}px;left:${r.left}px;width:${r.width}px;height:${r.height}px;margin:0;box-sizing:border-box`);
+    }
+    if ((e.scrollLeft || e.scrollTop) && e.children.length) for (const k of c.children) k.setAttribute("style", `${k.getAttribute("style") || ""};translate:${-e.scrollLeft}px ${-e.scrollTop}px`);
+  }
+  for (const c of drop) c.remove();
+  // the page scrolled: the whole copy moves up by it (relative, so fixed things stay on the viewport)
+  // text colour and the dark/light scheme the browser itself gives the page (a picture gets neither on its own)
+  root.classList.add("ct-shotroot");
+  const rcs = getComputedStyle(src), bcs = getComputedStyle(document.body), bodyC = root.querySelector("body");
+  root.setAttribute("style", `${root.getAttribute("style") || ""};position:relative;top:${-sy}px;left:${-sx}px;overflow:visible;color:${rcs.color};color-scheme:${rcs.colorScheme || "normal"}`);
+  if (bodyC) bodyC.setAttribute("style", `${bodyC.getAttribute("style") || ""};color:${bcs.color}`);
+  // The page's own CSS as text. @media is decided here, against the real screen (inside the SVG, pointer, hover and
+  // colour-scheme queries answer for a picture, not the phone): matching blocks are unwrapped, the rest dropped.
+  let css = "";
+  const fix = (t, base) => t.replace(/:root\b/g, ":is(html, .ct-shotroot)").replace(/url\((['"]?)([^'")]+)\1\)/g, (m, q, u) => /^(data:|#)/.test(u) ? m : `url("${(() => { try { return new URL(u, base).href; } catch { return u; } })()}")`);
+  const add = (rules, base) => {
+    for (const r of rules) {
+      if (r.type === 4) { let ok = false; try { ok = matchMedia(r.media.mediaText).matches; } catch {} if (ok) add(r.cssRules, base); }
+      else if (r.type === 3) { try { if (r.styleSheet) add(r.styleSheet.cssRules, r.styleSheet.href || base); } catch {} } // @import
+      else css += fix(r.cssText, base) + "\n"; // :root inside the SVG is the <svg>: its rules (theme colours) go to the copy's html (same specificity)
+    }
+  };
+  for (const sh of [...document.styleSheets, ...(document.adoptedStyleSheets || [])]) {
+    if (sh.disabled) continue;
+    try { if (sh.media && sh.media.mediaText && !matchMedia(sh.media.mediaText).matches) continue; } catch {}
+    let rules; try { rules = sh.cssRules; } catch { continue; } // another site's sheet the page can't read
+    add(rules, sh.href || location.href);
+  }
+  const bg = getComputedStyle(document.body).backgroundColor, bg0 = getComputedStyle(src).backgroundColor;
+  return { state, W, H, root, css, bg: bg0 !== "rgba(0, 0, 0, 0)" ? bg0 : bg !== "rgba(0, 0, 0, 0)" ? bg : "#fff", emptied, boxed, takeMs: Math.round(performance.now() - t0) };
+};
+// url()s in the CSS (fonts, backgrounds) fetched once and inlined (an SVG drawn as a picture loads nothing itself)
+const shotUrls = async (css, until) => {
+  const want = [...new Set([...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]).filter((u) => /^https?:/.test(u) && !SHOT_URLS.has(u)))].slice(0, 40);
+  await Promise.all(want.map(async (u) => {
+    try {
+      const ms = until - performance.now(); if (ms < 50) return;
+      const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw 0;
+      const bl = await r.blob(); if (bl.size > 1.5e6) throw 0;
+      SHOT_URLS.set(u, await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(bl); }));
+    } catch { SHOT_URLS.set(u, ""); }
+  }));
+  return css.replace(/url\("([^"]+)"\)/g, (m, u) => (SHOT_URLS.get(u) ? `url("${SHOT_URLS.get(u)}")` : /^https?:/.test(u) ? "none" : m));
+};
+// -> {state, w, h, png: base64, ms} or {state, err, ms}; never throws, gives up after 4 s
+const shotDraw = async (cap) => {
+  const t0 = performance.now(), until = t0 + 4000;
+  try {
+    const css = await shotUrls(cap.css, t0 + 2000);
+    const st = cap.root.ownerDocument.createElement("style");
+    st.textContent = css;
+    const head = cap.root.querySelector("head") || cap.root;
+    head.append(st);
+    const xml = new XMLSerializer().serializeToString(cap.root);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cap.W}" height="${cap.H}"><foreignObject x="0" y="0" width="100%" height="100%">${xml}</foreignObject></svg>`;
+    const img = new Image();
+    img.width = cap.W; img.height = cap.H;
+    const loaded = new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("svg would not load")); });
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await Promise.race([loaded, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), Math.max(100, until - performance.now())))]);
+    const cv = document.createElement("canvas");
+    cv.width = cap.W; cv.height = cap.H;
+    const g = cv.getContext("2d");
+    const paint = () => { g.fillStyle = cap.bg; g.fillRect(0, 0, cap.W, cap.H); g.drawImage(img, 0, 0, cap.W, cap.H); };
+    paint();
+    // Safari paints pictures inside an SVG late: a second paint once they've been decoded
+    if (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent)) { await new Promise((ok) => setTimeout(ok, 120)); paint(); }
+    const png = await new Promise((ok, no) => cv.toBlob((bl) => (bl ? ok(bl) : no(new Error("no png"))), "image/png"));
+    const b64 = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).replace(/^data:[^,]*,/, "")); f.onerror = no; f.readAsDataURL(png); });
+    return { state: cap.state, w: cap.W, h: cap.H, png: b64, ms: Math.round(performance.now() - t0) + cap.takeMs, emptied: cap.emptied, boxed: cap.boxed };
+  } catch (e) { return { state: cap.state, err: String((e && e.message) || e).slice(0, 120), ms: Math.round(performance.now() - t0) + cap.takeMs }; }
+};
+// One picture: taken now, drawn in the background (null when even the copy failed)
+const shotStart = (state) => { let cap; try { cap = shotTake(state); } catch (e) { return Promise.resolve({ state, err: `take: ${String((e && e.message) || e).slice(0, 100)}` }); } return new Promise((ok) => setTimeout(() => shotDraw(cap).then(ok), 0)); };
+// The pictures go after the report, each in parts small enough for a background send (the report never waits on them)
+const SHOT_PART = 45000;
+const shotSend = (cid, shots) => Promise.all(shots).then((all) => {
+  for (const s of all) {
+    if (!s.png) { outAdd("shot", JSON.stringify({ cid, state: s.state, err: s.err || "?", ms: s.ms, i: 0, n: 0 }), 1); continue; }
+    const n = Math.ceil(s.png.length / SHOT_PART);
+    for (let i = 0; i < n; i++) outAdd("shot", JSON.stringify({ cid, state: s.state, w: s.w, h: s.h, ms: s.ms, i, n, part: s.png.slice(i * SHOT_PART, (i + 1) * SHOT_PART) }), 1);
+  }
+  outFlush();
+}).catch(() => {});
 // The click that follows a tap the box handled on pointerdown is eaten wherever it lands (v111: Send closes the box
 // on pointerdown, so its click hit the page under the finger, e.g. a result link; found by the headless replay)
 let flagEat = -1e9;
@@ -9869,6 +10113,8 @@ const flagBox = (btn) => {
   // this call's close() threw, so the old box's listeners stayed and the top gap was never measured again)
   if (box) { if (box.ctClose) box.ctClose(); else box.remove(); return; }
   let snap0 = null; try { snap0 = snapTake("closed"); } catch {}
+  // the picture of the screen as it was when ⚑ was tapped (taken now, drawn in the background)
+  const shot0 = shotStart("closed");
   btn.setAttribute("aria-expanded", "true");
   box = document.createElement("form");
   box.id = "ct-flagbox"; box.ctClose = close;
@@ -9921,8 +10167,8 @@ const flagBox = (btn) => {
   });
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
-  // Which version this page runs (the auto-update installs new ones by itself): quiet, at the row's far end
-  acts.append(save, st, mk("span", "ct-flag-ver", `clean-titles ${typeof CT_VER === "string" ? CT_VER : ""}`));
+  // no version text in the row (task 36): the report carries it (ctx.ver)
+  acts.append(save, st);
   const head = mk("div", "ct-flag-top", "");
   const x = mk("button", "ct-flag-x", "×");
   x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", close);
@@ -9935,11 +10181,15 @@ const flagBox = (btn) => {
     const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
-    const body = JSON.stringify({ cid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log });
+    // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
+    const shot1 = shotStart("open");
+    const cid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: 2 });
     // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
-    // until degoog answers. The box only comes back if degoog refuses it.
+    // until degoog answers. The box only comes back if degoog refuses it. The pictures follow once drawn.
     sent = true; t.blur(); close();
     outAdd("flag", body); outFlush();
+    shotSend(cid, [shot0, shot1]);
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -9984,8 +10234,10 @@ let outMem = []; // only what the browser's storage wouldn't take
 const outStored = () => { try { const a = JSON.parse(localStorage.getItem(OUTBOX) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
 const outAll = () => [...outStored(), ...outMem];
 const outSave = (a) => { if (a.length) localStorage.setItem(OUTBOX, JSON.stringify(a)); else localStorage.removeItem(OUTBOX); };
-const outAdd = (k, d) => {
+// mem: kept in this page only (the pictures: big, and the report never depends on them)
+const outAdd = (k, d, mem) => {
   const it = { id: `${Date.now()}-${Math.random()}`, t: Date.now(), k, d };
+  if (mem) { outMem.push(it); return; }
   try { outSave([...outStored(), it]); } catch { outMem.push(it); }
 };
 const outDrop = (gone) => {
@@ -9999,7 +10251,7 @@ const post = (route, body) => bridgeReq(route, {}, body).then(async (r) => {
   const j = bridgeOut(await r.json());
   return !j ? null : j.status >= 400 ? "refused" : "";
 });
-const OUT_SEND = { flag: (d) => post("flag", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
+const OUT_SEND = { flag: (d) => post("flag", d), shot: (d) => post("flagshot", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
 let outRun = null, outTimer = 0, outWait = 2000;
 const outFlush = () => outRun || (outRun = (async () => {
   clearTimeout(outTimer);
@@ -13084,7 +13336,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-flag-cat[aria-pressed="true"] { background: rgba(205, 214, 244, .14); border-color: var(--primary); color: var(--text-primary); }
 .ct-flag-cat:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .ct-flag-st:empty { display: none; }
-.ct-flag-ver { margin-left: auto; font-size: 12px; color: var(--text-secondary); opacity: .7; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ct-flag-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 #ct-flagbox .ct-flag-acts button { font: 600 13.5px system-ui, sans-serif; padding: 8px 20px; border-radius: 999px; background: var(--primary); color: #11111b; border: 0; cursor: pointer; }
 #ct-flagbox .ct-flag-acts button:disabled { opacity: .6; cursor: default; }
@@ -14198,7 +14449,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v235): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v236): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

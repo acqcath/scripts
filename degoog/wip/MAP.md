@@ -248,7 +248,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :172
   - `doiNames` :176
 
-## server/09-flags.js (228 lines)
+## server/09-flags.js (307 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -259,25 +259,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readFlags` :43
   - `saveFlags` :46
   - `flagIssue` :47
-  - `flagOpen` :50
-  - `flagCats` :56
-  - `flagCtxClean` :59
-  - `flagSnapClean` :71
-  - `flagLogClean` :79
-  - `flagUrl` :103
-  - `flagPick` :104
-  - `flagPrompt` :139
-  - `aiAsk` :143
-  - `aiSummaryAsk` :144
-  - `flagCount` :171
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :172
-  - `flagDue` :174
-  - `fixedNews` :177
-  - `flagPrune` :190
-  - `waitsCheck` :196
-  - `pcWrite` :200
-  - `pcListen` :213
-  - `searchSeen` :223
+- **Pictures of the screen (NEXT task 36, v236)** :48
+  - `shotDir` :53
+  - `shotFile` :54
+  - `flagReady` :56
+  - `shotPart` :60
+  - `shotPrune` :84
+  - `shotSeal` :94
+  - `shotOpen` :98
+  - `shotLinks` :104
+  - `shotPut` :119
+  - `flagOpen` :128
+  - `flagCats` :133
+  - `flagCtxClean` :136
+  - `flagSnapClean` :148
+  - `flagLogClean` :156
+  - `flagUrl` :180
+  - `flagPick` :181
+  - `flagPrompt` :218
+  - `aiAsk` :222
+  - `aiSummaryAsk` :223
+  - `flagCount` :250
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :251
+  - `flagDue` :253
+  - `fixedNews` :256
+  - `flagPrune` :269
+  - `waitsCheck` :275
+  - `pcWrite` :279
+  - `pcListen` :292
+  - `searchSeen` :302
 
 ## server/10-hist.js (116 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -440,7 +450,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :587
   - `rankPart` :594
 
-## server/12-routes.js (657 lines)
+## server/12-routes.js (679 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -451,50 +461,51 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `statusSoon` :85
   - `globalThis.__ctStatusSoon` :86
   - route `/flag` :92
-  - route `/flags` :120
-  - route `/fixednews` :150
-  - route `/vis` :161
-  - route `/status` :174
-  - route `/needs` :185
-  - route `/seen` :198
-  - route `/shape` :204
-  - route `/askai` :210
-  - route `/glance` :216
-  - route `/sumai` :230
-  - route `/sides` :236
-  - route `/speed` :242
-  - route `/cut` :248
-  - route `/rank` :254
-  - route `/near` :265
-  - route `/fix` :275
-  - route `/qs` :296
-  - route `/relay` :310
-  - route `/sites` :330
-  - route `/why` :348
-  - route `/wd` :353
-  - route `/product` :362
-  - route `/qv` :375
-  - route `/qvs` :383
-  - route `/arch` :392
-  - route `/kp` :400
-  - route `/ctx` :409
-  - route `/sports` :420
-  - route `/cmu` :428
-  - route `/eol` :436
-  - route `/aiimg` :446
-  - route `/seo` :456
-  - route `/history` :467
-  - route `/import` :477
-  - route `/delete` :483
-  - route `/refind` :489
-  - route `/rec` :495
-  - route `/prefs` :500
-  - route `/spd` :506
-  - route `/rkp` :512
-  - route `/perf` :518
-  - route `/learn` :534
-  - route `/yt` :547
-  - route `/hd` :557
+  - route `/flagshot` :124
+  - route `/flags` :137
+  - route `/fixednews` :172
+  - route `/vis` :183
+  - route `/status` :196
+  - route `/needs` :207
+  - route `/seen` :220
+  - route `/shape` :226
+  - route `/askai` :232
+  - route `/glance` :238
+  - route `/sumai` :252
+  - route `/sides` :258
+  - route `/speed` :264
+  - route `/cut` :270
+  - route `/rank` :276
+  - route `/near` :287
+  - route `/fix` :297
+  - route `/qs` :318
+  - route `/relay` :332
+  - route `/sites` :352
+  - route `/why` :370
+  - route `/wd` :375
+  - route `/product` :384
+  - route `/qv` :397
+  - route `/qvs` :405
+  - route `/arch` :414
+  - route `/kp` :422
+  - route `/ctx` :431
+  - route `/sports` :442
+  - route `/cmu` :450
+  - route `/eol` :458
+  - route `/aiimg` :468
+  - route `/seo` :478
+  - route `/history` :489
+  - route `/import` :499
+  - route `/delete` :505
+  - route `/refind` :511
+  - route `/rec` :517
+  - route `/prefs` :522
+  - route `/spd` :528
+  - route `/rkp` :534
+  - route `/perf` :540
+  - route `/learn` :556
+  - route `/yt` :569
+  - route `/hd` :579
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -722,7 +733,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `tabSee` :341
   - `tools` :348
 
-## page/06-flag.js (529 lines)
+## page/06-flag.js (681 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagCtx` :41
@@ -733,25 +744,31 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recBox` :148
   - `recBugs` :152
   - `snapTake` :175
-  - `curType` :252
-  - `flagBox` :254
-  - `flagRefused` :406
-- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :421
-  - `outStored` :427
-  - `outAll` :428
-  - `outSave` :429
-  - `outAdd` :430
-  - `outDrop` :434
-  - `post` :440
-  - `outFlush` :447
-  - `outNow` :466
-  - `flagPlace` :470
-  - `flagBtn` :485
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :502
-  - `fixedNote` :506
-  - `globalThis.__ctSnap` :526
-  - `globalThis.__ctLog` :527
-  - `globalThis.__ctRecBugs` :528
+- **Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page** :248
+  - `shotTake` :257
+  - `shotUrls` :340
+  - `shotDraw` :353
+  - `shotStart` :381
+  - `shotSend` :384
+  - `curType` :396
+  - `flagBox` :398
+  - `flagRefused` :556
+- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :571
+  - `outStored` :577
+  - `outAll` :578
+  - `outSave` :579
+  - `outAdd` :581
+  - `outDrop` :586
+  - `post` :592
+  - `outFlush` :599
+  - `outNow` :618
+  - `flagPlace` :622
+  - `flagBtn` :637
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :654
+  - `fixedNote` :658
+  - `globalThis.__ctSnap` :678
+  - `globalThis.__ctLog` :679
+  - `globalThis.__ctRecBugs` :680
 
 ## page/07-layout.js (305 lines)
   - `topGap` :5
@@ -885,7 +902,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :73
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
 
-## core.js (746 lines)
+## core.js (745 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -972,20 +989,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `topicToks` :647
   - `topicOf` :648
   - `tidyTitle` :660
-  - `fmtShares` :671
-  - `boxWorth` :672
-  - `blockPick` :681
-  - `boxSpot` :695
-  - `boxAt` :696
-  - `cutMedian` :702
-  - `blockGo` :703
-  - `blockShare` :706
-- **M4: answer shape and contested check, from the needs call** :707
-  - `shapePick` :709
-  - `questionStyle` :716
-  - `prodShow` :720
-  - `resultsSubject` :725
-  - `cardOff` :740
+  - `fmtShares` :670
+  - `boxWorth` :671
+  - `blockPick` :680
+  - `boxSpot` :694
+  - `boxAt` :695
+  - `cutMedian` :701
+  - `blockGo` :702
+  - `blockShare` :705
+- **M4: answer shape and contested check, from the needs call** :706
+  - `shapePick` :708
+  - `questionStyle` :715
+  - `prodShow` :719
+  - `resultsSubject` :724
+  - `cardOff` :739
 
 ## answers.js (1178 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
@@ -1116,7 +1133,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :31
   - `listen` :44
 
-## custom.css (1201 lines)
+## custom.css (1200 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1187,65 +1204,65 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Tools :671
 - ⚑ Flag :678
 - eight short choices in an even two-column grid, the same on phone and PC (v117) :700
-- Phone (touch) :711
-- ===== Answer card (local answers) :740
-- v226 (task 18; Alex v187 :743
-- Featured snippet :757
-- v150 :759
-- v161 ⚑ snippet card :768
-- v178 ⚑ (a tap on its edge missed it) :780
-- v188 top-box formats (design canvas "degoog snippet formats") :790
-- v191 ⚑ (393 px iPhone :798
-- ===== AI summary spot :825
-- The panel over the 3 lines :842
-- Opened with ⌄ (your tap) :850
-- CMU card details :858
-- Sports card :865
-- Knowledge panel (spec 3) :882
-- Glance card (v104) :890
-- Same-shape results (spec 8) :904
-- "Only reddit :906
-- "Open archived copy" :909
-- Images row (spec 12) :913
-- Quick view :921
-- Meaning switcher (v105) :934
-- the glance card's meanings (v135) :940
-- Ask AI in the glance card (v140) :942
-- Site icons are back (user, 2026-11-23) :960
-- Menu lines are tap targets :963
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :966
-- Line breaks, the middle ground (v146 ⚑) :979
-- Phones :990
-- Image/video preview :996
-- Preview (v108, every tab with one, phone and PC) :1000
-- PC :1005
-- Image AI :1009
-- v132 :1011
-- ===== M4 :1016
-- CJK opening bracket first in a title or snippet :1043
-- Loading placeholders in the shape of what comes (script :1047
-- A picture tile's frame before (and, on screen, after) its picture arrives :1061
-- "Fixed" note (page/06 fixedNote) :1069
-- The tab row and the Tools fields under it always sit above the results for taps :1080
-- v161 :1083
-- v187 ⚑ (the user :1088
-- Settings page (v206, NEXT task 12) :1094
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1099
-- Top box :1102
-- Facts :1118
-- AI spot :1127
-- Meaning chips :1131
-- Related searches :1138
-- Box headings ("More from <site>", Discussions, Videos :1147
-- Wide windows (v210, task 13e :1153
-- v212 (SNIPPETS 2026-12-06 picks) :1159
-- v222 :1164
-- ===== v229 (DESIGN :1177
-- headings :1186
-- titles :1188
-- the name line mixes the title and body sizes :1191
-- body :1195
-- meta :1199
+- Phone (touch) :710
+- ===== Answer card (local answers) :739
+- v226 (task 18; Alex v187 :742
+- Featured snippet :756
+- v150 :758
+- v161 ⚑ snippet card :767
+- v178 ⚑ (a tap on its edge missed it) :779
+- v188 top-box formats (design canvas "degoog snippet formats") :789
+- v191 ⚑ (393 px iPhone :797
+- ===== AI summary spot :824
+- The panel over the 3 lines :841
+- Opened with ⌄ (your tap) :849
+- CMU card details :857
+- Sports card :864
+- Knowledge panel (spec 3) :881
+- Glance card (v104) :889
+- Same-shape results (spec 8) :903
+- "Only reddit :905
+- "Open archived copy" :908
+- Images row (spec 12) :912
+- Quick view :920
+- Meaning switcher (v105) :933
+- the glance card's meanings (v135) :939
+- Ask AI in the glance card (v140) :941
+- Site icons are back (user, 2026-11-23) :959
+- Menu lines are tap targets :962
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :965
+- Line breaks, the middle ground (v146 ⚑) :978
+- Phones :989
+- Image/video preview :995
+- Preview (v108, every tab with one, phone and PC) :999
+- PC :1004
+- Image AI :1008
+- v132 :1010
+- ===== M4 :1015
+- CJK opening bracket first in a title or snippet :1042
+- Loading placeholders in the shape of what comes (script :1046
+- A picture tile's frame before (and, on screen, after) its picture arrives :1060
+- "Fixed" note (page/06 fixedNote) :1068
+- The tab row and the Tools fields under it always sit above the results for taps :1079
+- v161 :1082
+- v187 ⚑ (the user :1087
+- Settings page (v206, NEXT task 12) :1093
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1098
+- Top box :1101
+- Facts :1117
+- AI spot :1126
+- Meaning chips :1130
+- Related searches :1137
+- Box headings ("More from <site>", Discussions, Videos :1146
+- Wide windows (v210, task 13e :1152
+- v212 (SNIPPETS 2026-12-06 picks) :1158
+- v222 :1163
+- ===== v229 (DESIGN :1176
+- headings :1185
+- titles :1187
+- the name line mixes the title and body sizes :1190
+- body :1194
+- meta :1198
 
 ## vision/app.py (302 lines)
   - `load` :21
