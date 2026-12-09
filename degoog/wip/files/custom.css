@@ -88,6 +88,10 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 15px; --ct-desc-lh-phone: 22px;
 
 /* Google-style images */
 :is(.image-grid, .skeleton-image-grid) { gap: 12px !important; }
+/* v238 ⚑ (1796796725414: a gap above the grid under the meanings row on PC): degoog's 16 px on top of the grid came on
+   top of the row's own 12 px; the grid starts right under what is above it, as results do (topGap sets the gap to the
+   tabs when nothing is above). Same on phones (8 px there). */
+#results-layout.media-mode :is(.image-grid, .skeleton-image-grid) { padding-top: 0 !important; }
 .image-column { gap: 16px !important; }
 :is(.image-card, .ct-skimg) { overflow: visible !important; border-radius: 0 !important; }
 .image-card:hover { opacity: 1 !important; }
@@ -258,7 +262,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   .image-thumb-wrap { background: var(--bg-light) !important; }
   :is(.image-card, .ct-skimg) { border-radius: 0 !important; overflow: visible !important; }
   .image-thumb-wrap { border-radius: 8px !important; overflow: hidden !important; }
-  .image-thumb { height: auto !important; object-fit: contain !important; }
+  .image-thumb { height: auto !important; object-fit: cover !important; }
   .image-info { padding: 4px 2px 0 !important; gap: 2px !important; }
   .image-title { display: block !important; font-size: 12px !important; line-height: 15px !important; font-weight: 400 !important; color: var(--text-primary) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
   .image-source { font-size: 11px !important; line-height: 14px !important; }
@@ -1070,7 +1074,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 img.ct-ld { opacity: 0 !important; }
 /* A picture tile's frame before (and, on screen, after) its picture arrives: the expected shape, picture whole inside */
 .image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }
-.image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain !important; }
+/* v238 ⚑ (1796796760756: "fill their tile like before", not a frame with empty space): the picture covers the frame
+   (cropped at the edges, never letterboxed); v148's rule stands, the frame on screen keeps its shape, nothing moves */
+.image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover !important; }
 /* Endless scroll starts the next page two screens before the end of the list instead of 320 px before it, so the
    results are there before you reach them. degoog watches its line under the list (.degoog-infinite) coming near the
    screen: the line's box reaches two screens up (negative margin, same padding: nothing moves, its placeholder still

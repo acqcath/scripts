@@ -44,11 +44,22 @@ const BG = { headers: { "X-CT-BG": "1" } };
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
 const PUBW = globalThis.__ctPUBW || (globalThis.__ctPUBW = new Map()); // doi.org result -> publisher name (server, Crossref)
 const aiKey = (u) => { try { const x = new URL(u, location.href); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search).toLowerCase(); } catch { return String(u || ""); } };
+// v238 ⚑ (1796796725414 "pictures take long to load", the image half of task 40): the Images tab's answer is read as it
+// arrives, before degoog draws the grid. The first screen's thumbnails start downloading now at high priority (the
+// grid's own <img> then finds them in the browser's cache) and the image AI is asked for every picture's score now, so
+// the cards' wait for their score (page/03 visFlush, up to 0.9 s) is mostly over by the time they're drawn.
+const mediaEarly = (j) => {
+  if (!j || !Array.isArray(j.results)) return;
+  const rs = j.results.filter((x) => x && x.thumbnail);
+  for (const x of rs.slice(0, 18)) { const im = new Image(); im.fetchPriority = "high"; im.decoding = "async"; im.src = x.thumbnail; }
+  if (typeof VISON !== "undefined" && VISON) { visKey(); const u = [...new Set(rs.slice(0, 40).map((x) => origOf(x.thumbnail)).filter((x) => x && !VS.p.has(x) && !VS.w.has(x)))]; if (u.length) visAsk(curQ(), u); }
+};
 window.fetch = async (input, init) => {
-  let path = "", search = false;
+  let path = "", search = false, media = false;
   try {
     const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
     if (u.origin === location.origin && u.pathname.startsWith("/api/plugin/")) path = u.pathname + u.search;
+    if (u.origin === location.origin && u.pathname === "/api/search" && u.searchParams.get("type") === "images") media = true;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
   // a background search for another question (People also ask): its verdicts are not about your results (v155)
@@ -67,6 +78,7 @@ window.fetch = async (input, init) => {
     } catch {}
     return r;
   }
+  if (!path && media && init !== BG) return _fetch0(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
   if (!path) return _fetch0(input, init);
   try { return await _fetch0(input, init); }
   catch (e) {
@@ -119,16 +131,21 @@ const edgeRow = (row) => {
 // One icon per site across the page: the first favicon seen for a host is used for every later result from it
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
+// v238 ⚑ (1796807093096, 1796807147982: on phone Images the line sat at the screen edge while pictures loaded, then
+// moved): ONE fixed place on every tab, like the tab row: its text starts where the tab labels' text starts. The tabs
+// are there before any result, so the line never waits for (or follows) what loads under it.
 const lineUp = () => {
-  // Lined up with the content under it on every tab and screen size: a result's text, or the edge of the picture grid
-  const main = document.getElementById("results-main");
-  const c = main && [...main.querySelectorAll("#results-list .result-item .result-title, #results-list .image-card, #results-list .video-card")].find((e) => e.offsetParent);
-  if (!c) return;
+  const fix = document.getElementById("ct-fix"), tabs = document.getElementById("results-tabs");
+  if (!fix || !tabs) return;
+  const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
+  const tn = lab && [...lab.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
+  if (!tn) return;
+  const r = document.createRange(); r.selectNodeContents(tn);
+  const want = r.getClientRects()[0];
+  if (!want) return;
   // Measured from the box's own left edge, so whatever wraps it (main's padding, theme margins) can't add to it
-  const fix = document.getElementById("ct-fix");
-  if (!fix) return;
-  const x = Math.round(c.getBoundingClientRect().left - fix.getBoundingClientRect().left);
-  if (Number.isFinite(x) && x >= 0 && x < 80) fix.style.setProperty("--ct-x", `${x}px`);
+  const x = Math.round(want.left - fix.getBoundingClientRect().left);
+  if (Number.isFinite(x) && x >= 0 && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
 };
 addEventListener("resize", () => requestAnimationFrame(lineUp), { passive: true });
 // Same search even if degoog tidied the address (e.g. dropped a #) meanwhile

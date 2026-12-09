@@ -1524,3 +1524,12 @@ test("v226: degoog's own quoted-sentence box never shows", () => {
   const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
   expect(css).toContain(".results-slot-panel:has(.glance-box > .glance-sources), .glance-box:has(> .glance-sources) { display: none !important; }");
 });
+
+// v238 ⚑ (1796796760756, 1796796725414): Images pictures cover their tile (no letterboxed frame), and the grid adds no
+// top padding of its own under the meanings row / typo line
+test("Images: pictures fill their tile, no extra gap above the grid", () => {
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.image-thumb-wrap\.ct-frame > img \{[^}]*object-fit: cover !important/);
+  expect(css).not.toMatch(/\.image-thumb \{[^}]*object-fit: contain/);
+  expect(css).toMatch(/#results-layout\.media-mode :is\(\.image-grid, \.skeleton-image-grid\) \{ padding-top: 0 !important; \}/);
+});
