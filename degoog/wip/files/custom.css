@@ -393,7 +393,9 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
     /* Like Google News on phones: source, headline beside the picture, date; no description, so every
        card is the same height, text never wraps into the empty space under the picture, and 16px padding all round */
     & .result-body { padding: 16px !important; }
-    & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 16px !important; }
+    /* v244 (task 18): no-picture stories are plain list rows like Discussions (text on the column's edge, as on
+       every other tab); PC gets that from the grid's -16px outdent, phones have none, so no side padding here */
+    & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 0 !important; }
     & .result-snippet { font-size: 0 !important; line-height: 0 !important; margin-top: 6px !important; }
     & .result-snippet:not(:has(.result-date)) { display: none !important; }
     & .result-snippet .result-date { display: inline-block !important; font-size: 12.5px !important; line-height: 18px !important; }
