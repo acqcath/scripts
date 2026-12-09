@@ -90,15 +90,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
    cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
 
-14. [claimed 2026-12-09 17:36:24] [small] Ranking check, second read (Alex, 2026-12-07:
-   "can u review that the rankings for shit are actually helpful"). First read done in v211 (numbers + reading in
-   QUICKSTART "Ranking check"): googleLead and the vote fallback stay; site-name searches now lead with the named site
-   when an engine has it top 3 (server/11 navLead). Next, by GATE v211's kill signal: (a) `rk.nav` by site at n >= 30:
-   dg below sp or bing = drop/fix navLead; (b) `rk.info` pg vs `pgDg` (same searches) at pg n >= 30: gap > 15 points
-   with `hid` > half the misses = the page's site cap/copies hide the best result (planPage cap 2 in core.js): let
-   a reranker-best result through the cap; gap with few `hid` = boxes or the contentAsk lead swap (`box` counts boxes
-   above; Related searches' place is task 13's). (c) `item` n still 0 = rkTarget's Wikipedia rule never fires: fix it.
-   Alex's other screenshot: `something` had r/beatles at #1 (an item search: (c) first). Feed `lead` counts every tab.
 
 18. [claimed 2026-12-08 02:33:35] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
@@ -185,4 +176,5 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-09 17:35 task 48: waiting: the PC's CLI is still on the old account (Needs Alex 17:30), so the re-sent reports never reached this account's reports session (no event since 12-05); wait set to manual: control chat ends it after the sign-in and the reports show up ; next: none
 - 2026-12-09 17:55 reports: done v237 (Images: cards whose words say little (short/no title without the search's words, or naming under half of it) are judged by the image AI and fold to the "unrelated" row when well under the page's typical score; one waiting look (same shimmer) for every placeholder incl. AI lines, list tabs never fall back to degoog's grey cards; phone image placeholder always 3 columns; AI always writes English; re-sent reports filed: images -> 48 (wait ended), design -> 44, snippet bugs -> 49, blank flash -> 50) (cost ~$3.53 opus-5-5, 59 req, 39% before first edit) ; next: 48 49 50
 - 2026-12-09 17:38 task 41: done v238 (top box facts now sit in 2 columns on PC when every value is short, so a product card shows its specs too; phone keeps 4 rows in 1 column) (cost $1.33 opus-5-5, 28 req, 43% before first edit) ; next: 41
-- 2026-12-09 17:50 reports (22 re-sent ⚑ + updateIssue): done v239 (status feed: ntfy daily quota was used up by a forced post on every PC job wake, engine flips and -stats every 30 min; now key changes post at once, the rest at most every 20 min, -stats every 2 h, nothing after a 429 until 00:00 UTC; reports mapped by id onto 38, 39, 42, 48 and new 51, 52; 2 already fixed by v232/v212; the re-sent reports reached this account's reports session, so the PC sign-in in Needs Alex 17:30 is done and task 48's wait is met) (cost $2.19 opus-5-5, 37 req, 51% before first edit) ; next: 48, 49, 50, 51, 52
+- 2026-12-09 17:38 task 14: done v239 (rk read: navLead stays, page gap is boxes not the cap, item rule fixed for a leading "the"; numbers in QUICKSTART Ranking check) (cost $0.85 sonnet-5-5, 40 req, 47% before first edit) ; next: none
+- 2026-12-09 17:50 reports (22 re-sent ⚑ + updateIssue): done v240 (status feed: ntfy daily quota was used up by a forced post on every PC job wake, engine flips and -stats every 30 min; now key changes post at once, the rest at most every 20 min, -stats every 2 h, nothing after a 429 until 00:00 UTC; reports mapped by id onto 38, 39, 42, 48 and new 51, 52; 2 already fixed by v232/v212; the re-sent reports reached this account's reports session, so the PC sign-in in Needs Alex 17:30 is done and task 48's wait is met) (cost $2.19 opus-5-5, 37 req, 51% before first edit) ; next: 48, 49, 50, 51, 52

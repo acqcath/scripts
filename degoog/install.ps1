@@ -5489,7 +5489,7 @@ export const rkTarget = (q, rs) => {
   }
   const n = rkNorm(q), n2 = n.replace(/^the /, "");
   if (n) {
-    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2); });
+    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // v239: "beatles" = "The Beatles"
     if (w) return { k: "item", key: rkKey(w.url) };
   }
   let best = null;
