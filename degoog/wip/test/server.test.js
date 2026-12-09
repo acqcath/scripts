@@ -1564,6 +1564,10 @@ test("v189: what you meant is read from the results; niche words the results use
   // v192: letters alone force only one slip; a name 2 letters from a real word ("kelpery" ~ "kelpify") is searched as
   // typed with "Did you mean", and its results decide (a niche name the web uses stays, like brand above)
   expect(srv.forceFix("tomorow weather", "tomorrow weather")).toBe(true); // missing letter
+  // v242 ⚑ "salt & stone" is "salt and stone"; a brand's own & (AT&T, R&B) stays
+  expect(srv.andWord("salt & stone")).toBe("salt and stone");
+  expect(srv.andWord("at&t")).toBe("at&t");
+  expect(srv.andWord("salt and stone")).toBe("salt and stone");
   expect(srv.forceFix("teh news", "the news")).toBe(true); // swapped letters
   expect(srv.forceFix("kelpery", "kelpify")).toBe(false); // 2 letters off
   expect(srv.forceFix("restraunt near me", "restaurant near me")).toBe(false); // 2 off: the results switch it (meantSwap)

@@ -2091,6 +2091,10 @@ const QW = /^(what|how|why|is|are|can|does|do|did|when|where|who|which|should|wi
 // Search-box phrasing that isn't a real question ("what putty is used for", "how putty works"): skipped
 const WH2 = /^(what|how|why|when|where|who|which) (?!(is|are|was|were|do|does|did|can|could|should|would|will|to|much|many|long|old|far|often|big|tall|fast|kind|type|types|size|happens|happened|causes|caused|makes|made|time|year|day|age|percent|color|colour|country|state|city|language|team|songs?|movies?|episode|season|i|you|we|they|he|she|it|my|your|a|an)\b)/;
 const broken = (s) => WH2.test(s);
+// v242 ⚑ a spare-line question that only repeats the search ("what is salt and stone" for "salt and stone", with the
+// "?") is not a new question: after the question words are dropped it has no word the search lacks
+const QLEAD = /^(what|how|why|who|when|is|can|does|do|to|the|a|an|are|was|were|of)$/;
+const repeats = (s, qn) => { const sw = toks(s).filter((w) => !QLEAD.test(w)), qw = new Set(toks(qn)); return sw.length > 0 && sw.every((w) => qw.has(w)); };
 const questions = async (q) => {
   const qn = norm(q);
   const want = toks(qn).filter((w) => w.length >= 3);
@@ -2100,7 +2104,7 @@ const questions = async (q) => {
   const mixed = [];
   for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) mixed.push(l[i]);
   for (const s of mixed.map(norm)) {
-    if (!QW.test(s) || seen.has(s) || s.split(" ").length < 3 || s === qn || broken(s)) continue;
+    if (!QW.test(s) || seen.has(s) || s.split(" ").length < 3 || s === qn || repeats(s, qn) || broken(s)) continue;
     if (want.length && !want.some((w) => s.includes(w))) continue;
     // Same question in other words ("why are the steelers called that" / "why are they called steelers"): keep one
     const sw = new Set(s.split(" "));
@@ -2138,8 +2142,13 @@ export const forceFix = (qn, fix) => {
   const unsure = qw.length === bw.length && qw.some((x, i) => x !== bw[i] && !/\d/.test(x) && (mash(x) || far(x, bw[i]) || (x.length <= 5 && (x.length !== bw[i].length || !slip(x, bw[i])))));
   return !unsure;
 };
+// v242 ⚑ "salt and stone" / "salt & stone" gave different results: a spaced "&" between words is the same search as
+// "and". Rewritten before the engines (the fix is the search every tab and the cache then use)
+export const andWord = (qn) => qn.replace(/(\p{L}|\p{N}) +& +(?=\p{L}|\p{N})/gu, "$1 and ");
 const check0 = async (q) => {
   const qn = norm(q);
+  const an = andWord(qn);
+  if (an !== qn) { const r = await check0(an); return { ...r, fix: r.fix || an, words: r.words || [] }; }
   if (skip(qn) || KEPT.has(qn)) return { fix: null, words: [] };
   if (_fix.has(qn)) return _fix.get(qn);
   const sl = (await suggestions(qn)).map(norm).filter(Boolean);

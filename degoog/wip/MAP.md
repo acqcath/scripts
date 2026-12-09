@@ -175,7 +175,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (552 lines)
+## server/07-typo.js (561 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -208,18 +208,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sk` :380
   - `soundAlike` :385
   - `broken` :397
-  - `questions` :398
-  - `check` :425
-  - `forceFix` :433
-  - `check0` :445
-  - `fixFor` :466
-- **What you meant, read from the results (v189)** :468
-  - `relKeep` :483
-  - `keepOnce` :489
-  - `MW` :490
-  - `nearMeant` :491
-  - `meantFrom` :497
-  - `meantSwap` :521
+  - `repeats` :401
+  - `questions` :402
+  - `check` :429
+  - `forceFix` :437
+  - `andWord` :451
+  - `check0` :452
+  - `fixFor` :475
+- **What you meant, read from the results (v189)** :477
+  - `relKeep` :492
+  - `keepOnce` :498
+  - `MW` :499
+  - `nearMeant` :500
+  - `meantFrom` :506
+  - `meantSwap` :530
 
 ## server/08-vision.js (185 lines)
   - `_setVis` :6
