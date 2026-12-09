@@ -450,62 +450,65 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :587
   - `rankPart` :594
 
-## server/12-routes.js (679 lines)
+## server/12-routes.js (704 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
   - `statusText` :49
   - `statusReal` :56
   - `ntfy` :57
-  - `statusPush` :61
-  - `statusSoon` :85
-  - `globalThis.__ctStatusSoon` :86
-  - route `/flag` :92
-  - route `/flagshot` :124
-  - route `/flags` :137
-  - route `/fixednews` :172
-  - route `/vis` :183
-  - route `/status` :196
-  - route `/needs` :207
-  - route `/seen` :220
-  - route `/shape` :226
-  - route `/askai` :232
-  - route `/glance` :238
-  - route `/sumai` :252
-  - route `/sides` :258
-  - route `/speed` :264
-  - route `/cut` :270
-  - route `/rank` :276
-  - route `/near` :287
-  - route `/fix` :297
-  - route `/qs` :318
-  - route `/relay` :332
-  - route `/sites` :352
-  - route `/why` :370
-  - route `/wd` :375
-  - route `/product` :384
-  - route `/qv` :397
-  - route `/qvs` :405
-  - route `/arch` :414
-  - route `/kp` :422
-  - route `/ctx` :431
-  - route `/sports` :442
-  - route `/cmu` :450
-  - route `/eol` :458
-  - route `/aiimg` :468
-  - route `/seo` :478
-  - route `/history` :489
-  - route `/import` :499
-  - route `/delete` :505
-  - route `/refind` :511
-  - route `/rec` :517
-  - route `/prefs` :522
-  - route `/spd` :528
-  - route `/rkp` :534
-  - route `/perf` :540
-  - route `/learn` :556
-  - route `/yt` :569
-  - route `/hd` :579
+  - `statusKey` :69
+  - `statusWhen` :70
+  - `nextUtcDay` :78
+  - `statusPush` :79
+  - `statusSoon` :110
+  - `globalThis.__ctStatusSoon` :111
+  - route `/flag` :117
+  - route `/flagshot` :149
+  - route `/flags` :162
+  - route `/fixednews` :197
+  - route `/vis` :208
+  - route `/status` :221
+  - route `/needs` :232
+  - route `/seen` :245
+  - route `/shape` :251
+  - route `/askai` :257
+  - route `/glance` :263
+  - route `/sumai` :277
+  - route `/sides` :283
+  - route `/speed` :289
+  - route `/cut` :295
+  - route `/rank` :301
+  - route `/near` :312
+  - route `/fix` :322
+  - route `/qs` :343
+  - route `/relay` :357
+  - route `/sites` :377
+  - route `/why` :395
+  - route `/wd` :400
+  - route `/product` :409
+  - route `/qv` :422
+  - route `/qvs` :430
+  - route `/arch` :439
+  - route `/kp` :447
+  - route `/ctx` :456
+  - route `/sports` :467
+  - route `/cmu` :475
+  - route `/eol` :483
+  - route `/aiimg` :493
+  - route `/seo` :503
+  - route `/history` :514
+  - route `/import` :524
+  - route `/delete` :530
+  - route `/refind` :536
+  - route `/rec` :542
+  - route `/prefs` :547
+  - route `/spd` :553
+  - route `/rkp` :559
+  - route `/perf` :565
+  - route `/learn` :581
+  - route `/yt` :594
+  - route `/hd` :604
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
