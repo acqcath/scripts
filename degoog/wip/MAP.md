@@ -175,7 +175,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (552 lines)
+## server/07-typo.js (553 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -290,7 +290,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pcListen` :296
   - `searchSeen` :306
 
-## server/10-hist.js (116 lines)
+## server/10-hist.js (119 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
   - `HIST_IMP` :14
   - `histSearchQ` :17
@@ -300,8 +300,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `histImport` :82
   - `histLines` :99
   - `histCount` :100
-  - `histPage` :102
-  - `load` :113
+  - `histPage` :105
+  - `load` :116
 
 ## server/10-needs.js (292 lines)
   - `needsParse` :24

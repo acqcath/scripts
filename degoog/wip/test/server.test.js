@@ -1634,3 +1634,13 @@ test("v237: every AI text call asks for English", async () => {
   expect(b[0].role).toBe("system");
   expect(b.length).toBe(2);
 });
+
+// v246 (task 18): Settings says only what's true with the defaults, and our Settings page matches degoog's colours
+test("settings: typo fixer claims learning only with Personalized results; history page is Catppuccin Mocha", async () => {
+  const m = await import("../files/index.js");
+  expect(m.interceptor.description).not.toMatch(/learns from your results\.$/);
+  expect(m.interceptor.description).toMatch(/Personalized results on/);
+  const h = m.histPage();
+  expect(h).not.toMatch(/prefers-color-scheme/);
+  expect(h).toMatch(/--bg:#1e1e2e/);
+});

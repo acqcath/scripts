@@ -537,7 +537,8 @@ export const meantSwap = async (result, query, params, hs) => {
 
 export const interceptor = {
   name: "Clean Titles typo fixer",
-  description: "Fixes typos before searching, like Google's 'Showing results for', and learns from your results.",
+  // v246 (task 18): it learns only with Personalized results on (LEARN), the default is off, so say so (principle: Honest)
+  description: "Fixes typos before searching, like Google's 'Showing results for'. With Personalized results on, it also learns the names you search for.",
   init(ctx) {
     if (ctx && typeof ctx.fetch === "function" && !_fetch) _fetch = ctx.fetch;
     if (ctx && ctx.dir) DIR = ctx.dir;
