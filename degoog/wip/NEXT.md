@@ -112,7 +112,9 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
        devices) -> Catppuccin Mocha like degoog. Weighed and left (principle 11 close calls): plugin name/description
        understates its scope; "Fixed in vNN" note vs the no-toasts rule (that rule covers Needs-Alex news); "+N more" in
        that note carries a ✓. LEFT: only the live-data part: top box + AI answers with the AI on, product panels (feed /
-       reports; can't be faked in the sandbox).
+       reports; can't be faked in the sandbox). 2026-12-09 23:25: a cloud lane can't reach any of it: its network refuses
+       ntfy.sh (shell 403, WebFetch ENOTFOUND) and every engine (bing, duckduckgo, startpage 403). Needs a lane whose
+       network allows ntfy.sh (feed + report shots) or one run on the PC. [wait: such a lane]
 
 24. [area: topbox] Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
@@ -191,3 +193,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-09 22:15 task 40: done v243 (Images thumbnails kept on the PC: the first 24 start downloading the moment the Images answer exists, degoog's image proxy serves them from disk or joins the download; page reports first-screen thumbnail p50 as spd.pg.images.th, server spd.th hit/wait/fail + up (before) vs disk (after); GATE v243 kill signal) (cost $2.76 opus-5-5, 46 req, 54% before first edit) ; next: none
 - 2026-12-09 22:40 task 18 (principles audit) part 2: done v245 (on the phone, News stories without a picture now line up with the text on every other tab instead of sitting a finger-width further in) (cost $1.51 opus-5-5, 30 req, 72% before first edit) ; next: 18
 - 2026-12-09 22:52 task 18 (principles audit) part 3: done v246 (Settings: the typo fixer no longer claims it learns unless Personalized results is on; the Browser history page now has degoog's dark colours instead of turning white on a light-mode phone; Tools and the notes checked, nothing else clear) (cost $2.19 opus-5-5, 45 req, 72% before first edit) ; next: 18
+- 2026-12-09 23:25 task 18 (principles audit) part 4: blocked: the last part needs live data (status feed, ⚑ report shots, real engines) and this cloud lane's network refuses ntfy.sh and every engine; nothing changed ; next: none
