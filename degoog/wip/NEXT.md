@@ -34,7 +34,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 - 2026-12-07 23:59 New degoog tasks only start themselves while the PC's job works. To fix that once (2 min): open claude.ai/code/routines > New task > Set up manually; repo acqcath/scripts; model Sonnet 5.5; trigger GitHub event, Pull request closed; filters: Is merged equals true, Head branch matches regex (v|next-t)[0-9].* ; prompt: degoog: from fresh origin/main run `cd degoog/wip && sh lane.sh claim next`; if it says stop, reply done; else do that task per NEXT.md and QUICKSTART.md. Then tap Create.
-- 2026-12-08 10:12 New degoog task chats may still not start: the PC's background watcher started before today's fix (v230) and only picks it up once GitHub answers it again or Windows restarts. If the status feed still shows v228 or v229 (or no new job.lanes line) when you read this, restart the PC once (or sign out of Windows and back in).
 - 2026-12-09 17:30 Alex is back on his original Claude account; the PC's Claude CLI was still signed into the other one, so lanes and ⚑ reports went there (unreadable from here). Restate until the feed shows a lane/report on this account: **run `claude auth logout; claude auth login` in powershell on the pc and sign in with this account**
 
 ## Open (2026-12-06)
