@@ -45,14 +45,91 @@ const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs
   return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
 const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = st.mtimeMs; const text = fs.readFileSync(issueFile(), "utf8").trim(); return text && t > (readFlags().issueAt || 0) ? { t, text: text.slice(-3000) } : null; } catch { return null; } };
+// ===== Pictures of the screen (NEXT task 36, v236) =====
+// Each ⚑ says how many pictures follow (`shots`, page/06 shotSend); they come as base64 parts through /flagshot and are
+// kept as <DIR>/shots/<flag id>-<closed|open>.png, never in flags.json (nor the repo, nor the status feed). A report
+// waits for its pictures at most SHOT_WAIT after it was saved, then goes without the missing ones.
+export const SHOT_WAIT = 30000;
+const shotDir = () => `${DIR}/shots`;
+export const shotFile = (id, state) => `${shotDir()}/${+id}-${state === "open" ? "open" : "closed"}.png`;
+// true = this report can go now (its pictures came, or failed, or it waited long enough)
+export const flagReady = (f, now = Date.now()) => !f.shotsWant || Object.keys(f.shots || {}).length >= f.shotsWant || now - (f.saved || f.t || 0) >= SHOT_WAIT;
+// One part of one picture ({cid, state, i, n, part, w, h, ms} or {cid, state, err}) -> "" (kept) | "done" | a reason it's
+// refused. Parts sit in memory until the picture is whole (a restart loses a half picture: the report goes without it).
+const SHOT_PARTS = new Map();
+export const shotPart = (F, b, now = Date.now()) => {
+  const cid = String((b && b.cid) || "").slice(0, 40), state = b && b.state === "open" ? "open" : "closed";
+  const f = cid && F.list.find((x) => x.cid === cid);
+  if (!f) return "no report";
+  f.shots = f.shots || {};
+  if (f.shots[state]) return "done";
+  const ms = Number.isFinite(+b.ms) ? Math.max(0, Math.min(60000, Math.round(+b.ms))) : null;
+  if (b.err !== undefined || !(+b.n > 0)) { f.shots[state] = { err: String(b.err || "no picture").slice(0, 120), ms }; return "done"; }
+  const n = Math.min(400, Math.round(+b.n)), i = Math.round(+b.i), part = String(b.part || "");
+  if (!(i >= 0 && i < n) || !/^[A-Za-z0-9+/=]*$/.test(part) || part.length > 60000) return "bad part";
+  const k = `${cid}|${state}`, have = SHOT_PARTS.get(k) || { n, parts: [], at: now };
+  have.parts[i] = part; SHOT_PARTS.set(k, have);
+  for (const [kk, v] of SHOT_PARTS) if (now - v.at > 10 * 60000) SHOT_PARTS.delete(kk);
+  if (have.parts.filter((x) => x !== undefined).length < have.n) return "";
+  SHOT_PARTS.delete(k);
+  const png = Buffer.from(have.parts.join(""), "base64");
+  // a PNG, and its size from its own header (IHDR), not from what the page claimed
+  if (png.length < 33 || png.readUInt32BE(0) !== 0x89504e47) { f.shots[state] = { err: "not a png", ms }; return "done"; }
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  try { fs.mkdirSync(shotDir(), { recursive: true }); fs.writeFileSync(shotFile(f.id, state), png); f.shots[state] = { w, h, bytes: png.length, ms }; }
+  catch (e) { f.shots[state] = { err: `save: ${String(e && e.message).slice(0, 80)}`, ms }; }
+  return "done";
+};
+// Pictures of reports that are gone from the list are deleted with them (and any older than 8 days)
+export const shotPrune = (list, now = Date.now()) => {
+  const keep = new Set((list || []).map((f) => String(+f.id)));
+  try { for (const n of fs.readdirSync(shotDir())) { const p = `${shotDir()}/${n}`; const id = n.split("-")[0]; if (!keep.has(id) || now - fs.statSync(p).mtimeMs > 8 * 864e5) fs.unlinkSync(p); } } catch {}
+};
+// Handing a picture to the reports chat: `claude -p --cloud` carries text only (probed v236: an image needs
+// stream-json input, which needs stream-json output, which --cloud refuses), so the picture is encrypted here
+// (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted to ntfy.sh as an
+// attachment (kept 3 h); the prompt carries its link and key, and `sh degoog/wip/shot.sh <url> <key> <out.png>` in the
+// reports chat gets it back. ntfy only ever holds random bytes; the key travels only in the prompt (to Anthropic).
+export const SHOT_TOPIC = "degoog-ct-shots-5b1e7d93c04a";
+export const shotSeal = (buf, key = randomBytes(32)) => {
+  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
+  return { blob: Buffer.concat([iv, c.update(buf), c.final(), c.getAuthTag()]), key: key.toString("base64url") };
+};
+export const shotOpen = (blob, key) => {
+  const d = createDecipheriv("aes-256-gcm", Buffer.from(key, "base64url"), blob.subarray(0, 12));
+  d.setAuthTag(blob.subarray(blob.length - 16));
+  return Buffer.concat([d.update(blob.subarray(12, blob.length - 16)), d.final()]);
+};
+const SHOT_LINKS = new Map(); // "<id>-<state>" -> {at, url, k} | {at, err}: one upload per picture per 2 h (ntfy keeps 3 h)
+export const shotLinks = async (f, put, now = Date.now()) => {
+  const out = [];
+  for (const [state, s] of Object.entries(f.shots || {})) {
+    if (!s || s.err) { out.push({ s: state, err: (s && s.err) || "none", ...(s && s.ms != null ? { ms: s.ms } : {}) }); continue; }
+    const key = `${f.id}-${state}`, c = SHOT_LINKS.get(key);
+    if (c && now - c.at < 2 * 3600e3 && c.url) { out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url: c.url, k: c.k }); continue; }
+    try {
+      const { blob, key: k } = shotSeal(fs.readFileSync(shotFile(f.id, state)));
+      const url = await put(blob);
+      SHOT_LINKS.set(key, { at: now, url, k });
+      out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url, k });
+    } catch (e) { out.push({ s: state, w: s.w, h: s.h, err: `upload: ${String((e && e.message) || e).slice(0, 100)}` }); }
+  }
+  return out;
+};
+export const shotPut = async (blob) => {
+  const r = await fetch(`https://ntfy.sh/${SHOT_TOPIC}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`ntfy http ${r.status}`);
+  const j = await r.json(), url = j && j.attachment && j.attachment.url;
+  if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");
+  return url;
+};
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
 const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-export const FLAG_CATS = [["offtopic", "Off-topic"], ["spam", "Spam / junk"], ["missing", "Missing result"], ["outdated", "Outdated"],
-  ["order", "Wrong order"], ["layout", "Looks off"], ["broken", "Broken"], ["slow", "Slow"]];
+export const FLAG_CATS = [["missing", "Missing result"], ["order", "Wrong order"], ["outdated", "Outdated"], ["slow", "Slow"]]; // task 36: what the picture can't show
 export const flagCats = (a) => { const ok = new Set(FLAG_CATS.map((c) => c[0])); return [...new Set((Array.isArray(a) ? a : []).map(String))].filter((c) => ok.has(c)); };
 // Context sent with each flag, clipped to sane sizes: {vw, vh, dpr, phone, load: {name: ms}, boxes: [{box, n}],
 // passes: {page pass: ms on this search}, batches: observer runs}
@@ -106,6 +183,7 @@ export const flagPick = (flags, issue, max = 30000) => {
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
   const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n"
+    + ((flags || []).some((f) => (f.links || []).some((x) => x.url)) ? "shots = the screen as the page drew it: sh degoog/wip/shot.sh <url> <k> /tmp/<id>-<s>.png, then Read the PNG (never commit it).\n" : "")
     + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
   const REL = new Set(["offtopic", "spam", "missing", "outdated", "order"]);
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
@@ -122,6 +200,7 @@ export const flagPick = (flags, issue, max = 30000) => {
     const inPage = (t) => !!t && page.some((l) => l.includes(String(t).slice(0, 60)));
     const o = { id: f.id, at: new Date(f.t).toISOString().slice(0, 16) + "Z", q: f.q, tab: f.type };
     if (f.note) o.note = f.note; if ((f.cats || []).length) o.cats = f.cats;
+    if (f.links && f.links.length) o.shots = f.links;
     const cx = ctxC(f.ctx); if (cx) o.ctx = cx;
     o.snap = (f.snap || []).map((x, k, a) => snapC(x, k, full, k ? a[0] : null));
     o.top = (f.top || []).map((r) => topC(r, inPage, snip && rel));
@@ -198,7 +277,7 @@ const waitsCheck = (st) => {
   if (met !== WAITS_MET) { WAITS_MET = met; pcWrite(); }
 };
 const pcWrite = () => {
-  const open = flagOpen(), i = flagIssue();
+  const open = flagOpen().filter((f) => flagReady(f)), i = flagIssue();
   const rev = flagDue(open, i) ? `${open.length ? Math.max(...open.map((f) => f.id)) : 0}|${i ? i.t : 0}` : "";
   // task 28: waits that are met change rev too, so the PC job wakes and starts them (it reads `met`)
   const j = JSON.stringify({ rev: WAITS_MET ? `${rev || "0|0"}|w:${WAITS_MET}` : rev, last: LAST_SEARCH, met: WAITS_MET ? WAITS_MET.split(",") : [] });

@@ -48,7 +48,8 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   flag.click();
   const box = document.getElementById("ct-flagbox");
   expect(box.querySelectorAll(".ct-flag-cat").length).toBe(C.FLAG_CATS.length);
-  expect(box.querySelector(".ct-flag-ver").textContent).toMatch(/^clean-titles v\d+/);
+  expect(box.querySelector(".ct-flag-ver")).toBe(null); // v236: no version text in the row
+  expect(box.querySelector(".ct-flag-acts").textContent.includes("clean-titles")).toBe(false);
   box.querySelector('[data-cat="order"]').click();
   box.querySelector("textarea").value = "nike.com should be first";
   box.dispatchEvent(new win.Event("submit", { cancelable: true }));
@@ -93,7 +94,8 @@ test("flag: a fixed report is told once, wherever degoog is opened first", () =>
 
 test("⚑ categories and context: server and page agree, junk dropped", () => {
   expect(SC).toEqual(C.FLAG_CATS);
-  expect(sCats(["order", "x", "order", "spam"])).toEqual(["order", "spam"]);
+  expect(sCats(["order", "x", "order", "slow", "spam"])).toEqual(["order", "slow"]); // v236: 4 chips; old ids dropped
+  expect(C.FLAG_CATS.map((c) => c[1])).toEqual(["Missing result", "Wrong order", "Outdated", "Slow"]);
   expect(sCats(null)).toEqual([]);
   const raw = { vw: 390.4, vh: 844, dpr: 3, phone: 1, load: { page: 812.6, results: "1500", bad: "x" }, boxes: [{ box: "results-list > result-item", n: 10 }, { box: "" }] };
   const want = { ver: "", vw: 390, vh: 844, dpr: 3, phone: true, load: { page: 813, results: 1500 }, boxes: [{ box: "results-list > result-item", n: 10 }], passes: { list: 12 }, batches: 4 };
@@ -438,4 +440,38 @@ test("flag: one-time re-send (task 47): sent-but-unfixed reports wait again, onc
   F.list[0].handed = 9;
   expect(flagResend(F, FLAG_RESEND, {})).toBe(0); // same token: never again
   expect(F.list[0].handed).toBe(9);
+});
+
+// ===== v236 (NEXT task 36): pictures of the screen =====
+import { shotPart, shotSeal, shotOpen, shotLinks, flagReady, SHOT_WAIT } from "../files/index.js";
+const pngOf = (w, h) => { const b = Buffer.alloc(64); b.writeUInt32BE(0x89504e47, 0); b.writeUInt32BE(0x0d0a1a0a, 4); b.writeUInt32BE(13, 8); b.write("IHDR", 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
+test("v236 ⚑ picture: parts -> PNG on the server, its size from the PNG, report waits for it at most SHOT_WAIT", () => {
+  const F = { list: [{ id: 111, t: 1000, saved: 1000, cid: "c1", shotsWant: 2, q: "q" }] };
+  expect(flagReady(F.list[0], 2000)).toBe(false);
+  expect(flagReady(F.list[0], 1000 + SHOT_WAIT)).toBe(true); // goes without them after the wait
+  const b64 = pngOf(390, 844).toString("base64"), half = Math.ceil(b64.length / 2);
+  expect(shotPart(F, { cid: "nope", state: "closed", i: 0, n: 1, part: b64 })).toBe("no report");
+  expect(shotPart(F, { cid: "c1", state: "closed", i: 1, n: 2, part: b64.slice(half), w: 1, h: 1 })).toBe("");
+  expect(shotPart(F, { cid: "c1", state: "closed", i: 0, n: 2, part: b64.slice(0, half) })).toBe("done");
+  expect(F.list[0].shots.closed).toMatchObject({ w: 390, h: 844, bytes: 64 });
+  expect(flagReady(F.list[0], 2000)).toBe(false);
+  expect(shotPart(F, { cid: "c1", state: "open", err: "svg would not load", ms: 30 })).toBe("done");
+  expect(F.list[0].shots.open).toEqual({ err: "svg would not load", ms: 30 });
+  expect(flagReady(F.list[0], 2000)).toBe(true);
+  expect(shotPart(F, { cid: "c1", state: "open", i: 0, n: 1, part: "<script>" })).toBe("done"); // already there: ignored
+  expect(shotPart({ list: [{ id: 2, cid: "c2" }] }, { cid: "c2", state: "open", i: 0, n: 1, part: "@@" })).toBe("bad part");
+  // a report without pictures (old page) is ready at once
+  expect(flagReady({ id: 3, t: 5 }, 6)).toBe(true);
+});
+test("v236 ⚑ picture: encrypted hand-off round trip, link + key in the prompt, upload failure named", async () => {
+  const png = pngOf(1280, 800), { blob, key } = shotSeal(png);
+  expect(blob.includes(png.subarray(12, 24))).toBe(false); // ntfy sees no PNG
+  expect(shotOpen(blob, key).equals(png)).toBe(true);
+  expect(() => shotOpen(blob, shotSeal(png).key)).toThrow(); // another key fails, never garbage
+  const f = { id: 222, t: 0, q: "q", type: "web", cats: [], note: "n", shots: { open: { err: "timeout", ms: 4000 } } };
+  const links = await shotLinks(f, async () => "https://ntfy.sh/file/abc.bin");
+  expect(links).toEqual([{ s: "open", err: "timeout", ms: 4000 }]);
+  const p = flagPrompt([{ ...f, links: [{ s: "closed", w: 390, h: 844, ms: 300, url: "https://ntfy.sh/file/abc.bin", k: key }] }], "");
+  expect(p).toContain("shot.sh"); expect(p).toContain("https://ntfy.sh/file/abc.bin"); expect(p).toContain(key);
+  expect(flagPrompt([{ ...f }], "")).not.toContain("shot.sh");
 });

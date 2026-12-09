@@ -106,12 +106,29 @@ export const routes = [
       const at = +b.at > now - 7 * 864e5 && +b.at <= now ? +b.at : now;
       // ids stay unique even for two saves in the same millisecond
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
-      F.list.push({ id, t: at, q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
+      // shots: how many pictures of the screen follow (/flagshot); the report waits for them up to SHOT_WAIT
+      const shotsWant = Math.max(0, Math.min(2, Math.round(+b.shots || 0)));
+      F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
         page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
-      if (F.list.length > 500) F.list = F.list.slice(-500);
+      if (F.list.length > 500) { F.list = F.list.slice(-500); shotPrune(F.list); }
       saveFlags(); pcWrite(); statusSoon();
+      // its pictures didn't all come: it goes without them once SHOT_WAIT is over (the PC's watcher wakes on pc.json)
+      if (shotsWant && cid) { const w = setTimeout(() => pcWrite(), SHOT_WAIT + 500); if (w.unref) w.unref(); }
       return jsonOut({ n: flagCount() });
+    },
+  },
+  {
+    // One part of a ⚑'s picture of the screen (page/06 shotSend): {cid, state, i, n, part, w, h, ms} or {cid, state, err}
+    method: "post",
+    path: "/flagshot",
+    async handler(req) {
+      let b = {};
+      try { b = await req.json(); } catch {}
+      const F = readFlags(), r = shotPart(F, b);
+      if (r === "done") { saveFlags(); pcWrite(); }
+      // unknown report (already pruned) or a bad part: answered as done, so the page doesn't keep sending it
+      return jsonOut({ ok: true, ...(r && r !== "done" ? { why: r } : {}) });
     },
   },
   {
@@ -119,7 +136,8 @@ export const routes = [
     method: "post",
     path: "/flags",
     async handler(req) {
-      const open = flagOpen(), i = flagIssue();
+      // a report still waiting for its pictures (at most SHOT_WAIT) isn't sent yet
+      const open = flagOpen().filter((f) => flagReady(f)), i = flagIssue();
       // The PC job's reason a send failed (v106): shown on /status, so a check from any device sees it (no PC log)
       const why = new URL(req.url).searchParams.get("why");
       if (why !== null) { FLAG_JOB.why = String(why).slice(0, 300); FLAG_JOB.whyAt = Date.now(); statusSoon(); return jsonOut({ ok: true }); }
@@ -140,7 +158,11 @@ export const routes = [
       // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
-      if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now(); const pk = flagPick(open, i ? i.text : ""), prompt = (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
+      if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now();
+        // each picture as an encrypted ntfy link + key (uploaded once per 2 h; a failure is named in the prompt instead)
+        const withShots = [];
+        for (const f of open) withShots.push(f.shots && Object.keys(f.shots).length ? { ...f, links: await shotLinks(f, shotPut) } : f);
+        const pk = flagPick(withShots, i ? i.text : ""), prompt = (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },
@@ -150,7 +172,7 @@ export const routes = [
     path: "/fixednews",
     async handler() {
       const F = readFlags(), n0 = F.list.length, items = fixedNews(F.list, CT_FIXED);
-      F.list = flagPrune(F.list);
+      F.list = flagPrune(F.list); shotPrune(F.list);
       if (items.length || F.list.length !== n0) saveFlags();
       return jsonOut({ items });
     },

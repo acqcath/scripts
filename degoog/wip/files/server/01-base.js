@@ -1,6 +1,6 @@
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
