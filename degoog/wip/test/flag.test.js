@@ -475,3 +475,16 @@ test("v236 ⚑ picture: encrypted hand-off round trip, link + key in the prompt,
   expect(p).toContain("shot.sh"); expect(p).toContain("https://ntfy.sh/file/abc.bin"); expect(p).toContain(key);
   expect(flagPrompt([{ ...f }], "")).not.toContain("shot.sh");
 });
+
+test("status feed quota (v237): only key changes post at once, the rest every 20 min, force = changed or 1 h old", async () => {
+  const srv = await import("../files/index.js");
+  const a = JSON.stringify({ ver: "v1", flags: 0, eng: { x: 1 } }), b = JSON.stringify({ ver: "v1", flags: 0, eng: { x: 2 } }), c = JSON.stringify({ ver: "v1", flags: 1, eng: { x: 2 } });
+  const t = 1e12, st = { last: a, lastKey: srv.statusKey(a), at: t };
+  expect(srv.statusWhen(t + 60e3, { ...st, txt: a, force: true }).post).toBe(false); // a PC wake with nothing new
+  expect(srv.statusWhen(t + 3601e3, { ...st, txt: a, force: true }).post).toBe(true);
+  const h = srv.statusWhen(t + 60e3, { ...st, txt: b }); // an engine flip: held, retried once the gap is over
+  expect(h.post).toBe(false); expect(h.at).toBe(19 * 60e3);
+  expect(srv.statusWhen(t + 20 * 60e3, { ...st, txt: b }).post).toBe(true);
+  expect(srv.statusWhen(t + 1000, { ...st, txt: c }).post).toBe(true); // a report waiting: at once
+  expect(srv.statusWhen(t + 1000, { ...st, txt: c, quiet: t + 5000 }).post).toBe(false); // after a 429
+});

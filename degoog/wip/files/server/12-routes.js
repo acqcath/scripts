@@ -58,29 +58,54 @@ const ntfy = async (topic, body) => {
   const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
+// Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
+// IP, shared with ⚑ pictures (09-flags.js) and the PC's own fallback post. Before, every PC job wake forced a post
+// (push=1), an engine flapping posted each flip and the -stats parts went every 30 min. Now: the status topic posts
+// at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 20 min (a force =
+// only "post if changed or > 1 h old"); -stats every 2 h; after a 429 nothing posts until ntfy's day turns (00:00
+// UTC), the reason stays on /status and the PC is told not to post it from Windows either (same IP, same quota).
+const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "issue", "needsPc"];
+const STATUS_GAP = 20 * 60e3;
+export const statusKey = (txt) => { try { const o = JSON.parse(txt); return JSON.stringify(STATUS_NOW.map((k) => o[k] ?? null)); } catch { return txt; } };
+export const statusWhen = (now, s) => {
+  // -> {post: bool, at?: ms to try again}; s = {txt, last, lastKey, at, quiet, force}
+  if (s.quiet && now < s.quiet) return { post: false, quiet: true };
+  if (s.txt === s.last && now - s.at < (s.force ? 3600e3 : 5.5 * 3600e3)) return { post: false, same: true };
+  if (statusKey(s.txt) !== s.lastKey || !s.at) return { post: true };
+  if (now - s.at >= STATUS_GAP) return { post: true };
+  return { post: false, at: s.at + STATUS_GAP - now };
+};
+const nextUtcDay = (now) => { const d = new Date(now); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) + 60e3; };
 const statusPush = async (force) => {
   statusT = 0;
   if (!statusReal()) return { ok: false, why: "test" };
   let txt = "";
+  const now = Date.now();
+  if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
   try {
     const s = await statusText(); txt = s.core;
-    const parts = s.parts.join("\n"), age = Date.now() - statusPush.statsAt;
-    if (parts && (age > 5.5 * 3600e3 || (age > 1800e3 && parts !== statusPush.stats))) {
+    const parts = s.parts.join("\n"), age = now - statusPush.statsAt;
+    if (parts && (age > 5.5 * 3600e3 || (age > 2 * 3600e3 && parts !== statusPush.stats))) {
       for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
-      statusPush.stats = parts; statusPush.statsAt = Date.now();
+      statusPush.stats = parts; statusPush.statsAt = now;
     }
-    if (!force && txt === statusLast && Date.now() - statusPush.at < 5.5 * 3600e3) return { ok: true, txt, same: true };
+    const w = statusWhen(now, { txt, last: statusLast, lastKey: statusPush.key, at: statusPush.at, force });
+    if (!w.post) {
+      if (w.at && !statusT) { statusT = setTimeout(statusPush, w.at + 1000); statusT.unref && statusT.unref(); }
+      return { ok: true, txt, same: !!w.same, held: !!w.at };
+    }
     await ntfy(STATUS_TOPIC, txt);
-    statusLast = txt; statusPush.at = Date.now(); STATUS_ERR.why = ""; STATUS_ERR.at = 0;
+    statusLast = txt; statusPush.key = statusKey(txt); statusPush.at = now; STATUS_ERR.why = ""; STATUS_ERR.at = 0;
     return { ok: true, txt };
   } catch (e) {
     STATUS_ERR.why = String((e && (e.cause && e.cause.code ? `${e.message} (${e.cause.code})` : e.message)) || e).slice(0, 200); STATUS_ERR.at = STATUS_ERR.at || Date.now();
+    if (/ntfy http 429/.test(STATUS_ERR.why)) { statusPush.quiet = nextUtcDay(now); return { ok: true, quiet: true, why: STATUS_ERR.why }; }
     // one more try in a minute (a restart's first seconds can lack a network); later changes post again anyway
     if (!statusPush.retry) { statusPush.retry = setTimeout(() => { statusPush.retry = 0; statusPush(); }, 60000); statusPush.retry.unref && statusPush.retry.unref(); }
     return { ok: false, txt, why: STATUS_ERR.why };
   }
 };
-statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = "";
+statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;
 // a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
 const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
 globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering
