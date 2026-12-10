@@ -487,10 +487,22 @@ test("v231: one field list per kind, no redundant labels, Price from shops, name
   // server: one price per shop page; a clear majority wins, otherwise the range
   const srv = await import("../files/index.js");
   const pg = (...ps) => ({ offers: ps.map((p) => ({ p, cur: "USD" })) });
-  expect(srv.shopPrice([pg(329), pg(329, 340), pg(349)])).toEqual({ lo: 329, hi: 329, cur: "USD", list: true });
-  expect(srv.shopPrice([pg(329), pg(349)])).toEqual({ lo: 329, hi: 349, cur: "USD", list: true });
+  expect(srv.shopPrice([pg(329), pg(329, 340), pg(349)])).toEqual({ lo: 329, hi: 329, cur: "USD", list: true, us: [] });
+  expect(srv.shopPrice([pg(329), pg(349)])).toEqual({ lo: 329, hi: 349, cur: "USD", list: true, us: [] });
   expect(srv.shopPrice([{ offers: [] }])).toBe(null);
-  expect(srv.shopPrice([pg(329), pg(349), pg(39)])).toEqual({ lo: 329, hi: 349, cur: "USD", list: true }); // a $39 accessory listing is not the range
+  expect(srv.shopPrice([pg(329), pg(349), pg(39)])).toEqual({ lo: 329, hi: 349, cur: "USD", list: true, us: [] }); // a $39 accessory listing is not the range
+  // task 41 (Round 2 rule 13): each fact knows the result pages it came from: the price's shops (not the outlier's),
+  // the rating's page, a spec's page; the card keeps them for the tap
+  const at = (u, ru, ...ps) => ({ ...pg(...ps), url: u, ru });
+  expect(srv.shopPrice([at("https://a.ex/x", "https://a.ex/x?r=1", 329), at("https://b.ex/x", "", 349), at("https://c.ex/x", "", 39)]).us).toEqual(["https://a.ex/x?r=1", "https://b.ex/x"]);
+  expect(srv.shopPrice([at("https://a.ex/x", "", 329), at("https://b.ex/x", "", 329), at("https://c.ex/x", "", 349)]).us).toEqual(["https://a.ex/x", "https://b.ex/x"]);
+  const it = (host, o) => ({ name: "Yamaha DBR10", brand: "Yamaha", host, url: `https://${host}/dbr10`, img: "", pic: "", specs: [], offers: [], rating: null, rel: "", id: "", ...o });
+  const mv = srv.productMerge([it("shop.ex", { offers: [{ p: 329, cur: "USD" }], specs: [["Power", "700 W"]] }), it("rev.ex", { rating: { v: 4.6, n: 50 } })]);
+  expect(mv.u).toEqual({ Price: ["https://shop.ex/dbr10"], Rating: ["https://rev.ex/dbr10"], "Made by": ["https://shop.ex/dbr10"], Power: ["https://shop.ex/dbr10"] });
+  const gl = A.prodGlance(mv, "yamaha dbr10");
+  expect(gl.facts.find((f) => f.k === "Rating").u).toEqual(["https://rev.ex/dbr10"]);
+  expect(gl.facts.find((f) => f.k === "Power").u).toEqual(["https://shop.ex/dbr10"]);
+  expect(A.ldGlance({ kind: "recipe", title: "Pancakes", url: "https://r.ex/p", ru: "https://r.ex/p?a", facts: [["Total time", "20 min"], ["Serves", "4"]] }, "pancakes").facts[0].u).toEqual(["https://r.ex/p?a"]);
   // Wikidata: a programming language is software; a film's duration is Length; a game's developer is Made by
   const snak = (value) => ({ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value } } }), item = (id) => snak({ "entity-type": "item", id });
   const lang = srv.kpPlan({ claims: { P31: [item("Q9143")], P287: [item("Q1")], P348: [snak("3.13")] } });

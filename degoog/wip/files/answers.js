@@ -784,7 +784,7 @@ export const kindFacts = (kind0, facts) => {
   const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
   for (const f of fs) {
     const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
-    if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
+    if (lab && !by.has(lab)) by.set(lab, f.u && f.u.length ? { k: lab, v: f.v, u: f.u } : { k: lab, v: f.v });
   }
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
   if (kind !== "product") return out;
@@ -907,6 +907,9 @@ export const prodGlance = (p, q) => {
   if (p.rel) facts.push({ k: "Released", v: p.rel });
   if (p.brand) facts.push({ k: "Made by", v: p.brand });
   for (const [k, v] of p.specs || []) facts.push({ k, v });
+  // task 41 (Round 2 rule 13): each fact keeps the result pages it came from (server productMerge u), for the tap
+  const su = p.u && typeof p.u === "object" ? p.u : {};
+  for (const f of facts) { const us = su[f.k]; if (Array.isArray(us) && us.length) f.u = us.filter((x) => typeof x === "string" && /^https?:\/\//.test(x)).slice(0, 6); }
   let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(p.url || "");
   return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(kindFacts("product", facts), q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
@@ -920,7 +923,7 @@ const LD_WHAT = { recipe: "Recipe", film: "Film", book: "Book", software: "App",
 export const ldGlance = (d, q) => {
   const kind = d && LD_KIND[d.kind];
   if (!kind || !d.title) return null;
-  const facts = glanceFacts(kindFacts(kind, (d.facts || []).map(([k, v]) => ({ k, v }))), q, d.title);
+  const from = [d.ru, d.url].find((x) => /^https?:\/\//.test(x || "")), facts = glanceFacts(kindFacts(kind, (d.facts || []).map(([k, v]) => (from ? { k, v, u: [from] } : { k, v }))), q, d.title);
   if (facts.length < 2) return null;
   let host = ""; try { host = new URL(d.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(d.url || "");

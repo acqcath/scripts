@@ -789,7 +789,7 @@ test("product: JSON-LD read and merged across pages", () => {
   expect(p.img).toBe("https://usa.yamaha.com/dbr10.jpg");
   expect(p.price).toBeNull(); // v104: stores' prices never shown, and the maker page lists none
   const makerPriced = productFrom(ld({ "@type": "Product", name: "DBR10 Powered Speaker", brand: "Yamaha", offers: { price: 329, priceCurrency: "USD" } }), "https://usa.yamaha.com/dbr10");
-  expect(productMerge([shop, makerPriced], [0.9, 0.8]).price).toEqual({ lo: 329, hi: 329, cur: "USD", list: true }); // the maker's list price
+  expect(productMerge([shop, makerPriced], [0.9, 0.8]).price).toEqual({ lo: 329, hi: 329, cur: "USD", list: true, us: ["https://usa.yamaha.com/dbr10"] }); // the maker's list price
   expect(p.rating.n).toBe(312);
   expect(p.rel).toMatch(/2016/);
   expect(p.specs[0]).toEqual(["Power", "700 W"]);

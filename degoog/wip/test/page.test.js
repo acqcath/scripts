@@ -1540,6 +1540,24 @@ test("page v212: spare card lines = questions answered in place; a tapped fact l
   expect(lit[0].textContent).toContain("1,280 m");
   expect(r.errors).toEqual([]);
 });
+// task 41 (Round 2 rule 13): a product fact that knows its source pages lights exactly those results, even when
+// their text doesn't carry the value (the price is in the shop page's JSON-LD, not its snippet)
+test("task 41: a tapped product fact lights the result pages it came from", async () => {
+  const res = [
+    { url: "https://forum.example.org/t/zx40", title: "Acme ZX40 thoughts", snippet: "Thinking about the Acme ZX40 for small gigs." },
+    { url: "https://shop.example.com/acme-zx40", title: "Acme ZX40 Powered Speaker", snippet: "Free delivery on the Acme ZX40." },
+    { url: "https://store2.example.net/zx40", title: "ZX40 by Acme", snippet: "In stock now." },
+  ];
+  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://shop.example.com/acme-zx40", price: { lo: 329, hi: 349, cur: "USD" }, rating: null, specs: [["Power", "700 W"]], rel: "", from: ["shop.example.com", "store2.example.net"],
+    u: { Price: ["https://shop.example.com/acme-zx40", "https://store2.example.net/zx40/"], Power: ["https://store2.example.net/zx40"] } };
+  const { document, errors } = await run("acme zx40", { res, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
+  const f = [...document.querySelectorAll("#at-a-glance .ct-tb-f")];
+  const price = f.find((x) => x.textContent.startsWith("Price"));
+  expect(price.dataset.u).toBe("https://shop.example.com/acme-zx40 https://store2.example.net/zx40/");
+  price.click();
+  expect([...document.querySelectorAll("#results-list .result-item.ct-lit")].map((x) => x.querySelector("a.result-title").href)).toEqual(["https://shop.example.com/acme-zx40", "https://store2.example.net/zx40"]);
+  expect(errors).toEqual([]);
+});
 // v221 (Alex 2026-12-07: "the page is so cufking slow rn", the browser's "this page is slowing down"): the folded row
 // was rewritten in every pass, and that write started the next pass, forever. A pass with nothing new writes nothing
 test("v221: a pass with nothing new leaves the folded row alone (no redraw loop)", async () => {

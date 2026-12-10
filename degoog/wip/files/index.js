@@ -174,7 +174,7 @@ export const kindFacts = (kind0, facts) => {
   const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
   for (const f of fs) {
     const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
-    if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
+    if (lab && !by.has(lab)) by.set(lab, f.u && f.u.length ? { k: lab, v: f.v, u: f.u } : { k: lab, v: f.v });
   }
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
   if (kind !== "product") return out;
@@ -1253,12 +1253,14 @@ const nameKey = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/
 // word of one name is in the other). The maker's own page (host carries the brand) leads name, picture, specs.
 // The maker's own list price (v104, the user: no store prices): its page's lowest offer in its main currency; no maker
 // page = no price
-const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true } : null; };
+// a product page's result URL (the one shown in the list), else its own
+const pgUrl = (m) => (m && (m.ru || m.url)) || "";
+const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true, us: [pgUrl(m)].filter(Boolean) } : null; };
 // v231 (SNIPPETS Round 2 rules 6 + 10: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
 // among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
 // pages) = that price, otherwise the range lo–hi, never one shop at random
 export const shopPrice = (ps) => {
-  const one = (ps || []).map((m) => (m && m.offers && m.offers.length ? [...m.offers].filter((o) => o.p > 0).sort((a, b) => a.p - b.p)[0] : null)).filter(Boolean);
+  const one = (ps || []).map((m) => { const o = m && m.offers && m.offers.length ? [...m.offers].filter((x) => x.p > 0).sort((a, b) => a.p - b.p)[0] : null; if (m) Object.defineProperty(m, "_lo", { value: o, configurable: true }); return o; }).filter(Boolean);
   if (!one.length) return null;
   const cn = {}; for (const o of one) cn[o.cur] = (cn[o.cur] || 0) + 1;
   const cur = Object.keys(cn).sort((a, b) => cn[b] - cn[a])[0], all = one.filter((o) => o.cur === cur).map((o) => o.p).sort((a, b) => a - b);
@@ -1266,8 +1268,10 @@ export const shopPrice = (ps) => {
   const med = all[Math.floor(all.length / 2)], xs = all.filter((x) => x >= med / 2 && x <= med * 2);
   const vn = {}; for (const x of xs) vn[x] = (vn[x] || 0) + 1;
   const top = Object.keys(vn).sort((a, b) => vn[b] - vn[a])[0];
-  if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true };
-  return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true };
+  // task 41 (Round 2 rule 13, tap a fact = the result it came from): us = the pages whose price made the value
+  const at = (ok) => (ps || []).filter((m, i) => one.includes(m && m._lo) && ok(m._lo)).map(pgUrl).filter(Boolean);
+  if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true, us: at((o) => o.cur === cur && o.p === Number(top)) };
+  return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true, us: at((o) => o.cur === cur && xs.includes(o.p)) };
 };
 export const productMerge = (items, score = []) => {
   const xs = items.map((p, i) => p && { ...p, s: typeof score[i] === "number" ? score[i] : null }).filter(Boolean);
@@ -1282,11 +1286,16 @@ export const productMerge = (items, score = []) => {
   const maker = bk && same.find((p) => p.host.replace(/[^a-z0-9]/g, "").includes(bk));
   const lead = maker || best;
   const rated = same.filter((p) => p.rating).sort((a, b) => (b.rating.n || 0) - (a.rating.n || 0))[0];
-  const specs = [];
-  for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) specs.push([k, v]);
-  const rels = same.map((p) => p.rel).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const specs = [], su = {};
+  for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) { specs.push([k, v]); su[k] = [pgUrl(p)]; }
+  const relP = same.filter((p) => p.rel).sort((a, b) => Date.parse(a.rel) - Date.parse(b.rel))[0];
+  const brandP = lead.brand ? lead : best;
+  // task 41 (Round 2 rule 13): u = each fact's source pages (result URLs), so a tap on the fact lights that result
+  const price = maker ? listPrice(maker) : shopPrice(same);
+  const u = { Price: price && price.us, Rating: rated && [pgUrl(rated)], Released: relP && [pgUrl(relP)], "Made by": brandP.brand && [pgUrl(brandP)], ...su };
+  for (const k of Object.keys(u)) if (!u[k] || !u[k].length) delete u[k];
   return { name: lead.name, brand: lead.brand || best.brand, img: lead.img || (same.find((p) => p.img) || {}).img || "", url: lead.url, pic: lead.pic || "",
-    price: maker ? listPrice(maker) : shopPrice(same), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
+    price, rating: rated ? rated.rating : null, specs, rel: relP ? relP.rel : "", from: same.map((p) => p.host), u };
 };
 const PROD_HOPS = 4;
 // -> {html, url}, {blocked: true} (refused, robot check, or a host skipped for blocking), or null
@@ -1338,8 +1347,9 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const pg = await pageHtml(x.u, check, x.t).catch(() => null);
     if (pg && pg.blocked) { lost = true; lostH.push(x.h); return null; }
     const p = pg ? productFrom(pg.html, pg.url) : null;
+    if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
-    if (pg && pg.html && !p) try { const d = qvFrom(pg.html, pg.url); if (d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url }; } catch {}
+    if (pg && pg.html && !p) try { const d = qvFrom(pg.html, pg.url); if (d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
   // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
