@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 04:42 ET, done by about Thu 04:49 ET.
 - Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
 
