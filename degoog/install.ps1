@@ -6273,8 +6273,8 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v268
-const CT_VER = "v268";
+// clean-titles v269
+const CT_VER = "v269";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -11358,8 +11358,7 @@ const skel = (root) => {
 // v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): a picture that
 // hasn't loaded has no height, so its tile was only a title line. Every tile now gets its frame at once: the
 // shape this tab's pictures had last time on this device (skel store), shimmering. When the picture arrives
-// off screen the tile takes its true shape; on screen it keeps the frame (the picture shown whole inside it), so
-// nothing you're looking at moves.
+// the tile takes its true shape (v269: on screen too; the frame lasts only until the picture loads).
 const frameAR = () => {
   const w = document.getElementById("results-list")?.clientWidth || innerWidth, t = skelGet()[skelKey(w)];
   const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 0.7; // v249: never a square when nothing is learned yet
@@ -11378,8 +11377,9 @@ const picLoad = (el) => {
   const done = () => {
     im.classList.remove("ct-ld");
     if (!wrap) return;
-    const r = wrap.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) { wrap.classList.remove("ct-frame"); wrap.style.removeProperty("--ct-ar"); }
+    // v269 (task 64, Alex: "completely get rid of that square bullshit"): every tile takes its picture's true shape
+    // the moment it loads, on screen too; the frame only lasts until then
+    wrap.classList.remove("ct-frame"); wrap.style.removeProperty("--ct-ar");
   };
   im.addEventListener("load", done, { once: true });
   im.addEventListener("error", done, { once: true });
@@ -14589,7 +14589,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 @media (prefers-reduced-motion: reduce) { :is(.ct-skb, .ct-skb-in, .ct-skt, .ct-ai-line, .skeleton-line) { animation: none; } }
 img.ct-ld { opacity: 0 !important; }
-/* A picture tile's frame before (and, on screen, after) its picture arrives: the expected shape, picture whole inside */
+/* A picture tile's frame until its picture arrives (v269: dropped on load, everywhere): the expected shape, picture whole inside */
 .image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }
 /* v249 (task 55; Alex: "images should not be squares"): pictures are never cropped. v238/v241's cover is undone: the
    picture sits whole inside its frame (v148); the frame keeps its shape while on screen, so nothing moves */
@@ -15371,7 +15371,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v268): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v269): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

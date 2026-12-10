@@ -852,8 +852,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `skelLearn` :169
   - `skelDefRows` :201
   - `skel` :206
-  - `frameAR` :269
-  - `picLoad` :274
+  - `frameAR` :268
+  - `picLoad` :273
   - `thumbLoad` :295
   - `noUsage` :307
 
@@ -1335,7 +1335,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Loading placeholders in the shape of what comes (script :1070
 - v258 (task 50, ⚑ 1796781129661 :1073
 - v237 ⚑ "loading screens not unified across all tabs" :1081
-- A picture tile's frame before (and, on screen, after) its picture arrives :1091
+- A picture tile's frame until its picture arrives (v269 :1091
 - v249 (task 55; Alex :1093
 - "Fixed" note (page/06 fixedNote) :1101
 - The tab row and the Tools fields under it always sit above the results for taps :1112
