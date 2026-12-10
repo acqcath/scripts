@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 04:49 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 08:15 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,12 +8,13 @@ Nothing.
 
 ## Running now
 
-- Task 42: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 04:43 ET, done by about Thu 04:50 ET.
-- Task 80: Task 77 leftovers (v280 shipped the intent gate, per-topic cold start N=5, top1 fixed and +-3 bound,…. Started Thu 04:43 ET, done by about Thu 04:50 ET.
+- Task 42: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 08:15 ET, done by about Thu 08:22 ET.
+- Task 80: Task 77 leftovers (v280 shipped the intent gate, per-topic cold start N=5, top1 fixed and +-3 bound,…. Started Thu 08:14 ET, done by about Thu 08:21 ET.
+- Task 76: Right expectations before anything loads (Alex 2026-12-10: 'give users good expectations like where they will…. Started Thu 08:14 ET, done by about Thu 08:21 ET.
+- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 08:14 ET, done by about Thu 08:21 ET.
 
 ## Queued next
 
-- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **images** · task 65 (waiting): (Lanes can't read ntfy: read probe.m65 in degoog/STATUS.md "## Measurements" (v281), regenerated ~1 min after…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
@@ -23,7 +24,6 @@ Nothing.
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 24 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
 - **topbox** · task 72 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
-- **topbox** · task 76 (ready): Right expectations before anything loads (Alex 2026-12-10: 'give users good expectations like where they will…
 - **topbox** · task 81 (ready): DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…
 - **typo** · task 78 (waiting): Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…
 
@@ -40,7 +40,7 @@ Nothing.
 
 ## PC
 
-Last status post Thu 04:48 ET, version v281.
+Last status post Thu 07:48 ET, version v281.
 
 ## Measurements
 
