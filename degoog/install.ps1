@@ -5987,8 +5987,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v263
-const CT_VER = "v263";
+// clean-titles v264
+const CT_VER = "v264";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9415,6 +9415,16 @@ const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.pars
 // /embed shares kp.ms, which the page's own ask doesn't)
 // v262: the typo answer likewise (server/11 fixWith, inline.js __ctFIXW), so a fast tab (Images) has it in the same pass
 const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.parse(e.sig).q || "").toLowerCase().replace(/\s+/g, " ").trim(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
+// Images row (task 60): each thumbnail's width / height once loaded (by its address), so the Web tab's row draws its
+// tiles in their true shapes from the start; the browser's cache then serves the row's own <img> at once
+const IMRAT = new Map();
+const imPre = (u) => {
+  if (!u || IMRAT.has(u)) return;
+  IMRAT.set(u, 0); if (IMRAT.size > 200) IMRAT.delete(IMRAT.keys().next().value);
+  const i = new Image(); i.decoding = "async";
+  i.onload = () => { if (i.naturalWidth && i.naturalHeight) IMRAT.set(u, Math.min(2, Math.max(0.5, i.naturalWidth / i.naturalHeight))); };
+  i.src = u;
+};
 const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
@@ -9459,6 +9469,7 @@ const earlyStart = () => {
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
     // of the formats (1 / number of formats). No AI answer: picture searches only, as before.
+    // (imPre / IMRAT: top of this file)
     const imgGo = () => {
       if (early.get("img")?.key === key) return;
       const e = { key, data: undefined };
@@ -9468,6 +9479,8 @@ const earlyStart = () => {
           e.data = j && Array.isArray(j.results) ? j : null;
           // Image AI scores the row's pictures now, in parallel with the web results
           if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]); }
+          // task 60: the row's first pictures load now too, so their tiles are drawn in their true shapes (IMRAT)
+          if (e.data) for (const x of e.data.results.slice(0, 16)) imPre(x && x.thumbnail);
         }, () => { e.data = null; });
     };
     // One search of another degoog type (news, forums, science), kept for this page as early[name]
@@ -10141,7 +10154,7 @@ const snapName = (n) => {
 // vv h top (visible area) | sc y (page scroll) | f / b name (focus / blur) | d x y name near (finger down; near = the
 // tappable thing within 16 px when the finger missed one) | c name (click) | m name top h (a plugin element moved or
 // changed size) | x v name dy dh (layout shift) | e text (page error) | p name (the browser took the finger for a pan or
-// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row). `base` = the visible area and scroll at the window's start.
+// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row) | k name (typing in a field, task 60). `base` = the visible area and scroll at the window's start.
 const REC = { ev: [], base: {}, sid: "" };
 const recPush = (...a) => {
   const now = performance.now();
@@ -10171,6 +10184,9 @@ const recDump = () => {
   let hsAt = 0;
   document.addEventListener("scroll", (e) => { const t = e.target; if (!t || t === document || t.nodeType !== 1) return; const n = performance.now(); if (n - hsAt < 150) return; hsAt = n; recPush("hs", snapName(t), Math.round(t.scrollLeft || 0)); }, P);
   addEventListener("focusin", (e) => recPush("f", snapName(e.target)), P);
+  // k name: typing in a field (task 60: what makes a scroll "while typing"); at most one entry per 250 ms
+  let kAt = 0;
+  addEventListener("input", (e) => { const n = performance.now(); if (n - kAt < 250) return; kAt = n; recPush("k", snapName(e.target)); }, P);
   addEventListener("focusout", (e) => recPush("b", snapName(e.target)), P);
   const TAPPABLE = "button, a[href], input, textarea, select, label, summary, [role=button], [tabindex]:not([tabindex='-1'])";
   addEventListener("pointerdown", (e) => {
@@ -10192,12 +10208,15 @@ const recBox = (el) => { try { const ro = new ResizeObserver(() => { if (!el.isC
 const TAPRE = /^(button|a|label|summary)(?=[#.]|$)/;
 const recBugs = (ev, base, end) => {
   const out = [];
-  let typing = "", y = base && base.sc ? base.sc[0] : 0;
+  let typing = "", keyAt = -1e9, y = base && base.sc ? base.sc[0] : 0;
   for (let i = 0; i < ev.length; i++) {
     const [t, k, a, b, c, d] = ev[i];
-    if (k === "f") typing = /^textarea|^input/.test(a) ? a : "";
+    // task 60: "while typing" = within 1.5 s of a key/input in the focused field; a wheel or finger scroll with the
+    // box merely focused (30 false reports from one smooth wheel scroll) is the user scrolling, not a bug
+    if (k === "f") { typing = /^textarea|^input/.test(a) ? a : ""; keyAt = -1e9; }
     else if (k === "b") typing = "";
-    else if (k === "sc") { if (typing && Math.abs(y - a) > 2) out.push(`page scrolled while typing in ${typing}: ${y} -> ${a}`); y = a; }
+    else if (k === "k") { if (a === typing) keyAt = t; }
+    else if (k === "sc") { if (typing && t - keyAt <= 1500 && Math.abs(y - a) > 2) out.push(`page scrolled while typing in ${typing}: ${y} -> ${a}`); y = a; }
     else if (k === "d") {
       const nx = ev.slice(i + 1).find((x) => x[1] === "c" || x[1] === "d");
       // anything recorded within 1 s (a click, focus, a box moving, a scroll) = the tap did something
@@ -10217,26 +10236,6 @@ const snapTake = (state) => {
   const out = [], bugs = [], W = innerWidth, H = innerHeight, vv = window.visualViewport;
   const R = (r) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
   const own = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(" ").replace(/\s+/g, " ").trim();
-  const shown = [];
-  const all = document.body.querySelectorAll("*");
-  for (const e of all) {
-    if (e.closest("script, style, svg, template")) continue;
-    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
-    const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
-    const r = e.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
-    const cs = getComputedStyle(e);
-    if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
-    const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
-    const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
-    if (!txt && !media && !boxy) continue;
-    shown.push([e, r, cs, txt]);
-    // sticks out past the screen's right edge (and nothing above it scrolls or clips sideways)
-    if (r.right > W + 1) { let clip = false; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== "visible") { clip = true; break; } } if (!clip) bugs.push(`past the right edge by ${Math.round(r.right - W)}px: ${snapName(e)}`); }
-    // text cut off without an ellipsis meant for it
-    if (txt && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && /hidden|clip/.test(cs.overflow) && cs.textOverflow !== "ellipsis" && !/-webkit-box/.test(cs.display) && !(parseInt(cs.webkitLineClamp || cs.getPropertyValue("-webkit-line-clamp")) > 0)) bugs.push(`text cut off: ${snapName(e)} "${txt.slice(0, 40)}"`);
-    if (e.tagName === "IMG" && e.complete && !e.naturalWidth && e.getAttribute("src")) bugs.push(`picture failed: ${snapName(e)} ${String(e.getAttribute("src")).slice(0, 80)}`);
-  }
   // the part of a box its overflow-clipping ancestors let show (null = none of it)
   const seenRect = (e, r) => {
     let l = r.left, t = r.top, rt = r.right, bt = r.bottom;
@@ -10249,6 +10248,27 @@ const snapTake = (state) => {
     }
     return rt - l > 0 && bt - t > 0 ? { left: l, top: t, right: rt, bottom: bt, width: rt - l, height: bt - t } : null;
   };
+  const shown = [];
+  const all = document.body.querySelectorAll("*");
+  for (const e of all) {
+    if (e.closest("script, style, svg, template")) continue;
+    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
+    const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+    if (!seenRect(e, r)) continue; // task 60: scrolled out of a sideways row (tiles "at x -72") isn't on screen
+    const cs = getComputedStyle(e);
+    if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
+    const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
+    const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
+    if (!txt && !media && !boxy) continue;
+    shown.push([e, r, cs, txt]);
+    // sticks out past the screen's right edge (and nothing above it scrolls or clips sideways)
+    if (r.right > W + 1) { let clip = false; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== "visible") { clip = true; break; } } if (!clip) bugs.push(`past the right edge by ${Math.round(r.right - W)}px: ${snapName(e)}`); }
+    // text cut off without an ellipsis meant for it
+    if (txt && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && /hidden|clip/.test(cs.overflow) && cs.textOverflow !== "ellipsis" && !/-webkit-box/.test(cs.display) && !(parseInt(cs.webkitLineClamp || cs.getPropertyValue("-webkit-line-clamp")) > 0)) bugs.push(`text cut off: ${snapName(e)} "${txt.slice(0, 40)}"`);
+    if (e.tagName === "IMG" && e.complete && !e.naturalWidth && e.getAttribute("src")) bugs.push(`picture failed: ${snapName(e)} ${String(e.getAttribute("src")).slice(0, 80)}`);
+  }
   // text on top of other text (not one inside the other, not the report box or a note floating over the page)
   const texty = shown.filter(([e, , cs, t]) => t && cs.position !== "fixed" && !e.closest("#ct-flagbox, #ct-fixed"));
   for (let i = 0; i < texty.length && bugs.length < 40; i++) for (let j = i + 1; j < texty.length; j++) {
@@ -11163,6 +11183,9 @@ const scroller = () => {
   wrap.upd = () => requestAnimationFrame(upd);
   return [wrap, row];
 };
+// Images row tile's width before its picture arrives (task 60): the shape pictures had on this device's Images tab
+// (frameAR, page/07: "1 / h:w"), as width / height
+const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
 const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`)); s.append(mk("h3", "ct-gh", title)); return s; };
 
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
@@ -11436,11 +11459,26 @@ const groups = () => {
     if (t && keep && pics.length >= 2) {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
+      const fw = imFrame(), wait = new Set();
+      // task 60: a tile takes its picture's true width only where that moves nothing in view: right of what the row
+      // shows, or the whole row off screen; the rest keep the frame (picture whole inside) until scrolled past
+      const fit = () => {
+        const rr = row.getBoundingClientRect(), off = rr.bottom < 0 || rr.top > innerHeight;
+        for (const a of wait) if (off || a.getBoundingClientRect().left >= rr.right) { a.style.setProperty("--ct-w", a.dataset.ctW); wait.delete(a); }
+      };
+      row.addEventListener("scroll", () => { if (wait.size) fit(); }, { passive: true });
       for (const x of pics) {
         const a = mk("a", "ct-im"); a.href = x.url; a.rel = "noopener"; a.dataset.ctV = origOf(x.thumbnail);
-        a.title = String(x.title || "");
+        a.title = String(x.title || ""); const kr = IMRAT.get(x.thumbnail); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : fw);
         const i = mk("img"); i.alt = String(x.title || ""); i.decoding = "async"; i.loading = "lazy";
-        i.onload = () => i.classList.add("ct-on"); i.onerror = () => { i.style.visibility = "hidden"; };
+        i.onload = () => {
+          i.classList.add("ct-on");
+          if (kr || !i.naturalWidth || !i.naturalHeight) return; // drawn in its true shape already
+          a.dataset.ctW = Math.min(2, Math.max(0.5, i.naturalWidth / i.naturalHeight)).toFixed(3);
+          if (!a.isConnected) { a.style.setProperty("--ct-w", a.dataset.ctW); return; }
+          wait.add(a); fit();
+        };
+        i.onerror = () => { i.style.visibility = "hidden"; };
         i.src = x.thumbnail;
         a.append(i); row.append(a);
       }
@@ -13766,8 +13804,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-arr { position: absolute; top: calc(50% - 18px); z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(88, 91, 112, .45); border-radius: 50%; background: var(--bg-light); color: var(--text-primary); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .ct-arr::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -4px 0 0 -5px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .ct-prev::after { margin-left: -2px; transform: rotate(135deg); }
-.ct-prev { left: -18px; }
-.ct-next { right: -18px; }
+/* task 60: the arrows sit inside the column (v249's one left edge: nothing of a row draws left of the results) */
+.ct-prev { left: 6px; }
+.ct-next { right: 6px; }
 .ct-can-prev .ct-prev, .ct-can-next .ct-next { opacity: 1; pointer-events: auto; }
 /* Sitelinks: 2 columns of page + one-line summary under the top result */
 .ct-sl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; margin-top: 14px; }
@@ -13777,8 +13816,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sl-i:hover .ct-sl-t { text-decoration: underline; }
 .ct-sl-d { font-size: 13px; line-height: 18px; color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 @media (hover: none) { .ct-arr { display: none; } }
-/* Narrow windows with a mouse: arrows stay inside the page (no sideways scroll) */
-@media (max-width: 767px) { .ct-prev { left: 0; } .ct-next { right: 0; } }
 @media (max-width: 767px) and (pointer: coarse) {
   .ct-gh { font-size: 18px; line-height: 23px; }
   .ct-ft { font-size: 16px; line-height: 22px; }
@@ -14042,12 +14079,16 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* Images row (spec 12): fixed tiles (image results carry no sizes, so a justified row would re-flow as pictures
    load); phone = swipe with the next tile peeking, PC = 6 equal tiles filling the width */
-.ct-imgs .ct-row { grid-auto-columns: max(calc((100% - 50px) / 6), 110px); gap: 10px; }
-.ct-im { display: block; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--bg-light); scroll-snap-align: start; }
-.ct-im img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
+/* v-next (task 60 ⚑ "images tab seems a bit small no?": 110x83 tiles): Google-height tiles (150 px on PC, a third of a
+   phone's width), each as wide as its picture's real shape (task 49/55: never cropped). The first pictures load with
+   the image search (page/04 imPre), so their tiles are drawn true; a picture not in yet gets the learned shape; a picture that arrives while its tile is in view sits whole inside that frame, one
+   arriving out of view (to the right) gives its tile its true width (page/08 imTile), so nothing in view moves */
+.ct-imgs .ct-row { grid-auto-columns: auto; gap: 8px; }
+.ct-im { --ct-imh: 150px; display: block; height: var(--ct-imh); width: calc(var(--ct-imh) * var(--ct-w, 1.4)); border-radius: 10px; overflow: hidden; background: var(--bg-light); scroll-snap-align: start; }
+.ct-im img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
 .ct-im img.ct-on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .ct-im img { transition: none; } }
-@media (max-width: 767px) and (pointer: coarse) { .ct-imgs .ct-row { grid-auto-columns: 42%; gap: 8px; } }
+@media (max-width: 767px) { .ct-im { --ct-imh: clamp(110px, 33vw, 150px); } }
 /* Quick view: opened under the result by your tap; text only */
 .ct-qv { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(49, 50, 68, .45); font-size: 14px; line-height: 20px; color: var(--text-snippet); }
 .ct-qv-none { color: var(--text-secondary); }
@@ -14977,7 +15018,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v263): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v264): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

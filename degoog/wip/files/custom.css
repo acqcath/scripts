@@ -653,8 +653,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-arr { position: absolute; top: calc(50% - 18px); z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(88, 91, 112, .45); border-radius: 50%; background: var(--bg-light); color: var(--text-primary); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .ct-arr::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -4px 0 0 -5px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .ct-prev::after { margin-left: -2px; transform: rotate(135deg); }
-.ct-prev { left: -18px; }
-.ct-next { right: -18px; }
+/* task 60: the arrows sit inside the column (v249's one left edge: nothing of a row draws left of the results) */
+.ct-prev { left: 6px; }
+.ct-next { right: 6px; }
 .ct-can-prev .ct-prev, .ct-can-next .ct-next { opacity: 1; pointer-events: auto; }
 /* Sitelinks: 2 columns of page + one-line summary under the top result */
 .ct-sl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; margin-top: 14px; }
@@ -664,8 +665,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sl-i:hover .ct-sl-t { text-decoration: underline; }
 .ct-sl-d { font-size: 13px; line-height: 18px; color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 @media (hover: none) { .ct-arr { display: none; } }
-/* Narrow windows with a mouse: arrows stay inside the page (no sideways scroll) */
-@media (max-width: 767px) { .ct-prev { left: 0; } .ct-next { right: 0; } }
 @media (max-width: 767px) and (pointer: coarse) {
   .ct-gh { font-size: 18px; line-height: 23px; }
   .ct-ft { font-size: 16px; line-height: 22px; }
@@ -929,12 +928,16 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* Images row (spec 12): fixed tiles (image results carry no sizes, so a justified row would re-flow as pictures
    load); phone = swipe with the next tile peeking, PC = 6 equal tiles filling the width */
-.ct-imgs .ct-row { grid-auto-columns: max(calc((100% - 50px) / 6), 110px); gap: 10px; }
-.ct-im { display: block; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--bg-light); scroll-snap-align: start; }
-.ct-im img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
+/* v-next (task 60 ⚑ "images tab seems a bit small no?": 110x83 tiles): Google-height tiles (150 px on PC, a third of a
+   phone's width), each as wide as its picture's real shape (task 49/55: never cropped). The first pictures load with
+   the image search (page/04 imPre), so their tiles are drawn true; a picture not in yet gets the learned shape; a picture that arrives while its tile is in view sits whole inside that frame, one
+   arriving out of view (to the right) gives its tile its true width (page/08 imTile), so nothing in view moves */
+.ct-imgs .ct-row { grid-auto-columns: auto; gap: 8px; }
+.ct-im { --ct-imh: 150px; display: block; height: var(--ct-imh); width: calc(var(--ct-imh) * var(--ct-w, 1.4)); border-radius: 10px; overflow: hidden; background: var(--bg-light); scroll-snap-align: start; }
+.ct-im img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
 .ct-im img.ct-on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .ct-im img { transition: none; } }
-@media (max-width: 767px) and (pointer: coarse) { .ct-imgs .ct-row { grid-auto-columns: 42%; gap: 8px; } }
+@media (max-width: 767px) { .ct-im { --ct-imh: clamp(110px, 33vw, 150px); } }
 /* Quick view: opened under the result by your tap; text only */
 .ct-qv { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(49, 50, 68, .45); font-size: 14px; line-height: 20px; color: var(--text-snippet); }
 .ct-qv-none { color: var(--text-secondary); }

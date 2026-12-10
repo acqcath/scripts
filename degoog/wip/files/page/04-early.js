@@ -171,6 +171,16 @@ const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.pars
 // /embed shares kp.ms, which the page's own ask doesn't)
 // v262: the typo answer likewise (server/11 fixWith, inline.js __ctFIXW), so a fast tab (Images) has it in the same pass
 const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.parse(e.sig).q || "").toLowerCase().replace(/\s+/g, " ").trim(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
+// Images row (task 60): each thumbnail's width / height once loaded (by its address), so the Web tab's row draws its
+// tiles in their true shapes from the start; the browser's cache then serves the row's own <img> at once
+const IMRAT = new Map();
+const imPre = (u) => {
+  if (!u || IMRAT.has(u)) return;
+  IMRAT.set(u, 0); if (IMRAT.size > 200) IMRAT.delete(IMRAT.keys().next().value);
+  const i = new Image(); i.decoding = "async";
+  i.onload = () => { if (i.naturalWidth && i.naturalHeight) IMRAT.set(u, Math.min(2, Math.max(0.5, i.naturalWidth / i.naturalHeight))); };
+  i.src = u;
+};
 const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
@@ -215,6 +225,7 @@ const earlyStart = () => {
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
     // of the formats (1 / number of formats). No AI answer: picture searches only, as before.
+    // (imPre / IMRAT: top of this file)
     const imgGo = () => {
       if (early.get("img")?.key === key) return;
       const e = { key, data: undefined };
@@ -224,6 +235,8 @@ const earlyStart = () => {
           e.data = j && Array.isArray(j.results) ? j : null;
           // Image AI scores the row's pictures now, in parallel with the web results
           if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]); }
+          // task 60: the row's first pictures load now too, so their tiles are drawn in their true shapes (IMRAT)
+          if (e.data) for (const x of e.data.results.slice(0, 16)) imPre(x && x.thumbnail);
         }, () => { e.data = null; });
     };
     // One search of another degoog type (news, forums, science), kept for this page as early[name]

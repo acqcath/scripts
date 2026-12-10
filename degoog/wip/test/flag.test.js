@@ -497,3 +497,17 @@ test("v257 (Round 2 rule 3): fact labels carry meaning icons (clock/people/flame
   for (const k of ["Total time", "Serves", "Calories", "Address", "Phone", "Hours", "Length"]) expect(src).toMatch(new RegExp(`FL_ICON = \\{[^\\n]*${k}:|FL_ICON = \\{[^\\n]*"${k}":`));
   expect(src).toContain("FL_ONLY");
 });
+
+// task 60: a scroll counts as "while typing" only right after typing in the focused field (a wheel scroll with the ⚑
+// box merely focused made 30 false reports)
+test("flag: recBugs ignores a scroll with the box only focused", () => {
+  const src = fs.readFileSync(new URL("../files/page/06-flag.js", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("const recBugs ="), src.indexOf("const snapTake ="));
+  const recBugs = new Function("TAPRE", body + "; return recBugs;")(/./);
+  const F = "textarea#ct-flagtext";
+  const wheel = [[0, "f", F], [100, "sc", 300], [200, "sc", 792], [900, "sc", 0]];
+  expect(recBugs(wheel, {}, 1000)).toEqual([]);
+  const typed = [[0, "f", F], [100, "k", F], [400, "sc", 120]];
+  expect(recBugs(typed, {}, 1000)).toEqual([`page scrolled while typing in ${F}: 0 -> 120`]);
+  expect(recBugs([[0, "f", F], [100, "k", F], [3000, "sc", 120]], {}, 4000)).toEqual([]);
+});
