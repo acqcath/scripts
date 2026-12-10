@@ -1619,3 +1619,14 @@ test("header never moves between tabs; Images start at the shared left edge; 2 c
   expect(inl).toContain("{upTo:520,columns:2},{upTo:800,columns:3}");
   expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("innerWidth <= 520 ? 2");
 });
+
+// Task 39 (v267; Alex: "the behavior is consistent that way it doesnt even need to cache"): the top box never depends on
+// a browser memo or on arrival order. Fails on v229-v266 (ct-boxm memo, ai-over-info rule only).
+test("page v267: top box has no browser memo and ranks sources kp > prod > ai", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../files/ct-page.js"), "utf8");
+  expect(src).not.toContain("ct-boxm");
+  expect(src).not.toContain("boxWas");
+  expect(src).not.toContain("boxSet");
+  expect(src).toContain("const BOX_RANK = { kp: 3, prod: 2, ai: 1 }");
+  expect(src).toContain("(BOX_RANK[cur.dataset.from] || 0) > (BOX_RANK[kind] || 0)");
+});
