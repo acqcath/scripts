@@ -225,4 +225,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 09:02 task 75: done v278 (Google's correction read from Startpage's answer, used only when the results back it; layout unseen from the sandbox, PC probe m75 measures it; task 78 waits on probe.m75) (cost $2.85 opus-5-5, 43 req, 62% before first edit) ; next: none
 - 2026-12-10 09:22 task 41: done v279 (Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test) (cost $2.73 opus-5-5, 43 req, 56% before first edit) ; next: 41
 - 2026-12-10 09:25 task 74: done, no release (design round: SNIPPETS.md Round 4 D1-D6 + boards artifact; box loading at 30 s on 27% PC / 21% phone is the worst defect, task 42 serving first; Alex's D1-D3 picks in Needs Alex; 42/24/72 wait on them) ; next: none
-- 2026-12-10 09:27 task 77: done v280 ; next: none (leftovers are task 80, read pers.nums on the feed first)
+- 2026-12-10 09:27 task 77: done v280 (cost $1.50 sonnet-5-5, 51 req, 26% before first edit) ; next: none (leftovers are task 80, read pers.nums on the feed first)
