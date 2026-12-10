@@ -55,7 +55,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
    there and in setup-autoupdate.ps1 that say notes show on degoog's page.
 
-30. [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"; when: job.lanes~lane started: task] Did the
+30. [claimed 2026-12-10 04:06:31] [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"; when: job.lanes~lane started: task] Did the
    token cuts work (from task 22)? Check the started lane's cost line names the model Start-Lanes asked for (if not, `claude
    --cloud` ignores `--model`: find another way); put the new cost per lane next to the "before" in QUICKSTART "Token
    cost"; if a chat's cost still comes mostly from its ~87k-token start, say so there. autoupdate-job.ps1 parses with 0 errors (control, 2026-12-08); if the
