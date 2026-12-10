@@ -1,35 +1,37 @@
 # degoog status
 
-Updated Thu 11:09 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 11:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 16:07 UTC Top box round 5 (category cards: stocks with a price chart, weather with an hourly strip and week range bars, scores, converters, dictionary, recipes, films, packages) is drawn: boards https://claude.ai/artifact/1x4D4K7AS5bi8dpwBtdMCz, spec SNIPPETS.md 'Round 5'. Everything is keyless, adds 0 ms before the page draws, and sends only what each card needs (a ticker, a rounded…
+Nothing.
 
 ## Running now
 
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 11:08 ET, done by about Thu 11:48 ET.
+- Task 38: Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…. Started Thu 11:13 ET, done by about Thu 11:53 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 11:12 ET, done by about Thu 11:52 ET.
 
 ## Queued next
 
+- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
-- **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 72 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
 - **topbox** · task 82 (ready): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 83 (waiting): Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…
+- **topbox** · task 85 (ready): BUILD Top box round 5, category cards (SNIPPETS.md 'Round 5', APPROVED by Alex 2026-12-10: value size for the…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
 
 - Thu 11:40 ET · v294 · UTC task 69: slice 5: whole results hook determinism test, 30 searches x 5 runs with random side-service timing
+- Thu 11:20 ET · v295 · UTC task 69: slice 6: personal order waits for the search vector, no race; reranker/widen/channel late answers listed with routes in task 69
 - Thu 10:50 ET · v292 · UTC task 69: card bundle: card, results' card and meaning shares arrive together, page's /kp ask waits for the same bundle; ai-summary temperature 0; hedge on status feed
 - Thu 10:32 ET · v293 · UTC task 69: product bundle: page's /product ask gets the results' own run; meaning shares a function of meanings + results, 12 h freeze removed
-- Thu 10:00 ET · v287 · UTC task 41: Wikidata retry also on 5xx
 - Thu 09:53 ET · v291 · UTC task 41: drug card: side effects from the FDA label's most-common list, OTC purpose as Used for; Wikidata kept when a label says nothing
 - Thu 09:23 ET · v290 · UTC task 41: rule 13: a tapped product/JSON-LD fact lights the exact result pages it came from
 - Thu 08:58 ET · v289 · UTC task 78: m75 v1 n38 ok28 g7: Google corrected only misspellings, all 11 right searches ok, kill signal not hit; right on 5/7 but gspBacked refused all; v289 reports why in probe.m75.gb
@@ -37,7 +39,7 @@ Updated Thu 11:09 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Thu 11:03 ET, version v294.
+Last status post Thu 11:12 ET, version v295.
 
 ## Measurements
 
