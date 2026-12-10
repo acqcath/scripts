@@ -934,6 +934,11 @@ export const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c
 // the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
 // search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
 // search on screen: its pill is marked; a search that is none of the row's pills gets no row (null).
+// task 44 ⚑ 1796760979162: what the search box shows after a pill tap: the typed words, "" when q isn't another pill's
+export const meaningTyped = (chips, base, q) => {
+  const row = meaningRow(chips, base, q), b = String(base || "").trim();
+  return row && String(q || "").trim().toLowerCase() !== b.toLowerCase() ? b : "";
+};
 export const meaningRow = (chips, base, q) => {
   if (!Array.isArray(chips) || chips.length < 2) return null;
   const b = String(base || "").trim(), s = String(q || "").trim().toLowerCase();

@@ -330,6 +330,12 @@ const imgDup = (el, text) => {
   ks.forEach((k) => IST.seen.add(k));
   return false;
 };
+let imgWeb = "";
+const imgToWeb = () => {
+  if (imgWeb === searchId()) return;
+  imgWeb = searchId();
+  setTimeout(() => document.querySelector('.results-tab[data-type="web"]')?.click(), 0);
+};
 const card = (el, isImage) => {
   const src = el.querySelector(isImage ? ".image-source" : ".video-source");
   const t = el.querySelector(isImage ? ".image-title" : ".video-title");
@@ -345,6 +351,7 @@ const card = (el, isImage) => {
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   mediaSeen();
+  if (isImage && globalThis.__ctFALL === "web") imgToWeb(); // task 44: no picture anywhere: plain Web results
   if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }

@@ -1603,7 +1603,7 @@ test("server v216: dictionary pages dropped from results unless the search asks"
   const tdir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-dict-"));
   srv.default.init({ id: "clean-titles", dir: tdir, fetch: globalThis.fetch });
   try {
-    const mk = () => ({ results: [{ url: "https://www.merriam-webster.com/dictionary/under", title: "Under Definition &amp; Meaning", snippet: "x" }, { url: "https://example.com/under-armour", title: "Under Armour", snippet: "y" }] });
+    const mk = () => ({ results: [{ url: "https://www.merriam-webster.com/dictionary/under", title: "Under Definition &amp; Meaning", snippet: "x" }, { url: "https://example.com/under-armour", title: "Under Armour", snippet: "y", duration: "1:00" }] }); // a length: stays on Videos (task 44)
     const n0 = srv.DICTN.n;
     // not "web": test/speed.test.js counts this process's Web searches (same module instance); Web goes the same path
     for (const type of ["images", "videos", "news", "forums"]) {

@@ -327,7 +327,8 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
   try {
     const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // v137: an error reason with an "ok" status counts too
-    if (hs && Array.isArray(result.results) && !result.results.length && bad) {
+    // task 44: "asks again for longer": a second ask when the first retry still got nothing (not past 6 s)
+    for (let i = 0; i < 2 && hs && Array.isArray(result.results) && !result.results.length && bad && Date.now() - t0 < 6000; i++) {
       const r2 = await hs({ query: meanQual(query, params && params.type, params && params.page), ...(params || {}) }); // v247: as the engines were first asked
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
@@ -338,6 +339,9 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
   try { qOnlyDrop(result, query); } catch {} // v256 (task 58): results sharing only the question's frame leave
+  const tab = mtType(params); // task 44 (server/18): Videos holds only videos; an empty tab gets the next best thing
+  try { mtVideosOnly(result, tab); } catch {}
+  try { if (!pk && !result.results.length) { await mtFill(result, query, params, hs); dictDrop(result, query); } } catch {}
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
@@ -355,7 +359,10 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       if (gq && !gq.startsWith("!") && String((params && params.type) || "web") === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
+    try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
     await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);
+    if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
+    try { mtApply(result, tab); } catch {}
     try { dictDrop(result, query); } catch {} // widen can bring more
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
@@ -379,7 +386,8 @@ globalThis.__ctResults = async (result, query, params, hs) => {
 // oEmbed answer (only the video's own address is sent, never the search), cached per video for the server's life;
 // asked side by side with the reranker and waited for no longer than CH_WAIT_MS (a late answer fills the cache for
 // the next look). result.results[i].ctCh = channel name -> inline.js keeps it (__ctCHW) for the page's stacking.
-const CH_WAIT_MS = 1200, CHC = new Map();
+// task 44: 1200 -> 250 ms (the Videos hook's p50 was this wait); most channels now come with the engines' answers (18)
+const CH_WAIT_MS = 250, CHC = new Map();
 export const ytId = (u) => {
   try {
     const x = new URL(u), h = x.hostname.replace(/^(?:www|m|music)\./, "");
@@ -403,7 +411,7 @@ const chOf = (id, get) => {
   return p;
 };
 export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
-  const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && ytId(r.url));
+  const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && !r.ctCh && ytId(r.url));
   if (!rs.length) return;
   const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {})));
   await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
@@ -639,6 +647,7 @@ globalThis.__ctQ = (query, params) => meanQual(query, params && params.type, par
 // (meanings row + card) runs during the engine wait, so the results rarely wait for it
 globalThis.__ctPre = (query, params) => {
   try {
+    mtHook(); // task 44: the video and science engines keep their answers' channel / journal fields (server/18)
     const q = String(query || "").trim().slice(0, 300);
     if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
     const kn = kpQuery(q);

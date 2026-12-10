@@ -128,7 +128,16 @@ const meanOwn = (q, kp, rows) => {
   if (row) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips: ch })); } catch {}
   return row;
 };
+// task 44: a tapped meaning pill searches its words, but the box keeps what you typed ("mercury", not "mercury planet")
+const meanBox = () => {
+  const box = document.getElementById("results-search-input");
+  if (!box || box === document.activeElement) return;
+  let st = null; try { st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); } catch {}
+  const typed = st && CT.meaningTyped(st.chips, st.base, curQ());
+  if (typed && box.value !== typed) box.value = typed;
+};
 const meanPass = () => {
+  if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");

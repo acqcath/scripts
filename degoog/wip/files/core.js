@@ -504,6 +504,39 @@ export const dateLabel = (raw, now = Date.now()) => {
   if (/ago$|^(?:today|yesterday)$/i.test(s)) return s.toLowerCase();
   return relDate(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s, now) || s;
 };
+// ===== Round 3 source lines (task 44) =====
+// Counts: under 1,000 as is; to 9,999 one decimal without ".0"; from 10,000 whole thousands; then millions
+export const shortCount = (n) => {
+  n = Math.round(+n) || 0;
+  if (n < 1000) return String(n);
+  if (n < 10000) return `${Math.round(n / 100) / 10}k`;
+  if (Math.round(n / 1000) < 1000) return `${Math.round(n / 1000)}k`;
+  return `${Math.round(n / 100000) / 10}M`;
+};
+// A video's upload age, short ("2 yr ago")
+export const ageShort = (t, now = Date.now()) => {
+  const s = (now - t) / 1000;
+  if (!t || !(s > -86400)) return "";
+  const d = s / 86400;
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min ago`;
+  if (d < 1) return `${Math.floor(s / 3600)} hr ago`;
+  if (d < 7) return Math.floor(d) === 1 ? "1 day ago" : `${Math.floor(d)} days ago`;
+  if (d < 30) return `${Math.floor(d / 7)} wk ago`;
+  if (d < 365) return `${Math.min(11, Math.floor(d / 30.44))} mo ago`;
+  return `${Math.max(1, Math.floor(d / 365.25))} yr ago`;
+};
+// The counters a Reddit / Hacker News description starts with ("r/x · 12 votes · 84 comments · text",
+// "5 points • 3 comments • by a"): the comment count and how many characters to cut. forum = the result shows its
+// community; without it only the "points then comments" form counts (an article may start "3 comments")
+export const commentCut = (text, forum = true) => {
+  const m = /^\s*(?:r\/[\w-]+\s*[·•|]\s*)?(\d[\d,.]*[kKmM]?\s+(?:points?|votes?|upvotes?)\s*[·•|,-]\s*)?(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply)\b[\s.·•:|-]*/i.exec(String(text || ""));
+  if (!m || (!forum && !m[1])) return null;
+  const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
+  return { n, len: m[0].length };
+};
+export const commentLabel = (n) => `${shortCount(n)} comment${+n === 1 ? "" : "s"}`;
+// A paper's year and citations ("2019 · 1.2k cit."), either left off when unknown
+export const sciBits = (s) => (s ? [s.y ? String(s.y) : "", s.c != null ? `${shortCount(s.c)} cit.` : ""].filter(Boolean).join(" · ") : "");
 // "yesterday", "3 days ago" within about a week; otherwise the exact date. now injectable for tests
 export const relDate = (d, now = Date.now()) => {
   const t = d instanceof Date ? d.getTime() : Date.parse(d);

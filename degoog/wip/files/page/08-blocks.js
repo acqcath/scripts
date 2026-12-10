@@ -136,11 +136,14 @@ const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
 const forumRow = (r) => {
   const a = mk("a", "ct-fi"); a.href = r.href;
-  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", r.forum));
-  const n = COUNT.exec(r.snippet);
-  const bits = [n ? `${n[1].trim()} ${n[2].toLowerCase()}` : "", ago(r.w)].filter(Boolean);
+  // task 44: the same source line as the result rows: comment count shortened; a paper's journal, year, citations
+  const sci = globalThis.__ctMETAW?.get(aiKey(r.href))?.s;
+  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", (sci && sci.j) || r.forum));
+  const cc = CT.commentCut(r.snippet), com = r.el && r.el.dataset.ctCom;
+  const n = cc || com ? null : COUNT.exec(r.snippet);
+  const bits = [com ? CT.commentLabel(+com) : cc ? CT.commentLabel(cc.n) : n ? `${n[1].trim()} ${n[2].toLowerCase()}` : "", CT.sciBits(sci), sci && sci.y ? "" : ago(r.w)].filter(Boolean);
   if (bits.length) meta.append(mk("span", "ct-when", bits.join(" · ")));
-  const snip = r.snippet.replace(new RegExp(`^\\s*${COUNT.source}[\\s.·:-]*`, "i"), "");
+  const snip = cc ? r.snippet.slice(cc.len) : r.snippet.replace(new RegExp(`^\\s*${COUNT.source}[\\s.·:-]*`, "i"), "");
   // The community is already on the line above: drop it from the title (" : r/SteamDeck", " - Stack Overflow")
   const t = r.title.replace(/\s*[:|\-–—]\s*r\/[\w-]+\s*$/i, "").replace(new RegExp(`\\s*[-|–—:]\\s*${r.forum.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "") || r.title;
   a.append(meta, mk("span", "ct-ft", t));
@@ -165,8 +168,11 @@ const videoCard = (r) => {
   }
   pic.append(mk("span", "ct-play"));
   if (r.dur) pic.append(mk("span", "ct-dur", r.dur));
-  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", siteName(r.h)));
-  if (r.w) meta.append(mk("span", "ct-when", ago(r.w)));
+  // task 44: the channel in place of the site, then the upload age
+  const ch = globalThis.__ctCHW?.get(aiKey(r.href)), up = globalThis.__ctMETAW?.get(aiKey(r.href))?.u;
+  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", ch || siteName(r.h)));
+  const age = up ? CT.ageShort(up) : r.w ? ago(r.w) : "";
+  if (age) meta.append(mk("span", "ct-when", age));
   a.append(pic, mk("span", "ct-ct", r.title), meta);
   return a;
 };
