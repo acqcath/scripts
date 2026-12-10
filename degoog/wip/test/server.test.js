@@ -1799,3 +1799,27 @@ test("server v300: leadScore bounds Prefer, nav site beats a Prefer, social prof
   const u = c.results.map((r) => r.url);
   expect(u.indexOf("https://www.facebook.com/desmos")).toBeGreaterThan(u.indexOf("https://other.org/x") - 3);
 });
+
+// v305 (task 86 slice a): the search's intent is a score term: forum threads sink on fact/nav/topic searches, stay on
+// how-to, rise a little when the search asks for opinions; the named site is never moved by it
+test("server v305: intent term, forums only when asked", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.queryIntent("what is desmos")).toBe("fact");
+  expect(srv.queryIntent("best graphing calculator")).toBe("opinion");
+  expect(srv.queryIntent("how to graph a parabola")).toBe("howto");
+  expect(srv.queryIntent("buy ti-84 cheap")).toBe("product");
+  expect(srv.queryIntent("photosynthesis")).toBe("other");
+  expect(srv.queryIntent("desmos", true)).toBe("nav");
+  const R = (url, g) => ({ url, score: 1, ctBase: 1, ctPos: { Startpage: g } });
+  const mk = () => ({ results: [R("https://www.reddit.com/r/math/comments/1", 0), R("https://forum.example.org/t/x/12", 1), R("https://en.wikipedia.org/wiki/Parabola", 2), R("https://mathsite.org/parabola", 3), R("https://b.org/", 4), R("https://c.org/", 5), R("https://d.org/", 6), R("https://e.org/", 7)] });
+  const a = mk(); srv.googleLead(a, "what is a parabola");
+  expect(a.results[0].url).toBe("https://en.wikipedia.org/wiki/Parabola");
+  expect(a.ctIntent).toBe("fact");
+  expect(a.results.find((r) => /reddit/.test(r.url)).ctWhy).toContain("forum-");
+  const b = mk(); srv.googleLead(b, "how to graph a parabola");
+  expect(b.results[0].url).toBe("https://www.reddit.com/r/math/comments/1"); // how-to: Q&A threads keep Google's place
+  const c = mk(); srv.googleLead(c, "parabola reddit");
+  expect(c.results[0].url).toBe("https://www.reddit.com/r/math/comments/1");
+  const d = { results: [R("https://www.reddit.com/r/x", 0), R("https://reddit.com/", 1)] }; srv.googleLead(d, "photosynthesis");
+  expect(d.results[0].url).toBe("https://www.reddit.com/r/x"); // only 2 results, both forums: same move, order kept
+});

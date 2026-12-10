@@ -475,7 +475,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :128
   - `aiwStatus` :135
 
-## server/11-rank.js (829 lines)
+## server/11-rank.js (853 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -520,35 +520,37 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiOnTopic` :476
   - `widen` :477
 - **Google's order leads (v153)** :507
-  - `leadHost` :531
-  - `leadScore` :532
-  - `googleLead` :558
-  - `logit` :578
-  - `relLead` :579
-  - `leadStatus` :601
-- **Engine health from your own searches (v152)** :603
-  - `engFailing` :609
-  - `engAdd` :610
-  - `engStatus` :624
-  - `ctResults` :630
-  - `ctResults0` :635
-  - `kpMake` :691
-  - `kpbPut` :701
-  - `kpbPend` :705
-  - `kpbOpen` :706
-  - `kpBundle` :709
-  - `capM` :720
-  - `meanSeed` :721
-  - `meanKey` :722
-  - `meanFor` :723
-  - `meanQual` :738
-  - `globalThis.__ctQ` :752
-  - `globalThis.__ctPre` :755
-  - `fixWith` :771
-  - `prbPut` :783
-  - `prodBundle` :784
-  - `prodWith` :789
-  - `rankPart` :798
+  - `queryIntent` :539
+  - `isForum` :548
+  - `leadHost` :551
+  - `leadScore` :552
+  - `googleLead` :581
+  - `logit` :602
+  - `relLead` :603
+  - `leadStatus` :625
+- **Engine health from your own searches (v152)** :627
+  - `engFailing` :633
+  - `engAdd` :634
+  - `engStatus` :648
+  - `ctResults` :654
+  - `ctResults0` :659
+  - `kpMake` :715
+  - `kpbPut` :725
+  - `kpbPend` :729
+  - `kpbOpen` :730
+  - `kpBundle` :733
+  - `capM` :744
+  - `meanSeed` :745
+  - `meanKey` :746
+  - `meanFor` :747
+  - `meanQual` :762
+  - `globalThis.__ctQ` :776
+  - `globalThis.__ctPre` :779
+  - `fixWith` :795
+  - `prbPut` :807
+  - `prodBundle` :808
+  - `prodWith` :813
+  - `rankPart` :822
 
 ## server/12-routes.js (762 lines)
   - `statusNow` :7
