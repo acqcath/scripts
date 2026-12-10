@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 16:57 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 17:01 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -24,6 +24,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 17:20 ET · v314 · UTC task 85: Round 5 slice 7: film card Ratings line off IMDb/RT/Metacritic result pages' own data; feed WHY.flm; where-to-watch icons open
 - Thu 16:56 ET · v313 · UTC task 85: Round 5 slice 6: "Top recipes" card: 3 recipes from the top pages' own Recipe data (site icon, name, rating, time, calories), tap opens + lights the result; shows on recipe searches instead of the AI…
 - Thu 16:37 ET · v312 · UTC task 86: slice e: the page no longer re-groups a Preferred/Lowered site the server already scored, so the bounded +-8 decides; taps since the search and SEO lowering still group; open: (c) cross-encoder…
 - Thu 16:10 ET · v310 · UTC task 86: slice f card part: a Wikidata card drops a lone mobile-OS 'Runs on' row, the desmos card's only row was 'Runs on Android'; open: (c) cross-encoder + desmos vs k20center probe, (d) rk read on PC, (e)…
@@ -31,7 +32,6 @@ Nothing.
 - Thu 15:40 ET · v308 · UTC task 85: Round 5 slice 4: converter card for units, cooking, currency and NEW time zones ("3pm est to pst", local Intl, day + gap line): head "Inches to centimeters" + source right, lead "[12] [inches ▾] ="…
 - Thu 15:06 ET · v309 · UTC task 38: top box name = body size, semibold 600, was 21/18 px; renders in wip/renders/t38-*.png, linked in Needs Alex; headless full run clean
 - Thu 14:53 ET · v307 · UTC task 86: slice b: a site search's own site shows its other pages as sitelinks under its row, up to 6, even when the AI scores everything ~1.0; was one 'N more from desmos.com' line; c-swap/d/e/f left in task…
-- Thu 14:38 ET · v306 · UTC task 85: Round 5 slice 3: sports polish: head "NFL · Week 15" + status right (live dot / Final / "Today 1:00 PM · CBS"), scores in value size between logos 32 px + names (abbr on phones) + records, line score…
 
 ## PC
 
