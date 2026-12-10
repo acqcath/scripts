@@ -12,7 +12,8 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    timer/polling scheduled task (the user, 2026-12-06: wastes tokens). Startable tasks named on that line are started by
    the PC job itself on its release wake (v200, autoupdate-job.ps1 `Start-Lanes`; v208: a lane claims with `sh degoog/wip/lane.sh claim N`, a lane that goes quiet
    30 min is restarted, usage limits are silent, only a start failing 6 h becomes a Needs Alex note).
-3. Design in proportion (degoog/wip/DESIGN.md "How we design"): how a thing works, not just looks; heavy for big
+3. Push back, don't just build (Alex, 2026-12-10: "if u think a change is shit, then dont implement it and just tell me why"): a ⚑ report or task asking for a change that would make degoog worse (or a no-op) is NOT built; instead add a NEXT.md "## Needs Alex" line: what was asked, why it's worse, the better option if any. The control chat relays it; Alex decides.
+4. Design in proportion (degoog/wip/DESIGN.md "How we design"): how a thing works, not just looks; heavy for big
    things, light for fixes; make the best choice yourself, no approval step.
 Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never opens a lane, scheduled-task or reports
    chat, so nothing written there reaches them and no request made there will ever be answered or fulfilled. In those
