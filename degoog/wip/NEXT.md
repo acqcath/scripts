@@ -230,4 +230,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 09:58 task 65: done v281 (feed probe.m* copied into STATUS.md for lanes; images work itself not started, feed unreadable here) (cost $1.25 opus-5-5, 34 req, 57% before first edit) ; next: 65
 - 2026-12-10 09:55 task 80: done v282 (cost $0.54 sonnet-5-5, 29 req, 35% before first edit) ; next: none (a-d wait on pers.nums data, task 80 marked wait)
 - 2026-12-10 13:55 task 69: done v283 (slice 2: engine hedge + no transient-failure cache, seeded coins, test/determinism 30x5) (cost ~$2.24 opus-5-5, 46 req, 57% before first edit) ; next: 69
-- 2026-12-10 14:20 UTC task 76: done v284 (skeleton predicts meanings row + first-result offset per word class only at 90% local agreement, else neutral slot; feed spd.pred = match rate per class, shift px, skeleton ms) ; next: 82
+- 2026-12-10 14:20 UTC task 76: done v284 (skeleton predicts meanings row + first-result offset per word class only at 90% local agreement, else neutral slot; feed spd.pred = match rate per class, shift px, skeleton ms) (cost $2.10 opus-5-5, 34 req, 54% before first edit) ; next: 82
