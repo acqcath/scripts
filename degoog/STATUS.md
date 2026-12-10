@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 13:37 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:40 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,7 @@ Nothing.
 ## Running now
 
 - Task 86: [big] RANKING RETHINK, opus, big work: gate it (Alex, ⚑ 1796924592223 2026-12-10 on 'desmos': 'u gotta make…. Started Thu 13:35 ET, done by about Thu 14:15 ET.
-- Task 85: BUILD Top box round 5, category cards (SNIPPETS.md 'Round 5', APPROVED by Alex 2026-12-10: value size for the…. Started Thu 13:15 ET, done by about Thu 13:56 ET.
+- Task 85: BUILD Top box round 5, category cards (weather done v299; next: stocks) (SNIPPETS.md 'Round 5', APPROVED by…. Started Thu 13:15 ET, done by about Thu 13:56 ET.
 - Task 19: Speed, step 3 (Alex,. Started Thu 13:14 ET, done by about Thu 13:54 ET.
 
 ## Queued next
@@ -28,13 +28,13 @@ Nothing.
 ## Shipped (newest first)
 
 - Thu 13:50 ET · v298 · UTC reports (⚑ 1796924592223 desmos + updateIssue 13:23): named site no longer under Preferred sites on the page; questions must name the search, no 'desmo valves'; update-issue keeps its FAIL rows: the 13:23 FAIL row was cut off so it is unknown, the next…
+- Thu 13:38 ET · v299 · UTC task 85: Round 5 slice 1: weather card on Open-Meteo, place on the PC from GeoNames, hourly strip + week bars, °F/°C button
 - Thu 13:32 ET · v297 · UTC task 54: probe.m54 read once ntfy.sh was allowed: blu ray + zen password ⚑ already right, marked "-"; "something" songs = engines' order, pushback in Needs Alex
 - Thu 13:21 ET · v296 · UTC task 72: top-box spare lines answer, not ask: whole empty lines show the next facts with their answers, e.g. "Written by Paul McCartney", per-kind Wikidata fields from the same item fetch, only when a shown…
 - Thu 11:40 ET · v294 · UTC task 69: slice 5: whole results hook determinism test, 30 searches x 5 runs with random side-service timing
 - Thu 11:20 ET · v295 · UTC task 69: slice 6: personal order waits for the search vector, no race; reranker/widen/channel late answers listed with routes in task 69
 - Thu 10:50 ET · v292 · UTC task 69: card bundle: card, results' card and meaning shares arrive together, page's /kp ask waits for the same bundle; ai-summary temperature 0; hedge on status feed
 - Thu 10:32 ET · v293 · UTC task 69: product bundle: page's /product ask gets the results' own run; meaning shares a function of meanings + results, 12 h freeze removed
-- Thu 09:53 ET · v291 · UTC task 41: drug card: side effects from the FDA label's most-common list, OTC purpose as Used for; Wikidata kept when a label says nothing
 
 ## PC
 
