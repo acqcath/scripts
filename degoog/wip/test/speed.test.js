@@ -105,6 +105,30 @@ test("speed: a glance miss starts the summary at once; the page's /sumai joins i
   fake.stop(true);
 });
 
+// Task 49 (speed): the page's /sumai joins the summary its /glance miss started even when the page's top results moved
+// in between (a late reorder): one model run per search, never a second one queued behind the first. Fails on v246
+// (cached per search + result URLs: "sum" asked twice).
+test("speed: the page's /sumai joins the miss's summary run even when its top results moved", async () => {
+  const chats = [];
+  const fake = Bun.serve({ port: 0, async fetch(req) {
+    if (req.method !== "POST") return Response.json({ ok: true, chat: "Qwen/Qwen3-1.7B" });
+    const b = await req.json();
+    const gl = /at-a-glance/.test(String(b.messages[0].content));
+    chats.push(gl ? "glance" : "sum");
+    await new Promise((r) => setTimeout(r, 60));
+    return Response.json(gl ? { text: "{}", model: "Qwen/Qwen3-1.7B" } : { text: "Plimbrook is a made-up town.", model: "Qwen/Qwen3-1.7B" });
+  } });
+  S._setVis(`http://localhost:${fake.port}`);
+  const rs = [{ t: "Plimbrook one", s: "a", u: "https://a.example/1" }, { t: "Plimbrook two", s: "b", u: "https://b.example/2" }, { t: "Plimbrook three", s: "c", u: "https://c.example/3" }];
+  const route = (p) => S.routes.find((x) => x.path === p);
+  const g = await (await route("/glance").handler(new Request("http://l/glance", { method: "POST", body: JSON.stringify({ q: "plimbrook ferry times", r: rs }) }))).json();
+  expect(g.a).toBe(null);
+  const s = await (await route("/sumai").handler(new Request("http://l/sumai", { method: "POST", body: JSON.stringify({ q: "plimbrook ferry times", r: [rs[1], rs[0], rs[2]] }) }))).json();
+  expect(s.a).toBe("Plimbrook is a made-up town.");
+  expect(chats).toEqual(["glance", "sum"]);
+  fake.stop(true);
+});
+
 // v217: the chat model decodes with prompt lookup (same tokens, ~2x fewer model passes on copy-heavy answers) and
 // falls back to plain generate on any error. The full check (tiny random Qwen3: same tokens as plain greedy) needs
 // torch: test/chat_check.py, run here when torch is installed.

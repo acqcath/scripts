@@ -363,6 +363,7 @@ const infoTop = (g, kind, tapped) => {
   g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
   const was = tapped ? "" : boxWas(curQ());
   if (was && was !== boxId(kind, g.name)) return null;
+  if (!tapped && cmdShown(top)) return false; // task 49: a command card on screen keeps the box
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
@@ -544,13 +545,16 @@ const snipAI = (box, on) => {
   tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(Number(box.dataset.lines) || slotLines()));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
-  p.then((t) => {
+  // your tap: its own deadline; the box's own wait: what is left of the slot's (at least 5 s for the AI answer)
+  const dl = !box._tapped && box._dl ? Math.max(Math.min(5000, SLOT_MS), box._dl - Date.now()) : SLOT_MS;
+  within(p, dl).then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
     // v222: nothing to show and you didn't ask = no box at all (never an empty one, never a "nothing here" line); a
     // card that had facts goes back to them
     if (!t && !box._tapped) {
       if (a.kind === "nosnip") { box.remove(); ansVal = null; aiVal = false; } else snipAI(box, false);
+      spdMark("box"); // the slot's wait ended here
       return;
     }
     // No answer to your tap: why, in the same lines (no model set at all, or the model didn't answer)
@@ -623,7 +627,7 @@ const ansPass = () => {
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (glanceAsk); no facts -> the AI's answer; no AI -> this line.
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
-      && !(aiVal && SHOW.kp !== false && prodEarly(key)))
+      && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
@@ -652,9 +656,15 @@ const GLC = new Map();
 // The label row says what the box is (the canvas's labels), so the format reads before its first line
 const GL_LABEL = { answer: "Answer", steps: "Steps", vs: "Compared", recipe: "Recipe", word: "Meaning", software: "Software", best: "Most recommended", news: "Latest", contested: "Results disagree" };
 const glLabel = (a) => (a.format === "steps" && !a.steps ? "Fix" : a.format === "place" && a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : GL_LABEL[a.format] || "At a glance");
+// Task 49 (SNIPPETS Round 2 rule 8: a slot never loads forever): the box's loading lines end by a deadline, whatever
+// the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,
+// or no box at all; your tap says "unavailable"). A late answer still lands in the server's cache for the next load.
+const SLOT_MS = globalThis.CT_SLOT_MS || 30000; // (a test sets CT_SLOT_MS)
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), Math.max(0, ms)))]);
 const snipWait = (box) => {
   const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
   if (!tx || !lab) return;
+  box._dl = Date.now() + SLOT_MS;
   box.classList.add("ct-snip-load", "ct-gl-wait"); lab.textContent = "At a glance";
   setLines(box, slotLines());
   tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(slotLines()));
@@ -665,7 +675,8 @@ const glanceAsk = (key, card) => {
   if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
   if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
-  p.then((a) => {
+  // the facts get at most 20 s of the slot (ct-vision's own limit), so the AI answer still has time in it
+  within(p, Math.min(20000, ((card && card._dl) || Date.now() + SLOT_MS) - Date.now())).then((a) => {
     if (searchId() !== key) return;
     if (!a) { miss(); return; }
     // v187: the model's own one-line summary, never a quoted sentence; no source line (like the Wikipedia card)

@@ -78,6 +78,10 @@ const spdMark = (what) => {
     else if (what === "box" && SPD.first && !SPD.box && !spdBoxBusy()) { SPD.box = now; spdSend(); }
   } catch {}
 };
+// A command card on screen in the top box (degoog's own, or ours from a command word at the end: "ephemeral def").
+// Task 49 (⚑ 1796784931577): once shown it IS the top box: no snippet slot is added over it (custom.css hides every
+// other child of #at-a-glance under a .ct-ans, so the card vanished and the slot loaded with nothing to read)
+const cmdShown = (g) => !!g && [...g.children].filter((c) => c.classList.contains("command-result")).some((c) => c.style.display !== "none" && !/^\s*Usage:/.test(c.textContent) && c.textContent.trim());
 const glance = () => {
   const g = document.getElementById("at-a-glance");
   if (!g || !webTab) return;

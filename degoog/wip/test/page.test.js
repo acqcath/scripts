@@ -24,6 +24,7 @@ const run = async (q, opts = {}) => {
   if (opts.sites) win.localStorage.setItem("ct-sites", JSON.stringify(opts.sites));
   for (const [k, v] of Object.entries(opts.store || {})) win.localStorage.setItem(k, v);
   for (const [k, v] of Object.entries(opts.session || {})) if (v != null) win.sessionStorage.setItem(k, v);
+  for (const [k, v] of Object.entries(opts.globals || {})) globalThis[k] = win[k] = v; // page settings a test sets (CT_SLOT_MS)
   // The server: every bridge call fails, unless the test answers a route (opts.bridge[route] = {data, delay ms})
   win.fetch = async (url, init) => {
     // degoog's Settings routes (site choices): opts.settings(url, body) -> {status, json}
@@ -1323,6 +1324,40 @@ test("page: a one-word search gets the top box; no facts -> the AI; ✦ AI swaps
   await new Promise((x) => setTimeout(x, 40));
   expect(off.document.querySelector("#at-a-glance > .ct-ans")).toBeNull(); // v222: nothing to show = no box at all
   expect(off.win.sessionStorage.getItem("ct-snip")).toBeNull(); // no quoted-sentence memory any more
+});
+
+// Task 49 (⚑ 1796784931577): "ephemeral def" showed the definition card, then it vanished and only the snippet box
+// kept loading, empty (the box's .ct-ans hid every other child of #at-a-glance). A command card once shown stays the
+// top box: no snippet slot over it, no glance ask. Fails on v246 (a nosnip box with loading lines, the card hidden).
+test("page: a definition card from '<word> def' stays the top box; no snippet slot loads over it", async () => {
+  const res = [1, 2, 3, 4, 5].map((i) => ({ url: `https://site${i}.example.com/e`, title: `Ephemeral thing ${i}`, snippet: "Ephemeral means lasting a very short time." }));
+  const commands = [], calls = [];
+  const r = await run("ephemeral def", { res, engines: 40, commands, calls, command: { html: '<div class="define-result"><h3>ephemeral</h3><p>lasting a very short time</p></div>', delay: 1 }, bridge: { glance: { data: { a: null }, delay: 5 }, sumai: { data: { a: "x" }, delay: 5 } } });
+  expect(r.errors).toEqual([]);
+  expect(commands).toContain("!define ephemeral");
+  await new Promise((x) => setTimeout(x, 40));
+  const g = r.document.getElementById("at-a-glance");
+  const card = g.querySelector(".command-result");
+  expect(card?.textContent).toContain("lasting a very short time");
+  expect(g.querySelector(".ct-ans")).toBeNull(); // nothing that hides the card (custom.css: #at-a-glance:has(> .ct-ans))
+  expect(calls.some((c) => c.route === "glance" || c.route === "sumai")).toBe(false);
+  r.win.close();
+});
+
+// Task 49 (SNIPPETS Round 2 rule 8): the snippet slot never loads forever. Nothing from the server (the glance ask
+// and the AI answer both hang) = the loading lines end by the slot's deadline: no box rather than an empty one that
+// loads on. Fails on v246 (the loading lines stay as long as the requests hang).
+test("page: the top box's loading lines end by a deadline when the server never answers", async () => {
+  const res = [1, 2, 3, 4].map((i) => ({ url: `https://s${i}.example.org/q`, title: `Quillmoss guide ${i}`, snippet: "Quillmoss is a garden plant." }));
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
+  const r = await run("quillmoss", { res, store, globals: { CT_SLOT_MS: 120 }, bridge: { glance: { data: { a: null }, delay: 60000 }, sumai: { data: { a: "late" }, delay: 60000 } } });
+  const g = r.document.getElementById("at-a-glance");
+  expect(g.querySelector(".ct-ans.ct-snip-load")).not.toBeNull(); // loading at first
+  await new Promise((x) => setTimeout(x, 400)); // the glance part of the slot (120 ms), then the AI answer's floor
+  expect(g.querySelector(".ct-ans.ct-snip-load")).toBeNull();
+  expect(g.querySelector(".ct-ai-line")).toBeNull();
+  delete globalThis.CT_SLOT_MS;
+  r.win.close();
 });
 
 // v161 ⚑: a swipe on the sideways meanings row (pointercancel / the row scrolling) is a pan, never "tap did nothing"
