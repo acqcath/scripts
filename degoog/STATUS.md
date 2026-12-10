@@ -1,15 +1,15 @@
 # degoog status
 
-Updated Wed 23:13 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Wed 23:14 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 04:08 ⚑ 1795989093802 (Web) "the pixabay sounds result only shows sometimes when switching tabs": it is an ordinary web result (degoog has no Pixabay box; Pixabay is only one of its Images engines), so it is there only when the engine that found it answered. degoog keeps each engine's answer to a search for 12 h, but a failed or timed-out one for only 2 min, so a tab switch can re-ask…
+Nothing.
 
 ## Running now
 
-- Task 60: ⚑ report 2026-12-10 (id 1796863632330; fixed.json when done; PC 1040 px, Web tab, product search): "images…. Started Wed 23:08 ET, done by about Wed 23:17 ET.
-- Task 19: Speed, step 3 (Alex,. Started Wed 23:06 ET, done by about Wed 23:14 ET.
+- Task 60: ⚑ report 2026-12-10 (id 1796863632330; fixed.json when done; PC 1040 px, Web tab, product search): "images…. Started Wed 23:08 ET, done by about Wed 23:15 ET.
+- Task 19: Speed, step 3 (Alex,. Started Wed 23:06 ET, done by about Wed 23:12 ET.
 
 ## Queued next
 
@@ -40,4 +40,4 @@ Updated Wed 23:13 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Not checked.
+Last status post Wed 23:15 ET, version v263.
