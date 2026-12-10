@@ -34,7 +34,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 - 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, RedirectWeb's rule (target https://libre.tigon-cat.ts.net/search?q=…&lang=en, same query part as now); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep them per address).
-- 2026-12-10 06:21 The PC's ssh name and any old address left in Materialious are unchecked. On the PC, paste this in the terminal, then paste the result into the control chat: `& { $o = @((tailscale status --json | Out-String | ConvertFrom-Json).Self.DNSName; tailscale serve status; Get-ChildItem $HOME\Materialious -Recurse -Depth 3 -File -Include *.yml,*.yaml,*.env,*.ps1,*.json,*.conf -EA 0 | Select-String -SimpleMatch 'degoog.tigon-cat' | ForEach-Object { $_.Path + ':' + $_.LineNumber }); $o | Out-String | Tee-Object -Variable s; $s | Set-Clipboard }`
+- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Port 8443 (localhost:3000) is served only under the old name degoog.tigon-cat.ts.net, not under libre: run the 8443 command given in the chat of 2026-12-10 (`tailscale serve --bg --https=8443 http://127.0.0.1:3000`) and check which address Materialious's containers use.
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
