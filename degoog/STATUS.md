@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Wed 23:18 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 00:28 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 64: ⚑ report 2026-12-10 (id 1796874696729; fixed.json when done; phone 393 px, Images tab, product search): "why…. Started Wed 23:17 ET, done by about Wed 23:23 ET.
-- Task 19: Speed, step 3 (Alex,. Started Wed 23:06 ET, done by about Wed 23:12 ET.
+Nothing running.
 
 ## Queued next
 
@@ -19,6 +18,7 @@ Nothing.
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 46 (waiting): Task 45's rest, once v233 runs on the PC. v233 (task 45) made a PC start count only once its chat claims:…
+- **pcjob** · task 67 (ready): v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…
 - **rank** · task 54 (waiting): Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…
 - **topbox** · task 42 (ready): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
@@ -38,4 +38,4 @@ Nothing.
 
 ## PC
 
-Last status post Wed 23:16 ET, version v264.
+Last status post Wed 23:47 ET, version v264.
