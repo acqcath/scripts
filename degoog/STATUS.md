@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 04:07 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 04:12 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -14,6 +14,7 @@ Nothing.
 ## Queued next
 
 - **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
+- **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
