@@ -611,7 +611,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `actwKick` :68
   - `actwStatus` :69
 
-## server/16-probe.js (112 lines)
+## server/16-probe.js (205 lines)
   - `prNorm` :38
   - `_probeSet` :43
   - `probeKind` :46
@@ -620,15 +620,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctrSnap` :59
   - `ctrPut` :60
   - `ctrApply` :61
-  - `ctrWrite` :74
-  - `ctrSave` :76
-  - `ctrLoad` :77
-  - `prSleep` :80
-  - `prIdle` :81
-  - `probeSearch` :82
-  - `probeRun` :87
-  - `probeKick` :106
-  - `probeStatus` :111
+  - `ctrWrite` :75
+  - `ctrSave` :77
+  - `ctrLoad` :78
+  - `prSleep` :81
+  - `prIdle` :82
+  - `probeSearch` :83
+  - `probeRun` :88
+  - `measNew` :130
+  - `_measReset` :132
+  - `measPut` :133
+  - `measHost` :134
+  - `measSearch` :135
+  - `measScore` :140
+  - `measTop` :142
+  - `measImg` :148
+  - `measRun` :163
+  - `measStatus` :192
+  - `probeKick` :199
+  - `probeStatus` :204
 
 ## server/17-thumbs.js (103 lines)
   - `thDir` :15
