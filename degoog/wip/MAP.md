@@ -895,7 +895,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :689
   - `onlyPass` :703
 
-## page/10-panels.js (395 lines)
+## page/10-panels.js (405 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -909,15 +909,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Glance card (v104; replaces the knowledge and product panels)** :148
   - `kpWanted` :154
   - `kpAny` :161
-  - `glanceCard` :163
-  - `askOpen` :190
-  - `glanceOn` :225
-  - `kpPass` :231
-  - `prodAbout` :291
-  - `prodCard` :298
-  - `prodEarly` :300
-  - `productPass` :308
-  - `sideRow` :359
+  - `glIcon` :166
+  - `glanceCard` :173
+  - `askOpen` :200
+  - `glanceOn` :235
+  - `kpPass` :241
+  - `prodAbout` :301
+  - `prodCard` :308
+  - `prodEarly` :310
+  - `productPass` :318
+  - `sideRow` :369
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2
@@ -1164,7 +1165,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1219 lines)
+## custom.css (1220 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1253,51 +1254,51 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Sports card :872
 - Knowledge panel (spec 3) :889
 - Glance card (v104) :897
-- Same-shape results (spec 8) :917
-- "Only reddit :919
-- "Open archived copy" :922
-- Images row (spec 12) :926
-- Quick view :934
-- Meaning switcher (v105) :947
-- the glance card's meanings (v135) :953
-- Ask AI in the glance card (v140) :955
-- Site icons are back (user, 2026-11-23) :973
-- Menu lines are tap targets :976
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :979
-- Line breaks, the middle ground (v146 ⚑) :992
-- Phones :1003
-- Image/video preview :1009
-- Preview (v108, every tab with one, phone and PC) :1013
-- PC :1018
-- Image AI :1022
-- v132 :1024
-- ===== M4 :1029
-- CJK opening bracket first in a title or snippet :1056
-- Loading placeholders in the shape of what comes (script :1060
-- v237 ⚑ "loading screens not unified across all tabs" :1067
-- A picture tile's frame before (and, on screen, after) its picture arrives :1077
-- v238 ⚑ (1796796760756 :1079
-- "Fixed" note (page/06 fixedNote) :1087
-- The tab row and the Tools fields under it always sit above the results for taps :1098
-- v161 :1101
-- v187 ⚑ (the user :1106
-- Settings page (v206, NEXT task 12) :1112
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1117
-- Top box :1120
-- Facts :1136
-- AI spot :1145
-- Meaning chips :1149
-- Related searches :1156
-- Box headings ("More from <site>", Discussions, Videos :1165
-- Wide windows (v210, task 13e :1171
-- v212 (SNIPPETS 2026-12-06 picks) :1177
-- v222 :1182
-- ===== v229 (DESIGN :1195
-- headings :1204
-- titles :1206
-- the name line mixes the title and body sizes :1209
-- body :1213
-- meta :1217
+- Same-shape results (spec 8) :918
+- "Only reddit :920
+- "Open archived copy" :923
+- Images row (spec 12) :927
+- Quick view :935
+- Meaning switcher (v105) :948
+- the glance card's meanings (v135) :954
+- Ask AI in the glance card (v140) :956
+- Site icons are back (user, 2026-11-23) :974
+- Menu lines are tap targets :977
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :980
+- Line breaks, the middle ground (v146 ⚑) :993
+- Phones :1004
+- Image/video preview :1010
+- Preview (v108, every tab with one, phone and PC) :1014
+- PC :1019
+- Image AI :1023
+- v132 :1025
+- ===== M4 :1030
+- CJK opening bracket first in a title or snippet :1057
+- Loading placeholders in the shape of what comes (script :1061
+- v237 ⚑ "loading screens not unified across all tabs" :1068
+- A picture tile's frame before (and, on screen, after) its picture arrives :1078
+- v238 ⚑ (1796796760756 :1080
+- "Fixed" note (page/06 fixedNote) :1088
+- The tab row and the Tools fields under it always sit above the results for taps :1099
+- v161 :1102
+- v187 ⚑ (the user :1107
+- Settings page (v206, NEXT task 12) :1113
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1118
+- Top box :1121
+- Facts :1137
+- AI spot :1146
+- Meaning chips :1150
+- Related searches :1157
+- Box headings ("More from <site>", Discussions, Videos :1166
+- Wide windows (v210, task 13e :1172
+- v212 (SNIPPETS 2026-12-06 picks) :1178
+- v222 :1183
+- ===== v229 (DESIGN :1196
+- headings :1205
+- titles :1207
+- the name line mixes the title and body sizes :1210
+- body :1214
+- meta :1218
 
 ## vision/app.py (302 lines)
   - `load` :21
