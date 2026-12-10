@@ -134,12 +134,14 @@ test("speed: the page's /sumai joins the miss's summary run even when its top re
 // torch: test/chat_check.py, run here when torch is installed.
 test("speed: ct-vision's chat uses prompt lookup decoding with a plain fallback (and test/chat_check.py when torch is here)", () => {
   const src = fs.readFileSync(new URL("../files/vision/app.py", import.meta.url), "utf8");
-  const fn = /def chat\(messages, max_new\):\n((?: {4}.*\n)+)/.exec(src)[1];
+  const fn = /def chat\(messages, max_new(?:, emit=None, stop=None)?\):\n((?: {4}.*\n)+)/.exec(src)[1];
   expect(fn).toContain("prompt_lookup_num_tokens=CH_LOOKUP");
-  expect(fn).toMatch(/except Exception: CH_STAT\["lookup"\] = False/);
-  expect(fn).toContain("if out is None: out = m.generate(**x, **kw)");
+  expect(fn).toMatch(/CH_STAT\["lookup"\] = False/);
+  expect(fn).toMatch(/if out is None: out = m\.generate\(\*\*x, .*\*\*kw\)/);
   const py = Bun.spawnSync(["python3", "-c", "import torch, transformers"]);
   if (py.exitCode !== 0) return; // no torch in this sandbox
   const r = Bun.spawnSync(["python3", "test/chat_check.py", "files/vision/app.py"], { cwd: new URL("..", import.meta.url).pathname });
   expect(r.stdout.toString()).toContain("chat lookup ok");
+  // v282 (task 42): streamed answers match the whole answer, the stop event ends one, the box's asks go first
+  for (const ok of ["chat stream ok, lookup", "chat stream ok, plain", "chat stop ok", "chat lock ok"]) expect(r.stdout.toString()).toContain(ok);
 }, 180000);

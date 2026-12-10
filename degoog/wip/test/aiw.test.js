@@ -1,0 +1,99 @@
+// v282 (NEXT task 42): the top box's AI answer, streamed from ct-vision, checked sentence by sentence, long-polled by
+// the page. Every check here fails on v281 (no /aiw, no streamed chat, no sentence check).
+import { test, expect } from "bun:test";
+const S = await import("../files/index.js");
+
+const rs = [
+  { t: "Golden Gate Bridge history", s: "The Golden Gate Bridge opened in 1937. Chief engineer Joseph Strauss led the work.", u: "https://a.example.com/ggb" },
+  { t: "Golden Gate Bridge facts", s: "The main span is 1,280 m long; the towers are 227 m tall.", u: "https://b.example.com/ggb" },
+];
+// A fake ct-vision: /chat streams the pieces given (ms apart); a piece {err} ends the stream with that error
+const fakeVis = (plan) => {
+  const asks = [];
+  const srv = Bun.serve({ port: 0, async fetch(req) {
+    const b = await req.json();
+    asks.push(b);
+    const pieces = plan(asks.length, b);
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ async start(c) {
+      for (const p of pieces) {
+        await new Promise((r) => setTimeout(r, 40));
+        if (p && p.err) { c.enqueue(enc.encode(JSON.stringify({ err: p.err }) + "\n")); c.close(); return; }
+        c.enqueue(enc.encode(JSON.stringify({ d: p }) + "\n"));
+      }
+      c.enqueue(enc.encode(JSON.stringify({ end: 1, model: "fake", wait: 3, gen: 200, first: 40, toks: 30, lookup: true }) + "\n"));
+      c.close();
+    } }), { headers: { "Content-Type": "application/x-ndjson" } });
+  } });
+  S._setVis(`http://localhost:${srv.port}`);
+  return { asks, srv };
+};
+
+test("aiw: a sentence whose number or name is not in the results is never shown; the rest are", () => {
+  const hay = { text: "", raw: "", nums: new Set() };
+  const H = (q, r) => { const t = `${q} ${r.map((x) => `${x.t} ${x.s} ${x.u}`).join(" ")}`.toLowerCase(); const raw = t.replace(/(\d),(\d)/g, "$1$2"); return { text: t, raw, nums: new Set(raw.match(/\d[\d.]*\d|\d/g) || []) }; };
+  const h = H("golden gate bridge height", rs);
+  expect(S.aiwCheck("The towers are 227 m tall.", h)).toBe(true);
+  expect(S.aiwCheck("The main span is 1,280 m long.", h)).toBe(true); // "1,280" = "1280"
+  expect(S.aiwCheck("The towers are 230 m tall.", h)).toBe(false); // a number the results don't have
+  expect(S.aiwCheck("It was designed by Leon Moisseiff.", h)).toBe(false); // a name the results don't have
+  expect(S.aiwCheck("Chief engineer Joseph Strauss led the work.", h)).toBe(true);
+  expect(S.aiwCheck("2. Walk across in 2 hours.", h)).toBe(true); // a list number and single digits pass
+  expect(S.aiwCheck("Anything.", hay)).toBe(true);
+});
+
+test("aiw: streamed at the box's priority; the page's long poll gets each checked sentence as it is written", async () => {
+  const { asks, srv } = fakeVis(() => ["The Golden Gate Bridge opened in 1937. ", "Its towers are 230 m tall. ", "Joseph Strauss led the work."]);
+  const b = { q: "when did the golden gate bridge open", r: rs };
+  const p1 = await S.aiwPoll({ ...b, n: 0 });
+  expect(p1.t).toBe("The Golden Gate Bridge opened in 1937.");
+  expect(p1.d).toBe(0); // the first sentence is out before the answer ends
+  expect(p1.s).toBe("short");
+  let p = p1;
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.t).toBe("The Golden Gate Bridge opened in 1937. Joseph Strauss led the work."); // 230 m: dropped, never shown
+  expect(p.x).toBe(0);
+  expect(asks.length).toBe(1); // the second poll joined the same answer
+  expect(asks[0].pri).toBe(0);
+  expect(asks[0].stream).toBe(true);
+  expect(asks[0].messages[0].content).toContain("1 or 2 short sentences"); // the Short size told in words
+  const again = await S.aiwPoll({ ...b, n: 0 }); // a reload: the same text from the cache, no model run
+  expect(again.t).toBe(p.t); expect(asks.length).toBe(1);
+  const st = S.spdStatus();
+  expect(st.ai.aiw.n).toBeGreaterThan(0);
+  expect(st.aiw.drop).toBeGreaterThan(0);
+  srv.stop(true);
+});
+
+test("aiw: a stream cut mid-answer is asked again and continues after the words already shown (never twice)", async () => {
+  const full = ["The main span is 1,280 m long. ", "The towers are 227 m tall."];
+  const { asks, srv } = fakeVis((n) => (n === 1 ? [full[0], { err: "RuntimeError" }] : full));
+  const b = { q: "golden gate bridge span length", r: rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.t).toBe("The main span is 1,280 m long. The towers are 227 m tall.");
+  expect(asks.length).toBe(2);
+  srv.stop(true);
+});
+
+test("aiw: no model at all = x (the page's Load again), and the job is forgotten so Load again asks afresh", async () => {
+  S._setVis("http://localhost:9"); // nothing listens
+  const b = { q: "zorbel quillmoss facts", r: rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.x).toBe(1);
+  expect(p.t).toBe("");
+  expect(S.AIW.has("zorbel quillmoss facts||")).toBe(false);
+  S._setVis("http://ct-vision:8077");
+});
+
+test("aiw: follow-ups are their own answers, with the first answer as context", async () => {
+  const { asks, srv } = fakeVis(() => ["Joseph Strauss led the work."]);
+  let p = await S.aiwPoll({ q: "golden gate bridge", r: rs, f: "who built it", base: "The Golden Gate Bridge opened in 1937.", n: 0 });
+  while (!p.d) p = await S.aiwPoll({ q: "golden gate bridge", r: rs, f: "who built it", n: p.t.length });
+  expect(p.t).toBe("Joseph Strauss led the work.");
+  const m = asks[0].messages;
+  expect(m[m.length - 1]).toEqual({ role: "user", content: "who built it" });
+  expect(m.some((x) => x.role === "assistant" && x.content.includes("opened in 1937"))).toBe(true);
+  srv.stop(true);
+});

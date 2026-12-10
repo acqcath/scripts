@@ -309,7 +309,7 @@ const predSum = (o) => ({
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
 };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 // v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
@@ -383,12 +383,14 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const pv = {};
   try { if (!pk && persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try {
-    // v187: the at-a-glance facts start as soon as the engines answered (Web page 1), in parallel with the reranker's
-    // wait (hook median 0.8 s), so the page's /glance ask finds them running or done (cached per search words)
+    // v187: the top box's model work starts as soon as the engines answered (Web page 1), in parallel with the reranker's
+    // wait (hook median 0.8 s), so the page's ask finds it running or done (cached per search words). v282 (task 42):
+    // the streamed AI answer (server/11-aiw), no longer the glance facts (model-filled cards: 1 in the v278 sample; the
+    // glance ask held the GPU ahead of the answer)
     try {
       const gq = String(query || "").trim();
       if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
-        glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
+        aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
     await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);

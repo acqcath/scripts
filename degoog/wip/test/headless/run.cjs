@@ -121,6 +121,13 @@ const page = (q) => {
           "is coffee bad for you": { format: "contested", name: "", type: "", facts: [], lead: "Mostly yes", pro: "Self-attention alone matches recurrent models on translation at a fraction of the training cost", con: "Later work shows quadratic cost limits long inputs", n: 5, of: 7 },
         };
         if (GLF[q]) { fx.glance = { a: GLF[q] }; delete fx.sports; } // the top box is the first thing under the tabs
+        // v282 (task 42): the streamed AI answer for a search with no card, at its size's longest real shape
+        const AIWT = {
+          short: "The Eiffel Tower is 330 m (1,083 ft) tall, antennas included. It was the tallest structure in the world until the Chrysler Building passed it in 1930.",
+          medium: "Mechanical keyboards use a separate switch under every key, so each press is consistent, durable and easy to repair or customise.\n- Linear switches feel smooth and suit gaming\n- Tactile switches give a bump that suits typing\n- Hot-swap boards let you change switches without soldering\nMost buyers start with a 75% layout: compact, but it keeps the arrow and function keys.",
+          steps: "Resetting clears the pairing so they connect again like new.\n1. Put both AirPods in the case and close the lid for 30 seconds\n2. Open the lid and keep the case near your iPhone\n3. On the iPhone open Settings, then Bluetooth\n4. Tap the info button next to your AirPods\n5. Tap Forget This Device and confirm\n6. Hold the button on the back of the case for about 15 seconds\n7. Wait for the light to flash amber, then white\n8. Open the lid next to the iPhone and follow the setup steps",
+        };
+        fx.aiw = { t: AIWT[/^(?:how to|react useeffect)/i.test(q) ? "steps" : /^(?:how tall|when was|is )/i.test(q) ? "short" : "medium"], d: 1, x: 0 };
         if (/^(golden gate bridge|taylor swift)$/.test(q)) delete fx.sports; // the card cases: the card is the first thing under the tabs
         // CT_FIX=1: the server corrected the search ("Showing results for"), with related searches
         if (process.env.CT_FIX) fx.fix = { fix: q, related: ["one related search", "another related search", "a third one"] };
@@ -271,7 +278,7 @@ const page = (q) => {
         for (const e of g.querySelectorAll("*")) {
           if (!e.getClientRects().length || getComputedStyle(e).visibility === "hidden") continue;
           let b = 0;
-          if (e.matches("img, svg, button, .ct-ai-line")) b = e.getBoundingClientRect().bottom + (e.matches(".ct-ai-line") ? 7 : 0);
+          if (e.matches("img, svg, button, input, .ct-ai-line")) b = e.getBoundingClientRect().bottom + (e.matches(".ct-ai-line") ? 7 : 0);
           else for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { rg.selectNodeContents(n); for (const r of rg.getClientRects()) b = Math.max(b, r.bottom); }
           if (b <= bottom + 1) end = Math.max(end, b);
         }

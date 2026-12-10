@@ -766,6 +766,17 @@ const CARD_ALIAS = {
 const kindKey = (t) => String(t || "").toLowerCase().replace(/[:_]+/g, " ").replace(/\s+/g, " ").trim();
 // facts [{k, v}] -> the kind's fields only, in the kind's order, labelled the kind's way; an unknown kind keeps the
 // source's own order (Wikidata's generic list for things of no known kind: fixed per thing, see server/03 KP_ANY)
+// v282 (task 42; SNIPPETS 4.5 D1, Alex: "the same exact card no priority in order. simply highlighted clenly"): the
+// card row the search asks for, from the search words: the row's own label, one of its other names (CARD_ALIAS), or a
+// question that asks for it ("how tall" = Height). The card keeps its rows and their order; only that row is marked.
+const ASK_FIELD = [[/ how (?:tall|high) /, ["Height"]], [/ how old | age /, ["Born"]], [/ how much | cost /, ["Price"]], [/ how long /, ["Length", "Total time"]], [/ who (?:wrote|is the author) /, ["Author"]], [/ who directed /, ["Director"]], [/ when (?:was|did) .*(?:built|open|opened|completed) /, ["Opened"]], [/ where /, ["Location", "Address", "Headquarters"]], [/ who (?:made|makes) /, ["Made by"]], [/ when (?:was|is) .* born | birthday /, ["Born"]], [/ (?:open|opening|closing) (?:time|times|hours) | open now | hours /, ["Hours"]], [/ how many people /, ["Population"]]];
+export const askedField = (q, label) => {
+  const s = ` ${String(q || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, l = String(label || "").trim(), ll = l.toLowerCase();
+  if (!ll || s.length < 3) return false;
+  if (s.includes(` ${ll} `)) return true;
+  for (const [w, to] of Object.entries(CARD_ALIAS[""] || {})) if (to.toLowerCase() === ll && w.length >= 3 && s.includes(` ${w} `)) return true;
+  return ASK_FIELD.some(([re, ls]) => ls.some((x) => x.toLowerCase() === ll) && re.test(s));
+};
 export const kindFacts = (kind0, facts) => {
   const fs = (facts || []).filter((f) => f && f.k && f.v);
   const kind = cardKind(kind0) || kind0, want = CARD_KINDS[kind];

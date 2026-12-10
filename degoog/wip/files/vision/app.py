@@ -3,12 +3,12 @@
 #   POST /near  {url, urls} -> the urls ordered by how alike they look to url
 # Images are fetched once, embedded once (fp16 on the GPU), kept by address (LRU), so the Images row, the Images tab
 # and the preview's related images all reuse the same work. Nothing is stored on disk except the model download.
-import asyncio, io, os, time
+import asyncio, heapq, io, json, os, threading, time
 from collections import OrderedDict
 import httpx, torch
 from PIL import Image
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from transformers import AutoModel, AutoProcessor, AutoTokenizer
 
 MODEL = os.environ.get("CT_VISION_MODEL", "google/siglip2-so400m-patch14-384")  # strongest open image-text model
@@ -29,7 +29,7 @@ gpu = torch.cuda.get_device_name(0) if dev == "cuda" else ""
 # Text: Qwen3-Reranker reads the search and each passage together and answers "does this passage meet the search?"
 # (probability of "yes"): what relevance, the featured snippet and "People also ask" need
 RERANK = os.environ.get("CT_RERANK_MODEL", "Qwen/Qwen3-Reranker-0.6B")
-from transformers import AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, StoppingCriteria, StoppingCriteriaList
 rtok = load(AutoTokenizer.from_pretrained, RERANK, padding_side="left")
 rmodel = load(AutoModelForCausalLM.from_pretrained, RERANK, torch_dtype=dtype, low_cpu_mem_usage=True).to(dev).eval()
 # Meaning of a search (personalization's "topic", M2): Qwen3-Embedding reads a search and gives a unit vector; searches
@@ -75,22 +75,43 @@ CH_LOOKUP = int(os.environ.get("CT_CHAT_LOOKUP", "10"))
 # The before/after judge (GATE v217 review): every 5th answer, until 20 of them since start, is decoded plain, so the
 # feed's spd.ai compares ms per token with and without lookup on the same GPU, model and load (mptOff vs mpt)
 CH_STAT = {"lookup": CH_LOOKUP > 0, "toks": 0, "used": False, "n": 0, "plain": 0}
-def chat(messages, max_new):
+# v282 (NEXT task 42, GATE.md v282): the top box's answer is streamed. Emit gets the model's tokens as generate writes
+# them (prompt lookup drafts arrive several at a time) and hands on only the new text: the whole answer is decoded
+# again each time (a few hundred tokens: microseconds) so a character split over two tokens is never sent half.
+class Emit:
+    def __init__(self, tok, out, cap=10**9):
+        self.tok, self.out, self.ids, self.sent, self.prompt, self.cap = tok, out, [], "", True, cap
+    def put(self, v):
+        if self.prompt: self.prompt = False; return  # generate's first put is the prompt
+        self.ids += [int(i) for i in v.reshape(-1).tolist()]
+        s = self.tok.decode(self.ids[:self.cap], skip_special_tokens=True)  # same cap as the answer returned
+        if s.endswith("\ufffd") or not s.startswith(self.sent): return
+        if len(s) > len(self.sent): self.out(s[len(self.sent):]); self.sent = s
+    def end(self): pass
+class StopOn(StoppingCriteria):
+    def __init__(self, ev): self.ev = ev
+    def __call__(self, ids, scores, **k): return torch.full((ids.shape[0],), self.ev.is_set(), dtype=torch.bool, device=ids.device)
+# emit (streamed answers): called with each new piece of text; stop (a threading.Event): set when nobody reads any more
+def chat(messages, max_new, emit=None, stop=None):
     tok, m = CH["tok"], CH["model"]
     try: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
     except TypeError: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     x = tok(text, return_tensors="pt", truncation=True, max_length=6000).to(dev)
     kw = dict(max_new_tokens=max_new, do_sample=False, pad_token_id=tok.pad_token_id or tok.eos_token_id)
+    if stop is not None: kw["stopping_criteria"] = StoppingCriteriaList([StopOn(stop)])
     with torch.inference_mode():
         out = None
         CH_STAT["n"] += 1
         plain = CH_STAT["plain"] < 20 and CH_STAT["n"] % 5 == 0
         if plain: CH_STAT["plain"] += 1
         if CH_STAT["lookup"] and not plain:
-            try: out = m.generate(**x, prompt_lookup_num_tokens=CH_LOOKUP, **kw)
-            except Exception: CH_STAT["lookup"] = False
+            em = Emit(tok, emit, max_new) if emit else None
+            try: out = m.generate(**x, prompt_lookup_num_tokens=CH_LOOKUP, **({"streamer": em} if em else {}), **kw)
+            except Exception:
+                if em is not None and em.sent: raise  # text already went out: never write it twice
+                CH_STAT["lookup"] = False
         CH_STAT["used"] = out is not None
-        if out is None: out = m.generate(**x, **kw)
+        if out is None: out = m.generate(**x, **({"streamer": Emit(tok, emit, max_new)} if emit else {}), **kw)
     new = out[0][x["input_ids"].shape[1]:][:max_new]  # a lookup step can run a few tokens past the cap
     CH_STAT["toks"] = int(new.shape[0])
     return tok.decode(new, skip_special_tokens=True).strip()
@@ -148,7 +169,27 @@ IMG = LRU(40000)   # url -> unit embedding (cpu fp16), or False when the image c
 TXT = LRU(4000)    # query -> unit embedding
 EMB = LRU(20000)   # (task, text) -> meaning vector (fp16 bytes, base64)
 elock = asyncio.Lock()  # embedding model
-clock = asyncio.Lock()  # chat model
+# chat model (v282, task 42): one answer at a time on the GPU, taken in priority order instead of arrival order:
+# pri 0 = an answer someone is looking at (the top box, a follow-up), 1 = page asks (facts), 2 = background (shapes,
+# probes). Within one priority the NEWEST goes first: after a few quick searches the one on screen is the last asked,
+# the older ones still finish (kept for back/reload) but never ahead of it. Was FIFO: the feed's ai.gl wait p50 4.0 s /
+# p90 13.3 s and ai.sum 4.9 / 19.5 s (v281) was the biggest part of the box's 3.7 s.
+class PLock:
+    def __init__(self): self.busy, self.q, self.n = False, [], 0
+    async def acquire(self, pri=1):
+        if not self.busy and not self.q: self.busy = True; return
+        f = asyncio.get_running_loop().create_future(); self.n += 1
+        heapq.heappush(self.q, (pri, -self.n, f))
+        try: await f
+        except asyncio.CancelledError:
+            if f.done() and not f.cancelled(): self.release()  # handed the GPU just as the caller left: pass it on
+            raise
+    def release(self):
+        while self.q:
+            f = heapq.heappop(self.q)[2]
+            if not f.done(): f.set_result(True); return
+        self.busy = False
+clock = PLock()
 lock = asyncio.Lock()   # image model
 rlock = asyncio.Lock()  # reranker
 http = httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.5), follow_redirects=True, limits=httpx.Limits(max_connections=48),
@@ -281,20 +322,51 @@ async def embed_route(body: dict):
 
 @app.post("/chat")
 async def chat_route(body: dict):
-    # {messages: [{role, content}], max_tokens?} -> {text, model, ms}; 503 while loading or with no chat model
+    # {messages: [{role, content}], max_tokens?, pri?, stream?} -> {text, model, ms}; 503 while loading or with no chat
+    # model. stream (v282): application/x-ndjson lines {"d": new text} as it is written, then {"end": 1, model, wait,
+    # gen, first, toks, lookup} or {"err": name} (the caller keeps what it got and decides)
     t0 = time.perf_counter()
     if CH["model"] is None: return JSONResponse({"error": "chat " + CH["state"]}, status_code=503)
     msgs = [{"role": str(m.get("role") or "user")[:20], "content": str(m.get("content") or "")[:24000]} for m in (body.get("messages") or []) if isinstance(m, dict)][:12]
     if not msgs: return {"text": "", "model": CH["name"], "ms": 0}
     n = max(16, min(800, int(body.get("max_tokens") or 300)))
-    async with clock:
+    try: pri = max(0, min(2, int(body.get("pri", 1))))
+    except Exception: pri = 1
+    if body.get("stream"): return StreamingResponse(chat_stream(msgs, n, pri, t0), media_type="application/x-ndjson")
+    await clock.acquire(pri)
+    try:
         t1 = time.perf_counter()
         text = await asyncio.to_thread(chat, msgs, n)
         toks, used = CH_STAT["toks"], CH_STAT["used"]
+    finally: clock.release()
     t2 = time.perf_counter()
     # v217: gen = the model's own time, wait = queued behind other chat calls, toks = tokens written, lookup = prompt
     # lookup decoding in use (the feed's spd.ai shows ms per token before/after)
     return {"text": text, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "toks": toks, "lookup": used}
+
+async def chat_stream(msgs, n, pri, t0):
+    loop = asyncio.get_running_loop()
+    q, stop, st = asyncio.Queue(), threading.Event(), {}
+    await clock.acquire(pri)
+    t1 = time.perf_counter()
+    def run():
+        try: chat(msgs, n, emit=lambda d: loop.call_soon_threadsafe(q.put_nowait, d), stop=stop); st.update(toks=CH_STAT["toks"], used=CH_STAT["used"])
+        except Exception as e: loop.call_soon_threadsafe(q.put_nowait, e)
+        finally: loop.call_soon_threadsafe(q.put_nowait, None)
+    fut = loop.run_in_executor(None, run)
+    fut.add_done_callback(lambda _: loop.call_soon_threadsafe(clock.release))  # the GPU is free once the model stopped
+    first = None
+    try:
+        while True:
+            d = await q.get()
+            if d is None: break
+            if isinstance(d, Exception): yield json.dumps({"err": type(d).__name__}) + "\n"; return
+            if first is None: first = round((time.perf_counter() - t1) * 1000)
+            yield json.dumps({"d": d}) + "\n"
+        t2 = time.perf_counter()
+        yield json.dumps({"end": 1, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "first": first, "toks": st.get("toks", 0), "lookup": st.get("used", False)}) + "\n"
+    finally:
+        stop.set()  # the reader left (or the answer is done): the model stops writing
 
 @app.exception_handler(Exception)
 async def err(_, e):
