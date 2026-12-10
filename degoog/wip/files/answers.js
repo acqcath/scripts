@@ -1535,3 +1535,55 @@ export const predPick = (vals, tol = 0) => {
   for (const v of a) { const h = a.filter((x) => Math.abs(x - v) <= tol).length; if (h > hits) { hits = h; best = v; } }
   return hits / a.length >= PRED_RATE ? best : null;
 };
+
+// ----- Dictionary card (Round 5 5.1.9, task 85) from the server's /dict (Wiktionary, cached forever there) -----
+// Only on a search that asks about a word (the 2026-12-07 rule; a test checks each match also passes core dictAsk), and only when the word itself can be
+// read off the wording: "define x", "x def/definition/meaning", "meaning/definition of x", "what does x mean",
+// "x synonym(s)", "synonym(s) for x", "another word for x", "how to pronounce x", "x pronunciation", "how do you say x",
+// "how to spell x", "what does x stand for" (acronyms: Wiktionary has their entries). x = 1-3 words. Etymology isn't
+// asked for: the REST definitions carry none (spec 9 Losers: origin charts).
+// Not a translation ("x meaning in hindi", "what does x mean in spanish") or a song/dream/name/emoji meaning (no
+// dictionary entry answers those). mode: def | syn (synonyms first) | say (pronunciation first).
+const DICT_PATS = [
+  [/^(?:define|def|definition of|definitions of|meaning of|the meaning of|dictionary)\s+(.+)$/, "def"],
+  [/^(?:what is|whats|what's) (?:the )?(?:meaning|definition) of\s+(.+)$/, "def"],
+  [/^what (?:does|do|did|is) (?:the word )?(.+?) mean$/, "def"],
+  [/^(.+?)\s+(?:def|define|defined|definition|definitions|meaning|meanings|dictionary|dictionary definition)$/, "def"],
+  [/^(?:synonyms?|antonyms?|thesaurus|another word|other words?|a word similar|similar words?) (?:for|of|to)\s+(.+)$/, "syn"],
+  [/^(.+?)\s+(?:synonyms?|thesaurus|antonyms?)$/, "syn"],
+  [/^how (?:to|do you|do i|does one|should i) (?:pronounce|say) (?:the word )?(.+)$/, "say"],
+  [/^how (?:is|do you say) (.+?) pronounced$/, "say"],
+  [/^how (?:do you|to) say (?:the word )?(.+)$/, "say"],
+  [/^how (?:to|do you|do i) spell\s+(.+)$/, "def"],
+  [/^(?:spell|spelling of)\s+(.+)$/, "def"],
+  [/^what (?:does|do) (.+?) stand for$/, "def"],
+  [/^(.+?) stands? for$/, "def"],
+  [/^(?:pronunciation of|pronounce)\s+(.+)$/, "say"],
+  [/^(.+?)\s+(?:pronunciation|pronounce|pronounciation|how to pronounce)$/, "say"],
+];
+const DICT_NOTW = /\b(?:in|lyrics?|song|ending|dream|dreams|tattoo|emoji|name|names|symbol|number|flag|colou?r|spiritual|biblical|bible|slang|urban|text|texting|tiktok|movie|book|poem|quote|logo|sign|zodiac|tarot|card)\b/i;
+export const dictQuery = (q) => {
+  const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/["“”]/g, "").replace(/\s+/g, " ");
+  if (!s || s.length > 80) return null; // (every pattern below is an asking form core dictAsk also counts)
+  for (const [re, mode] of DICT_PATS) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const w = m[1].replace(/^(?:the word|word|a|an|the)\s+/, "").replace(/^'(.+)'$/, "$1").trim();
+    if (!w || w.split(" ").length > 3 || !/^[\p{L}][\p{L}' -]*$/u.test(w) || DICT_NOTW.test(w)) return null;
+    return { w, mode };
+  }
+  return null;
+};
+// The server's entry -> the card's data. 2 meanings a group shown, the rest behind "More meanings" (the page)
+export const dictAnswer = (d, mode = "def") => {
+  if (!d || !d.w || !Array.isArray(d.pos) || !d.pos.length) return null;
+  const groups = d.pos.filter((g) => g && Array.isArray(g.d) && g.d.length).map((g) => ({ p: String(g.p || ""), items: g.d.map((x) => ({ t: String(x.t || ""), ex: String(x.ex || "") })).filter((x) => x.t) })).filter((g) => g.items.length);
+  if (!groups.length) return null;
+  const syn = Array.isArray(d.syn) ? d.syn.map(String).filter(Boolean).slice(0, 12) : [];
+  const m = mode === "syn" && syn.length ? "syn" : mode === "say" && (d.ipa || d.au) ? "say" : "def";
+  return {
+    kind: "dict", label: d.w, src: "Wiktionary", ipa: String(d.ipa || ""), au: String(d.au || ""), groups, syn, mode: m,
+    hidden: groups.reduce((n, g) => n + Math.max(0, g.items.length - 2), 0) + (m !== "syn" && syn.length ? 1 : 0),
+    copy: `${d.w}${d.ipa ? ` ${d.ipa}` : ""}: ${groups[0].items[0].t}`,
+  };
+};

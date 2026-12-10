@@ -519,6 +519,24 @@ export const routes = [
     },
   },
   {
+    // Round 5 dictionary card (task 85): the word only (a search that asks about it); Wiktionary, cached forever (server/05-dict)
+    method: "get",
+    path: "/dict",
+    async handler(req) {
+      const w = (new URL(req.url).searchParams.get("w") || "").slice(0, 60);
+      return new Response(JSON.stringify({ d: await dictFor(w) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
+    // its pronunciation, on a tap only: fetched here, sent as base64 (the page plays it from a blob)
+    method: "get",
+    path: "/dicta",
+    async handler(req) {
+      const f = (new URL(req.url).searchParams.get("f") || "").slice(0, 200);
+      return new Response(JSON.stringify({ a: await dictAudio(f) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     // Round 5 stock card (task 85): the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
     method: "get",
     path: "/stk",

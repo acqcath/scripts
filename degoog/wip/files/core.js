@@ -630,7 +630,7 @@ export const DICT_TITLE = /\b(?:which spelling|correct spelling|definition (?:&|
 // Does the search ask about a word (or an equivalent: define x, x meaning, what does x mean, x synonym, how to say x)?
 // Not bare "word" (Microsoft Word), "mean" (Mean Girls) or "spells" (game spells). "def" at either end counts (task 49:
 // "ephemeral def" missed it, so the server dropped the dictionary pages and the word card the search asked for)
-const DICT_ASK = /(?:^|\s)def\s|\sdef\s*$|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
+const DICT_ASK = /(?:^|\s)def\s|\sdef\s*$|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|pronunc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
 export const dictAsk = (q) => DICT_ASK.test(String(q || ""));
 // a result (address, title) that is dictionary-like on a search that doesn't ask about the word
 export const dictOff = (q, url, title) => {
