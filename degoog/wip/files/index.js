@@ -589,7 +589,7 @@ const wdGet = async (params) => {
   let r;
   try {
     r = await net(u, { timeout: 3000, max: 4_000_000, accept: "application/json", headers: WD_UA });
-    if (r.status === 429 || r.status === 0) { await new Promise((ok) => setTimeout(ok, 1000)); r = await net(u, { timeout: 3000, max: 4_000_000, accept: "application/json", headers: WD_UA }); }
+    if (r.status === 429 || r.status === 0 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 1000)); r = await net(u, { timeout: 3000, max: 4_000_000, accept: "application/json", headers: WD_UA }); }
   } finally { wdFree(); }
   if (r.status !== 200) { wdGet.last = `wikidata ${params.action} ${r.status ? `http ${r.status}` : "no answer"}`; return null; }
   let j;
