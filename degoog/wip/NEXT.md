@@ -191,4 +191,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 - 2026-12-10 00:40 task 56: done v247 (a meaning pill now applies to Images, Videos and News: with the default pill on, their engines, rankers and the image AI get the search with the pill's words, e.g. "something Beatles song", so off-meaning pictures drop by the Web rule; needs the meanings row's data from an earlier tab or visit, else unchanged; a pill you tap was already its own search) (cost $1.16 sonnet-5-5, 54 req, 58% before first edit) ; next: none
 
-- 2026-12-10 00:24 task 52: done v248 (self-check Wikipedia row now prints the API's error/warning or body start when 200 gives 0 hits; root cause unreproducible from the cloud sandbox (Wikipedia blocked), read the next self-check) ; next: none
+- 2026-12-10 00:24 task 52: done v248 (self-check Wikipedia row now prints the API's error/warning or body start when 200 gives 0 hits; root cause unreproducible from the cloud sandbox (Wikipedia blocked), read the next self-check) (cost $0.27 sonnet-5-5, 21 req, 39% before first edit) ; next: none
