@@ -499,7 +499,7 @@ Three causes, in order of harm:
 | person | who they are + known for, alive/age | Born / Died / Occupation / Known for (Known for 19/35) | mostly |
 | thing (song, film, book, software, game) | its main next step: lyrics, latest version + download, where to watch | wiki facts; no action yet (task 24) | no for song/software |
 | how-to | the steps, numbered, short | 3 AI lines or nothing | no |
-| compare (x vs y) | the 2-4 differences that decide it | 3 AI lines; compare card not built | no |
+| compare (x vs y) | the 2-4 differences that decide it | compare card for same-kind pairs (v279, task 41); else 3 AI lines | same kind yes, else no |
 | product | price (range), rating, 3 specs that matter | Made by / Released; Price 8/72 | no |
 | place / business | open now + today's hours, address | Address / Phone; Hours 6/40 | half |
 | question (why, explain) | the answer in one sentence, then why | 4 AI lines, slow, errors | weakly |
