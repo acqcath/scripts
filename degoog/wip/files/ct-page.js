@@ -1,5 +1,5 @@
-// clean-titles v255
-const CT_VER = "v255";
+// clean-titles v256
+const CT_VER = "v256";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -607,9 +607,17 @@ const dictOff = (q, url, title) => {
 };
 // "15-213", "10.1038" are one token (digit groups joined); words match by shared start (love / loves / lover)
 const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// v256 (task 58 ⚑ "why is it called <product>": two music videos named "Why" and a PAA about another word ranked among
+// the answers): a question's frame ("why is it called", "how does", "what is") says what is asked, not what about.
+// For a search that starts with a question word those words (and "called", "named", "known") are not search words:
+// the search is judged by its content words alone, so a result or question that shares only the frame leaves.
+const Q_HEAD = /^(?:why|how|what|whats|who|whos|where|when|which)$/;
+const Q_FRAME = new Set("why how what whats who whos where when which is are was were do does did it its they them this that the a an s called named known".split(" "));
+// (a search that is all frame, "why is it called", keeps its words: there is nothing else to judge by)
+const qToks = (q) => { const t = relToks(q); if (t.length < 2 || !Q_HEAD.test(t[0])) return t; const c = t.filter((w) => !Q_FRAME.has(w)); return c.length ? c : t; };
 // A model name split by a space ("dbr 12", "rtx 4090", "galaxy s 24") also counts written together ("dbr12")
 const relWords = (q) => {
-  const t = relToks(q), joined = [];
+  const t = qToks(q), joined = [];
   for (let i = 0; i + 1 < t.length; i++) if (/^\p{L}+$/u.test(t[i]) && /^\d+$/.test(t[i + 1]) && t[i].length <= 6) joined.push(t[i] + t[i + 1]);
   return [...new Set([...t.filter((w) => (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4)), ...joined])];
 };
@@ -619,6 +627,25 @@ const matchShare = (words, text) => {
   if (!words.length) return 1;
   const toks = [...new Set(relToks(text))];
   return words.filter((w) => toks.some((t) => relHit(w, t))).length / words.length;
+};
+// task 58: a result that shares only the question's frame with a question search ("<artist> - Why (Official Music
+// Video)" on "why is it called <product>"): none of the search's content words, but a frame word. Leaves every tab.
+const qOnly = (q, text) => {
+  const t = relToks(q);
+  if (t.length < 2 || !Q_HEAD.test(t[0]) || t.every((w) => Q_FRAME.has(w))) return false;
+  const words = relWords(q);
+  if (!words.length || matchShare(words, text) > 0) return false;
+  const frame = new Set(t.filter((w) => Q_FRAME.has(w) && w.length >= 3));
+  return relToks(text).some((w) => frame.has(w));
+};
+// task 58 (b): a "why ..." / "what is <thing> named after" question's answer pages: the snippet states the answer ("named after",
+// "because", "the name came from") and names the thing. Server/11 answerFirst moves them above the generic pages.
+const ANS_WHY = /\b(?:because|named (?:after|for|by)|was named|is named|name (?:came|comes|was|is) from|the name (?:came|comes|derives|was|refers)|derives? (?:from|its)|derived from|comes from|came from|stands for|short for|so called|so-called|called (?:it|that) because|due to|the reason|origin of)\b/i;
+const answerAsk = (q) => { const t = relToks(q); return t.length >= 3 && (t[0] === "why" || (/^(?:what|whats|how)$/.test(t[0]) && t.some((w) => /^(?:called|named|name|stand|stands|origin)$/.test(w)))); };
+const answers = (q, title, snippet) => {
+  if (!answerAsk(q)) return false;
+  const words = relWords(q);
+  return words.length > 0 && matchShare(words, `${title || ""} ${snippet || ""}`) > 0 && ANS_WHY.test(String(snippet || ""));
 };
 // v229 (DESIGN.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
 // specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
@@ -631,7 +658,7 @@ const namesIt = (q, name, more = "") => {
   return sq > 0.5 || sn === 1 || (sq >= 0.5 && sn >= 0.5);
 };
 // A search made mostly of common words (a quote, "who are you who do you work for") can't be judged by its words: no check
-const relJudgeable = (q) => { const t = relToks(q); return t.length > 0 && relWords(q).length * 2 >= t.length; };
+const relJudgeable = (q) => { const t = qToks(q); return t.length > 0 && relWords(q).length * 2 >= t.length; };
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
 // result is judged as before). Words found in nearly every result but too common to say anything still qualify:
 // they are then simply shared by the related results too.
@@ -1941,7 +1968,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2902,7 +2929,9 @@ const mediaRel = (el, kind, text, title) => {
     if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
     R.rel.push(r); return;
   }
-  if (tw < 3) return; // no real title ("Pin", none): the words can't judge it; the image AI does (ctWeak above)
+  // v256 (task 58): a title sharing only the question's frame ("Why - YouTube" on "why is it called <product>") leaves
+  // even when short (the server drops these first; this catches a card the engines' answer brought in late)
+  if (tw < 3 && !CT.qOnly(q0, text)) return; // no real title ("Pin", none): the words can't judge it; the image AI does (ctWeak above)
   el.style.display = "none"; el.dataset.ctUnrel = "1";
   if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); }
   R.q.push([el, r]);
@@ -3835,6 +3864,7 @@ const paa = () => {
         }
       }
       if (!CT.dictAsk(q)) qs = qs.filter((t) => !CT.dictAsk(t)); // v216 (task 17): no "what does x mean?" unless asked
+      { const w = CT.relWords(q); if (w.length) qs = qs.filter((t) => CT.matchShare(w, t) > 0); } // v256 (task 58): a question naming none of the search's content words ("Why is it called tailgating?") never shows
       if (qs.length < 2) return;
       const box = document.createElement("div");
       box.id = "ct-qa";

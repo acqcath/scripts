@@ -291,6 +291,31 @@ const dictDrop = (result, query) => {
   if (!d) return;
   result.results = keep; DICTN.s++; DICTN.n += d;
 };
+// v256 (task 58 ⚑ "why is it called <product>": "<artist> - Why (Official Music Video)" 7th, "Why - YouTube" 9th, and
+// most rows below the 4 answers were generic "what is <product>" pages). One rule for every tab (core qOnly/answers):
+// (a) a result that shares only the question's frame ("why", "called") and none of its content words is dropped, like
+// a dictionary page: it matched the wording, not the thing. (b) a "why ..." question (or "what is X named after"): the
+// pages whose snippet states the answer ("named after", "because", "the name came from") and name the thing move
+// above the others, keeping Google's order among themselves and among the rest. Pictures stay first. Status `qa`.
+export const QAN = { drop: 0, moved: 0 };
+export const qOnlyDrop = (result, query) => {
+  if (!result || !Array.isArray(result.results)) return;
+  const keep = result.results.filter((r) => !r || !qOnly(query, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`));
+  QAN.drop += result.results.length - keep.length;
+  result.results = keep;
+};
+export const answerFirst = (result, query) => {
+  const rs = result && result.results;
+  if (!Array.isArray(rs) || rs.length < 2 || !answerAsk(query)) return false;
+  const ks = rs.map((r, i) => ({ r, i, a: !!r && !r.visual && answers(query, stripT(r.title || ""), stripT(r.snippet || "")) }));
+  if (!ks.some((x) => x.a)) return false;
+  ks.sort((a, b) => Number(!!(b.r && b.r.visual)) - Number(!!(a.r && a.r.visual)) || Number(b.a) - Number(a.a) || a.i - b.i);
+  const before = rs.map((r) => r && r.url).join("\n");
+  result.results = ks.map((x) => x.r);
+  const moved = result.results.map((r) => r && r.url).join("\n") !== before;
+  if (moved) QAN.moved++;
+  return moved;
+};
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
@@ -311,10 +336,12 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
+  try { qOnlyDrop(result, query); } catch {} // v256 (task 58): results sharing only the question's frame leave
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
   try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
+  try { answerFirst(result, query); } catch {} // v256 (task 58): a "why ..." question's answer pages first
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
   // personalized order uses it only if it's in hand by then: it never adds a wait
   const pv = {};

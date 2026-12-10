@@ -397,7 +397,9 @@ const WH2 = /^(what|how|why|when|where|who|which) (?!(is|are|was|were|do|does|di
 const broken = (s) => WH2.test(s);
 const questions = async (q) => {
   const qn = norm(q);
-  const want = toks(qn).filter((w) => w.length >= 3);
+  // v256 (task 58 ⚑ "Why is it called tailgating?" on "why is it called <product>"): only the search's content words
+  // count (core relWords drops a question's frame: why, is, it, called), matched as words, not inside other words
+  const want = relWords(qn);
   const lists = await Promise.all(["", "what ", "what is ", "what does ", "how ", "how to ", "how do ", "why ", "who is ", "when ", "is ", "can "].map((p) => suggestions(p + qn)));
   const out = [], seen = new Set();
   // Take turns between question forms (what, how, why, who, is...) so the list is varied like Google's
@@ -405,7 +407,7 @@ const questions = async (q) => {
   for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) mixed.push(l[i]);
   for (const s of mixed.map(norm)) {
     if (!QW.test(s) || seen.has(s) || s.split(" ").length < 3 || s === qn || broken(s)) continue;
-    if (want.length && !want.some((w) => s.includes(w))) continue;
+    if (want.length && !matchShare(want, s)) continue;
     // Same question in other words ("why are the steelers called that" / "why are they called steelers"): keep one
     const sw = new Set(s.split(" "));
     if (out.some((o) => { const ow = o.toLowerCase().replace(/\?$/, "").split(" "); return ow.filter((w) => sw.has(w)).length >= 0.7 * Math.max(ow.length, sw.size); })) continue;

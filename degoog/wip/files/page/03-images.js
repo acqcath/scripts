@@ -104,7 +104,9 @@ const mediaRel = (el, kind, text, title) => {
     if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
     R.rel.push(r); return;
   }
-  if (tw < 3) return; // no real title ("Pin", none): the words can't judge it; the image AI does (ctWeak above)
+  // v256 (task 58): a title sharing only the question's frame ("Why - YouTube" on "why is it called <product>") leaves
+  // even when short (the server drops these first; this catches a card the engines' answer brought in late)
+  if (tw < 3 && !CT.qOnly(q0, text)) return; // no real title ("Pin", none): the words can't judge it; the image AI does (ctWeak above)
   el.style.display = "none"; el.dataset.ctUnrel = "1";
   if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); }
   R.q.push([el, r]);
