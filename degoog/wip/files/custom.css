@@ -1256,3 +1256,55 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 @media (min-width: 768px) { .ct-fs { line-height: 22px !important; } }
 /* meta */
 .ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, .ct-tb-qsrc, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
+
+/* ===== The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6) =====
+   Gemini-like or better, roomy (Alex: "make sure it aint cramped"): 16 px text on 26 px lines, 10 px between
+   paragraphs, 16 px padding in a quiet rounded panel; its text area is reserved at first paint at its size (Short 2 /
+   Medium 5 / Steps 8 lines, page/09 aiwOn) and never grows by itself; Show more (your tap) opens the rest. No label, no
+   Hide AI, no sources shown. New words fade in one after another as the answer streams. */
+#at-a-glance > .ct-ans.ct-aiw-on { height: auto; overflow: visible; }
+#at-a-glance > .ct-ans.ct-aiw-on > .ct-snip { display: none; }
+#at-a-glance > .ct-ans.ct-aiw-on[data-kind="nosnip"] > .ct-ans-label { display: none; }
+.ct-aiw { box-sizing: border-box; padding: 14px 16px 8px; border-radius: 16px; background: color-mix(in srgb, var(--bg-light) 55%, transparent); color: var(--text-primary); }
+.ct-aiw-text { position: relative; font-size: 16px; line-height: 26px; min-height: calc(var(--ct-aiw-lines, 5) * 26px); max-height: calc(var(--ct-aiw-lines, 5) * 26px); overflow: hidden; overflow-wrap: anywhere; }
+.ct-aiw.ct-aiw-fit .ct-aiw-text { min-height: 26px; }
+.ct-aiw.ct-aiw-open .ct-aiw-text { max-height: none; }
+.ct-ans:not([data-kind="nosnip"]) > .ct-aiw .ct-aiw-text::before { content: ""; float: right; width: 84px; height: 14px; }
+.ct-aiw-text.ct-aiw-wait { display: flex; flex-direction: column; }
+.ct-aiw-text.ct-aiw-wait > .ct-ai-line { flex: none; height: 10px; margin: 8px 0; }
+.ct-aiw-text.ct-aiw-wait > .ct-ai-line:last-child { width: 62%; }
+.ct-aiw-p { margin: 0 0 10px; }
+.ct-aiw-p:last-child { margin-bottom: 0; }
+.ct-aiw-text > :first-child::before { content: "\2726\00a0"; color: var(--text-secondary); }
+.ct-aiw-text > .ct-aiw-ol:first-child::before, .ct-aiw-text > .ct-aiw-ul:first-child::before { content: none; }
+.ct-aiw-ol, .ct-aiw-ul { margin: 0 0 10px; padding-left: 24px; }
+.ct-aiw-ol:last-child, .ct-aiw-ul:last-child { margin-bottom: 0; }
+.ct-aiw-ol > li, .ct-aiw-ul > li { margin: 2px 0; padding-left: 2px; }
+.ct-aiw-ol > li::marker { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ct-aiw-new { animation: ct-aiw-in .28s ease-out both; }
+@keyframes ct-aiw-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ct-aiw-new { animation: none; } }
+.ct-aiw-body { position: relative; }
+.ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); }
+.ct-aiw-more { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: 32px; margin: 0; padding: 0 18px; border: 0; border-radius: 16px; background: var(--bg-light); color: var(--text-primary); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+.ct-aiw-more::after { content: ""; position: absolute; inset: -8px; }
+.ct-aiw.ct-aiw-open .ct-aiw-more { position: static; display: block; transform: none; margin: 8px auto 0; box-shadow: none; }
+.ct-aiw-more[hidden] { display: none; }
+.ct-aiw-fu:empty { display: none; }
+.ct-aiw-fu { margin-top: 12px; }
+.ct-aiw-turn { padding-top: 12px; border-top: 1px solid var(--border-light); font-size: 16px; line-height: 26px; }
+.ct-aiw-turn + .ct-aiw-turn { margin-top: 12px; }
+.ct-aiw-q { font-weight: 600; margin-bottom: 4px; }
+.ct-aiw-a.ct-aiw-wait { display: flex; flex-direction: column; }
+.ct-aiw-a.ct-aiw-wait > .ct-ai-line { height: 10px; margin: 8px 0; }
+.ct-aiw-a.ct-aiw-wait > .ct-ai-line:last-child { width: 62%; }
+.ct-aiw-ask { display: flex; align-items: center; gap: 8px; margin-top: 12px; height: 44px; padding: 0 6px 0 16px; border-radius: 22px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.ct-aiw-in { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; }
+.ct-aiw-in::placeholder { color: var(--text-secondary); }
+.ct-aiw-go { flex: none; width: 32px; height: 32px; border: 0; border-radius: 16px; background: var(--bg-light); color: var(--text-primary); font-size: 16px; cursor: pointer; }
+.ct-aiw-err { color: var(--text-secondary); }
+.ct-aiw-err::before { content: none !important; }
+.ct-aiw-again { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; cursor: pointer; }
+/* v282 (task 42, SNIPPETS 4.5 D1): the fact the search asks for ("golden gate bridge height"), highlighted where it is:
+   same card, same rows, same order; its value on a soft tint of the link colour, bold */
+.ct-tb-f.ct-tb-asked > b { font-weight: 700; color: var(--text-primary); background: color-mix(in srgb, var(--text-link) 20%, transparent); border-radius: 4px; padding: 0 4px; margin-left: -4px; }

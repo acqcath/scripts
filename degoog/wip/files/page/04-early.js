@@ -58,7 +58,8 @@ const spdTh = () => {
     return d.length >= 3 ? Math.round(d[d.length >> 1]) : null;
   } catch { return null; }
 };
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load");
+// v282: the AI answer box is busy until its first text (or its Load again) is on screen
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();

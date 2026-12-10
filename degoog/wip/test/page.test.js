@@ -72,7 +72,8 @@ const run = async (q, opts = {}) => {
     const a = m && opts.bridge && opts.bridge[m[1]];
     if (!a) return new win.Response("{}", { status: 404 });
     await new Promise((r) => setTimeout(r, a.delay || 0));
-    const html = JSON.stringify(a.data).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    let bd = {}; try { bd = JSON.parse(new URLSearchParams(query.replace(/^!cleantitles bridge \w+ ?/, "")).get("__body") || "{}"); } catch {}
+    const html = JSON.stringify(typeof a.data === "function" ? a.data(bd) : a.data).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     return new win.Response(JSON.stringify({ html }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   win.IntersectionObserver = class { observe() {} unobserve() {} };
@@ -828,22 +829,23 @@ test("the top box is always on top, whatever its worth, and never a quoted sente
   const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge facts and history ${i + 1}`, url: `https://gg${i}.example.com/golden-gate-${i}`, snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco. It opened in 1937." }));
   const aiw = (p) => res.map((r, i) => [new URL(r.url).hostname + new URL(r.url).pathname, { p: 0.9, best: i === 1 ? { s: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco.", p } : null }]);
   const needs = (answer) => ({ n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer, web: 0.5 }, ms: 5, cut: 9 } });
-  const gl = { data: { a: { name: "Golden Gate Bridge", type: "bridge", facts: [{ k: "Opened", v: "1937" }, { k: "Span", v: "4,200 ft" }], sum: "A suspension bridge across the Golden Gate strait, opened in 1937." } }, delay: 5 };
+  const ans = { data: { t: "The Golden Gate Bridge is a suspension bridge in San Francisco. It opened in 1937.", d: 1, x: 0, s: "medium" }, delay: 5 };
   for (const answer of [0.1, 0.9]) {
-    const a = await run("what is the golden gate bridge", { res, aiw: aiw(0.92), engines: 40, bridge: { needs: { data: needs(answer), delay: 5 }, glance: gl } });
+    const calls = [];
+    const a = await run("what is the golden gate bridge", { res, calls, aiw: aiw(0.92), engines: 40, bridge: { needs: { data: needs(answer), delay: 5 }, aiw: ans } });
     expect(a.errors).toEqual([]);
     expect(a.document.querySelector("#results-list > .ct-ans")).toBe(null);
     const top = a.document.querySelector("#at-a-glance > .ct-ans");
     expect(top?.dataset.kind).toBe("nosnip");
-    expect(top.textContent).not.toContain("spanning the Golden Gate strait"); // no quote while the facts load
-    expect(top.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(4); // loading lines = the slot the answer is cut to
-    expect(top.dataset.lines).toBe("4");
+    expect(top.textContent).not.toContain("spanning the Golden Gate strait"); // no quote while the answer loads
+    // v282 (task 42): the AI answer at once, its size reserved from the words ("what is" = Medium, 5 lines)
+    expect(top.querySelectorAll(".ct-aiw-text .ct-ai-line").length).toBe(5);
+    expect(top.querySelector(".ct-aiw").dataset.size).toBe("medium");
     await new Promise((x) => setTimeout(x, 30));
-    const info = a.document.querySelector("#at-a-glance > .ct-ans");
-    expect(info?.dataset.kind).toBe("info");
-    expect(info.textContent).toContain("4,200 ft");
-    expect(info.textContent).not.toContain("spanning the Golden Gate strait");
-    expect(info.querySelector(".ct-snip-foot, .ct-ans-src")).toBeNull(); // no source line (wiki-card style)
+    expect(top.querySelector(".ct-aiw-text").textContent).toContain("It opened in 1937.");
+    expect(top.textContent).not.toContain("spanning the Golden Gate strait");
+    expect(top.querySelector(".ct-snip-foot, .ct-ans-src")).toBeNull(); // no source line
+    expect(calls.some((c) => c.route === "glance" || c.route === "sumai")).toBe(false); // never waits on the glance facts
   }
 });
 
@@ -865,38 +867,8 @@ test("page M4: a shaped answer fills the AI spot (same box), falls back to ai-su
   expect(box2 && box2.classList.contains("ct-shape")).toBe(false); // the plain AI spot again
 });
 
-test("v188: the top box draws the format the glance picked (contested verdict first, no Both sides panel; command with Copy; best-X counts)", async () => {
-  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Is coffee bad for your heart research ${i + 1}`, url: `https://c${i}.example.com/coffee-heart-${i}`, snippet: "Coffee and heart health: what the research on coffee says about your heart." }));
-  const draw = async (q, gl) => {
-    const calls = [];
-    const r = await run(q, { res, calls, engines: 40, bridge: { glance: { data: { a: gl }, delay: 5 } } });
-    await new Promise((x) => setTimeout(x, 40));
-    expect(r.errors).toEqual([]);
-    return { ...r, calls, card: r.document.querySelector("#at-a-glance > .ct-ans") };
-  };
-  const c = await draw("is coffee bad for your heart", { format: "contested", name: "Coffee", type: "", facts: [], lead: "Mostly no", pro: "3 cups a day is linked to lower heart risk", con: "Can raise blood pressure", n: 5, of: 7 });
-  expect(c.card.querySelector(".ct-ans-l").textContent).toBe("Results disagree");
-  expect(c.card.querySelector(".ct-snip").textContent).toMatch(/^Mostly no · 5 of 7 results/);
-  expect(c.card.querySelector(".ct-snip").textContent).toContain("Against Can raise blood pressure");
-  expect(c.calls.some((x) => x.route === "sides")).toBe(false); // the Both sides panel is gone
-  expect(c.document.querySelector(".ct-sides")).toBe(null);
-  const g = await draw("git undo last commit", { format: "steps", name: "", type: "", facts: [], cmd: "git reset --soft HEAD~1", ctx: "Keeps your changes staged" });
-  expect(g.card.querySelector(".ct-ans-l").textContent).toBe("Fix");
-  expect(g.card.querySelector(".ct-tb-cmd code").textContent).toBe("git reset --soft HEAD~1");
-  expect(g.card.querySelector(".ct-tb-copy").dataset.cmd).toBe("git reset --soft HEAD~1");
-  const b = await draw("best mechanical keyboard", { format: "best", name: "Mechanical keyboards", type: "", facts: [], items: [{ t: "Keychron Q1 Max", note: "", n: 5 }, { t: "Wooting 80HE", note: "gaming", n: 3 }], of: 6 });
-  expect(b.card.querySelector(".ct-ans-l").textContent).toBe("Most recommended");
-  expect([...b.card.querySelectorAll(".ct-tb-ol li")].map((x) => x.textContent)).toEqual(["Keychron Q1 Max · 5 of 6 results", "Wooting 80HE · 3 of 6 results · gaming"]);
-  const e = await draw("golden gate bridge", { format: "entity", name: "Golden Gate Bridge", type: "suspension bridge", facts: [{ k: "Opened", v: "May 27, 1937" }, { k: "Span", v: "1,280 m" }], sum: "Links San Francisco to Marin County." });
-  expect(e.card.querySelector(".ct-tb-h").textContent).toBe("Golden Gate Bridge · Suspension bridge");
-  expect(e.card.querySelectorAll(".ct-tb-kv .ct-tb-f").length).toBe(2);
-  expect(e.card.querySelector(".ct-tb-sum").textContent).toBe("Links San Francisco to Marin County."); // says more than the facts
-  // v210 (NEXT task 13a2): labels start with a capital, a filler word leaves the value, a summary that only repeats the
-  // facts is left out
-  const r = await draw("ecoflow river 3", { format: "entity", name: "EcoFlow River 3", type: "portable power station", facts: [{ k: "capacity", v: "245 Wh" }, { k: "price", v: "currently $129" }, { k: "output", v: "300 W" }], sum: "The EcoFlow River 3 has a 245 Wh capacity, 300 W output and costs $129." });
-  expect([...r.card.querySelectorAll(".ct-tb-f")].map((x) => x.textContent)).toEqual(["Capacity 245 Wh", "Price $129", "Output 300 W"]);
-  expect(r.card.querySelector(".ct-tb-sum")).toBe(null);
-});
+// v188's glance formats test was removed in v282 (task 42): a search with no card now gets the streamed AI answer at
+// once (SNIPPETS 4.5 D4 = C), the page no longer asks /glance for its top box (model-filled cards: 1 in the v278 sample).
 
 test("page M5: opening a result sends only its block kind (no address) for the learning log", async () => {
   const res = Array.from({ length: 4 }, (_, i) => ({ title: `Rust ownership explained clearly ${i + 1}`, url: `https://rs${i}.example.com/own-${i}`, snippet: "Ownership rules in Rust explained with examples." }));
@@ -1327,39 +1299,38 @@ test("page: a one-word search gets the top box; no facts -> the AI; ✦ AI swaps
     { url: "https://dict.example.com/zorbel", title: "ZORBEL Definition & Meaning", snippet: "The meaning of ZORBEL is a small round object used as a counter in old board games. How to use zorbel in a sentence." },
   ];
   const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
-  const sumai = { data: { a: "A zorbel is a small round counter from old board games." }, delay: 5 };
-  // facts land: the info card in the same box, ✦ AI and back
-  const f = await run("zorbel", { res, store, bridge: { sumai, glance: { data: { a: { name: "Zorbel", type: "word", facts: [{ k: "Means", v: "board-game counter" }, { k: "Shape", v: "small, round" }], sum: "" } }, delay: 5 } } });
-  expect(f.errors).toEqual([]);
-  expect(f.document.querySelector("#at-a-glance > .ct-ans .ct-ans-l")?.textContent).toBe("At a glance");
-  await new Promise((x) => setTimeout(x, 30));
-  const box = f.document.querySelector("#at-a-glance > .ct-ans");
-  expect(box?.dataset.kind).toBe("info");
-  expect(box.textContent).toContain("board-game counter");
-  expect(box.querySelector(".ct-snip-ai")?.textContent).toBe("✦ AI");
-  box.querySelector(".ct-snip-ai").dispatchEvent(new f.win.MouseEvent("click", { bubbles: true }));
-  expect(box.querySelectorAll(".ct-snip .ct-ai-line").length).toBe(4);
-  expect(box.dataset.lines).toBeUndefined(); // your tap: the answer may take its own height
-  await new Promise((x) => setTimeout(x, 30));
-  expect(box.querySelector(".ct-snip").textContent).toContain("small round counter");
-  expect(f.win.sessionStorage.getItem("ct-snipai2")).toContain('["zorbel",true]');
-  box.querySelector(".ct-snip-ai").dispatchEvent(new f.win.MouseEvent("click", { bubbles: true }));
-  expect(box.textContent).toContain("board-game counter");
-  // no facts: the AI's answer in the same box, never the dictionary's quoted sentence
-  const r = await run("zorbel", { res, store, bridge: { sumai, glance: { data: { a: null }, delay: 5 } } });
-  await new Promise((x) => setTimeout(x, 40));
+  // v282 (task 42): the answer streams: the first long poll gets the first sentence, the next the rest
+  const asks = [];
+  const aiw = { data: (b) => { asks.push(b); if (b.f) return { t: "Old board games used it to keep score.", d: 1, x: 0 }; return b.n ? { t: "A zorbel is a small round counter from old board games.\n- Made of wood\n- Used to keep score", d: 1, x: 0 } : { t: "A zorbel is a small round counter from old board games.", d: 0, x: 0 }; }, delay: 5 };
+  const r = await run("zorbel", { res, store, bridge: { aiw } });
+  expect(r.errors).toEqual([]);
   const n = r.document.querySelector("#at-a-glance > .ct-ans");
   expect(n?.dataset.kind).toBe("nosnip");
-  expect(n.querySelector(".ct-snip").textContent).toContain("small round counter");
-  expect(n.textContent).not.toContain("small round object");
-  expect(n.querySelector(".ct-snip-ai").textContent).toBe("Hide AI");
-  n.querySelector(".ct-snip-ai").dispatchEvent(new r.win.MouseEvent("click", { bubbles: true }));
-  expect(n.textContent).toContain("No quick answer");
-  expect(n.textContent).not.toContain("small round object");
-  // no facts, no model: says so in the box
-  const off = await run("zorbel", { res, store: { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: false, model: false } }) }, bridge: { glance: { data: { a: null }, delay: 5 } } });
+  expect(n.querySelector(".ct-aiw").dataset.size).toBe("medium"); // a bare name wants an overview
+  await new Promise((x) => setTimeout(x, 60));
+  const tx = n.querySelector(".ct-aiw-text");
+  expect(tx.querySelector("p").textContent).toBe("A zorbel is a small round counter from old board games.");
+  expect([...tx.querySelectorAll("ul li")].map((x) => x.textContent)).toEqual(["Made of wood", "Used to keep score"]);
+  expect(asks[0].r.length).toBeGreaterThan(1); // the results go with the ask (the server's job may be gone after a restart)
+  expect(asks[1].n).toBe("A zorbel is a small round counter from old board games.".length); // the next poll asks only for more
+  expect(n.textContent).not.toContain("small round object"); // never the dictionary's quoted sentence
+  expect(n.textContent).not.toContain("Hide AI"); // no label, no hide switch (⚑ 1796863713827)
+  expect(n.querySelector(".ct-ans-src, .ct-tb-qsrc")).toBeNull(); // no sources shown (Round 4 4.5 D3)
+  // a follow-up answers in place, with the same results and the answer as context
+  const inp = n.querySelector(".ct-aiw-in");
+  inp.value = "what was it used for";
+  n.querySelector(".ct-aiw-ask").dispatchEvent(new r.win.Event("submit", { bubbles: true, cancelable: true }));
   await new Promise((x) => setTimeout(x, 40));
-  expect(off.document.querySelector("#at-a-glance > .ct-ans")).toBeNull(); // v222: nothing to show = no box at all
+  expect(n.querySelector(".ct-aiw-q").textContent).toBe("what was it used for");
+  expect(n.querySelector(".ct-aiw-a").textContent).toBe("Old board games used it to keep score.");
+  const fu = asks.find((b) => b.f);
+  expect(fu.q).toBe("zorbel"); expect(fu.r.length).toBeGreaterThan(1); expect(fu.base).toContain("small round counter");
+  // no model: says so in the same slot, with Load again (rule 8: never an empty box, never "no answer")
+  const off = await run("zorbel", { res, store, bridge: { aiw: { data: { t: "", d: 1, x: 1 }, delay: 5 } } });
+  await new Promise((x) => setTimeout(x, 40));
+  const o = off.document.querySelector("#at-a-glance > .ct-ans");
+  expect(o.textContent).toContain("Couldn't write an answer yet.");
+  expect(o.querySelector(".ct-aiw-again").textContent).toBe("Load again");
   expect(off.win.sessionStorage.getItem("ct-snip")).toBeNull(); // no quoted-sentence memory any more
 });
 
@@ -1381,18 +1352,18 @@ test("page: a definition card from '<word> def' stays the top box; no snippet sl
   r.win.close();
 });
 
-// Task 49 (SNIPPETS Round 2 rule 8): the snippet slot never loads forever. Nothing from the server (the glance ask
-// and the AI answer both hang) = the loading lines end by the slot's deadline: no box rather than an empty one that
-// loads on. Fails on v246 (the loading lines stay as long as the requests hang).
+// Task 49 (SNIPPETS Round 2 rule 8): the snippet slot never loads forever. v282: the AI answer's long poll hangs =
+// by the slot's deadline the loading lines give way to "Couldn't write an answer yet. Load again" (never empty, never
+// loading on). Fails on v246 (the loading lines stay as long as the requests hang).
 test("page: the top box's loading lines end by a deadline when the server never answers", async () => {
   const res = [1, 2, 3, 4].map((i) => ({ url: `https://s${i}.example.org/q`, title: `Quillmoss guide ${i}`, snippet: "Quillmoss is a garden plant." }));
   const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
-  const r = await run("quillmoss", { res, store, globals: { CT_SLOT_MS: 120 }, bridge: { glance: { data: { a: null }, delay: 60000 }, sumai: { data: { a: "late" }, delay: 60000 } } });
+  const r = await run("quillmoss", { res, store, globals: { CT_SLOT_MS: 120 }, bridge: { aiw: { data: { t: "", d: 0 }, delay: 60 } } });
   const g = r.document.getElementById("at-a-glance");
-  expect(g.querySelector(".ct-ans.ct-snip-load")).not.toBeNull(); // loading at first
-  await new Promise((x) => setTimeout(x, 400)); // the glance part of the slot (120 ms), then the AI answer's floor
-  expect(g.querySelector(".ct-ans.ct-snip-load")).toBeNull();
+  expect(g.querySelector(".ct-aiw-text .ct-ai-line")).not.toBeNull(); // loading at first
+  await new Promise((x) => setTimeout(x, 400));
   expect(g.querySelector(".ct-ai-line")).toBeNull();
+  expect(g.querySelector(".ct-aiw-again")?.textContent).toBe("Load again");
   delete globalThis.CT_SLOT_MS;
   r.win.close();
 });
@@ -1541,12 +1512,14 @@ test("page v216: dictionary result on a non-definition search is dropped, not fo
 // v212 (NEXT task 1, SNIPPETS "Claude's picks" 2026-12-06): spare lines in the top box hold the next questions (a tap
 // answers inside the card, back arrow returns); a tapped fact lights up the result that carries it
 test("page v212: spare card lines = questions answered in place; a tapped fact lights up its result", async () => {
-  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937." : `Visiting the Golden Gate Bridge, tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge.` }));
-  const gl = { format: "entity", name: "Golden Gate Bridge", type: "suspension bridge", facts: [{ k: "Span", v: "1,280 m" }] };
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937." : `Visiting the Golden Gate Bridge, a suspension bridge: tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge.` }));
+  res.unshift({ title: "Golden Gate Bridge - Wikipedia", url: "https://en.wikipedia.org/wiki/Golden_Gate_Bridge", snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate." });
+  // v282: the card comes from Wikipedia (the page no longer asks the glance model for one)
+  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Height", v: "1,280 m" }] };
   const qs = { q: ["how long is the golden gate bridge", "golden gate bridge", "when was the golden gate bridge built", "what is the golden gate bridge"], s: [0.4, 0.9, 0.8, 0.95] }; // v272: the last only restates the search: no line
   const search = (t) => [{ title: "Golden Gate Bridge history", url: "https://h.example.com/ggb", snippet: "The Golden Gate Bridge was built from 1933 to 1937." }];
   const calls = [];
-  const r = await run("golden gate bridge", { res, calls, engines: 40, search, bridge: { glance: { data: { a: gl }, delay: 5 }, qs: { data: qs, delay: 250 } } });
+  const r = await run("golden gate bridge", { res, calls, engines: 40, search, bridge: { kp: { data: { kp }, delay: 5 }, qs: { data: qs, delay: 250 } } });
   await new Promise((x) => setTimeout(x, 25));
   const card = r.document.querySelector("#at-a-glance > .ct-ans"), tx = card.querySelector(".ct-snip");
   Object.defineProperty(tx, "clientHeight", { value: 144, configurable: true }); // happy-dom lays nothing out: 6 lines of room

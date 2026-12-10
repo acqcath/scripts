@@ -282,6 +282,14 @@ export const routes = [
     async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await sumFor(b)) || null }); },
   },
   {
+    // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
+    // base?} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
+    // more than n characters
+    method: "post",
+    path: "/aiw",
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut(await aiwPoll(b)); },
+  },
+  {
     // Contested check (M4): body {q, r: [{t, s, u}]} -> {d: {split, a: {claim, src}, b: {claim, src}} or null}
     method: "post",
     path: "/sides",

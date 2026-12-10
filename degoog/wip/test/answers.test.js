@@ -555,3 +555,15 @@ test("task 76: the skeleton's prediction is local, from the words only, and says
   // only the last PRED_N finals count
   expect(A.predPick([...Array(30).fill(0), ...Array(20).fill(1)])).toBe(1);
 });
+
+// v282 (task 42, SNIPPETS 4.5 D1): the card row the search asks for is found from the words (label, other names, or
+// the question); a bare name asks for none. Fails on v281 (no askedField).
+test("askedField: the asked row is the one the search names or asks for", () => {
+  expect(A.askedField("golden gate bridge height", "Height")).toBe(true);
+  expect(A.askedField("how tall is the eiffel tower", "Height")).toBe(true);
+  expect(A.askedField("iphone 16 price", "Price")).toBe(true);
+  expect(A.askedField("dune director", "Director")).toBe(true);
+  expect(A.askedField("starbucks hours", "Hours")).toBe(true);
+  expect(A.askedField("golden gate bridge", "Height")).toBe(false);
+  expect(A.askedField("golden gate bridge height", "Location")).toBe(false);
+});

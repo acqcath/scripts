@@ -26,7 +26,7 @@ class Tok:
     def decode(self, ids, skip_special_tokens=True): seen["n"] = len(ids); return " ".join(str(int(i)) for i in ids) + "  "
 src = open(sys.argv[1]).read()
 g = {"torch": torch, "dev": "cpu", "CH": {"tok": Tok(), "model": m}, "CH_LOOKUP": 10, "CH_STAT": {"lookup": True, "toks": 0, "used": False, "n": 0, "plain": 20}}
-exec(re.search(r"(def chat\(messages, max_new\):\n(?:    .*\n)+)", src).group(1), g)
+exec(re.search(r"(def chat\(messages, max_new(?:, emit=None, stop=None)?\):\n(?:    .*\n)+)", src).group(1), g)
 out = g["chat"]([{"role": "system", "content": "s"}, {"role": "user", "content": "Search: zorbel"}], 7)
 assert seen.get("enable_thinking") is False, seen
 assert seen["n"] <= 7, seen
@@ -43,3 +43,48 @@ with torch.inference_mode(): plain = _gen(**x, max_new_tokens=60, do_sample=Fals
 plain = " ".join(str(int(i)) for i in plain[0][x["input_ids"].shape[1]:])
 assert look == plain, (look, plain)
 print("chat lookup ok: same tokens as plain greedy")
+# v282 (task 42): streamed answers. The pieces Emit hands on, joined, are exactly the answer chat() returns, with and
+# without prompt lookup, arrive in more than one piece, and a set stop event ends the answer early. (Fails on v281:
+# chat() takes no emit/stop and there is no Emit.)
+import threading
+from transformers import StoppingCriteria, StoppingCriteriaList
+g2 = dict(g); g2.update(StoppingCriteria=StoppingCriteria, StoppingCriteriaList=StoppingCriteriaList, threading=threading)
+exec(re.search(r"(class Emit:\n(?:    .*\n)+)", src).group(1), g2)
+exec(re.search(r"(class StopOn\(StoppingCriteria\):\n(?:    .*\n)+)", src).group(1), g2)
+exec(re.search(r"(def chat\(messages, max_new, emit=None, stop=None\):\n(?:    .*\n)+)", src).group(1), g2)
+class TokS(Tok):
+    def decode(self, ids, skip_special_tokens=True): return "".join(chr(97 + int(i) % 26) for i in ids)
+g2["CH"] = {"tok": TokS(), "model": m}
+for look in (True, False):
+    g2["CH_STAT"] = {"lookup": look, "toks": 0, "used": False, "n": 0, "plain": 20}
+    parts = []
+    whole = g2["chat"](msgs, 60, emit=parts.append)
+    assert len(parts) > 1 and "".join(parts).strip() == whole, (look, parts, whole)
+    assert g2["CH_STAT"]["used"] == look
+    print("chat stream ok, lookup" if look else "chat stream ok, plain", len(parts), "pieces")
+ev = threading.Event(); ev.set()
+g2["CH_STAT"] = {"lookup": False, "toks": 0, "used": False, "n": 0, "plain": 20}
+short = g2["chat"](msgs, 60, emit=lambda d: None, stop=ev)
+assert g2["CH_STAT"]["toks"] <= 2, g2["CH_STAT"]
+print("chat stop ok")
+# v282: the chat lock serves the box first: with the GPU busy, a later pri-0 ask goes before earlier pri-1/2 asks, and
+# among equals the newest goes first; a waiter that gives up never blocks the rest (fails on v281: a FIFO asyncio.Lock)
+import asyncio, heapq
+g3 = {"asyncio": asyncio, "heapq": heapq}
+exec(re.search(r"(class PLock:\n(?:    .*\n)+)", src).group(1), g3)
+async def order():
+    L, got = g3["PLock"](), []
+    await L.acquire(2)
+    async def ask(name, pri):
+        await L.acquire(pri); got.append(name); await asyncio.sleep(0); L.release()
+    ts = [asyncio.create_task(ask("bg", 2)), asyncio.create_task(ask("facts", 1))]
+    await asyncio.sleep(0)
+    gone = asyncio.create_task(ask("left", 0)); await asyncio.sleep(0); gone.cancel()
+    ts += [asyncio.create_task(ask("box-old", 0))]; await asyncio.sleep(0)
+    ts += [asyncio.create_task(ask("box-new", 0))]; await asyncio.sleep(0)
+    L.release()
+    await asyncio.gather(*ts)
+    return got
+got = asyncio.run(order())
+assert got == ["box-new", "box-old", "facts", "bg"], got
+print("chat lock ok:", got)

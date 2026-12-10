@@ -519,3 +519,18 @@ test("question frame: a result or PAA question sharing only why/is/it/called wit
   expect(answers(q, "What is Zorblex? A complete guide", "Zorblex is a tool for building widgets fast.")).toBe(false);
   expect(answers(q, "Tailgating", "It is named after the tailgate of a truck.")).toBe(false); // not about the thing
 });
+
+// v282 (task 42, SNIPPETS 4.6): three answer sizes from the search words. Fails on v281 (no aiSize).
+test("aiSize: Steps for how-tos, Short for facts, Medium for explanations, overviews and bare names", async () => {
+  const C = await import("../files/core.js");
+  const k = (q) => C.aiSize(q).k;
+  expect(k("how to reset airpods")).toBe("steps"); expect(C.aiSize("how to reset airpods").lines).toBe(8);
+  expect(k("golden gate bridge height")).toBe("short"); expect(C.aiSize("when was rome founded").lines).toBe(2);
+  expect(k("is coffee bad for you")).toBe("short");
+  expect(k("ephemeral def")).toBe("short");
+  expect(k("why did rome fall")).toBe("medium"); expect(C.aiSize("why did rome fall").lines).toBe(5);
+  expect(k("how does a transistor work")).toBe("medium");
+  expect(k("best mechanical keyboard")).toBe("medium");
+  expect(k("cardamom")).toBe("medium");
+  expect(k("ecoflow river3")).toBe("medium");
+});

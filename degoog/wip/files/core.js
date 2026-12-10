@@ -814,3 +814,20 @@ export const cardOff = (heading, arg, subject) => {
   if (h.includes(subject.toLowerCase())) return false;
   return !words.some((w) => w.length >= 3 && h.split(/[^\p{L}\p{N}]+/u).some((t) => t && (t === w || (w.length >= 4 && t.startsWith(w)))));
 };
+// ===== The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here") =====
+// Three sizes named by what the question needs, decided from the search words alone, so the page reserves the box at
+// its final height in the first paint and the server tells the model the same budget (one rule: build.py copies this
+// into the server). Steps (how to, lists) = 8 numbered lines; Short (facts: how tall, when, who, yes/no, define) = 2
+// lines; Medium (why, explain, what is, product overview, best x, and any search that is just a name) = 5 lines.
+// Order matters: a how-to first, then the explaining words (a "why" that also says "height" wants the reason), then the
+// fact words, then "what is", then Medium (a bare name wants an overview, not one line).
+const AI_STEPS = /^(?:how (?:to|do i|do you|can i|should i|would i)|steps? (?:to|for)|ways? to|tips? (?:for|to|on)|guide to|list of|checklist)\b|\b(?:step by step|tutorial|walkthrough)\b/;
+const AI_MED = /^(?:why|explain|how (?:does|do|did|is|are|was|were|can|could|come)\b(?! (?:much|many|long|old|tall|big|far|high|deep|fast|heavy|hot|cold|often)\b)|tell me about|describe|difference|what(?:'s| is| are) the (?:difference|best|point|purpose)|should i|which is better)|\b(?:vs\.?|versus|compared? (?:to|with)|comparison|pros and cons|worth it|better than|explained|review|best)\b/;
+const AI_SHORT = /^(?:how (?:much|many|long|old|tall|big|far|high|deep|fast|heavy|hot|cold|often)|when|who|where|which|what (?:year|time|day|date|age|size|color|colour)|is|are|was|were|can|could|does|do|did|will|would|has|have|define|meaning of|definition of)\b|\b(?:height|weight|age|birthday|born|died|death|price|cost|population|capital|distance|release date|net worth|def|definition|meaning|synonyms?|antonyms?|pronunciation|calories|time zone|area code|zip code)\b|\bwhat does .+ (?:mean|stand for)\b/;
+export const aiSize = (q) => {
+  const s = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (AI_STEPS.test(s)) return { k: "steps", lines: 8 };
+  if (AI_MED.test(s)) return { k: "medium", lines: 5 };
+  if (AI_SHORT.test(s)) return { k: "short", lines: 2 };
+  return { k: "medium", lines: 5 };
+};

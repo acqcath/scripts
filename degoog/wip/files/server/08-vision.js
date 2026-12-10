@@ -40,6 +40,37 @@ export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null
   if (j && meta) for (const k of ["gen", "wait", "toks", "lookup"]) if (j[k] != null) meta[k] = j[k];
   return j && typeof j.text === "string" && j.text.trim() ? j.text : null;
 };
+// v282 (NEXT task 42): the same chat, streamed (ct-vision /chat stream:true, NDJSON). onText(piece) for each piece as
+// the model writes it. pri: 0 = someone is looking at it (jumps ahead of facts and background asks on the GPU).
+// firstMs = no first words by then (queued behind a long answer, stuck) -> given up; ms = a stall between pieces.
+// -> {ok: true, meta} at the end, or {ok: false, why, got} (got = some text already came: the caller keeps it)
+export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000 } = {}) => {
+  if (Date.now() < visDownUntil) return { ok: false, why: "down", got: false };
+  const ac = new AbortController();
+  let t = setTimeout(() => ac.abort(), firstMs), got = false;
+  try {
+    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true }), signal: ac.signal });
+    if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      for (let i; (i = buf.indexOf("\n")) >= 0;) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        let j = null; try { j = JSON.parse(line); } catch { continue; }
+        if (typeof j.d === "string") { got = true; clearTimeout(t); t = setTimeout(() => ac.abort(), ms); onText(j.d); }
+        else if (j.end) { if (j.model) { VCHAT.name = j.model; VCHAT.t = Date.now(); } try { ac.abort(); } catch {} return { ok: true, meta: j }; }
+        else if (j.err) return { ok: false, why: String(j.err), got };
+      }
+    }
+    return { ok: false, why: "cut", got };
+  } catch (e) {
+    if (!(e && (e.name === "AbortError" || e.name === "TimeoutError"))) visDown();
+    return { ok: false, why: (e && e.name) || "error", got };
+  } finally { clearTimeout(t); }
+};
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
 // memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),
 // with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
