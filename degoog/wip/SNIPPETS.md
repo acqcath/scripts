@@ -562,3 +562,6 @@ D2's "2/5/6/6" is replaced by THREE answer sizes, named by what the question nee
 
 ### 4.7 Alex's answers (2026-12-10)
 Live-card compare (weather/currency/stocks): NOT built; "why would u even say some bullshit like this if u already know its a dumb idea. good creativity, im glad u came up with it, but also gotta learn when to reject your own designs without asking me". Images (task 65): ok, nothing more tightened. AI box v285: keep AI answer only, the Steps / Most recommended / Results disagree format cards stay gone.
+
+### 4.8 One technology (Alex 2026-12-10)
+"like the large format is still a snippet. everything is going into this snippet technology" / "that doesnt just apply to the larger format, everything interesting we're pursuing that should be in the top box is synonymous with the snippet and should utilize the same core ideas". RULE: anything shown in the top box is a snippet built from the same pieces and core ideas (Round 2 pieces, reserved slot, checked values, same look); a new card kind or size extends the snippet, never adds a parallel mechanism.
