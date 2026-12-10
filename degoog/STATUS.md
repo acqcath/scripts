@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:47 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:49 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 73: Best autocorrect (Alex 2026-12-10, ⚑ 1796881522305 follow-up: 'i need the best of the best'). Built so far:…. Started Thu 03:48 ET, done by about Thu 04:25 ET.
 - Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:29 ET, done by about Thu 04:07 ET.
@@ -23,7 +24,6 @@ Nothing.
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 24 (ready): Top box actions,
 - **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
-- **typo** · task 73 (ready): Best autocorrect (Alex 2026-12-10, ⚑ 1796881522305 follow-up: 'i need the best of the best'). Built so far:…
 
 ## Shipped (newest first)
 
