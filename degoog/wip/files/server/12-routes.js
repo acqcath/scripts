@@ -519,6 +519,15 @@ export const routes = [
     },
   },
   {
+    // Round 5 package card (task 85): the registry and the package name only (server/05-pkg)
+    method: "get",
+    path: "/pkg",
+    async handler(req) {
+      const p = new URL(req.url).searchParams;
+      return new Response(JSON.stringify({ p: await pkgFor(p.get("e") || "", p.get("n") || "") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     // Round 5 dictionary card (task 85): the word only (a search that asks about it); Wiktionary, cached forever (server/05-dict)
     method: "get",
     path: "/dict",

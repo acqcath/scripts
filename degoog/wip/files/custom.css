@@ -1496,3 +1496,19 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 /* v282 (task 42, SNIPPETS 4.5 D1): the fact the search asks for ("golden gate bridge height"), highlighted where it is:
    same card, same rows, same order; its value on a soft tint of the link colour, bold */
 .ct-tb-f.ct-tb-asked > b { font-weight: 700; color: var(--text-primary); background: color-mix(in srgb, var(--text-link) 20%, transparent); border-radius: 4px; padding: 0 4px; margin-left: -4px; }
+/* Round 5 package card (task 85): fixed rows, one size in every state */
+.ct-ans-label.ct-pkg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; height: 18px; }
+.ct-pkg-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ct-pkg-lic { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; color: var(--text-cite); }
+.ct-pkg-main { display: flex; align-items: baseline; gap: 12px; height: 48px; margin-top: 4px; white-space: nowrap; overflow: hidden; }
+.ct-pkg-v { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; font-size: 40px; line-height: 48px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-pkg-v.ct-pkg-no { font-size: 24px; }
+.ct-pkg-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--text-secondary); }
+.ct-ans > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 32px; margin-top: 8px; padding: 0 5px 0 10px; border-radius: 6px; background: var(--bg-light); }
+.ct-pkg-facts { display: flex; align-items: center; gap: 20px; height: 20px; margin-top: 10px; white-space: nowrap; overflow: hidden; font-size: 14px; color: var(--text-secondary); }
+.ct-pkg-facts > span { flex: none; }
+.ct-pkg-facts b { font-weight: 400; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-pkg-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-primary); text-decoration: none; }
+.ct-pkg-link:last-child { flex: none; margin-left: auto; }
+@media (hover: hover) { .ct-pkg-link:hover { text-decoration: underline; } }
+@media (max-width: 600px) { .ct-pkg-v { font-size: 36px; } .ct-pkg-facts { gap: 12px; } }

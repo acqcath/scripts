@@ -153,6 +153,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `dictFor` :87
   - `dictAudio` :108
 
+## server/05-pkg.js (58 lines)
+  - `pkgRepo` :7
+  - `pkgFrom` :14
+  - `pkgFor` :34
+
 ## server/05-sports.js (131 lines)
 - **Sports (ESPN's public site API): a team's live, last or next game** :2
   - `normT` :8
@@ -571,7 +576,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :813
   - `rankPart` :823
 
-## server/12-routes.js (780 lines)
+## server/12-routes.js (789 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -618,25 +623,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/ctx` :495
   - route `/sports` :506
   - route `/wx` :515
-  - route `/dict` :524
-  - route `/dicta` :533
-  - route `/stk` :542
-  - route `/cmu` :550
-  - route `/eol` :558
-  - route `/aiimg` :568
-  - route `/seo` :578
-  - route `/history` :589
-  - route `/import` :599
-  - route `/delete` :605
-  - route `/refind` :611
-  - route `/rec` :617
-  - route `/prefs` :622
-  - route `/spd` :628
-  - route `/rkp` :634
-  - route `/perf` :640
-  - route `/learn` :656
-  - route `/yt` :669
-  - route `/hd` :679
+  - route `/pkg` :524
+  - route `/dict` :533
+  - route `/dicta` :542
+  - route `/stk` :551
+  - route `/cmu` :559
+  - route `/eol` :567
+  - route `/aiimg` :577
+  - route `/seo` :587
+  - route `/history` :598
+  - route `/import` :608
+  - route `/delete` :614
+  - route `/refind` :620
+  - route `/rec` :626
+  - route `/prefs` :631
+  - route `/spd` :637
+  - route `/rkp` :643
+  - route `/perf` :649
+  - route `/learn` :665
+  - route `/yt` :678
+  - route `/hd` :688
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -905,7 +911,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :405
   - `scan` :414
 
-## page/04-early.js (443 lines)
+## page/04-early.js (446 lines)
   - `bangFor` :5
   - `markDrawn` :26
 - **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :31
@@ -922,10 +928,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `imPre` :198
   - `ready` :205
   - `earlyStart` :207
-  - `nearWord` :310
-  - `lower` :321
-  - `wordsOf` :322
-  - `extras` :326
+  - `nearWord` :313
+  - `lower` :324
+  - `wordsOf` :325
+  - `extras` :329
 
 ## page/05-sites-tools.js (376 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1038,7 +1044,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :253
   - `groups` :266
 
-## page/09-answers.js (1318 lines)
+## page/09-answers.js (1347 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -1054,77 +1060,80 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeAsk` :103
   - `shapeBody` :119
   - `ansCard` :149
-- **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :210
-  - `cvOpts` :216
-  - `cvPick` :217
-  - `cvBody` :225
-  - `cvRedo` :241
-  - `cvSet` :246
-  - `cvEdit` :257
-- **Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word)** :277
-  - `dictLink` :284
-  - `dictBody` :285
-  - `recipeSearch` :317
-  - `rcpBody` :318
-  - `rcpFirst` :345
-- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :388
-  - `wxIco` :404
-  - `wxF` :405
-  - `wxVal` :406
-  - `wxBody` :407
-  - `wxFill` :449
-- **Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart)** :458
-  - `stkVal` :466
-  - `stkSvg` :468
-  - `stkChart` :471
-  - `spLogo` :494
-  - `spFill` :499
-  - `spBody` :543
-  - `stkBody` :554
-  - `stkHold` :613
-  - `stkLet` :633
-  - `stkFill` :649
-  - `livePoll` :661
-  - `fitLine` :680
-  - `glHead` :692
-  - `glVal` :703
-  - `glKV` :704
-  - `glList` :712
-  - `glCmd` :713
-  - `glSumNew` :724
-  - `glSum` :732
-  - `snipBody` :733
-  - `infoTop` :794
-  - `snipFit` :822
-  - `moreLines` :862
-  - `moreWords` :879
-  - `snipMore` :880
-  - `litNorm` :903
-  - `litFind` :904
-  - `litKey` :914
-  - `litUrls` :915
-  - `litUp` :920
-  - `snipAIKeep` :963
-  - `snipAIWas` :964
-  - `snipAI` :965
-- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :983
-  - `aiwBlocks` :995
-  - `aiwDraw` :1008
-  - `aiwWords` :1029
-  - `aiwFit` :1030
-  - `aiwBox` :1038
-  - `aiwAsk` :1062
-  - `aiwFail` :1080
-  - `aiwOn` :1091
-  - `aiwFollow` :1124
-  - `endOf` :1169
-  - `ansPass` :1174
-  - `glLabel` :1250
-  - `within` :1255
-  - `snipWait` :1256
-  - `glanceAsk` :1264
-  - `ansCopy` :1281
-  - `onlyPass` :1295
+- **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :211
+  - `cvOpts` :217
+  - `cvPick` :218
+  - `cvBody` :226
+  - `cvRedo` :242
+  - `cvSet` :247
+  - `cvEdit` :258
+- **Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word)** :278
+  - `dictLink` :285
+  - `dictBody` :286
+  - `recipeSearch` :318
+  - `rcpBody` :319
+  - `rcpFirst` :346
+- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :389
+  - `wxIco` :405
+  - `wxF` :406
+  - `wxVal` :407
+  - `wxBody` :408
+  - `wxFill` :450
+- **Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart)** :459
+  - `stkVal` :467
+  - `stkSvg` :469
+  - `stkChart` :472
+  - `spLogo` :495
+  - `spFill` :500
+  - `spBody` :544
+  - `stkBody` :555
+  - `stkHold` :614
+  - `stkLet` :634
+  - `stkFill` :650
+  - `pkgBody` :661
+  - `pkgVal` :674
+  - `pkgFill` :676
+  - `livePoll` :686
+  - `fitLine` :705
+  - `glHead` :717
+  - `glVal` :728
+  - `glKV` :729
+  - `glList` :737
+  - `glCmd` :738
+  - `glSumNew` :749
+  - `glSum` :757
+  - `snipBody` :758
+  - `infoTop` :819
+  - `snipFit` :847
+  - `moreLines` :887
+  - `moreWords` :904
+  - `snipMore` :905
+  - `litNorm` :928
+  - `litFind` :929
+  - `litKey` :939
+  - `litUrls` :940
+  - `litUp` :945
+  - `snipAIKeep` :988
+  - `snipAIWas` :989
+  - `snipAI` :990
+- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :1008
+  - `aiwBlocks` :1020
+  - `aiwDraw` :1033
+  - `aiwWords` :1054
+  - `aiwFit` :1055
+  - `aiwBox` :1063
+  - `aiwAsk` :1087
+  - `aiwFail` :1105
+  - `aiwOn` :1116
+  - `aiwFollow` :1149
+  - `endOf` :1194
+  - `ansPass` :1199
+  - `glLabel` :1279
+  - `within` :1284
+  - `snipWait` :1285
+  - `glanceAsk` :1293
+  - `ansCopy` :1310
+  - `onlyPass` :1324
 
 ## page/10-panels.js (487 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1284,7 +1293,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :825
   - `aiSize` :835
 
-## answers.js (1597 lines)
+## answers.js (1638 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1424,8 +1433,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `predClass` :1521
   - `predPick` :1531
   - `dictQuery` :1565
-  - `recipesAnswer` :1578
-  - `dictAnswer` :1585
+  - `pkgQuery` :1589
+  - `pkgAgo` :1603
+  - `pkgAnswer` :1605
+  - `recipesAnswer` :1619
+  - `dictAnswer` :1626
 
 ## ctcheck.js (247 lines)
   - `row` :8
@@ -1456,7 +1468,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1499 lines)
+## custom.css (1515 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1604,6 +1616,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - meta :1445
 - ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1448
 - v282 (task 42, SNIPPETS 4 :1496
+- Round 5 package card (task 85) :1499
 
 ## vision/app.py (374 lines)
   - `load` :21
