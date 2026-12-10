@@ -430,3 +430,7 @@ Alex, word for word: "why are we doing just site instead of cut off titles, comp
 - Science: no change. degoog's SearchResult has no journal or citation fields; they'd need a second lookup the results wait for.
 - Empty tab ladder as above (costs time only when the tab would be empty).
 - Seen while checking, not fixed: spd videos|pc hook p50 1118 ms; likely chWith's channel wait (CH_WAIT_MS 1200). Measure before changing.
+
+Round 3 addition (2026-12-10, proposed). Alex: "i think title + site is still the way to go. would it add latency to add other metric to videos? that might be worth looking at, be creative and only add something thats really worth the sopace . also u never talked about the news taab again, idk"
+- Images: title + site, unchanged. News: unchanged.
+- Videos: add upload age only (not views) after the channel on the source line; left off when unknown, never filled late. No new requests: parse it from the responses the -videos engines already download (searxng's parsers show Bing `mc_vtvc_meta_block` and Brave `age` carry it; DuckDuckGo/Startpage unchecked). The official degoog engines drop it, so it needs an engine patch setting publishedAt. Probe presence on the PC before building; not timed.
