@@ -33,7 +33,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 20:06 Task 38 (v309): the top box's name is now normal text size, semibold, not the big title size. Phone: https://github.com/acqcath/scripts/blob/main/degoog/wip/renders/t38-phone.png PC: https://github.com/acqcath/scripts/blob/main/degoog/wip/renders/t38-pc.png (made-up test page). Look at the two pictures and say if the box still looks off.
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
