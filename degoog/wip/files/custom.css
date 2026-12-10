@@ -1165,6 +1165,12 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; min-height: 24px; }
 #at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: 84px; height: 24px; }
+/* v288 (task 24): a kind's action pill (song: Lyrics ↗) left of the switch; the first line's float makes room for both */
+#at-a-glance > .ct-ans .ct-ans-act { position: relative; box-sizing: border-box; flex: none; display: inline-block; height: 24px; line-height: 24px; margin: 0 6px 0 0; padding: 0 10px; border-radius: 12px; background: var(--bg-light); font-size: var(--ct-m, 12px); white-space: nowrap; text-decoration: none !important; color: var(--text-secondary) !important; }
+#at-a-glance > .ct-ans .ct-ans-act::after { content: ""; position: absolute; inset: -8px -3px; }
+#at-a-glance > .ct-ans .ct-ans-act:hover { color: var(--text-primary) !important; }
+#at-a-glance > .ct-ans.ct-has-act:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { width: 168px; }
+#at-a-glance > .ct-ans.ct-has-act.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 180px; }
 #at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 96px; }
 .ct-tb-pic { clear: right; margin-top: 0; }
 .ct-snip .ct-ai-star { color: var(--text-secondary); }

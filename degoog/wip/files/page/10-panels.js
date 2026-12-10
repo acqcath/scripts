@@ -327,12 +327,14 @@ const kpPass = () => {
   const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : CT.kpAgree(kp, top5, q));
   // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
-  if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
+  // v288 (task 24): a song card's Lyrics action targets a lyrics page among these results (CT.songAct)
+  const res = rows.filter((r) => r.style.display !== "none").map((r) => { const t = r.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
+  if (late) { if (infoTop(CT.kpGlance(kp, q, res), "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
-  const put = infoTop(CT.kpGlance(kp, q), "kp");
-  if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
+  const put = infoTop(CT.kpGlance(kp, q, res), "kp");
+  if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q, res), "kp"));
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")

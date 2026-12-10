@@ -168,6 +168,9 @@ const ansCard = (a) => {
     // ai"); tap again for the snippet. Kept per search for this tab.
     // v165 ⚑: always there, also with ai-summary's own panel off (this plugin's AI needs only its model); with no model
     // the tap says so in the card instead of the button going missing
+    // v288 (task 24): a kind's fixed action (song: Lyrics, CT.songAct) sits left of the switch, same pill; the first
+    // line's float widens to match (ct-ans-act), so no line moves and the card keeps its rows and height
+    if (a.kind === "info" && a.g && a.g.act && a.g.act.fix && /^https?:\/\//.test(a.g.act.u)) { const l = mk("a", "ct-ans-act", `${a.g.act.t} ↗`); l.href = a.g.act.u; l.rel = "noopener"; label.append(l); box.classList.add("ct-has-act"); }
     { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }

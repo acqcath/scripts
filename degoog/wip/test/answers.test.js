@@ -580,3 +580,29 @@ test("prodCompare (v286): two products from their own pages, shared fields only,
   expect(A.prodCompare(a, { ...b, name: "dbr10" })).toBe(null);
   expect(A.prodCompare(a, g("Z", [["Price", "$1"]]))).toBe(null);
 });
+
+// v288 (task 24 step 2, GATE v223 data: "lyrics" follows 22/24 song names): the song card's one action is Lyrics, aimed
+// at the song's own lyrics page in the results only; nothing usable = the usual action
+test("songAct v288: a song card's Lyrics action targets the song's lyrics page in the results", () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Bohemian_Rhapsody", title: "Bohemian Rhapsody - Wikipedia" },
+    { url: "https://genius.com/artists/Queen", title: "Queen Lyrics, Songs, and Albums | Genius" },
+    { url: "https://www.azlyrics.com/lyrics/queen/bohemianrhapsody.html", title: "Queen - Bohemian Rhapsody Lyrics | AZLyrics.com" },
+    { url: "https://genius.com/Queen-bohemian-rhapsody-lyrics", title: "Queen – Bohemian Rhapsody Lyrics | Genius Lyrics" },
+  ];
+  expect(A.songAct("Bohemian Rhapsody", res)).toEqual({ t: "Lyrics", u: "https://www.azlyrics.com/lyrics/queen/bohemianrhapsody.html", fix: 1 });
+  // an artist index, a front page or another song is never the target; no lyrics page at all = null
+  expect(A.songAct("Bohemian Rhapsody", res.slice(0, 2))).toBe(null);
+  expect(A.songAct("Bohemian Rhapsody", [{ url: "https://genius.com/", title: "Genius | Song Lyrics & Knowledge" }])).toBe(null);
+  expect(A.songAct("Bohemian Rhapsody", [{ url: "https://genius.com/Queen-we-will-rock-you-lyrics", title: "Queen – We Will Rock You Lyrics" }])).toBe(null);
+  // a half match is never the target (fresh-eyes review: another song's lyrics); the artist, when known, must match
+  expect(A.songAct("Don't Stop Me Now", [{ url: "https://www.lyrics.com/lyric/1/Queen/Dont+Stop+Me", title: "Queen - Don't Stop Me" }])).toBe(null);
+  expect(A.songAct("Hurt", [{ url: "https://genius.com/Nine-inch-nails-hurt-lyrics", title: "Nine Inch Nails – Hurt Lyrics" }, { url: "https://genius.com/Johnny-cash-hurt-lyrics", title: "Johnny Cash – Hurt Lyrics" }], "Johnny Cash").u).toBe("https://genius.com/Johnny-cash-hurt-lyrics");
+  expect(A.songAct("Bohemian Rhapsody", res, "Queen").u).toBe("https://www.azlyrics.com/lyrics/queen/bohemianrhapsody.html");
+  // "(song)" disambiguation is not part of the name; a page with "lyrics" in its title counts on any site
+  expect(A.songAct("Creep (song)", [{ url: "https://example.org/creep", title: "Creep lyrics - Radiohead" }]).u).toBe("https://example.org/creep");
+  const kp = { title: "Bohemian Rhapsody", name: "Bohemian Rhapsody", type: "song", desc: "1975 single by Queen", facts: [{ k: "Artist", v: "Queen" }] };
+  expect(A.kpGlance(kp, "bohemian rhapsody", res).act.t).toBe("Lyrics");
+  expect(A.kpGlance(kp, "bohemian rhapsody").act.t).toBe("Read more"); // no results given: the usual action
+  expect(A.kpGlance({ ...kp, type: "film" }, "bohemian rhapsody", res).act.t).toBe("Read more"); // only songs
+});
