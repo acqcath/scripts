@@ -533,3 +533,25 @@ test("kpCompare: same kind only, shared fields, a mark only on fixed-direction f
   expect(A.kpCompare(a, { ...b, qid: "Q1" })).toBe(null);
   expect(A.kpCompare(p("X", [["Price", "$1"]], "Q3"), p("Y", [["Price", "$2"]], "Q4"))).toBe(null); // < 2 rows
 });
+
+test("task 76: the skeleton's prediction is local, from the words only, and says a piece only when the finals agree", () => {
+  expect(A.predClass("mercury")).toBe("name");
+  expect(A.predClass("how tall is the eiffel tower")).toBe("ask");
+  expect(A.predClass("is it raining?")).toBe("ask");
+  expect(A.predClass("iphone 16 vs pixel 9")).toBe("vs");
+  expect(A.predClass("iphone 16")).toBe("num");
+  expect(A.predClass("best budget mechanical keyboards for typing")).toBe("long");
+  expect(A.predClass("  ")).toBe("none");
+  // same words = same class, whatever the spacing (deterministic)
+  expect(A.predClass("Mercury   planet")).toBe(A.predClass("mercury planet"));
+  // too few finals: no prediction (a neutral slot)
+  expect(A.predPick([1, 1, 1])).toBe(null);
+  // 9 of 10 agree: predicted; 8 of 10: not (never a wrong shape)
+  expect(A.predPick([1, 1, 1, 1, 1, 1, 1, 1, 1, 0])).toBe(1);
+  expect(A.predPick([1, 1, 1, 1, 1, 1, 1, 1, 0, 0])).toBe(null);
+  // px offsets agree within the tolerance
+  expect(A.predPick([52, 54, 52, 51, 53, 52, 52, 55, 52, 52], 4)).toBe(52);
+  expect(A.predPick([0, 52, 0, 52, 0, 52, 0, 52, 0, 52], 4)).toBe(null);
+  // only the last PRED_N finals count
+  expect(A.predPick([...Array(30).fill(0), ...Array(20).fill(1)])).toBe(1);
+});
