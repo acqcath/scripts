@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:56 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:58 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -25,6 +25,7 @@ Nothing.
 - **topbox** · task 24 (ready): Top box actions,
 - **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
 - **topbox** · task 74 (ready): DESIGN ROUND, opus (Alex 2026-12-10: 'keep rethinking the snippet seriously. it needs to be better and right…
+- **topbox** · task 76 (ready): Right expectations before anything loads (Alex 2026-12-10: 'give users good expectations like where they will…
 
 ## Shipped (newest first)
 
