@@ -305,6 +305,13 @@ const snipBody = (tx, a) => {
     if (g.cmd) tx.append(glCmd(g.cmd));
     if (g.steps) tx.append(glList("ol", g.steps.map((s) => mk("li", "ct-snip-s", s))));
     put(g.ctx && muted(g.ctx));
+  } else if (f === "cmp") {
+    // Round 2 rule 5 (task 41): X vs Y of one kind, mirrored: A's value | the field | B's value, rows = the fields both
+    // things' cards hold; a check + the bright value only on a field with a fixed better direction (CT.CMP_BETTER)
+    tx.append(glHead(a));
+    const grid = mk("div", "ct-cmp"), cell = (v, win, side) => { const d = mk("div", `ct-cmp-${side}${win ? " ct-cmp-win" : ""}`); if (win) d.append(glIcon("", "M5 12l5 5L20 7")); d.append(document.createTextNode(v)); d.title = v; return d; };
+    for (const [k, va, vb, w] of g.rows || []) { const r = mk("div", "ct-snip-s ct-cmp-r"); r.append(cell(va, w < 0, "a"), mk("div", "ct-info-k ct-cmp-k", k), cell(vb, w > 0, "b")); r.title = `${k}: ${va} · ${vb}`; grid.append(r); }
+    tx.append(grid);
   } else if (f === "vs") {
     const row = (cells, cls) => { const r = mk("div", `ct-snip-s ct-tb-vs ${cls || ""}`); cells.forEach((c, i) => { const d = mk("div", i ? "" : "ct-info-k", c || "—"); d.title = c || ""; r.append(d); }); return r; };
     tx.append(row(["", ...g.cols], "ct-tb-vh"));

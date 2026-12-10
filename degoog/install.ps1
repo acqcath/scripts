@@ -5077,6 +5077,18 @@ export const routes = [
     },
   },
   {
+    // Round 2 rule 5 (task 41): "X vs Y" -> both things' cards (the same cached kpFor as each name's own card), asked at
+    // once; the page builds the compare card from them (answers.js kpCompare) or leaves the spot to the AI answer
+    method: "get",
+    path: "/kpvs",
+    async handler(req) {
+      const sp = new URL(req.url).searchParams, a = (sp.get("a") || "").slice(0, 80), b = (sp.get("b") || "").slice(0, 80);
+      const strip = (v) => { if (!v) return null; const { alts, cards, ms, res, ...c } = v; return c.qid && c.title ? c : null; };
+      const [x, y] = a && b ? await Promise.all([kpFor(a).catch(() => null), kpFor(b).catch(() => null)]) : [null, null];
+      return jsonOut({ a: strip(x), b: strip(y) });
+    },
+  },
+  {
     // M2b: this tab's earlier searches (newest first, sent by the page, kept nowhere) pick the search's meaning
     method: "get",
     path: "/ctx",
@@ -6641,8 +6653,8 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v278
-const CT_VER = "v278";
+// clean-titles v279
+const CT_VER = "v279";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8273,6 +8285,41 @@ const glanceClean = (g) => {
   const facts = g.facts.filter((f) => { const v = glWords(f && f.v); return !(v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `)); }).slice(0, GLANCE_ROWS * 2);
   return facts.length === g.facts.length && facts.every((f, i) => f === g.facts[i]) ? g : { ...g, facts };
 };
+// Round 2 rule 5 (task 41, "the two thing comparison looks trash"): "X vs Y" -> two names, each one a card name
+// (CT.kpQuery: no question/task words), or null. The compare card is drawn from the two things' own cards (kpFor),
+// never from a model-written table.
+const vsQuery = (q) => {
+  const m = /^(.+?)\s+(?:vs\.?|versus|v\.?)\s+(.+)$/i.exec(String(q || "").trim().replace(/\s+/g, " "));
+  if (!m) return null;
+  const a = kpQuery(m[1]), b = kpQuery(m[2]);
+  return a && b && a.toLowerCase() !== b.toLowerCase() ? [a, b] : null;
+};
+// The fields with a fixed better direction, set once here for every kind (rule 5: lower price, higher rating, longer
+// battery, more memory/storage); every other field (weight, released, height...) gets no mark
+const CMP_BETTER = { Price: -1, Rating: 1, Battery: 1, Memory: 1, Storage: 1 };
+// A value's number and its unit ("$1,099" -> 1099 "$"; "4.6 ★ (120)" -> 4.6 "★"; "1 TB" -> 1000 "gb"), or null
+const cmpNum = (v) => {
+  const t = String(v || "").replace(/(\d),(?=\d{3}\b)/g, "$1"), m = /^([^\d]*?)(\d+(?:\.\d+)?)\s*([^\s\d(–-]*)/.exec(t);
+  if (!m) return null;
+  let n = Number(m[2]), u = `${m[1].trim()}${m[3]}`.toLowerCase();
+  if (u === "tb") { n *= 1000; u = "gb"; }
+  return Number.isFinite(n) ? { n, u } : null;
+};
+// Two things' cards (kp objects) -> the compare card's data: both of the same card kind (else null: the AI answer
+// has the spot), rows = the kind's fields both cards hold, in the kind's order, each [label, A's value, B's value,
+// better] (better: -1 = A, 1 = B, 0 = no mark: no fixed direction, a tie, or values not in the same unit). 2+ rows.
+const kpCompare = (a, b) => {
+  if (!a || !b || !a.name || !b.name || (a.qid && a.qid === b.qid)) return null;
+  const kind = cardKind(a.type);
+  if (!kind || kind !== cardKind(b.type)) return null;
+  const fa = new Map(kindFacts(kind, a.facts).map((f) => [f.k, f.v])), fb = new Map(kindFacts(kind, b.facts).map((f) => [f.k, f.v]));
+  const rows = CARD_KINDS[kind].filter((k) => fa.has(k) && fb.has(k)).map((k) => {
+    const va = fa.get(k), vb = fb.get(k), d = CMP_BETTER[k], x = cmpNum(va), y = cmpNum(vb);
+    const better = d && x && y && x.u === y.u && x.n !== y.n ? (x.n - y.n) * d > 0 ? -1 : 1 : 0;
+    return [k, va, vb, better];
+  }).slice(0, GLANCE_ROWS * 2);
+  return rows.length >= 2 ? { kind, cols: [a.name, b.name], rows } : null;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
@@ -8649,7 +8696,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -10127,7 +10174,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -10182,6 +10229,9 @@ const earlyStart = () => {
     if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
+    // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
+    const vq = SHOW.kp !== false && CT.vsQuery(q);
+    if (vq) ask("kpvs", key, { a: vq[0], b: vq[1] });
     if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
     // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the
     // whole search's words; nothing extra is asked from here). Not for searches another answer or a site owns.
@@ -12570,6 +12620,13 @@ const snipBody = (tx, a) => {
     if (g.cmd) tx.append(glCmd(g.cmd));
     if (g.steps) tx.append(glList("ol", g.steps.map((s) => mk("li", "ct-snip-s", s))));
     put(g.ctx && muted(g.ctx));
+  } else if (f === "cmp") {
+    // Round 2 rule 5 (task 41): X vs Y of one kind, mirrored: A's value | the field | B's value, rows = the fields both
+    // things' cards hold; a check + the bright value only on a field with a fixed better direction (CT.CMP_BETTER)
+    tx.append(glHead(a));
+    const grid = mk("div", "ct-cmp"), cell = (v, win, side) => { const d = mk("div", `ct-cmp-${side}${win ? " ct-cmp-win" : ""}`); if (win) d.append(glIcon("", "M5 12l5 5L20 7")); d.append(document.createTextNode(v)); d.title = v; return d; };
+    for (const [k, va, vb, w] of g.rows || []) { const r = mk("div", "ct-snip-s ct-cmp-r"); r.append(cell(va, w < 0, "a"), mk("div", "ct-info-k ct-cmp-k", k), cell(vb, w > 0, "b")); r.title = `${k}: ${va} · ${vb}`; grid.append(r); }
+    tx.append(grid);
   } else if (f === "vs") {
     const row = (cells, cls) => { const r = mk("div", `ct-snip-s ct-tb-vs ${cls || ""}`); cells.forEach((c, i) => { const d = mk("div", i ? "" : "ct-info-k", c || "—"); d.title = c || ""; r.append(d); }); return r; };
     tx.append(row(["", ...g.cols], "ct-tb-vh"));
@@ -13273,7 +13330,7 @@ const kpPass = () => {
   const late = drawnFor === key;
   if (!list || !webTab || SHOW.kp === false || glanceOn(list) || (late && kpLateKey === key)) return;
   const d = ready("kp", key), kp0 = d && d.kp;
-  if (!kp0 || (early.get("kp") || {}).meanOnly) return;
+  if (!kp0 || (early.get("kp") || {}).meanOnly || CT.vsQuery(curQ())) return; // "X vs Y": the compare card's spot (vsPass)
   kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
@@ -13314,6 +13371,27 @@ const kpPass = () => {
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
+};
+
+// Round 2 rule 5 (task 41): "X vs Y" -> the compare card in the top box, from the two things' own cards (server /kpvs):
+// both of one card kind (CT.kpCompare), each one what the results are about (CT.kpAgree, the single card's rule); else
+// nothing here and the AI answer keeps the spot. Decided once per search, from the data alone (not arrival order:
+// kpPass leaves a vs search to this pass).
+const VS_WHAT = { structure: "landmark", company: "company" };
+let vsKey = "";
+const vsPass = () => {
+  const key = searchId(), list = document.getElementById("results-list");
+  if (!list || !webTab || SHOW.kp === false || vsKey === key) return;
+  const d = ready("kpvs", key);
+  if (!d || !d.a || !d.b) return;
+  const rows = [...list.querySelectorAll(".result-item")];
+  if (!rows.length) return;
+  vsKey = key;
+  const c = CT.kpCompare(d.a, d.b);
+  if (!c) return;
+  const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
+  if (![d.a, d.b].every((k) => CT.kpAgree(k, top5, ""))) return;
+  infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: VS_WHAT[c.kind] || c.kind, facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
 };
 
 // Product / repo / package / paper card: asked once the results are on the page (every first page: whether there is
@@ -13541,7 +13619,7 @@ const init = () => {
   safe("thumbs", () => thumbLoad(document.body));
   safe("skeleton", () => skel(document.body));
   safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
-  safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
+  safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
   safe("drawn", markDrawn);
   // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
   new MutationObserver((muts) => {
@@ -13555,7 +13633,7 @@ const init = () => {
     safe("cardcheck", cardCheck);
     for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
     safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); if (!gapSkip(muts)) safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
-    safe("kp", kpPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
+    safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
     safe("drawn", markDrawn); safe("skellearn", skelLearn);
     safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
   }).observe(document.body, { childList: true, subtree: true });
@@ -14734,6 +14812,15 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip > .ct-tb-vs { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
 .ct-tb-vs > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-vh { font-weight: 600; }
+/* Round 2 rule 5 (task 41): compare card, mirrored rows, the field in the middle; values clip with "…" in their cell */
+.ct-snip > .ct-cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 16px; }
+.ct-cmp > .ct-cmp-r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.ct-cmp-a, .ct-cmp-b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+.ct-cmp-a { text-align: right; }
+.ct-cmp-k { text-align: center; font-size: 14px; }
+.ct-cmp-win { color: var(--text-primary); font-weight: 600; }
+.ct-cmp-win > .ct-gl-ic { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.ct-snip-open .ct-cmp-a, .ct-snip-open .ct-cmp-b { white-space: normal; overflow-wrap: anywhere; }
 .ct-tb-pic { float: right; width: 96px; height: 96px; margin: 4px 0 4px 12px; border-radius: 8px; object-fit: cover; background: var(--bg-light); }
 @media (max-width: 767px) { .ct-tb-pic { width: 72px; height: 72px; } }
 .ct-snip-more:not(.ct-snip-load) .ct-snip { cursor: pointer; }
@@ -15793,7 +15880,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v278): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v279): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -810,6 +810,41 @@ export const glanceClean = (g) => {
   const facts = g.facts.filter((f) => { const v = glWords(f && f.v); return !(v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `)); }).slice(0, GLANCE_ROWS * 2);
   return facts.length === g.facts.length && facts.every((f, i) => f === g.facts[i]) ? g : { ...g, facts };
 };
+// Round 2 rule 5 (task 41, "the two thing comparison looks trash"): "X vs Y" -> two names, each one a card name
+// (CT.kpQuery: no question/task words), or null. The compare card is drawn from the two things' own cards (kpFor),
+// never from a model-written table.
+export const vsQuery = (q) => {
+  const m = /^(.+?)\s+(?:vs\.?|versus|v\.?)\s+(.+)$/i.exec(String(q || "").trim().replace(/\s+/g, " "));
+  if (!m) return null;
+  const a = kpQuery(m[1]), b = kpQuery(m[2]);
+  return a && b && a.toLowerCase() !== b.toLowerCase() ? [a, b] : null;
+};
+// The fields with a fixed better direction, set once here for every kind (rule 5: lower price, higher rating, longer
+// battery, more memory/storage); every other field (weight, released, height...) gets no mark
+export const CMP_BETTER = { Price: -1, Rating: 1, Battery: 1, Memory: 1, Storage: 1 };
+// A value's number and its unit ("$1,099" -> 1099 "$"; "4.6 ★ (120)" -> 4.6 "★"; "1 TB" -> 1000 "gb"), or null
+const cmpNum = (v) => {
+  const t = String(v || "").replace(/(\d),(?=\d{3}\b)/g, "$1"), m = /^([^\d]*?)(\d+(?:\.\d+)?)\s*([^\s\d(–-]*)/.exec(t);
+  if (!m) return null;
+  let n = Number(m[2]), u = `${m[1].trim()}${m[3]}`.toLowerCase();
+  if (u === "tb") { n *= 1000; u = "gb"; }
+  return Number.isFinite(n) ? { n, u } : null;
+};
+// Two things' cards (kp objects) -> the compare card's data: both of the same card kind (else null: the AI answer
+// has the spot), rows = the kind's fields both cards hold, in the kind's order, each [label, A's value, B's value,
+// better] (better: -1 = A, 1 = B, 0 = no mark: no fixed direction, a tie, or values not in the same unit). 2+ rows.
+export const kpCompare = (a, b) => {
+  if (!a || !b || !a.name || !b.name || (a.qid && a.qid === b.qid)) return null;
+  const kind = cardKind(a.type);
+  if (!kind || kind !== cardKind(b.type)) return null;
+  const fa = new Map(kindFacts(kind, a.facts).map((f) => [f.k, f.v])), fb = new Map(kindFacts(kind, b.facts).map((f) => [f.k, f.v]));
+  const rows = CARD_KINDS[kind].filter((k) => fa.has(k) && fb.has(k)).map((k) => {
+    const va = fa.get(k), vb = fb.get(k), d = CMP_BETTER[k], x = cmpNum(va), y = cmpNum(vb);
+    const better = d && x && y && x.u === y.u && x.n !== y.n ? (x.n - y.n) * d > 0 ? -1 : 1 : 0;
+    return [k, va, vb, better];
+  }).slice(0, GLANCE_ROWS * 2);
+  return rows.length >= 2 ? { kind, cols: [a.name, b.name], rows } : null;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 export const kpGlance = (kp, q) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
