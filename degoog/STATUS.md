@@ -1,10 +1,10 @@
 # degoog status
 
-Updated Thu 18:20 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 18:36 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-10 23:32 The flight card is built but needs a free key from you (AeroDataBox, 400 units a month; its pricing page does not say whether RapidAPI asks for a card). 1) Go to https://rapid.aerodatabox.com/ and sign up for RapidAPI. 2) On the AeroDataBox pricing page pick Basic ("Start Free Plan"). 3) In RapidAPI open Developer Dashboard (Apps), your app, Authorization, and copy the key. 4)…
 
 ## Running now
 
@@ -25,6 +25,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 18:32 ET · v318 · UTC task 85: Round 5 slice 9: flight card + Settings 'Flight status key' (AeroDataBox/RapidAPI, flight number only; no key = no card); 152 px in every state at 390/1280; reply shape unprobed: watch feed WHY.flt…
 - Thu 17:54 ET · v317 · UTC task 85: Round 5 slice 8: package card for npm / PyPI / crates: latest version in value size + release age, license, install command with Copy, weekly downloads (crates: 90 days), repo; one size 144 px in…
 - Thu 17:27 ET · v231 · UTC task 18: release 4: the live-data part (top box + AI answers with AI on, product panels) is the same work tasks 21/41/69/82/83/85 own and each waits on its own feed numbers; sandbox can't reach engines (403)…
 - Thu 17:20 ET · v314 · UTC task 85: Round 5 slice 7: film card Ratings line off IMDb/RT/Metacritic result pages' own data; feed WHY.flm; where-to-watch icons open
@@ -32,7 +33,6 @@ Nothing.
 - Thu 17:09 ET · v315 · task 69: slice 7: sameness check for reload / slow network / resize / background / tap twice at 390/1280/1920, run by release.sh; found late sports card
 - Thu 16:56 ET · v313 · UTC task 85: Round 5 slice 6: "Top recipes" card: 3 recipes from the top pages' own Recipe data (site icon, name, rating, time, calories), tap opens + lights the result; shows on recipe searches instead of the AI…
 - Thu 16:37 ET · v312 · UTC task 86: slice e: the page no longer re-groups a Preferred/Lowered site the server already scored, so the bounded +-8 decides; taps since the search and SEO lowering still group; open: (c) cross-encoder…
-- Thu 16:03 ET · v311 · UTC task 85: Round 5 slice 5: dictionary card from Wiktionary via this server (server/05-dict: REST definitions + wikitext IPA/audio/synonyms, cached forever in dict.json; /dict, /dicta audio on tap as base64),…
 
 ## PC
 
