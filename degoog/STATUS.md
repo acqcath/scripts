@@ -1,10 +1,10 @@
 # degoog status
 
-Updated Thu 13:25 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:31 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 18:25 Lanes started on degoog's cloud environment can't reach ntfy.sh (shell: proxy 403 "network settings don't allow this host"; WebFetch: ENOTFOUND), so task 19 (speed) is blocked twice now: every step needs the `spd` feed numbers. Allow it once and every lane can read the feed: **add ntfy.sh to the allowed hosts of the cloud environment degoog lanes run in (claude.ai/code >…
+Nothing.
 
 ## Running now
 
