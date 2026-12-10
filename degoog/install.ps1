@@ -5882,8 +5882,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v247
-const CT_VER = "v247";
+// clean-titles v248
+const CT_VER = "v248";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -14750,7 +14750,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v247): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v248): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
@@ -14924,7 +14924,7 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
   // User-Agent, and with degoog's stock one for comparison; http status says why when it fails
   {
     const UA = (() => { try { const D = process.env.DEGOOG_ENGINES_DIR || `${process.env.DEGOOG_DATA_DIR || "/app/data"}/engines`; for (const d of fs.readdirSync(D)) if (/(?:^|-)wikipedia$/i.test(d)) { const m = /User-Agent["']\s*:\s*["']([^"']+)/i.exec(fs.readFileSync(`${D}/${d}/const/wiki.js`, "utf8")); if (m) return m[1]; } } catch {} return ""; })();
-    const ask = (ua) => { const t0 = Date.now(); try { const p = Bun.spawnSync(["curl", "-s", "-m", "8", "--socks5-hostname", "ct-warp:1080", "-H", `User-Agent: ${ua}`, "-H", `Api-User-Agent: ${ua}`, "-w", "\n%{http_code}", "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1"]); const t = p.stdout.toString(); const i = t.lastIndexOf("\n"); const code = t.slice(i + 1), body = t.slice(0, i); let n = -1; try { n = (JSON.parse(body).query?.search || []).length; } catch {} return { ok: code === "200" && n > 0, s: `http ${code}, ${n >= 0 ? `${n} results` : "not JSON"}, ${Date.now() - t0} ms` }; } catch (e) { return { ok: false, s: String(e).slice(0, 40) }; } };
+    const ask = (ua) => { const t0 = Date.now(); try { const p = Bun.spawnSync(["curl", "-s", "-m", "8", "--socks5-hostname", "ct-warp:1080", "-H", `User-Agent: ${ua}`, "-H", `Api-User-Agent: ${ua}`, "-w", "\n%{http_code}", "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1"]); const t = p.stdout.toString(); const i = t.lastIndexOf("\n"); const code = t.slice(i + 1), body = t.slice(0, i); let n = -1, why = ""; try { const j = JSON.parse(body); n = (j.query?.search || []).length; if (!n) why = (j.error ? `error ${j.error.code}: ${j.error.info}` : j.warnings ? `warning ${JSON.stringify(j.warnings)}` : `body ${body}`).replace(/\s+/g, " ").slice(0, 120); } catch { why = body.replace(/\s+/g, " ").slice(0, 100); } return { ok: code === "200" && n > 0, s: `http ${code}, ${n >= 0 ? `${n} results` : "not JSON"}${why ? ` (${why})` : ""}, ${Date.now() - t0} ms` }; } catch (e) { return { ok: false, s: String(e).slice(0, 40) }; } };
     const a = ask(UA || "degoog/1.0 (+https://github.com/degoog-org/degoog)"), b = ask("degoog/1.0 (+https://github.com/degoog-org/degoog)");
     rows.push(["Wikipedia API via WARP (engine's agent)", a.ok ? "PASS" : "FAIL", `${a.s}; stock agent: ${b.s}`]);
   }
