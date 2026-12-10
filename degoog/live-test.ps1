@@ -34,7 +34,7 @@ $ts = Get-Command tailscale.exe -ErrorAction SilentlyContinue
 if ($ts) {
   $st = tailscale serve status 2>&1 | Out-String
   Row 'Tailscale serve -> 4444' ($st -match '127\.0\.0\.1:4444')
-  foreach ($h in 'degoog.tigon-cat.ts.net') {
+  foreach ($h in 'libre.tigon-cat.ts.net') {
     $t0 = Get-Date
     try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 "https://$h/"; Row "Via Tailscale ($h)" ($r.StatusCode -eq 200) ("{0} in {1:n0} ms" -f $r.StatusCode, ((Get-Date) - $t0).TotalMilliseconds) } catch { Row "Via Tailscale ($h)" $false $_.Exception.Message }
   }

@@ -179,7 +179,7 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    Never ask the user to run a check, and never load degoog in the Claude app's browser pane: it can't load the
    tailnet address (failed 3x with access granted, 2026-11-28). live-test.ps1 only when the feed shows a PC-side
    problem it can't explain. Old notes on the pane, kept for reference:
-   Live look at the server (degoog.tigon-cat.ts.net, built-in browser): the pane treats it as high-risk, so EVERY
+   Live look at the server (libre.tigon-cat.ts.net since 2026-12-10, Materialious on the same host :8444, built-in browser): the pane treats it as high-risk, so EVERY
    action (each load, each JS call) needs its own approval and "site" access is never saved. Read the code first. If a
    live look is still needed: tabs_context first (free) and reuse a pane tab already on the site, so the look is ONE
    javascript call (1 approval); only if none: one load of a search page, then ONE javascript call that does everything through

@@ -33,6 +33,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
+- 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, RedirectWeb's rule (target https://libre.tigon-cat.ts.net/search?q=…&lang=en, same query part as now); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep them per address).
+- 2026-12-10 06:21 The PC's ssh name and any old address left in Materialious are unchecked. On the PC, paste this in the terminal, then paste the result into the control chat: `& { $o = @((tailscale status --json | Out-String | ConvertFrom-Json).Self.DNSName; tailscale serve status; Get-ChildItem $HOME\Materialious -Recurse -Depth 3 -File -Include *.yml,*.yaml,*.env,*.ps1,*.json,*.conf -EA 0 | Select-String -SimpleMatch 'degoog.tigon-cat' | ForEach-Object { $_.Path + ':' + $_.LineNumber }); $o | Out-String | Tee-Object -Variable s; $s | Set-Clipboard }`
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
@@ -203,3 +205,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 04:12 task 66 (zero-token status page): done v263 (tell Alex: open degoog/STATUS.md on GitHub for status; GitHub rebuilds it on every push to main) (cost $0.70 sonnet-5-5, 23 req, 50% before first edit) ; next: none
 - 2026-12-10 04:15 UTC task 60: done v264 (cost $2.46 opus-5-5, 46 req, 49% before first edit) ; next: none
 - 2026-12-10 04:17 UTC task 63: done, no release (already in main: v247 meanQual restored by #512, bun test 265 pass) ; next: none
+- 2026-12-10 06:21 task -: done v265 (degoog's new address libre.tigon-cat.ts.net in live-test.ps1 + QUICKSTART) ; next: none
