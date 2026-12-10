@@ -2575,8 +2575,16 @@ export const shotLinks = async (f, put, now = Date.now()) => {
   }
   return out;
 };
+// Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
+// 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
+// (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
+export const NTFY = { log: [], hit: 0 };
+export const FEED_DAY = 90;
+export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
 export const shotPut = async (blob) => {
+  NTFY.log.push(Date.now());
   const r = await fetch(`https://ntfy.sh/${SHOT_TOPIC}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
+  if (r.status === 429) NTFY.hit = Date.now();
   if (!r.ok) throw new Error(`ntfy http ${r.status}`);
   const j = await r.json(), url = j && j.attachment && j.attachment.url;
   if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");
@@ -4333,17 +4341,19 @@ const statusText = async () => {
 // only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
 const statusReal = () => process.env.NODE_ENV !== "test" && !process.env.CT_NO_TIMERS && fs.existsSync(`${DIR}/needs.json`);
 const ntfy = async (topic, body) => {
+  NTFY.log.push(Date.now());
   const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
+  if (r.status === 429) NTFY.hit = Date.now();
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
 // Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
 // IP, shared with ⚑ pictures (09-flags.js) and the PC's own fallback post. Before, every PC job wake forced a post
 // (push=1), an engine flapping posted each flip and the -stats parts went every 30 min. Now: the status topic posts
-// at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 20 min (a force =
-// only "post if changed or > 1 h old"); -stats every 2 h; after a 429 nothing posts until ntfy's day turns (00:00
-// UTC), the reason stays on /status and the PC is told not to post it from Windows either (same IP, same quota).
+// at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 60 min (a force =
+// only "post if changed or > 1 h old"); -stats every 6 h; task 59: gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
+// not at 00:00 UTC), the reason stays on /status and the PC is told not to post it from Windows either (same IP, same quota).
 const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "issue", "needsPc"];
-const STATUS_GAP = 20 * 60e3;
+const STATUS_GAP = 60 * 60e3; // task 59: was 20 min (72 a day)
 export const statusKey = (txt) => { try { const o = JSON.parse(txt); return JSON.stringify(STATUS_NOW.map((k) => o[k] ?? null)); } catch { return txt; } };
 export const statusWhen = (now, s) => {
   // -> {post: bool, at?: ms to try again}; s = {txt, last, lastKey, at, quiet, force}
@@ -4353,17 +4363,19 @@ export const statusWhen = (now, s) => {
   if (now - s.at >= STATUS_GAP) return { post: true };
   return { post: false, at: s.at + STATUS_GAP - now };
 };
-const nextUtcDay = (now) => { const d = new Date(now); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) + 60e3; };
+const QUIET_429 = 3 * 3600e3; // ntfy's window rolls (task 59), so after a 429 try again in 3 h, not at 00:00 UTC
 const statusPush = async (force) => {
   statusT = 0;
   if (!statusReal()) return { ok: false, why: "test" };
   let txt = "";
   const now = Date.now();
   if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
+  if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
+  if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
   try {
     const s = await statusText(); txt = s.core;
     const parts = s.parts.join("\n"), age = now - statusPush.statsAt;
-    if (parts && (age > 5.5 * 3600e3 || (age > 2 * 3600e3 && parts !== statusPush.stats))) {
+    if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats))) {
       for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
       statusPush.stats = parts; statusPush.statsAt = now;
     }
@@ -4377,7 +4389,7 @@ const statusPush = async (force) => {
     return { ok: true, txt };
   } catch (e) {
     STATUS_ERR.why = String((e && (e.cause && e.cause.code ? `${e.message} (${e.cause.code})` : e.message)) || e).slice(0, 200); STATUS_ERR.at = STATUS_ERR.at || Date.now();
-    if (/ntfy http 429/.test(STATUS_ERR.why)) { statusPush.quiet = nextUtcDay(now); return { ok: true, quiet: true, why: STATUS_ERR.why }; }
+    if (/ntfy http 429/.test(STATUS_ERR.why)) { statusPush.quiet = now + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; }
     // one more try in a minute (a restart's first seconds can lack a network); later changes post again anyway
     if (!statusPush.retry) { statusPush.retry = setTimeout(() => { statusPush.retry = 0; statusPush(); }, 60000); statusPush.retry.unref && statusPush.retry.unref(); }
     return { ok: false, txt, why: STATUS_ERR.why };
@@ -5882,8 +5894,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v250
-const CT_VER = "v250";
+// clean-titles v251
+const CT_VER = "v251";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -14750,7 +14762,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v250): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v251): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

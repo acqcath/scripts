@@ -116,8 +116,16 @@ export const shotLinks = async (f, put, now = Date.now()) => {
   }
   return out;
 };
+// Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
+// 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
+// (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
+export const NTFY = { log: [], hit: 0 };
+export const FEED_DAY = 90;
+export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
 export const shotPut = async (blob) => {
+  NTFY.log.push(Date.now());
   const r = await fetch(`https://ntfy.sh/${SHOT_TOPIC}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
+  if (r.status === 429) NTFY.hit = Date.now();
   if (!r.ok) throw new Error(`ntfy http ${r.status}`);
   const j = await r.json(), url = j && j.attachment && j.attachment.url;
   if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");
