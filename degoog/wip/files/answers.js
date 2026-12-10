@@ -1128,11 +1128,16 @@ export const songAct = (name, res, artist) => {
 };
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 // (a song: Lyrics, songAct above)
+// task 86 (f) (⚑ 1796924592223 'desmos': the card's only row was "Runs on Android"): Wikidata's platform list is
+// often partial, and ONE mobile OS alone reads as "phone-only" for things that run on the web or desktop too (Desmos).
+// A lone Android / iOS / iPadOS value is dropped; two or more values, or a non-mobile one, stay.
+const MOBILE_ONLY = /^(?:android(?: operating system)?|ios|ipados)$/i;
+export const kpTrust = (facts) => (facts || []).filter((f) => !(f && /^(?:runs on|platforms?)$/i.test(f.k) && MOBILE_ONLY.test(String(f.v || "").trim())));
 export const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kindFacts(kp.type, kp.facts), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices

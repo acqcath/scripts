@@ -442,6 +442,15 @@ test("kpGlance v194: same facts in the same order whatever the search adds", () 
   expect(A.kpGlance(kp, "how did ada quillborn die").facts.map((f) => f.k)).toEqual(["Born", "Genre", "Died"]);
 });
 
+test("kpGlance task 86 (f): a lone mobile OS 'Runs on' row is dropped, a real list stays", () => {
+  const kp = (v) => ({ title: "Desmos", name: "Desmos", type: "software", desc: "graphing calculator", facts: [{ k: "Runs on", v }] });
+  expect(A.kpGlance(kp("Android"), "desmos").facts).toEqual([]);
+  expect(A.kpGlance(kp("iOS"), "desmos").facts).toEqual([]);
+  expect(A.kpGlance(kp("Android, iOS, web browser"), "desmos").facts.map((f) => f.v)).toEqual(["Android, iOS, web browser"]);
+  expect(A.kpGlance(kp("cross-platform"), "python").facts.map((f) => f.k)).toEqual(["Runs on"]);
+  expect(A.kpTrust([{ k: "Platforms", v: "Android" }, { k: "Made by", v: "Desmos Studio" }]).map((f) => f.k)).toEqual(["Made by"]);
+});
+
 test("shortWhat v210: Wikidata descriptions as a short plain what-it-is line", () => {
   expect(A.shortWhat("original song written and composed by George Harrison")).toBe("song by George Harrison");
   expect(A.shortWhat("2011 film directed by Christopher Nolan")).toBe("2011 film by Christopher Nolan");
