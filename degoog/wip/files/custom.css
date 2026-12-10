@@ -909,6 +909,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 .ct-gl-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .ct-gl-act { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; font-size: 14px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+.ct-gl-ic { width: 16px; height: 16px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ct-gl-act:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
 .ct-gl-src { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--text-cite) !important; text-decoration: none; white-space: nowrap; }
 .ct-gl-src:hover { text-decoration: underline; }

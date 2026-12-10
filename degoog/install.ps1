@@ -5898,8 +5898,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v252
-const CT_VER = "v252";
+// clean-titles v253
+const CT_VER = "v253";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12265,6 +12265,16 @@ const kpWanted = (q, anyTab) => {
 // other answer, site or plain-list mode owns
 const kpAny = (q) => webTab && !!q && !shaped(q) && !bangFor(q) && !q.startsWith("!") && !CT.answer(q, Date.now(), { fx: FX }) && (() => { try { return !CT.namedSites(q, PSL()).size; } catch { return true; } })();
 let kpKey = "";
+// v253 (Round 2 rule 3): action buttons carry a stroke icon (inline SVG, no request): doc = Manual, play = Listen/Trailer,
+// pin = Directions, download, else the link arrow
+const GL_ICON = [[/manual|docs|guide/i, "M6 3h9l3 3v15H6zM9 11h6M9 15h6"], [/listen|trailer|watch|play/i, "M7 4l13 8-13 8z"], [/direction|map/i, "M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 10h.01"], [/download/i, "M12 4v11M7 11l5 5 5-5M5 20h14"]];
+const glIcon = (t) => {
+  const d = (GL_ICON.find((x) => x[0].test(t)) || [0, "M7 17L17 7M9 7h8v8"])[1];
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ct-gl-ic"); s.setAttribute("aria-hidden", "true");
+  p.setAttribute("d", d); s.append(p);
+  return s;
+};
 const glanceCard = (g, kind) => {
   g = CT.glanceClean(g);
   const box = mk("aside", `ct-kp ct-glance ct-gl-${kind}`);
@@ -12283,7 +12293,7 @@ const glanceCard = (g, kind) => {
     box.append(facts);
   }
   const foot = mk("div", "ct-gl-foot");
-  if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act", g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
+  if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act"); b.append(glIcon(g.act.t), g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
   if (AI_ON.on) { const k = mk("button", "ct-gl-act ct-gl-ask", "✦ Ask AI"); k.type = "button"; k.addEventListener("click", () => askOpen(box, g)); foot.append(k); }
   if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
   if (foot.childElementCount) box.append(foot);
@@ -13855,6 +13865,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 .ct-gl-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .ct-gl-act { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; font-size: 14px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+.ct-gl-ic { width: 16px; height: 16px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ct-gl-act:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
 .ct-gl-src { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--text-cite) !important; text-decoration: none; white-space: nowrap; }
 .ct-gl-src:hover { text-decoration: underline; }
@@ -14782,7 +14793,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v252): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v253): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

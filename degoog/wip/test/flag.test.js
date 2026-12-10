@@ -158,6 +158,7 @@ test("page: product glance card in the list on PC too (no side column), arriving
   expect(card.textContent).not.toContain("sellers"); // no store prices
   expect([...card.querySelectorAll(".ct-gl-f dt")].map((x) => x.textContent)).toEqual(["Price", "Released"]); // v220: the product kind's fixed order, whatever the search adds
   expect(card.querySelector(".ct-gl-act").getAttribute("href")).toBe("https://usa.yamaha.com/dbr10");
+  expect(card.querySelector(".ct-gl-act svg.ct-gl-ic path").getAttribute("d")).toBeTruthy(); // v253 (Round 2 rule 3): action buttons carry an inline icon
   expect(card.previousElementSibling && card.previousElementSibling.classList.contains("result-item")).toBe(true); // nothing on screen pushed down
 });
 
