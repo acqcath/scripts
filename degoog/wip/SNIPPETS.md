@@ -443,3 +443,7 @@ Science, Alex (2026-12-10): "i liked B for science, maybe just replace the link 
 
 Videos, Alex (2026-12-10): "btw why the fuck is wiki how showing up under videos if it aint a vieo"
 - Pages that are not videos (not on a video site and no length) are REMOVED from the Videos tab, not moved to the end (REPLACES "Non-videos to the end" for Videos). They stay on Web; the empty-tab ladder still applies if nothing is left. Confirm on a real saved response before building.
+
+Alex (2026-12-10): "also maybe 1200 should be 1.2k instead smth like that. 10348 should be 10k"
+- Counts on source lines (citations, forum comments): under 1,000 as is; 1,000-9,999 one decimal ("1.2k", "2k" not "2.0k"); 10,000+ whole thousands ("10k"); millions "1.4M".
+- Mockups: phone tab row is a swipe row (upstream #results-tabs overflow-x:auto), ⚑ and gear sit in the header, not in the tab row.
