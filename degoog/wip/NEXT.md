@@ -194,4 +194,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 01:40 task 57: done v254 (no "&"->"and" rewrite exists on main: v242 never merged, nothing to revert; never-redo note in GATE) (cost $0.40 sonnet-5-5, 26 req, 69% before first edit) ; next: none
 - 2026-12-10 00:55 task 54: done v255 (blocked on the PC probe, no code change; task now carries [wait:]) (cost $0.18 sonnet-5-5, 12 req, 53% before first edit) ; next: none
 - 2026-12-10 00:56 task 58: done v256 (code is in PR #476, unmerged: release.sh ran before it was committed, #475 carried only this line; merge #476 to ship; question searches judged by content words: frame-only results/PAA dropped on every tab, "why ..." answer pages first; status qa) (cost $2.06 opus-5-5, 45 req, 41% before first edit) ; next: none
-- 2026-12-10 03:36 task 41: done v257 (rule 3 fact-label icons; rest of task 41 still LEFT in its text) ; next: 41
+- 2026-12-10 03:36 task 41: done v257 (rule 3 fact-label icons; rest of task 41 still LEFT in its text) (cost $0.41 sonnet-5-5, 19 req, 55% before first edit) ; next: 41
