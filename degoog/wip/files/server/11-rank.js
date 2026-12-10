@@ -378,10 +378,13 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
   try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
   try { answerFirst(result, query); } catch {} // v256 (task 58): a "why ..." question's answer pages first
-  // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
-  // personalized order uses it only if it's in hand by then: it never adds a wait
+  // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores).
+  // Task 69 (rule 4: personal order from the stored profile + the words only, never timing): the personalized order
+  // waits for that ask to settle (embFor's own timeout, no race), so a first load and a reload use the same vector.
+  // It runs beside the reranker + widen, so it adds no wait unless the embed model is slower than both.
   const pv = {};
-  try { if (!pk && persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
+  let pvP = null;
+  try { if (!pk && persLiveReady()) pvP = embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try {
     // v187: the top box's model work starts as soon as the engines answered (Web page 1), in parallel with the reranker's
     // wait (hook median 0.8 s), so the page's ask finds it running or done (cached per search words). v282 (task 42):
@@ -399,6 +402,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { dictDrop(result, query); } catch {} // widen can bring more
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
+    if (pvP) await pvP;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
