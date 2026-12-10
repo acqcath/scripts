@@ -128,6 +128,9 @@ const scroller = () => {
   wrap.upd = () => requestAnimationFrame(upd);
   return [wrap, row];
 };
+// Images row tile's width before its picture arrives (task 60): the shape pictures had on this device's Images tab
+// (frameAR, page/07: "1 / h:w"), as width / height
+const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
 const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`)); s.append(mk("h3", "ct-gh", title)); return s; };
 
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
@@ -401,11 +404,26 @@ const groups = () => {
     if (t && keep && pics.length >= 2) {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
+      const fw = imFrame(), wait = new Set();
+      // task 60: a tile takes its picture's true width only where that moves nothing in view: right of what the row
+      // shows, or the whole row off screen; the rest keep the frame (picture whole inside) until scrolled past
+      const fit = () => {
+        const rr = row.getBoundingClientRect(), off = rr.bottom < 0 || rr.top > innerHeight;
+        for (const a of wait) if (off || a.getBoundingClientRect().left >= rr.right) { a.style.setProperty("--ct-w", a.dataset.ctW); wait.delete(a); }
+      };
+      row.addEventListener("scroll", () => { if (wait.size) fit(); }, { passive: true });
       for (const x of pics) {
         const a = mk("a", "ct-im"); a.href = x.url; a.rel = "noopener"; a.dataset.ctV = origOf(x.thumbnail);
-        a.title = String(x.title || "");
+        a.title = String(x.title || ""); const kr = IMRAT.get(x.thumbnail); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : fw);
         const i = mk("img"); i.alt = String(x.title || ""); i.decoding = "async"; i.loading = "lazy";
-        i.onload = () => i.classList.add("ct-on"); i.onerror = () => { i.style.visibility = "hidden"; };
+        i.onload = () => {
+          i.classList.add("ct-on");
+          if (kr || !i.naturalWidth || !i.naturalHeight) return; // drawn in its true shape already
+          a.dataset.ctW = Math.min(2, Math.max(0.5, i.naturalWidth / i.naturalHeight)).toFixed(3);
+          if (!a.isConnected) { a.style.setProperty("--ct-w", a.dataset.ctW); return; }
+          wait.add(a); fit();
+        };
+        i.onerror = () => { i.style.visibility = "hidden"; };
         i.src = x.thumbnail;
         a.append(i); row.append(a);
       }

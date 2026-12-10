@@ -100,7 +100,7 @@ const snapName = (n) => {
 // vv h top (visible area) | sc y (page scroll) | f / b name (focus / blur) | d x y name near (finger down; near = the
 // tappable thing within 16 px when the finger missed one) | c name (click) | m name top h (a plugin element moved or
 // changed size) | x v name dy dh (layout shift) | e text (page error) | p name (the browser took the finger for a pan or
-// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row). `base` = the visible area and scroll at the window's start.
+// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row) | k name (typing in a field, task 60). `base` = the visible area and scroll at the window's start.
 const REC = { ev: [], base: {}, sid: "" };
 const recPush = (...a) => {
   const now = performance.now();
@@ -130,6 +130,9 @@ const recDump = () => {
   let hsAt = 0;
   document.addEventListener("scroll", (e) => { const t = e.target; if (!t || t === document || t.nodeType !== 1) return; const n = performance.now(); if (n - hsAt < 150) return; hsAt = n; recPush("hs", snapName(t), Math.round(t.scrollLeft || 0)); }, P);
   addEventListener("focusin", (e) => recPush("f", snapName(e.target)), P);
+  // k name: typing in a field (task 60: what makes a scroll "while typing"); at most one entry per 250 ms
+  let kAt = 0;
+  addEventListener("input", (e) => { const n = performance.now(); if (n - kAt < 250) return; kAt = n; recPush("k", snapName(e.target)); }, P);
   addEventListener("focusout", (e) => recPush("b", snapName(e.target)), P);
   const TAPPABLE = "button, a[href], input, textarea, select, label, summary, [role=button], [tabindex]:not([tabindex='-1'])";
   addEventListener("pointerdown", (e) => {
@@ -151,12 +154,15 @@ const recBox = (el) => { try { const ro = new ResizeObserver(() => { if (!el.isC
 const TAPRE = /^(button|a|label|summary)(?=[#.]|$)/;
 const recBugs = (ev, base, end) => {
   const out = [];
-  let typing = "", y = base && base.sc ? base.sc[0] : 0;
+  let typing = "", keyAt = -1e9, y = base && base.sc ? base.sc[0] : 0;
   for (let i = 0; i < ev.length; i++) {
     const [t, k, a, b, c, d] = ev[i];
-    if (k === "f") typing = /^textarea|^input/.test(a) ? a : "";
+    // task 60: "while typing" = within 1.5 s of a key/input in the focused field; a wheel or finger scroll with the
+    // box merely focused (30 false reports from one smooth wheel scroll) is the user scrolling, not a bug
+    if (k === "f") { typing = /^textarea|^input/.test(a) ? a : ""; keyAt = -1e9; }
     else if (k === "b") typing = "";
-    else if (k === "sc") { if (typing && Math.abs(y - a) > 2) out.push(`page scrolled while typing in ${typing}: ${y} -> ${a}`); y = a; }
+    else if (k === "k") { if (a === typing) keyAt = t; }
+    else if (k === "sc") { if (typing && t - keyAt <= 1500 && Math.abs(y - a) > 2) out.push(`page scrolled while typing in ${typing}: ${y} -> ${a}`); y = a; }
     else if (k === "d") {
       const nx = ev.slice(i + 1).find((x) => x[1] === "c" || x[1] === "d");
       // anything recorded within 1 s (a click, focus, a box moving, a scroll) = the tap did something
@@ -176,26 +182,6 @@ const snapTake = (state) => {
   const out = [], bugs = [], W = innerWidth, H = innerHeight, vv = window.visualViewport;
   const R = (r) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
   const own = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(" ").replace(/\s+/g, " ").trim();
-  const shown = [];
-  const all = document.body.querySelectorAll("*");
-  for (const e of all) {
-    if (e.closest("script, style, svg, template")) continue;
-    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
-    const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
-    const r = e.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
-    const cs = getComputedStyle(e);
-    if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
-    const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
-    const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
-    if (!txt && !media && !boxy) continue;
-    shown.push([e, r, cs, txt]);
-    // sticks out past the screen's right edge (and nothing above it scrolls or clips sideways)
-    if (r.right > W + 1) { let clip = false; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== "visible") { clip = true; break; } } if (!clip) bugs.push(`past the right edge by ${Math.round(r.right - W)}px: ${snapName(e)}`); }
-    // text cut off without an ellipsis meant for it
-    if (txt && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && /hidden|clip/.test(cs.overflow) && cs.textOverflow !== "ellipsis" && !/-webkit-box/.test(cs.display) && !(parseInt(cs.webkitLineClamp || cs.getPropertyValue("-webkit-line-clamp")) > 0)) bugs.push(`text cut off: ${snapName(e)} "${txt.slice(0, 40)}"`);
-    if (e.tagName === "IMG" && e.complete && !e.naturalWidth && e.getAttribute("src")) bugs.push(`picture failed: ${snapName(e)} ${String(e.getAttribute("src")).slice(0, 80)}`);
-  }
   // the part of a box its overflow-clipping ancestors let show (null = none of it)
   const seenRect = (e, r) => {
     let l = r.left, t = r.top, rt = r.right, bt = r.bottom;
@@ -208,6 +194,27 @@ const snapTake = (state) => {
     }
     return rt - l > 0 && bt - t > 0 ? { left: l, top: t, right: rt, bottom: bt, width: rt - l, height: bt - t } : null;
   };
+  const shown = [];
+  const all = document.body.querySelectorAll("*");
+  for (const e of all) {
+    if (e.closest("script, style, svg, template")) continue;
+    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
+    const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+    if (!seenRect(e, r)) continue; // task 60: scrolled out of a sideways row (tiles "at x -72") isn't on screen
+    const cs = getComputedStyle(e);
+    if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
+    const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
+    const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
+    if (!txt && !media && !boxy) continue;
+    shown.push([e, r, cs, txt]);
+    // sticks out past the screen's right edge (and nothing above it scrolls or clips sideways)
+    if (r.right > W + 1) { let clip = false; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== "visible") { clip = true; break; } } if (!clip) bugs.push(`past the right edge by ${Math.round(r.right - W)}px: ${snapName(e)}`); }
+    // text cut off without an ellipsis meant for it
+    if (txt && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && /hidden|clip/.test(cs.overflow) && cs.textOverflow !== "ellipsis" && !/-webkit-box/.test(cs.display) && !(parseInt(cs.webkitLineClamp || cs.getPropertyValue("-webkit-line-clamp")) > 0)) bugs.push(`text cut off: ${snapName(e)} "${txt.slice(0, 40)}"`);
+    if (e.tagName === "IMG" && e.complete && !e.naturalWidth && e.getAttribute("src")) bugs.push(`picture failed: ${snapName(e)} ${String(e.getAttribute("src")).slice(0, 80)}`);
+  }
   // text on top of other text (not one inside the other, not the report box or a note floating over the page)
   const texty = shown.filter(([e, , cs, t]) => t && cs.position !== "fixed" && !e.closest("#ct-flagbox, #ct-fixed"));
   for (let i = 0; i < texty.length && bugs.length < 40; i++) for (let j = i + 1; j < texty.length; j++) {
