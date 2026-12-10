@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:12 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:15 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -13,6 +13,7 @@ Updated Thu 03:12 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Queued next
 
+- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **images** · task 65 (ready): Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
