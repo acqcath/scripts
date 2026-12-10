@@ -236,4 +236,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 15:32 UTC task 69: done v293 (product bundle: page's /product ask gets the results' own run; meaning shares a function of meanings + results, 12 h freeze removed) (cost $1.54 opus-5-5, 25 req, 59% before first edit) ; next: 69
 - 2026-12-10 16:40 UTC task 69: done v294 (slice 5: whole results hook determinism test, 30 searches x 5 runs with random side-service timing) (cost $1.78 opus-5-5, 35 req, 50% before first edit) ; next: 69
 - 2026-12-10 16:07 UTC task 81: done round 5 design (SNIPPETS Round 5 + boards artifact; taste calls T1-T3 + optional flight key in Needs Alex; build waits for Alex) ; next: none
-- 2026-12-10 16:20 UTC task 69: done v295 (slice 6: personal order waits for the search vector, no race; reranker/widen/channel late answers listed with routes in task 69) ; next: 69
+- 2026-12-10 16:20 UTC task 69: done v295 (slice 6: personal order waits for the search vector, no race; reranker/widen/channel late answers listed with routes in task 69) (cost $1.48 opus-5-5, 27 req, 64% before first edit) ; next: 69
