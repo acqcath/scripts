@@ -379,7 +379,7 @@ export const teamDraft = (A, B, rnd = Math.random) => {
 // result (after googleLead), the search's vector if in hand -> {list (Google-led), il, moved: Set} or null
 export const persLive = (result, query, params, vq = null, now = Date.now(), rnd = Math.random) => {
   if (!PERSONAL || !PM || !gateRead().on || !result || !Array.isArray(result.results)) return null;
-  if (String((params && params.type) || "web") !== "web" || Number((params && params.page) || 1) > 1) return null;
+  if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return null;
   const q = normQ(query);
   if (!q || String(query).trim().startsWith("!") || persSplit(query)) return null;
   const { M, H } = PM;

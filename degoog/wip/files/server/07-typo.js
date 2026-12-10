@@ -521,7 +521,7 @@ export const meantFrom = (q, rs, common = (w) => isFunc(w) || (WORDS.get(w) || 0
 // The results hook's part: the search run again as meant (no longer than MEANT_MS), result.ctMeant for the page's line
 const MEANT_MS = 3000;
 export const meantSwap = async (result, query, params, hs) => {
-  const type = String((params && params.type) || "web"), qn = norm(query);
+  const type = mtType(params), qn = norm(query);
   if (!hs || !result || !Array.isArray(result.results) || type !== "web" || Number((params && params.page) || 1) > 1 || !qn || skip(qn) || KEPT.has(qn)) return;
   const m = meantFrom(qn, result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url })));
   if (!probeKind(query)) MEANT.n++; // v205: probe/self-check searches aren't Alex's typing

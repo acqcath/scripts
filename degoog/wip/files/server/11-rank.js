@@ -257,7 +257,7 @@ export const spdHook = (result, params, pk, h, ph) => {
   const e = Math.max(0, ...((result && result.engineTimings) || []).map((t) => (t && +t.time) || 0));
   if (result) result.ctT = { e, h };
   if (pk) return;
-  const ty = String((params && params.type) || "web").slice(0, 12) + (Number((params && params.page) || 1) > 1 ? "+" : "");
+  const ty = mtType(params).slice(0, 12) + (Number((params && params.page) || 1) > 1 ? "+" : "");
   const o = SPDS.srv[ty] || (SPDS.srv[ty] = { n: 0 });
   o.n++; spdPush(o, "e", e); spdPush(o, "h", h); spdPush(o, "meant", ph.meant); spdPush(o, "rank", ph.rank); spdPush(o, "widen", ph.widen);
   try { ctrSave(); } catch {}
@@ -329,7 +329,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // v137: an error reason with an "ok" status counts too
     // task 44: "asks again for longer": a second ask when the first retry still got nothing (not past 6 s)
     for (let i = 0; i < 2 && hs && Array.isArray(result.results) && !result.results.length && bad && Date.now() - t0 < 6000; i++) {
-      const r2 = await hs({ query: meanQual(query, params && params.type, params && params.page), ...(params || {}) }); // v247: as the engines were first asked
+      const r2 = await hs({ query: meanQual(query, mtType(params), params && params.page), ...(params || {}) }); // v247: as the engines were first asked
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
@@ -356,7 +356,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     // wait (hook median 0.8 s), so the page's /glance ask finds them running or done (cached per search words)
     try {
       const gq = String(query || "").trim();
-      if (gq && !gq.startsWith("!") && String((params && params.type) || "web") === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
+      if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
@@ -436,15 +436,15 @@ export const relaxQ = (q) => {
 // no eval yet = every scored result counts as on topic, as the page folds none by the AI then
 const aiOnTopic = (s) => { const f = foldLine(); return f == null || s > f; };
 export const widen = async (result, query, params, hs, rank = rankPart) => {
-  const type = String((params && params.type) || "web");
+  const type = mtType(params);
   if (!hs || !result || !result.ctAi || type !== "web" || Number((params && params.page) || 1) > 1 || !Array.isArray(result.results)) return;
   const q = String(query || "").trim().slice(0, 300);
   if (!q || q.startsWith("!")) return;
   const on = result.results.filter((r) => r && typeof r.ctRel === "number" && aiOnTopic(r.ctRel));
   if (on.length >= WIDE_MIN) return;
   const rq = relaxQ(q);
-  const asks = [hs({ query: q, ...(params || {}), type: "news", page: 1 })];
-  if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", page: 1 }));
+  const asks = [hs({ query: q, ...(params || {}), type: "news", searchType: "news", page: 1 })];
+  if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", searchType: "web", page: 1 }));
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), WIDE_MS); if (t.unref) t.unref(); });
   const got = await Promise.all(asks.map((p) => Promise.race([Promise.resolve(p).catch(() => null), cap])));
   const seen = new Set(result.results.map((r) => r && r.url)), extra = [];
@@ -554,7 +554,7 @@ export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) =
   ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
 }]));
 const ctResults = async (result, query, params) => {
-  const type = String((params && params.type) || "web");
+  const type = mtType(params);
   if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const q = String(query).trim().slice(0, 300);
   const rs = result.results.slice(0, 60);
@@ -642,7 +642,7 @@ export const meanQual = (q, type, page) => {
     return `${s} ${t}`;
   } catch { return q; }
 };
-globalThis.__ctQ = (query, params) => meanQual(query, params && params.type, params && params.page);
+globalThis.__ctQ = (query, params) => meanQual(query, mtType(params), params && params.page);
 // v232: called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
 // (meanings row + card) runs during the engine wait, so the results rarely wait for it
 globalThis.__ctPre = (query, params) => {

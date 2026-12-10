@@ -26,6 +26,8 @@ test("thumbnails: an Images answer starts the first screen's downloads at once; 
   rs.push({ url: "https://x.example", thumbnail: sign("http://127.0.0.1/secret.jpg") }, { url: "https://y.example", thumbnail: sign("https://localhost/a.jpg") });
   expect(S.thWarm({ results: rs }, { type: "web" })).toBe(0); // other tabs: nothing
   expect(S.thWarm({ results: rs }, { type: "images" })).toBe(S.TH_WARM);
+  expect(S.thWarm({ results: rs }, { searchType: "images" })).toBe(S.TH_WARM); // task 68: degoog sends searchType
+  expect(S.thWarm({ results: rs }, { searchType: "web" })).toBe(0);
   // asked while on its way: waits for the same download
   const a = await S.thServe("https://tse0.mm.bing.net/th?id=OIP.0");
   expect(a.type).toBe("image/jpeg");

@@ -2287,7 +2287,7 @@ export const meantFrom = (q, rs, common = (w) => isFunc(w) || (WORDS.get(w) || 0
 // The results hook's part: the search run again as meant (no longer than MEANT_MS), result.ctMeant for the page's line
 const MEANT_MS = 3000;
 export const meantSwap = async (result, query, params, hs) => {
-  const type = String((params && params.type) || "web"), qn = norm(query);
+  const type = mtType(params), qn = norm(query);
   if (!hs || !result || !Array.isArray(result.results) || type !== "web" || Number((params && params.page) || 1) > 1 || !qn || skip(qn) || KEPT.has(qn)) return;
   const m = meantFrom(qn, result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url })));
   if (!probeKind(query)) MEANT.n++; // v205: probe/self-check searches aren't Alex's typing
@@ -3168,7 +3168,7 @@ export const recSearch = (result, query, params, now = Date.now(), live = null) 
   const src = live ? live.list.concat(result.results.filter((x) => ok_(x) && x.ctWide)).slice(0, 60) : result.results.slice(0, 60).filter(ok_);
   const r = src.map((x, i) => { const e = [String(x.url).slice(0, 500), gPos(x)], t = persTier(x); if (live && live.moved.has(i)) e.push(t, 1); else if (t !== 1) e.push(t); return e; });
   if (!r.length) return false;
-  const s = { k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r };
+  const s = { k: "s", t: now, q, tab: mtType(params).slice(0, 20), page, r };
   if (live) s.il = live.il + "-".repeat(r.length - live.il.length); // widened results take no part
   // M8: what touched each result, for the per-feature proof (indices into r): S = judged mass-produced SEO (lowered
   // within the page), L = on a site anti-SEO lowered by itself, W = added by widen
@@ -3610,7 +3610,7 @@ export const teamDraft = (A, B, rnd = Math.random) => {
 // result (after googleLead), the search's vector if in hand -> {list (Google-led), il, moved: Set} or null
 export const persLive = (result, query, params, vq = null, now = Date.now(), rnd = Math.random) => {
   if (!PERSONAL || !PM || !gateRead().on || !result || !Array.isArray(result.results)) return null;
-  if (String((params && params.type) || "web") !== "web" || Number((params && params.page) || 1) > 1) return null;
+  if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return null;
   const q = normQ(query);
   if (!q || String(query).trim().startsWith("!") || persSplit(query)) return null;
   const { M, H } = PM;
@@ -3937,7 +3937,7 @@ export const spdHook = (result, params, pk, h, ph) => {
   const e = Math.max(0, ...((result && result.engineTimings) || []).map((t) => (t && +t.time) || 0));
   if (result) result.ctT = { e, h };
   if (pk) return;
-  const ty = String((params && params.type) || "web").slice(0, 12) + (Number((params && params.page) || 1) > 1 ? "+" : "");
+  const ty = mtType(params).slice(0, 12) + (Number((params && params.page) || 1) > 1 ? "+" : "");
   const o = SPDS.srv[ty] || (SPDS.srv[ty] = { n: 0 });
   o.n++; spdPush(o, "e", e); spdPush(o, "h", h); spdPush(o, "meant", ph.meant); spdPush(o, "rank", ph.rank); spdPush(o, "widen", ph.widen);
   try { ctrSave(); } catch {}
@@ -4009,7 +4009,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // v137: an error reason with an "ok" status counts too
     // task 44: "asks again for longer": a second ask when the first retry still got nothing (not past 6 s)
     for (let i = 0; i < 2 && hs && Array.isArray(result.results) && !result.results.length && bad && Date.now() - t0 < 6000; i++) {
-      const r2 = await hs({ query: meanQual(query, params && params.type, params && params.page), ...(params || {}) }); // v247: as the engines were first asked
+      const r2 = await hs({ query: meanQual(query, mtType(params), params && params.page), ...(params || {}) }); // v247: as the engines were first asked
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
@@ -4036,7 +4036,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     // wait (hook median 0.8 s), so the page's /glance ask finds them running or done (cached per search words)
     try {
       const gq = String(query || "").trim();
-      if (gq && !gq.startsWith("!") && String((params && params.type) || "web") === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
+      if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
         glanceFor({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) }).catch(() => {});
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
@@ -4116,15 +4116,15 @@ export const relaxQ = (q) => {
 // no eval yet = every scored result counts as on topic, as the page folds none by the AI then
 const aiOnTopic = (s) => { const f = foldLine(); return f == null || s > f; };
 export const widen = async (result, query, params, hs, rank = rankPart) => {
-  const type = String((params && params.type) || "web");
+  const type = mtType(params);
   if (!hs || !result || !result.ctAi || type !== "web" || Number((params && params.page) || 1) > 1 || !Array.isArray(result.results)) return;
   const q = String(query || "").trim().slice(0, 300);
   if (!q || q.startsWith("!")) return;
   const on = result.results.filter((r) => r && typeof r.ctRel === "number" && aiOnTopic(r.ctRel));
   if (on.length >= WIDE_MIN) return;
   const rq = relaxQ(q);
-  const asks = [hs({ query: q, ...(params || {}), type: "news", page: 1 })];
-  if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", page: 1 }));
+  const asks = [hs({ query: q, ...(params || {}), type: "news", searchType: "news", page: 1 })];
+  if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", searchType: "web", page: 1 }));
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), WIDE_MS); if (t.unref) t.unref(); });
   const got = await Promise.all(asks.map((p) => Promise.race([Promise.resolve(p).catch(() => null), cap])));
   const seen = new Set(result.results.map((r) => r && r.url)), extra = [];
@@ -4234,7 +4234,7 @@ export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) =
   ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
 }]));
 const ctResults = async (result, query, params) => {
-  const type = String((params && params.type) || "web");
+  const type = mtType(params);
   if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const q = String(query).trim().slice(0, 300);
   const rs = result.results.slice(0, 60);
@@ -4322,7 +4322,7 @@ export const meanQual = (q, type, page) => {
     return `${s} ${t}`;
   } catch { return q; }
 };
-globalThis.__ctQ = (query, params) => meanQual(query, params && params.type, params && params.page);
+globalThis.__ctQ = (query, params) => meanQual(query, mtType(params), params && params.page);
 // v232: called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
 // (meanings row + card) runs during the engine wait, so the results rarely wait for it
 globalThis.__ctPre = (query, params) => {
@@ -5669,7 +5669,7 @@ export const rkPre = (result) => (result && Array.isArray(result.results) ? resu
 // after the results hook: count this search (pk = probeKind: "probe" -> RKP, "self" -> nowhere)
 export const rkAdd = (result, query, params, pre, pk) => {
   if (pk === "self" || !pre || !result || !Array.isArray(result.results)) return;
-  if (String((params && params.type) || "web") !== "web" || Number((params && params.page) || 1) > 1) return;
+  if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return;
   const q = String(query || "").trim();
   if (!q || q.startsWith("!")) return;
   const rs = result.results, by = new Map(rs.map((r) => [r && r.url, r]));
@@ -5962,7 +5962,7 @@ const thInner = (t) => { try { const x = new URL(String(t || ""), "http://local"
 // Results hook (server/11), Images answers only: remember every thumbnail, start fetching the first screen's now
 export const thWarm = (result, params) => {
   try {
-    if (String((params && params.type) || "") !== "images" || !result || !Array.isArray(result.results)) return 0;
+    if (mtType(params) !== "images" || !result || !Array.isArray(result.results)) return 0;
     const idx = thIndex(), now = Date.now();
     let n = 0;
     for (const [i, r] of result.results.entries()) {
@@ -6273,8 +6273,8 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v267
-const CT_VER = "v267";
+// clean-titles v268
+const CT_VER = "v268";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -15371,7 +15371,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v267): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v268): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
