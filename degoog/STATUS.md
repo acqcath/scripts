@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 13:16 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:21 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -10,7 +10,6 @@ Updated Thu 13:16 ET (made by GitHub on every push to main, no Claude, zero toke
 
 - Task 85: BUILD Top box round 5, category cards (SNIPPETS.md 'Round 5', APPROVED by Alex 2026-12-10: value size for the…. Started Thu 13:15 ET, done by about Thu 13:56 ET.
 - Task 19: Speed, step 3 (Alex,. Started Thu 13:14 ET, done by about Thu 13:54 ET.
-- Task 72: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 13:14 ET, done by about Thu 13:54 ET.
 
 ## Queued next
 
@@ -27,6 +26,7 @@ Updated Thu 13:16 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 13:21 ET · v296 · UTC task 72: top-box spare lines answer, not ask: whole empty lines show the next facts with their answers, e.g. "Written by Paul McCartney", per-kind Wikidata fields from the same item fetch, only when a shown…
 - Thu 11:40 ET · v294 · UTC task 69: slice 5: whole results hook determinism test, 30 searches x 5 runs with random side-service timing
 - Thu 11:20 ET · v295 · UTC task 69: slice 6: personal order waits for the search vector, no race; reranker/widen/channel late answers listed with routes in task 69
 - Thu 10:50 ET · v292 · UTC task 69: card bundle: card, results' card and meaning shares arrive together, page's /kp ask waits for the same bundle; ai-summary temperature 0; hedge on status feed
@@ -34,7 +34,6 @@ Updated Thu 13:16 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 09:53 ET · v291 · UTC task 41: drug card: side effects from the FDA label's most-common list, OTC purpose as Used for; Wikidata kept when a label says nothing
 - Thu 09:23 ET · v290 · UTC task 41: rule 13: a tapped product/JSON-LD fact lights the exact result pages it came from
 - Thu 08:58 ET · v289 · UTC task 78: m75 v1 n38 ok28 g7: Google corrected only misspellings, all 11 right searches ok, kill signal not hit; right on 5/7 but gspBacked refused all; v289 reports why in probe.m75.gb
-- Thu 08:56 ET · v288 · UTC task 24: song card action Lyrics -> the song's own lyrics page in the results, artist-matched, no request; only song passed the >= 60% rule: show cast 12/21, software download 12/22 under it, recipe = kind…
 
 ## PC
 
