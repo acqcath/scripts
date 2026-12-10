@@ -33,7 +33,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 04:15 ⚑ 1796700263849 (PC Images "something not consistent") could not be read: its screenshots expired (links last 3 h). **re-send the ⚑ on PC Images with one line saying what is off**
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 - 2026-12-10 03:58 ⚑ 1796874833856 "why is the did u mean where it is? wouldnt aligned be better?": it sat 16 px in on phones because v238 lined its text up with the tab labels' TEXT (so it never moved while pictures loaded), and on phones a label sits 16 px inside its tab. Yes, aligned is better: v262 puts it on the results' left edge on every tab (taken from the tab row's edge, so it still never moves).
