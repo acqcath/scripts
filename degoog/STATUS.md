@@ -1,21 +1,19 @@
 # degoog status
 
-Updated Thu 08:17 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 08:24 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-10 13:23 UTC Images tightening (task 65) not built, measured first as you asked: on 32 varied Images searches (768 first-screen pictures, incl. massage, swimsuit fashion, bodybuilder, yoga pose) the image AI found 0 explicit pictures (top explicit score 0.019, line 0.05) and 0 blurry/low-quality ones; 11.1% were off-topic and are already folded into the 'unrelated' row; 1% didn't load.…
 
 ## Running now
 
-- Task 42: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 08:15 ET, done by about Thu 08:26 ET.
-- Task 76: Right expectations before anything loads (Alex 2026-12-10: 'give users good expectations like where they will…. Started Thu 08:14 ET, done by about Thu 08:25 ET.
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 08:14 ET, done by about Thu 08:25 ET.
+- Task 42: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 08:15 ET, done by about Thu 08:55 ET.
 
 ## Queued next
 
+- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
-- **images** · task 65 (waiting): (Lanes can't read ntfy: read probe.m65 in degoog/STATUS.md "## Measurements" (v281), regenerated ~1 min after…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
@@ -25,22 +23,23 @@ Nothing.
 - **topbox** · task 24 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
 - **topbox** · task 72 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
 - **topbox** · task 81 (ready): DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…
+- **topbox** · task 82 (ready): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **typo** · task 78 (waiting): Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…
 
 ## Shipped (newest first)
 
+- Thu 09:20 ET · v284 · UTC task 76: skeleton predicts meanings row + first-result offset per word class only at 90% local agreement, else neutral slot; feed spd.pred = match rate per class, shift px, skeleton ms
+- Thu 08:55 ET · v283 · task 69: slice 2: engine hedge + no transient-failure cache, seeded coins, test/determinism 30x5
+- Thu 08:23 ET · v1 · task 65: measured m65 v1: off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0 per 100, mx 0.019; explicit/low-quality is a no-op, off-topic already folded, folding title-matched low scorers would lose real matches…
 - Thu 04:58 ET · v281 · task 65: feed probe.m* copied into STATUS.md for lanes; images work itself not started, feed unreadable here
 - Thu 04:55 ET · v282 · task 80: cost $0.54 sonnet-5-5, 29 req, 35% before first edit
 - Thu 04:27 ET · v280 · task 77: cost $1.50 sonnet-5-5, 51 req, 26% before first edit
 - Thu 04:22 ET · v279 · task 41: Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test
 - Thu 04:02 ET · v278 · task 75: Google's correction read from Startpage's answer, used only when the results back it; layout unseen from the sandbox, PC probe m75 measures it; task 78 waits on probe.m75
-- Thu 03:54 ET · v277 · task 73: cost $2.45 opus-5-5, 37 req, 59% before first edit
-- Thu 03:50 ET · v276 · task 41: Round 2 rule 13: card ✦ = AI answer about it in place with back arrow, retry once + Load again; test in flag.test
-- Thu 03:37 ET · v275 · task 65: no task-65 code: task 70's v274 shipped the PC Images probe while this lane built the same, discarded; fixed thumbs.test leak that failed bun test in every cloud lane; 65 stays open, waits on…
 
 ## PC
 
-Last status post Thu 07:48 ET, version v281.
+Last status post Thu 08:22 ET, version v284.
 
 ## Measurements
 
@@ -48,4 +47,4 @@ The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
 
 - probe.m54: `{"v":"v1","n":3,"something":"music.apple.com 98|thebeatles.com 97|open.spotify.com 97|beatlesebooks.com 97|youtube.com 94|paulinoposada.github.io 94|musixmatch.com 94|youtube.com 90","zen password manager":"reddit.com 100|zenproducts.ai 100|zenyourden.com 100|facebook.com 100|zenpasswords.com 100|fosstodon.org 100|1password.community 99|github.com 99","how to play blu ray movies":"pcmag.com 100|acrok.com 100|discussion.fedoraproject.org 100|ign.com 100|popsci.com 100|youtube.com 100|dvdcreator.wondershare.com 100|youtube.com 100"}`
 - probe.m65: `{"v":"v1","n":32,"img":768,"mx":0.019,"pct":"off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0"}`
-- probe.m75: `{"v":"v1","n":3,"ok":2,"g":1,"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album"}`
+- probe.m75: `{"v":"v1","n":38,"ok":28,"g":7,"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album","seperate bank acount":"x g:- d:separate bank accounts","restraunt near times square":"x g:restaurant near times square d:restraunt near times square","begginer guitar chords":"x g:beginner guitar chords d:begginer guitar chords","neccessary vitamins":"ok g:- d:necessary vitamins","fonetic alphabet":"ok g:- d:phonetic alphabet","sikology degree":"x g:sociology degree d:skiology degree","fizzics formulas":"x g:- d:fizzics formulas","newmonia symptoms":"ok g:- d:pneumonia symptoms","dyabeetus diet":"x g:diabeetus diet d:dyabeetus diet","facebok login":"ok g:- d:facebook login","youtbue music":"ok g:- d:youtube music","amazom prime video":"ok g:- d:amazon prime video","spotfiy premium":"ok g:- d:spotify premium","wikipeida einstein":"ok g:- d:wikipedia einstein","how tomake pancakes":"ok g:- d:how to make pancakes","airpodspro case":"ok g:- d:airpods pro case","play station 5 price":"ok g:- d:playstation 5 price","loose weight fast":"x g:lose weight fast d:loose weight fast","peace of cake meaning":"x g:- d:peace of cake meaning","where to by shoes":"x g:where to buy shoes d:where to by shoes","grookie pokemon":"ok g:- d:grookey pokemon","arnold schwarzeneger movies":"ok g:- d:arnold schwarzenegger movies","tchaikovsky nutcraker":"ok g:- d:tchaikovsky nutcrack`
