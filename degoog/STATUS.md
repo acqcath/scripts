@@ -1,15 +1,16 @@
 # degoog status
 
-Updated Thu 11:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:16 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-10 18:25 Lanes started on degoog's cloud environment can't reach ntfy.sh (shell: proxy 403 "network settings don't allow this host"; WebFetch: ENOTFOUND), so task 19 (speed) is blocked twice now: every step needs the `spd` feed numbers. Allow it once and every lane can read the feed: **add ntfy.sh to the allowed hosts of the cloud environment degoog lanes run in (claude.ai/code >…
 
 ## Running now
 
-- Task 38: Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…. Started Thu 11:13 ET, done by about Thu 11:53 ET.
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 11:12 ET, done by about Thu 11:52 ET.
+- Task 85: BUILD Top box round 5, category cards (SNIPPETS.md 'Round 5', APPROVED by Alex 2026-12-10: value size for the…. Started Thu 13:15 ET, done by about Thu 13:56 ET.
+- Task 19: Speed, step 3 (Alex,. Started Thu 13:14 ET, done by about Thu 13:54 ET.
+- Task 72: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 13:14 ET, done by about Thu 13:54 ET.
 
 ## Queued next
 
@@ -20,10 +21,8 @@ Nothing.
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
-- **topbox** · task 72 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
 - **topbox** · task 82 (ready): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 83 (waiting): Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…
-- **topbox** · task 85 (ready): BUILD Top box round 5, category cards (SNIPPETS.md 'Round 5', APPROVED by Alex 2026-12-10: value size for the…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
@@ -39,7 +38,7 @@ Nothing.
 
 ## PC
 
-Last status post Thu 11:12 ET, version v295.
+Last status post Thu 12:43 ET, version v295.
 
 ## Measurements
 
