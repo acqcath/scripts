@@ -373,7 +373,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persHas` :284
   - `persSet` :285
 
-## server/10-pers.js (450 lines)
+## server/10-pers.js (533 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -386,39 +386,43 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kernelWidth` :146
   - `persModel` :152
   - `persWeights` :189
-  - `persOrder` :206
-  - `persReplay` :229
-  - `persGateOn` :247
-- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :251
-  - `gammaAbove1` :258
-  - `persQuickFrom` :259
-  - `quickHas` :279
-  - `persQuick` :280
-  - `_persQuickSet` :281
-  - `gateRead` :282
-  - `persLines` :283
-  - `persLogLines` :284
-  - `persShadow` :286
-  - `persShadowSoon` :304
-  - `persGate` :305
-  - `persProve` :307
-  - `_persGateReset` :308
-  - `splitSeen` :311
-  - `persSplit` :312
-- **M4: live, behind the replay gate, proven again by team-draft interleaving** :314
-  - `ilWins` :328
-  - `persLiveModel` :339
-  - `losing` :357
-  - `sittingCtx` :359
-  - `teamDraft` :366
-  - `persLive` :380
-  - `persRefind` :411
-  - `persLiveReady` :419
-  - `persVeto` :420
-  - `_persLiveSet` :421
-  - `persLiveFrom` :422
-- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
-  - `proveFrom` :436
+  - `persBound` :214
+  - `persIntent` :250
+  - `persOrder` :262
+  - `persReplay` :290
+  - `persGateOn` :321
+- **M3b (4): your quick backs as anti-SEO evidence (Personalized results on only)** :326
+  - `gammaAbove1` :333
+  - `persQuickFrom` :334
+  - `quickHas` :354
+  - `persQuick` :355
+  - `_persQuickSet` :356
+  - `gateRead` :357
+  - `persLines` :358
+  - `persLogLines` :359
+  - `persShadow` :361
+  - `persShadowSoon` :381
+  - `r3` :382
+  - `persNums` :386
+  - `persGate` :387
+  - `persProve` :389
+  - `_persGateReset` :390
+  - `splitSeen` :393
+  - `persSplit` :394
+- **M4: live, behind the replay gate, proven again by team-draft interleaving** :396
+  - `ilWins` :410
+  - `persLiveModel` :421
+  - `losing` :439
+  - `sittingCtx` :441
+  - `teamDraft` :448
+  - `persLive` :462
+  - `persRefind` :494
+  - `persLiveReady` :502
+  - `persVeto` :503
+  - `_persLiveSet` :504
+  - `persLiveFrom` :505
+- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :507
+  - `proveFrom` :519
 
 ## server/11-rank.js (715 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -819,22 +823,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wordsOf` :291
   - `extras` :295
 
-## page/05-sites-tools.js (403 lines)
+## page/05-sites-tools.js (377 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `goTo` :3
   - `rowHost` :9
 - **Sites: Prefer / Normal / Lower / Hide, one rounded group in each result's menu (replaces Rank / Block)** :10
   - `siteOf` :15
   - `siteItems` :16
-  - `settingsFetch` :94
-  - `saveSite` :102
-  - `qaGet` :164
-  - `paaAnchor` :178
-  - `paaPut` :180
-  - `paa` :182
-  - `advParse` :328
-  - `tabSee` :342
-  - `tools` :349
+  - `settingsFetch` :68
+  - `saveSite` :76
+  - `qaGet` :138
+  - `paaAnchor` :152
+  - `paaPut` :154
+  - `paa` :156
+  - `advParse` :302
+  - `tabSee` :316
+  - `tools` :323
 
 ## page/06-flag.js (688 lines)
   - `flagPage` :8

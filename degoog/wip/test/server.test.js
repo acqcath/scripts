@@ -1028,36 +1028,61 @@ test("server: thin Web results look wider (plain words + news), keeping only wha
   }
 });
 
+
+// Task 77 test helper: an embedding line near one shared topic direction (kernel weight ~ high), fp16 base64
+const f16enc = (x) => { const b = new DataView(new ArrayBuffer(4)); b.setFloat32(0, x); const f = b.getUint32(0), s = (f >>> 16) & 0x8000, e = ((f >>> 23) & 255) - 127 + 15, m = (f >>> 13) & 1023; return e <= 0 ? s : e >= 31 ? s | 0x7c00 : s | (e << 10) | m; };
+const ballast = () => [12, 31, 48, 84, 89, 101, 104, 115, 126].map((c, j) => embLine(`ballast ${j}`, c)); // unrelated searches far apart: the kernel width is the median nearest-neighbour distance
+const embLine = (q, i, t = 0) => { const v = new Float32Array(8); v[0] = 0.75; for (let k = 1; k < 8; k++) v[k] = (i >> (k - 1)) & 1 ? -0.25 : 0.25; const u = new Uint16Array(8); for (let k = 0; k < 8; k++) u[k] = f16enc(v[k]); return { k: "e", t, q, v: Buffer.from(u.buffer).toString("base64"), m: "Qwen/Qwen3-Embedding-0.6B" }; };
 test("M3: personalized order learns from your own keeps (log replay with prior history only), never crosses tiers or boosts Wikipedia", async () => {
   const srv = await import("../files/index.js");
   // 40 sittings hours apart; each a search whose Google order is a, b, c, fav and you keep fav (4th); every 5th you keep a (1st)
-  const L = [];
+  const L = ballast();
   const H0 = Date.UTC(2026, 0, 1);
   for (let i = 0; i < 40; i++) {
     const t = H0 + i * 3 * 3600e3 + (i % 7) * 60e3, q = `topic ${i}`;
     const r = [[`https://a.com/${i}`, 0], [`https://b.com/${i}`, 1], [`https://c.com/${i}`, 2], [`https://fav.com/${i}`, 3]];
+    L.push(embLine(q, (i % 3) + 1, t - 1));
     L.push({ k: "s", t, q, tab: "web", page: 1, r });
     const u = i % 5 === 4 ? r[0][0] : r[3][0];
     L.push({ k: "o", t: t + 5000, q, u, i: 0 });
   }
+  L.push(embLine("new topic", 2, H0 + 1));
   const H = srv.persHistory(L);
   expect(H.units.length).toBe(40);
   expect(H.units.filter((u) => u.kept && u.kept.includes("fav.com")).length).toBe(32);
   const acc = srv.persReplay(H);
   expect(acc.w).toBeGreaterThan(acc.l * 3);
   expect(srv.persGateOn(acc)).toBe(true);
-  // A new search: fav.com moves up; nothing added or removed
+  // Both sides measured: gain up, echo not worse
+  expect(acc.mrrP).toBeGreaterThan(acc.mrrG);
+  expect(acc.echoP).toBeLessThanOrEqual(acc.echoG + 1e-9);
+  // A new search: fav.com moves up (never to place 1, at most 3 places); nothing added or removed
   const M = srv.persModel(H);
   const rs = [["https://a.com/n", 0], ["https://b.com/n", 1], ["https://c.com/n", 2], ["https://fav.com/n", 3]];
   const o = srv.persOrder(M, "new topic", rs);
   expect(o.moved).toBe(true);
-  expect(o.order[0]).toBe(3);
+  expect(o.order[0]).toBe(0);
+  expect(o.order[1]).toBe(3);
   expect([...o.order].sort()).toEqual([0, 1, 2, 3]);
   // A Lowered fav stays below the Normal tier; where sources disagree, or on Wikipedia, nothing is boosted
   expect(srv.persOrder(M, "new topic", rs.map((x, i) => (i === 3 ? [...x, 2] : x))).order).toEqual([0, 1, 2, 3]);
   expect(srv.persOrder(M, "new topic", rs, [], true).order).toEqual([0, 1, 2, 3]);
   const W = L.map((e) => (e.u ? { ...e, u: e.u.replace("fav.com", "en.wikipedia.org") } : e.r ? { ...e, r: e.r.map(([u, g]) => [u.replace("fav.com", "en.wikipedia.org"), g]) } : e));
   expect(srv.persOrder(srv.persModel(srv.persHistory(W)), "x", rs.map(([u, g]) => [u.replace("fav.com", "en.wikipedia.org"), g])).order).toEqual([0, 1, 2, 3]);
+  // An unseen topic (no vector near it): Google's order, whatever the site did elsewhere
+  expect(srv.persOrder(M, "gardening tips", rs).moved).toBe(false);
+  // Bounded: place 1 fixed, nobody moves more than 3, at most 2 lifted per site, any order in
+  for (let s0 = 1; s0 < 60; s0++) {
+    let x = s0; const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+    const n = 6 + Math.floor(rnd() * 10), want = [...Array(n).keys()].sort(() => rnd() - 0.5), hosts = Array.from({ length: n }, () => `h${Math.floor(rnd() * 4)}`);
+    const o = srv.persBound(want, hosts, Array(n).fill(false));
+    expect([...o].sort((a, b) => a - b)).toEqual([...Array(n).keys()]);
+    expect(o[0]).toBe(0);
+    o.forEach((g, at) => expect(Math.abs(g - at)).toBeLessThanOrEqual(3));
+  }
+  // Intent gate: taste searches only
+  for (const q of ["best budget headphones", "sony vs bose headphones review", "reddit good mechanical keyboards"]) expect(srv.persIntent(q)).toBe(true);
+  for (const q of ["something", "facebook", "what is a monad", "weather paris", "github.com login", "2+2", "define ephemeral", "population of france"]) expect(srv.persIntent(q)).toBe(false);
   // No history, or no spread between sites: Google's order exactly
   expect(srv.persOrder(srv.persModel(srv.persHistory([])), "q", rs).order).toEqual([0, 1, 2, 3]);
   const flat = L.map((e) => (e.k === "o" ? { ...e, u: L.find((s) => s.k === "s" && s.q === e.q).r[0][0] } : e));
@@ -1066,7 +1091,7 @@ test("M3: personalized order learns from your own keeps (log replay with prior h
   expect(srv.persReplay(srv.persHistory(L.slice(0, 2)))).toEqual({ w: 0, l: 0, t: 0 });
 });
 
-test("M4: team-draft interleaving behind the gate; Google's order logged; never crosses tiers or lifts Wikipedia; re-found pages; not for this topic", async () => {
+test("M4: team-draft interleaving behind the gate; Google's order logged; never crosses tiers or lifts Wikipedia; re-found pages", async () => {
   const srv = await import("../files/index.js");
   // Team draft keeps tiers (both orders hold the same results in each tier); Wikipedia pinned in both never rises
   for (let s0 = 1; s0 < 21; s0++) {
@@ -1078,13 +1103,15 @@ test("M4: team-draft interleaving behind the gate; Google's order logged; never 
     expect(srv.teamDraft([0, 1, 2, 3], [1, 0, 2, 3], rnd).out.indexOf(2)).toBeGreaterThanOrEqual(2);
   }
   // History as in M3 (fav kept 32 of 40); "same q" kept the same page twice
-  const L = [], H0 = Date.UTC(2026, 0, 1);
+  const L = ballast(), H0 = Date.UTC(2026, 0, 1);
   for (let i = 0; i < 40; i++) {
     const t = H0 + i * 3 * 3600e3 + (i % 7) * 60e3, q = i < 2 ? "same q" : `topic ${i}`;
     const r = [[`https://a.com/${i}`, 0], [`https://b.com/${i}`, 1], [`https://c.com/${i}`, 2], [i < 2 ? "https://fav.com/same" : `https://fav.com/${i}`, 3]];
+    L.push(embLine(q, (i % 3) + 1, t - 1));
     L.push({ k: "s", t, q, tab: "web", page: 1, r });
     L.push({ k: "o", t: t + 5000, q, u: i % 5 === 4 ? r[0][0] : r[3][0], i: 0 });
   }
+  L.push(embLine("best new gadget reviews", 2, H0 + 1));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-m4-"));
   srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, dir);
   srv.default.init({ id: "clean-titles", dir });
@@ -1095,34 +1122,34 @@ test("M4: team-draft interleaving behind the gate; Google's order logged; never 
   const mk = () => ({ results: ["a.com/n", "b.com/n", "c.com/n", "fav.com/n"].map((u, i) => ({ url: `https://${u}`, ctPos: { startpage: i + 1 } })) });
   // Gate off: nothing moves
   srv._persGateReset();
-  expect(srv.persLive(mk(), "new topic", { type: "web" })).toBe(null);
+  expect(srv.persLive(mk(), "best new gadget reviews", { type: "web" })).toBe(null);
   // Gate on: interleaved; logged in Google's order with each place's team; moved ones marked
   fs.mkdirSync(path.join(dir, "personal"), { recursive: true });
   fs.writeFileSync(path.join(dir, "personal", "gate.json"), JSON.stringify({ w: 30, l: 2, t: 0, on: true }));
   srv._persGateReset();
   const res = mk();
-  const live = srv.persLive(res, "new topic", { type: "web" }, null, Date.now(), () => 0.9);
+  const live = srv.persLive(res, "best new gadget reviews", { type: "web" }, null, Date.now(), () => 0.9);
   expect(live).not.toBe(null);
-  expect(res.results[0].url).toBe("https://fav.com/n");
-  expect(res.results[0].ctPers).toEqual({ g: 4, w: "s" });
+  expect(res.results[0].url).toBe("https://a.com/n"); // place 1 is never changed
+  expect(res.results.some((x) => x.ctPers)).toBe(false); // no why line, no buttons
+  // Intent gate: a one-word search, or one with a correction on, keeps Google's order
+  expect(srv.persLive(mk(), "something", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
+  expect(srv.persLive({ ...mk(), ctMeant: { q: "x", to: "y" } }, "best new gadget reviews", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
   expect(res.results.map((x) => x.ctG).sort()).toEqual([0, 1, 2, 3]);
-  expect(srv.recSearch(res, "new topic", { type: "web" }, Date.now(), live)).toBe(true);
+  expect(srv.recSearch(res, "best new gadget reviews", { type: "web" }, Date.now(), live)).toBe(true);
   const s = fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((e) => e.k === "s");
   expect(s.r.map((e) => e[0])).toEqual(mk().results.map((x) => x.url));
-  expect(s.r[3]).toEqual(["https://fav.com/n", 4, 1, 1]);
+  expect(s.r.find((e) => e[0] === "https://fav.com/n").slice(1)).toEqual([4, 1, 1]);
   expect(s.il).toMatch(/^[AB]{4}$/);
   // Other tabs and page 2: never
-  expect(srv.persLive(mk(), "new topic", { type: "news" })).toBe(null);
-  expect(srv.persLive(mk(), "new topic", { type: "web", page: 2 })).toBe(null);
-  // Not for this topic: Google's order for those words from then on
-  expect(srv.recEvent({ k: "x", q: "New topic" })).toBe(true);
-  expect(srv.persLive(mk(), "new topic", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
+  expect(srv.persLive(mk(), "best new gadget reviews", { type: "news" })).toBe(null);
+  expect(srv.persLive(mk(), "best new gadget reviews", { type: "web", page: 2 })).toBe(null);
   // Interleaving that Google keeps winning switches it off (pooled posterior)
   const T = H0 + 200 * 3600e3;
   const LL = L.concat(Array.from({ length: 12 }, (_, i) => [{ k: "s", t: T + i * 3 * 3600e3, q: `z ${i}`, tab: "web", page: 1, r: [["https://a.com/z", 0], ["https://fav.com/z", 1, 1, 1]], il: "AB" }, { k: "o", t: T + i * 3 * 3600e3 + 5000, q: `z ${i}`, u: "https://a.com/z", i: 0 }]).flat());
   srv._persLiveSet(srv.persLiveFrom(LL));
   expect(srv.persGate().il).toBe("0/12");
-  expect(srv.persLive(mk(), "another topic", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
+  expect(srv.persLive(mk(), "best another gadget reviews", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
   srv.default.configure({});
   await srv.persSet(false);
   expect(fs.existsSync(path.join(dir, "personal"))).toBe(false);

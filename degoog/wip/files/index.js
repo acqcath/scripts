@@ -3654,26 +3654,87 @@ const persWeights = (M, q, ctx, vq0) => {
   };
 };
 
+// Task 77: the rules that keep personal order bounded, per topic and free of echo.
+// - cold start: a topic (the kernel-weighted past searches) needs PERS_MIN_SIGNALS clear keeps before anything moves;
+//   an unseen topic is Google's order, and a site's lift never carries over from another topic (no site-wide level);
+// - bounded: place 1 is never changed, no result moves more than PERS_MOVE places either way (near ties of Google's
+//   order), tiers and pinned Wikipedia hold; never adds or drops a result;
+// - anti-echo, relevance first: at most PERS_SITECAP results of one site are lifted inside the first 10 (a lift past
+//   the cap is skipped, never swapped for a worse result), and one discovery slot in places 4-8 goes back to the best
+//   Google-ranked result of a site you have never kept when a familiar site's lift pushed it down.
+export const PERS_MIN_SIGNALS = 5, PERS_MOVE = 3, PERS_SITECAP = 2;
+export const persBound = (order, hosts, pin, familiar = () => true) => {
+  const n = order.length, rank = new Map(order.map((g, r) => [g, r]));
+  const out = Array(n).fill(-1), used = new Set(), lifted = new Map();
+  pin.forEach((x, i) => { if (x) { out[i] = i; used.add(i); } });
+  if (n && out[0] < 0) { out[0] = 0; used.add(0); }
+  for (let p = 0; p < n; p++) {
+    if (out[p] >= 0) continue;
+    const cand = [];
+    for (let g = 0; g < n; g++) if (!used.has(g) && g <= p + PERS_MOVE) cand.push(g);
+    if (!cand.length) for (let g = 0; g < n; g++) if (!used.has(g)) { cand.push(g); break; }
+    let pick = cand.filter((g) => g + PERS_MOVE <= p).sort((a, b) => a - b)[0];
+    if (pick == null) {
+      cand.sort((a, b) => rank.get(a) - rank.get(b) || a - b);
+      pick = cand.find((g) => !(g > p && p < 10 && (lifted.get(hosts[g]) || 0) >= PERS_SITECAP));
+      if (pick == null) pick = cand.slice().sort((a, b) => a - b)[0]; // all capped: the Google-first one
+    }
+    out[p] = pick; used.add(pick);
+    if (pick > p && p < 10) lifted.set(hosts[pick], (lifted.get(hosts[pick]) || 0) + 1);
+  }
+  // Discovery slot (places 4-8): a lifted familiar result there, and a never-kept site's result it pushed down that
+  // Google ranked above it -> that one takes the slot; if none qualifies the slot stays as ranked
+  for (let s = 3; s < Math.min(n, 8); s++) {
+    const f = out[s];
+    if (f <= s || !familiar(hosts[f])) continue;
+    let best = -1;
+    for (let t = s + 1; t < n; t++) { const g = out[t]; if (g < t && g < f && !pin[g] && !familiar(hosts[g]) && Math.abs(g - s) <= PERS_MOVE && (best < 0 || g < out[best])) best = t; }
+    if (best < 0) continue;
+    const g = out[best];
+    out[best] = f; out[s] = g;
+    if (Math.abs(f - best) > PERS_MOVE) { out[best] = g; out[s] = f; continue; }
+    break;
+  }
+  return out;
+};
+// Does taste matter for these words? Opinion, browsing, discussion, shopping research. Never: a one-word search
+// (ambiguous), a lookup or definition, a site or address, a calculation, a number-first question.
+export const persIntent = (query) => {
+  const q = String(query || "").trim().toLowerCase();
+  const w = q.split(/\s+/).filter(Boolean);
+  if (w.length < 2) return false;
+  if (/(^|\s)(site|inurl|intitle|filetype|define|weather|time in|convert|translate)(:|\s|$)/.test(q) || /^(what|who|when|where|which|why) (is|are|was|were|did|does|do)\b|^(define|meaning of|definition of|how (many|much|old|tall|long|far)|population of|capital of)\b|\b(meaning|definition|lyrics|login|log in|sign in|near me|release date|stock price|score|time zone)\b/.test(q)) return false;
+  if (w.some((x) => /^(https?:\/\/|www\.)|\.(com|org|net|io|gov|edu|co|app|dev)(\/|$)/.test(x))) return false;
+  if (/^[\d\s+\-*/^().,%=]+$/.test(q)) return false;
+  if (/\b(best|top|worst|better|review|reviews|vs|versus|alternative|alternatives|recommend|recommended|compare|comparison|guide|reddit|forum|discussion|opinion|worth it|should i|tips|ideas|cheap|affordable|buy|deals?)\b/.test(q)) return true;
+  return w.length >= 3;
+};
+
 // rs: [[url, g, tier?]] in the order shown (Google-led) -> {order: indices, est} ; split: credible sources disagree
 export const persOrder = (M, q, rs, ctx = [], split = false, vq = null) => {
   const idx = rs.map((_, i) => i);
   if (!M || !M.K || split) return { order: idx, moved: false }; // split: credible sources disagree -> Google's order
   const W = persWeights(M, q, ctx, vq);
+  // Cold start: clear keeps in this topic (kernel mass of the kept units) before any movement
+  let mass = 0;
+  M.units.forEach((u, ui) => { if (u.kept) mass += W(ui); });
+  if (mass < PERS_MIN_SIGNALS) return { order: idx, moved: false };
   const tk = (a, at) => { let k = 0, e = 0; for (const [ui, p, kept, qq] of a) { const w = W(ui, qq); k += w * kept; e += w * M.baseAt(p < 0 ? at : p); } return { k, e }; };
-  const hosts = [...new Set(rs.map((x) => persHost(x[0])))];
-  const stG = hosts.map((h) => ({ h, ...tk(M.site.get(h) || []) }));
+  const hosts = rs.map((x) => persHost(x[0]));
+  const uh = [...new Set(hosts)];
+  const stG = uh.map((h) => ({ h, ...tk(M.site.get(h) || []) }));
   const mST = ebStrength(stG);
-  const stLift = new Map(stG.map((g) => [g.h, shrink(g.k, g.e, mST, M.siteLift.get(g.h) ?? 1)]));
+  const stLift = new Map(stG.map((g) => [g.h, shrink(g.k, g.e, mST, 1)])); // per (site x topic): no lift from other topics
   const uG = rs.map((x, i) => ({ u: x[0], ...tk(M.url.get(x[0]) || [], i) }));
   const mU = ebStrength(uG);
-  const est = rs.map((x, i) => M.baseAt(i) * shrink(uG[i].k, uG[i].e, mU, stLift.get(persHost(x[0])) ?? 1));
+  const est = rs.map((x, i) => M.baseAt(i) * shrink(uG[i].k, uG[i].e, mU, stLift.get(hosts[i]) ?? 1));
   // Wikipedia keeps its own place (never boosted, user 2026-12-03); the rest are sorted around it
   const pin = rs.map((x) => WIKI.test(persHost(x[0])));
   const free = idx.filter((i) => !pin[i]).sort((a, b) => (rs[a][2] ?? 1) - (rs[b][2] ?? 1) || est[b] - est[a] || a - b);
-  const order = idx.map((i) => (pin[i] ? i : free.shift()));
-  // Why (M4 result menu): "u" = this page was kept on searches like this (re-finding), "s" = its site
-  const why = rs.map((_, i) => (uG[i].k > 0 ? "u" : "s"));
-  return { order, est, why, moved: order.some((v, i) => v !== i) };
+  const want = idx.map((i) => (pin[i] ? i : free.shift()));
+  const familiar = (h) => (M.site.get(h) || []).some((x) => x[2]);
+  const order = persBound(want, hosts, pin, familiar);
+  return { order, est, moved: order.some((v, i) => v !== i) };
 };
 
 // Log replay (Dou et al.): each finished unit from time `after` on, re-ranked with only the sittings before its own
@@ -3691,12 +3752,26 @@ export const persReplay = (H, acc = { w: 0, l: 0, t: 0 }) => {
     if (g < 0) continue;
     if (mSit !== u.sit) { mSit = u.sit; M = persModel(H, H.units.findIndex((x) => x.sit === u.sit)); }
     const ctx = H.units.slice(0, i).filter((x) => x.sit === u.sit).map((x) => x.q);
-    const pr = persOrder(M, u.q, u.r, ctx).order.indexOf(g);
+    const ord = persOrder(M, u.q, u.r, ctx).order, pr = ord.indexOf(g);
     if (pr < g) acc.w++; else if (pr > g) acc.l++;
+    // Task 77 gain and echo, both sides: reciprocal rank of the kept result, and the share of the first 10 from the 3
+    // sites kept most before this search (and how many sites the first 10 span)
+    acc.n = (acc.n || 0) + 1; acc.mrrG = (acc.mrrG || 0) + 1 / (g + 1); acc.mrrP = (acc.mrrP || 0) + 1 / (pr + 1);
+    const cnt = new Map();
+    for (const [h, a] of M.site) { const k = a.reduce((s2, x) => s2 + x[2], 0); if (k) cnt.set(h, k); }
+    const top3 = new Set([...cnt].sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]));
+    const sh = (o) => { const f = o.slice(0, 10); return f.filter((i) => top3.has(persHost(u.r[i][0]))).length / (f.length || 1); };
+    const dv = (o) => new Set(o.slice(0, 10).map((i) => persHost(u.r[i][0]))).size;
+    const gi = u.r.map((_, i) => i);
+    acc.echoG = (acc.echoG || 0) + sh(gi); acc.echoP = (acc.echoP || 0) + sh(ord);
+    acc.divG = (acc.divG || 0) + dv(gi); acc.divP = (acc.divP || 0) + dv(ord);
   }
   return acc;
 };
-export const persGateOn = (acc) => !!acc && seoVerdict({ seen: acc.w + acc.l, hits: acc.w });
+// Ship only if gain is up (wins beat losses with 95% posterior, mean reciprocal rank not lower) and echo is not worse
+// (share of the first 10 from your top 3 sites not higher, distinct sites not lower)
+export const persGateOn = (acc) => !!acc && seoVerdict({ seen: acc.w + acc.l, hits: acc.w })
+  && (acc.mrrP == null || acc.mrrP >= acc.mrrG) && (acc.echoP == null || acc.echoP <= acc.echoG + 1e-9) && (acc.divP == null || acc.divP >= acc.divG - 1e-9);
 
 // ----- Shadow run: at idle after a recorded search, replay what finished since last time -----
 let PGATE = null;
@@ -3742,8 +3817,10 @@ export const persShadow = () => {
     try {
       const H = persHistory(persLines());
       // Only units after the last one replayed (the log's older half going never restarts the count)
-      const g = gateRead(), acc = persReplay(H, { w: g.w || 0, l: g.l || 0, t: g.t || 0 });
-      PGATE = { ...acc, on: persGateOn(acc) };
+      // Task 77 changed the order rules: counts from the older rules (no v) start again, never mix
+      const g = gateRead(), acc = persReplay(H, g.v === 2 ? { ...g } : { w: 0, l: 0, t: 0 });
+      delete acc.on;
+      PGATE = { ...acc, v: 2, on: persGateOn(acc) };
       PQUICK = persQuickFrom(H);
       PM = persLiveModel(H);
       PROVE = proveFrom(H, PGATE);
@@ -3754,7 +3831,12 @@ export const persShadow = () => {
   return PRUN;
 };
 const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
-export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PERSONAL ? { prove: persProve() } : {}) }; };
+const r3 = (x) => Math.round(x * 1000) / 1000;
+// Numbers only (task 77): gain = mean reciprocal rank of the kept result, personal vs Google; echo = share of the first
+// 10 from your 3 most-kept sites and distinct sites in the first 10; discovery = share of kept results from sites first
+// kept within 30 days is added by the live feed when it has them
+const persNums = (g) => (g.n ? { n: g.n, mrr: [r3(g.mrrP / g.n), r3(g.mrrG / g.n)], top3: [r3(g.echoP / g.n), r3(g.echoG / g.n)], sites: [r3(g.divP / g.n), r3(g.divG / g.n)] } : null);
+export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/${g.l}`, ...(persNums(g) ? { nums: persNums(g) } : {}), live: !!g.on, il: PM ? `${PM.il.b}/${PM.il.a}` : "0/0", ...(PERSONAL ? { prove: persProve() } : {}) }; };
 // pers.prove: per-rule wins/losses from the recorder (proveFrom) + layout learning and the cutoff's A/B (F6)
 const persProve = () => { const lp = layoutProve(); return { ...(PROVE || {}), layout: lp.layout, cut: lp.cut, flag: [...((PROVE && PROVE.flag) || []), ...lp.flag] }; };
 export const _persGateReset = () => { PGATE = null; };
@@ -3833,7 +3915,8 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   if (!PERSONAL || !PM || !gateRead().on || !result || !Array.isArray(result.results)) return null;
   if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return null;
   const q = normQ(query);
-  if (!q || String(query).trim().startsWith("!") || persSplit(query)) return null;
+  if (!q || String(query).trim().startsWith("!") || persSplit(query) || !persIntent(query)) return null;
+  if (result.ctMeant || result.ctFix || result.ctMeanings || result.ctPills) return null; // a meaning pill / correction is on: Google's order stands
   const { M, H } = PM;
   if (!M.K) return null;
   const v = vq || M.vec.get(q) || null;
@@ -3854,7 +3937,7 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   const moved = new Set();
   out.forEach((g, at) => { if (g !== at) moved.add(g); });
   if (!moved.size) return null; // the coin gave Google's order exactly
-  top.forEach((x, g) => { x.ctG = g; if (moved.has(g)) x.ctPers = { g: g + 1, w: out.indexOf(g) < g ? pr.why[g] : "d" }; });
+  top.forEach((x, g) => { x.ctG = g; });
   const rest = result.results.filter((x) => !top.includes(x));
   result.results = out.map((g) => top[g]).concat(rest);
   return { list: top, il: top.map((_, g) => team.get(g) || "A").join(""), moved };
