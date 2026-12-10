@@ -33,7 +33,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 16:07 UTC Top box round 5 (category cards: stocks with a price chart, weather with an hourly strip and week range bars, scores, converters, dictionary, recipes, films, packages) is drawn: boards https://claude.ai/artifact/1x4D4K7AS5bi8dpwBtdMCz, spec SNIPPETS.md 'Round 5'. Everything is keyless, adds 0 ms before the page draws, and sends only what each card needs (a ticker, a rounded position). Three taste calls: T1 a bigger 'value' size (40 px PC / 36 phone) for the one answer number vs today's 4 sizes (rec: value size); T2 weather flat card vs sky gradient (rec: flat); T3 weather hourly strip vs curve (rec: strip). Optional: flight status needs a free AeroDataBox (RapidAPI) or FlightAware key you'd create; without it, no flight card. Reply with T1/T2/T3 picks (or 'go' for all recommendations) and whether you want flights. [Alex: yes to flights; T1-T3 still open (asked what T2/T3 mean). The boards link does not open on his other account: draw comparisons in chat.] [T2 decided: flat. Open: T1, T3.]
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
