@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 13:52 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:54 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 13:51 ET, done by about Thu 14:31 ET.
+- Task 85: BUILD Top box round 5, category cards (weather done v299; next: stocks) (SNIPPETS.md 'Round 5', APPROVED by…. Started Thu 13:54 ET, done by about Thu 14:34 ET.
 - Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 13:48 ET, done by about Thu 14:28 ET.
 
 ## Queued next
