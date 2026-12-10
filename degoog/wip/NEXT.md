@@ -187,4 +187,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 01:15 task 59: done v251 (ntfy quota is a rolling 24 h per IP, not reset at 00:00 UTC; feed gap 20->60 min, -stats 2->6 h, feed capped at 90/24 h so pictures keep the rest, a 429 from the feed or a picture pauses the feed 3 h; pictures still use ntfy.sh, the only host this cloud allows) (cost $0.74 sonnet-5-5, 24 req, 61% before first edit) ; next: none
 
 - 2026-12-10 00:35 task 49: done v252 (a "word def" search keeps its definition card on top instead of swapping it for an empty loading box, and the top box never keeps loading forever; the AI answer after a facts miss no longer runs twice. The live speed numbers could not be read from this lane, so task 19 reads them) (cost $4.02 opus-5-5, 70 req, 53% before first edit) ; next: none
-- 2026-12-10 00:38 task 41: done v253 (card action buttons carry an inline icon: rule 3 part) ; next: 41
+- 2026-12-10 00:38 task 41: done v253 (card action buttons carry an inline icon: rule 3 part) (cost $0.36 sonnet-5-5, 24 req, 46% before first edit) ; next: 41
