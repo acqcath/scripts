@@ -417,3 +417,5 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
 - Window resized or sidebar opened: Left edge stays; only the Images column count changes.
 
 Report ids this round answers (fixed.json once built or confirmed): 1796760979162, 1796760993952 (pills); 1796788839364, 1796788931968 (left edge, v249).
+
+2026-12-10 (Alex: "delete everything im not wanting to look at"): the canvas now holds only the Round 3 Tab* boards. Round 2 and report boards are in its version history (version 1796882528-b671); this file stays the spec.
