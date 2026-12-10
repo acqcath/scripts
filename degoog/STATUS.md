@@ -1,14 +1,15 @@
 # degoog status
 
-Updated Thu 08:38 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 08:46 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
 - 2026-12-10 13:23 UTC Images tightening (task 65) not built, measured first as you asked: on 32 varied Images searches (768 first-screen pictures, incl. massage, swimsuit fashion, bodybuilder, yoga pose) the image AI found 0 explicit pictures (top explicit score 0.019, line 0.05) and 0 blurry/low-quality ones; 11.1% were off-topic and are already folded into the 'unrelated' row; 1% didn't load.…
+- 2026-12-10 13:44 UTC The AI answer box is rebuilt (v285, task 42) to be fast: it streams sentence by sentence, starts the moment the engines answer, jumps ahead of every other model job, and is sized Short 2 / Medium 5 / Steps 8 lines like you chose. Two compromises until task 83 measures it on your PC: (1) the words come at about 30 a second, not the 40 you asked for, because the model is still…
 
 ## Running now
 
-- Task 42: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 08:15 ET, done by about Thu 08:55 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 08:45 ET, done by about Thu 09:25 ET.
 
 ## Queued next
 
@@ -31,16 +32,16 @@ Updated Thu 08:38 ET (made by GitHub on every push to main, no Claude, zero toke
 
 - Thu 09:20 ET · v284 · UTC task 76: skeleton predicts meanings row + first-result offset per word class only at 90% local agreement, else neutral slot; feed spd.pred = match rate per class, shift px, skeleton ms
 - Thu 08:55 ET · v283 · task 69: slice 2: engine hedge + no transient-failure cache, seeded coins, test/determinism 30x5
+- Thu 08:44 ET · v285 · UTC task 42: AI answer streamed + checked, Gemini-like box Short 2/Medium 5/Steps 8 + follow-up + Load again, chat priority lock, hook starts the answer not the glance, asked card row highlighted; ⚑ x9 in…
 - Thu 08:23 ET · v1 · task 65: measured m65 v1: off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0 per 100, mx 0.019; explicit/low-quality is a no-op, off-topic already folded, folding title-matched low scorers would lose real matches…
 - Thu 04:58 ET · v281 · task 65: feed probe.m* copied into STATUS.md for lanes; images work itself not started, feed unreadable here
 - Thu 04:55 ET · v282 · task 80: cost $0.54 sonnet-5-5, 29 req, 35% before first edit
 - Thu 04:27 ET · v280 · task 77: cost $1.50 sonnet-5-5, 51 req, 26% before first edit
 - Thu 04:22 ET · v279 · task 41: Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test
-- Thu 04:02 ET · v278 · task 75: Google's correction read from Startpage's answer, used only when the results back it; layout unseen from the sandbox, PC probe m75 measures it; task 78 waits on probe.m75
 
 ## PC
 
-Last status post Thu 08:22 ET, version v284.
+Last status post Thu 08:47 ET, version v285.
 
 ## Measurements
 
