@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 11:00 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 11:04 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,10 +9,10 @@ Nothing.
 ## Running now
 
 - Task 81: DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…. Started Thu 10:59 ET, done by about Thu 11:40 ET.
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 10:57 ET, done by about Thu 11:37 ET.
 
 ## Queued next
 
+- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
@@ -27,18 +27,18 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 11:40 ET · v294 · UTC task 69: slice 5: whole results hook determinism test, 30 searches x 5 runs with random side-service timing
 - Thu 10:50 ET · v292 · UTC task 69: card bundle: card, results' card and meaning shares arrive together, page's /kp ask waits for the same bundle; ai-summary temperature 0; hedge on status feed
 - Thu 10:32 ET · v293 · UTC task 69: product bundle: page's /product ask gets the results' own run; meaning shares a function of meanings + results, 12 h freeze removed
 - Thu 10:00 ET · v287 · UTC task 41: Wikidata retry also on 5xx
 - Thu 09:53 ET · v291 · UTC task 41: drug card: side effects from the FDA label's most-common list, OTC purpose as Used for; Wikidata kept when a label says nothing
-- Thu 09:40 ET · v286 · UTC task 41: rule 5 compare for products without a Wikidata item
 - Thu 09:23 ET · v290 · UTC task 41: rule 13: a tapped product/JSON-LD fact lights the exact result pages it came from
 - Thu 08:58 ET · v289 · UTC task 78: m75 v1 n38 ok28 g7: Google corrected only misspellings, all 11 right searches ok, kill signal not hit; right on 5/7 but gspBacked refused all; v289 reports why in probe.m75.gb
 - Thu 08:56 ET · v288 · UTC task 24: song card action Lyrics -> the song's own lyrics page in the results, artist-matched, no request; only song passed the >= 60% rule: show cast 12/21, software download 12/22 under it, recipe = kind…
 
 ## PC
 
-Last status post Thu 10:31 ET, version v293.
+Last status post Thu 11:03 ET, version v294.
 
 ## Measurements
 
