@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 00:28 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 00:40 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -13,7 +13,7 @@ Nothing running.
 ## Queued next
 
 - **all** · task 39 (ready): Same page by construction, not by a page cache (Alex 2026-12-08: "the whole window will be layed out and look…
-- **design** · task 44 (waiting): Next design round (Alex 2026-12-08: "Next design round"): the other tabs (Images, Videos, Forums, News,…
+- **design** · task 44 (waiting): PROPOSED 2026-12-10, waiting for Alex's approval (SNIPPETS.md "Round 3"; build nothing until then). Next…
 - **images** · task 65 (ready): Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
