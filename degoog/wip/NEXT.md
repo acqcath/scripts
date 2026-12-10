@@ -223,4 +223,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 08:50 task 41: done v276 (Round 2 rule 13: card ✦ = AI answer about it in place with back arrow, retry once + Load again; test in flag.test) (cost $1.69 opus-5-5, 29 req, 48% before first edit) ; next: 41
 - 2026-12-10 08:54 task 73: done v277 (cost $2.45 opus-5-5, 37 req, 59% before first edit) ; next: none
 - 2026-12-10 09:02 task 75: done v278 (Google's correction read from Startpage's answer, used only when the results back it; layout unseen from the sandbox, PC probe m75 measures it; task 78 waits on probe.m75) (cost $2.85 opus-5-5, 43 req, 62% before first edit) ; next: none
-- 2026-12-10 09:22 task 41: done v279 (Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test) ; next: 41
+- 2026-12-10 09:22 task 41: done v279 (Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test) (cost $2.73 opus-5-5, 43 req, 56% before first edit) ; next: 41
