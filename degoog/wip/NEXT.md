@@ -199,4 +199,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 03:39 reports (updateIssue, 0 ⚑): mapped, no release: self-check FAIL 'Wikipedia API via WARP' (engine's agent hangs, stock agent works; Engine: Wikipedia 0 results) as new task 62 (task 52's follow-up) ; next: 62
 
 - 2026-12-10 04:15 task 53: done v259 (PC Images left edge; Images hides list rows/skeletons; pixabay open, 1796700263849 needs a re-send) (cost $0.92 sonnet-5-5, 49 req, 32% before first edit) ; next: none
-- 2026-12-10 03:41 task 62: done v260 (Wikipedia agent picked at install by probing through WARP; self-check retries once, names the agent, says why an empty engine is empty; engine's own request not visible from the repo) ; next: none
+- 2026-12-10 03:41 task 62: done v260 (Wikipedia agent picked at install by probing through WARP; self-check retries once, names the agent, says why an empty engine is empty; engine's own request not visible from the repo) (cost $0.52 sonnet-5-5, 14 req, 69% before first edit) ; next: none
