@@ -371,8 +371,7 @@ export const pattern = (q) => {
     const code = `${m[1].toUpperCase()}${m[2]}`;
     return res("Flight", `Flight ${m[1].toUpperCase()} ${m[2]} status`, `https://www.flightaware.com/live/flight/${code}`, "FlightAware", code);
   }
-  // Stock tickers: "$AAPL" (live price is a network answer, M4)
-  if ((m = /^\$([a-z]{1,5}(?:\.[a-z])?)$/i.exec(s))) { const t = m[1].toUpperCase(); return res("Stock", `${t} quote`, `https://finance.yahoo.com/quote/${t}`, "Yahoo Finance", t); }
+  // Stock tickers ("$AAPL") are the stock card now (Round 5, task 85: stkQuery, server /stk)
   return null;
 };
 
@@ -660,6 +659,70 @@ export const wxAnswer = (w, { f = true, now = Date.now() } = {}) => {
     value: deg(w.now.c), icon, cond: [cond, Number.isFinite(w.now.feels) ? `Feels like ${deg(w.now.feels)}` : ""].filter(Boolean).join(" · "),
     hi: deg(today.hi), lo: deg(today.lo), line, h2: every(2, 12), h3: every(3, 8), week,
     copy: `${deg(w.now.c)}${f ? "F" : "C"}${cond ? `, ${cond}` : ""}, ${w.place || ""}`.replace(/, $/, ""),
+  };
+};
+
+// ----- Stock / index / crypto card (Round 5 5.1.1, task 85) from the server's /stk (Yahoo chart, resolved there) -----
+// Which searches: "$AAPL", "<name or ticker> stock [price|quote]", "<name> share price", "stock price <name>", an index
+// by name ("dow", "s&p 500", "nasdaq"), a coin with a price word ("bitcoin price", "eth usd"). Only these words go to
+// this server (V5); "stocks" (plural) and kinds of stock ("penny stock", "best stock") are lists, not one answer, and
+// "stock X" alone is mostly not a company ("stock market", "stock photos"): only "stock price/quote (of) X".
+const STK_NOT = /^(?:how|what|whats|why|when|where|which|who|should|is|are|can|do|does|best|top|cheap|cheapest|buy|sell|good|penny|growth|dividend|value|blue chip|meme|ai|tech|oil|energy|common|preferred|free|hot|trending|undervalued|my|a|an|crypto|stock|stocks|share|shares)\b/i;
+const STK_COINS = /^(?:bitcoin|btc|ethereum|eth|ether|solana|sol|dogecoin|doge|xrp|ripple|cardano|ada|litecoin|ltc|bnb|tron|polkadot|chainlink|avalanche|shiba inu|shiba|monero|tether|usdc|toncoin|stellar)$/i;
+const STK_IDXQ = /^(?:the )?(?:dow(?: jones)?(?: industrial average)?|djia|s ?& ?p(?: 500)?|s and p(?: 500)?|sp ?500|spx|nasdaq(?: composite| 100)?|ndx|russell(?: 2000)?|vix|ftse(?: 100)?|nikkei(?: 225)?|dax)$/i;
+export const stkQuery = (q) => {
+  const s = String(q || "").trim().replace(/\s+/g, " ").replace(/[?!.]+$/, "");
+  if (!s || s.length > 60) return null;
+  let m;
+  if ((m = /^\$([a-z]{1,5}(?:\.[a-z])?)$/i.exec(s))) return { p: `$${m[1].toUpperCase()}` };
+  const idx = s.replace(/\s+(?:index|today|now|price|stock|points|live)$/i, "");
+  if (STK_IDXQ.test(idx)) return { p: idx };
+  if ((m = /^(.+?)\s+(?:price|price today|price now|live price|usd|to usd|in usd|price in usd|price usd|value|value today)$/i.exec(s)) && STK_COINS.test(m[1])) return { p: m[1] };
+  m = /^(.+?)\s+(?:stock|stock price|stock quote|stock price today|stock today|stock now|share price|share price today|shares price|stock value|ticker)$/i.exec(s) || /^(?:stock price|share price|stock quote)\s+(?:of\s+|for\s+)?(.+)$/i.exec(s);
+  if (!m) return null;
+  const n = m[1].replace(/^the\s+/i, "").trim();
+  if (!n || n.split(" ").length > 4 || STK_NOT.test(n) || !/^[$a-z0-9][a-z0-9 .&'’-]*$/i.test(n)) return null;
+  return { p: n };
+};
+const STK_RW = { "1d": "today", "5d": "past 5 days", "1mo": "past month", "6mo": "past 6 months", "1y": "past year", "5y": "past 5 years" };
+// 232.15, 41,234.56, 0.1234, 0.00002345 (prices); 52.3M (volume)
+export const stkNum = (x) => {
+  if (!Number.isFinite(x)) return "";
+  const a = Math.abs(x);
+  if (a >= 1) return x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (a === 0) return "0.00";
+  return Number(x.toPrecision(4)).toString();
+};
+export const stkVol = (v) => (!Number.isFinite(v) || v <= 0 ? "" : v >= 1e12 ? `${(v / 1e12).toFixed(2)}T` : v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(Math.round(v)));
+// "▲ 2.31 (1.00%)" / "▼ 0.42 (0.18%)": the arrow carries the direction too, never colour alone (V4)
+export const stkChg = (price, base) => {
+  if (!Number.isFinite(price) || !Number.isFinite(base) || base === 0) return { t: "", dir: "flat" };
+  const d = price - base, pct = (d / base) * 100;
+  const dir = Math.abs(d) < 1e-9 ? "flat" : d > 0 ? "up" : "down";
+  return { t: `${dir === "down" ? "▼" : dir === "up" ? "▲" : ""} ${stkNum(Math.abs(d))} (${Math.abs(pct).toFixed(2)}%)`.trim(), dir };
+};
+const stkWhen = (ms, tz, withDay) => { try { return new Date(ms).toLocaleString("en-US", { ...(tz ? { timeZone: tz, timeZoneName: "short" } : {}), ...(withDay ? { month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
+// The server's 1D answer (+ the chosen range's points) -> the card's data
+export const stkAnswer = (s, { r = "1d", rs = null, now = Date.now() } = {}) => {
+  if (!s || !Number.isFinite(s.price) || !Number.isFinite(s.prev) || !Array.isArray(s.pts) || s.pts.length < 2) return null;
+  const cur = rs && r !== "1d" ? rs : s;
+  if (!cur || !Array.isArray(cur.pts) || cur.pts.length < 2) return null;
+  const price = r === "1d" ? s.price : Number.isFinite(cur.price) ? cur.price : s.price;
+  const base = r === "1d" ? s.prev : cur.base;
+  const c = stkChg(price, base);
+  const crypto = s.kind === "crypto" || s.type === "crypto", index = s.kind === "index" || s.type === "index";
+  const tz = crypto ? "" : s.tz;
+  let meta = crypto ? `As of ${stkWhen(s.t || s.at, "", false)}` : s.open ? `As of ${stkWhen(s.t || s.at, tz, false)}` : `At close: ${stkWhen(s.t || (s.sess && s.sess[1]) || s.at, tz, true)}`;
+  if (!crypto && !s.open && s.ext && Number.isFinite(s.ext.price)) { const e = stkChg(s.ext.price, s.price); meta += ` · ${s.ext.label} ${stkNum(s.ext.price)} ${e.t}`; }
+  const stale = Number.isFinite(s.at) && now - s.at > 3600000;
+  const src = `${s.delay > 0 ? `Delayed ${s.delay} min` : "Yahoo Finance"}${stale ? ` · as of ${stkWhen(s.at, "", false)}` : ""}`;
+  const sub = crypto ? (s.tick || "") : index ? "Index" : [s.tick, s.exch].filter(Boolean).join(" · ");
+  const facts = [["Open", stkNum(s.openPx)], ["High", stkNum(s.hi)], ["Low", stkNum(s.lo)], ["Prev close", stkNum(s.prev)], ["Volume", stkVol(s.vol)]].filter((f) => f[1]);
+  const w52 = Array.isArray(s.w52) && s.w52[1] > s.w52[0] ? { lo: stkNum(s.w52[0]), hi: stkNum(s.w52[1]), at: Math.round(Math.min(1, Math.max(0, (s.price - s.w52[0]) / (s.w52[1] - s.w52[0]))) * 1000) / 1000 } : null;
+  return {
+    kind: "stk", label: s.name || s.tick || "", sub, src, value: stkNum(price), cur: s.cur || "", chg: c.t, dir: c.dir, when: STK_RW[r] || "", meta, r,
+    chart: { pts: cur.pts, base, prev: r === "1d" && !crypto, x0: r === "1d" && s.sess ? s.sess[0] : cur.pts[0][0], x1: r === "1d" && s.sess ? s.sess[1] : cur.pts[cur.pts.length - 1][0], tz, day: r === "1d" || r === "5d" },
+    facts, w52, copy: `${s.tick || s.name} ${stkNum(price)}${s.cur ? ` ${s.cur}` : ""}`,
   };
 };
 

@@ -519,6 +519,15 @@ export const routes = [
     },
   },
   {
+    // Round 5 stock card (task 85): the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
+    method: "get",
+    path: "/stk",
+    async handler(req) {
+      const u = new URL(req.url).searchParams, r = u.get("r") || "1d";
+      return new Response(JSON.stringify({ s: await stkFor((u.get("p") || "").slice(0, 60), r) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     method: "get",
     path: "/cmu",
     async handler(req) {
