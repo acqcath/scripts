@@ -1,5 +1,5 @@
-// clean-titles v270
-const CT_VER = "v270";
+// clean-titles v272
+const CT_VER = "v272";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6030,6 +6030,10 @@ const snipFit = (tx) => {
 // (the People also ask list /qs already fetched for this search, best fit first); a tap answers it inside the card
 // (qaOpen, same answer fetch as the PAA box) with a back arrow. Never on the AI answer, an opened card or an answer.
 const QS_MAX = 3;
+// v272 (⚑ 1796889660859 "not sure how helpful the question marks are": "What does X mean?" under the card for X): a question that only restates the search (no word of its own beyond the question frame) tells you
+// nothing the card doesn't, so it never takes a line
+const QS_FRAME = new Set("what whats does do did is are was were the a an of how who why when where which can could mean means meaning definition define to in it its this that".split(" "));
+const qsEcho = (t, q0) => { const qw = new Set(String(q0 || "").toLowerCase().split(/[^\p{L}\p{N}]+/u)); return String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !QS_FRAME.has(w) && !qw.has(w)).length === 0; };
 const snipQs = (tx, box) => {
   if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.qa || !["info", "nosnip"].includes(box.dataset.kind)) return;
   const j = ready("qs", searchId());
@@ -6043,7 +6047,7 @@ const snipQs = (tx, box) => {
   // when it fits the search as well as a result must to stay unfolded (aiAbout, the same line results fold at); no
   // scores = no questions (a filler line on a guess is worse than a shorter box)
   if (!Array.isArray(j.s) || j.s.length !== j.q.length) return;
-  for (let k = ix.length - 1; k >= 0; k--) if (typeof j.s[ix[k]] !== "number" || !aiAbout(j.s[ix[k]])) ix.splice(k, 1);
+  for (let k = ix.length - 1; k >= 0; k--) if (typeof j.s[ix[k]] !== "number" || !aiAbout(j.s[ix[k]]) || qsEcho(j.q[ix[k]], q0)) ix.splice(k, 1);
   ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
   const wrap = mk("div", "ct-tb-qs");
   for (const i of ix.slice(0, n)) { const t = String(j.q[i]).trim(), b = mk("button", "ct-tb-q", t.charAt(0).toUpperCase() + t.slice(1)); b.type = "button"; b.dataset.q = t; wrap.append(b); }

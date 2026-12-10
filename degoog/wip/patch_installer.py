@@ -7,7 +7,8 @@ ver = sys.argv[1]
 # installer is read from GitHub right now (other chats release in parallel); CT_NO_GUARD=1 only for offline tests.
 import os, subprocess
 def main_ver():
-    subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', 'main:refs/remotes/origin/main'], check=True)
+    # v272: "+" = a shallow clone takes main as it is now (main moves every few minutes with STATUS.md; without it the fetch was refused as non-fast-forward and every release stopped)
+    subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', '+main:refs/remotes/origin/main'], check=True)
     s = subprocess.run(['git', 'show', 'origin/main:degoog/install.ps1'], check=True, capture_output=True, text=True).stdout
     return int(re.search(r'^// clean-titles v(\d+)', s, re.M).group(1))
 if os.environ.get('CT_NO_GUARD') != '1' and re.fullmatch(r'v\d+', ver):

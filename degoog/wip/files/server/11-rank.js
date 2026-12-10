@@ -164,6 +164,10 @@ export const glanceParse = (txt, rs, q) => {
   // v229 (DESIGN.md: a "Concept" card titled with the search itself, "Origin: Reddit"): the word format is the
   // dictionary-like card, so it shows only when the search asks what a word means (the same rule as dictionary pages)
   if (format === "word" && q !== undefined && !dictAsk(q)) return null;
+  // v272 (⚑ 1796889660859/1796890730049: a one-word song title got "· Question / Mostly yes", and that split put
+  // Personalized order off on the next load, so a forum thread jumped to the top): a verdict ("contested", or a lead that is
+  // just yes/no) answers a question, so it needs a search that asks one
+  if (q !== undefined && !glAsks(q) && (format === "contested" || /^(?:mostly |partly |probably )?(?:yes|no)\b/i.test(out.lead))) return null;
   if (format in core && !core[format]) return null; // v220: a format without its core is nothing (no picked facts to fall back on)
   if (["entity", "recipe", "place", "software"].includes(format) && facts.length < 2 && !(format === "software" && out.cmd && facts.length >= 1)) {
     if (!out.lead) return null;
@@ -172,6 +176,8 @@ export const glanceParse = (txt, rs, q) => {
   if (format === "other" && !out.lead) return null; // v220: "other" is a one-line answer, never a list of picked facts
   return out;
 };
+// v272: the search asks something a yes/no or either/or verdict can answer: a question word first, a "?", or a choice
+export const glAsks = (q) => { const s = String(q || "").trim(); return /\?$/.test(s) || /^(?:is|are|was|were|can|could|does|do|did|should|will|would|has|have|am|why|how|what|which|who)\s/i.test(s) || /\s(?:vs\.?|versus|or)\s/i.test(s) || /\b(?:worth it|safe|true|real|legit|good idea|bad for|good for)\b/i.test(s); };
 // Counted for the status feed: asked, answered with a grounded card, and the model's time (ms, last 50) per backend
 export const GLANCE = { asked: 0, ok: 0, by: "" };
 // v188 (GATE.md: feed median 15.1 s on v187, after moving the ask to the moment the engines answer, when ai-summary's

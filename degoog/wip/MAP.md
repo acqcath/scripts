@@ -177,7 +177,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (555 lines)
+## server/07-typo.js (615 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -214,14 +214,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `check` :427
   - `forceFix` :435
   - `check0` :447
-  - `fixFor` :468
-- **What you meant, read from the results (v189)** :470
-  - `relKeep` :485
-  - `keepOnce` :491
-  - `MW` :492
-  - `nearMeant` :493
-  - `meantFrom` :499
-  - `meantSwap` :523
+  - `fixFor` :469
+  - `keyNear` :480
+  - `slipCands` :481
+  - `knownW` :494
+  - `sugFor` :496
+  - `webSlip` :497
+  - `slipFix` :516
+- **What you meant, read from the results (v189)** :530
+  - `relKeep` :545
+  - `keepOnce` :551
+  - `MW` :552
+  - `nearMeant` :553
+  - `meantFrom` :559
+  - `meantSwap` :583
 
 ## server/08-vision.js (185 lines)
   - `_setVis` :6
@@ -400,7 +406,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (709 lines)
+## server/11-rank.js (715 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -414,51 +420,52 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glNums` :108
   - `glFold` :110
   - `glanceParse` :111
-  - `glAsk` :180
-  - `glanceFor` :190
-  - `sidesFor` :211
-  - `sideWait` :227
-  - `speedAdd` :232
-  - `median` :233
-- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :234
-  - `spdAi` :246
-  - `spdPush` :254
-  - `pct` :255
-  - `spdHook` :256
-  - `spdPage` :265
-  - `spdSum` :278
-  - `spdStatus` :279
-  - `rankWait` :283
-  - `dictDrop` :287
-  - `qOnlyDrop` :301
-  - `answerFirst` :307
-  - `globalThis.__ctResults` :319
-- **Video channels (v164)** :383
-  - `ytId` :391
-  - `chOf` :401
-  - `chWith` :413
-- **Thin Web results look wider (v160)** :420
-  - `relaxQ` :429
-  - `aiOnTopic` :437
-  - `widen` :438
-- **Google's order leads (v153)** :468
-  - `navLead` :483
-  - `googleLead` :504
-  - `googleLead0` :512
-  - `leadStatus` :527
-- **Engine health from your own searches (v152)** :529
-  - `engFailing` :535
-  - `engAdd` :536
-  - `engStatus` :550
-  - `ctResults` :556
-  - `meanSeed` :616
-  - `meanFor` :617
-  - `meanQual` :630
-  - `globalThis.__ctQ` :645
-  - `globalThis.__ctPre` :648
-  - `fixWith` :664
-  - `prodWith` :671
-  - `rankPart` :678
+  - `glAsks` :180
+  - `glAsk` :186
+  - `glanceFor` :196
+  - `sidesFor` :217
+  - `sideWait` :233
+  - `speedAdd` :238
+  - `median` :239
+- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :240
+  - `spdAi` :252
+  - `spdPush` :260
+  - `pct` :261
+  - `spdHook` :262
+  - `spdPage` :271
+  - `spdSum` :284
+  - `spdStatus` :285
+  - `rankWait` :289
+  - `dictDrop` :293
+  - `qOnlyDrop` :307
+  - `answerFirst` :313
+  - `globalThis.__ctResults` :325
+- **Video channels (v164)** :389
+  - `ytId` :397
+  - `chOf` :407
+  - `chWith` :419
+- **Thin Web results look wider (v160)** :426
+  - `relaxQ` :435
+  - `aiOnTopic` :443
+  - `widen` :444
+- **Google's order leads (v153)** :474
+  - `navLead` :489
+  - `googleLead` :510
+  - `googleLead0` :518
+  - `leadStatus` :533
+- **Engine health from your own searches (v152)** :535
+  - `engFailing` :541
+  - `engAdd` :542
+  - `engStatus` :556
+  - `ctResults` :562
+  - `meanSeed` :622
+  - `meanFor` :623
+  - `meanQual` :636
+  - `globalThis.__ctQ` :651
+  - `globalThis.__ctPre` :654
+  - `fixWith` :670
+  - `prodWith` :677
+  - `rankPart` :684
 
 ## server/12-routes.js (709 lines)
   - `statusNow` :7
@@ -889,7 +896,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :253
   - `groups` :266
 
-## page/09-answers.js (710 lines)
+## page/09-answers.js (714 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -917,23 +924,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snipBody` :293
   - `infoTop` :347
   - `snipFit` :375
-  - `snipQs` :411
-  - `qaOpen` :434
-  - `qaClose` :456
-  - `litNorm` :460
-  - `litFind` :461
-  - `litUp` :470
-  - `snipAIKeep` :513
-  - `snipAIWas` :514
-  - `snipAI` :515
-  - `endOf` :576
-  - `ansPass` :581
-  - `glLabel` :642
-  - `within` :647
-  - `snipWait` :648
-  - `glanceAsk` :656
-  - `ansCopy` :673
-  - `onlyPass` :687
+  - `qsEcho` :414
+  - `snipQs` :415
+  - `qaOpen` :438
+  - `qaClose` :460
+  - `litNorm` :464
+  - `litFind` :465
+  - `litUp` :474
+  - `snipAIKeep` :517
+  - `snipAIWas` :518
+  - `snipAI` :519
+  - `endOf` :580
+  - `ansPass` :585
+  - `glLabel` :646
+  - `within` :651
+  - `snipWait` :652
+  - `glanceAsk` :660
+  - `ansCopy` :677
+  - `onlyPass` :691
 
 ## page/10-panels.js (416 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
