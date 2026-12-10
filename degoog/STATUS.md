@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:51 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:55 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,6 @@ Nothing.
 
 ## Running now
 
-- Task 73: Best autocorrect (Alex 2026-12-10, ⚑ 1796881522305 follow-up: 'i need the best of the best'). Built so far:…. Started Thu 03:48 ET, done by about Thu 04:25 ET.
 - Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:29 ET, done by about Thu 04:07 ET.
@@ -25,18 +24,19 @@ Nothing.
 - **topbox** · task 24 (ready): Top box actions,
 - **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
 - **topbox** · task 74 (ready): DESIGN ROUND, opus (Alex 2026-12-10: 'keep rethinking the snippet seriously. it needs to be better and right…
+- **typo** · task 75 (ready): Google's own correction as the strongest autocorrect signal (Alex 2026-12-10, privacy-safe, after v277): read…
 
 ## Shipped (newest first)
 
 - Thu 04:10 ET · v273 · task 46: cut audit: SPEC/PLAN/BUDGET.md cut, HANDOFF + SNIPPETS-1204 readers named in QUICKSTART; reports-session-retired.txt capped at 50, the last uncapped PC file; this lane was PC-started and claimed…
 - Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
 - Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
+- Thu 03:54 ET · v277 · task 73: cost $2.45 opus-5-5, 37 req, 59% before first edit
 - Thu 03:50 ET · v276 · task 41: Round 2 rule 13: card ✦ = AI answer about it in place with back arrow, retry once + Load again; test in flag.test
-- Thu 03:45 ET · v271 · task 64: picLoad drops .ct-frame on load on screen too; true shapes everywhere
 - Thu 03:37 ET · v275 · task 65: no task-65 code: task 70's v274 shipped the PC Images probe while this lane built the same, discarded; fixed thumbs.test leak that failed bun test in every cloud lane; 65 stays open, waits on…
 - Thu 03:30 ET · v274 · task 70: 16-probe.js MEAS sets: 54's 3 searches + 32 generic Images searches run by the PC itself once per set version, feed probe.m54 / probe.m65; waits now when: probe.m54.n>=3 / probe.m65.n>=30
 - Thu 03:25 ET · v272 · reports: ⚑ 1796881522305 web-attested keyboard-slip typo fix, 1796889660859 restating question lines dropped, 1796890730049 yes/no verdict only for questions, which also stops the forum-first reorder
 
 ## PC
 
-Last status post Thu 03:52 ET, version v276.
+Last status post Thu 03:55 ET, version v277.
