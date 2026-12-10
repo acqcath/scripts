@@ -33,11 +33,12 @@ No manual setup for Alex (Alex, 2026-12-09: "stop making me do shit manually"): 
    turn it straight into a task. Never queue a data wait for something Alex can judge by looking.
    The PC's own notes (status feed `needsPc`: sign-in, watcher, AI down, failed lane start) are restated the same way;
    they leave by themselves once the PC sees the cause gone (`Clear-Note`), so fix the cause, don't edit a file.
-   A `signin` note (the PC's Claude CLI signed out; nothing on the PC asks) is signed back in from Alex's phone (v232,
+   A `signin` note (the PC's Claude CLI signed out; nothing on the PC asks) is signed back in from Alex's phone (v250,
    task 10): the note holds a sign-in URL; restate it as the last line "**open <URL>, sign in, and paste the code it
    shows here**". A message from Alex that is that code (looks like `xxxx#yyyy`): post it to the PC at once, nothing
    else: `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q` (the PC types it into its waiting
-   `claude auth login`; the note leaves by itself once signed in, else the next status shows a fresh URL). Alex says
+   `claude auth login`; the note leaves by itself once signed in): read `needsPc` again ~2 min later; a `signin` note
+   still there = rejected (or a stranger's account, refused by the PC): restate its fresh URL the same way. Alex says
    'sign the PC back in' and the note has no URL (or an old one): `curl -s -d signin <same topic>`, then read the
    status feed's `needsPc` again a minute later for the fresh URL.
 3. Start lanes: one one-shot `create_trigger` per startable task (not `[wait: ...]`, not live), top of "## Open" first, no lane count cap and no

@@ -83,7 +83,7 @@ try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
 '@
 # Why a headless start found no id, from the console text it left ("<id file>.screen"): logged, and what only Alex can
 # fix becomes a Needs Alex note (key 'signin', cleared by the next good start or send). Returns 'signin', 'question' or ''.
-# NEXT task 10 (v232): signed out = Alex signs it back in from his phone, never at the PC. The sign-in helper
+# NEXT task 10 (v250): signed out = Alex signs it back in from his phone, never at the PC. The sign-in helper
 # ($signinHelper below, hidden, no browser) waits in `claude auth login` with its URL in signin-url.txt; the note carries
 # that URL; the code Alex pastes into the control chat comes back as an ntfy 'signin <code>' (watcher -> signin-code.txt).
 $signinUrlF = Join-Path $dir 'signin-url.txt'
@@ -399,7 +399,24 @@ function Check-Signin {
     }
     $st = $null; try { $st = (& claude auth status --json 2>$null | Out-String) | ConvertFrom-Json } catch {}
     if ($null -eq $st) { return }
-    if ($st.loggedIn) { Clear-Note 'signin'; Remove-Item (Join-Path $dir 'signin-ok.txt') -ErrorAction SilentlyContinue }
+    if ($st.loggedIn) {
+      # The account guard (fresh-eyes review): the ntfy topics are public, so a stranger could sign the PC into THEIR
+      # account with a code of their own. The account the CLI was last signed in to (signin-account.txt) must match
+      # after a sign-in from afar; another one is signed out again at once, with a note naming it.
+      $okF = Join-Path $dir 'signin-ok.txt'; $accF = Join-Path $dir 'signin-account.txt'; $acc = $null
+      $cj = if ($env:CLAUDE_CONFIG_DIR) { Join-Path $env:CLAUDE_CONFIG_DIR '.claude.json' } else { Join-Path $env:USERPROFILE '.claude.json' }
+      try { $acc = (Get-Content $cj -Raw -Encoding UTF8 | ConvertFrom-Json).oauthAccount } catch {}
+      $was = if (Test-Path $accF) { (Get-Content $accF -Raw).Trim() } else { '' }
+      if ((Test-Path $okF) -and $was -and $acc -and $acc.accountUuid -and $acc.accountUuid -ne $was) {
+        & claude auth logout 2>&1 | Out-Null
+        Log "$(Get-Date -Format s) sign-in: a different account ($($acc.emailAddress)) was signed in from afar: signed out again"
+        Remove-Item $okF -ErrorAction SilentlyContinue
+        Notify "the PC's Claude CLI was signed in to a different Claude account ($($acc.emailAddress)), not yours, so it was signed out again. $(Signin-Note)" 'signin'
+        return
+      }
+      if ($acc -and $acc.accountUuid) { Set-Content -Path $accF -Value $acc.accountUuid }
+      Clear-Note 'signin'; Remove-Item $okF -ErrorAction SilentlyContinue
+    }
     else { Notify (Signin-Note) 'signin' }
   } catch {}
 }

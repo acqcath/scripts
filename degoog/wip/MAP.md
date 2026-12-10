@@ -1155,12 +1155,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 
 ## setcss.js (12 lines)
 
-## ct-wait.js (70 lines)
-  - `out` :16
-  - `pc` :17
-  - `check` :19
-  - `sock` :31
-  - `listen` :44
+## ct-wait.js (77 lines)
+  - `out` :18
+  - `pc` :19
+  - `check` :21
+  - `sock` :33
+  - `listen` :46
 
 ## custom.css (1219 lines)
 - Catppuccin Mocha colors :1

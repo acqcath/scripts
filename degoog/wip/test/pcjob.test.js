@@ -72,7 +72,7 @@ test("install path: every early return and the failure path write a feed line", 
   expect((body(src, "Judge").match(/Stop-Log 'install'/g) || []).length).toBeGreaterThanOrEqual(3);
 });
 
-// NEXT task 10 (v232): a signed-out PC CLI is signed back in from Alex's phone through the control chat, never at the PC
+// NEXT task 10 (v250): a signed-out PC CLI is signed back in from Alex's phone through the control chat, never at the PC
 const helper = src.slice(src.indexOf("$signinHelper = @'"), src.indexOf("\n'@", src.indexOf("$signinHelper = @'")));
 test("sign-in helper: claude auth login hidden, no browser, URL out, code in", () => {
   expect(helper).toMatch(/\$psi\.Arguments = 'auth login'/);
@@ -115,5 +115,11 @@ test("ct-wait.js: an ntfy 'signin <code>' wakes at once with the code; a release
   });
   expect(JSON.parse(await run("signin abc#def"))).toEqual({ kind: "signin", id: "m1", code: "abc#def" });
   expect(JSON.parse(await run("signin"))).toEqual({ kind: "signin", id: "m1", code: "" });
-  expect(await run("released v232")).toBe(""); // a release waits 15 s without a search: nothing within 3 s
+  expect(await run("released v250")).toBe(""); // a release waits 15 s without a search: nothing within 3 s
+});
+test("a sign-in from afar into another account is signed out again (public topics)", () => {
+  const c = body(src, "Check-Signin");
+  expect(c).toMatch(/oauthAccount/);
+  expect(c).toMatch(/signin-account\.txt/);
+  expect(c).toMatch(/claude auth logout/);
 });
