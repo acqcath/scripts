@@ -59,6 +59,12 @@ codefiles() { for f in $(git diff --name-only "$1" HEAD); do case "$f" in *.md) 
 dirty
 cf=$(codefiles origin/main); all=$(git diff --name-only origin/main HEAD)
 [ -n "$cf" ] || { echo "release: this branch has no code vs main (only: $(echo $all)). Your work is not on HEAD: look in 'git stash list', 'git log --all --oneline -5', your claude/* branch or lane-tN; bring it here, rerun. A notes-only change goes through 'sh lane.sh note \"title\"', not a release."; exit 8; }
+# task 69: the same search draws the same page (reload, slow network, resize, background, tap twice); ~2 min.
+# Full matrix by hand: CT_SAME=1 node test/headless/run.cjs <outdir>
+if node -e 'require(process.env.CT_PW||"playwright")' 2>/dev/null; then
+  sl=$(mktemp)
+  (cd "$top/degoog/wip" && CT_SAME=1 CT_CASES=python CT_TABS="web|forums" CT_W="390|1280" timeout 600 node test/headless/run.cjs "$(mktemp -d)" >"$sl" 2>&1) || { echo "release: the same page drew differently (or the check could not run):"; grep -A6 "^SAME\|^same\|Error" "$sl" | head -30; exit 4; }
+else echo "release: no playwright here, sameness check skipped"; fi
 # v208: a branch with this number already on GitHub = another chat's release in flight (pushed or PR touched < 30 min
 # ago: take the next number) or a dead lane's leftover (its PR closed, the branch replaced): never blocks this release
 force=

@@ -79,12 +79,93 @@ const page = (q) => {
   const mod = `<script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script>`;
   return h.replace("</body>", () => `${boot}${mod}</body>`);
 };
+// CT_SAME=1 (task 69): the same search must draw the same page. Every visible box and its text inside the results page
+// is listed with its place; the list after a reload, after a resize / rotate and back, after a background/return and
+// after tapping a control twice must be the list the first load had. Any line that differs is printed (0 = pass).
+// Widths 390 (iPhone touch + user agent, in Chromium), 1280, 1920; CT_W, CT_TABS, CT_CASES narrow it. Run by release.sh.
+const snap = (p) => p.evaluate(async () => {
+  scrollTo(0, 0);
+  for (const e of document.querySelectorAll("*")) if (e.scrollLeft) e.scrollLeft = 0;
+  document.activeElement && document.activeElement.blur();
+  await new Promise((r) => setTimeout(r, 500));
+  const out = [], root = document.getElementById("results-page");
+  for (const e of root.querySelectorAll("*")) {
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    if (!r.width || !r.height || cs.visibility === "hidden" || e.closest("svg") !== null && e.tagName !== "svg") continue;
+    const t = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data.trim()).join(" ").trim().slice(0, 40);
+    out.push(`${e.tagName.toLowerCase()}.${String(e.getAttribute("class") || "").trim().split(/\s+/).sort().join(".")} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} ${t}`);
+  }
+  return out;
+});
+const differ = (a, b) => {
+  const count = (l) => l.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map());
+  const A = count(a), B = count(b), out = [];
+  for (const [x, n] of A) if ((B.get(x) || 0) < n) out.push(`- ${x}`);
+  for (const [x, n] of B) if ((A.get(x) || 0) < n) out.push(`+ ${x}`);
+  return out;
+};
+// long enough for the page's own late asks; degoog's AI slot stream is not part of this mode
+const settle = (p) => p.waitForTimeout(1500);
+async function sameness(p, load, width, slow, page2, oneWay) {
+  const found = [];
+  const check = async (what, base) => { const d = differ(base, await snap(p)); if (d.length) found.push(`${what}: ${d.length} lines\n    ${d.slice(0, Number(process.env.CT_SAME_N || 6)).join("\n    ")}`); };
+  await settle(p);
+  const first = await snap(p);
+  await load(); await settle(p);
+  await check("reload", first);
+  slow(1); await load(); await settle(p); await settle(p); slow(0);
+  await check("slow network reload", first);
+  await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(200);
+  await load(); await settle(p);
+  await check("scrolled then reload", first);
+  // endless scroll's next page: everything after it is compared on the whole list
+  await page2(); await settle(p);
+  const base = await snap(p), h = 900;
+  for (const [what, w2, h2] of [["narrower and back", Math.max(320, Math.round(width * 0.7)), h], ["wider and back", Math.round(width * 1.4), h], ["rotate and back", h, width], ["keyboard and back", width, 420]]) {
+    await p.setViewportSize({ width: w2, height: h2 }); await p.waitForTimeout(400);
+    await p.setViewportSize({ width, height: h });
+    await check(what, base);
+  }
+  await p.evaluate(async () => {
+    const set = (v) => { Object.defineProperty(document, "visibilityState", { value: v, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); };
+    set("hidden"); await new Promise((r) => setTimeout(r, 200)); set("visible");
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await check("background and return", base);
+  // each control: tap, tap again, the page is back. A control = anything of ours that is a button or opens something
+  const SEL = '#results-page button[class*="ct-"], #results-page [class*="ct-"][role="button"], #results-page [class*="ct-"][aria-expanded], .ct-fold, .ct-fold-b, .ct-snip-more .ct-snip, .ct-more';
+  // one of each kind (its class), the first one shown
+  const picks = await p.$$eval(SEL, (l) => { const seen = new Map(); l.forEach((e, i) => { const k = `${e.tagName.toLowerCase()}.${String(e.className).trim().split(/\s+/).join(".")}`; if (!seen.has(k) && e.getClientRects().length && !e.closest("a[href]")) seen.set(k, i); }); return [...seen]; });
+  const done = new Set();
+  for (const [key, i] of picks) {
+    // Forums' "N more from <community>" only unrolls (v123, by design: no folding back)
+    if (oneWay && key === "button.ct-fold-b") continue;
+    const before = await snap(p);
+    const name = await p.evaluate(async ([SEL, i]) => {
+      const e = document.querySelectorAll(SEL)[i];
+      if (!e || !e.getClientRects().length) return null;
+      const name = `"${e.textContent.trim().slice(0, 30)}"`;
+      e.click(); await new Promise((r) => setTimeout(r, 250));
+      // the same control after the redraw (it may have been rebuilt); one that is gone is not a toggle
+      const again = e.isConnected && e.getClientRects().length ? e : document.querySelectorAll(SEL)[i];
+      if (!again) return null;
+      again.click(); await new Promise((r) => setTimeout(r, 250));
+      return name;
+    }, [SEL, i]);
+    if (!name) continue;
+    done.add(key);
+    await check(`tap twice ${key} ${name}`, before);
+  }
+  return found;
+}
 (async () => {
   const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
   const rows = [];
-  for (const width of [390, 1280]) {
+  const SAME = !!process.env.CT_SAME, diffs = [];
+  for (const width of SAME ? (process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [390, 1280, 1920]) : [390, 1280]) {
     for (const tab of TABS) for (const q of CASES) {
-      const ctxB = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+      const phone = SAME && width < 768 ? { isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" } : {};
+      const ctxB = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, ...phone });
       const p = await ctxB.newPage();
       const errors = [];
       // v221 (Alex: "this page is slowing down"): a redraw loop = DOM changes answering DOM changes without the browser
@@ -102,8 +183,12 @@ const page = (q) => {
       });
       p.on("pageerror", (e) => errors.push(String(e)));
       p.on("console", (m) => { if (m.type() === "error" && /clean-titles/.test(m.text())) errors.push(m.text()); if (/redraw loop/.test(m.text())) { console.log(`FAIL ${q} ${tab} ${width}: ${m.text()}`); process.exit(1); } });
-      await p.route("**/*", (r) => {
+      // CT_SAME's slow-network reload: pictures and side answers come late and in a scrambled order
+      let lag = 0, nth = 0;
+      await p.route("**/*", async (r) => {
         const u = new URL(r.request().url());
+        // not the sports card: it has no reserved slot, so one that loses to the results is not drawn (NEXT task 69 iv)
+        if (lag && u.pathname !== "/search" && !/bridge sports/.test(r.request().postData() || "")) await new Promise((res) => setTimeout(res, [900, 50, 600, 0, 300][nth++ % 5]));
         if (u.pathname === "/search") return r.fulfill({ status: 200, contentType: "text/html", body: page(q) });
         if (r.request().resourceType() === "image") return r.fulfill({ status: 200, contentType: "image/png", body: PNG });
         if (u.pathname === "/api/search" && u.searchParams.get("type") === "images") { const ir = REC.searches.find((x) => x.type === "images" && x.q === u.searchParams.get("q")); return r.fulfill({ status: ir ? 200 : 404, contentType: "application/json", body: JSON.stringify(ir ? { results: ir.results } : {}) }); }
@@ -137,11 +222,14 @@ const page = (q) => {
         if (u.pathname === "/api/command" && m && fx[m[1]]) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ html: JSON.stringify(fx[m[1]]).replace(/&/g, "&amp;").replace(/</g, "&lt;") }) });
         return r.fulfill({ status: 404, body: "" }); // bridge, commands, fonts: unavailable
       });
+      let html2 = "";
+      const load = async () => {
       await p.goto(`https://degoog.local/search?q=${encodeURIComponent(q)}${tab === "web" ? "" : `&type=${tab}`}`);
+      if (SAME) await p.waitForTimeout(400); // results come after the page's early asks, as on degoog
       const res = REC.searches.find((x) => x.q === q && !x.type).results;
       // The first 20 results come with the search; the rest arrive as endless scroll's page 2 (below)
       const html = res.slice(0, 20).map((r, i) => render(TPL, ctx(r, i))).join("");
-      const html2 = res.slice(20).map((r, i) => render(TPL, ctx(r, i + 20))).join("");
+      html2 = res.slice(20).map((r, i) => render(TPL, ctx(r, i + 20))).join("");
       // Results view on (app.js would do this), then the one insert degoog makes
       // CT_HEADER=1: degoog's header (logo, search bar, gear) and tab row from its own templates, which app.js
       // would render (the recorded page has them empty), to check the header layout
@@ -170,6 +258,10 @@ const page = (q) => {
         new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__cls += e.value; window.__shifts.push(`${Math.round(e.startTime - t0)}ms ${e.value.toFixed(5)} ${e.sources.map((s) => `${name(s.node)} ${s.previousRect.y}->${s.currentRect.y} h${s.previousRect.height}->${s.currentRect.height}`).join(" | ")}`); } }).observe({ type: "layout-shift" });
         return document.querySelectorAll("#results-list .result-item").length;
       }, [html, !!html2]);
+      return { n, more: !!html2 };
+      };
+      const { n } = await load();
+      if (SAME) { for (const d of await sameness(p, load, width, (v) => { lag = v; }, async () => { if (html2) await p.evaluate((h) => document.getElementById("results-list").insertAdjacentHTML("beforeend", h), html2); }, tab === "forums")) { diffs.push(d); console.log(`SAME ${q} ${tab} ${width}: ${d}`); } if (errors.length) diffs.push(`${q} ${tab} ${width}: ${errors[0]}`); await ctxB.close(); continue; }
       // degoog's own glance placeholder (search-utils _showGlanceSkeleton on the slot stream's "pending"), then its sweep
       // when no panel came (clear): v153 ⚑, it showed 4 grey lines under the tabs and the results jumped ~160 px up
       await p.evaluate(async (ai) => {
@@ -376,6 +468,7 @@ const page = (q) => {
     }
   }
   await browser.close();
+  if (SAME) { console.log(`same: ${diffs.length} differences`); process.exitCode = diffs.length ? 1 : 0; return; }
   console.table(rows);
   process.exitCode = rows.every((r) => r.cls === 0 && !r.errors && !r.lost && r.end !== "mid" && !(Math.abs(r.gap) > 8) && !(r.band > 8)) ? 0 : 1;
 })();
