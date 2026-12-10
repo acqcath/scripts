@@ -150,3 +150,16 @@ test("lane starts: auto mode, CLI kept attached, claim checked, no-claim = faile
   expect(lp).not.toBeNull();
   expect(lp[1]).toMatch(/sh lane\.sh claim \$\{n\}/);
 });
+
+// task 71 (2026-12-10 job.lanes): never-claimed chats all claimed at the next 5-h usage reset, so after a noclaim no new
+// chat starts (any task) until some chat claims after it or 5 h pass; a claimed line is never "-1 min after its start".
+test("lane starts: a noclaim holds every new start until a claim lands or 5 h pass", () => {
+  const b = body(src, "Start-Lanes");
+  expect(b).toMatch(/\$nc\.Add\(\$nowU\)/);
+  expect(b).toMatch(/\$stallAt = .*'noclaim'.*TotalHours -lt 5 -and \(-not \$lastClaim\.Count -or \$_ -gt \$lastClaim\[0\]\)/);
+  const hold = b.indexOf("if ($stallAt.Count)"), start = b.indexOf("$ps1 = Join-Path $dir 'new-session.ps1'");
+  expect(hold).toBeGreaterThan(0);
+  expect(hold).toBeLessThan(start);
+  expect(b).toMatch(/held \(chats queued since/);
+  expect(b).toMatch(/\[math\]::Max\(0, \[int\]\(\$since - \$claimM\)\)/);
+});

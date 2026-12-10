@@ -863,6 +863,7 @@ function Start-Lanes {
     # days back), so lines older than 7 days go
     if ($done.Count -and @($done | Where-Object { ($nowU - $_.at).TotalDays -ge 7 }).Count) { try { Set-Content -Path $laneF -Value @(Get-Content $laneF | Where-Object { $q = ($_ -split "`t")[0]; try { ($nowU - [datetime]::Parse($q, $inv, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()).TotalDays -lt 7 } catch { $false } }) } catch {} }
     $met = @(Met-Waits)
+    $nc = New-Object System.Collections.Generic.List[datetime]   # task 71: this wake's noclaims
     $tasks = @([regex]::Matches($open, '(?m)^(\d+)\.\s+(.*)$') | ForEach-Object {
       $t = $_.Groups[2].Value; $claimM = $null
       # an unreadable claim time counts as old: a dead lane's odd stamp must never block the task (lane.sh claim re-checks)
@@ -882,19 +883,19 @@ function Start-Lanes {
         $since = ($nowU - $lastOk[0].at).TotalMinutes
         if ($null -ne $claimM -and $claimM -le $since + 1) {
           Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$key`tclaimed`t$($lastOk[0].id)"
-          Lane-Log "lane claimed: task $nm, $([int]($since - $claimM)) min after its start"; Clear-Note ([WildcardPattern]::Escape("lane:$key"))
+          Lane-Log "lane claimed: task $nm, $([math]::Max(0, [int]($since - $claimM))) min after its start"; Clear-Note ([WildcardPattern]::Escape("lane:$key"))
         } elseif ($since -ge $claimWait) {
           Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$key`tnoclaim`t$($lastOk[0].id)"
           $r = $null; try { $r = Send-ToSession $lastOk[0].id (Lane-Prompt $nm) 120000 } catch { $r = @{ ok = $false; text = $_.Exception.Message } }
           Lane-Log "lane start failed: task $nm, chat $($lastOk[0].id) never claimed in $([int]$since) min; prompt sent to it again (CLI: $(if ($r.ok) { 'ok' } else { Short $r.text })); a new chat in 31 min if it still hasn't"
-          $mine = @($mine) + [pscustomobject]@{ at = $nowU; key = $key; how = 'noclaim'; id = $lastOk[0].id }
+          $mine = @($mine) + [pscustomobject]@{ at = $nowU; key = $key; how = 'noclaim'; id = $lastOk[0].id }; $nc.Add($nowU)
         } else { $left = [math]::Max($left, $claimWait - $since) }
       }
       $live = $left -gt 0
       # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
       if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true; $left = 30 - $bm } }
       $area = if ($t -match '\[area:\s*([^\]]+?)\s*\]') { $Matches[1].ToLower() } else { '' }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = ($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value); left = $left; claimed = $null -ne $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = ($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value); left = $left; claimed = $null -ne $claimM; cm = $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
     })
     # a failed start's note goes once its task is running, waits or left the list
     if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
@@ -902,6 +903,13 @@ function Start-Lanes {
     $busy = New-Object System.Collections.Generic.List[string]; foreach ($lv in @($tasks | Where-Object { $_.live })) { $busy.Add($lv.area) }
     # v219: why each task did not start this wake, one line (job.lanes on the feed)
     $skip = New-Object System.Collections.Generic.List[string]; $started = New-Object System.Collections.Generic.List[string]
+    # task 71 (2026-12-10 job.lanes): a chat that never claims is not broken, it is queued behind the account's usage
+    # limit: every one claimed at the next 5-h reset (claims in bursts at 08:1x, 13:1x, 18:1x UTC, 30 min to 5 h after
+    # the start), the re-sent prompt with them. A new chat every 31 min only queued duplicates and used up the 8-a-day
+    # start cap. So after a noclaim no new chat starts (any task) until some chat claims after it (the limit lifted) or
+    # 5 h pass; the queued chats run by themselves at the reset.
+    $lastClaim = @(@($done | Where-Object { $_.how -eq 'claimed' } | ForEach-Object { $_.at }) + @($tasks | Where-Object { $null -ne $_.cm -and $_.cm -lt 1e8 } | ForEach-Object { $nowU.AddMinutes(-$_.cm - 1) }) | Sort-Object | Select-Object -Last 1)
+    $stallAt = @(@($done | Where-Object { $_.how -eq 'noclaim' } | ForEach-Object { $_.at }) + @($nc) | Where-Object { ($nowU - $_).TotalHours -lt 5 -and (-not $lastClaim.Count -or $_ -gt $lastClaim[0]) } | Sort-Object | Select-Object -First 1)
     foreach ($k in $tasks) {
       if ($k.live) { Wake-At (Get-Date).AddMinutes($k.left + 1); if (-not $k.wait) { $skip.Add("$($k.n) running") }; continue }
       if ($k.wait) { continue }
@@ -914,6 +922,7 @@ function Start-Lanes {
       if ($allDay.Count -ge 8) { Wake-At (Get-Date).AddHours(24 - ($nowU - (@($allDay | Sort-Object at)[$allDay.Count - 8]).at).TotalHours).AddMinutes(1); $skip.Add("$($k.n) paused (8 starts in 24 h)"); continue }
       $lastFail = @($k.mine | Where-Object { $_.how -in 'fail', 'noclaim' } | Sort-Object at | Select-Object -Last 1)
       if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { Wake-At (Get-Date).AddMinutes(31 - ($nowU - $lastFail[0].at).TotalMinutes); $skip.Add("$($k.n) failed $([int]($nowU - $lastFail[0].at).TotalMinutes) min ago"); continue }
+      if ($stallAt.Count) { Wake-At $stallAt[0].AddHours(5).ToLocalTime().AddMinutes(1); $skip.Add("$($k.n) held (chats queued since $($stallAt[0].ToString('HH:mm')) UTC: usage limit)"); continue }
       $repo = Join-Path $dir 'repo'
       if (-not (Test-Path (Join-Path $repo '.git'))) { $repo = Repo-Dir }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
