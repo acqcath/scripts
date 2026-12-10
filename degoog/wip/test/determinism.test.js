@@ -88,3 +88,25 @@ test("hedge: a slow first try gets a parallel second try; a bad first try ends t
   expect((await S.hedge((f) => { n++; return later(1, ok("a")); }, 50)).results[0].url).toBe("a");
   expect(n).toBe(1);
 });
+
+test("card bundle: whichever part answers first, the page ends with the same card (results copy or its own /kp ask)", async () => {
+  const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
+  const v = { title: "Zorbel", alts: [{ id: "Q1" }, { id: "Q2" }] }, rc = { title: "Zorbel (band)", alts: [1], cards: [2], ms: 3 }, ms = { Q1: 0.7, Q2: 0.3 };
+  const want = JSON.stringify(S.kpMake(v, rc, ms));
+  expect(JSON.parse(want).res.title).toBe("Zorbel (band)");
+  expect(JSON.parse(want).ms).toEqual(ms);
+  const outs = new Set();
+  for (let r = 0; r < 5; r++) {
+    const name = `zorbel${r}`;
+    S.kpbPend(name); // __ctPre: before the engines
+    const ask = S.kpBundle(name, () => Promise.resolve({ title: "plain" })); // the page's /kp ask, before the results
+    const t = () => Math.random() * 20;
+    const p = Promise.all([later(t(), v), later(t(), rc), later(t(), ms)]).then(([a, b, c]) => S.kpMake(a, b, c));
+    S.kpbPut([name], p); // ctResults
+    outs.add(JSON.stringify(await ask));
+    outs.add(JSON.stringify(await S.kpBundle(name, () => Promise.resolve({ title: "plain" })))); // a later ask
+  }
+  expect([...outs]).toEqual([want]);
+  // no search made a bundle: the plain card
+  expect(await S.kpBundle("never-searched-name", () => Promise.resolve({ title: "plain" }))).toEqual({ title: "plain" });
+});

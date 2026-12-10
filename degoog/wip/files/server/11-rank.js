@@ -587,6 +587,11 @@ export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) =
   ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
 }]));
 const ctResults = async (result, query, params) => {
+  try { return await ctResults0(result, query, params); } finally {
+    try { const q = String(query || "").trim().slice(0, 300), kn = kpQuery(q); kpbOpen([kn && kn.toLowerCase(), q.toLowerCase()]); } catch {}
+  }
+};
+const ctResults0 = async (result, query, params) => {
   const type = mtType(params);
   if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const q = String(query).trim().slice(0, 300);
@@ -610,18 +615,15 @@ const ctResults = async (result, query, params) => {
   const n = (kn || q).toLowerCase();
   const vP = kn ? kpFor(kn).catch(() => null) : Promise.resolve(null);
   const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs) : null)).catch(() => null);
-  const got = { v: null, res: null, ms: null };
-  const put = () => {
-    const v = got.v, res = got.res && got.res.title && !(v && v.title === got.res.title) ? got.res : null;
-    if (!v && !res) return;
-    result.ctKp = { n, kp: { ...(v || {}), ...(res ? { res } : {}), ...(got.ms ? { ms: got.ms } : {}) } };
-  };
+  // Task 69 (sameness): the card's three parts (the name's card, the results' own card, the meanings' shares) make ONE
+  // bundle, put on the results only once all three are settled, never a part that beat a timer. A bundle not done by
+  // sideWait is kept in flight by name (KPB) and the page's own /kp ask waits for it (kpBundle), so the page ends with
+  // the same card and pill order whichever part was quicker (the /kp route alone has no kp.res nor kp.ms).
+  const entP = ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null) : Promise.resolve(null);
+  const bundle = kn || ent ? Promise.all([vP, entP, msP]).then(([v, rc, ms]) => kpMake(v, rc, ms), () => null) : null;
+  if (bundle) kpbPut([n, kn && kn.toLowerCase(), q.toLowerCase()], bundle);
   const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
-  const kpw = kn || ent ? Promise.race([Promise.all([
-    vP.then((v) => { got.v = v; put(); }),
-    ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null).then((rc) => { if (rc) { const { alts, cards, ms, res: _r, ...c } = rc; got.res = c; put(); } }) : null,
-    msP.then((ms) => { got.ms = ms; put(); }),
-  ]), wait()]) : null;
+  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n, kp }; }), wait()]) : null;
   const meanW = kn ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
@@ -642,6 +644,31 @@ const ctResults = async (result, query, params) => {
       if (held && p1) SPDS.late++;
     }
   }
+};
+// Task 69: the card bundle as ctResults makes it, by name (kpMake: pure, from the three parts). KPB keeps the latest
+// bundle per name (in flight or done; a newer search for the name replaces it), at most 500 names.
+export const kpMake = (v, rc, ms) => {
+  let res = null;
+  if (rc) { const { alts, cards, ms: _m, res: _r, ...c } = rc; res = c; }
+  if (res && !(res.title && !(v && v.title === res.title))) res = null;
+  if (!v && !res) return null;
+  return { ...(v || {}), ...(res ? { res } : {}), ...(ms ? { ms } : {}) };
+};
+// __ctPre (before the engines) marks the name pending (KPD) so a /kp ask that comes before the results waits for this
+// search's bundle too; ctResults always settles it (its bundle, or "none": the plain card).
+const KPB = new Map(), KPD = new Map();
+export const kpbPut = (names, p) => {
+  for (const k of new Set(names.filter(Boolean))) { const r = KPD.get(k); if (r) { KPD.delete(k); r(p); } KPB.delete(k); KPB.set(k, p); }
+  while (KPB.size > 500) KPB.delete(KPB.keys().next().value);
+};
+export const kpbPend = (k) => { if (!k || KPD.has(k)) return; let r; const p = new Promise((x) => { r = x; }); kpbPut([k], p); KPD.set(k, r); };
+const kpbOpen = (names) => { for (const k of names) { const r = k && KPD.get(k); if (r) { KPD.delete(k); KPB.delete(k); r(undefined); } } };
+// The /kp route: the bundle for this name when a search made one (waited for, it settles when Wikidata and the
+// embedder answer or fail), else the name's plain card. Bounded by RANK_RUN_MS so a hung part can't hold the page.
+export const kpBundle = async (q, plain) => {
+  const p = KPB.get(String(q || "").trim().toLowerCase());
+  if (p) { const kp = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(undefined), RANK_RUN_MS); if (t.unref) t.unref(); })]); if (kp !== undefined) return kp; }
+  return plain();
 };
 // v232: meanings' shares per name, kept 12 h and never replaced meanwhile (the first answer's, any tab): the same row
 // order and default pill on every tab and device
@@ -684,7 +711,7 @@ globalThis.__ctPre = (query, params) => {
     const q = String(query || "").trim().slice(0, 300);
     if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
     const kn = kpQuery(q);
-    if (kn) kpFor(kn).catch(() => {});
+    if (kn) { kpFor(kn).catch(() => {}); if (mtType(params) === "web") kpbPend(kn.toLowerCase()); }
     check(q).catch(() => {}); // v262: the typo check too, so it's in hand for the results (fixWith below)
   } catch {}
 };
