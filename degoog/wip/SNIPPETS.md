@@ -678,3 +678,4 @@ Taste calls for Alex: T1 value size (40 px PC / 36 phone for the one answer numb
 Boards: https://claude.ai/artifact/1x4D4K7AS5bi8dpwBtdMCz (artifact "Top box round 5": per category today / best of others / data / ours at phone 390 + PC, losers; the three taste calls drawn side by side at the top; source kept in no repo file, re-publish from the control chat by URL if it needs changes). Build task: the control chat adds it once Alex answers T1-T3 (and the flight key, optional).
 
 Alex 2026-12-10: "i want flight card btw" (decided: build the flight card; it needs a key Alex creates, ask for it only when the card is built and has a place to paste it). T1-T3 still open.
+Alex 2026-12-10: "i agree with flat card" (T2 decided: flat, no sky gradient). T1 and T3 still open.
