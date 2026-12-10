@@ -457,6 +457,14 @@ export const kpById = async (id) => {
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
+// v247 (task 56): the card data if this name's lookup is already in hand (never asks), for the engine query's sync hook
+export const kpSeed = (q, v) => _kp.set(createHash("sha256").update(`kp2\n${String(q).trim().slice(0, 80).toLowerCase()}`).digest("hex").slice(0, 24), { t: Date.now(), v }); // tests
+export const kpPeek = (q) => {
+  const name = String(q || "").trim().slice(0, 80);
+  if (name.length < 2) return null;
+  const hit = _kp.get(createHash("sha256").update(`kp2\n${name.toLowerCase()}`).digest("hex").slice(0, 24));
+  return hit && Date.now() - hit.t < TTL ? hit.v : null;
+};
 // The same name asked twice at once (the results hook and the page's own ask, v140) shares one run
 const _kpRun = new Map();
 export const kpFor = (q) => {

@@ -158,6 +158,20 @@ try {
     else console.log("pre-search hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`pre-search hook: not patched (${e.message})`); }
+// v247 (task 56): the engines of Images/Videos/News are asked the search with the default meaning pill's words
+// (server/11 __ctQ, "something" -> "something Beatles song"). Idempotent; degoog's code changed = not patched (the
+// search then stays plain on those tabs).
+try {
+  const sf = "/app/src/server/routes/search/search-routes.ts";
+  let s = fs.readFileSync(sf, "utf8");
+  if (s.includes("__ctQ")) console.log("meaning query hook: in place");
+  else {
+    let n = 0;
+    s = s.replace(/const result = await handleSearch\(\{ query, (\.\.\.\w+) \}\);/g, (m, p) => { n++; return `const result = await handleSearch({ query: (globalThis as any).__ctQ?.(query, ${p.slice(3)}) ?? query, ${p} });`; });
+    if (n) { fs.writeFileSync(sf, s); console.log(`meaning query hook: patched ${n} search routes`); }
+    else console.log("meaning query hook: degoog's search route changed, not patched");
+  }
+} catch (e) { console.log(`meaning query hook: not patched (${e.message})`); }
 // v243 (task 40): degoog's image proxy asks the plugin first (server/17 __ctImg): an Images thumbnail already on the
 // PC's disk, or on its way there, is served from it; null or any error = degoog's own fetch. Idempotent; degoog's
 // code changed = not patched (thumbnails then load as before).
