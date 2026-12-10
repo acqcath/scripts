@@ -40,6 +40,7 @@ starts. Unverified until Alex creates it: a release then starts a chat; if it ne
   ` or `; `manual` = only a person ends it. release.sh refuses a wait without `when:`. A lane that leaves its task open
   must change or drop the wait, or it is started again (4 a day at most).
 - A dead lane: the job wakes once for it.
+- A start counts once its chat claims (v233, task 45; 2026-12-08 the PC logged "lane started" twice for 45 and 36, no claim landed, and the 4-a-day cap paused them): `claude --permission-mode auto --model M --cloud "<prompt>"`, CLI kept attached 60 s after the id; 6 min later the job checks the `[claimed]` stamp on main: `lane claimed` or `lane start failed ... never claimed` (prompt re-sent with `claude -p --cloud <id>`, new chat after 31 min) in job.lanes; job.txt has the CLI screen after each start. Cap: 4 claimed chats or 8 starts per task per day.
 - Status feed: the main topic is one message under 4096 bytes; keys named in `more` are on
   `degoog-ct-status-8ad2948359f5-stats` (parts; `since=12h`).
 

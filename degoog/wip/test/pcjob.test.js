@@ -123,3 +123,30 @@ test("a sign-in from afar into another account is signed out again (public topic
   expect(c).toMatch(/signin-account\.txt/);
   expect(c).toMatch(/claude auth logout/);
 });
+// task 45, second finding (feed 2026-12-08 ~18:30 UTC): "lane started: task 45" at 12:58 and 13:19 ET, no claim ever
+// landed, then "4 starts in 24 h" paused tasks. A start now counts only once its chat claims.
+test("lane starts: auto mode, CLI kept attached, claim checked, no-claim = failed start", () => {
+  const ns = src.slice(src.indexOf("$newSessPs = @'"), src.indexOf("\n'@", src.indexOf("$newSessPs = @'")));
+  expect(ns).toMatch(/param\(\$promptFile, \$outFile, \$repo, \$waitSec, \$model, \$perm, \$hold\)/);
+  expect(ns).toMatch(/'--permission-mode', \$perm/);
+  expect(ns).toMatch(/\$id -and \[int\]\$hold -gt 0/);
+  const b = body(src, "Start-Lanes");
+  expect(b).toMatch(/\$perm = 'auto'/);
+  expect(b).toMatch(/'200', \$model, .*'60'\)/);
+  expect(b).toMatch(/Lane-Prompt \$k\.n/);
+  // the old "a start < 20 min old is running" rule is gone; a start has $claimWait min to claim
+  expect(b).not.toMatch(/TotalMinutes -lt 20\)/);
+  expect(b).toMatch(/\$since -ge \$claimWait/);
+  expect(b).toMatch(/`tnoclaim`t/);
+  expect(b).toMatch(/`tclaimed`t/);
+  expect(b).toMatch(/Lane-Log "lane start failed: task \$nm, chat/);
+  expect(b).toMatch(/Send-ToSession \$lastOk\[0\]\.id \(Lane-Prompt \$nm\) 120000/);
+  // the daily cap counts claimed chats; a no-claim retries like a failed start
+  expect(b).toMatch(/\$_\.how -eq 'claimed' -and \(\$nowU - \$_\.at\)\.TotalHours -lt 24/);
+  expect(b).toMatch(/\$_\.how -in 'fail', 'noclaim' \} \| Sort-Object at/);
+  expect(src).toMatch(/\$claimWait = 6\b/);
+  // the prompt has no double quote (it is passed as one quoted argument)
+  const lp = /function Lane-Prompt\(\$n\) \{ "([^"]*)" \}/.exec(src);
+  expect(lp).not.toBeNull();
+  expect(lp[1]).toMatch(/sh lane\.sh claim \$\{n\}/);
+});
