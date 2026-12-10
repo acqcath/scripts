@@ -1,14 +1,14 @@
 # degoog status
 
-Updated Thu 13:31 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:35 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-10 18:55 "something" on Web is all The Beatles song (PC probe top 8: Apple Music, thebeatles.com, Spotify, YouTube, Musixmatch...). degoog adds no song push on Web (pills only steer Images/Videos/News); that is what Bing/Startpage rank. The only other big meaning is the plain word, and your 12-07 rule drops dictionary pages unless the search asks for a definition. Forcing in the next…
 
 ## Running now
 
-- Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 13:25 ET, done by about Thu 14:05 ET.
+- Task 86: [big] RANKING RETHINK, opus, big work: gate it (Alex, ⚑ 1796924592223 2026-12-10 on 'desmos': 'u gotta make…. Started Thu 13:35 ET, done by about Thu 14:15 ET.
 - Task 85: BUILD Top box round 5, category cards (SNIPPETS.md 'Round 5', APPROVED by Alex 2026-12-10: value size for the…. Started Thu 13:15 ET, done by about Thu 13:56 ET.
 - Task 19: Speed, step 3 (Alex,. Started Thu 13:14 ET, done by about Thu 13:54 ET.
 
@@ -27,6 +27,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 13:32 ET · v297 · UTC task 54: probe.m54 read once ntfy.sh was allowed: blu ray + zen password ⚑ already right, marked "-"; "something" songs = engines' order, pushback in Needs Alex
 - Thu 13:21 ET · v296 · UTC task 72: top-box spare lines answer, not ask: whole empty lines show the next facts with their answers, e.g. "Written by Paul McCartney", per-kind Wikidata fields from the same item fetch, only when a shown…
 - Thu 11:40 ET · v294 · UTC task 69: slice 5: whole results hook determinism test, 30 searches x 5 runs with random side-service timing
 - Thu 11:20 ET · v295 · UTC task 69: slice 6: personal order waits for the search vector, no race; reranker/widen/channel late answers listed with routes in task 69
@@ -34,7 +35,6 @@ Nothing.
 - Thu 10:32 ET · v293 · UTC task 69: product bundle: page's /product ask gets the results' own run; meaning shares a function of meanings + results, 12 h freeze removed
 - Thu 09:53 ET · v291 · UTC task 41: drug card: side effects from the FDA label's most-common list, OTC purpose as Used for; Wikidata kept when a label says nothing
 - Thu 09:23 ET · v290 · UTC task 41: rule 13: a tapped product/JSON-LD fact lights the exact result pages it came from
-- Thu 08:58 ET · v289 · UTC task 78: m75 v1 n38 ok28 g7: Google corrected only misspellings, all 11 right searches ok, kill signal not hit; right on 5/7 but gspBacked refused all; v289 reports why in probe.m75.gb
 
 ## PC
 
