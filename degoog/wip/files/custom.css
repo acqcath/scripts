@@ -125,6 +125,9 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
    that vanished and pulled every result ~160 px up. ai-summary's own skeleton inside its panel is not this one. */
 #at-a-glance > .glance-box:has(> .skeleton-glance) { display: none !important; }
 #results-layout.media-mode #results-main { max-width: none !important; }
+/* v259 (⚑ 1795989093802: a list artifact flashes on every Images load): on Images nothing of the list tabs draws, not even
+   for the frame before degoog's own tab code settles: no list skeleton cards, no result rows, no fix/related boxes. */
+#results-layout.media-mode :is(.skeleton-card, #results-list > .result-item, #ct-fix, #ct-related) { display: none !important; }
 
 /* Cleaner web results */
 .result-engines { display: none !important; }
@@ -1173,9 +1176,14 @@ img.ct-ld { opacity: 0 !important; }
 @media (max-width: 767px) and (pointer: coarse) { .ct-gh { font-size: 16px; line-height: 22px; } .ct-more { height: 40px; border-radius: 20px; } }
 /* Wide windows (v210, task 13e: "at 1270 px the column sits left with a wide empty right side"): on list tabs the
    header, tabs and results keep one shared left edge, which now grows to centre the 44rem column once that is wider
-   than the old gutter (a smooth max(), so nothing jumps while resizing). Images/Videos keep the full width. */
+   than the old gutter (a smooth max(), so nothing jumps while resizing).
+   v259 (⚑ 1796697605682, 1796788839364: "the top bar/search moves on Images vs other tabs"): Images/Videos use the
+   same left edge (logo, search bar, tabs, ⚑ and gear sit exactly where they do on Web); the picture grid starts at
+   that edge and leans left, running out to the old small right gutter, so it keeps its width for pictures. */
 @media (min-width: 768px) {
-  #results-page:not(:has(#results-layout.media-mode)), #results-page.centered-mode:not(:has(#results-layout.media-mode)) { --ct-gut: max(clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem), calc((100vw - 44rem) / 2)); }
+  #results-page, #results-page.centered-mode { --ct-gut: max(clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem), calc((100vw - 44rem) / 2)); }
+  /* id twice: beats the shared gutter rule above, whose :is() counts as two ids (#results-tabs + #tools-panel) */
+  #results-page #results-layout#results-layout.media-mode { padding-inline-end: clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem) !important; }
 }
 /* v212 (SNIPPETS 2026-12-06 picks): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
    spare whole lines hold the next questions (one line each, a tap answers inside the card with a back arrow);
