@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 13:54 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 14:05 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,9 @@ Nothing.
 
 ## Running now
 
-- Task 85: BUILD Top box round 5, category cards (weather done v299; next: stocks) (SNIPPETS.md 'Round 5', APPROVED by…. Started Thu 13:54 ET, done by about Thu 14:34 ET.
-- Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 13:48 ET, done by about Thu 14:28 ET.
+- Task 71: Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…. Started Thu 14:05 ET, done by about Thu 15:05 ET.
+- Task 85: BUILD Top box round 5, category cards (weather done v299; next: stocks) (SNIPPETS.md 'Round 5', APPROVED by…. Started Thu 13:54 ET, done by about Thu 14:54 ET.
+- Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 13:48 ET, done by about Thu 14:48 ET.
 
 ## Queued next
 
@@ -17,7 +18,6 @@ Nothing.
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
-- **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
