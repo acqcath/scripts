@@ -988,7 +988,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :338
   - `noUsage` :350
 
-## page/08-blocks.js (490 lines)
+## page/08-blocks.js (499 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
