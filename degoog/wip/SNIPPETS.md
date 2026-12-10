@@ -447,3 +447,5 @@ Videos, Alex (2026-12-10): "btw why the fuck is wiki how showing up under videos
 Alex (2026-12-10): "also maybe 1200 should be 1.2k instead smth like that. 10348 should be 10k"
 - Counts on source lines (citations, forum comments): under 1,000 as is; 1,000-9,999 one decimal ("1.2k", "2k" not "2.0k"); 10,000+ whole thousands ("10k"); millions "1.4M".
 - Mockups: phone tab row is a swipe row (upstream #results-tabs overflow-x:auto), ⚑ and gear sit in the header, not in the tab row.
+
+2026-12-10: Round 3 APPROVED (Alex: "i loike it. just implement everything now and make sure its fast as fuck"). Build brief: wip/ROUND3-BUILD.md.
