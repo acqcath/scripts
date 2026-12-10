@@ -1784,3 +1784,24 @@ test("dictionary: 'synonyms for' puts the synonyms first (each a search); no ent
   expect(r.document.querySelector("#at-a-glance .ct-ans[data-kind=dict]")).toBeNull();
   expect(r.document.querySelector("#at-a-glance .command-result")?.textContent).toContain("old card");
 });
+
+// Round 5 "Top recipes" (task 85): the list with the results (or its waiting rows, filled in place); under 2 recipes no
+// box; a recipe search naming a site stays a plain list
+test("Top recipes: in hand with the results; late rows fill the opened slot; nothing for a plain list", async () => {
+  const res = [1, 2, 3].map((i) => ({ title: `Banana bread recipe ${i}`, url: `https://r${i}.ex/bread`, snippet: "Moist banana bread." }));
+  const list = res.map((r, i) => ({ n: r.title, u: r.url, r: "4.8 ★ (1,200)", t: `${50 + i} min`, c: "" }));
+  const card = (d) => d.querySelector("#at-a-glance > .ct-ans[data-kind=recipes]");
+  const q = "banana bread recipe";
+  const a = await run(q, { res, engines: 20, prw: [[q, { n: q, ld: { kind: "recipes", list } }]] });
+  expect([...card(a.document).querySelectorAll("a.ct-rcp-r")].map((x) => x.getAttribute("href"))).toEqual(res.map((r) => r.url));
+  expect(card(a.document).querySelector(".ct-rcp-f").textContent).toBe("4.8 ★ (1.2k) · 50 min");
+  const calls = [];
+  const b = await run(q, { res, engines: 20, calls, bridge: { product: { data: { ld: { kind: "recipes", list: list.slice(0, 2) } }, delay: 1 } } });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(calls.filter((c) => c.route === "product").length).toBe(1);
+  expect(card(b.document).querySelectorAll("a.ct-rcp-r").length).toBe(2);
+  const c = await run(q, { res, engines: 20, prw: [[q, { n: q }]] });
+  expect(card(c.document)).toBeNull();
+  const d = await run(`${q} reddit`, { res, engines: 20 });
+  expect(card(d.document)).toBeNull();
+});

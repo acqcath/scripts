@@ -954,6 +954,22 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (hover: hover) { .ct-dict-sl:hover { text-decoration: underline; } }
 .ct-ans[data-kind=dict]:not(.ct-dict-open) .ct-dict-more { display: none; }
 .ct-dict-mo { margin-top: 8px; } /* the page's one "More" button look (.ct-more) */
+/* Round 5 "Top recipes" (task 85): a row a recipe, one fixed height (waiting rows = filled rows). PC one line (name,
+   facts at the right, so ratings and times line up to compare); phones two lines (name, then facts) */
+.ct-rcp { margin-top: 4px; }
+.ct-rcp-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; height: 36px; color: var(--text-primary); text-decoration: none; border-radius: 6px; }
+.ct-rcp-i, .ct-rcp-i img { display: block; width: 16px; height: 16px; border-radius: 3px; }
+.ct-rcp-n, .ct-rcp-f { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ct-rcp-n { font-size: 15px; line-height: 20px; }
+.ct-rcp-f { font-size: 13px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { a.ct-rcp-r:hover .ct-rcp-n { text-decoration: underline; } }
+.ct-rcp-ph .ct-rcp-i, .ct-rcp-ph .ct-rcp-n, .ct-rcp-ph .ct-rcp-f { background: var(--bg-hover); border-radius: 4px; }
+.ct-rcp-ph .ct-rcp-n { width: 60%; height: 12px; }
+.ct-rcp-ph .ct-rcp-f { width: 120px; height: 10px; }
+@media (max-width: 767px) {
+  .ct-rcp-r { grid-template-columns: 16px minmax(0, 1fr); grid-template-rows: 20px 18px; align-content: center; height: 48px; }
+  .ct-rcp-f { grid-column: 2; }
+}
 /* ===== Weather card (Round 5 5.1.2, task 85; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
    answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
    the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */

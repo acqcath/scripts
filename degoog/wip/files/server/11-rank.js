@@ -816,7 +816,8 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
   if (!us.length) return null;
   const data = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => ({ v: v || null, src: src || null, ld: ldFor(q) }), () => null);
   prbPut(q, data);
-  const run = data.then((j) => { if (j && (j.v || j.src || j.ld)) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
+  // a recipe search says "nothing" too, so the page never opens its slot for a list that isn't coming (task 85)
+  const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {

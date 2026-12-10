@@ -400,6 +400,7 @@ const productPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (PD.key !== key) { Object.assign(PD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-gl-prod").forEach((x) => x.remove()); }
   if (!webTab || SHOW.kp === false || PD.done || !list) return;
+  if (recipeSearch(curQ())) { PD.done = true; return; } // the "Top recipes" card replaces one recipe's facts (task 85)
   if (!PD.asked) {
     const pe = list.querySelector(".result-item") ? prodEarly(key) : undefined;
     if (pe) { PD.asked = true; PD.d = pe; }
