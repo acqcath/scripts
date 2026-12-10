@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 14:38 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 14:50 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,8 @@ Nothing.
 
 ## Running now
 
+- Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 14:50 ET, done by about Thu 15:50 ET.
 - Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; next: converter…. Started Thu 14:25 ET, done by about Thu 15:25 ET.
-- Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 14:19 ET, done by about Thu 15:19 ET.
 
 ## Queued next
 
