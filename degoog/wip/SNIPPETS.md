@@ -358,3 +358,62 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
 - Layout: labels left-aligned, label column = that card's widest label; PC max 2 pairs per row (readable line length); S answer ~1.4x text; actions = 44 px tap buttons; no color emoji; equal-width digits.
 - No blank rows: a kind with no action gives that row to the next-ranked fact.
 - Open question for Alex: news lines show the outlet name or not.
+
+## Round 3 (2026-12-10): other tabs, PROPOSED, NOT approved, build nothing yet (canvas "degoog redesign", boards Tab*)
+
+### Every tab
+- Change: Meaning pill leaves your typed search alone. Your report. The qualifier ("mercury element") goes to the engines only, exactly like the default pill.
+- Keep: Pills right under the tabs, above any box. Your report and Round 2 rule 1. Same order and same pill on every tab.
+- Keep: One left edge, no centring (v249). Answers both reports: top part no longer moves between tabs, and a browser sidebar has nothing to throw off-centre.
+- Keep: Top box on Web only. Other tabs are for browsing their own kind; a card would push that down.
+- Keep: ⚑, endless scroll, folded row at the very bottom, site icon + name line. Already one rule everywhere.
+- Remove / no: Filters, sort menus, related searches, side panel. None earns its space; related searches you declined twice.
+
+### Images
+- Keep: Columns of true picture shapes, 2 on phone. Your report: "full sending column" (task 64).
+- Change: Caption = site icon + name only (was a cut-off title + site). A tile fits about 15 characters of a title, then "…", which breaks the no-cuts rule on phone. The site says whether to trust it. Full title shows when opened.
+- Keep: Tap opens the preview; its picture and title go to the page; "more images" strip. Built to behave like Google.
+- Keep: Off-topic, AI-image sites and duplicates folded or hidden as now. Tightening is task 65, measured first.
+- Keep: Waiting = shimmer tiles in the same columns as the grid. Nothing jumps when pictures land.
+- Remove / no: Sizes, price badges, filters bar. Not asked for; adds a line to every tile.
+
+### Videos
+- Keep: Thumbnail left, text right; description on PC only. Rows stay even when a video has no description.
+- Keep: Length on the thumbnail when the engine gives it; same-channel stack "+N". Already built.
+- Change: Channel · age as one line under the title, only when the engine gives them. The two things that pick between similar videos. Needs a check of what the engine really returns before building.
+- Change: Results that are not videos go to the end, as News, Forums and Science already do. One rule for every tab. Today they sit mid-list as bare text rows.
+- Remove / no: Inline autoplay, key moments, big first video. Autoplay moves things; moments need data this engine does not give.
+
+### Forums
+- Keep: No pictures; title and text up to 2+ lines; community as the source. Threads are picked by their words.
+- Keep: One thread per community, then "5+ more from …". Your feedback built it (v126): stops one subreddit filling the page.
+- Change: "84 comments · 3 mo" under the title when the thread states it. Tells a live thread from a dead one at a glance. Google shows the same pair. Missing = line drops.
+- Remove / no: Top-answer preview. Needs reading each page, and most pages blocked us when measured for cards (127 of 200).
+
+### News
+- Change: One row for every story on phone and PC (replaces PC tiles + big lead + 2 other shapes). Pictures from the news engine are about 234 px wide, too small for banners, so PC now mixes four layouts. One shape scans straight down and matches the phone.
+- Keep: Source · age first. Freshness and outlet are what you judge news by.
+- Keep: No picture = the site icon in the same square. Rows line up.
+- Keep: Same picture twice = same story, shown once. Built.
+- Remove / no: "Full coverage" grouping of outlets. Needs a similarity cut-off I cannot justify; copies are already folded.
+
+### Science
+- Keep: No pictures; 2-line titles; "PDF" on the source line; other versions line. Built.
+- New: One line: year · journal · cited N. How papers are judged. One batched lookup to OpenAlex (free, already used for paper cards), kept on the PC; must arrive with the results or not show. Speed not measured yet.
+- Keep: Non-papers go to the end. Built.
+- Remove / no: Author lists, cite and export buttons. Long, wraps badly on phone, and one tap away on the page.
+
+### Other situations
+- Videos</b><i>⚑</i></div><div class="r"><div class="sk" style="width:35%"></div><div class="sk" style="width:80%;margin-top:8px"></div><div class="sk" style="width:95%;margin-top:8px"></div></div><div class="r"><div class="sk" style="width:35%"></div><div class="sk" style="width:80%;margin-top:8px"></div><div class="sk" style="width:95%;margin-top:8px"></div></div><div class="r"><div class="sk" style="width:35%"></div><div class="sk" style="width:80%;margin-top:8px"></div><div class="sk" style="width:95%;margin-top:8px"></div></div></div><div class="pc"><div class="tb" style="grid-template-columns:200px 1fr"><b>Loading: Shaped placeholders of that tab (rows, or picture columns). One fade in.
+- Slow engine: Placeholders stay. No error, no empty page.
+- Engine returns nothing or fails: Ask again with a longer limit; then take that kind from the other engines and the Web results (video pages, forum threads, news sites, paper sites).
+- Still nothing of that kind: The Web results for the search, in the Web row layout. Never "no results".
+- Only a few results: Show them; folded row at the bottom with one tap to restore.
+- Everything looks off-topic: A batch never folds all of its results (built).
+- Typo: Same "Showing … / search instead" line, same spot, every tab.
+- One meaning: No pill row on any tab.
+- Dictionary search not asked for: Dictionary pages never appear.
+- Switch tab and back, reload, other device: Same order, same pill, nothing re-sorts.
+- Window resized or sidebar opened: Left edge stays; only the Images column count changes.
+
+Report ids this round answers (fixed.json once built or confirmed): 1796760979162, 1796760993952 (pills); 1796788839364, 1796788931968 (left edge, v249).
