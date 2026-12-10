@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 02:31 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 02:32 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,7 @@ Updated Thu 02:31 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 44: BUILD NOW: approved by Alex 2026-12-10, full brief in wip/ROUND3-BUILD.md (wins over anything older). (Design…. Started Thu 02:18 ET, done by about Thu 02:24 ET.
+Nothing running.
 
 ## Queued next
 
@@ -28,6 +28,7 @@ Updated Thu 02:31 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 02:31 ET · v266 · task 44: Round 3: Videos channel · age and videos only, forum comment counts, science journal · year · citations, empty tabs filled, pill keeps typed words; real engines' answer formats unseen: status `meta`…
 - Thu 01:21 ET · v265 · task -: degoog's new address libre.tigon-cat.ts.net in live-test.ps1 + QUICKSTART
 - Wed 23:17 ET · v247 · UTC task 63: already in main: v247 meanQual restored by #512, bun test 265 pass
 - Wed 23:15 ET · v264 · UTC task 60: cost $2.46 opus-5-5, 46 req, 49% before first edit
@@ -35,7 +36,6 @@ Updated Thu 02:31 ET (made by GitHub on every push to main, no Claude, zero toke
 - Wed 23:08 ET · v241 · task 53: checked: v241 cover was undone by v249 on Alex's ask, no-gap rule custom.css:94 holds, typo line fixed by v262, Images flash guard custom.css:132 in place; pixabay on Web = engine variance in…
 - Wed 22:58 ET · v262 · reports (3 ⚑): typo line back on Images/Videos and on the results edge on every tab; typo answer rides with the results; ⚑ questions now go to NEXT.md "Answers for Alex", restated by the control chat
 - Wed 22:50 ET · v261 · task 61: release.sh commits the lane's work itself and refuses a PR without code, a dirty tree, a failed merge; guard blocks direct merges and duplicate task numbers; new tasks only via `sh lane.sh add…
-- Wed 22:41 ET · v260 · task 62: Wikipedia agent picked at install by probing through WARP; self-check retries once, names the agent, says why an empty engine is empty; engine's own request not visible from the repo
 
 ## PC
 
