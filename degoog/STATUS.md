@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 04:48 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 04:49 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -10,8 +10,6 @@ Nothing.
 
 - Task 42: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 04:43 ET, done by about Thu 04:50 ET.
 - Task 80: Task 77 leftovers (v280 shipped the intent gate, per-topic cold start N=5, top1 fixed and +-3 bound,…. Started Thu 04:43 ET, done by about Thu 04:50 ET.
-- Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
 
 ## Queued next
 
@@ -26,6 +24,7 @@ Nothing.
 - **topbox** · task 24 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
 - **topbox** · task 72 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
 - **topbox** · task 76 (ready): Right expectations before anything loads (Alex 2026-12-10: 'give users good expectations like where they will…
+- **topbox** · task 81 (ready): DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…
 - **typo** · task 78 (waiting): Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…
 
 ## Shipped (newest first)
@@ -41,12 +40,12 @@ Nothing.
 
 ## PC
 
-Last status post Thu 04:29 ET, version v280.
+Last status post Thu 04:48 ET, version v281.
 
 ## Measurements
 
 The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
 
 - probe.m54: `{"v":"v1","n":3,"something":"music.apple.com 98|thebeatles.com 97|open.spotify.com 97|beatlesebooks.com 97|youtube.com 94|paulinoposada.github.io 94|musixmatch.com 94|youtube.com 90","zen password manager":"reddit.com 100|zenproducts.ai 100|zenyourden.com 100|facebook.com 100|zenpasswords.com 100|fosstodon.org 100|1password.community 99|github.com 99","how to play blu ray movies":"pcmag.com 100|acrok.com 100|discussion.fedoraproject.org 100|ign.com 100|popsci.com 100|youtube.com 100|dvdcreator.wondershare.com 100|youtube.com 100"}`
-- probe.m65: `{"v":"v1","n":24,"img":576,"mx":0.008,"pct":"off 11.6 weak 7.6 nul 1.2 lq 0 exp 0 expOn 0"}`
-- probe.m75: `{"v":"v1","n":0,"ok":0,"g":0}`
+- probe.m65: `{"v":"v1","n":32,"img":768,"mx":0.019,"pct":"off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0"}`
+- probe.m75: `{"v":"v1","n":3,"ok":2,"g":1,"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album"}`
