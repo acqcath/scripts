@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:34 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:35 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,6 @@ Nothing.
 ## Running now
 
 - Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:29 ET, done by about Thu 04:07 ET.
-- Task 70: Unstick tasks 54 and 65: both wait on `when: manual` for a PC-side probe that nothing will ever run, so their…. Started Thu 03:26 ET, done by about Thu 04:04 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:54 ET.
 
 ## Queued next
@@ -32,9 +31,9 @@ Nothing.
 - Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
 - Thu 03:45 ET · v271 · task 64: picLoad drops .ct-frame on load on screen too; true shapes everywhere
 - Thu 03:30 ET · v268 · task 68: server reads tab via mtType; real-degoog check and task 44 meta/p50 leftover not done: sandbox blocks engines
+- Thu 03:30 ET · v274 · task 70: 16-probe.js MEAS sets: 54's 3 searches + 32 generic Images searches run by the PC itself once per set version, feed probe.m54 / probe.m65; waits now when: probe.m54.n>=3 / probe.m65.n>=30
 - Thu 03:25 ET · v272 · reports: ⚑ 1796881522305 web-attested keyboard-slip typo fix, 1796889660859 restating question lines dropped, 1796890730049 yes/no verdict only for questions, which also stops the forum-first reorder
 - Thu 03:15 ET · v267 · task 39: top box ranked kp > prod > ai, v229 browser memo removed
-- Thu 02:31 ET · v266 · task 44: Round 3: Videos channel · age and videos only, forum comment counts, science journal · year · citations, empty tabs filled, pill keeps typed words; real engines' answer formats unseen: status `meta`…
 
 ## PC
 
