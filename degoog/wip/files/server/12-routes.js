@@ -510,6 +510,15 @@ export const routes = [
     },
   },
   {
+    // Round 5 weather card (task 85): the place words only; resolved and forecast on this server (server/05-wx)
+    method: "get",
+    path: "/wx",
+    async handler(req) {
+      const p = (new URL(req.url).searchParams.get("p") || "").slice(0, 80);
+      return new Response(JSON.stringify({ w: await wxFor(p) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     method: "get",
     path: "/cmu",
     async handler(req) {

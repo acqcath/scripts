@@ -1617,6 +1617,145 @@ export const aiStatus = (data) => {
 // v172: ct-vision's own chat model answers too when ai-summary has none (server/09 aiAsk), so the AI isn't "off"
 export const aiWith = (st, chat = visChatName) => (st.model ? st : { ...st, model: !!chat() });
 
+// ----- server/05-wx.js: weather card data (Round 5, task 85): place -> position on this server, Open-Meteo forecast -----
+// SNIPPETS.md Round 5 5.1.2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
+// downloaded once, kept in the data dir, refreshed monthly); Open-Meteo's geocoder only for a place not in it (then
+// kept forever in wx-geo.json). Only a position rounded to 0.1° (~10 km) goes to Open-Meteo; replies are cached per
+// position 15 min, and the last one stays as the answer (its own "as of" time) when Open-Meteo doesn't answer.
+import zlib from "node:zlib";
+const GEO_ZIP = "https://download.geonames.org/export/dump/cities15000.zip";
+const GEO_A1 = "https://download.geonames.org/export/dump/admin1CodesASCII.txt";
+const wxNorm = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[.'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+// The one file of a GeoNames zip (stored or deflated), or "" -> text
+export const unzipOne = (buf) => {
+  try {
+    const b = Buffer.from(buf);
+    let e = b.length - 22;
+    while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--;
+    if (e < 0) return "";
+    const cd = b.readUInt32LE(e + 16);
+    if (b.readUInt32LE(cd) !== 0x02014b50) return "";
+    const meth = b.readUInt16LE(cd + 10), size = b.readUInt32LE(cd + 20), loc = b.readUInt32LE(cd + 42);
+    if (b.readUInt32LE(loc) !== 0x04034b50) return "";
+    const start = loc + 30 + b.readUInt16LE(loc + 26) + b.readUInt16LE(loc + 28);
+    const data = b.subarray(start, start + size);
+    return (meth === 8 ? zlib.inflateRawSync(data) : data).toString("utf8");
+  } catch { return ""; }
+};
+// cities15000.txt (+ admin1CodesASCII.txt) -> { cities: [[name, cc, a1code, a1name, lat, lon, pop]], by: Map(norm -> [i]) }
+export const geoIndex = (txt, a1txt = "") => {
+  const a1 = new Map();
+  for (const l of String(a1txt).split("\n")) { const c = l.split("\t"); if (c.length >= 3) a1.set(c[0], c[2] || c[1]); }
+  const cities = [], by = new Map();
+  const add = (k, i) => { if (!k || k.length < 2 || k.length > 40) return; const a = by.get(k); if (!a) by.set(k, [i]); else if (a[a.length - 1] !== i) a.push(i); };
+  for (const l of String(txt).split("\n")) {
+    const c = l.split("\t");
+    if (c.length < 15 || c[6] !== "P") continue;
+    const lat = Number(c[4]), lon = Number(c[5]), pop = Number(c[14]) || 0;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const i = cities.length;
+    cities.push([c[1], c[8], c[10], a1.get(`${c[8]}.${c[10]}`) || "", lat, lon, pop]);
+    add(wxNorm(c[1]), i); add(wxNorm(c[2]), i);
+    // other names in Latin letters only ("NYC", "St. Louis", "Philly"); other scripts never come from an English search
+    for (const n of String(c[3] || "").split(",")) if (/^[A-Za-z .'’-]+$/.test(n)) add(wxNorm(n), i);
+  }
+  return { cities, by };
+};
+const REGION = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
+const ccName = (cc) => { try { return (REGION && REGION.of(cc)) || cc; } catch { return cc; } };
+const CC_ALIAS = { usa: "US", us: "US", america: "US", uk: "GB", england: "GB", scotland: "GB", wales: "GB", britain: "GB" };
+// Does a qualifier ("pa", "pennsylvania", "france", "uk") name this city's state or country?
+const qualOk = (c, ql) => {
+  if (!ql) return true;
+  if (CC_ALIAS[ql]) return c[1] === CC_ALIAS[ql];
+  if (ql.length === 2 && c[1] === "US" && c[2].toLowerCase() === ql) return true;
+  if (ql.length === 2 && c[1].toLowerCase() === ql) return true;
+  return wxNorm(c[3]) === ql || wxNorm(ccName(c[1])) === ql;
+};
+export const placeLabel = (name, cc, a1code, a1name) => (cc === "US" ? `${name}, ${a1code || a1name}` : `${name}, ${ccName(cc)}`).replace(/, $/, "");
+// "pittsburgh", "pittsburgh pa", "paris france", "st louis missouri", "nyc" -> the most populous city that matches
+export const placeIn = (idx, place) => {
+  if (!idx || !idx.by) return null;
+  const w = wxNorm(place).split(" ").filter(Boolean);
+  if (!w.length || w.length > 6) return null;
+  for (let k = 0; k <= Math.min(3, w.length - 1); k++) {
+    const name = w.slice(0, w.length - k).join(" "), ql = w.slice(w.length - k).join(" ");
+    const hits = (idx.by.get(name) || []).map((i) => idx.cities[i]).filter((c) => qualOk(c, ql));
+    if (!hits.length) continue;
+    const c = hits.sort((a, b) => b[6] - a[6])[0];
+    return { label: placeLabel(c[0], c[1], c[2], c[3]), lat: c[4], lon: c[5] };
+  }
+  return null;
+};
+let GEO = null, _geoLoad = null;
+const geoFile = () => `${DIR}/geo-cities.txt`, a1File = () => `${DIR}/geo-admin1.txt`;
+const geoLoad = () => _geoLoad || (_geoLoad = (async () => {
+  let txt = "", a1 = "", fresh = false;
+  try { const st = fs.statSync(geoFile()); fresh = Date.now() - st.mtimeMs < 30 * 86400000; txt = fs.readFileSync(geoFile(), "utf8"); a1 = fs.readFileSync(a1File(), "utf8"); } catch {}
+  if (!fresh || !txt) {
+    try {
+      const r = await (_fetch || fetch)(GEO_ZIP, { signal: AbortSignal.timeout(60000) });
+      const t = r && r.ok ? unzipOne(await r.arrayBuffer()) : "";
+      const ra = await net(GEO_A1, { timeout: 30000, max: 2_000_000 });
+      if (t.length > 1_000_000 && ra.status === 200) { txt = t; a1 = ra.text; fs.writeFileSync(geoFile(), txt); fs.writeFileSync(a1File(), a1); why("wxgeo", "downloaded"); }
+      else why("wxgeo", `download failed (${r ? r.status : "no answer"})`);
+    } catch (e) { why("wxgeo", `download error: ${String(e && e.message || e).slice(0, 60)}`); }
+  }
+  if (txt) GEO = geoIndex(txt, a1);
+  _geoLoad = null;
+  return GEO;
+})());
+if (!process.env.CT_NO_TIMERS) setTimeout(() => geoLoad().catch(() => {}), 20000);
+// Places not in the cities file: Open-Meteo's geocoder, asked once per place, kept forever (a null too, for a day)
+const gcFile = () => `${DIR}/wx-geo.json`;
+let GC = null;
+const gcRead = () => { if (GC) return GC; try { GC = JSON.parse(fs.readFileSync(gcFile(), "utf8")) || {}; } catch { GC = {}; } return GC; };
+const geocode = async (place, now = Date.now()) => {
+  const k = wxNorm(place), gc = gcRead();
+  if (gc[k] && (gc[k].v || now - gc[k].t < 86400000)) return gc[k].v;
+  const w = k.split(" ");
+  let v = null;
+  for (let n = 0; n <= Math.min(2, w.length - 1) && !v; n++) {
+    const name = w.slice(0, w.length - n).join(" "), ql = w.slice(w.length - n).join(" ");
+    const r = await net(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`, { timeout: 3000, max: 200000, accept: "application/json" });
+    let res = [];
+    try { res = r.status === 200 ? JSON.parse(r.text).results || [] : []; } catch {}
+    const hits = res.filter((x) => x && Number.isFinite(x.latitude) && /^PPL/.test(String(x.feature_code || "PPL")) && qualOk([x.name, String(x.country_code || ""), "", String(x.admin1 || ""), 0, 0, 0], ql));
+    const c = hits.sort((a, b) => (b.population || 0) - (a.population || 0))[0];
+    if (c) v = { label: placeLabel(String(c.name), String(c.country_code || ""), "", String(c.admin1 || "")), lat: c.latitude, lon: c.longitude };
+    if (r.status !== 200) break;
+  }
+  gc[k] = { t: now, v };
+  try { fs.writeFileSync(gcFile(), JSON.stringify(gc)); } catch {}
+  return v;
+};
+// Open-Meteo's reply -> the card's data (°C; the page converts): now, the next 24 hours, 7 days
+export const wxShape = (j) => {
+  const c = j && j.current, h = j && j.hourly, d = j && j.daily;
+  if (!c || !h || !d || !Array.isArray(h.time) || !Array.isArray(d.time) || !Number.isFinite(c.temperature_2m)) return null;
+  const i0 = Math.max(0, h.time.findIndex((t) => t > c.time));
+  const hours = h.time.slice(i0, i0 + 24).map((t, k) => ({ t, c: h.temperature_2m[i0 + k], code: h.weather_code[i0 + k], p: (h.precipitation_probability || [])[i0 + k] ?? null, day: (h.is_day || [])[i0 + k] ?? 1 }));
+  const days = d.time.slice(0, 7).map((t, k) => ({ d: t, hi: d.temperature_2m_max[k], lo: d.temperature_2m_min[k], code: d.weather_code[k], p: (d.precipitation_probability_max || [])[k] ?? null }));
+  return { now: { t: c.time, c: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, day: c.is_day ?? 1 }, hours, days };
+};
+const _wx = new Map();
+export const wxFor = async (place, now = Date.now()) => {
+  const p = String(place || "").trim().slice(0, 80);
+  if (!p) return null;
+  let at = placeIn(GEO, p);
+  if (!at && !GEO) { await Promise.race([geoLoad(), new Promise((r) => setTimeout(r, 1500))]); at = placeIn(GEO, p); }
+  if (!at) at = await geocode(p, now);
+  if (!at) return why("wx", "place not found");
+  const lat = Math.round(at.lat * 10) / 10, lon = Math.round(at.lon * 10) / 10, key = `${lat},${lon}`;
+  const hit = _wx.get(key);
+  if (hit && now - hit.at < 900000) return { place: at.label, ...hit };
+  const r = await net(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`, { timeout: 2500, max: 300000, accept: "application/json" });
+  let w = null;
+  try { w = r.status === 200 ? wxShape(JSON.parse(r.text)) : null; } catch {}
+  why("wx", r.status !== 200 ? `Open-Meteo ${r.status ? `http ${r.status}` : "no answer"}` : w ? "ok" : "reply not understood");
+  if (w) { const v = { at: now, ...w }; _wx.set(key, v); if (_wx.size > 200) _wx.delete(_wx.keys().next().value); return { place: at.label, ...v }; }
+  return hit ? { place: at.label, ...hit } : null; // Open-Meteo down: the last answer, with its own time
+};
 // ----- server/06-seo.js: anti-SEO auto-Lower -----
 // ===== Anti-SEO auto-Lower =====
 // Each search's first page sends its signs (core seoSigns: copies, stale "best 20XX" lists, the reranker's
@@ -5580,6 +5719,15 @@ export const routes = [
     },
   },
   {
+    // Round 5 weather card (task 85): the place words only; resolved and forecast on this server (server/05-wx)
+    method: "get",
+    path: "/wx",
+    async handler(req) {
+      const p = (new URL(req.url).searchParams.get("p") || "").slice(0, 80);
+      return new Response(JSON.stringify({ w: await wxFor(p) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     method: "get",
     path: "/cmu",
     async handler(req) {
@@ -7171,8 +7319,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v298
-const CT_VER = "v298";
+// clean-titles v299
+const CT_VER = "v299";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8617,6 +8765,66 @@ const sportsAnswer = (g, now = Date.now()) => {
   return { kind: "sports", label: g.league || "", live: g.state === "in", status, teams: [g.away, g.home], showScore: g.state !== "pre", detail: [when, rec].filter(Boolean).join(" · "), copy: g.state === "pre" ? "" : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr}` };
 };
 
+// ----- Weather card (Round 5 5.1.2, task 85) from the server's /wx ({place, at, now, hours, days}, °C) -----
+// Condition words and icon by WMO code (Open-Meteo's weather_code)
+const wxCond = (code, day = 1) => {
+  const c = Number(code);
+  const n = day ? "" : "n";
+  if (c === 0) return ["Clear", day ? "sun" : "moon"];
+  if (c === 1) return ["Mostly clear", day ? "sun" : "moon"];
+  if (c === 2) return ["Partly cloudy", `part${n}`];
+  if (c === 3) return ["Cloudy", "cloud"];
+  if (c === 45 || c === 48) return ["Fog", "fog"];
+  if (c >= 51 && c <= 57) return ["Drizzle", "rain"];
+  if (c === 66 || c === 67) return ["Freezing rain", "rain"];
+  if (c >= 61 && c <= 65) return [c === 65 ? "Heavy rain" : "Rain", "rain"];
+  if (c >= 71 && c <= 77) return [c === 75 ? "Heavy snow" : "Snow", "snow"];
+  if (c >= 80 && c <= 82) return ["Showers", "rain"];
+  if (c === 85 || c === 86) return ["Snow showers", "snow"];
+  if (c >= 95) return ["Thunderstorms", "storm"];
+  return ["", "cloud"];
+};
+// °F on devices whose region uses it (US and a few others), °C everywhere else
+const wxFahr = (locale) => /-(US|LR|MM|BS|BZ|KY|PW|FM|MH)\b/i.test(String(locale || ""));
+const wxHour = (iso) => { const h = Number(String(iso).slice(11, 13)); return Number.isFinite(h) ? `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}` : ""; };
+const wxDay = (ymd) => { const t = Date.parse(`${ymd}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) : ""; };
+const SNOWY = (code) => (code >= 71 && code <= 77) || code === 85 || code === 86;
+const wxAnswer = (w, { f = true, now = Date.now() } = {}) => {
+  if (!w || !w.now || !Array.isArray(w.hours) || !Array.isArray(w.days) || w.days.length < 2 || w.hours.length < 12 || !Number.isFinite(w.now.c)) return null;
+  const T = (c) => (Number.isFinite(c) ? Math.round(f ? c * 9 / 5 + 32 : c) : null);
+  const deg = (c) => (T(c) == null ? "" : `${T(c)}°`);
+  const pct = (p) => (Number.isFinite(p) && p >= 20 ? `${Math.round(p / 10) * 10}%` : "");
+  const [cond, icon] = wxCond(w.now.code, w.now.day);
+  const today = w.days[0];
+  // One plain line only when it matters: precipitation >= 50% in the next 12 hours (when it starts, or until when if
+  // it's already falling); else nothing
+  let line = "";
+  const h12 = w.hours.slice(0, 12), wet = (h) => Number.isFinite(h.p) && h.p >= 50;
+  const first = h12.findIndex(wet);
+  if (first >= 0) {
+    const word = SNOWY(h12[first].code) || SNOWY(w.now.code) ? "Snow" : "Rain", max = Math.max(...h12.slice(first).map((h) => h.p || 0));
+    const nowWet = /rain|snow|storm/.test(icon);
+    const stop = h12.findIndex((h, i) => i > first && !wet(h));
+    if (!nowWet) line = `${word} from ${wxHour(h12[first].t)}, ${Math.round(max / 10) * 10}%`;
+    else if (stop > 0) line = `${word} until ${wxHour(h12[stop].t)}`;
+  }
+  const cell = (h) => { const [, ic] = wxCond(h.code, h.day); return { h: wxHour(h.t), icon: ic, t: deg(h.c), p: pct(h.p) }; };
+  const every = (n, k) => w.hours.filter((_, i) => i % n === 0).slice(0, k).map(cell);
+  // Week: one shared scale for every row's low-high bar (the week read in one look), today's now dot on it
+  const days = w.days.slice(0, 7).filter((d) => Number.isFinite(d.hi) && Number.isFinite(d.lo));
+  const lo = Math.min(...days.map((d) => d.lo), w.now.c), hi = Math.max(...days.map((d) => d.hi), w.now.c), span = Math.max(1, hi - lo);
+  const frac = (x) => Math.round(((x - lo) / span) * 1000) / 1000;
+  const week = days.map((d, i) => ({ name: i === 0 ? "Today" : wxDay(d.d), icon: wxCond(d.code, 1)[1], p: pct(d.p), lo: deg(d.lo), hi: deg(d.hi), a: frac(d.lo), b: frac(d.hi), ...(i === 0 ? { dot: frac(Math.min(Math.max(w.now.c, d.lo), d.hi)) } : {}) }));
+  const at = Number.isFinite(w.at) ? new Date(w.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  const stale = Number.isFinite(w.at) && now - w.at > 3600000;
+  return {
+    kind: "wx", label: w.place || "", src: `Open-Meteo · ${stale ? "as of " : ""}${at}`, unit: f ? "F" : "C",
+    value: deg(w.now.c), icon, cond: [cond, Number.isFinite(w.now.feels) ? `Feels like ${deg(w.now.feels)}` : ""].filter(Boolean).join(" · "),
+    hi: deg(today.hi), lo: deg(today.lo), line, h2: every(2, 12), h3: every(3, 8), week,
+    copy: `${deg(w.now.c)}${f ? "F" : "C"}${cond ? `, ${cond}` : ""}, ${w.place || ""}`.replace(/, $/, ""),
+  };
+};
+
 // ----- Knowledge panel (spec 3): which searches ask for one, and whether the results back it up -----
 // Short name-like searches only: no question, task, shopping or command words (those want results or an answer)
 const KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|does|did|can|could|should|will|define|weather|time|best|top|cheap|buy|download|install|watch|play|login|log|sign|free|near|latest|new)\b|\b(?:vs|versus|or|near me|review|reviews|price|prices|deal|deals|stock|tutorial|login|error|errors|support|setup|fix|not working|lyrics|meaning|tickets|hours|menu|coupon|codes?|app|apk|wallpaper|jobs|careers|salary|today|tonight|score|schedule|news|recipe|pdf|reddit)\b/i;
@@ -9307,7 +9515,7 @@ const predPick = (vals, tol = 0) => {
   return hits / a.length >= PRED_RATE ? best : null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -10682,7 +10890,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();
@@ -10714,6 +10922,9 @@ const glance = () => {
   try { q = (new URL(location.href).searchParams.get("q") || "").trim(); } catch {}
   const bang = bangFor(q);
   if (!bang) return;
+  // Round 5 (task 85): weather is our own card (server /wx, page/09 wxVal); degoog's weather plugin only if ours has
+  // nothing for this place
+  { const e = early.get("wx"); if (/^!weather /.test(bang) && e && e.key === searchId() && e.data !== null && !(e.data && !e.data.w)) return; }
   const good = [...g.querySelectorAll(".command-result")].some((c) => c.style.display !== "none" && c.parentElement?.style.display !== "none" && !/^\s*Usage:/.test(c.textContent));
   if (good) return;
   const put = (html) => {
@@ -10752,6 +10963,20 @@ const cardCheck = () => {
   const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel && !e.dataset.ctHide).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
   if (titles.length < 4) return; // results still coming
   cardChecked = key;
+  // Our weather card (task 85) gets the same check: a place the results don't agree on is asked again for their
+  // subject and redrawn at the same size; wrong again or none -> the card goes
+  const wb = m[1] === "weather" && g.querySelector(":scope > .ct-ans[data-kind=wx]:not(.ct-wx-wait)");
+  if (wb && wb._wx) {
+    const subj = CT.resultsSubject(titles, new RegExp(`^(${m[1]}|${WX.source.replace(/\\b/g, "")}|hourly|daily|radar|day|days|week)$`, "i"));
+    if (!CT.cardOff(wb._wx.label, m[2], subj)) return;
+    bridge("wx", { p: subj.slice(0, 80) }).then((j) => {
+      if (!sameSearch(key) || !wb.isConnected) return;
+      const a = j && j.w ? wxVal(j.w) : null;
+      if (!a || CT.cardOff(a.label, m[2], subj)) { wb.remove(); return; }
+      ansVal = a; wb.replaceWith(ansCard(a));
+    }, () => {});
+    return;
+  }
   const c = [...g.querySelectorAll(".command-result")].find((x) => x.style.display !== "none" && x.querySelector("h3, h4"));
   if (!c) return;
   const head = c.querySelector(".weather-location, h3, h4")?.textContent || "";
@@ -10787,7 +11012,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -10839,7 +11064,11 @@ const earlyStart = () => {
     const cq = SHOW.ans !== false && cmuQ(q);
     if (cq && cq.level) ask("cmu", key, { id: cq.id });
     // A team's game (ESPN): short searches made of words only go to this server, which knows the team names
-    if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
+    // Round 5 weather card (task 85): only the place words are sent; this server finds the place and asks Open-Meteo
+    // with a rounded position. Asked now, in parallel with the engines (~0.2 s vs ~1 s), so it's in hand for the results.
+    const wb = SHOW.ans !== false && bangFor(q), wm = wb && /^!weather\s+(.+)$/.exec(wb);
+    if (wm) ask("wx", key, { p: wm[1].slice(0, 80) });
+    else if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
@@ -13114,6 +13343,7 @@ const ansCard = (a) => {
     { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
+  else if (a.kind === "wx") wxBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
     if (a.swatch) { const sw = mk("span", "ct-ans-sw"); sw.style.background = a.swatch; v.append(sw); }
@@ -13160,6 +13390,76 @@ const ansCard = (a) => {
     if (a.prof) box.append(people, facts); else box.append(facts, people);
   }
   return box;
+};
+// ===== Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip) =====
+// Head: the place in title size, source + time at the right. Value row: condition icon, the temperature in value size
+// (its unit is a button: °F/°C, kept per device), condition + feels like, today's high/low at the right. One line only
+// when rain or snow matters in the next 12 h. Hourly strip (PC 12 x 2 h, phone 8 x 3 h: both drawn, CSS picks), then
+// the week on one shared scale. Every part has a fixed height, so the card is one size whatever the data.
+const WXI = {
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="#f9e2af"/><g stroke="#f9e2af" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.6A7 7 0 0 1 15.5 3.5z" fill="#f9e2af"/></svg>',
+  part: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.6" fill="#f9e2af"/><g stroke="#f9e2af" stroke-width="1.6" stroke-linecap="round"><path d="M9 2.4v1.5M2.4 9h1.5M4.3 4.3l1.1 1.1M13.7 4.3l-1.1 1.1"/></g><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9399b2"/></svg>',
+  partn: '<svg viewBox="0 0 24 24"><path d="M10.5 3a6 6 0 1 0 3.6 9.6A5 5 0 0 1 10.5 3z" fill="#f9e2af"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9399b2"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24"><path d="M6.5 19h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 19z" fill="#9399b2"/></svg>',
+  fog: '<svg viewBox="0 0 24 24"><path d="M6.5 13h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 13z" fill="#9399b2"/><g stroke="#9399b2" stroke-width="1.8" stroke-linecap="round"><path d="M4 16.5h16M6 20h12"/></g></svg>',
+  rain: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><g stroke="#89b4fa" stroke-width="1.8" stroke-linecap="round"><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/></g></svg>',
+  snow: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><g fill="#cdd6f4"><circle cx="8" cy="18" r="1.3"/><circle cx="12.5" cy="20" r="1.3"/><circle cx="17" cy="18" r="1.3"/></g></svg>',
+  storm: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><path d="M12.5 13.5l-3 5h2.6l-1.3 4 4.2-5.6h-2.7l1.4-3.4z" fill="#f9e2af"/></svg>',
+};
+const wxIco = (k, cls) => { const s = mk("span", `ct-wx-i ${cls}`); s.innerHTML = WXI[k] || WXI.cloud; s.setAttribute("aria-hidden", "true"); return s; };
+const wxF = () => { try { const v = localStorage.getItem("ct-wx-unit"); if (v === "F" || v === "C") return v === "F"; } catch {} return CT.wxFahr(navigator.language); };
+const wxVal = (w) => { const a = CT.wxAnswer(w, { f: wxF() }); if (a) a.raw = w; return a; };
+const wxBody = (box, label, a) => {
+  box._wx = a;
+  label.classList.add("ct-wx-head");
+  label.querySelector(".ct-ans-l").textContent = a.label;
+  label.append(mk("span", "ct-wx-src", a.src || ""));
+  if (a.wait) { box.classList.add("ct-wx-wait"); box.append(mk("div", "ct-wx-ph")); return; }
+  const now = mk("div", "ct-wx-now");
+  const t = mk("span", "ct-wx-t", a.value.replace(/°$/, "")); // "41" + the "°F" button
+  const u = mk("button", "ct-wx-unit", `°${a.unit}`); u.type = "button"; u.setAttribute("aria-label", `Show in °${a.unit === "F" ? "C" : "F"}`);
+  const left = mk("div", "ct-wx-l"); left.append(t, u);
+  const mid = mk("div", "ct-wx-m"); mid.append(mk("div", "ct-wx-cond", a.cond), mk("div", "ct-wx-hl", `H ${a.hi}  L ${a.lo}`));
+  now.append(wxIco(a.icon, "ct-wx-big"), left, mid);
+  box.append(now);
+  if (a.line) box.append(mk("div", "ct-wx-line", a.line));
+  for (const [cls, cells] of [["ct-wx-h2", a.h2], ["ct-wx-h3", a.h3]]) {
+    const row = mk("div", `ct-wx-hours ${cls}`);
+    for (const c of cells) { const it = mk("div", "ct-wx-hr"); it.append(mk("span", "ct-wx-hh", c.h), wxIco(c.icon, "ct-wx-sm"), mk("span", "ct-wx-ht", c.t), mk("span", "ct-wx-hp", c.p)); row.append(it); }
+    box.append(row);
+  }
+  const wk = mk("div", "ct-wx-week");
+  for (const d of a.week) {
+    const r = mk("div", "ct-wx-day");
+    const bar = mk("span", "ct-wx-bar"), fill = mk("span", "ct-wx-fill");
+    fill.style.left = `${d.a * 100}%`; fill.style.right = `${(1 - d.b) * 100}%`; bar.append(fill);
+    if (d.dot != null) { const dot = mk("span", "ct-wx-dot"); dot.style.left = `${d.dot * 100}%`; bar.append(dot); }
+    r.append(mk("span", "ct-wx-dn", d.name), wxIco(d.icon, "ct-wx-sm"), mk("span", "ct-wx-hp", d.p), mk("span", "ct-wx-lo", d.lo), bar, mk("span", "ct-wx-hi", d.hi));
+    wk.append(r);
+  }
+  box.append(wk);
+};
+// The unit button: °F <-> °C, kept on this device; the card is redrawn in place at the same size
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".ct-wx-unit");
+  const box = b && b.closest(".ct-ans[data-kind=wx]");
+  if (!box || !box._wx || !box._wx.raw) return;
+  e.preventDefault(); e.stopPropagation();
+  try { localStorage.setItem("ct-wx-unit", box._wx.unit === "F" ? "C" : "F"); } catch {}
+  const a = wxVal(box._wx.raw);
+  if (!a) return;
+  ansVal = a; const n = ansCard(a); box.replaceWith(n); n.querySelector(".ct-wx-unit")?.focus();
+}, true);
+// The forecast came after the results were drawn: the reserved card is filled in place (same size), or goes if none
+const wxFill = (key) => {
+  if (searchId() !== key) return;
+  const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=wx].ct-wx-wait");
+  const e = early.get("wx"), a = e && e.key === key && e.data && e.data.w ? wxVal(e.data.w) : null;
+  if (!box) { if (!a) safe("glance", glance); return; } // none for this place: degoog's weather card, if before the results
+  if (!a) { box.remove(); if (ansVal && ansVal.kind === "wx") ansVal = null; return; }
+  ansVal = a; box.replaceWith(ansCard(a));
+  spdMark("box");
 };
 // Live game: score and status refreshed in place (same size: tabular digits, fixed logo boxes) while the game is on
 // and this tab is visible, every 60 s: the server keeps a live game for 60 s, so asking more often gets the same.
@@ -13699,7 +13999,13 @@ const ansPass = () => {
     if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
-    else { const sp = ready("sports", key); if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); } }
+    else {
+      // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size
+      const wx = early.get("wx");
+      if (wx && wx.key === key && wx.data === undefined) ansVal = { kind: "wx", wait: true, label: (() => { try { return JSON.parse(wx.sig).p; } catch { return ""; } })(), src: "Open-Meteo" };
+      else if (wx && wx.key === key && wx.data && wx.data.w) ansVal = wxVal(wx.data.w);
+      if (!ansVal) { const sp = ready("sports", key); if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); } }
+    }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
     let pg = 1;
@@ -15688,6 +15994,53 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sp-abbr { font-size: 15px; line-height: 20px; }
 .ct-sp-score { min-width: 1.3em; text-align: center; }
 .ct-sp-dash { color: var(--text-secondary); font-size: 15px; }
+/* ===== Weather card (Round 5 5.1.2, task 85; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
+   answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
+   the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
+.ct-ans[data-kind=wx] { cursor: default; }
+.ct-ans-label.ct-wx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
+.ct-wx-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ct-wx-src { flex: none; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-wx-ph { height: 424px; }
+.ct-wx-i { display: inline-block; flex: none; }
+.ct-wx-i svg { display: block; width: 100%; height: 100%; }
+.ct-wx-big { width: 40px; height: 40px; }
+.ct-wx-sm { width: 24px; height: 24px; }
+.ct-wx-now { display: flex; align-items: center; gap: 12px; height: 48px; margin-top: 8px; }
+.ct-wx-l { display: flex; align-items: flex-start; flex: none; }
+.ct-wx-t { font-size: 40px; line-height: 48px; font-weight: 400; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-wx-unit { margin: 6px 0 0 0; padding: 0 2px 0 0; border: 0; background: none; font: inherit; font-size: 15px; line-height: 20px; color: var(--text-secondary); cursor: pointer; border-radius: 4px; }
+.ct-wx-unit:hover { color: var(--text-link); }
+.ct-wx-m { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 20px; }
+.ct-wx-cond { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-primary); }
+.ct-wx-hl { flex: none; white-space: pre; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ct-wx-line { margin-top: 8px; font-size: 15px; line-height: 20px; color: var(--text-primary); }
+.ct-wx-hours { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: 16px; }
+.ct-wx-h3 { display: none; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.ct-wx-hr { display: flex; flex-direction: column; align-items: center; gap: 2px; height: 84px; font-variant-numeric: tabular-nums; }
+.ct-wx-hh { font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
+.ct-wx-ht { font-size: 15px; line-height: 20px; color: var(--text-primary); }
+.ct-wx-hp { min-height: 16px; font-size: 12px; line-height: 16px; color: #89b4fa; font-variant-numeric: tabular-nums; }
+.ct-wx-week { margin-top: 16px; }
+.ct-wx-day { display: grid; grid-template-columns: 52px 24px 36px 40px minmax(0, 1fr) 40px; align-items: center; gap: 12px; height: 36px; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ct-wx-dn { color: var(--text-primary); }
+.ct-wx-lo { text-align: right; color: var(--text-secondary); }
+.ct-wx-hi { color: var(--text-primary); }
+.ct-wx-bar { position: relative; height: 4px; border-radius: 2px; background: var(--bg-light); }
+.ct-wx-fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--text-secondary); }
+.ct-wx-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--text-primary); box-shadow: 0 0 0 2px var(--bg); }
+@media (max-width: 767px) {
+  .ct-wx-big { width: 36px; height: 36px; }
+  .ct-wx-now { height: 44px; }
+  .ct-wx-t { font-size: 36px; line-height: 44px; }
+  .ct-wx-unit { margin-top: 4px; }
+  .ct-wx-m { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+  .ct-wx-cond, .ct-wx-hl { font-size: 14px; line-height: 20px; }
+  .ct-wx-h2 { display: none; }
+  .ct-wx-h3 { display: grid; }
+  .ct-wx-day { grid-template-columns: 44px 24px 32px 36px minmax(0, 1fr) 36px; gap: 10px; }
+  .ct-wx-ph { height: 420px; }
+}
 .ct-live-dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #e5484d; vertical-align: middle; }
 @media (prefers-reduced-motion: no-preference) { .ct-live-dot { animation: ctLive 1.6s ease-in-out infinite; } .ct-sp-logo img { transition: opacity var(--ct-dur) var(--ct-ease); } }
 @media (prefers-reduced-motion: reduce) { .ct-sp-logo img { transition: none; } }
@@ -16811,7 +17164,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v298): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v299): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

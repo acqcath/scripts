@@ -681,3 +681,4 @@ Boards: https://claude.ai/artifact/1x4D4K7AS5bi8dpwBtdMCz (artifact "Top box rou
 Alex 2026-12-10: "i want flight card btw" (decided: build the flight card; it needs a key Alex creates, ask for it only when the card is built and has a place to paste it). T1-T3 still open.
 Alex 2026-12-10: "i agree with flat card" (T2 decided: flat, no sky gradient). T1 and T3 still open.
 Alex 2026-12-10: "yeah drwaing looks good af dude. the flat tcard pick" (on a chat drawing of the pick: flat card, 36 px value number, hourly strip). So T1 = value size, T2 = flat, T3 = strip: all decided, Round 5 is APPROVED to build, flights included.
+Built (task 85): weather v299 (server/05-wx, answers wxAnswer, page/09 wxBody; value 40/48 PC 36/44 phone; card ~480 px incl. the rain line). Next in order: stocks, sports polish, converter (currency + units + time), dictionary, recipes, films, packages, flights.

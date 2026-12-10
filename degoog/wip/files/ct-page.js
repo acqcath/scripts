@@ -1,5 +1,5 @@
-// clean-titles v298
-const CT_VER = "v298";
+// clean-titles v299
+const CT_VER = "v299";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1444,6 +1444,66 @@ const sportsAnswer = (g, now = Date.now()) => {
   return { kind: "sports", label: g.league || "", live: g.state === "in", status, teams: [g.away, g.home], showScore: g.state !== "pre", detail: [when, rec].filter(Boolean).join(" · "), copy: g.state === "pre" ? "" : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr}` };
 };
 
+// ----- Weather card (Round 5 5.1.2, task 85) from the server's /wx ({place, at, now, hours, days}, °C) -----
+// Condition words and icon by WMO code (Open-Meteo's weather_code)
+const wxCond = (code, day = 1) => {
+  const c = Number(code);
+  const n = day ? "" : "n";
+  if (c === 0) return ["Clear", day ? "sun" : "moon"];
+  if (c === 1) return ["Mostly clear", day ? "sun" : "moon"];
+  if (c === 2) return ["Partly cloudy", `part${n}`];
+  if (c === 3) return ["Cloudy", "cloud"];
+  if (c === 45 || c === 48) return ["Fog", "fog"];
+  if (c >= 51 && c <= 57) return ["Drizzle", "rain"];
+  if (c === 66 || c === 67) return ["Freezing rain", "rain"];
+  if (c >= 61 && c <= 65) return [c === 65 ? "Heavy rain" : "Rain", "rain"];
+  if (c >= 71 && c <= 77) return [c === 75 ? "Heavy snow" : "Snow", "snow"];
+  if (c >= 80 && c <= 82) return ["Showers", "rain"];
+  if (c === 85 || c === 86) return ["Snow showers", "snow"];
+  if (c >= 95) return ["Thunderstorms", "storm"];
+  return ["", "cloud"];
+};
+// °F on devices whose region uses it (US and a few others), °C everywhere else
+const wxFahr = (locale) => /-(US|LR|MM|BS|BZ|KY|PW|FM|MH)\b/i.test(String(locale || ""));
+const wxHour = (iso) => { const h = Number(String(iso).slice(11, 13)); return Number.isFinite(h) ? `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}` : ""; };
+const wxDay = (ymd) => { const t = Date.parse(`${ymd}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) : ""; };
+const SNOWY = (code) => (code >= 71 && code <= 77) || code === 85 || code === 86;
+const wxAnswer = (w, { f = true, now = Date.now() } = {}) => {
+  if (!w || !w.now || !Array.isArray(w.hours) || !Array.isArray(w.days) || w.days.length < 2 || w.hours.length < 12 || !Number.isFinite(w.now.c)) return null;
+  const T = (c) => (Number.isFinite(c) ? Math.round(f ? c * 9 / 5 + 32 : c) : null);
+  const deg = (c) => (T(c) == null ? "" : `${T(c)}°`);
+  const pct = (p) => (Number.isFinite(p) && p >= 20 ? `${Math.round(p / 10) * 10}%` : "");
+  const [cond, icon] = wxCond(w.now.code, w.now.day);
+  const today = w.days[0];
+  // One plain line only when it matters: precipitation >= 50% in the next 12 hours (when it starts, or until when if
+  // it's already falling); else nothing
+  let line = "";
+  const h12 = w.hours.slice(0, 12), wet = (h) => Number.isFinite(h.p) && h.p >= 50;
+  const first = h12.findIndex(wet);
+  if (first >= 0) {
+    const word = SNOWY(h12[first].code) || SNOWY(w.now.code) ? "Snow" : "Rain", max = Math.max(...h12.slice(first).map((h) => h.p || 0));
+    const nowWet = /rain|snow|storm/.test(icon);
+    const stop = h12.findIndex((h, i) => i > first && !wet(h));
+    if (!nowWet) line = `${word} from ${wxHour(h12[first].t)}, ${Math.round(max / 10) * 10}%`;
+    else if (stop > 0) line = `${word} until ${wxHour(h12[stop].t)}`;
+  }
+  const cell = (h) => { const [, ic] = wxCond(h.code, h.day); return { h: wxHour(h.t), icon: ic, t: deg(h.c), p: pct(h.p) }; };
+  const every = (n, k) => w.hours.filter((_, i) => i % n === 0).slice(0, k).map(cell);
+  // Week: one shared scale for every row's low-high bar (the week read in one look), today's now dot on it
+  const days = w.days.slice(0, 7).filter((d) => Number.isFinite(d.hi) && Number.isFinite(d.lo));
+  const lo = Math.min(...days.map((d) => d.lo), w.now.c), hi = Math.max(...days.map((d) => d.hi), w.now.c), span = Math.max(1, hi - lo);
+  const frac = (x) => Math.round(((x - lo) / span) * 1000) / 1000;
+  const week = days.map((d, i) => ({ name: i === 0 ? "Today" : wxDay(d.d), icon: wxCond(d.code, 1)[1], p: pct(d.p), lo: deg(d.lo), hi: deg(d.hi), a: frac(d.lo), b: frac(d.hi), ...(i === 0 ? { dot: frac(Math.min(Math.max(w.now.c, d.lo), d.hi)) } : {}) }));
+  const at = Number.isFinite(w.at) ? new Date(w.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  const stale = Number.isFinite(w.at) && now - w.at > 3600000;
+  return {
+    kind: "wx", label: w.place || "", src: `Open-Meteo · ${stale ? "as of " : ""}${at}`, unit: f ? "F" : "C",
+    value: deg(w.now.c), icon, cond: [cond, Number.isFinite(w.now.feels) ? `Feels like ${deg(w.now.feels)}` : ""].filter(Boolean).join(" · "),
+    hi: deg(today.hi), lo: deg(today.lo), line, h2: every(2, 12), h3: every(3, 8), week,
+    copy: `${deg(w.now.c)}${f ? "F" : "C"}${cond ? `, ${cond}` : ""}, ${w.place || ""}`.replace(/, $/, ""),
+  };
+};
+
 // ----- Knowledge panel (spec 3): which searches ask for one, and whether the results back it up -----
 // Short name-like searches only: no question, task, shopping or command words (those want results or an answer)
 const KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|does|did|can|could|should|will|define|weather|time|best|top|cheap|buy|download|install|watch|play|login|log|sign|free|near|latest|new)\b|\b(?:vs|versus|or|near me|review|reviews|price|prices|deal|deals|stock|tutorial|login|error|errors|support|setup|fix|not working|lyrics|meaning|tickets|hours|menu|coupon|codes?|app|apk|wallpaper|jobs|careers|salary|today|tonight|score|schedule|news|recipe|pdf|reddit)\b/i;
@@ -2134,7 +2194,7 @@ const predPick = (vals, tol = 0) => {
   return hits / a.length >= PRED_RATE ? best : null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3509,7 +3569,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();
@@ -3541,6 +3601,9 @@ const glance = () => {
   try { q = (new URL(location.href).searchParams.get("q") || "").trim(); } catch {}
   const bang = bangFor(q);
   if (!bang) return;
+  // Round 5 (task 85): weather is our own card (server /wx, page/09 wxVal); degoog's weather plugin only if ours has
+  // nothing for this place
+  { const e = early.get("wx"); if (/^!weather /.test(bang) && e && e.key === searchId() && e.data !== null && !(e.data && !e.data.w)) return; }
   const good = [...g.querySelectorAll(".command-result")].some((c) => c.style.display !== "none" && c.parentElement?.style.display !== "none" && !/^\s*Usage:/.test(c.textContent));
   if (good) return;
   const put = (html) => {
@@ -3579,6 +3642,20 @@ const cardCheck = () => {
   const titles = [...document.querySelectorAll("#results-list > .result-item")].filter((e) => !e.dataset.ctUnrel && !e.dataset.ctHide).slice(0, 10).map((e) => e.querySelector("a.result-title")?.textContent || "");
   if (titles.length < 4) return; // results still coming
   cardChecked = key;
+  // Our weather card (task 85) gets the same check: a place the results don't agree on is asked again for their
+  // subject and redrawn at the same size; wrong again or none -> the card goes
+  const wb = m[1] === "weather" && g.querySelector(":scope > .ct-ans[data-kind=wx]:not(.ct-wx-wait)");
+  if (wb && wb._wx) {
+    const subj = CT.resultsSubject(titles, new RegExp(`^(${m[1]}|${WX.source.replace(/\\b/g, "")}|hourly|daily|radar|day|days|week)$`, "i"));
+    if (!CT.cardOff(wb._wx.label, m[2], subj)) return;
+    bridge("wx", { p: subj.slice(0, 80) }).then((j) => {
+      if (!sameSearch(key) || !wb.isConnected) return;
+      const a = j && j.w ? wxVal(j.w) : null;
+      if (!a || CT.cardOff(a.label, m[2], subj)) { wb.remove(); return; }
+      ansVal = a; wb.replaceWith(ansCard(a));
+    }, () => {});
+    return;
+  }
   const c = [...g.querySelectorAll(".command-result")].find((x) => x.style.display !== "none" && x.querySelector("h3, h4"));
   if (!c) return;
   const head = c.querySelector(".weather-location, h3, h4")?.textContent || "";
@@ -3614,7 +3691,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -3666,7 +3743,11 @@ const earlyStart = () => {
     const cq = SHOW.ans !== false && cmuQ(q);
     if (cq && cq.level) ask("cmu", key, { id: cq.id });
     // A team's game (ESPN): short searches made of words only go to this server, which knows the team names
-    if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
+    // Round 5 weather card (task 85): only the place words are sent; this server finds the place and asks Open-Meteo
+    // with a rounded position. Asked now, in parallel with the engines (~0.2 s vs ~1 s), so it's in hand for the results.
+    const wb = SHOW.ans !== false && bangFor(q), wm = wb && /^!weather\s+(.+)$/.exec(wb);
+    if (wm) ask("wx", key, { p: wm[1].slice(0, 80) });
+    else if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
@@ -5941,6 +6022,7 @@ const ansCard = (a) => {
     { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
+  else if (a.kind === "wx") wxBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
     if (a.swatch) { const sw = mk("span", "ct-ans-sw"); sw.style.background = a.swatch; v.append(sw); }
@@ -5987,6 +6069,76 @@ const ansCard = (a) => {
     if (a.prof) box.append(people, facts); else box.append(facts, people);
   }
   return box;
+};
+// ===== Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip) =====
+// Head: the place in title size, source + time at the right. Value row: condition icon, the temperature in value size
+// (its unit is a button: °F/°C, kept per device), condition + feels like, today's high/low at the right. One line only
+// when rain or snow matters in the next 12 h. Hourly strip (PC 12 x 2 h, phone 8 x 3 h: both drawn, CSS picks), then
+// the week on one shared scale. Every part has a fixed height, so the card is one size whatever the data.
+const WXI = {
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="#f9e2af"/><g stroke="#f9e2af" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.6A7 7 0 0 1 15.5 3.5z" fill="#f9e2af"/></svg>',
+  part: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.6" fill="#f9e2af"/><g stroke="#f9e2af" stroke-width="1.6" stroke-linecap="round"><path d="M9 2.4v1.5M2.4 9h1.5M4.3 4.3l1.1 1.1M13.7 4.3l-1.1 1.1"/></g><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9399b2"/></svg>',
+  partn: '<svg viewBox="0 0 24 24"><path d="M10.5 3a6 6 0 1 0 3.6 9.6A5 5 0 0 1 10.5 3z" fill="#f9e2af"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9399b2"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24"><path d="M6.5 19h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 19z" fill="#9399b2"/></svg>',
+  fog: '<svg viewBox="0 0 24 24"><path d="M6.5 13h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 13z" fill="#9399b2"/><g stroke="#9399b2" stroke-width="1.8" stroke-linecap="round"><path d="M4 16.5h16M6 20h12"/></g></svg>',
+  rain: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><g stroke="#89b4fa" stroke-width="1.8" stroke-linecap="round"><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/></g></svg>',
+  snow: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><g fill="#cdd6f4"><circle cx="8" cy="18" r="1.3"/><circle cx="12.5" cy="20" r="1.3"/><circle cx="17" cy="18" r="1.3"/></g></svg>',
+  storm: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><path d="M12.5 13.5l-3 5h2.6l-1.3 4 4.2-5.6h-2.7l1.4-3.4z" fill="#f9e2af"/></svg>',
+};
+const wxIco = (k, cls) => { const s = mk("span", `ct-wx-i ${cls}`); s.innerHTML = WXI[k] || WXI.cloud; s.setAttribute("aria-hidden", "true"); return s; };
+const wxF = () => { try { const v = localStorage.getItem("ct-wx-unit"); if (v === "F" || v === "C") return v === "F"; } catch {} return CT.wxFahr(navigator.language); };
+const wxVal = (w) => { const a = CT.wxAnswer(w, { f: wxF() }); if (a) a.raw = w; return a; };
+const wxBody = (box, label, a) => {
+  box._wx = a;
+  label.classList.add("ct-wx-head");
+  label.querySelector(".ct-ans-l").textContent = a.label;
+  label.append(mk("span", "ct-wx-src", a.src || ""));
+  if (a.wait) { box.classList.add("ct-wx-wait"); box.append(mk("div", "ct-wx-ph")); return; }
+  const now = mk("div", "ct-wx-now");
+  const t = mk("span", "ct-wx-t", a.value.replace(/°$/, "")); // "41" + the "°F" button
+  const u = mk("button", "ct-wx-unit", `°${a.unit}`); u.type = "button"; u.setAttribute("aria-label", `Show in °${a.unit === "F" ? "C" : "F"}`);
+  const left = mk("div", "ct-wx-l"); left.append(t, u);
+  const mid = mk("div", "ct-wx-m"); mid.append(mk("div", "ct-wx-cond", a.cond), mk("div", "ct-wx-hl", `H ${a.hi}  L ${a.lo}`));
+  now.append(wxIco(a.icon, "ct-wx-big"), left, mid);
+  box.append(now);
+  if (a.line) box.append(mk("div", "ct-wx-line", a.line));
+  for (const [cls, cells] of [["ct-wx-h2", a.h2], ["ct-wx-h3", a.h3]]) {
+    const row = mk("div", `ct-wx-hours ${cls}`);
+    for (const c of cells) { const it = mk("div", "ct-wx-hr"); it.append(mk("span", "ct-wx-hh", c.h), wxIco(c.icon, "ct-wx-sm"), mk("span", "ct-wx-ht", c.t), mk("span", "ct-wx-hp", c.p)); row.append(it); }
+    box.append(row);
+  }
+  const wk = mk("div", "ct-wx-week");
+  for (const d of a.week) {
+    const r = mk("div", "ct-wx-day");
+    const bar = mk("span", "ct-wx-bar"), fill = mk("span", "ct-wx-fill");
+    fill.style.left = `${d.a * 100}%`; fill.style.right = `${(1 - d.b) * 100}%`; bar.append(fill);
+    if (d.dot != null) { const dot = mk("span", "ct-wx-dot"); dot.style.left = `${d.dot * 100}%`; bar.append(dot); }
+    r.append(mk("span", "ct-wx-dn", d.name), wxIco(d.icon, "ct-wx-sm"), mk("span", "ct-wx-hp", d.p), mk("span", "ct-wx-lo", d.lo), bar, mk("span", "ct-wx-hi", d.hi));
+    wk.append(r);
+  }
+  box.append(wk);
+};
+// The unit button: °F <-> °C, kept on this device; the card is redrawn in place at the same size
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".ct-wx-unit");
+  const box = b && b.closest(".ct-ans[data-kind=wx]");
+  if (!box || !box._wx || !box._wx.raw) return;
+  e.preventDefault(); e.stopPropagation();
+  try { localStorage.setItem("ct-wx-unit", box._wx.unit === "F" ? "C" : "F"); } catch {}
+  const a = wxVal(box._wx.raw);
+  if (!a) return;
+  ansVal = a; const n = ansCard(a); box.replaceWith(n); n.querySelector(".ct-wx-unit")?.focus();
+}, true);
+// The forecast came after the results were drawn: the reserved card is filled in place (same size), or goes if none
+const wxFill = (key) => {
+  if (searchId() !== key) return;
+  const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=wx].ct-wx-wait");
+  const e = early.get("wx"), a = e && e.key === key && e.data && e.data.w ? wxVal(e.data.w) : null;
+  if (!box) { if (!a) safe("glance", glance); return; } // none for this place: degoog's weather card, if before the results
+  if (!a) { box.remove(); if (ansVal && ansVal.kind === "wx") ansVal = null; return; }
+  ansVal = a; box.replaceWith(ansCard(a));
+  spdMark("box");
 };
 // Live game: score and status refreshed in place (same size: tabular digits, fixed logo boxes) while the game is on
 // and this tab is visible, every 60 s: the server keeps a live game for 60 s, so asking more often gets the same.
@@ -6526,7 +6678,13 @@ const ansPass = () => {
     if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
-    else { const sp = ready("sports", key); if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); } }
+    else {
+      // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size
+      const wx = early.get("wx");
+      if (wx && wx.key === key && wx.data === undefined) ansVal = { kind: "wx", wait: true, label: (() => { try { return JSON.parse(wx.sig).p; } catch { return ""; } })(), src: "Open-Meteo" };
+      else if (wx && wx.key === key && wx.data && wx.data.w) ansVal = wxVal(wx.data.w);
+      if (!ansVal) { const sp = ready("sports", key); if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); } }
+    }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
     let pg = 1;

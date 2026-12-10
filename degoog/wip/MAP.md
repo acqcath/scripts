@@ -151,6 +151,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiStatus` :76
   - `aiWith` :90
 
+## server/05-wx.js (140 lines)
+  - `wxNorm` :9
+  - `unzipOne` :11
+  - `geoIndex` :27
+  - `REGION` :45
+  - `ccName` :46
+  - `qualOk` :49
+  - `placeLabel` :56
+  - `placeIn` :58
+  - `geoFile` :72
+  - `geoLoad` :73
+  - `gcFile` :91
+  - `gcRead` :93
+  - `geocode` :94
+  - `wxShape` :114
+  - `wxFor` :123
+
 ## server/06-seo.js (256 lines)
 - **Anti-SEO auto-Lower** :2
   - `autoFile` :11
@@ -519,7 +536,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :752
   - `rankPart` :761
 
-## server/12-routes.js (744 lines)
+## server/12-routes.js (753 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -565,22 +582,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/kpvs` :484
   - route `/ctx` :495
   - route `/sports` :506
-  - route `/cmu` :514
-  - route `/eol` :522
-  - route `/aiimg` :532
-  - route `/seo` :542
-  - route `/history` :553
-  - route `/import` :563
-  - route `/delete` :569
-  - route `/refind` :575
-  - route `/rec` :581
-  - route `/prefs` :586
-  - route `/spd` :592
-  - route `/rkp` :598
-  - route `/perf` :604
-  - route `/learn` :620
-  - route `/yt` :633
-  - route `/hd` :643
+  - route `/wx` :515
+  - route `/cmu` :523
+  - route `/eol` :531
+  - route `/aiimg` :541
+  - route `/seo` :551
+  - route `/history` :562
+  - route `/import` :572
+  - route `/delete` :578
+  - route `/refind` :584
+  - route `/rec` :590
+  - route `/prefs` :595
+  - route `/spd` :601
+  - route `/rkp` :607
+  - route `/perf` :613
+  - route `/learn` :629
+  - route `/yt` :642
+  - route `/hd` :652
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -849,7 +867,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :405
   - `scan` :414
 
-## page/04-early.js (414 lines)
+## page/04-early.js (435 lines)
   - `bangFor` :5
   - `markDrawn` :26
 - **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :31
@@ -859,17 +877,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `spdMark` :63
   - `cmdShown` :86
   - `glance` :87
-  - `cardCheck` :121
-  - `ask` :164
-  - `kpWith` :171
-  - `fixWith` :175
-  - `imPre` :179
-  - `ready` :186
-  - `earlyStart` :188
-  - `nearWord` :281
-  - `lower` :292
-  - `wordsOf` :293
-  - `extras` :297
+  - `cardCheck` :124
+  - `ask` :181
+  - `kpWith` :188
+  - `fixWith` :192
+  - `imPre` :196
+  - `ready` :203
+  - `earlyStart` :205
+  - `nearWord` :302
+  - `lower` :313
+  - `wordsOf` :314
+  - `extras` :318
 
 ## page/05-sites-tools.js (376 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -982,7 +1000,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :253
   - `groups` :266
 
-## page/09-answers.js (870 lines)
+## page/09-answers.js (947 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -998,47 +1016,53 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeAsk` :103
   - `shapeBody` :119
   - `ansCard` :149
-  - `livePoll` :227
-  - `fitLine` :246
-  - `glHead` :258
-  - `glVal` :269
-  - `glKV` :270
-  - `glList` :278
-  - `glCmd` :279
-  - `glSumNew` :290
-  - `glSum` :298
-  - `snipBody` :299
-  - `infoTop` :360
-  - `snipFit` :388
-  - `moreLines` :428
-  - `moreWords` :445
-  - `snipMore` :446
-  - `litNorm` :469
-  - `litFind` :470
-  - `litKey` :480
-  - `litUrls` :481
-  - `litUp` :486
-  - `snipAIKeep` :529
-  - `snipAIWas` :530
-  - `snipAI` :531
-- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :549
-  - `aiwBlocks` :561
-  - `aiwDraw` :574
-  - `aiwWords` :595
-  - `aiwFit` :596
-  - `aiwBox` :604
-  - `aiwAsk` :628
-  - `aiwFail` :646
-  - `aiwOn` :657
-  - `aiwFollow` :690
-  - `endOf` :735
-  - `ansPass` :740
-  - `glLabel` :802
-  - `within` :807
-  - `snipWait` :808
-  - `glanceAsk` :816
-  - `ansCopy` :833
-  - `onlyPass` :847
+- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :225
+  - `wxIco` :241
+  - `wxF` :242
+  - `wxVal` :243
+  - `wxBody` :244
+  - `wxFill` :286
+  - `livePoll` :298
+  - `fitLine` :317
+  - `glHead` :329
+  - `glVal` :340
+  - `glKV` :341
+  - `glList` :349
+  - `glCmd` :350
+  - `glSumNew` :361
+  - `glSum` :369
+  - `snipBody` :370
+  - `infoTop` :431
+  - `snipFit` :459
+  - `moreLines` :499
+  - `moreWords` :516
+  - `snipMore` :517
+  - `litNorm` :540
+  - `litFind` :541
+  - `litKey` :551
+  - `litUrls` :552
+  - `litUp` :557
+  - `snipAIKeep` :600
+  - `snipAIWas` :601
+  - `snipAI` :602
+- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :620
+  - `aiwBlocks` :632
+  - `aiwDraw` :645
+  - `aiwWords` :666
+  - `aiwFit` :667
+  - `aiwBox` :675
+  - `aiwAsk` :699
+  - `aiwFail` :717
+  - `aiwOn` :728
+  - `aiwFollow` :761
+  - `endOf` :806
+  - `ansPass` :811
+  - `glLabel` :879
+  - `within` :884
+  - `snipWait` :885
+  - `glanceAsk` :893
+  - `ansCopy` :910
+  - `onlyPass` :924
 
 ## page/10-panels.js (486 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1198,7 +1222,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :821
   - `aiSize` :831
 
-## answers.js (1295 lines)
+## answers.js (1355 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1246,71 +1270,77 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `one` :580
   - `cmuAnswer` :582
   - `sportsAnswer` :597
-  - `kpSongAsk` :612
-  - `kpQuery` :615
-  - `kpNorm` :624
-  - `kpMatch` :633
-  - `kpAgree` :660
-  - `kpWords0` :686
-  - `kpEnc` :687
-  - `kpFromResults` :693
-  - `kpLine` :711
-  - `cardKind` :747
-  - `kindKey` :766
-  - `askedField` :773
-  - `kindFacts` :780
-  - `glanceFacts` :798
-  - `capFirst` :799
-  - `shortWhat` :803
-  - `glWords` :815
-  - `glanceTwo` :817
-  - `glanceClean` :818
-  - `vsQuery` :827
-  - `cmpNum` :837
-  - `kpCompare` :847
-  - `cmpRows` :853
-  - `prodCompare` :864
-  - `lyWords` :875
-  - `songAct` :876
-  - `kpGlance` :893
-  - `glMoney` :899
-  - `prodGlance` :901
-  - `srcGlance` :918
-  - `ldGlance` :923
-  - `meanFold` :940
-  - `meanWords` :941
-  - `prim` :944
-  - `chipText` :949
-  - `meaningSwitch` :964
-  - `meaningPick` :995
-  - `sameMeaning` :1007
-  - `meaningOrder` :1014
-  - `meaningTyped` :1020
-  - `meaningRow` :1024
-  - `visualQ` :1039
-  - `deeplUrl` :1044
-  - `answer` :1054
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1061
-  - `snipStem` :1072
-  - `snipQuery` :1073
-  - `snipMarks` :1083
-  - `snipSentences` :1108
-  - `wholeSentence` :1133
-  - `HAS_NUM` :1141
-  - `HAS_DATE` :1142
-  - `mentions` :1143
-  - `snipBlocked` :1145
-  - `snipMore` :1162
-  - `featuredSnippetAI` :1174
-  - `featuredSnippet` :1189
-  - `snipOk` :1227
-  - `storePage` :1234
-  - `leadSnippet` :1241
-  - `qaStem` :1262
-  - `qaAbout` :1263
-- **Right expectations before anything loads (task 76)** :1270
-  - `predClass` :1278
-  - `predPick` :1288
+  - `wxCond` :608
+  - `wxFahr` :626
+  - `wxHour` :627
+  - `wxDay` :628
+  - `SNOWY` :629
+  - `wxAnswer` :630
+  - `kpSongAsk` :672
+  - `kpQuery` :675
+  - `kpNorm` :684
+  - `kpMatch` :693
+  - `kpAgree` :720
+  - `kpWords0` :746
+  - `kpEnc` :747
+  - `kpFromResults` :753
+  - `kpLine` :771
+  - `cardKind` :807
+  - `kindKey` :826
+  - `askedField` :833
+  - `kindFacts` :840
+  - `glanceFacts` :858
+  - `capFirst` :859
+  - `shortWhat` :863
+  - `glWords` :875
+  - `glanceTwo` :877
+  - `glanceClean` :878
+  - `vsQuery` :887
+  - `cmpNum` :897
+  - `kpCompare` :907
+  - `cmpRows` :913
+  - `prodCompare` :924
+  - `lyWords` :935
+  - `songAct` :936
+  - `kpGlance` :953
+  - `glMoney` :959
+  - `prodGlance` :961
+  - `srcGlance` :978
+  - `ldGlance` :983
+  - `meanFold` :1000
+  - `meanWords` :1001
+  - `prim` :1004
+  - `chipText` :1009
+  - `meaningSwitch` :1024
+  - `meaningPick` :1055
+  - `sameMeaning` :1067
+  - `meaningOrder` :1074
+  - `meaningTyped` :1080
+  - `meaningRow` :1084
+  - `visualQ` :1099
+  - `deeplUrl` :1104
+  - `answer` :1114
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1121
+  - `snipStem` :1132
+  - `snipQuery` :1133
+  - `snipMarks` :1143
+  - `snipSentences` :1168
+  - `wholeSentence` :1193
+  - `HAS_NUM` :1201
+  - `HAS_DATE` :1202
+  - `mentions` :1203
+  - `snipBlocked` :1205
+  - `snipMore` :1222
+  - `featuredSnippetAI` :1234
+  - `featuredSnippet` :1249
+  - `snipOk` :1287
+  - `storePage` :1294
+  - `leadSnippet` :1301
+  - `qaStem` :1322
+  - `qaAbout` :1323
+- **Right expectations before anything loads (task 76)** :1330
+  - `predClass` :1338
+  - `predPick` :1348
 
 ## ctcheck.js (247 lines)
   - `row` :8
@@ -1341,7 +1371,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1311 lines)
+## custom.css (1358 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1431,59 +1461,60 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :876
 - CMU card details :879
 - Sports card :886
-- Knowledge panel (spec 3) :903
-- Glance card (v104) :911
-- Same-shape results (spec 8) :932
-- "Only reddit :934
-- "Open archived copy" :937
-- Images row (spec 12) :941
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :943
-- Quick view :953
-- Meaning switcher (v105) :966
-- the glance card's meanings (v135) :972
-- Ask AI in the glance card (v140) :974
-- ✦ in place (Round 2 rule 13, task 41) :984
-- Site icons are back (user, 2026-11-23) :1007
-- Menu lines are tap targets :1010
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1013
-- Line breaks, the middle ground (v146 ⚑) :1026
-- Phones :1037
-- Image/video preview :1043
-- Preview (v108, every tab with one, phone and PC) :1047
-- PC :1052
-- Image AI :1056
-- v132 :1058
-- ===== M4 :1063
-- CJK opening bracket first in a title or snippet :1090
-- Loading placeholders in the shape of what comes (script :1094
-- v258 (task 50, ⚑ 1796781129661 :1097
-- v237 ⚑ "loading screens not unified across all tabs" :1105
-- A picture tile's frame until its picture arrives (v269 :1115
-- v249 (task 55; Alex :1117
-- "Fixed" note (page/06 fixedNote) :1125
-- The tab row and the Tools fields under it always sit above the results for taps :1136
-- v161 :1139
-- v187 ⚑ (the user :1144
-- Settings page (v206, NEXT task 12) :1150
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1155
-- Top box :1158
-- v288 (task 24) :1168
-- Facts :1180
-- AI spot :1189
-- Meaning chips :1193
-- Related searches :1200
-- Box headings ("More from <site>", Discussions, Videos :1209
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1215
-- v212 (SNIPPETS 2026-12-06 picks) :1223
-- v222 :1228
-- ===== v229 (DESIGN :1235
-- headings :1244
-- titles :1246
-- the name line mixes the title and body sizes :1249
-- body :1253
-- meta :1257
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1260
-- v282 (task 42, SNIPPETS 4 :1308
+- ===== Weather card (Round 5 5 :898
+- Knowledge panel (spec 3) :950
+- Glance card (v104) :958
+- Same-shape results (spec 8) :979
+- "Only reddit :981
+- "Open archived copy" :984
+- Images row (spec 12) :988
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :990
+- Quick view :1000
+- Meaning switcher (v105) :1013
+- the glance card's meanings (v135) :1019
+- Ask AI in the glance card (v140) :1021
+- ✦ in place (Round 2 rule 13, task 41) :1031
+- Site icons are back (user, 2026-11-23) :1054
+- Menu lines are tap targets :1057
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1060
+- Line breaks, the middle ground (v146 ⚑) :1073
+- Phones :1084
+- Image/video preview :1090
+- Preview (v108, every tab with one, phone and PC) :1094
+- PC :1099
+- Image AI :1103
+- v132 :1105
+- ===== M4 :1110
+- CJK opening bracket first in a title or snippet :1137
+- Loading placeholders in the shape of what comes (script :1141
+- v258 (task 50, ⚑ 1796781129661 :1144
+- v237 ⚑ "loading screens not unified across all tabs" :1152
+- A picture tile's frame until its picture arrives (v269 :1162
+- v249 (task 55; Alex :1164
+- "Fixed" note (page/06 fixedNote) :1172
+- The tab row and the Tools fields under it always sit above the results for taps :1183
+- v161 :1186
+- v187 ⚑ (the user :1191
+- Settings page (v206, NEXT task 12) :1197
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1202
+- Top box :1205
+- v288 (task 24) :1215
+- Facts :1227
+- AI spot :1236
+- Meaning chips :1240
+- Related searches :1247
+- Box headings ("More from <site>", Discussions, Videos :1256
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1262
+- v212 (SNIPPETS 2026-12-06 picks) :1270
+- v222 :1275
+- ===== v229 (DESIGN :1282
+- headings :1291
+- titles :1293
+- the name line mixes the title and body sizes :1296
+- body :1300
+- meta :1304
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1307
+- v282 (task 42, SNIPPETS 4 :1355
 
 ## vision/app.py (374 lines)
   - `load` :21
