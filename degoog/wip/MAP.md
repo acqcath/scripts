@@ -1144,7 +1144,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `qaStem` :1175
   - `qaAbout` :1176
 
-## ctcheck.js (244 lines)
+## ctcheck.js (247 lines)
   - `row` :8
   - `parse` :9
   - `bridge` :10
@@ -1159,7 +1159,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 ## inline.js (218 lines)
   - `put` :11
 
-## safeoff.js (101 lines)
+## safeoff.js (119 lines)
+  - `wikiHits` :43
 
 ## aittl.js (41 lines)
 

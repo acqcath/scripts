@@ -151,7 +151,7 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
           const e = ts[0] || {};
           n += Number(e.count ?? (j.results || []).length) || 0; ms += Number(e.time) || (Date.now() - t0); got++;
           if (e.name) name = e.name;
-          if (!Number(e.count ?? e.resultCount)) why = [e.status, e.httpStatus ? `http ${e.httpStatus}` : "", e.errorReason].filter((x) => x && x !== "ok").join(" ").slice(0, 60) || why;
+          if (!Number(e.count ?? e.resultCount)) why = [e.status, e.httpStatus ? `http ${e.httpStatus}` : "", e.errorReason].filter((x) => x && x !== "ok").join(" ").slice(0, 60) || `degoog gave no reason (it reported: ${Object.keys(e).filter((k) => !/^(name|time|count)$/.test(k)).join(",") || "only name/time/count"}; a fast empty answer = a reply with no hits, compare the Wikipedia API row)`;
         } catch { ms += Date.now() - t0; }
       }
       const avgN = got ? Math.round(n / qs.length) : 0, avgMs = Math.round(ms / qs.length);
@@ -163,8 +163,11 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
   {
     const UA = (() => { try { const D = process.env.DEGOOG_ENGINES_DIR || `${process.env.DEGOOG_DATA_DIR || "/app/data"}/engines`; for (const d of fs.readdirSync(D)) if (/(?:^|-)wikipedia$/i.test(d)) { const m = /User-Agent["']\s*:\s*["']([^"']+)/i.exec(fs.readFileSync(`${D}/${d}/const/wiki.js`, "utf8")); if (m) return m[1]; } } catch {} return ""; })();
     const ask = (ua) => { const t0 = Date.now(); try { const p = Bun.spawnSync(["curl", "-s", "-m", "8", "--socks5-hostname", "ct-warp:1080", "-H", `User-Agent: ${ua}`, "-H", `Api-User-Agent: ${ua}`, "-w", "\n%{http_code}", "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1"]); const t = p.stdout.toString(); const i = t.lastIndexOf("\n"); const code = t.slice(i + 1), body = t.slice(0, i); let n = -1, why = ""; try { const j = JSON.parse(body); n = (j.query?.search || []).length; if (!n) why = (j.error ? `error ${j.error.code}: ${j.error.info}` : j.warnings ? `warning ${JSON.stringify(j.warnings)}` : `body ${body}`).replace(/\s+/g, " ").slice(0, 120); } catch { why = body.replace(/\s+/g, " ").slice(0, 100); } return { ok: code === "200" && n > 0, s: `http ${code}, ${n >= 0 ? `${n} results` : "not JSON"}${why ? ` (${why})` : ""}, ${Date.now() - t0} ms` }; } catch (e) { return { ok: false, s: String(e).slice(0, 40) }; } };
-    const a = ask(UA || "degoog/1.0 (+https://github.com/degoog-org/degoog)"), b = ask("degoog/1.0 (+https://github.com/degoog-org/degoog)");
-    rows.push(["Wikipedia API via WARP (engine's agent)", a.ok ? "PASS" : "FAIL", `${a.s}; stock agent: ${b.s}`]);
+    const STOCK = "degoog/1.0 (+https://github.com/degoog-org/degoog)";
+    const tryTwice = (ua) => { const r = ask(ua); if (r.ok) return r; const r2 = ask(ua); return r2.ok ? { ok: true, s: `${r2.s} (first try failed: ${r.s}; the retry passed)` } : { ok: false, s: `${r2.s} (after a retry; first: ${r.s})` }; };
+    const a = tryTwice(UA || STOCK), b = ask(STOCK);
+    const which = !UA ? "none installed" : UA === STOCK ? "stock" : /acqcath\/scripts/.test(UA) ? "contact-URL" : /degoog-clean-titles/.test(UA) ? "ours" : "other";
+    rows.push([`Wikipedia API via WARP (engine's agent: ${which})`, a.ok ? "PASS" : "FAIL", `${a.s}; stock agent: ${b.s}`]);
   }
   // Image AI (ct-vision next to degoog): running on the GPU?, how fast, and what it would fold on a test image search
   {

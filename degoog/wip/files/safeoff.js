@@ -31,15 +31,33 @@ for (const d of dirs) {
 // shared addresses, so the engine came back with 0 results while the same API answered directly. Our own plugin's
 // Wikipedia asks (unique agent, same WARP) work, so the engine gets a unique agent too. Reapplied on every install
 // (an engine update rewrites the file).
-const WIKI_UA = "degoog-clean-titles/1.0 (+https://github.com/degoog-org/degoog; self-hosted search engine, wikipedia engine)";
+// v249 (task 62): the agent Wikimedia accepts through WARP's shared exits flips over time (v144: stock refused, ours
+// answered; 2026-12-09: ours hung, stock answered), so no fixed string is right. At install each candidate asks the
+// API through ct-warp and the first that returns hits is kept (logged here, named by the self-check row). If none
+// answers (WARP down at install), the one already installed stays, else ours.
+const WIKI_UAS = [
+  ["ours", "degoog-clean-titles/1.0 (+https://github.com/degoog-org/degoog; self-hosted search engine, wikipedia engine)"],
+  ["stock", "degoog/1.0 (+https://github.com/degoog-org/degoog)"],
+  ["contact", "degoog-clean-titles/1.0 (https://github.com/acqcath/scripts; self-hosted search engine, wikipedia engine)"],
+];
+const wikiHits = (ua) => {
+  try {
+    const p = require("child_process").spawnSync("curl", ["-s", "-m", "8", "--socks5-hostname", process.env.DEGOOG_WARP || "ct-warp:1080", "-H", `User-Agent: ${ua}`, "-H", `Api-User-Agent: ${ua}`, "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1"], { encoding: "utf8", timeout: 10000 });
+    return ((JSON.parse(p.stdout).query || {}).search || []).length;
+  } catch { return 0; }
+};
 for (const d of dirs) {
   if (!/(?:^|-)wikipedia$/i.test(d)) continue;
   const f = path.join(ED, d, "const", "wiki.js");
   try {
     const src = fs.readFileSync(f, "utf8");
-    const out = src.replace(/(["'](?:Api-)?User-Agent["']\s*:\s*)(["'])[^"']*\2/gi, (_, k, q) => `${k}${q}${WIKI_UA}${q}`);
-    if (out !== src) { fs.writeFileSync(f, out); console.log("Wikipedia engine: own User-Agent set (OK)"); }
-    else console.log(/User-Agent/i.test(src) ? "Wikipedia engine: User-Agent already set (OK)" : "Wikipedia engine: NOTICE no User-Agent found in const/wiki.js");
+    const have = (/["'](?:Api-)?User-Agent["']\s*:\s*["']([^"']*)/i.exec(src) || [])[1] || "";
+    let pick = null, tried = [];
+    if (!process.env.DEGOOG_WIKI_UA_SKIP) for (const [n, ua] of WIKI_UAS) { const h = wikiHits(ua); tried.push(`${n} ${h}`); if (h > 0) { pick = [n, ua]; break; } }
+    if (!pick) { const k = WIKI_UAS.find(([, ua]) => ua === have) || WIKI_UAS[0]; pick = [`${k[0]} (kept: none answered)`, have || k[1]]; }
+    const out = src.replace(/(["'](?:Api-)?User-Agent["']\s*:\s*)(["'])[^"']*\2/gi, (_, k, q) => `${k}${q}${pick[1]}${q}`);
+    if (out !== src) fs.writeFileSync(f, out);
+    console.log(/User-Agent/i.test(src) ? `Wikipedia engine: User-Agent ${pick[0]} (${tried.join(", ") || "not probed"}) (OK)` : "Wikipedia engine: NOTICE no User-Agent found in const/wiki.js");
   } catch (e) { console.log(`Wikipedia engine: NOTICE ${String(e && e.message || e).slice(0, 60)}`); }
 }
 // SearXNG engines degoog runs through its compatibility layer: one <code>.py each, settings id searx-<code>-engine;
