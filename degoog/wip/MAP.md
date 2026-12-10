@@ -1260,7 +1260,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :821
   - `aiSize` :831
 
-## answers.js (1533 lines)
+## answers.js (1538 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1359,45 +1359,46 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodCompare` :1102
   - `lyWords` :1113
   - `songAct` :1114
-  - `kpGlance` :1131
-  - `glMoney` :1137
-  - `prodGlance` :1139
-  - `srcGlance` :1156
-  - `ldGlance` :1161
-  - `meanFold` :1178
-  - `meanWords` :1179
-  - `prim` :1182
-  - `chipText` :1187
-  - `meaningSwitch` :1202
-  - `meaningPick` :1233
-  - `sameMeaning` :1245
-  - `meaningOrder` :1252
-  - `meaningTyped` :1258
-  - `meaningRow` :1262
-  - `visualQ` :1277
-  - `deeplUrl` :1282
-  - `answer` :1292
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1299
-  - `snipStem` :1310
-  - `snipQuery` :1311
-  - `snipMarks` :1321
-  - `snipSentences` :1346
-  - `wholeSentence` :1371
-  - `HAS_NUM` :1379
-  - `HAS_DATE` :1380
-  - `mentions` :1381
-  - `snipBlocked` :1383
-  - `snipMore` :1400
-  - `featuredSnippetAI` :1412
-  - `featuredSnippet` :1427
-  - `snipOk` :1465
-  - `storePage` :1472
-  - `leadSnippet` :1479
-  - `qaStem` :1500
-  - `qaAbout` :1501
-- **Right expectations before anything loads (task 76)** :1508
-  - `predClass` :1516
-  - `predPick` :1526
+  - `kpTrust` :1135
+  - `kpGlance` :1136
+  - `glMoney` :1142
+  - `prodGlance` :1144
+  - `srcGlance` :1161
+  - `ldGlance` :1166
+  - `meanFold` :1183
+  - `meanWords` :1184
+  - `prim` :1187
+  - `chipText` :1192
+  - `meaningSwitch` :1207
+  - `meaningPick` :1238
+  - `sameMeaning` :1250
+  - `meaningOrder` :1257
+  - `meaningTyped` :1263
+  - `meaningRow` :1267
+  - `visualQ` :1282
+  - `deeplUrl` :1287
+  - `answer` :1297
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1304
+  - `snipStem` :1315
+  - `snipQuery` :1316
+  - `snipMarks` :1326
+  - `snipSentences` :1351
+  - `wholeSentence` :1376
+  - `HAS_NUM` :1384
+  - `HAS_DATE` :1385
+  - `mentions` :1386
+  - `snipBlocked` :1388
+  - `snipMore` :1405
+  - `featuredSnippetAI` :1417
+  - `featuredSnippet` :1432
+  - `snipOk` :1470
+  - `storePage` :1477
+  - `leadSnippet` :1484
+  - `qaStem` :1505
+  - `qaAbout` :1506
+- **Right expectations before anything loads (task 76)** :1513
+  - `predClass` :1521
+  - `predPick` :1531
 
 ## ctcheck.js (247 lines)
   - `row` :8
