@@ -1,5 +1,5 @@
-// clean-titles v313
-const CT_VER = "v313";
+// clean-titles v314
+const CT_VER = "v314";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1811,7 +1811,7 @@ const CARD_KINDS = {
   place: ["Country", "Population", "Area"],
   company: ["Founded", "CEO", "Headquarters"],
   structure: ["Location", "Height", "Opened", "Architect"],
-  film: ["Released", "Director", "Length"],
+  film: ["Ratings", "Released", "Director", "Length"],
   show: ["First aired", "Network", "Seasons"],
   song: ["Artist", "Album", "Released", "Length"],
   album: ["Artist", "Released", "Label"],
