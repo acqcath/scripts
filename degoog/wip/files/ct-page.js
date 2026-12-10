@@ -1,5 +1,5 @@
-// clean-titles v256
-const CT_VER = "v256";
+// clean-titles v257
+const CT_VER = "v257";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6398,8 +6398,12 @@ let kpKey = "";
 // v253 (Round 2 rule 3): action buttons carry a stroke icon (inline SVG, no request): doc = Manual, play = Listen/Trailer,
 // pin = Directions, download, else the link arrow
 const GL_ICON = [[/manual|docs|guide/i, "M6 3h9l3 3v15H6zM9 11h6M9 15h6"], [/listen|trailer|watch|play/i, "M7 4l13 8-13 8z"], [/direction|map/i, "M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 10h.01"], [/download/i, "M12 4v11M7 11l5 5 5-5M5 20h14"]];
-const glIcon = (t) => {
-  const d = (GL_ICON.find((x) => x[0].test(t)) || [0, "M7 17L17 7M9 7h8v8"])[1];
+// v254 (rule 3): fact labels carry meaning icons too: clock = Total time/Length/Hours, people = Serves, flame = Calories,
+// pin/phone replace the Address/Phone label (the label stays as the icon's name)
+const FL_ICON = { "Total time": "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", Length: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", Hours: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", Serves: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 6a3 3 0 0 1 0 5M18 15c2 .6 3 2.2 3 5", Calories: "M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z", Address: "M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 10h.01", Phone: "M5 4h4l2 5-2.5 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" };
+const FL_ONLY = { Address: 1, Phone: 1 };
+const glIcon = (t, d0) => {
+  const d = d0 || (GL_ICON.find((x) => x[0].test(t)) || [0, "M7 17L17 7M9 7h8v8"])[1];
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path");
   s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ct-gl-ic"); s.setAttribute("aria-hidden", "true");
   p.setAttribute("d", d); s.append(p);
@@ -6419,7 +6423,7 @@ const glanceCard = (g, kind) => {
     // v238 (Round 2 rule 4): 2 columns on PC when every value is short (more facts in the same height); else the first
     // GLANCE_ROWS only (CSS hides the rest; phone always 1 column of GLANCE_ROWS)
     const facts = mk("dl", CT.glanceTwo(g.facts) ? "ct-gl-facts ct-gl-2c" : "ct-gl-facts");
-    for (const f of g.facts) { const r = mk("div", "ct-gl-f"); r.append(mk("dt", "", f.k), mk("dd", "", f.v)); facts.append(r); }
+    for (const f of g.facts) { const r = mk("div", "ct-gl-f"); const dt = mk("dt", "", FL_ICON[f.k] && FL_ONLY[f.k] ? "" : f.k); if (FL_ICON[f.k]) { dt.prepend(glIcon(f.k, FL_ICON[f.k])); if (FL_ONLY[f.k]) { dt.title = f.k; dt.setAttribute("aria-label", f.k); } } r.append(dt, mk("dd", "", f.v)); facts.append(r); }
     box.append(facts);
   }
   const foot = mk("div", "ct-gl-foot");

@@ -897,7 +897,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :689
   - `onlyPass` :703
 
-## page/10-panels.js (405 lines)
+## page/10-panels.js (409 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -911,16 +911,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Glance card (v104; replaces the knowledge and product panels)** :148
   - `kpWanted` :154
   - `kpAny` :161
-  - `glIcon` :166
-  - `glanceCard` :173
-  - `askOpen` :200
-  - `glanceOn` :235
-  - `kpPass` :241
-  - `prodAbout` :301
-  - `prodCard` :308
-  - `prodEarly` :310
-  - `productPass` :318
-  - `sideRow` :369
+  - `glIcon` :170
+  - `glanceCard` :177
+  - `askOpen` :204
+  - `glanceOn` :239
+  - `kpPass` :245
+  - `prodAbout` :305
+  - `prodCard` :312
+  - `prodEarly` :314
+  - `productPass` :322
+  - `sideRow` :373
 
 ## page/11-init.js (172 lines)
   - `tabKind` :2

@@ -491,3 +491,9 @@ test("status feed quota (v237): only key changes post at once, the rest every 20
   srv.NTFY.log.length = 0; for (let i = 0; i < srv.FEED_DAY; i++) srv.NTFY.log.push(t); // task 59: the feed's share of the day is counted
   expect(srv.ntfyUsed(t + 1000)).toBe(srv.FEED_DAY); expect(srv.ntfyUsed(t + 864e5 + 1)).toBe(0); srv.NTFY.log.length = 0;
 });
+
+test("v257 (Round 2 rule 3): fact labels carry meaning icons (clock/people/flame; pin/phone replace Address/Phone)", async () => {
+  const src = await Bun.file(new URL("../files/ct-page.js", import.meta.url)).text();
+  for (const k of ["Total time", "Serves", "Calories", "Address", "Phone", "Hours", "Length"]) expect(src).toMatch(new RegExp(`FL_ICON = \\{[^\\n]*${k}:|FL_ICON = \\{[^\\n]*"${k}":`));
+  expect(src).toContain("FL_ONLY");
+});
