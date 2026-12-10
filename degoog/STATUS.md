@@ -1,11 +1,14 @@
 # degoog status
 
-Updated Thu 03:27 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:28 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
 - 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, the Redirect Engine extension's degoog address (https://libre.tigon-cat.ts.net/search?q=…&lang=en); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep…
 - 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Materialious already uses libre:8444. Nothing publishes localhost:3000, so remove the unused 8443 entry: on the PC run `tailscale serve --https=8443 off`. [Alex 2026-12-10 in the design chat, after being given both: "already done gang". Control chat: drop without restating.]
+- 2026-12-10 08:25 ⚑ 1796889660859 "we gotta do more work with this snippet idea. be creative and tell me": v271 drops question lines that only restate the search ("What does X mean?" under X). Ideas for next (say which to build): (1) answer, don't ask: a spare line shows a question WITH its one-line answer ("Who wrote it? George Harrison") instead of a tappable "?"; (2) only questions that add a…
+- 2026-12-10 08:25 ⚑ 1796890730049 "why is reddit being prioritized / things changed after Images then Web": the AI box read the one-word search as a disputed question ("· Question / Mostly yes"); that marks the search as "sources disagree", which switches your personal order off, so the second load fell back to the engines' order with the reddit thread first. v271: a yes/no verdict card (and that…
+- 2026-12-10 08:25 ⚑ 1796881522305 autocorrect: v271 tries words no dictionary knows one keyboard slip away (a key hit together with its neighbour, swapped letters, a neighbouring key), and asks Bing/DuckDuckGo suggestions which spelling exists as a search; only when the typed word is unknown to the web and exactly one slip-free spelling is known, it searches that ("Search instead" stays). A word…
 
 ## Running now
 
@@ -29,14 +32,14 @@ Updated Thu 03:27 ET (made by GitHub on every push to main, no Claude, zero toke
 ## Shipped (newest first)
 
 - Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
-- Thu 03:45 ET · v269 · task 64: picLoad drops .ct-frame on load on screen too; true shapes everywhere
+- Thu 03:45 ET · v271 · task 64: picLoad drops .ct-frame on load on screen too; true shapes everywhere
 - Thu 03:30 ET · v268 · task 68: server reads tab via mtType; real-degoog check and task 44 meta/p50 leftover not done: sandbox blocks engines
+- Thu 03:25 ET · v272 · reports: ⚑ 1796881522305 web-attested keyboard-slip typo fix, 1796889660859 restating question lines dropped, 1796890730049 yes/no verdict only for questions, which also stops the forum-first reorder
 - Thu 03:15 ET · v267 · task 39: top box ranked kp > prod > ai, v229 browser memo removed
 - Thu 02:31 ET · v266 · task 44: Round 3: Videos channel · age and videos only, forum comment counts, science journal · year · citations, empty tabs filled, pill keeps typed words; real engines' answer formats unseen: status `meta`…
 - Thu 01:21 ET · v265 · task -: degoog's new address libre.tigon-cat.ts.net in live-test.ps1 + QUICKSTART
 - Wed 23:17 ET · v247 · UTC task 63: already in main: v247 meanQual restored by #512, bun test 265 pass
-- Wed 23:15 ET · v264 · UTC task 60: cost $2.46 opus-5-5, 46 req, 49% before first edit
 
 ## PC
 
-Last status post Thu 03:24 ET, version v270.
+Last status post Thu 03:28 ET, version v272.
