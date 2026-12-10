@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:24 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:25 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,6 +9,7 @@ Updated Thu 03:24 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
+- Task 46: Task 45's rest, once v233 runs on the PC. v233 (task 45) made a PC start count only once its chat claims:…. Started Thu 03:25 ET, done by about Thu 03:44 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:35 ET.
 
 ## Queued next
@@ -17,8 +18,8 @@ Updated Thu 03:24 ET (made by GitHub on every push to main, no Claude, zero toke
 - **images** · task 65 (waiting): Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
-- **pcjob** · task 46 (waiting): Task 45's rest, once v233 runs on the PC. v233 (task 45) made a PC start count only once its chat claims:…
 - **rank** · task 54 (waiting): Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…
+- **rank** · task 70 (ready): Unstick tasks 54 and 65: both wait on `when: manual` for a PC-side probe that nothing will ever run, so their…
 - **topbox** · task 42 (ready): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
@@ -37,4 +38,4 @@ Updated Thu 03:24 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Thu 03:21 ET, version v269.
+Last status post Thu 03:24 ET, version v270.
