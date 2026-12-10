@@ -6432,8 +6432,8 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v275
-const CT_VER = "v275";
+// clean-titles v276
+const CT_VER = "v276";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12971,48 +12971,83 @@ const glanceCard = (g, kind) => {
   }
   const foot = mk("div", "ct-gl-foot");
   if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act"); b.append(glIcon(g.act.t), g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
-  if (AI_ON.on) { const k = mk("button", "ct-gl-act ct-gl-ask", "✦ Ask AI"); k.type = "button"; k.addEventListener("click", () => askOpen(box, g)); foot.append(k); }
+  if (AI_ON.on) { const k = mk("button", "ct-gl-act ct-gl-ask", "✦ AI"); k.type = "button"; k.setAttribute("aria-label", `AI answer about ${g.name}`); k.setAttribute("aria-expanded", "false"); k.addEventListener("click", () => askOpen(box, g)); foot.append(k); }
   if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
   if (foot.childElementCount) box.append(foot);
   return box;
 };
-// Ask AI (v140): a follow-up about what the card shows, right in the card (your tap opens it, so it may grow): the
-// answers stack above one text box; each is written by ai-summary's model from the card's facts and summary, the top
-// results and the earlier turns (server askFor). No answer -> a short line in its place.
+// ✦ on a card (Round 2 rule 13, task 41): "AI answer about it, in place": the card body (facts + actions) swaps to an
+// AI answer about the thing with a back arrow; the name line and the box's spot stay (min-height = the card's height,
+// so nothing below moves up). The answer is ai-summary's model (server askFor) from the card's facts and summary +
+// the top results: 3 lines, then Show more when longer (rule 8), and the "Ask a follow-up" field under it; follow-ups
+// stack above the field (your tap, so it may grow). No answer = retried once at once (rule 8), then a short line with
+// Load again in the same slot. ← restores the card as it was; ✦ again shows the same answer (no second request).
 const askOpen = (box, g) => {
-  let f = box.querySelector(".ct-gl-askf");
-  if (!f) {
-    f = mk("form", "ct-gl-askf");
-    const inp = mk("input", "ct-gl-in");
-    Object.assign(inp, { type: "text", name: "a", autocomplete: "off", maxLength: 300, placeholder: `Ask about ${g.name}` });
-    inp.enterKeyHint = "send";
-    inp.setAttribute("aria-label", `Ask AI about ${g.name}`);
-    const go = mk("button", "ct-gl-send", "↑"); go.type = "submit"; go.setAttribute("aria-label", "Ask");
-    f.append(inp, go);
+  let v = box.querySelector(".ct-gl-aiv");
+  if (!v) {
+    v = mk("div", "ct-gl-aiv");
+    const top = mk("div", "ct-gl-aitop");
+    const back = mk("button", "ct-gl-back"); back.type = "button"; back.setAttribute("aria-label", `Back to the ${g.name} card`);
+    back.append(glIcon("", "M15 5l-7 7 7 7"));
+    back.addEventListener("click", () => { box.classList.remove("ct-gl-ai"); box.style.minHeight = ""; const k = box.querySelector(".ct-gl-ask"); if (k) { k.setAttribute("aria-expanded", "false"); k.focus({ preventScroll: true }); } });
+    top.append(back, mk("span", "ct-gl-ailab", "✦ AI answer"));
     const log = mk("div", "ct-gl-log"); log.setAttribute("aria-live", "polite");
     const hist = [];
+    const c = { name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "" };
+    const ask = (a) => bridge("askai", {}, JSON.stringify({ q: curQ(), a, c, h: hist, r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a : null), () => null);
+    // one turn: the asked line (follow-ups only), 3 shimmer lines at the answer's final size, the answer; retry once
+    const turn = (a, shown) => {
+      const qa = mk("div", "ct-gl-qa"), ans = mk("div", "ct-gl-qt");
+      const wait = () => { qa.setAttribute("aria-busy", "true"); ans.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line")); };
+      wait();
+      if (shown) qa.append(mk("div", "ct-gl-qq", shown));
+      qa.append(ans);
+      log.append(qa);
+      const run = () => ask(a).then((t) => t || ask(a)).then((t) => {
+        qa.removeAttribute("aria-busy");
+        if (t) {
+          hist.push([a, t]);
+          ans.replaceChildren(t);
+          if (!shown && ans.scrollHeight > ans.clientHeight + 2) {
+            const more = mk("button", "ct-gl-more", "Show more"); more.type = "button";
+            more.addEventListener("click", () => { ans.classList.add("ct-gl-open"); more.remove(); });
+            qa.append(more);
+          }
+        } else {
+          const again = mk("button", "ct-gl-more", "Load again"); again.type = "button";
+          again.addEventListener("click", () => { wait(); run(); });
+          ans.replaceChildren("Couldn't write an answer yet. ", again);
+        }
+        return t;
+      });
+      return run();
+    };
+    const f = mk("form", "ct-gl-askf");
+    const inp = mk("input", "ct-gl-in");
+    Object.assign(inp, { type: "text", name: "a", autocomplete: "off", maxLength: 300, placeholder: "Ask a follow-up" });
+    inp.enterKeyHint = "send";
+    inp.setAttribute("aria-label", `Ask a follow-up about ${g.name}`);
+    const go = mk("button", "ct-gl-send", "↑"); go.type = "submit"; go.setAttribute("aria-label", "Ask");
+    f.append(inp, go);
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       const a = inp.value.trim();
       if (!a || f.dataset.busy) return;
       inp.value = ""; f.dataset.busy = "1";
-      const qa = mk("div", "ct-gl-qa"), ans = mk("div", "ct-gl-qt");
-      ans.append(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"));
-      qa.setAttribute("aria-busy", "true");
-      qa.append(mk("div", "ct-gl-qq", a), ans);
-      log.append(qa);
-      bridge("askai", {}, JSON.stringify({ q: curQ(), a, c: { name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "" }, h: hist, r: topRes(6) }))
-        .then((j) => (j && typeof j.a === "string" ? j.a : null), () => null)
-        .then((t) => {
-          qa.removeAttribute("aria-busy");
-          ans.replaceChildren(t || "AI couldn't answer that right now");
-          if (t) hist.push([a, t]); else ans.classList.add("ct-gl-qerr");
-          delete f.dataset.busy;
-        });
+      turn(a, a).then(() => { delete f.dataset.busy; });
     });
-    box.append(log, f);
+    v.append(top, log, f);
+    box.append(v);
+    box.style.minHeight = `${box.offsetHeight}px`;
+    box.classList.add("ct-gl-ai");
+    f.dataset.busy = "1";
+    turn(`What is ${g.name}${g.what ? ` (${g.what})` : ""}? The short answer, then what matters most about it.`, "").then(() => { delete f.dataset.busy; });
+  } else {
+    box.style.minHeight = `${box.offsetHeight}px`;
+    box.classList.add("ct-gl-ai");
   }
-  f.querySelector("input").focus({ preventScroll: true });
+  const k = box.querySelector(".ct-gl-ask"); if (k) k.setAttribute("aria-expanded", "true");
+  const back = v.querySelector(".ct-gl-back"); if (back) back.focus({ preventScroll: true });
 };
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
 // The top spot of Web (v140): the card when there is one, else the AI answer (page/09: its spot is drawn from the
@@ -14636,6 +14671,21 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 60%; }
 .ct-gl-qerr { color: var(--text-secondary); }
 .ct-gl-askf { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+/* ✦ in place (Round 2 rule 13, task 41): the card body swaps to the AI answer; name line and spot stay */
+.ct-gl-aiv { display: none; }
+.ct-glance.ct-gl-ai > .ct-gl-aiv { display: block; }
+.ct-glance.ct-gl-ai > .ct-gl-facts, .ct-glance.ct-gl-ai > .ct-gl-foot, .ct-glance.ct-gl-ai > .ct-mean { display: none; }
+.ct-gl-aitop { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.ct-gl-back { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 0 0 -8px; padding: 0; border: 0; border-radius: 18px; background: none; color: var(--text-primary); cursor: pointer; }
+.ct-gl-back:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
+.ct-gl-back .ct-gl-ic { width: 20px; height: 20px; margin: 0; }
+@media (pointer: coarse) { .ct-gl-back { width: 44px; height: 44px; } }
+.ct-gl-aiv .ct-gl-log { margin-top: 4px; }
+.ct-gl-aiv .ct-gl-qa:first-child .ct-gl-qt:not(.ct-gl-open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt { display: flex; height: 66px; -webkit-line-clamp: none; }
+.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 100%; }
+.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(3) { width: 60%; }
+.ct-gl-more { margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; line-height: 20px; color: var(--text-link); cursor: pointer; }
 .ct-gl-in { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; background: none; color: var(--text-primary); font: inherit; font-size: 16px; }
 .ct-gl-in:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
 .ct-gl-send { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-light, rgba(127,127,127,.12)); color: var(--text-link); font-size: 18px; line-height: 36px; cursor: pointer; }
@@ -15534,7 +15584,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v275): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v276): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

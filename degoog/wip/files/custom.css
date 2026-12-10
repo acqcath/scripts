@@ -972,6 +972,21 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 60%; }
 .ct-gl-qerr { color: var(--text-secondary); }
 .ct-gl-askf { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+/* ✦ in place (Round 2 rule 13, task 41): the card body swaps to the AI answer; name line and spot stay */
+.ct-gl-aiv { display: none; }
+.ct-glance.ct-gl-ai > .ct-gl-aiv { display: block; }
+.ct-glance.ct-gl-ai > .ct-gl-facts, .ct-glance.ct-gl-ai > .ct-gl-foot, .ct-glance.ct-gl-ai > .ct-mean { display: none; }
+.ct-gl-aitop { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.ct-gl-back { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 0 0 -8px; padding: 0; border: 0; border-radius: 18px; background: none; color: var(--text-primary); cursor: pointer; }
+.ct-gl-back:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
+.ct-gl-back .ct-gl-ic { width: 20px; height: 20px; margin: 0; }
+@media (pointer: coarse) { .ct-gl-back { width: 44px; height: 44px; } }
+.ct-gl-aiv .ct-gl-log { margin-top: 4px; }
+.ct-gl-aiv .ct-gl-qa:first-child .ct-gl-qt:not(.ct-gl-open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt { display: flex; height: 66px; -webkit-line-clamp: none; }
+.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 100%; }
+.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(3) { width: 60%; }
+.ct-gl-more { margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; line-height: 20px; color: var(--text-link); cursor: pointer; }
 .ct-gl-in { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; background: none; color: var(--text-primary); font: inherit; font-size: 16px; }
 .ct-gl-in:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
 .ct-gl-send { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-light, rgba(127,127,127,.12)); color: var(--text-link); font-size: 18px; line-height: 36px; cursor: pointer; }

@@ -162,6 +162,49 @@ test("page: product glance card in the list on PC too (no side column), arriving
   expect(card.previousElementSibling && card.previousElementSibling.classList.contains("result-item")).toBe(true); // nothing on screen pushed down
 });
 
+// Round 2 rule 13 (task 41): ✦ on a card = the AI answer about it in place (body swaps, back arrow restores), retried once
+test("page: card ✦ swaps the body to the AI answer in place, retries once, back arrow restores", async () => {
+  const win = new Window({ url: "https://degoog.local/search?q=yamaha%20dbr10%20release", width: 1400, height: 900 });
+  const { document } = win;
+  win.localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: [], ai: { on: true } }));
+  document.body.innerHTML = '<div id="results-tabs"><div class="results-tab active" data-type="web">All</div></div><div id="results-list"><div class="result-item" data-result-url="https://usa.yamaha.com/dbr10"><a class="result-title" href="https://usa.yamaha.com/dbr10">DBR10</a><p class="result-snippet">Powered speaker</p></div><div class="result-item" data-result-url="https://shop.example.com/dbr10"><a class="result-title" href="https://shop.example.com/dbr10">DBR10 deal</a><p class="result-snippet">Speaker</p></div></div>';
+  let asks = 0;
+  win.fetch = async (url, init) => {
+    const q = init && init.body ? JSON.parse(init.body).query || "" : "";
+    let out = {};
+    if (/bridge needs /.test(q)) out = { n: { f: { video: 0.1, image: 0.1, text: 0.8 }, n: {}, b: { web: 0.5, product: 0.9, info: 0.2 }, s: {}, cut: 0.2 } };
+    if (/bridge product /.test(q)) out = { v: { name: "DBR10", brand: "Yamaha", img: "", url: "https://usa.yamaha.com/dbr10", price: { lo: 299, hi: 299, cur: "USD", list: true }, rating: null, specs: [], rel: "Jan 21, 2016", from: ["usa.yamaha.com"] } };
+    if (/bridge askai /.test(q)) out = asks++ ? { a: "A 10-inch powered PA speaker." } : { a: null };
+    return new win.Response(JSON.stringify({ html: JSON.stringify(out).replace(/&/g, "&amp;").replace(/</g, "&lt;") }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  win.matchMedia = (m) => ({ matches: /min-width: 1180px/.test(m), addEventListener() {}, removeEventListener() {} });
+  const gbcr0 = win.HTMLElement.prototype.getBoundingClientRect;
+  win.HTMLElement.prototype.getBoundingClientRect = function () { const i = this.parentNode ? [...this.parentNode.children].indexOf(this) : 0; const top = this.classList.contains("result-item") && i > 0 ? 1000 : 0; return { top, bottom: top + 100, left: 0, right: 600, width: 600, height: 100, x: 0, y: top }; };
+  const mos = [];
+  class MO { constructor(cb) { mos.push(cb); } observe() {} disconnect() {} takeRecords() { return []; } }
+  const scope = new Proxy(win, { has: () => true, get: (t, k) => { if (k === "MutationObserver") return MO; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; }, set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.__ctAIW = win.__ctAIW = new Map(); globalThis.__ctPUBW = win.__ctPUBW = new Map();
+  new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8")}\n}`)(scope);
+  for (let i = 0; i < 10 && !document.querySelector(".ct-glance"); i++) { await new Promise((r) => setTimeout(r, 30)); mos.forEach((cb) => cb([])); }
+  win.HTMLElement.prototype.getBoundingClientRect = gbcr0;
+  const card = document.querySelector(".ct-glance");
+  expect(card).toBeTruthy();
+  const star = card.querySelector(".ct-gl-ask");
+  expect(star).toBeTruthy();
+  star.click();
+  expect(card.classList.contains("ct-gl-ai")).toBe(true);
+  expect(card.querySelector(".ct-gl-aiv .ct-gl-qa[aria-busy] .ct-ai-line")).toBeTruthy(); // waits at its final size
+  for (let i = 0; i < 10 && card.querySelector(".ct-gl-qa[aria-busy]"); i++) await new Promise((r) => setTimeout(r, 20));
+  expect(asks).toBe(2); // the null answer was retried once at once
+  expect(card.querySelector(".ct-gl-aiv .ct-gl-qt").textContent).toBe("A 10-inch powered PA speaker.");
+  expect(card.querySelector(".ct-gl-in").placeholder).toBe("Ask a follow-up");
+  card.querySelector(".ct-gl-back").click();
+  expect(card.classList.contains("ct-gl-ai")).toBe(false);
+  expect(card.querySelector(".ct-gl-facts")).toBeTruthy();
+  star.click();
+  expect(asks).toBe(2); // the same answer again, no second request
+});
+
 test("flag: a fixed report shows one small note at the bottom (told once by the server)", async () => {
   const win = new Window({ url: "https://degoog.local/search?q=kalimba" });
   const { document } = win;
