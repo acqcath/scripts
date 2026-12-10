@@ -6995,8 +6995,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v285
-const CT_VER = "v285";
+// clean-titles v286
+const CT_VER = "v286";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8682,13 +8682,22 @@ const kpCompare = (a, b) => {
   if (!a || !b || !a.name || !b.name || (a.qid && a.qid === b.qid)) return null;
   const kind = cardKind(a.type);
   if (!kind || kind !== cardKind(b.type)) return null;
-  const fa = new Map(kindFacts(kind, a.facts).map((f) => [f.k, f.v])), fb = new Map(kindFacts(kind, b.facts).map((f) => [f.k, f.v]));
+  return cmpRows(kind, a.name, b.name, kindFacts(kind, a.facts), kindFacts(kind, b.facts));
+};
+const cmpRows = (kind, na, nb, fa0, fb0) => {
+  const fa = new Map(fa0.map((f) => [f.k, f.v])), fb = new Map(fb0.map((f) => [f.k, f.v]));
   const rows = CARD_KINDS[kind].filter((k) => fa.has(k) && fb.has(k)).map((k) => {
     const va = fa.get(k), vb = fb.get(k), d = CMP_BETTER[k], x = cmpNum(va), y = cmpNum(vb);
     const better = d && x && y && x.u === y.u && x.n !== y.n ? (x.n - y.n) * d > 0 ? -1 : 1 : 0;
     return [k, va, vb, better];
   }).slice(0, GLANCE_ROWS * 2);
-  return rows.length >= 2 ? { kind, cols: [a.name, b.name], rows } : null;
+  return rows.length >= 2 ? { kind, cols: [na, nb], rows } : null;
+};
+// v286 (rule 5, products with no Wikidata item): two product glances (prodGlance, each from its own search's pages)
+// -> the same compare card; different products only (same name = null); rows = the product fields both hold
+const prodCompare = (a, b) => {
+  if (!a || !b || !a.name || !b.name || a.name.toLowerCase() === b.name.toLowerCase()) return null;
+  return cmpRows("product", a.name, b.name, a.facts || [], b.facts || []);
 };
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 const kpGlance = (kp, q) => {
@@ -9091,7 +9100,7 @@ const predPick = (vals, tol = 0) => {
   return hits / a.length >= PRED_RATE ? best : null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -13940,16 +13949,28 @@ const kpPass = () => {
 // kpPass leaves a vs search to this pass).
 const VS_WHAT = { structure: "landmark", company: "company" };
 let vsKey = "";
+// v286 (rule 5, products with no Wikidata item: "dbr10 vs dbr12"): each side searched on its own (degoog's own search,
+// background), its top pages read like the single product card (server /product), then CT.prodCompare on the two glances.
+// A side with no product card of its own = no compare card (the AI answer keeps the spot).
+const vsSide = (side) => fetch(`/api/search?q=${encodeURIComponent(side)}`, BG).then((r) => (r.ok ? r.json() : null)).then((sj) => {
+  const us = (sj && Array.isArray(sj.results) ? sj.results : []).map((x) => x && x.url).filter((u) => /^https?:\/\//.test(u || "")).slice(0, 6);
+  return us.length ? bridge("product", { q: side, u: us.join("|") }) : null;
+}).then((j) => { const g = j && CT.prodShow(j.v) ? CT.prodGlance(j.v, "") : null; return g && CT.namesIt(side, g.name, "") ? g : null; }).catch(() => null);
+const vsProd = (key, a, b) => Promise.all([vsSide(a), vsSide(b)]).then(([x, y]) => {
+  if (searchId() !== key) return;
+  const c = CT.prodCompare(x, y);
+  if (c) infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: "product", facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
+});
 const vsPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (!list || !webTab || SHOW.kp === false || vsKey === key) return;
   const d = ready("kpvs", key);
-  if (!d || !d.a || !d.b) return;
+  if (d === undefined) return;
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   vsKey = key;
-  const c = CT.kpCompare(d.a, d.b);
-  if (!c) return;
+  const c = d && d.a && d.b ? CT.kpCompare(d.a, d.b) : null;
+  if (!c) { const vq = CT.vsQuery(curQ()); if (vq) vsProd(key, vq[0], vq[1]); return; }
   const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
   if (![d.a, d.b].every((k) => CT.kpAgree(k, top5, ""))) return;
   infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: VS_WHAT[c.kind] || c.kind, facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
@@ -16584,7 +16605,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v285): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v286): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

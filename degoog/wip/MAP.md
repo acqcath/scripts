@@ -1018,7 +1018,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :835
   - `onlyPass` :849
 
-## page/10-panels.js (472 lines)
+## page/10-panels.js (484 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -1038,12 +1038,14 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `askOpen` :216
   - `glanceOn` :283
   - `kpPass` :289
-  - `vsPass` :347
-  - `prodAbout` :368
-  - `prodCard` :375
-  - `prodEarly` :377
-  - `productPass` :385
-  - `sideRow` :436
+  - `vsSide` :350
+  - `vsProd` :354
+  - `vsPass` :359
+  - `prodAbout` :380
+  - `prodCard` :387
+  - `prodEarly` :389
+  - `productPass` :397
+  - `sideRow` :448
 
 ## page/11-init.js (193 lines)
   - `tabKind` :2
@@ -1174,7 +1176,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :817
   - `aiSize` :827
 
-## answers.js (1259 lines)
+## answers.js (1268 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1244,45 +1246,47 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `vsQuery` :827
   - `cmpNum` :837
   - `kpCompare` :847
-  - `kpGlance` :860
-  - `glMoney` :866
-  - `prodGlance` :868
-  - `srcGlance` :882
-  - `ldGlance` :887
-  - `meanFold` :904
-  - `meanWords` :905
-  - `prim` :908
-  - `chipText` :913
-  - `meaningSwitch` :928
-  - `meaningPick` :959
-  - `sameMeaning` :971
-  - `meaningOrder` :978
-  - `meaningTyped` :984
-  - `meaningRow` :988
-  - `visualQ` :1003
-  - `deeplUrl` :1008
-  - `answer` :1018
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1025
-  - `snipStem` :1036
-  - `snipQuery` :1037
-  - `snipMarks` :1047
-  - `snipSentences` :1072
-  - `wholeSentence` :1097
-  - `HAS_NUM` :1105
-  - `HAS_DATE` :1106
-  - `mentions` :1107
-  - `snipBlocked` :1109
-  - `snipMore` :1126
-  - `featuredSnippetAI` :1138
-  - `featuredSnippet` :1153
-  - `snipOk` :1191
-  - `storePage` :1198
-  - `leadSnippet` :1205
-  - `qaStem` :1226
-  - `qaAbout` :1227
-- **Right expectations before anything loads (task 76)** :1234
-  - `predClass` :1242
-  - `predPick` :1252
+  - `cmpRows` :853
+  - `prodCompare` :864
+  - `kpGlance` :869
+  - `glMoney` :875
+  - `prodGlance` :877
+  - `srcGlance` :891
+  - `ldGlance` :896
+  - `meanFold` :913
+  - `meanWords` :914
+  - `prim` :917
+  - `chipText` :922
+  - `meaningSwitch` :937
+  - `meaningPick` :968
+  - `sameMeaning` :980
+  - `meaningOrder` :987
+  - `meaningTyped` :993
+  - `meaningRow` :997
+  - `visualQ` :1012
+  - `deeplUrl` :1017
+  - `answer` :1027
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1034
+  - `snipStem` :1045
+  - `snipQuery` :1046
+  - `snipMarks` :1056
+  - `snipSentences` :1081
+  - `wholeSentence` :1106
+  - `HAS_NUM` :1114
+  - `HAS_DATE` :1115
+  - `mentions` :1116
+  - `snipBlocked` :1118
+  - `snipMore` :1135
+  - `featuredSnippetAI` :1147
+  - `featuredSnippet` :1162
+  - `snipOk` :1200
+  - `storePage` :1207
+  - `leadSnippet` :1214
+  - `qaStem` :1235
+  - `qaAbout` :1236
+- **Right expectations before anything loads (task 76)** :1243
+  - `predClass` :1251
+  - `predPick` :1261
 
 ## ctcheck.js (247 lines)
   - `row` :8

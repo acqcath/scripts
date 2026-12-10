@@ -344,16 +344,28 @@ const kpPass = () => {
 // kpPass leaves a vs search to this pass).
 const VS_WHAT = { structure: "landmark", company: "company" };
 let vsKey = "";
+// v286 (rule 5, products with no Wikidata item: "dbr10 vs dbr12"): each side searched on its own (degoog's own search,
+// background), its top pages read like the single product card (server /product), then CT.prodCompare on the two glances.
+// A side with no product card of its own = no compare card (the AI answer keeps the spot).
+const vsSide = (side) => fetch(`/api/search?q=${encodeURIComponent(side)}`, BG).then((r) => (r.ok ? r.json() : null)).then((sj) => {
+  const us = (sj && Array.isArray(sj.results) ? sj.results : []).map((x) => x && x.url).filter((u) => /^https?:\/\//.test(u || "")).slice(0, 6);
+  return us.length ? bridge("product", { q: side, u: us.join("|") }) : null;
+}).then((j) => { const g = j && CT.prodShow(j.v) ? CT.prodGlance(j.v, "") : null; return g && CT.namesIt(side, g.name, "") ? g : null; }).catch(() => null);
+const vsProd = (key, a, b) => Promise.all([vsSide(a), vsSide(b)]).then(([x, y]) => {
+  if (searchId() !== key) return;
+  const c = CT.prodCompare(x, y);
+  if (c) infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: "product", facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
+});
 const vsPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (!list || !webTab || SHOW.kp === false || vsKey === key) return;
   const d = ready("kpvs", key);
-  if (!d || !d.a || !d.b) return;
+  if (d === undefined) return;
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   vsKey = key;
-  const c = CT.kpCompare(d.a, d.b);
-  if (!c) return;
+  const c = d && d.a && d.b ? CT.kpCompare(d.a, d.b) : null;
+  if (!c) { const vq = CT.vsQuery(curQ()); if (vq) vsProd(key, vq[0], vq[1]); return; }
   const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
   if (![d.a, d.b].every((k) => CT.kpAgree(k, top5, ""))) return;
   infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: VS_WHAT[c.kind] || c.kind, facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
