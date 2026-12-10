@@ -375,6 +375,11 @@ test("server: knowledge panel data: type from P31, facts per type with labels, a
   const ps = srv.kpPlan(song);
   expect(ps.type).toBe("song");
   expect(ps.rows.map((r) => [r.k, srv.kpText(r, { Q1299: "The Beatles", Q173643: "Abbey Road" })])).toEqual([["Artist", "The Beatles"], ["Album", "Abbey Road"], ["Released", "1969"], ["Length", "3:03"]]);
+  // v296 (task 72): the song's spare facts from the same claims (composer, else lyricist), never card rows
+  const sp = srv.kpPlan({ ...song, claims: { ...song.claims, P676: [item("Q2599")], P162: [item("Q191819")] } });
+  expect(sp.rows.length).toBe(4);
+  expect(sp.spare.map((r) => [r.k, srv.kpText(r, { Q2599: "Paul McCartney", Q191819: "George Martin" })])).toEqual([["Written by", "Paul McCartney"], ["Producer", "George Martin"]]);
+  expect(ps.spare).toEqual([]);
   const odd = srv.kpPlan({ claims: { P31: [item("Q999999")], P170: [item("Q5598")], P571: [snak({ time: "+1642-01-01T00:00:00Z", precision: 9 })] } });
   expect(odd.rows).toEqual([]); // v234 (Round 2 rule 10): the "other" kind is cut, no card fields
   const taxon = srv.kpPlan({ claims: { P31: [item("Q16521")], P141: [item("Q211005")] } });

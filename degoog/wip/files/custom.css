@@ -1221,19 +1221,13 @@ img.ct-ld { opacity: 0 !important; }
   #results-page #results-layout#results-layout.media-mode { padding-inline: var(--ct-gut) 1rem !important; }
 }
 /* v212 (SNIPPETS 2026-12-06 picks): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
-   spare whole lines hold the next questions (one line each, a tap answers inside the card with a back arrow);
+   spare whole lines hold the next facts with their answers (v296, task 72);
    a tapped fact lights up the result it came from */
 .ct-snip > .ct-tb-h.ct-snip-s:not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
 .ct-tb-h > .ct-tb-mut[hidden] { display: none; }
 /* v222: every closed piece is a whole number of 24 px lines, so a slot cut to N lines fills exactly (14 px keys beside
    16 px values made rows 25 px: the last one fell out and left its line blank) */
 .ct-ans:not(.ct-snip-open) .ct-snip > .ct-tb-kv > .ct-tb-f { height: 24px; }
-.ct-tb-qs { display: block; }
-.ct-tb-q, .ct-tb-back { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; font: inherit; line-height: 24px; text-align: left; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-tb-q::before { content: "?"; display: inline-block; width: 1.25em; font-weight: 600; opacity: .7; }
-.ct-tb-q:hover, .ct-tb-back:hover { color: var(--text-primary); }
-.ct-tb-back { color: var(--text-primary); font-weight: 500; }
-.ct-tb-qsrc { display: block; font-size: 14px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 #at-a-glance .ct-tb-f > b { cursor: pointer; -webkit-touch-callout: none; }
 #results-list .result-item.ct-lit { animation: ct-lit 2.2s ease-out; border-radius: 8px; }
 @keyframes ct-lit { 0%, 35% { background: color-mix(in srgb, var(--text-link, #1a73e8) 14%, transparent); } 100% { background: transparent; } }
@@ -1261,7 +1255,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-fs { line-height: var(--ct-desc-lh-phone) !important; }
 @media (min-width: 768px) { .ct-fs { line-height: 22px !important; } }
 /* meta */
-.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, .ct-tb-qsrc, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
+.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
 
 /* ===== The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6) =====
    Gemini-like or better, roomy (Alex: "make sure it aint cramped"): 16 px text on 26 px lines, 10 px between

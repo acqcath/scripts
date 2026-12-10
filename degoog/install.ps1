@@ -166,7 +166,7 @@ const kindKey = (t) => String(t || "").toLowerCase().replace(/[:_]+/g, " ").repl
 // v282 (task 42; SNIPPETS 4.5 D1, Alex: "the same exact card no priority in order. simply highlighted clenly"): the
 // card row the search asks for, from the search words: the row's own label, one of its other names (CARD_ALIAS), or a
 // question that asks for it ("how tall" = Height). The card keeps its rows and their order; only that row is marked.
-const ASK_FIELD = [[/ how (?:tall|high) /, ["Height"]], [/ how old | age /, ["Born"]], [/ how much | cost /, ["Price"]], [/ how long /, ["Length", "Total time"]], [/ who (?:wrote|is the author) /, ["Author"]], [/ who directed /, ["Director"]], [/ when (?:was|did) .*(?:built|open|opened|completed) /, ["Opened"]], [/ where /, ["Location", "Address", "Headquarters"]], [/ who (?:made|makes) /, ["Made by"]], [/ when (?:was|is) .* born | birthday /, ["Born"]], [/ (?:open|opening|closing) (?:time|times|hours) | open now | hours /, ["Hours"]], [/ how many people /, ["Population"]]];
+const ASK_FIELD = [[/ how (?:tall|high) /, ["Height"]], [/ how old | age /, ["Born"]], [/ how much | cost /, ["Price"]], [/ how long /, ["Length", "Total time"]], [/ who (?:wrote|is the author) /, ["Author", "Written by"]], [/ who (?:stars|starred|plays|played|acts|acted|is in|was in) /, ["Starring"]], [/ who (?:founded|started) /, ["Founded by"]], [/ who (?:owns|owned) /, ["Owned by"]], [/ who produced /, ["Producer"]], [/ who built /, ["Built by"]], [/ (?:who are|who is) .*members? | members /, ["Members"]], [/ married | wife | husband /, ["Spouse"]], [/ where was .* born /, ["Born in"]], [/ what language /, ["Language", "Written in"]], [/ who created /, ["Created by"]], [/ who directed /, ["Director"]], [/ when (?:was|did) .*(?:built|open|opened|completed) /, ["Opened"]], [/ where /, ["Location", "Address", "Headquarters"]], [/ who (?:made|makes) /, ["Made by"]], [/ when (?:was|is) .* born | birthday /, ["Born"]], [/ (?:open|opening|closing) (?:time|times|hours) | open now | hours /, ["Hours"]], [/ how many people /, ["Population"]]];
 export const askedField = (q, label) => {
   const s = ` ${String(q || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, l = String(label || "").trim(), ll = l.toLowerCase();
   if (!ll || s.length < 3) return false;
@@ -716,6 +716,34 @@ const KP_TYPES = [
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
+// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): per kind, the next facts people ask about a thing
+// that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
+// already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
+// card leaves empty, and only when a shown result says that value (page/09 snipMore); never a card row.
+export const KP_SPARE = {
+  person: [["Spouse", "P26", 1], ["Born in", "P19"]],
+  place: [["Capital", "P36"], ["Language", "P37", 2]],
+  company: [["Founded by", "P112", 2], ["Owned by", "P127"]],
+  structure: [["Owned by", "P127"], ["Built by", "P193"]],
+  film: [["Starring", "P161", 2], ["Written by", "P58", 2], ["Music by", "P86"]],
+  show: [["Created by", "P170", 2], ["Starring", "P161", 2]],
+  song: [["Written by", "P86|P676", 2], ["Producer", "P162", 2]],
+  album: [["Producer", "P162", 2], ["Genre", "P136", 2]],
+  book: [["Genre", "P136", 2], ["Publisher", "P123"]],
+  game: [["Series", "P179"], ["Genre", "P136", 2]],
+  band: [["Members", "P527", 3], ["Label", "P264"]],
+  software: [["Written in", "P277", 2], ["License", "P275"]],
+};
+const kpRows = (cl, defs) => {
+  const rows = [];
+  for (const [k, props, max = 1, fmt = ""] of defs || []) {
+    for (const prop of props.split("|")) {
+      const vals = wdBest(cl[prop]).map(wdValue).filter(Boolean).slice(0, max);
+      if (vals.length) { rows.push({ k, prop, vals, max, ...(fmt ? { fmt } : {}) }); break; }
+    }
+  }
+  return rows;
+};
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
 const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
@@ -727,17 +755,12 @@ export const kpPlan = (ent, up = {}) => {
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
   const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y))));
-  const rows = [];
-  for (const [k, props, max = 1, fmt = ""] of t ? t[2] : []) { // v234: no KP_ANY, the "other" kind is cut (rule 10)
-    for (const prop of props.split("|")) {
-      const vals = wdBest(cl[prop]).map(wdValue).filter(Boolean).slice(0, max);
-      if (vals.length) { rows.push({ k, prop, vals, max, ...(fmt ? { fmt } : {}) }); break; }
-    }
-  }
+  const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
+  const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
   const img = wdBest(cl.P18).map((c) => c.mainsnak.datavalue.value).find((x) => typeof x === "string");
   const title = ent && ent.sitelinks && ent.sitelinks.enwiki && ent.sitelinks.enwiki.title;
-  return { type: t ? t[0] : "", rows, image: img || "", title: title || "", p31, site };
+  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site };
 };
 // Units and currencies read by their English label (no guessed item ids)
 const CUR_SYM = { "united states dollar": "$", "euro": "€", "pound sterling": "£", "japanese yen": "¥", "canadian dollar": "CA$", "australian dollar": "A$", "indian rupee": "₹", "renminbi": "CN¥" };
@@ -841,7 +864,7 @@ export const fillAdd = (src, kind, facts) => {
 };
 export const fillStatus = () => {
   const out = {};
-  for (const src of ["s", "a"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
+  for (const src of ["s", "a", "m"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
   return out;
 };
 // v291 (task 41, Round 2 rule 13 "drug card": Used for / Common side effects from official labels): the FDA's drug
@@ -898,7 +921,7 @@ const kpCard = async (h, ent) => {
   }
   if (!plan.title) why("kp", "no English Wikipedia article");
   if (plan.title) {
-    const ids = [...new Set(plan.rows.flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 20);
+    const ids = [...new Set([...plan.rows, ...(plan.spare || [])].flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 30);
     const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Made by") || { vals: [] }).vals.find((x) => x.id);
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
     const fu = plan.type === "medication" ? fdaUrl(h.label || plan.title) : "";
@@ -914,6 +937,7 @@ const kpCard = async (h, ent) => {
     let sj = null;
     try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
+    let more = (plan.spare || []).map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     // Medications: the FDA label's words win where it states them plainly (v291)
     if (fu) {
       let fj = null;
@@ -941,9 +965,9 @@ const kpCard = async (h, ent) => {
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
     // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
-    if (!plan.type) facts = [];
-    try { if (plan.type && !probeKind(h.label || plan.title)) fillAdd("s", plan.type, kindFacts(plan.type, facts)); } catch {}
-    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
+    if (!plan.type) facts = more = [];
+    try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
   }
   return v;
 };
@@ -7122,8 +7146,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v295
-const CT_VER = "v295";
+// clean-titles v296
+const CT_VER = "v296";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8730,7 +8754,7 @@ const kindKey = (t) => String(t || "").toLowerCase().replace(/[:_]+/g, " ").repl
 // v282 (task 42; SNIPPETS 4.5 D1, Alex: "the same exact card no priority in order. simply highlighted clenly"): the
 // card row the search asks for, from the search words: the row's own label, one of its other names (CARD_ALIAS), or a
 // question that asks for it ("how tall" = Height). The card keeps its rows and their order; only that row is marked.
-const ASK_FIELD = [[/ how (?:tall|high) /, ["Height"]], [/ how old | age /, ["Born"]], [/ how much | cost /, ["Price"]], [/ how long /, ["Length", "Total time"]], [/ who (?:wrote|is the author) /, ["Author"]], [/ who directed /, ["Director"]], [/ when (?:was|did) .*(?:built|open|opened|completed) /, ["Opened"]], [/ where /, ["Location", "Address", "Headquarters"]], [/ who (?:made|makes) /, ["Made by"]], [/ when (?:was|is) .* born | birthday /, ["Born"]], [/ (?:open|opening|closing) (?:time|times|hours) | open now | hours /, ["Hours"]], [/ how many people /, ["Population"]]];
+const ASK_FIELD = [[/ how (?:tall|high) /, ["Height"]], [/ how old | age /, ["Born"]], [/ how much | cost /, ["Price"]], [/ how long /, ["Length", "Total time"]], [/ who (?:wrote|is the author) /, ["Author", "Written by"]], [/ who (?:stars|starred|plays|played|acts|acted|is in|was in) /, ["Starring"]], [/ who (?:founded|started) /, ["Founded by"]], [/ who (?:owns|owned) /, ["Owned by"]], [/ who produced /, ["Producer"]], [/ who built /, ["Built by"]], [/ (?:who are|who is) .*members? | members /, ["Members"]], [/ married | wife | husband /, ["Spouse"]], [/ where was .* born /, ["Born in"]], [/ what language /, ["Language", "Written in"]], [/ who created /, ["Created by"]], [/ who directed /, ["Director"]], [/ when (?:was|did) .*(?:built|open|opened|completed) /, ["Opened"]], [/ where /, ["Location", "Address", "Headquarters"]], [/ who (?:made|makes) /, ["Made by"]], [/ when (?:was|is) .* born | birthday /, ["Born"]], [/ (?:open|opening|closing) (?:time|times|hours) | open now | hours /, ["Hours"]], [/ how many people /, ["Population"]]];
 const askedField = (q, label) => {
   const s = ` ${String(q || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, l = String(label || "").trim(), ll = l.toLowerCase();
   if (!ll || s.length < 3) return false;
@@ -8855,7 +8879,7 @@ const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kindFacts(kp.type, kp.facts), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kindFacts(kp.type, kp.facts), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -11208,7 +11232,6 @@ const paa = () => {
       });
       // Answers are fetched as the box comes near the screen, so a tap shows one at once; a question no page answers
       // is taken out before you get to it (no "Search for" stand-ins); fewer than 2 left: no box
-      // v212: one answer fetch shared with the top box's spare-line questions (page/09 qaOpen)
       const get = qaGet;
       // One page answers one question: a page already answering another question isn't repeated under this one
       const used = new Map();
@@ -13274,7 +13297,7 @@ const infoTop = (g, kind, tapped) => {
   return true;
 };
 const snipFit = (tx) => {
-  tx.querySelectorAll(".ct-tb-qs").forEach((x) => x.remove()); // v212: spare-line questions are re-laid each fit
+  tx.querySelectorAll(".ct-tb-more, .ct-tb-spare").forEach((x) => x.remove()); // v296: spare lines are re-laid each fit
   const ss = [...tx.querySelectorAll(".ct-snip-s")], pic = tx.querySelector(".ct-tb-pic"), box = tx.closest(".ct-ans");
   const over = () => tx.scrollHeight > tx.clientHeight + 1;
   tx.classList.remove("ct-clamp");
@@ -13303,62 +13326,54 @@ const snipFit = (tx) => {
   // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
   const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
   if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
-  if (!cut && !trunc && !over()) snipQs(tx, box);
+  if (!cut && !trunc && !over()) snipMore(tx, box);
 };
-// v212 (SNIPPETS 2026-12-06 picks, spare lines): whole lines the card leaves empty hold the next questions people ask
-// (the People also ask list /qs already fetched for this search, best fit first); a tap answers it inside the card
-// (qaOpen, same answer fetch as the PAA box) with a back arrow. Never on the AI answer, an opened card or an answer.
-const QS_MAX = 3;
-// v272 (⚑ 1796889660859 "not sure how helpful the question marks are": "What does X mean?" under the card for X): a question that only restates the search (no word of its own beyond the question frame) tells you
-// nothing the card doesn't, so it never takes a line
-const QS_FRAME = new Set("what whats does do did is are was were the a an of how who why when where which can could mean means meaning definition define to in it its this that".split(" "));
-const qsEcho = (t, q0) => { const qw = new Set(String(q0 || "").toLowerCase().split(/[^\p{L}\p{N}]+/u)); return String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !QS_FRAME.has(w) && !qw.has(w)).length === 0; };
-const snipQs = (tx, box) => {
-  if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.qa || !["info", "nosnip"].includes(box.dataset.kind)) return;
-  const j = ready("qs", searchId());
-  if (!j || !Array.isArray(j.q) || !j.q.length) return;
+// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"; Alex ⚑ 1796889660859 ideas (1)+(2)): whole lines
+// the card leaves empty hold the next facts people ask about the thing, each WITH its answer ("Written by Paul
+// McCartney"), no tap needed. From the card's own data (server KP_SPARE: same item, same fetch), never a new request.
+// A line shows only when it adds something the card doesn't say (new label, value not in the name line, rows or the
+// search) and a shown result says that value (the same match a tapped fact lights up, rule 13); a value no result
+// says is dropped, never asked as a question. Order: the field the search asks, then what People also ask asks
+// (already fetched), then the kind's order. Never on the AI answer or an opened card. Re-laid each fit.
+const MORE_MAX = 3;
+const moreLines = (box) => {
+  const a = box._ans, g = (a && a.g) || {}, more = Array.isArray(g.more) ? g.more : [];
+  if (!more.length) return [];
+  const shown = new Set((a.facts || []).map((f) => String(f.k).toLowerCase()));
+  const said = ` ${moreWords(`${a.name || ""} ${a.what || ""} ${(a.facts || []).map((f) => f.v).join(" ")} ${curQ()}`)} `;
+  const q = curQ(), j = ready("qs", searchId()), qs = j && Array.isArray(j.q) ? j.q.map(String) : [];
+  const out = [];
+  for (const f of more) {
+    const k = String((f && f.k) || "").trim();
+    if (!k || shown.has(k.toLowerCase())) continue;
+    const vs = String(f.v || "").split(/,\s+/).map((v) => v.trim()).filter((v) => { const w = moreWords(v); return w.length >= 2 && !said.includes(` ${w} `) && litFind(v).length; });
+    if (!vs.length) continue;
+    out.push({ k, v: vs.join(", "), asked: CT.askedField(q, k), paa: qs.some((t) => CT.askedField(t, k)) });
+  }
+  const rank = (x) => (x.asked ? 0 : x.paa ? 1 : 2);
+  return out.map((x, i) => [x, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
+};
+const moreWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const snipMore = (tx, box) => {
+  if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.kind !== "info") return;
+  const rows = moreLines(box);
+  if (!rows.length) return;
   const lh = parseFloat(getComputedStyle(tx).lineHeight) || 24, top = tx.getBoundingClientRect().top;
   const used = Math.max(0, ...[...tx.children].filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom - top));
-  const n = Math.min(QS_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
+  const n = Math.min(MORE_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
   if (n < 1) return;
-  const q0 = curQ().trim().toLowerCase(), ix = j.q.map((t, i) => i).filter((i) => String(j.q[i]).trim().toLowerCase() !== q0);
-  // v229 (DESIGN.md: "Why do skiers wear goggles?" under "wearing sports goggles uncomfy"): a question gets a line only
-  // when it fits the search as well as a result must to stay unfolded (aiAbout, the same line results fold at); no
-  // scores = no questions (a filler line on a guess is worse than a shorter box)
-  if (!Array.isArray(j.s) || j.s.length !== j.q.length) return;
-  for (let k = ix.length - 1; k >= 0; k--) if (typeof j.s[ix[k]] !== "number" || !aiAbout(j.s[ix[k]]) || qsEcho(j.q[ix[k]], q0)) ix.splice(k, 1);
-  ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
-  const wrap = mk("div", "ct-tb-qs");
-  for (const i of ix.slice(0, n)) { const t = String(j.q[i]).trim(), b = mk("button", "ct-tb-q", t.charAt(0).toUpperCase() + t.slice(1)); b.type = "button"; b.dataset.q = t; wrap.append(b); }
-  if (!wrap.children.length) return;
-  tx.append(wrap);
-  while (wrap.children.length && tx.scrollHeight > tx.clientHeight + 1) wrap.lastElementChild.remove();
-  if (!wrap.children.length) wrap.remove();
+  // under the card's own rows, in the same aligned list (same label column), after its last row
+  const kv = [...tx.querySelectorAll(":scope > .ct-tb-kv")].pop(), wrap = kv || mk("div", "ct-tb-kv ct-tb-more"), put = [];
+  for (const f of rows.slice(0, n)) {
+    const c = mk("div", "ct-snip-s ct-tb-f ct-tb-spare");
+    c.append(mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); c.title = `${f.k}: ${f.v}`;
+    if (f.asked) c.classList.add("ct-tb-asked");
+    wrap.append(c); put.push(c);
+  }
+  if (!kv) tx.append(wrap);
+  while (put.length && tx.scrollHeight > tx.clientHeight + 1) put.pop().remove();
+  if (!kv && !put.length) wrap.remove();
 };
-// The question's answer in the card: "← question" (tap = back to the card), the answer passage, its page
-const qaOpen = (box, text) => {
-  const tx = box.querySelector(".ct-snip");
-  if (!tx || !box._ans) return;
-  box.dataset.qa = text;
-  setLines(box, 0);
-  const back = mk("button", "ct-snip-s ct-tb-back", `← ${text.charAt(0).toUpperCase()}${text.slice(1)}`); back.type = "button"; back.setAttribute("aria-label", `Back to the card (${text})`);
-  tx.replaceChildren(back, ...waitLines(3));
-  box.classList.add("ct-snip-load");
-  qaGet(text).then((top) => {
-    if (box.dataset.qa !== text) return;
-    box.classList.remove("ct-snip-load");
-    const kids = [back];
-    if (!top) kids.push(mk("div", "ct-snip-s", "No page answers this one directly."));
-    else {
-      // the page first (one short line), then the answer, which keeps whatever lines are left ("…", a tap opens it)
-      const a = mk("a", "ct-snip-s ct-tb-qsrc", cleanTitle(top.title || top.url, top.url)); a.href = top.url; a.rel = "noopener";
-      kids.push(a, mk("div", "ct-snip-s ct-tb-sum ct-tb-qa", String(top.snippet || "").replace(/<[^>]+>/g, "").trim()));
-    }
-    tx.replaceChildren(...kids);
-    snipFit(tx);
-  });
-};
-const qaClose = (box) => { delete box.dataset.qa; box.classList.remove("ct-snip-load"); const tx = box.querySelector(".ct-snip"); if (tx && box._ans) { snipBody(tx, box._ans); snipFit(tx); } };
 // v212 (SNIPPETS 2026-12-06: taps): tap a fact = the result it came from (the first shown result whose title or text
 // carries the value, else all its words) scrolls into view and lights up; a "best" row lights up every result naming
 // it. Nothing found = the tap does what it did (opens the card).
@@ -13428,7 +13443,6 @@ const snipAI = (box, on) => {
   const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
   if (!a || !tx || !lab || !b) return;
   const q = curQ().trim().toLowerCase();
-  delete box.dataset.qa; // v212: a question opened in the card closes with the switch
   box.classList.remove("ct-snip-open", "ct-snip-load", "ct-gl-wait");
   b.setAttribute("aria-pressed", on ? "true" : "false");
   if (!on) {
@@ -13616,10 +13630,6 @@ document.addEventListener("click", (e) => {
   const cp = t && t.closest(".ct-tb-copy");
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
-  const qb = t && t.closest("#at-a-glance .ct-tb-q");
-  if (qb) { const box = qb.closest(".ct-ans"); if (box) qaOpen(box, qb.dataset.q); return; }
-  const bk = t && t.closest("#at-a-glance .ct-tb-back");
-  if (bk) { const box = bk.closest(".ct-ans"); if (box) qaClose(box); return; }
   if (lpDone || swDone) { lpDone = swDone = false; return; }
   const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-ol > li');
   if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
@@ -15975,19 +15985,13 @@ img.ct-ld { opacity: 0 !important; }
   #results-page #results-layout#results-layout.media-mode { padding-inline: var(--ct-gut) 1rem !important; }
 }
 /* v212 (SNIPPETS 2026-12-06 picks): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
-   spare whole lines hold the next questions (one line each, a tap answers inside the card with a back arrow);
+   spare whole lines hold the next facts with their answers (v296, task 72);
    a tapped fact lights up the result it came from */
 .ct-snip > .ct-tb-h.ct-snip-s:not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
 .ct-tb-h > .ct-tb-mut[hidden] { display: none; }
 /* v222: every closed piece is a whole number of 24 px lines, so a slot cut to N lines fills exactly (14 px keys beside
    16 px values made rows 25 px: the last one fell out and left its line blank) */
 .ct-ans:not(.ct-snip-open) .ct-snip > .ct-tb-kv > .ct-tb-f { height: 24px; }
-.ct-tb-qs { display: block; }
-.ct-tb-q, .ct-tb-back { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; font: inherit; line-height: 24px; text-align: left; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-tb-q::before { content: "?"; display: inline-block; width: 1.25em; font-weight: 600; opacity: .7; }
-.ct-tb-q:hover, .ct-tb-back:hover { color: var(--text-primary); }
-.ct-tb-back { color: var(--text-primary); font-weight: 500; }
-.ct-tb-qsrc { display: block; font-size: 14px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 #at-a-glance .ct-tb-f > b { cursor: pointer; -webkit-touch-callout: none; }
 #results-list .result-item.ct-lit { animation: ct-lit 2.2s ease-out; border-radius: 8px; }
 @keyframes ct-lit { 0%, 35% { background: color-mix(in srgb, var(--text-link, #1a73e8) 14%, transparent); } 100% { background: transparent; } }
@@ -16015,7 +16019,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-fs { line-height: var(--ct-desc-lh-phone) !important; }
 @media (min-width: 768px) { .ct-fs { line-height: 22px !important; } }
 /* meta */
-.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, .ct-tb-qsrc, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
+.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
 
 /* ===== The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6) =====
    Gemini-like or better, roomy (Alex: "make sure it aint cramped"): 16 px text on 26 px lines, 10 px between
@@ -16778,7 +16782,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v295): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v296): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

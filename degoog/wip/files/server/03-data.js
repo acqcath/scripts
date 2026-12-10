@@ -265,6 +265,34 @@ const KP_TYPES = [
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
+// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): per kind, the next facts people ask about a thing
+// that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
+// already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
+// card leaves empty, and only when a shown result says that value (page/09 snipMore); never a card row.
+export const KP_SPARE = {
+  person: [["Spouse", "P26", 1], ["Born in", "P19"]],
+  place: [["Capital", "P36"], ["Language", "P37", 2]],
+  company: [["Founded by", "P112", 2], ["Owned by", "P127"]],
+  structure: [["Owned by", "P127"], ["Built by", "P193"]],
+  film: [["Starring", "P161", 2], ["Written by", "P58", 2], ["Music by", "P86"]],
+  show: [["Created by", "P170", 2], ["Starring", "P161", 2]],
+  song: [["Written by", "P86|P676", 2], ["Producer", "P162", 2]],
+  album: [["Producer", "P162", 2], ["Genre", "P136", 2]],
+  book: [["Genre", "P136", 2], ["Publisher", "P123"]],
+  game: [["Series", "P179"], ["Genre", "P136", 2]],
+  band: [["Members", "P527", 3], ["Label", "P264"]],
+  software: [["Written in", "P277", 2], ["License", "P275"]],
+};
+const kpRows = (cl, defs) => {
+  const rows = [];
+  for (const [k, props, max = 1, fmt = ""] of defs || []) {
+    for (const prop of props.split("|")) {
+      const vals = wdBest(cl[prop]).map(wdValue).filter(Boolean).slice(0, max);
+      if (vals.length) { rows.push({ k, prop, vals, max, ...(fmt ? { fmt } : {}) }); break; }
+    }
+  }
+  return rows;
+};
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
 const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
@@ -276,17 +304,12 @@ export const kpPlan = (ent, up = {}) => {
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
   const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y))));
-  const rows = [];
-  for (const [k, props, max = 1, fmt = ""] of t ? t[2] : []) { // v234: no KP_ANY, the "other" kind is cut (rule 10)
-    for (const prop of props.split("|")) {
-      const vals = wdBest(cl[prop]).map(wdValue).filter(Boolean).slice(0, max);
-      if (vals.length) { rows.push({ k, prop, vals, max, ...(fmt ? { fmt } : {}) }); break; }
-    }
-  }
+  const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
+  const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
   const img = wdBest(cl.P18).map((c) => c.mainsnak.datavalue.value).find((x) => typeof x === "string");
   const title = ent && ent.sitelinks && ent.sitelinks.enwiki && ent.sitelinks.enwiki.title;
-  return { type: t ? t[0] : "", rows, image: img || "", title: title || "", p31, site };
+  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site };
 };
 // Units and currencies read by their English label (no guessed item ids)
 const CUR_SYM = { "united states dollar": "$", "euro": "€", "pound sterling": "£", "japanese yen": "¥", "canadian dollar": "CA$", "australian dollar": "A$", "indian rupee": "₹", "renminbi": "CN¥" };
@@ -390,7 +413,7 @@ export const fillAdd = (src, kind, facts) => {
 };
 export const fillStatus = () => {
   const out = {};
-  for (const src of ["s", "a"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
+  for (const src of ["s", "a", "m"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
   return out;
 };
 // v291 (task 41, Round 2 rule 13 "drug card": Used for / Common side effects from official labels): the FDA's drug
@@ -447,7 +470,7 @@ const kpCard = async (h, ent) => {
   }
   if (!plan.title) why("kp", "no English Wikipedia article");
   if (plan.title) {
-    const ids = [...new Set(plan.rows.flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 20);
+    const ids = [...new Set([...plan.rows, ...(plan.spare || [])].flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 30);
     const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Made by") || { vals: [] }).vals.find((x) => x.id);
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
     const fu = plan.type === "medication" ? fdaUrl(h.label || plan.title) : "";
@@ -463,6 +486,7 @@ const kpCard = async (h, ent) => {
     let sj = null;
     try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
+    let more = (plan.spare || []).map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     // Medications: the FDA label's words win where it states them plainly (v291)
     if (fu) {
       let fj = null;
@@ -490,9 +514,9 @@ const kpCard = async (h, ent) => {
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
     // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
-    if (!plan.type) facts = [];
-    try { if (plan.type && !probeKind(h.label || plan.title)) fillAdd("s", plan.type, kindFacts(plan.type, facts)); } catch {}
-    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
+    if (!plan.type) facts = more = [];
+    try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
   }
   return v;
 };
