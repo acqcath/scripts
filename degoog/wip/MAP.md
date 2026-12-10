@@ -463,7 +463,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :128
   - `aiwStatus` :135
 
-## server/11-rank.js (799 lines)
+## server/11-rank.js (827 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -511,30 +511,32 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `leadHost` :529
   - `leadScore` :530
   - `googleLead` :556
-  - `leadStatus` :571
-- **Engine health from your own searches (v152)** :573
-  - `engFailing` :579
-  - `engAdd` :580
-  - `engStatus` :594
-  - `ctResults` :600
-  - `ctResults0` :605
-  - `kpMake` :661
-  - `kpbPut` :671
-  - `kpbPend` :675
-  - `kpbOpen` :676
-  - `kpBundle` :679
-  - `capM` :690
-  - `meanSeed` :691
-  - `meanKey` :692
-  - `meanFor` :693
-  - `meanQual` :708
-  - `globalThis.__ctQ` :722
-  - `globalThis.__ctPre` :725
-  - `fixWith` :741
-  - `prbPut` :753
-  - `prodBundle` :754
-  - `prodWith` :759
-  - `rankPart` :768
+  - `logit` :576
+  - `relLead` :577
+  - `leadStatus` :599
+- **Engine health from your own searches (v152)** :601
+  - `engFailing` :607
+  - `engAdd` :608
+  - `engStatus` :622
+  - `ctResults` :628
+  - `ctResults0` :633
+  - `kpMake` :689
+  - `kpbPut` :699
+  - `kpbPend` :703
+  - `kpbOpen` :704
+  - `kpBundle` :707
+  - `capM` :718
+  - `meanSeed` :719
+  - `meanKey` :720
+  - `meanFor` :721
+  - `meanQual` :736
+  - `globalThis.__ctQ` :750
+  - `globalThis.__ctPre` :753
+  - `fixWith` :769
+  - `prbPut` :781
+  - `prodBundle` :782
+  - `prodWith` :787
+  - `rankPart` :796
 
 ## server/12-routes.js (753 lines)
   - `statusNow` :7

@@ -4814,7 +4814,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);
+    await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); try { relLead(result, query); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
     try { dictDrop(result, query); } catch {} // widen can bring more
@@ -4980,10 +4980,38 @@ export const googleLead = (result, q = "") => {
   // Google didn't answer: degoog's order (its own index) is the base position (leadScore)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; return x.r; });
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; return x.r; });
   if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
   if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
   return led;
+};
+// v301 (NEXT task 86 slice 2c, GATE v301): the reranker enters the one score as a per-search RELATIVE term. Raw ctRel sat at
+// 0.97-1.0 on 30/30 'desmos' results, so the odds scale (logit) is used and each result is judged against the median of
+// its own search: +-RELW positions at most (full at 2 logits from the median); a search whose scores span < 1 logit
+// (saturated, nothing to tell apart) or with < 4 scored results is left alone. Runs after ctResults, on leadScore's e.
+export const RELW = 5;
+export const RELD = { n: 0, moved: 0 };
+const logit = (p) => { const c = Math.min(0.9999, Math.max(0.0001, p)); return Math.log(c / (1 - c)); };
+export const relLead = (result, query = "") => {
+  const rs = result && result.results;
+  if (!Array.isArray(rs) || rs.length < 4) return false;
+  const sc = rs.filter((r) => r && !r.visual && typeof r.ctRel === "number" && typeof r.ctE === "number");
+  if (sc.length < 4) return false;
+  const ls = sc.map((r) => logit(r.ctRel)).sort((a, b) => a - b);
+  if (ls[ls.length - 1] - ls[0] < 1) return false;
+  const med = ls[Math.floor(ls.length / 2)];
+  RELD.n++;
+  const d = (r) => Math.max(-1, Math.min(1, (logit(r.ctRel) - med) / 2));
+  const ix = new Map(rs.map((r, i) => [r, i]));
+  const set = new Set(sc);
+  const e = (r) => (set.has(r) ? r.ctE - RELW * d(r) : typeof r.ctE === "number" ? r.ctE : ix.get(r));
+  const before = rs.map((r) => r.url).join("\n");
+  const out = rs.slice().sort((a, b) => Number(!!b.visual) - Number(!!a.visual) || e(a) - e(b) || ix.get(a) - ix.get(b));
+  for (const r of sc) if (Math.abs(d(r)) >= 0.5) r.ctWhy = `${r.ctWhy ? r.ctWhy + "," : ""}${d(r) > 0 ? "rel+" : "rel-"}`;
+  result.results = out;
+  const moved = out.map((r) => r.url).join("\n") !== before;
+  if (moved) { RELD.moved++; try { answerFirst(result, query); } catch {} }
+  return moved;
 };
 export const NAVL = { n: 0 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
@@ -7326,8 +7354,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v300
-const CT_VER = "v300";
+// clean-titles v301
+const CT_VER = "v301";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -17171,7 +17199,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v300): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v301): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -84,3 +84,12 @@ test("rk: item target ignores a leading 'the' on either side (v239)", () => {
   expect(S.rkTarget("quillmart band", [R("https://en.wikipedia.org/wiki/The_Quillmart_Band")]).k).toBe("item");
   expect(S.rkTarget("the quillmart band", [R("https://en.wikipedia.org/wiki/Quillmart_Band")]).k).toBe("item");
 });
+
+test("relLead: per-search relative reranker term moves a result by at most RELW, saturated searches stay", () => {
+  const mk = (rels) => ({ results: rels.map((c, i) => ({ url: `https://s${i}.example/`, title: "t", ctRel: c, ctE: i })) });
+  const a = mk([0.9990, 0.9985, 0.999, 0.99, 0.5, 0.9995]);
+  expect(S.relLead(a, "q")).toBe(true);
+  expect(a.results[a.results.length - 1].url).toBe("https://s4.example/"); // the clearly worse one sinks
+  const flat = mk([0.998, 0.999, 0.9985, 0.9992, 0.9988]);
+  expect(S.relLead(flat, "q")).toBe(false);
+});
