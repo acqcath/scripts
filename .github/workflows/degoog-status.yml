@@ -1,0 +1,23 @@
+# Zero-token status page (NEXT task 66): regenerates degoog/STATUS.md on every push to main. No Claude, no tokens.
+# Loop guard: STATUS.md itself is ignored as a trigger, the commit says [skip ci], and nothing is pushed when unchanged.
+name: degoog status
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["degoog/STATUS.md"]
+concurrency: degoog-status
+permissions:
+  contents: write
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: python3 degoog/wip/status.py
+      - run: |
+          git diff --quiet -- degoog/STATUS.md && [ -z "$(git ls-files -o --exclude-standard degoog/STATUS.md)" ] && exit 0
+          git config user.name "degoog-status"; git config user.email "degoog-status@users.noreply.github.com"
+          git add degoog/STATUS.md
+          git commit -q -m "degoog STATUS.md [skip ci]"
+          for i in 1 2 3; do git push && exit 0; git pull -q --rebase; python3 degoog/wip/status.py; git add degoog/STATUS.md; git commit -q --amend --no-edit; done
