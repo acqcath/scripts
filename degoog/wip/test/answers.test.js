@@ -618,3 +618,14 @@ test("songAct v288: a song card's Lyrics action targets the song's lyrics page i
   expect(A.kpGlance(kp, "bohemian rhapsody").act.t).toBe("Read more"); // no results given: the usual action
   expect(A.kpGlance({ ...kp, type: "film" }, "bohemian rhapsody", res).act.t).toBe("Read more"); // only songs
 });
+
+test("task 72: the asked spare field leads and is highlighted", () => {
+  expect(A.askedField("who wrote yesterday", "Written by")).toBe(true);
+  expect(A.askedField("who starred in inception", "Starring")).toBe(true);
+  expect(A.askedField("yesterday beatles", "Written by")).toBe(false);
+});
+test("task 72: kpGlance carries the item's spare facts (server KP_SPARE), never as card rows", () => {
+  const g = A.kpGlance({ name: "Yesterday", title: "Yesterday (Beatles song)", type: "song", desc: "song by the Beatles", facts: [{ k: "Artist", v: "The Beatles" }], more: [{ k: "Written by", v: "Paul McCartney" }, { k: "", v: "x" }] }, "yesterday", []);
+  expect(g.facts.map((f) => f.k)).toEqual(["Artist"]);
+  expect(g.more).toEqual([{ k: "Written by", v: "Paul McCartney" }]);
+});

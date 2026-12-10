@@ -1509,35 +1509,29 @@ test("page v216: dictionary result on a non-definition search is dropped, not fo
   expect(a.errors.concat(b.errors)).toEqual([]);
 });
 
-// v212 (NEXT task 1, SNIPPETS "Claude's picks" 2026-12-06): spare lines in the top box hold the next questions (a tap
-// answers inside the card, back arrow returns); a tapped fact lights up the result that carries it
-test("page v212: spare card lines = questions answered in place; a tapped fact lights up its result", async () => {
-  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937." : `Visiting the Golden Gate Bridge, a suspension bridge: tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge.` }));
+// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): whole lines the card leaves empty show the next
+// facts WITH their answers (server KP_SPARE, same item data), only values a shown result says, never a question; the
+// field the search or People also ask asks goes first; a tapped fact lights up its result. Fails on v295 (questions).
+test("task 72: spare card lines = facts with answers a result says, no question lines", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937. Engineer Joseph Strauss led the build." : `Visiting the Golden Gate Bridge, a suspension bridge: tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge, run by the Golden Gate Bridge District.` }));
   res.unshift({ title: "Golden Gate Bridge - Wikipedia", url: "https://en.wikipedia.org/wiki/Golden_Gate_Bridge", snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate." });
-  // v282: the card comes from Wikipedia (the page no longer asks the glance model for one)
-  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Height", v: "1,280 m" }] };
-  const qs = { q: ["how long is the golden gate bridge", "golden gate bridge", "when was the golden gate bridge built", "what is the golden gate bridge"], s: [0.4, 0.9, 0.8, 0.95] }; // v272: the last only restates the search: no line
-  const search = (t) => [{ title: "Golden Gate Bridge history", url: "https://h.example.com/ggb", snippet: "The Golden Gate Bridge was built from 1933 to 1937." }];
-  const calls = [];
-  const r = await run("golden gate bridge", { res, calls, engines: 40, search, bridge: { kp: { data: { kp }, delay: 5 }, qs: { data: qs, delay: 250 } } });
+  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Height", v: "1,280 m" }],
+    // Built by: a result says it; Owned by: no result says it (dropped, never asked); Height: already a card row
+    more: [{ k: "Owned by", v: "Acme Holdings" }, { k: "Built by", v: "Joseph Strauss" }, { k: "Height", v: "227 m" }] };
+  const qs = { q: ["who built the golden gate bridge", "when was the golden gate bridge built"], s: [0.9, 0.8] };
+  const r = await run("golden gate bridge", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 }, qs: { data: qs, delay: 250 } } });
   await new Promise((x) => setTimeout(x, 25));
   const card = r.document.querySelector("#at-a-glance > .ct-ans"), tx = card.querySelector(".ct-snip");
   Object.defineProperty(tx, "clientHeight", { value: 144, configurable: true }); // happy-dom lays nothing out: 6 lines of room
-  await new Promise((x) => setTimeout(x, 300));
-  const qb = [...card.querySelectorAll(".ct-tb-q")];
-  expect(qb.map((x) => x.dataset.q)).toEqual(["when was the golden gate bridge built", "how long is the golden gate bridge"]); // best fit first, the search itself left out
-  qb[0].click();
-  expect(card.querySelector(".ct-tb-back").textContent).toBe("← When was the golden gate bridge built");
-  await new Promise((x) => setTimeout(x, 30));
-  expect(card.querySelector(".ct-tb-qa").textContent).toBe("The Golden Gate Bridge was built from 1933 to 1937.");
-  expect(card.querySelector(".ct-tb-qsrc").getAttribute("href")).toBe("https://h.example.com/ggb");
-  card.querySelector(".ct-tb-back").click();
-  expect(card.querySelector(".ct-tb-h")).not.toBe(null);
-  expect(card.dataset.qa).toBe(undefined);
-  card.querySelector(".ct-tb-f").click();
+  await new Promise((x) => setTimeout(x, 300)); // People also ask arriving re-lays the card's lines
+  expect(card.querySelectorAll(".ct-tb-q, .ct-tb-qs").length).toBe(0);
+  const sp = [...card.querySelectorAll(".ct-tb-spare")];
+  expect(sp.map((x) => x.title)).toEqual(["Built by: Joseph Strauss"]);
+  expect([...card.querySelectorAll(".ct-tb-f:not(.ct-tb-spare)")].map((x) => x.title)).toEqual(["Height: 1,280 m"]); // the card's own rows unchanged
+  sp[0].click();
   const lit = [...r.document.querySelectorAll("#results-list .result-item.ct-lit")];
   expect(lit.length).toBe(1);
-  expect(lit[0].textContent).toContain("1,280 m");
+  expect(lit[0].textContent).toContain("Joseph Strauss");
   expect(r.errors).toEqual([]);
 });
 // task 41 (Round 2 rule 13): a product fact that knows its source pages lights exactly those results, even when

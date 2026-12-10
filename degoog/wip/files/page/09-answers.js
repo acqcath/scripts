@@ -386,7 +386,7 @@ const infoTop = (g, kind, tapped) => {
   return true;
 };
 const snipFit = (tx) => {
-  tx.querySelectorAll(".ct-tb-qs").forEach((x) => x.remove()); // v212: spare-line questions are re-laid each fit
+  tx.querySelectorAll(".ct-tb-more, .ct-tb-spare").forEach((x) => x.remove()); // v296: spare lines are re-laid each fit
   const ss = [...tx.querySelectorAll(".ct-snip-s")], pic = tx.querySelector(".ct-tb-pic"), box = tx.closest(".ct-ans");
   const over = () => tx.scrollHeight > tx.clientHeight + 1;
   tx.classList.remove("ct-clamp");
@@ -415,62 +415,54 @@ const snipFit = (tx) => {
   // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
   const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
   if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
-  if (!cut && !trunc && !over()) snipQs(tx, box);
+  if (!cut && !trunc && !over()) snipMore(tx, box);
 };
-// v212 (SNIPPETS 2026-12-06 picks, spare lines): whole lines the card leaves empty hold the next questions people ask
-// (the People also ask list /qs already fetched for this search, best fit first); a tap answers it inside the card
-// (qaOpen, same answer fetch as the PAA box) with a back arrow. Never on the AI answer, an opened card or an answer.
-const QS_MAX = 3;
-// v272 (⚑ 1796889660859 "not sure how helpful the question marks are": "What does X mean?" under the card for X): a question that only restates the search (no word of its own beyond the question frame) tells you
-// nothing the card doesn't, so it never takes a line
-const QS_FRAME = new Set("what whats does do did is are was were the a an of how who why when where which can could mean means meaning definition define to in it its this that".split(" "));
-const qsEcho = (t, q0) => { const qw = new Set(String(q0 || "").toLowerCase().split(/[^\p{L}\p{N}]+/u)); return String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !QS_FRAME.has(w) && !qw.has(w)).length === 0; };
-const snipQs = (tx, box) => {
-  if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.qa || !["info", "nosnip"].includes(box.dataset.kind)) return;
-  const j = ready("qs", searchId());
-  if (!j || !Array.isArray(j.q) || !j.q.length) return;
+// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"; Alex ⚑ 1796889660859 ideas (1)+(2)): whole lines
+// the card leaves empty hold the next facts people ask about the thing, each WITH its answer ("Written by Paul
+// McCartney"), no tap needed. From the card's own data (server KP_SPARE: same item, same fetch), never a new request.
+// A line shows only when it adds something the card doesn't say (new label, value not in the name line, rows or the
+// search) and a shown result says that value (the same match a tapped fact lights up, rule 13); a value no result
+// says is dropped, never asked as a question. Order: the field the search asks, then what People also ask asks
+// (already fetched), then the kind's order. Never on the AI answer or an opened card. Re-laid each fit.
+const MORE_MAX = 3;
+const moreLines = (box) => {
+  const a = box._ans, g = (a && a.g) || {}, more = Array.isArray(g.more) ? g.more : [];
+  if (!more.length) return [];
+  const shown = new Set((a.facts || []).map((f) => String(f.k).toLowerCase()));
+  const said = ` ${moreWords(`${a.name || ""} ${a.what || ""} ${(a.facts || []).map((f) => f.v).join(" ")} ${curQ()}`)} `;
+  const q = curQ(), j = ready("qs", searchId()), qs = j && Array.isArray(j.q) ? j.q.map(String) : [];
+  const out = [];
+  for (const f of more) {
+    const k = String((f && f.k) || "").trim();
+    if (!k || shown.has(k.toLowerCase())) continue;
+    const vs = String(f.v || "").split(/,\s+/).map((v) => v.trim()).filter((v) => { const w = moreWords(v); return w.length >= 2 && !said.includes(` ${w} `) && litFind(v).length; });
+    if (!vs.length) continue;
+    out.push({ k, v: vs.join(", "), asked: CT.askedField(q, k), paa: qs.some((t) => CT.askedField(t, k)) });
+  }
+  const rank = (x) => (x.asked ? 0 : x.paa ? 1 : 2);
+  return out.map((x, i) => [x, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
+};
+const moreWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const snipMore = (tx, box) => {
+  if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.kind !== "info") return;
+  const rows = moreLines(box);
+  if (!rows.length) return;
   const lh = parseFloat(getComputedStyle(tx).lineHeight) || 24, top = tx.getBoundingClientRect().top;
   const used = Math.max(0, ...[...tx.children].filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom - top));
-  const n = Math.min(QS_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
+  const n = Math.min(MORE_MAX, Math.floor(((parseFloat(getComputedStyle(tx).maxHeight) || tx.clientHeight) - used) / lh));
   if (n < 1) return;
-  const q0 = curQ().trim().toLowerCase(), ix = j.q.map((t, i) => i).filter((i) => String(j.q[i]).trim().toLowerCase() !== q0);
-  // v229 (DESIGN.md: "Why do skiers wear goggles?" under "wearing sports goggles uncomfy"): a question gets a line only
-  // when it fits the search as well as a result must to stay unfolded (aiAbout, the same line results fold at); no
-  // scores = no questions (a filler line on a guess is worse than a shorter box)
-  if (!Array.isArray(j.s) || j.s.length !== j.q.length) return;
-  for (let k = ix.length - 1; k >= 0; k--) if (typeof j.s[ix[k]] !== "number" || !aiAbout(j.s[ix[k]]) || qsEcho(j.q[ix[k]], q0)) ix.splice(k, 1);
-  ix.sort((a, b) => (j.s[b] || 0) - (j.s[a] || 0));
-  const wrap = mk("div", "ct-tb-qs");
-  for (const i of ix.slice(0, n)) { const t = String(j.q[i]).trim(), b = mk("button", "ct-tb-q", t.charAt(0).toUpperCase() + t.slice(1)); b.type = "button"; b.dataset.q = t; wrap.append(b); }
-  if (!wrap.children.length) return;
-  tx.append(wrap);
-  while (wrap.children.length && tx.scrollHeight > tx.clientHeight + 1) wrap.lastElementChild.remove();
-  if (!wrap.children.length) wrap.remove();
+  // under the card's own rows, in the same aligned list (same label column), after its last row
+  const kv = [...tx.querySelectorAll(":scope > .ct-tb-kv")].pop(), wrap = kv || mk("div", "ct-tb-kv ct-tb-more"), put = [];
+  for (const f of rows.slice(0, n)) {
+    const c = mk("div", "ct-snip-s ct-tb-f ct-tb-spare");
+    c.append(mk("span", "ct-info-k", `${f.k} `), mk("b", "", f.v)); c.title = `${f.k}: ${f.v}`;
+    if (f.asked) c.classList.add("ct-tb-asked");
+    wrap.append(c); put.push(c);
+  }
+  if (!kv) tx.append(wrap);
+  while (put.length && tx.scrollHeight > tx.clientHeight + 1) put.pop().remove();
+  if (!kv && !put.length) wrap.remove();
 };
-// The question's answer in the card: "← question" (tap = back to the card), the answer passage, its page
-const qaOpen = (box, text) => {
-  const tx = box.querySelector(".ct-snip");
-  if (!tx || !box._ans) return;
-  box.dataset.qa = text;
-  setLines(box, 0);
-  const back = mk("button", "ct-snip-s ct-tb-back", `← ${text.charAt(0).toUpperCase()}${text.slice(1)}`); back.type = "button"; back.setAttribute("aria-label", `Back to the card (${text})`);
-  tx.replaceChildren(back, ...waitLines(3));
-  box.classList.add("ct-snip-load");
-  qaGet(text).then((top) => {
-    if (box.dataset.qa !== text) return;
-    box.classList.remove("ct-snip-load");
-    const kids = [back];
-    if (!top) kids.push(mk("div", "ct-snip-s", "No page answers this one directly."));
-    else {
-      // the page first (one short line), then the answer, which keeps whatever lines are left ("…", a tap opens it)
-      const a = mk("a", "ct-snip-s ct-tb-qsrc", cleanTitle(top.title || top.url, top.url)); a.href = top.url; a.rel = "noopener";
-      kids.push(a, mk("div", "ct-snip-s ct-tb-sum ct-tb-qa", String(top.snippet || "").replace(/<[^>]+>/g, "").trim()));
-    }
-    tx.replaceChildren(...kids);
-    snipFit(tx);
-  });
-};
-const qaClose = (box) => { delete box.dataset.qa; box.classList.remove("ct-snip-load"); const tx = box.querySelector(".ct-snip"); if (tx && box._ans) { snipBody(tx, box._ans); snipFit(tx); } };
 // v212 (SNIPPETS 2026-12-06: taps): tap a fact = the result it came from (the first shown result whose title or text
 // carries the value, else all its words) scrolls into view and lights up; a "best" row lights up every result naming
 // it. Nothing found = the tap does what it did (opens the card).
@@ -540,7 +532,6 @@ const snipAI = (box, on) => {
   const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
   if (!a || !tx || !lab || !b) return;
   const q = curQ().trim().toLowerCase();
-  delete box.dataset.qa; // v212: a question opened in the card closes with the switch
   box.classList.remove("ct-snip-open", "ct-snip-load", "ct-gl-wait");
   b.setAttribute("aria-pressed", on ? "true" : "false");
   if (!on) {
@@ -728,10 +719,6 @@ document.addEventListener("click", (e) => {
   const cp = t && t.closest(".ct-tb-copy");
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
-  const qb = t && t.closest("#at-a-glance .ct-tb-q");
-  if (qb) { const box = qb.closest(".ct-ans"); if (box) qaOpen(box, qb.dataset.q); return; }
-  const bk = t && t.closest("#at-a-glance .ct-tb-back");
-  if (bk) { const box = bk.closest(".ct-ans"); if (box) qaClose(box); return; }
   if (lpDone || swDone) { lpDone = swDone = false; return; }
   const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-ol > li');
   if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;

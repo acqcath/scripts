@@ -225,7 +225,6 @@ const paa = () => {
       });
       // Answers are fetched as the box comes near the screen, so a tap shows one at once; a question no page answers
       // is taken out before you get to it (no "Search for" stand-ins); fewer than 2 left: no box
-      // v212: one answer fetch shared with the top box's spare-line questions (page/09 qaOpen)
       const get = qaGet;
       // One page answers one question: a page already answering another question isn't repeated under this one
       const used = new Map();

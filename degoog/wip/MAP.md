@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (584 lines)
+## server/03-data.js (608 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -63,27 +63,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `semStart` :220
   - `cmuFor` :222
 - **Knowledge panel data (Wikidata + Wikipedia), server part** :242
-  - `kpPlan` :275
-  - `ibDate` :298
-  - `ibTpl` :304
-  - `ibClean` :317
-  - `kpInfobox` :327
-  - `hostOf` :356
-  - `kpText` :359
-  - `fillAdd` :384
-  - `fillStatus` :391
-  - `fdaUrl` :401
-  - `fdaStr` :406
-  - `fdaSide` :407
-  - `fdaPurpose` :420
-  - `fdaFacts` :425
-  - `kpCard` :439
-  - `kpById` :500
-  - `kpSeed` :514
-  - `kpPeek` :515
-  - `kpFor` :523
-  - `kpByTitle` :536
-  - `kpRun` :550
+  - `kpRows` :286
+  - `kpPlan` :303
+  - `ibDate` :321
+  - `ibTpl` :327
+  - `ibClean` :340
+  - `kpInfobox` :350
+  - `hostOf` :379
+  - `kpText` :382
+  - `fillAdd` :407
+  - `fillStatus` :414
+  - `fdaUrl` :424
+  - `fdaStr` :429
+  - `fdaSide` :430
+  - `fdaPurpose` :443
+  - `fdaFacts` :448
+  - `kpCard` :462
+  - `kpById` :524
+  - `kpSeed` :538
+  - `kpPeek` :539
+  - `kpFor` :547
+  - `kpByTitle` :560
+  - `kpRun` :574
 
 ## server/04-pages.js (471 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -867,7 +868,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wordsOf` :293
   - `extras` :297
 
-## page/05-sites-tools.js (377 lines)
+## page/05-sites-tools.js (376 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `goTo` :3
   - `rowHost` :9
@@ -880,9 +881,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `paaAnchor` :152
   - `paaPut` :154
   - `paa` :156
-  - `advParse` :302
-  - `tabSee` :316
-  - `tools` :323
+  - `advParse` :301
+  - `tabSee` :315
+  - `tools` :322
 
 ## page/06-flag.js (688 lines)
   - `flagPage` :8
@@ -978,7 +979,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :253
   - `groups` :266
 
-## page/09-answers.js (883 lines)
+## page/09-answers.js (870 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -1006,36 +1007,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `snipBody` :299
   - `infoTop` :360
   - `snipFit` :388
-  - `qsEcho` :427
-  - `snipQs` :428
-  - `qaOpen` :451
-  - `qaClose` :473
-  - `litNorm` :477
-  - `litFind` :478
-  - `litKey` :488
-  - `litUrls` :489
-  - `litUp` :494
-  - `snipAIKeep` :537
-  - `snipAIWas` :538
-  - `snipAI` :539
-- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :558
-  - `aiwBlocks` :570
-  - `aiwDraw` :583
-  - `aiwWords` :604
-  - `aiwFit` :605
-  - `aiwBox` :613
-  - `aiwAsk` :637
-  - `aiwFail` :655
-  - `aiwOn` :666
-  - `aiwFollow` :699
-  - `endOf` :748
-  - `ansPass` :753
-  - `glLabel` :815
-  - `within` :820
-  - `snipWait` :821
-  - `glanceAsk` :829
-  - `ansCopy` :846
-  - `onlyPass` :860
+  - `moreLines` :428
+  - `moreWords` :445
+  - `snipMore` :446
+  - `litNorm` :469
+  - `litFind` :470
+  - `litKey` :480
+  - `litUrls` :481
+  - `litUp` :486
+  - `snipAIKeep` :529
+  - `snipAIWas` :530
+  - `snipAI` :531
+- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :549
+  - `aiwBlocks` :561
+  - `aiwDraw` :574
+  - `aiwWords` :595
+  - `aiwFit` :596
+  - `aiwBox` :604
+  - `aiwAsk` :628
+  - `aiwFail` :646
+  - `aiwOn` :657
+  - `aiwFollow` :690
+  - `endOf` :735
+  - `ansPass` :740
+  - `glLabel` :802
+  - `within` :807
+  - `snipWait` :808
+  - `glanceAsk` :816
+  - `ansCopy` :833
+  - `onlyPass` :847
 
 ## page/10-panels.js (486 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1338,7 +1338,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1317 lines)
+## custom.css (1311 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1473,14 +1473,14 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - v249 (task 55, Google-style left; re-landed v261, task 61) :1215
 - v212 (SNIPPETS 2026-12-06 picks) :1223
 - v222 :1228
-- ===== v229 (DESIGN :1241
-- headings :1250
-- titles :1252
-- the name line mixes the title and body sizes :1255
-- body :1259
-- meta :1263
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1266
-- v282 (task 42, SNIPPETS 4 :1314
+- ===== v229 (DESIGN :1235
+- headings :1244
+- titles :1246
+- the name line mixes the title and body sizes :1249
+- body :1253
+- meta :1257
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1260
+- v282 (task 42, SNIPPETS 4 :1308
 
 ## vision/app.py (374 lines)
   - `load` :21
