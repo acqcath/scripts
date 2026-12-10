@@ -83,7 +83,15 @@ try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
 '@
 # Why a headless start found no id, from the console text it left ("<id file>.screen"): logged, and what only Alex can
 # fix becomes a Needs Alex note (key 'signin', cleared by the next good start or send). Returns 'signin', 'question' or ''.
-$signinNote = "the PC's Claude CLI is signed out, so ⚑ reports and new task chats can't reach Claude. Say 'sign the PC back in' in the degoog control chat."
+# NEXT task 10 (v250): signed out = Alex signs it back in from his phone, never at the PC. The sign-in helper
+# ($signinHelper below, hidden, no browser) waits in `claude auth login` with its URL in signin-url.txt; the note carries
+# that URL; the code Alex pastes into the control chat comes back as an ntfy 'signin <code>' (watcher -> signin-code.txt).
+$signinUrlF = Join-Path $dir 'signin-url.txt'
+function Signin-Note {
+  $u = Start-Signin
+  if ($u) { "the PC's Claude CLI is signed out, so ⚑ reports and new task chats can't reach Claude. Open $u , sign in, then paste the code it shows into the degoog control chat." }
+  else { "the PC's Claude CLI is signed out, so ⚑ reports and new task chats can't reach Claude. Say 'sign the PC back in' in the degoog control chat." }
+}
 # v208 (NEXT task 15): a usage or rate limit is never Alex's business (Alex 2026-12-07: "make sure that i never have to
 # pay attention to usage"): 'usage' is checked first, logged only, never a note; $script:limitText keeps the screen for
 # Limit-Until. $note = $false: the caller decides when a failure is worth a note (lane starts: only after 6 h).
@@ -93,7 +101,7 @@ function Start-Why($of, $what, $note = $true) {
   $script:limitText = $t
   $why = if ($t -match $usageRe) { 'usage' } elseif ($t -match 'auth login|/login|log ?in|sign ?in|Not logged in|API key|subscription') { 'signin' } elseif ($t -match '\?|trust|proceed|Enter to|\(y/n\)|press') { 'question' } else { '' }
   Log "$(Get-Date -Format s) ${what}: hidden start found no session id ($(if ($why) { $why } else { 'reason unknown' })); screen: $(if ($t) { $t.Substring([Math]::Max(0, $t.Length - 400)) } else { '(empty)' })"
-  if ($note -and $why -eq 'signin') { Notify $signinNote 'signin' }
+  if ($note -and $why -eq 'signin') { Notify (Signin-Note) 'signin' }
   $why
 }
 # When a usage/rate limit the CLI reported lifts ("...|<unix seconds>" or "resets 5pm"); none given = in an hour (v184's rule)
@@ -286,7 +294,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       if (-not $f0) { Set-Content -Path $sf -Value (Get-Date -Format s); $f0 = Get-Date }
       if (((Get-Date) - $f0).TotalHours -ge 6) {
         # signed out: no `claude auth login` window on the PC (v204, NEXT task 9: it opened one); a note says what's needed
-        if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Notify $signinNote 'signin' }
+        if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Notify (Signin-Note) 'signin' }
         else { Notify "reports couldn't be sent to Claude (details in the PC's job.txt). Say 'reports aren't sending' in the degoog control chat." 'send' }
       }
     }
@@ -304,6 +312,112 @@ function Log($line) {
   try {
     Add-Content -Path $jlog -Value $line
     if ((Get-Item $jlog).Length -gt 200KB) { $k = Get-Content $jlog -Tail 200; Set-Content -Path $jlog -Value $k -Encoding UTF8 }
+  } catch {}
+}
+# The sign-in helper (NEXT task 10): one hidden process (mutex), started by Start-Signin while the CLI is signed out.
+# Runs `claude auth login` with no window and BROWSER set to a harmless program, so no browser opens on the PC (probe
+# 2026-12-10: with no terminal the CLI prints the URL, waits at "Paste code here" and reads the code from stdin). The
+# URL goes to signin-url.txt for the note; it then sleeps until signin-code.txt appears (the watcher writes it from
+# the ntfy 'signin <code>' the control chat sends), types the code in and logs the outcome in job.txt. A code that
+# isn't accepted gets a fresh URL (the old one is spent). Gives up after 24 h; the next job run starts it again.
+$signinHelper = @'
+$d = Join-Path $env:LOCALAPPDATA 'clean-titles'
+$env:Path = "$env:Path;$env:USERPROFILE\.local\bin;$env:APPDATA\npm"
+$mx = New-Object Threading.Mutex($false, 'Local\degoog-signin')
+try { if (-not $mx.WaitOne(0)) { exit } } catch [Threading.AbandonedMutexException] {}
+$urlF = Join-Path $d 'signin-url.txt'; $codeF = Join-Path $d 'signin-code.txt'
+function SLog($t) { try { Add-Content -Path (Join-Path $d 'job.txt') -Value "$(Get-Date -Format s) sign-in: $t" } catch {} }
+function Flat($t) { $t = ([string]$t -replace '\s+', ' ').Trim(); if ($t.Length -gt 300) { $t.Substring($t.Length - 300) } else { $t } }
+$cl = (Get-Command claude -ErrorAction SilentlyContinue).Source
+if (-not $cl) { SLog 'no Claude CLI on the PC'; exit }
+Remove-Item $urlF, $codeF -ErrorAction SilentlyContinue
+$end = (Get-Date).AddHours(24)
+for ($try = 1; $try -le 6 -and (Get-Date) -lt $end; $try++) {
+  $psi = New-Object Diagnostics.ProcessStartInfo
+  $psi.FileName = $cl; $psi.Arguments = 'auth login'
+  $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+  $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  $psi.EnvironmentVariables['BROWSER'] = Join-Path $env:SystemRoot 'System32\where.exe'
+  $p = [Diagnostics.Process]::Start($psi)
+  $err = $p.StandardError.ReadToEndAsync()
+  $seen = New-Object Text.StringBuilder; $url = $null; $rl = $p.StandardOutput.ReadLineAsync(); $lim = (Get-Date).AddSeconds(60)
+  while (-not $url -and (Get-Date) -lt $lim) {
+    if (-not $rl.Wait(1000)) { if ($p.HasExited) { break }; continue }
+    $l = $rl.Result; if ($null -eq $l) { break }
+    [void]$seen.AppendLine($l); if ($l -match '(https://\S+/oauth/authorize\S*)') { $url = $Matches[1] }
+    $rl = $p.StandardOutput.ReadLineAsync()
+  }
+  if (-not $url) {
+    try { if (-not $p.HasExited) { $p.Kill() } } catch {}
+    SLog "no sign-in URL from claude auth login (try $try); screen: $(Flat "$seen $(if ($err.Wait(2000)) { $err.Result })")"
+    Start-Sleep -Seconds 300; continue
+  }
+  Set-Content -Path $urlF -Value $url
+  SLog "waiting for the code from the control chat (URL in the note)"
+  $code = $null; $fsw = New-Object IO.FileSystemWatcher $d, 'signin-code.txt'
+  while (-not $p.HasExited -and (Get-Date) -lt $end) {
+    if (Test-Path $codeF) { Start-Sleep -Milliseconds 300; $code = (Get-Content $codeF -Raw).Trim(); Remove-Item $codeF -ErrorAction SilentlyContinue; if ($code) { break } }
+    [void]$fsw.WaitForChanged([IO.WatcherChangeTypes]::Created, 600000)
+  }
+  $fsw.Dispose(); Remove-Item $urlF -ErrorAction SilentlyContinue
+  if (-not $code) {
+    if ($p.HasExited) { SLog "claude auth login stopped waiting (exit $($p.ExitCode)): a new URL"; continue }
+    try { $p.Kill() } catch {}; SLog 'no code in 24 h: stopped (the next job run starts it again)'; break
+  }
+  $p.StandardInput.WriteLine($code); $p.StandardInput.Close()
+  if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch {} }
+  $rest = ''; try { $rest = $p.StandardOutput.ReadToEnd() } catch {}
+  if ($p.HasExited -and $p.ExitCode -eq 0) { SLog 'signed in'; Set-Content -Path (Join-Path $d 'signin-ok.txt') -Value (Get-Date -Format o); break }
+  SLog "the code wasn't accepted: $(Flat $rest); a new URL"
+}
+'@
+# The helper running (it only starts while signed out) and its URL, '' if none came within 20 s
+function Start-Signin {
+  try {
+    $hf = Join-Path $dir 'signin.ps1'
+    if (-not (Test-Path $hf) -or [IO.File]::ReadAllText($hf) -ne $signinHelper) { [IO.File]::WriteAllText($hf, $signinHelper) }
+    $m = $null
+    if ([Threading.Mutex]::TryOpenExisting('Local\degoog-signin', [ref]$m)) { $m.Dispose() }
+    else { Remove-Item $signinUrlF -ErrorAction SilentlyContinue; Start-Process powershell.exe -ArgumentList '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "`"$hf`"" -WindowStyle Hidden }
+    for ($i = 0; $i -lt 20 -and -not (Test-Path $signinUrlF); $i++) { Start-Sleep -Seconds 1 }
+    if (Test-Path $signinUrlF) { return (Get-Content $signinUrlF -Raw).Trim() }
+  } catch { Log "$(Get-Date -Format s) sign-in helper didn't start: $($_.Exception.Message)" }
+  ''
+}
+# Each job run: the CLI's own answer (`claude auth status`, local, no network) decides the sign-in note: signed in
+# clears it (and a finished helper's mark), signed out starts the helper and puts its URL in the note. A watcher woken
+# by 'signin' (signin-wake.txt) waits here up to 2 min for the helper to finish with the code first.
+function Check-Signin {
+  try {
+    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { return }
+    $wk = Join-Path $dir 'signin-wake.txt'
+    if (Test-Path $wk) {
+      Remove-Item $wk -ErrorAction SilentlyContinue
+      # a code was sent: wait until the helper took it (code file gone) and finished (signin-ok.txt, or a new URL)
+      $cf = Join-Path $dir 'signin-code.txt'; $okF = Join-Path $dir 'signin-ok.txt'
+      if (Test-Path $cf) { for ($i = 0; $i -lt 150 -and ((Test-Path $cf) -or -not ((Test-Path $okF) -or (Test-Path $signinUrlF))); $i++) { Start-Sleep -Seconds 1 } }
+    }
+    $st = $null; try { $st = (& claude auth status --json 2>$null | Out-String) | ConvertFrom-Json } catch {}
+    if ($null -eq $st) { return }
+    if ($st.loggedIn) {
+      # The account guard (fresh-eyes review): the ntfy topics are public, so a stranger could sign the PC into THEIR
+      # account with a code of their own. The account the CLI was last signed in to (signin-account.txt) must match
+      # after a sign-in from afar; another one is signed out again at once, with a note naming it.
+      $okF = Join-Path $dir 'signin-ok.txt'; $accF = Join-Path $dir 'signin-account.txt'; $acc = $null
+      $cj = if ($env:CLAUDE_CONFIG_DIR) { Join-Path $env:CLAUDE_CONFIG_DIR '.claude.json' } else { Join-Path $env:USERPROFILE '.claude.json' }
+      try { $acc = (Get-Content $cj -Raw -Encoding UTF8 | ConvertFrom-Json).oauthAccount } catch {}
+      $was = if (Test-Path $accF) { (Get-Content $accF -Raw).Trim() } else { '' }
+      if ((Test-Path $okF) -and $was -and $acc -and $acc.accountUuid -and $acc.accountUuid -ne $was) {
+        & claude auth logout 2>&1 | Out-Null
+        Log "$(Get-Date -Format s) sign-in: a different account ($($acc.emailAddress)) was signed in from afar: signed out again"
+        Remove-Item $okF -ErrorAction SilentlyContinue
+        Notify "the PC's Claude CLI was signed in to a different Claude account ($($acc.emailAddress)), not yours, so it was signed out again. $(Signin-Note)" 'signin'
+        return
+      }
+      if ($acc -and $acc.accountUuid) { Set-Content -Path $accF -Value $acc.accountUuid }
+      Clear-Note 'signin'; Remove-Item $okF -ErrorAction SilentlyContinue
+    }
+    else { Notify (Signin-Note) 'signin' }
   } catch {}
 }
 # Files come from raw.githubusercontent.com, not GitHub's API: the API allows 60 requests an hour per internet
@@ -487,8 +601,15 @@ while ($true) {
     }
     WLog "woke: $($ev.kind)"
     if ($ev.kind -eq 'update') { $since = [string]$ev.id; Set-Content -Path $sinceF -Value $since }
+    # NEXT task 10: the control chat sent 'signin [<code>]' on the ntfy topic: the code goes to the sign-in helper; the
+    # job then checks the sign-in (Check-Signin) and refreshes the note (a fresh URL) or clears it
+    if ($ev.kind -eq 'signin') {
+      $since = [string]$ev.id; Set-Content -Path $sinceF -Value $since
+      if ($ev.code) { Set-Content -Path (Join-Path $d 'signin-code.txt') -Value ([string]$ev.code) }
+      Set-Content -Path (Join-Path $d 'signin-wake.txt') -Value (Get-Date -Format o)
+    }
     # NEXT task 45: an unreadable main commit is '' (main by name), never the last one seen (that froze installs)
-    if ($ev.kind -ne 'reports') { $sha = Main-Sha; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
+    if ($ev.kind -notin 'reports', 'signin') { $sha = Main-Sha; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
     $mode = 'wait'
     $pre = Rev $c
     Run-Job $sha
@@ -787,7 +908,7 @@ function Start-Lanes {
       $okAt = @($k.mine | Where-Object { $_.how -eq 'ok' } | ForEach-Object { $_.at } | Sort-Object | Select-Object -Last 1)
       $f0 = @($k.mine | Where-Object { $_.how -eq 'fail' -and (-not $okAt.Count -or $_.at -gt $okAt[0]) } | ForEach-Object { $_.at } | Sort-Object | Select-Object -First 1)
       if ($f0.Count -and ($nowU - $f0[0]).TotalHours -ge 6) {
-        if ($why -eq 'signin') { Notify $signinNote 'signin' }
+        if ($why -eq 'signin') { Notify (Signin-Note) 'signin' }
         else { Notify "the PC hasn't been able to start the chat for degoog task $($k.n) for 6 hours (job.txt says why). Reply 'go' in the degoog control chat." "lane`:$($k.key)" }
       }
       # v219: one task failing no longer stops the others (only a signed-out CLI fails them all)
@@ -797,7 +918,7 @@ function Start-Lanes {
     else { Stop-Log 'lanes' "none started: nothing startable ($($tasks.Count) open tasks, all waiting)" }
   } catch { Stop-Log 'lanes' "stopped by an error: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber)); retried in 31 min"; Wake-At (Get-Date).AddMinutes(31) }
 }
-function SendReports { SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
+function SendReports { Check-Signin; SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
 # install: while the check says it isn't up yet, the version is "pending" and only the self-check is re-run (every
 # 10 min, no reinstall, so degoog isn't restarted again). A failed install is retried after an hour (next-run.txt).

@@ -79,15 +79,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 4. [small] [wait: 3+ sends with job.cost; when: manual] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
-10. [claimed 2026-12-10 00:22:19] Sign the PC's Claude CLI in from afar
-   (big work: gate it). v204 stopped every window on the PC: a signed-out CLI now only shows the note "the PC's Claude CLI
-   is signed out ... Say 'sign the PC back in' in the degoog control chat" (key `signin`, autoupdate-job.ps1 `Start-Why`;
-   job.txt logs the headless console's screen). Goal: Alex signs it in from his phone, never at the PC. Route to weigh
-   first: the job runs `claude auth login` (or `claude setup-token`) in a headless console with the PC's browser kept
-   shut (e.g. BROWSER set to a no-op), puts the sign-in URL into the note on degoog's page, and feeds the code Alex pastes
-   into a field there (written to the plugin folder, wakes the job like a ⚑) into the waiting console. Probe first,
-   cheaply: does the CLI print a URL and take a pasted code in a headless console without opening a browser?
-
 
 18. [claimed 2026-12-09 23:51:19] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
@@ -192,3 +183,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 
 - 2026-12-10 00:24 task 52: done v248 (self-check Wikipedia row now prints the API's error/warning or body start when 200 gives 0 hits; root cause unreproducible from the cloud sandbox (Wikipedia blocked), read the next self-check) (cost $0.27 sonnet-5-5, 21 req, 39% before first edit) ; next: none
 - 2026-12-10 00:26 task 55: done v249 (header/tabs/search at one left edge on every tab, v210 centring removed; Images start at that edge, uncropped, 2 columns up to 520 px via an idempotent patch of degoog's bundle; headless 390/1280/1920 header check not run, static tests only) (cost $0.58 sonnet-5-5, 29 req, 60% before first edit) ; next: none
+- 2026-12-10 01:05 task 10: done v250 (signed-out PC CLI: hidden `claude auth login` helper, URL in the signin note, Alex pastes the code in the control chat which posts `signin <code>` to the PC topic; account guard refuses a stranger's account; CONTROL.md step 2 says how) (cost $2.85 opus-5-5, 48 req, 50% before first edit) ; next: none

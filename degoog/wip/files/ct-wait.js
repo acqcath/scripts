@@ -5,6 +5,8 @@
 //                                  for 15 s (pc.json last), so the install never restarts degoog mid-search
 //   {"kind":"idle"}                mode idle: degoog unused for 15 s
 //   {"kind":"timer"}               the job asked to run again at a time (a failed install, the AI still building)
+//   {"kind":"signin","id","code"}  the control chat sent "signin <code>" (or a bare "signin": a fresh sign-in URL) on
+//                                  the topic (NEXT task 10): at once, no idle wait (nothing restarts degoog)
 // args: plugin dir, ntfy topic, ntfy since (last ping id or ""), handled rev, ms until the job's timer (0 = none), mode
 import fs from "node:fs";
 import net from "node:net";
@@ -59,7 +61,12 @@ const listen = async () => {
         while ((n = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, n); buf = buf.slice(n + 1);
           let m; try { m = JSON.parse(line); } catch { continue; }
-          if (m && m.event === "message" && m.id) { since = m.id; if (mode !== "idle") { pending = m.id; check(); } }
+          if (m && m.event === "message" && m.id) {
+            since = m.id;
+            const sg = /^signin(?:\s+(\S+))?\s*$/.exec(String(m.message || "").trim());
+            if (sg) { if (mode !== "idle") out({ kind: "signin", id: m.id, code: sg[1] || "" }); continue; }
+            if (mode !== "idle") { pending = m.id; check(); }
+          }
         }
       }
     } catch {}

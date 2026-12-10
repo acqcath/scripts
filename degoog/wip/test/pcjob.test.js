@@ -71,3 +71,55 @@ test("install path: every early return and the failure path write a feed line", 
   // each install's outcome too
   expect((body(src, "Judge").match(/Stop-Log 'install'/g) || []).length).toBeGreaterThanOrEqual(3);
 });
+
+// NEXT task 10 (v250): a signed-out PC CLI is signed back in from Alex's phone through the control chat, never at the PC
+const helper = src.slice(src.indexOf("$signinHelper = @'"), src.indexOf("\n'@", src.indexOf("$signinHelper = @'")));
+test("sign-in helper: claude auth login hidden, no browser, URL out, code in", () => {
+  expect(helper).toMatch(/\$psi\.Arguments = 'auth login'/);
+  expect(helper).toMatch(/CreateNoWindow = \$true/);
+  expect(helper).toMatch(/RedirectStandardInput = \$true/);
+  expect(helper).toMatch(/EnvironmentVariables\['BROWSER'\]/);
+  expect(helper).toMatch(/signin-url\.txt/);
+  expect(helper).toMatch(/signin-code\.txt/);
+  expect(helper).toMatch(/StandardInput\.WriteLine\(\$code\)/);
+  expect(helper).toMatch(/Mutex\(\$false, 'Local\\degoog-signin'\)/);
+});
+test("signed out: the note carries the URL and says to paste the code in the control chat", () => {
+  expect(src).not.toMatch(/\$signinNote/);
+  const n = body(src, "Signin-Note");
+  expect(n).toMatch(/Start-Signin/);
+  expect(n).toMatch(/Open \$u .*paste the code it shows into the degoog control chat/);
+  expect(body(src, "Start-Signin")).toMatch(/-WindowStyle Hidden/);
+  expect(src).toMatch(/function SendReports \{ Check-Signin;/);
+  const c = body(src, "Check-Signin");
+  expect(c).toMatch(/claude auth status --json/);
+  expect(c).toMatch(/Clear-Note 'signin'/);
+});
+test("watcher hands a 'signin' wake's code to the helper and doesn't wait for idle", () => {
+  expect(watcher).toMatch(/\$ev\.kind -eq 'signin'/);
+  expect(watcher).toMatch(/signin-code\.txt/);
+  expect(watcher).toMatch(/signin-wake\.txt/);
+  expect(watcher).toMatch(/-notin 'reports', 'signin'/);
+});
+test("ct-wait.js: an ntfy 'signin <code>' wakes at once with the code; a release ping still waits for idle", async () => {
+  const { spawn } = await import("node:child_process");
+  const os = await import("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctw-"));
+  fs.writeFileSync(path.join(dir, "pc.json"), JSON.stringify({ last: Date.now() }));
+  const run = (msg) => new Promise((res) => {
+    const srv = Bun.serve({ port: 0, fetch: () => new Response(JSON.stringify({ event: "message", id: "m1", message: msg }) + "\n" + "") });
+    const p = spawn("bun", [path.join(import.meta.dir, "..", "files", "ct-wait.js"), dir, "t", "-", "-", "0", "wait"], { env: { ...process.env, CT_NTFY: `http://localhost:${srv.port}`, CT_SOCK: path.join(dir, "none.sock") } });
+    let o = ""; p.stdout.on("data", (d) => (o += d));
+    const k = setTimeout(() => p.kill(), 3000);
+    p.on("exit", () => { clearTimeout(k); srv.stop(true); res(o.trim()); });
+  });
+  expect(JSON.parse(await run("signin abc#def"))).toEqual({ kind: "signin", id: "m1", code: "abc#def" });
+  expect(JSON.parse(await run("signin"))).toEqual({ kind: "signin", id: "m1", code: "" });
+  expect(await run("released v250")).toBe(""); // a release waits 15 s without a search: nothing within 3 s
+});
+test("a sign-in from afar into another account is signed out again (public topics)", () => {
+  const c = body(src, "Check-Signin");
+  expect(c).toMatch(/oauthAccount/);
+  expect(c).toMatch(/signin-account\.txt/);
+  expect(c).toMatch(/claude auth logout/);
+});
