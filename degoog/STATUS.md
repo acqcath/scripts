@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 02:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:12 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,11 +9,10 @@ Updated Thu 02:33 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-Nothing running.
+- Task 39: Same page by construction, not by a page cache (Alex 2026-12-08: "the whole window will be layed out and look…. Started Thu 03:12 ET, done by about Thu 03:19 ET.
 
 ## Queued next
 
-- **all** · task 39 (ready): Same page by construction, not by a page cache (Alex 2026-12-08: "the whole window will be layed out and look…
 - **images** · task 65 (ready): Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
