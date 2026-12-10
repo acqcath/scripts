@@ -59,7 +59,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();
@@ -181,7 +181,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -236,7 +236,10 @@ const earlyStart = () => {
     // Round 5 weather card (task 85): only the place words are sent; this server finds the place and asks Open-Meteo
     // with a rounded position. Asked now, in parallel with the engines (~0.2 s vs ~1 s), so it's in hand for the results.
     const wb = SHOW.ans !== false && bangFor(q), wm = wb && /^!weather\s+(.+)$/.exec(wb);
+    // Round 5 stock card (task 85): the name/ticker words only; this server finds the symbol and asks Yahoo
+    const sq = SHOW.ans !== false && !wm && !eq && !cq && CT.stkQuery(q);
     if (wm) ask("wx", key, { p: wm[1].slice(0, 80) });
+    else if (sq) ask("stk", key, { p: sq.p });
     else if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)

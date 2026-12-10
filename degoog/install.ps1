@@ -1617,6 +1617,181 @@ export const aiStatus = (data) => {
 // v172: ct-vision's own chat model answers too when ai-summary has none (server/09 aiAsk), so the AI isn't "off"
 export const aiWith = (st, chat = visChatName) => (st.model ? st : { ...st, model: !!chat() });
 
+// ----- server/05-stk.js: stock / index / crypto card data (Round 5 5.1.1, task 85): name -> symbol on this server, Yahoo chart -----
+// SNIPPETS.md Round 5 5.1.1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
+// Nasdaq Trader's symbol directory (every US-listed security, no key, downloaded once and kept a week in the data
+// dir), indices and coins from the short lists below. Only the symbol goes to Yahoo's chart JSON (no key, like ESPN).
+// Replies cached 60 s while the market trades, 15 min otherwise; the last one stays as the answer (its own time) when
+// Yahoo doesn't answer. Every lookup's outcome is counted in WHY.stk (the kill signal: Yahoo failing > 5%).
+const SYMDIR = ["https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt", "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"];
+const stkNorm = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/\.com\b/g, "").replace(/[.'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+// "Apple Inc. - Common Stock", "Ford Motor Company Common Stock", "Coca-Cola Company (The) Common Stock" -> "apple",
+// "ford motor", "coca cola"; null for warrants, rights, units, preferreds and notes (never what a search means)
+const STK_SKIP = /\b(warrants?|rights?|units?|preferred|depositary shares? representing|notes? due|debentures?|%|subordinated|trust preferred|when issued)\b/i;
+export const stkClean = (name) => {
+  const n = String(name || "");
+  if (STK_SKIP.test(n)) return null;
+  const s = n.replace(/\s+-\s+.*$/, "").replace(/\b(common stock|common shares?|ordinary shares?|class [a-z]\b|american depositary shares?|shares of beneficial interest|capital stock|new)\b.*$/i, "").replace(/\(the\)/i, "");
+  return stkNorm(s).split(" ").filter((w, i, a) => !(i === a.length - 1 && /^(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|sa|nv|ag|se)$/.test(w)) && !(i === 0 && w === "the")).join(" ").replace(/ (inc|corp|corporation|co|company|ltd|plc)$/, "").trim();
+};
+// Nasdaq Trader's two pipe files -> { by: Map(clean name -> [rows]), sym: Map(SYMBOL -> row) }, row = [sym, name, exch, etf, clean]
+export const stkIndex = (nasdaqTxt, otherTxt = "") => {
+  const by = new Map(), sym = new Map();
+  const add = (s, name, exch, etf) => {
+    if (!s || !name || sym.has(s)) return;
+    const c = stkClean(name);
+    const row = [s, name, exch, etf, c];
+    sym.set(s, row);
+    if (!c) return;
+    const a = by.get(c); if (a) a.push(row); else by.set(c, [row]);
+  };
+  for (const l of String(nasdaqTxt).split("\n").slice(1)) {
+    const c = l.split("|"); // Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
+    if (c.length < 7 || c[3] === "Y" || /^File Creation/.test(c[0])) continue;
+    add(c[0].trim().toUpperCase(), c[1].trim(), "NASDAQ", c[6] === "Y");
+  }
+  const EX = { A: "NYSE American", N: "NYSE", P: "NYSE Arca", Z: "Cboe", V: "IEX" };
+  for (const l of String(otherTxt).split("\n").slice(1)) {
+    const c = l.split("|"); // ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
+    if (c.length < 7 || c[6] === "Y" || /^File Creation/.test(c[0])) continue;
+    add((c[3] || c[0]).trim().toUpperCase(), c[1].trim(), EX[c[2]] || c[2], c[4] === "Y");
+  }
+  return { by, sym };
+};
+// Indices and coins people search by name; their Yahoo symbols
+const STK_IDX = [
+  [/^(?:the )?(?:dow(?: jones)?(?: industrial average)?|djia)$/, "^DJI", "Dow Jones Industrial Average"],
+  [/^(?:s ?(?:and|&) ?p(?: 500)?|sp ?500|spx)$/, "^GSPC", "S&P 500"],
+  [/^nasdaq(?: composite)?$/, "^IXIC", "Nasdaq Composite"],
+  [/^(?:nasdaq 100|ndx)$/, "^NDX", "Nasdaq 100"],
+  [/^russell(?: 2000)?$/, "^RUT", "Russell 2000"],
+  [/^(?:vix|volatility index)$/, "^VIX", "CBOE Volatility Index"],
+  [/^ftse(?: 100)?$/, "^FTSE", "FTSE 100"],
+  [/^nikkei(?: 225)?$/, "^N225", "Nikkei 225"],
+  [/^dax$/, "^GDAXI", "DAX"],
+];
+const STK_COIN = { bitcoin: "BTC", btc: "BTC", ethereum: "ETH", eth: "ETH", ether: "ETH", solana: "SOL", sol: "SOL", dogecoin: "DOGE", doge: "DOGE", xrp: "XRP", ripple: "XRP", cardano: "ADA", ada: "ADA", litecoin: "LTC", ltc: "LTC", bnb: "BNB", tron: "TRX", polkadot: "DOT", chainlink: "LINK", avalanche: "AVAX", shiba: "SHIB", "shiba inu": "SHIB", monero: "XMR", tether: "USDT", usdc: "USDC", toncoin: "TON", stellar: "XLM" };
+const COIN_NAME = { BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", DOGE: "Dogecoin", XRP: "XRP", ADA: "Cardano", LTC: "Litecoin", BNB: "BNB", TRX: "TRON", DOT: "Polkadot", LINK: "Chainlink", AVAX: "Avalanche", SHIB: "Shiba Inu", XMR: "Monero", USDT: "Tether", USDC: "USD Coin", TON: "Toncoin", XLM: "Stellar" };
+// Brands whose listed name differs from what people type
+const STK_ALIAS = { google: "GOOGL", facebook: "META", fb: "META", jpmorgan: "JPM", "jp morgan": "JPM", chase: "JPM", disney: "DIS", "walt disney": "DIS", att: "T", "at and t": "T", tsmc: "TSM", "berkshire": "BRK.B", "berkshire hathaway": "BRK.B", "coke": "KO", "home depot": "HD", "bank of america": "BAC", "goldman": "GS", "goldman sachs": "GS", "morgan stanley": "MS", "exxon": "XOM", "exxonmobil": "XOM", "pepsi": "PEP", "pepsico": "PEP", "procter and gamble": "PG", "p and g": "PG", "johnson and johnson": "JNJ", "j and j": "JNJ", "unitedhealth": "UNH", "lilly": "LLY", "eli lilly": "LLY", "spotify": "SPOT", "alibaba": "BABA", "toyota": "TM", "sony": "SONY", "nintendo": "NTDOY", "shopify": "SHOP", "uber": "UBER", "snapchat": "SNAP", "x": null, "twitter": null };
+// The words -> { sym (Yahoo), name, exch, kind: "stock" | "index" | "crypto" } or null
+export const stkResolve = (idx, words) => {
+  const raw = String(words || "").trim().replace(/^\$/, "");
+  // Typed in capitals ("NET", "F" alone is too short to tell) or with "$": a ticker was meant
+  const caps = /^\$/.test(String(words).trim()) || (/^[A-Z]{2,5}(?:\.[A-Z])?$/.test(raw));
+  const w = stkNorm(raw);
+  if (!w || w.length > 60) return null;
+  for (const [re, sym, name] of STK_IDX) if (re.test(w)) return { sym, name, exch: "Index", kind: "index" };
+  const coin = Object.hasOwn(STK_COIN, w) && STK_COIN[w];
+  if (coin) return { sym: `${coin}-USD`, name: COIN_NAME[coin] || coin, exch: "", tick: coin, kind: "crypto" };
+  if (!idx || !idx.sym) {
+    // No symbol file yet: a ticker-looking word still works (Yahoo knows it), names wait for the file
+    return /^[A-Za-z]{1,5}(?:\.[A-Za-z])?$/.test(raw) && caps ? { sym: raw.toUpperCase().replace(".", "-"), name: "", exch: "", tick: raw.toUpperCase(), kind: "stock" } : null;
+  }
+  const yh = (r) => ({ sym: r[0].replace(".", "-"), name: r[1].replace(/\s+-\s+.*$/, "").replace(/\s+(Common Stock|Ordinary Shares|Class [A-Z]\b.*)$/i, "").trim(), exch: r[2], tick: r[0], kind: "stock", etf: !!r[3] });
+  const best = (rows) => rows.slice().sort((a, b) => (a[3] - b[3]) || (/class a\b/i.test(b[1]) - /class a\b/i.test(a[1])) || (/common|ordinary/i.test(b[1]) - /common|ordinary/i.test(a[1])) || a[1].length - b[1].length)[0];
+  const tick = raw.toUpperCase();
+  const asTick = /^[A-Za-z]{1,5}(?:\.[A-Za-z])?$/.test(raw) && idx.sym.get(tick);
+  // Typed in capitals or with "$": the ticker first ("NET stock" = Cloudflare, "$F")
+  if (asTick && caps) return yh(asTick);
+  if (Object.hasOwn(STK_ALIAS, w)) { const r = STK_ALIAS[w] && idx.sym.get(STK_ALIAS[w]); return r ? yh(r) : null; }
+  const exact = idx.by.get(w);
+  if (exact) return yh(best(exact));
+  // The words are the name's first words ("ford" -> Ford Motor, not FORD = Forward Industries; "berkshire hathaway"
+  // -> its classes): most common listing wins (stock over ETF, class A, plain common stock, shortest name)
+  const pre = [];
+  for (const [k, rows] of idx.by) if (k.startsWith(`${w} `)) pre.push(...rows);
+  if (pre.length) return yh(best(pre));
+  return asTick ? yh(asTick) : null;
+};
+let SYM = null, _symLoad = null;
+const symFile = (i) => `${DIR}/stk-syms-${i}.txt`;
+const symLoad = () => _symLoad || (_symLoad = (async () => {
+  const txt = ["", ""];
+  let fresh = false;
+  try { fresh = Date.now() - fs.statSync(symFile(0)).mtimeMs < 7 * 86400000; txt[0] = fs.readFileSync(symFile(0), "utf8"); txt[1] = fs.readFileSync(symFile(1), "utf8"); } catch {}
+  if (!fresh || !txt[0]) {
+    const r = await Promise.all(SYMDIR.map((u) => net(u, { timeout: 30000, max: 3_000_000, headers: { "User-Agent": UA_BROWSER } })));
+    if (r[0].status === 200 && r[0].text.length > 100000 && r[1].status === 200) { r.forEach((x, i) => { txt[i] = x.text; try { fs.writeFileSync(symFile(i), x.text); } catch {} }); why("stksym", "downloaded"); }
+    else why("stksym", `download failed (${r.map((x) => x.status).join("/")})`);
+  }
+  if (txt[0]) SYM = stkIndex(txt[0], txt[1]);
+  _symLoad = null;
+  return SYM;
+})());
+if (!process.env.CT_NO_TIMERS) setTimeout(() => symLoad().catch(() => {}), 25000);
+const UA_BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+// Range chips -> Yahoo range + interval (1D: 5-minute points with pre/post, for the after-hours line)
+export const STK_R = { "1d": ["1d", "5m"], "5d": ["5d", "15m"], "1mo": ["1mo", "60m"], "6mo": ["6mo", "1d"], "1y": ["1y", "1d"], "5y": ["5y", "1wk"] };
+const thin = (pts, n = 240) => (pts.length <= n ? pts : pts.filter((_, i) => i % Math.ceil(pts.length / n) === 0 || i === pts.length - 1));
+// Yahoo's /v8/finance/chart reply -> the card's data. 1D = the last regular session (the day's session, or the last
+// one when the market is closed) with its own previous close; other ranges = every point, change from the range start.
+export const stkShape = (j, r = "1d", now = Date.now()) => {
+  const res = j && j.chart && Array.isArray(j.chart.result) && j.chart.result[0];
+  const m = res && res.meta;
+  if (!m || !Number.isFinite(m.regularMarketPrice)) return null;
+  const ts = res.timestamp || [], q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
+  const all = ts.map((t, i) => ({ t: t * 1000, c: (q.close || [])[i], o: (q.open || [])[i], h: (q.high || [])[i], l: (q.low || [])[i], v: (q.volume || [])[i] })).filter((p) => Number.isFinite(p.c));
+  const crypto = m.instrumentType === "CRYPTOCURRENCY";
+  const ctp = m.currentTradingPeriod && m.currentTradingPeriod.regular;
+  const open = crypto || (ctp && now >= ctp.start * 1000 && now < ctp.end * 1000);
+  const out = { cur: m.currency || "", type: crypto ? "crypto" : m.instrumentType === "INDEX" ? "index" : "stock", r, price: m.regularMarketPrice, t: (m.regularMarketTime || 0) * 1000, tz: m.exchangeTimezoneName || "", delay: Number(m.exchangeDataDelayedBy) || 0, open: !!open, name: m.longName || m.shortName || "", w52: Number.isFinite(m.fiftyTwoWeekLow) && Number.isFinite(m.fiftyTwoWeekHigh) ? [m.fiftyTwoWeekLow, m.fiftyTwoWeekHigh] : null };
+  if (r !== "1d") {
+    out.base = Number.isFinite(m.chartPreviousClose) ? m.chartPreviousClose : all.length ? all[0].c : null;
+    out.pts = thin(all).map((p) => [p.t, p.c]);
+    return out.pts.length >= 2 && Number.isFinite(out.base) ? out : null;
+  }
+  // The regular sessions this reply covers (tradingPeriods is [[{start,end}]] or {pre, regular, post} with pre/post)
+  const tp = m.tradingPeriods;
+  const regs = (Array.isArray(tp) ? tp : tp && tp.regular ? tp.regular : []).flat().filter((x) => x && x.start && x.end).map((x) => [x.start * 1000, x.end * 1000]);
+  let sess = crypto ? null : regs.filter(([a, b]) => all.filter((p) => p.t >= a && p.t < b).length >= 2).pop();
+  if (!crypto && !sess) return null; // pre-market: the caller asks 5 days for the last session
+  const pts = crypto ? all : all.filter((p) => p.t >= sess[0] && p.t < sess[1]);
+  if (pts.length < 2) return null;
+  // Previous close = the last regular point of an earlier session in this reply (never a pre-market trade), else Yahoo's
+  const before = !crypto && all.filter((p) => p.t < sess[0] && regs.some(([a, b]) => b <= sess[0] && p.t >= a && p.t < b)).pop();
+  out.prev = before ? before.c : Number.isFinite(m.previousClose) ? m.previousClose : m.chartPreviousClose;
+  if (!Number.isFinite(out.prev)) return null;
+  // The session's own price (its last regular point, or Yahoo's price when this is today's session)
+  const last = pts[pts.length - 1];
+  out.price = crypto || !ctp || ctp.start * 1000 <= sess[0] ? m.regularMarketPrice : last.c;
+  out.base = out.prev;
+  out.pts = thin(pts).map((p) => [p.t, p.c]);
+  out.sess = sess;
+  out.openPx = pts.find((p) => Number.isFinite(p.o))?.o ?? pts[0].c;
+  const hs = pts.map((p) => p.h).filter(Number.isFinite), ls = pts.map((p) => p.l).filter(Number.isFinite);
+  out.hi = hs.length ? Math.max(...hs, out.price) : Number(m.regularMarketDayHigh) || null;
+  out.lo = ls.length ? Math.min(...ls, out.price) : Number(m.regularMarketDayLow) || null;
+  const vol = pts.reduce((s, p) => s + (Number.isFinite(p.v) ? p.v : 0), 0);
+  out.vol = crypto ? null : Number(m.regularMarketVolume) || vol || null;
+  // After hours / pre-market: only when the market is closed and the last trade outside the session differs
+  if (!crypto && !open) {
+    const ext = all.filter((p) => p.t >= sess[1]).pop();
+    if (ext && Math.abs(ext.c - out.price) >= 0.005) out.ext = { label: ext.t - sess[1] < 5 * 3600000 ? "After hours" : "Pre-market", price: ext.c, t: ext.t };
+  }
+  return out;
+};
+const _stk = new Map(), STKN = { ok: 0, all: 0 };
+const yahoo = (sym, range, interval, extra = "") => net(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}${extra}`, { timeout: 2500, max: 1_500_000, accept: "application/json", headers: { "User-Agent": UA_BROWSER }, imp: true });
+export const stkFor = async (words, r = "1d", now = Date.now()) => {
+  const p = String(words || "").trim().slice(0, 60);
+  if (!p || !STK_R[r]) return null;
+  if (!SYM) await Promise.race([symLoad(), new Promise((res) => setTimeout(res, 1500))]);
+  const at = stkResolve(SYM, p);
+  if (!at) return why("stk", `not a listed name (ok ${STKN.ok}/${STKN.all})`);
+  const key = `${at.sym}|${r}`, hit = _stk.get(key);
+  if (hit && now - hit.at < (hit.open ? 60000 : 900000)) return { ...at, ...hit, name: at.name || hit.name };
+  STKN.all++;
+  let res = await yahoo(at.sym, ...STK_R[r], r === "1d" ? "&includePrePost=true" : "");
+  let s = null;
+  try { s = res.status === 200 ? stkShape(JSON.parse(res.text), r, now) : null; } catch {}
+  // Before the open (no points of today's session yet): the last full session, from 5 days of 5-minute points
+  if (!s && r === "1d" && res.status === 200) { res = await yahoo(at.sym, "5d", "5m", "&includePrePost=true"); try { s = res.status === 200 ? stkShape(JSON.parse(res.text), r, now) : null; } catch {} }
+  if (s) STKN.ok++;
+  why("stk", `${res.status !== 200 ? `Yahoo ${res.status ? `http ${res.status}` : "no answer"}` : s ? "ok" : "reply not understood"} (ok ${STKN.ok}/${STKN.all})`);
+  if (s) { const v = { at: now, ...s }; _stk.set(key, v); if (_stk.size > 300) _stk.delete(_stk.keys().next().value); return { ...at, ...v, name: at.name || s.name }; }
+  return hit ? { ...at, ...hit, name: at.name || hit.name } : null; // Yahoo down: the last answer, with its own time
+};
 // ----- server/05-wx.js: weather card data (Round 5, task 85): place -> position on this server, Open-Meteo forecast -----
 // SNIPPETS.md Round 5 5.1.2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
 // downloaded once, kept in the data dir, refreshed monthly); Open-Meteo's geocoder only for a place not in it (then
@@ -5765,6 +5940,15 @@ export const routes = [
     },
   },
   {
+    // Round 5 stock card (task 85): the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
+    method: "get",
+    path: "/stk",
+    async handler(req) {
+      const u = new URL(req.url).searchParams, r = u.get("r") || "1d";
+      return new Response(JSON.stringify({ s: await stkFor((u.get("p") || "").slice(0, 60), r) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     method: "get",
     path: "/cmu",
     async handler(req) {
@@ -7356,8 +7540,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v302
-const CT_VER = "v302";
+// clean-titles v303
+const CT_VER = "v303";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8570,8 +8754,7 @@ const pattern = (q) => {
     const code = `${m[1].toUpperCase()}${m[2]}`;
     return res("Flight", `Flight ${m[1].toUpperCase()} ${m[2]} status`, `https://www.flightaware.com/live/flight/${code}`, "FlightAware", code);
   }
-  // Stock tickers: "$AAPL" (live price is a network answer, M4)
-  if ((m = /^\$([a-z]{1,5}(?:\.[a-z])?)$/i.exec(s))) { const t = m[1].toUpperCase(); return res("Stock", `${t} quote`, `https://finance.yahoo.com/quote/${t}`, "Yahoo Finance", t); }
+  // Stock tickers ("$AAPL") are the stock card now (Round 5, task 85: stkQuery, server /stk)
   return null;
 };
 
@@ -8859,6 +9042,70 @@ const wxAnswer = (w, { f = true, now = Date.now() } = {}) => {
     value: deg(w.now.c), icon, cond: [cond, Number.isFinite(w.now.feels) ? `Feels like ${deg(w.now.feels)}` : ""].filter(Boolean).join(" · "),
     hi: deg(today.hi), lo: deg(today.lo), line, h2: every(2, 12), h3: every(3, 8), week,
     copy: `${deg(w.now.c)}${f ? "F" : "C"}${cond ? `, ${cond}` : ""}, ${w.place || ""}`.replace(/, $/, ""),
+  };
+};
+
+// ----- Stock / index / crypto card (Round 5 5.1.1, task 85) from the server's /stk (Yahoo chart, resolved there) -----
+// Which searches: "$AAPL", "<name or ticker> stock [price|quote]", "<name> share price", "stock price <name>", an index
+// by name ("dow", "s&p 500", "nasdaq"), a coin with a price word ("bitcoin price", "eth usd"). Only these words go to
+// this server (V5); "stocks" (plural) and kinds of stock ("penny stock", "best stock") are lists, not one answer, and
+// "stock X" alone is mostly not a company ("stock market", "stock photos"): only "stock price/quote (of) X".
+const STK_NOT = /^(?:how|what|whats|why|when|where|which|who|should|is|are|can|do|does|best|top|cheap|cheapest|buy|sell|good|penny|growth|dividend|value|blue chip|meme|ai|tech|oil|energy|common|preferred|free|hot|trending|undervalued|my|a|an|crypto|stock|stocks|share|shares)\b/i;
+const STK_COINS = /^(?:bitcoin|btc|ethereum|eth|ether|solana|sol|dogecoin|doge|xrp|ripple|cardano|ada|litecoin|ltc|bnb|tron|polkadot|chainlink|avalanche|shiba inu|shiba|monero|tether|usdc|toncoin|stellar)$/i;
+const STK_IDXQ = /^(?:the )?(?:dow(?: jones)?(?: industrial average)?|djia|s ?& ?p(?: 500)?|s and p(?: 500)?|sp ?500|spx|nasdaq(?: composite| 100)?|ndx|russell(?: 2000)?|vix|ftse(?: 100)?|nikkei(?: 225)?|dax)$/i;
+const stkQuery = (q) => {
+  const s = String(q || "").trim().replace(/\s+/g, " ").replace(/[?!.]+$/, "");
+  if (!s || s.length > 60) return null;
+  let m;
+  if ((m = /^\$([a-z]{1,5}(?:\.[a-z])?)$/i.exec(s))) return { p: `$${m[1].toUpperCase()}` };
+  const idx = s.replace(/\s+(?:index|today|now|price|stock|points|live)$/i, "");
+  if (STK_IDXQ.test(idx)) return { p: idx };
+  if ((m = /^(.+?)\s+(?:price|price today|price now|live price|usd|to usd|in usd|price in usd|price usd|value|value today)$/i.exec(s)) && STK_COINS.test(m[1])) return { p: m[1] };
+  m = /^(.+?)\s+(?:stock|stock price|stock quote|stock price today|stock today|stock now|share price|share price today|shares price|stock value|ticker)$/i.exec(s) || /^(?:stock price|share price|stock quote)\s+(?:of\s+|for\s+)?(.+)$/i.exec(s);
+  if (!m) return null;
+  const n = m[1].replace(/^the\s+/i, "").trim();
+  if (!n || n.split(" ").length > 4 || STK_NOT.test(n) || !/^[$a-z0-9][a-z0-9 .&'’-]*$/i.test(n)) return null;
+  return { p: n };
+};
+const STK_RW = { "1d": "today", "5d": "past 5 days", "1mo": "past month", "6mo": "past 6 months", "1y": "past year", "5y": "past 5 years" };
+// 232.15, 41,234.56, 0.1234, 0.00002345 (prices); 52.3M (volume)
+const stkNum = (x) => {
+  if (!Number.isFinite(x)) return "";
+  const a = Math.abs(x);
+  if (a >= 1) return x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (a === 0) return "0.00";
+  return Number(x.toPrecision(4)).toString();
+};
+const stkVol = (v) => (!Number.isFinite(v) || v <= 0 ? "" : v >= 1e12 ? `${(v / 1e12).toFixed(2)}T` : v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(Math.round(v)));
+// "▲ 2.31 (1.00%)" / "▼ 0.42 (0.18%)": the arrow carries the direction too, never colour alone (V4)
+const stkChg = (price, base) => {
+  if (!Number.isFinite(price) || !Number.isFinite(base) || base === 0) return { t: "", dir: "flat" };
+  const d = price - base, pct = (d / base) * 100;
+  const dir = Math.abs(d) < 1e-9 ? "flat" : d > 0 ? "up" : "down";
+  return { t: `${dir === "down" ? "▼" : dir === "up" ? "▲" : ""} ${stkNum(Math.abs(d))} (${Math.abs(pct).toFixed(2)}%)`.trim(), dir };
+};
+const stkWhen = (ms, tz, withDay) => { try { return new Date(ms).toLocaleString("en-US", { ...(tz ? { timeZone: tz, timeZoneName: "short" } : {}), ...(withDay ? { month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
+// The server's 1D answer (+ the chosen range's points) -> the card's data
+const stkAnswer = (s, { r = "1d", rs = null, now = Date.now() } = {}) => {
+  if (!s || !Number.isFinite(s.price) || !Number.isFinite(s.prev) || !Array.isArray(s.pts) || s.pts.length < 2) return null;
+  const cur = rs && r !== "1d" ? rs : s;
+  if (!cur || !Array.isArray(cur.pts) || cur.pts.length < 2) return null;
+  const price = r === "1d" ? s.price : Number.isFinite(cur.price) ? cur.price : s.price;
+  const base = r === "1d" ? s.prev : cur.base;
+  const c = stkChg(price, base);
+  const crypto = s.kind === "crypto" || s.type === "crypto", index = s.kind === "index" || s.type === "index";
+  const tz = crypto ? "" : s.tz;
+  let meta = crypto ? `As of ${stkWhen(s.t || s.at, "", false)}` : s.open ? `As of ${stkWhen(s.t || s.at, tz, false)}` : `At close: ${stkWhen(s.t || (s.sess && s.sess[1]) || s.at, tz, true)}`;
+  if (!crypto && !s.open && s.ext && Number.isFinite(s.ext.price)) { const e = stkChg(s.ext.price, s.price); meta += ` · ${s.ext.label} ${stkNum(s.ext.price)} ${e.t}`; }
+  const stale = Number.isFinite(s.at) && now - s.at > 3600000;
+  const src = `${s.delay > 0 ? `Delayed ${s.delay} min` : "Yahoo Finance"}${stale ? ` · as of ${stkWhen(s.at, "", false)}` : ""}`;
+  const sub = crypto ? (s.tick || "") : index ? "Index" : [s.tick, s.exch].filter(Boolean).join(" · ");
+  const facts = [["Open", stkNum(s.openPx)], ["High", stkNum(s.hi)], ["Low", stkNum(s.lo)], ["Prev close", stkNum(s.prev)], ["Volume", stkVol(s.vol)]].filter((f) => f[1]);
+  const w52 = Array.isArray(s.w52) && s.w52[1] > s.w52[0] ? { lo: stkNum(s.w52[0]), hi: stkNum(s.w52[1]), at: Math.round(Math.min(1, Math.max(0, (s.price - s.w52[0]) / (s.w52[1] - s.w52[0]))) * 1000) / 1000 } : null;
+  return {
+    kind: "stk", label: s.name || s.tick || "", sub, src, value: stkNum(price), cur: s.cur || "", chg: c.t, dir: c.dir, when: STK_RW[r] || "", meta, r,
+    chart: { pts: cur.pts, base, prev: r === "1d" && !crypto, x0: r === "1d" && s.sess ? s.sess[0] : cur.pts[0][0], x1: r === "1d" && s.sess ? s.sess[1] : cur.pts[cur.pts.length - 1][0], tz, day: r === "1d" || r === "5d" },
+    facts, w52, copy: `${s.tick || s.name} ${stkNum(price)}${s.cur ? ` ${s.cur}` : ""}`,
   };
 };
 
@@ -9552,7 +9799,7 @@ const predPick = (vals, tol = 0) => {
   return hits / a.length >= PRED_RATE ? best : null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -10927,7 +11174,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();
@@ -11049,7 +11296,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -11104,7 +11351,10 @@ const earlyStart = () => {
     // Round 5 weather card (task 85): only the place words are sent; this server finds the place and asks Open-Meteo
     // with a rounded position. Asked now, in parallel with the engines (~0.2 s vs ~1 s), so it's in hand for the results.
     const wb = SHOW.ans !== false && bangFor(q), wm = wb && /^!weather\s+(.+)$/.exec(wb);
+    // Round 5 stock card (task 85): the name/ticker words only; this server finds the symbol and asks Yahoo
+    const sq = SHOW.ans !== false && !wm && !eq && !cq && CT.stkQuery(q);
     if (wm) ask("wx", key, { p: wm[1].slice(0, 80) });
+    else if (sq) ask("stk", key, { p: sq.p });
     else if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
@@ -13385,6 +13635,7 @@ const ansCard = (a) => {
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind === "wx") wxBody(box, label, a);
+  else if (a.kind === "stk") stkBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
     if (a.swatch) { const sw = mk("span", "ct-ans-sw"); sw.style.background = a.swatch; v.append(sw); }
@@ -13499,6 +13750,142 @@ const wxFill = (key) => {
   const e = early.get("wx"), a = e && e.key === key && e.data && e.data.w ? wxVal(e.data.w) : null;
   if (!box) { if (!a) safe("glance", glance); return; } // none for this place: degoog's weather card, if before the results
   if (!a) { box.remove(); if (ansVal && ansVal.kind === "wx") ansVal = null; return; }
+  ansVal = a; box.replaceWith(ansCard(a));
+  spdMark("box");
+};
+// ===== Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart) =====
+// Head: the name in title size + "AAPL · NASDAQ" after it, the source at the right ("Delayed 15 min" / "Yahoo Finance").
+// Value row: the price in value size + currency; the change (▲/▼ + colour) for the chosen range; one meta line (as of /
+// at close, after hours when the market is closed and it differs). Chart: line + faint fill in the range's colour,
+// dashed previous close on 1D, crosshair on hover/drag (the value row shows that point while held, nothing moves);
+// range chips 1D 5D 1M 6M 1Y 5Y; facts as label/value cells (3 per row PC, 2 phone) with the 52-week range bar. Every
+// part has a fixed height, so the card is one size whatever the data or range.
+const STK_CHIPS = [["1d", "1D"], ["5d", "5D"], ["1mo", "1M"], ["6mo", "6M"], ["1y", "1Y"], ["5y", "5Y"]];
+const stkVal = (s, e) => { const a = CT.stkAnswer(s); if (a) { a.raw = s; a.ask = (() => { try { return JSON.parse(e.sig).p; } catch { return ""; } })(); a.rs = {}; } return a; };
+const SVGNS = "http://www.w3.org/2000/svg";
+const stkSvg = (tag, at) => { const n = document.createElementNS(SVGNS, tag); for (const k in at) n.setAttribute(k, at[k]); return n; };
+// The chart: x by time (1D = the whole session, so a day in progress fills part of the width), y over the points and
+// (1D) the previous close, 8% headroom. Drawn in a 1000 x 100 box stretched to the card (strokes don't stretch).
+const stkChart = (wrap, a) => {
+  wrap.textContent = "";
+  const c = a.chart, pts = c.pts;
+  const ys = pts.map((p) => p[1]).concat(c.prev ? [c.base] : []);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = (y1 - y0) * 0.08 || Math.abs(y1) * 0.01 || 1; y0 -= pad; y1 += pad;
+  const span = Math.max(1, c.x1 - c.x0);
+  const X = (t) => Math.round(((t - c.x0) / span) * 10000) / 10;
+  const Y = (v) => Math.round((1 - (v - y0) / (y1 - y0)) * 1000) / 10;
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${X(p[0])},${Y(p[1])}`).join("");
+  const svg = stkSvg("svg", { viewBox: "0 0 1000 100", preserveAspectRatio: "none", "aria-hidden": "true" });
+  svg.append(stkSvg("path", { d: `${line}L${X(pts[pts.length - 1][0])},100L${X(pts[0][0])},100Z`, class: "ct-stk-area" }));
+  if (c.prev) svg.append(stkSvg("line", { x1: 0, x2: 1000, y1: Y(c.base), y2: Y(c.base), class: "ct-stk-prev", "vector-effect": "non-scaling-stroke" }));
+  svg.append(stkSvg("path", { d: line, class: "ct-stk-line", "vector-effect": "non-scaling-stroke" }));
+  wrap.append(svg);
+  if (c.prev) { const l = mk("span", "ct-stk-pl", `Prev close ${CT.stkNum(c.base)}`); const yp = Y(c.base); l.style.top = yp > 80 ? `calc(${yp}% - 18px)` : `calc(${yp}% + 2px)`; wrap.append(l); }
+  wrap.append(mk("span", "ct-stk-x"), mk("span", "ct-stk-pt"));
+  wrap._xy = { X, Y };
+};
+const stkBody = (box, label, a) => {
+  box._stk = a;
+  label.classList.add("ct-wx-head");
+  const l = label.querySelector(".ct-ans-l");
+  l.textContent = a.label;
+  if (a.sub) l.append(mk("span", "ct-stk-sub", ` · ${a.sub}`));
+  label.append(mk("span", "ct-wx-src", a.src || ""));
+  if (a.wait) { box.classList.add("ct-stk-wait"); box.append(mk("div", "ct-stk-ph")); return; }
+  box.classList.add(`ct-stk-${a.dir}`);
+  const v = mk("div", "ct-stk-now");
+  v.append(mk("span", "ct-stk-v", a.value), mk("span", "ct-stk-cur", a.cur));
+  const ch = mk("div", "ct-stk-chg");
+  ch.append(mk("span", "ct-stk-d", a.chg), mk("span", "ct-stk-w", a.when ? ` ${a.when}` : ""));
+  box.append(v, ch, mk("div", "ct-stk-meta", a.meta));
+  const chart = mk("div", "ct-stk-chart");
+  stkChart(chart, a);
+  box.append(chart);
+  const chips = mk("div", "ct-stk-chips");
+  chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Chart range");
+  for (const [r, t] of STK_CHIPS) { const b = mk("button", "ct-stk-chip", t); b.type = "button"; b.dataset.r = r; b.setAttribute("aria-pressed", String(r === a.r)); chips.append(b); }
+  box.append(chips);
+  const facts = mk("div", "ct-stk-facts");
+  for (const [k, val] of a.facts) { const f = mk("div", "ct-stk-f"); f.append(mk("span", "ct-stk-k", k), mk("span", "ct-stk-fv", val)); facts.append(f); }
+  if (a.w52) {
+    const f = mk("div", "ct-stk-f"), row = mk("span", "ct-stk-fv ct-stk-52");
+    const bar = mk("span", "ct-wx-bar"), dot = mk("span", "ct-wx-dot"); dot.style.left = `${a.w52.at * 100}%`; bar.append(dot);
+    row.append(mk("span", "", a.w52.lo), bar, mk("span", "", a.w52.hi));
+    f.append(mk("span", "ct-stk-k", "52-wk range"), row); facts.append(f);
+  }
+  box.append(facts);
+};
+// A range chip: that range's points from the server (once per card), redrawn in place; the price row shows the
+// change over that range
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".ct-stk-chip");
+  const box = b && b.closest(".ct-ans[data-kind=stk]");
+  if (!box || !box._stk || !box._stk.raw) return;
+  e.preventDefault(); e.stopPropagation();
+  const a0 = box._stk, r = b.dataset.r, key = searchId();
+  const draw = (rs) => {
+    if (!box.isConnected || searchId() !== key) return;
+    const a = CT.stkAnswer(a0.raw, { r, rs });
+    if (!a) return;
+    Object.assign(a, { raw: a0.raw, ask: a0.ask, rs: a0.rs });
+    box._stk = a; ansVal = a;
+    box.classList.remove("ct-stk-up", "ct-stk-down", "ct-stk-flat"); box.classList.add(`ct-stk-${a.dir}`);
+    box.querySelector(".ct-stk-v").textContent = a.value;
+    box.querySelector(".ct-stk-d").textContent = a.chg;
+    box.querySelector(".ct-stk-w").textContent = a.when ? ` ${a.when}` : "";
+    stkChart(box.querySelector(".ct-stk-chart"), a);
+    box.querySelectorAll(".ct-stk-chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.r === r)));
+  };
+  if (r === "1d") { draw(null); return; }
+  if (a0.rs[r]) { draw(a0.rs[r]); return; }
+  box.querySelectorAll(".ct-stk-chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
+  bridge("stk", { p: a0.ask, r }).then((j) => { if (j && j.s && Array.isArray(j.s.pts)) { a0.rs[r] = j.s; draw(j.s); } else draw(a0.r === "1d" ? null : a0.rs[a0.r]); }, () => {});
+}, true);
+// Crosshair: hover (mouse) or drag (touch/pen) over the chart shows the nearest point; the price row shows that point
+// (its value, its change from the range's start, its time) while held, and goes back when let go. Nothing moves.
+const stkHold = (e) => {
+  const ch = e.target.closest && e.target.closest(".ct-stk-chart");
+  const box = ch && ch.closest(".ct-ans[data-kind=stk]");
+  if (!box || !box._stk || !ch._xy) return;
+  const a = box._stk, pts = a.chart.pts, rc = ch.getBoundingClientRect();
+  if (!rc.width) return;
+  const t = a.chart.x0 + ((e.clientX - rc.left) / rc.width) * (a.chart.x1 - a.chart.x0);
+  let k = 0;
+  for (let i = 1; i < pts.length; i++) if (Math.abs(pts[i][0] - t) < Math.abs(pts[k][0] - t)) k = i;
+  const p = pts[k], x = ch._xy.X(p[0]) / 10, y = ch._xy.Y(p[1]);
+  ch.classList.add("ct-stk-on");
+  ch.querySelector(".ct-stk-x").style.left = `${x}%`;
+  const dot = ch.querySelector(".ct-stk-pt"); dot.style.left = `${x}%`; dot.style.top = `${y}%`;
+  const c = CT.stkChg(p[1], a.chart.base);
+  let when = "";
+  try { when = new Date(p[0]).toLocaleString("en-US", { ...(a.chart.tz ? { timeZone: a.chart.tz } : {}), ...(a.chart.day ? { hour: "numeric", minute: "2-digit" } : {}), ...(a.r !== "1d" ? { month: "short", day: "numeric" } : {}), ...(a.r === "5y" ? { year: "numeric" } : {}) }); } catch {}
+  box.querySelector(".ct-stk-v").textContent = CT.stkNum(p[1]);
+  box.querySelector(".ct-stk-d").textContent = c.t;
+  box.querySelector(".ct-stk-w").textContent = when ? ` ${when}` : "";
+};
+const stkLet = (e) => {
+  const ch = e.target.closest && e.target.closest(".ct-stk-chart");
+  const box = ch && ch.closest(".ct-ans[data-kind=stk]");
+  if (!box || !box._stk) return;
+  const a = box._stk;
+  ch.classList.remove("ct-stk-on");
+  box.querySelector(".ct-stk-v").textContent = a.value;
+  box.querySelector(".ct-stk-d").textContent = a.chg;
+  box.querySelector(".ct-stk-w").textContent = a.when ? ` ${a.when}` : "";
+};
+document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || e.buttons) stkHold(e); }, { passive: true });
+document.addEventListener("pointerdown", stkHold, { passive: true });
+document.addEventListener("pointerleave", (e) => { if (e.target.classList && e.target.classList.contains("ct-stk-chart")) stkLet(e); }, true);
+document.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") stkLet(e); }, { passive: true });
+document.addEventListener("pointercancel", stkLet, { passive: true });
+// The quote came after the results were drawn: the reserved card is filled in place (same size), or goes if none
+const stkFill = (key) => {
+  if (searchId() !== key) return;
+  const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=stk].ct-stk-wait");
+  const e = early.get("stk"), a = e && e.key === key && e.data && e.data.s ? stkVal(e.data.s, e) : null;
+  if (!box) return;
+  if (!a) { box.remove(); if (ansVal && ansVal.kind === "stk") ansVal = null; return; }
   ansVal = a; box.replaceWith(ansCard(a));
   spdMark("box");
 };
@@ -14045,6 +14432,10 @@ const ansPass = () => {
       const wx = early.get("wx");
       if (wx && wx.key === key && wx.data === undefined) ansVal = { kind: "wx", wait: true, label: (() => { try { return JSON.parse(wx.sig).p; } catch { return ""; } })(), src: "Open-Meteo" };
       else if (wx && wx.key === key && wx.data && wx.data.w) ansVal = wxVal(wx.data.w);
+      // Round 5 stock card (task 85): the same way (in hand -> the card; still coming -> its slot at its final size)
+      const sk = early.get("stk");
+      if (!ansVal && sk && sk.key === key && sk.data === undefined) ansVal = { kind: "stk", wait: true, label: (() => { try { return JSON.parse(sk.sig).p.replace(/^\$/, ""); } catch { return ""; } })(), src: "" };
+      else if (!ansVal && sk && sk.key === key && sk.data && sk.data.s) ansVal = stkVal(sk.data.s, sk);
       if (!ansVal) { const sp = ready("sports", key); if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); } }
     }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
@@ -14119,7 +14510,7 @@ const glanceAsk = (key, card) => {
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {
   const box = e.target.closest && e.target.closest(".ct-ans[data-copy]");
-  if (!box || e.target.closest("a")) return;
+  if (!box || e.target.closest("a, button, .ct-stk-chart")) return; // (a chip or the chart's crosshair isn't a copy tap)
   if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
   e.preventDefault();
   const done = () => { box.classList.add("ct-copied"); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove("ct-copied"), 1500); };
@@ -16039,9 +16430,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
    the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
 .ct-ans[data-kind=wx] { cursor: default; }
-.ct-ans-label.ct-wx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
+.ct-ans-label.ct-wx-head { display: flex; justify-content: flex-start; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
 .ct-wx-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ct-wx-src { flex: none; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-wx-src { flex: none; margin-left: auto; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
 .ct-wx-ph { height: 424px; }
 .ct-wx-i { display: inline-block; flex: none; }
 .ct-wx-i svg { display: block; width: 100%; height: 100%; }
@@ -16081,6 +16472,49 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-wx-h3 { display: grid; }
   .ct-wx-day { grid-template-columns: 44px 24px 32px 36px minmax(0, 1fr) 36px; gap: 10px; }
   .ct-wx-ph { height: 420px; }
+}
+/* ===== Stock card (Round 5 5.1.1, task 85): flat like every answer; colour carries data only (V4: up #a6e3a1 / down
+   #f38ba8, always with ▲/▼). Fixed rows: head 24, price 8+48, change 20, meta 4+18, chart 12+168 (phone 120), chips
+   8+32, facts 16 + 2 rows of 44 + 8 (phone 3 rows) -> 430 px under the head on PC and phone, whatever the data or range;
+   the reserved slot (.ct-stk-wait) holds the same 430 px. Value size V1: 40/48 PC, 36/44 phone. ===== */
+.ct-ans[data-kind=stk] { cursor: default; --stk: var(--text-secondary); }
+.ct-ans[data-kind=stk].ct-stk-up { --stk: #a6e3a1; }
+.ct-ans[data-kind=stk].ct-stk-down { --stk: #f38ba8; }
+.ct-stk-sub { color: var(--text-secondary); }
+.ct-stk-ph { height: 430px; }
+.ct-stk-now { display: flex; align-items: baseline; gap: 6px; height: 48px; margin-top: 8px; white-space: nowrap; }
+.ct-stk-v { font-size: 40px; line-height: 48px; font-weight: 400; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-stk-cur { font-size: 15px; line-height: 20px; color: var(--text-secondary); }
+.ct-stk-chg { height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ct-stk-d { color: var(--stk); }
+.ct-stk-w { color: var(--text-secondary); }
+.ct-stk-meta { height: 18px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-stk-chart { position: relative; height: 168px; margin-top: 12px; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.ct-stk-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ct-stk-line { fill: none; stroke: var(--stk); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ct-stk-area { fill: var(--stk); opacity: 0.1; }
+.ct-stk-prev { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
+.ct-stk-pl { position: absolute; right: 0; font-size: 12px; line-height: 16px; color: var(--text-secondary); font-variant-numeric: tabular-nums; pointer-events: none; }
+.ct-stk-x { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--text-secondary); opacity: 0; pointer-events: none; }
+.ct-stk-pt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--stk); box-shadow: 0 0 0 2px var(--bg); opacity: 0; pointer-events: none; }
+.ct-stk-on .ct-stk-x { opacity: 0.6; }
+.ct-stk-on .ct-stk-pt { opacity: 1; }
+.ct-stk-chips { display: flex; gap: 4px; height: 32px; margin-top: 8px; }
+.ct-stk-chip { min-width: 40px; height: 32px; padding: 0 10px; border: 0; border-radius: 16px; background: none; font: inherit; font-size: 13px; line-height: 32px; color: var(--text-secondary); cursor: pointer; font-variant-numeric: tabular-nums; }
+.ct-stk-chip:hover { color: var(--text-primary); }
+.ct-stk-chip[aria-pressed=true] { background: var(--bg-light); color: var(--text-primary); }
+.ct-stk-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 44px; gap: 8px 24px; height: 96px; margin-top: 16px; overflow: hidden; }
+.ct-stk-f { display: flex; flex-direction: column; min-width: 0; }
+.ct-stk-k { font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.ct-stk-fv { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; margin-top: 4px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-stk-52 { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ct-stk-52 .ct-wx-bar { flex: 1; min-width: 24px; }
+.ct-stk-52 .ct-wx-dot { background: var(--text-primary); }
+@media (max-width: 767px) {
+  .ct-stk-now { height: 44px; }
+  .ct-stk-v { font-size: 36px; line-height: 44px; }
+  .ct-stk-chart { height: 120px; }
+  .ct-stk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; height: 148px; }
 }
 .ct-live-dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #e5484d; vertical-align: middle; }
 @media (prefers-reduced-motion: no-preference) { .ct-live-dot { animation: ctLive 1.6s ease-in-out infinite; } .ct-sp-logo img { transition: opacity var(--ct-dur) var(--ct-ease); } }
@@ -17205,7 +17639,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v302): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v303): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

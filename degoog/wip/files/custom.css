@@ -899,9 +899,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
    the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
 .ct-ans[data-kind=wx] { cursor: default; }
-.ct-ans-label.ct-wx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
+.ct-ans-label.ct-wx-head { display: flex; justify-content: flex-start; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
 .ct-wx-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ct-wx-src { flex: none; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-wx-src { flex: none; margin-left: auto; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
 .ct-wx-ph { height: 424px; }
 .ct-wx-i { display: inline-block; flex: none; }
 .ct-wx-i svg { display: block; width: 100%; height: 100%; }
@@ -941,6 +941,49 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-wx-h3 { display: grid; }
   .ct-wx-day { grid-template-columns: 44px 24px 32px 36px minmax(0, 1fr) 36px; gap: 10px; }
   .ct-wx-ph { height: 420px; }
+}
+/* ===== Stock card (Round 5 5.1.1, task 85): flat like every answer; colour carries data only (V4: up #a6e3a1 / down
+   #f38ba8, always with ▲/▼). Fixed rows: head 24, price 8+48, change 20, meta 4+18, chart 12+168 (phone 120), chips
+   8+32, facts 16 + 2 rows of 44 + 8 (phone 3 rows) -> 430 px under the head on PC and phone, whatever the data or range;
+   the reserved slot (.ct-stk-wait) holds the same 430 px. Value size V1: 40/48 PC, 36/44 phone. ===== */
+.ct-ans[data-kind=stk] { cursor: default; --stk: var(--text-secondary); }
+.ct-ans[data-kind=stk].ct-stk-up { --stk: #a6e3a1; }
+.ct-ans[data-kind=stk].ct-stk-down { --stk: #f38ba8; }
+.ct-stk-sub { color: var(--text-secondary); }
+.ct-stk-ph { height: 430px; }
+.ct-stk-now { display: flex; align-items: baseline; gap: 6px; height: 48px; margin-top: 8px; white-space: nowrap; }
+.ct-stk-v { font-size: 40px; line-height: 48px; font-weight: 400; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-stk-cur { font-size: 15px; line-height: 20px; color: var(--text-secondary); }
+.ct-stk-chg { height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ct-stk-d { color: var(--stk); }
+.ct-stk-w { color: var(--text-secondary); }
+.ct-stk-meta { height: 18px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-stk-chart { position: relative; height: 168px; margin-top: 12px; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.ct-stk-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ct-stk-line { fill: none; stroke: var(--stk); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ct-stk-area { fill: var(--stk); opacity: 0.1; }
+.ct-stk-prev { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
+.ct-stk-pl { position: absolute; right: 0; font-size: 12px; line-height: 16px; color: var(--text-secondary); font-variant-numeric: tabular-nums; pointer-events: none; }
+.ct-stk-x { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--text-secondary); opacity: 0; pointer-events: none; }
+.ct-stk-pt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--stk); box-shadow: 0 0 0 2px var(--bg); opacity: 0; pointer-events: none; }
+.ct-stk-on .ct-stk-x { opacity: 0.6; }
+.ct-stk-on .ct-stk-pt { opacity: 1; }
+.ct-stk-chips { display: flex; gap: 4px; height: 32px; margin-top: 8px; }
+.ct-stk-chip { min-width: 40px; height: 32px; padding: 0 10px; border: 0; border-radius: 16px; background: none; font: inherit; font-size: 13px; line-height: 32px; color: var(--text-secondary); cursor: pointer; font-variant-numeric: tabular-nums; }
+.ct-stk-chip:hover { color: var(--text-primary); }
+.ct-stk-chip[aria-pressed=true] { background: var(--bg-light); color: var(--text-primary); }
+.ct-stk-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 44px; gap: 8px 24px; height: 96px; margin-top: 16px; overflow: hidden; }
+.ct-stk-f { display: flex; flex-direction: column; min-width: 0; }
+.ct-stk-k { font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.ct-stk-fv { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; margin-top: 4px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-stk-52 { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ct-stk-52 .ct-wx-bar { flex: 1; min-width: 24px; }
+.ct-stk-52 .ct-wx-dot { background: var(--text-primary); }
+@media (max-width: 767px) {
+  .ct-stk-now { height: 44px; }
+  .ct-stk-v { font-size: 36px; line-height: 44px; }
+  .ct-stk-chart { height: 120px; }
+  .ct-stk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; height: 148px; }
 }
 .ct-live-dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #e5484d; vertical-align: middle; }
 @media (prefers-reduced-motion: no-preference) { .ct-live-dot { animation: ctLive 1.6s ease-in-out infinite; } .ct-sp-logo img { transition: opacity var(--ct-dur) var(--ct-ease); } }

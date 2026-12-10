@@ -1659,3 +1659,56 @@ test("weather: a forecast slower than the results fills its reserved slot; none 
   await new Promise((r) => setTimeout(r, 250));
   expect(r2.document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]")).toBe(null);
 });
+
+// Round 5 stock card (task 85): our own card from /stk in the results' pass (only the words are sent); a slower quote
+// gets its slot reserved and is filled in place; a range chip redraws the chart in place; nothing for the words -> no card.
+const stkS = () => {
+  const t0 = Date.parse("2026-12-10T14:30:00Z");
+  return { sym: "AAPL", tick: "AAPL", exch: "NASDAQ", kind: "stock", name: "Apple Inc.", cur: "USD", type: "stock", r: "1d", price: 232.15, prev: 229.84, base: 229.84, t: t0 + 23400000, tz: "America/New_York", delay: 0, open: false, at: Date.now(), w52: [164.08, 260.1], openPx: 231.02, hi: 232.6, lo: 229.7, vol: 39000000, sess: [t0, t0 + 23400000], pts: Array.from({ length: 78 }, (_, i) => [t0 + i * 300000, 230 + (2.15 * i) / 77]) };
+};
+test("stocks: our card (value size, change, chart with previous close, range chips, facts) from the words only", async () => {
+  const calls = [];
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Apple Inc. (AAPL) Stock Price ${i}`, url: `https://fin${i}.com/aapl`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("apple stock", { res, engines: 20, calls, bridge: { stk: { data: { s: stkS() }, delay: 1 } } });
+  await new Promise((r) => setTimeout(r, 40));
+  expect(calls.find((c) => c.route === "stk").params.get("p")).toBe("apple");
+  expect(calls.some((c) => c.route === "sports")).toBe(false);
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=stk]");
+  expect(c.querySelector(".ct-ans-l").textContent).toBe("Apple Inc. · AAPL · NASDAQ");
+  expect(c.querySelector(".ct-wx-src").textContent).toBe("Yahoo Finance");
+  expect(c.querySelector(".ct-stk-v").textContent).toBe("232.15");
+  expect(c.querySelector(".ct-stk-d").textContent).toBe("▲ 2.31 (1.01%)");
+  expect(c.classList.contains("ct-stk-up")).toBe(true);
+  expect(c.querySelector(".ct-stk-meta").textContent).toMatch(/^At close: Dec 10, 4:00 PM EST$/);
+  expect(c.querySelector(".ct-stk-chart .ct-stk-prev")).toBeTruthy();
+  expect(c.querySelector(".ct-stk-pl").textContent).toBe("Prev close 229.84");
+  expect([...c.querySelectorAll(".ct-stk-chip")].map((b) => b.textContent)).toEqual(["1D", "5D", "1M", "6M", "1Y", "5Y"]);
+  expect(c.querySelector(".ct-stk-chip[aria-pressed=true]").textContent).toBe("1D");
+  expect([...c.querySelectorAll(".ct-stk-k")].map((k) => k.textContent)).toEqual(["Open", "High", "Low", "Prev close", "Volume", "52-wk range"]);
+  // A range chip: asked once with the same words, chart redrawn in place (no previous-close line), change over the range
+  c.querySelector(".ct-stk-chip[data-r='1mo']").click();
+  await new Promise((r) => setTimeout(r, 20));
+  const rc = calls.filter((x) => x.route === "stk");
+  expect(rc[rc.length - 1].params.get("r")).toBe("1mo");
+  expect(rc[rc.length - 1].params.get("p")).toBe("apple");
+  const c2 = document.querySelector("#at-a-glance > .ct-ans[data-kind=stk]");
+  expect(c2).toBe(c);
+  expect(c.querySelector(".ct-stk-chip[aria-pressed=true]").textContent).toBe("1M");
+  expect(c.querySelector(".ct-stk-w").textContent).toBe(" past month");
+  expect(c.querySelector(".ct-stk-chart .ct-stk-prev")).toBe(null);
+  // A chip tap is not a copy tap
+  expect(c.classList.contains("ct-copied")).toBe(false);
+});
+test("stocks: a quote slower than the results fills its reserved slot; none for the words -> no card", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `AAPL quote ${i}`, url: `https://fin${i}.com/q`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("$AAPL", { res, engines: 5, bridge: { stk: { data: { s: stkS() }, delay: 120 } } });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(document.querySelector("#at-a-glance > .ct-ans[data-kind=stk].ct-stk-wait .ct-stk-ph")).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 200));
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=stk]");
+  expect(c.classList.contains("ct-stk-wait")).toBe(false);
+  expect(c.querySelector(".ct-stk-v").textContent).toBe("232.15");
+  const r2 = await run("atlantis widgets stock", { res, engines: 5, bridge: { stk: { data: { s: null }, delay: 120 } } });
+  await new Promise((r) => setTimeout(r, 250));
+  expect(r2.document.querySelector("#at-a-glance > .ct-ans[data-kind=stk]")).toBe(null);
+});
