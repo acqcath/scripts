@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 04:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 04:48 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -10,7 +10,6 @@ Nothing.
 
 - Task 42: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 04:43 ET, done by about Thu 04:50 ET.
 - Task 80: Task 77 leftovers (v280 shipped the intent gate, per-topic cold start N=5, top1 fixed and +-3 bound,…. Started Thu 04:43 ET, done by about Thu 04:50 ET.
-- Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 04:43 ET, done by about Thu 04:50 ET.
 - Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
 
@@ -18,6 +17,7 @@ Nothing.
 
 - **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
+- **images** · task 65 (waiting): (Lanes can't read ntfy: read probe.m65 in degoog/STATUS.md "## Measurements" (v281), regenerated ~1 min after…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
@@ -30,9 +30,9 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 04:58 ET · v281 · task 65: feed probe.m* copied into STATUS.md for lanes; images work itself not started, feed unreadable here
 - Thu 04:27 ET · v280 · task 77: cost $1.50 sonnet-5-5, 51 req, 26% before first edit
 - Thu 04:22 ET · v279 · task 41: Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test
-- Thu 04:10 ET · v273 · task 46: cut audit: SPEC/PLAN/BUDGET.md cut, HANDOFF + SNIPPETS-1204 readers named in QUICKSTART; reports-session-retired.txt capped at 50, the last uncapped PC file; this lane was PC-started and claimed…
 - Thu 04:02 ET · v278 · task 75: Google's correction read from Startpage's answer, used only when the results back it; layout unseen from the sandbox, PC probe m75 measures it; task 78 waits on probe.m75
 - Thu 03:54 ET · v277 · task 73: cost $2.45 opus-5-5, 37 req, 59% before first edit
 - Thu 03:50 ET · v276 · task 41: Round 2 rule 13: card ✦ = AI answer about it in place with back arrow, retry once + Load again; test in flag.test
@@ -42,3 +42,11 @@ Nothing.
 ## PC
 
 Last status post Thu 04:29 ET, version v280.
+
+## Measurements
+
+The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
+
+- probe.m54: `{"v":"v1","n":3,"something":"music.apple.com 98|thebeatles.com 97|open.spotify.com 97|beatlesebooks.com 97|youtube.com 94|paulinoposada.github.io 94|musixmatch.com 94|youtube.com 90","zen password manager":"reddit.com 100|zenproducts.ai 100|zenyourden.com 100|facebook.com 100|zenpasswords.com 100|fosstodon.org 100|1password.community 99|github.com 99","how to play blu ray movies":"pcmag.com 100|acrok.com 100|discussion.fedoraproject.org 100|ign.com 100|popsci.com 100|youtube.com 100|dvdcreator.wondershare.com 100|youtube.com 100"}`
+- probe.m65: `{"v":"v1","n":24,"img":576,"mx":0.008,"pct":"off 11.6 weak 7.6 nul 1.2 lq 0 exp 0 expOn 0"}`
+- probe.m75: `{"v":"v1","n":0,"ok":0,"g":0}`
