@@ -953,7 +953,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ansCopy` :677
   - `onlyPass` :691
 
-## page/10-panels.js (416 lines)
+## page/10-panels.js (451 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -970,14 +970,14 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpAny` :170
   - `glIcon` :179
   - `glanceCard` :186
-  - `askOpen` :213
-  - `glanceOn` :248
-  - `kpPass` :254
-  - `prodAbout` :312
-  - `prodCard` :319
-  - `prodEarly` :321
-  - `productPass` :329
-  - `sideRow` :380
+  - `askOpen` :216
+  - `glanceOn` :283
+  - `kpPass` :289
+  - `prodAbout` :347
+  - `prodCard` :354
+  - `prodEarly` :356
+  - `productPass` :364
+  - `sideRow` :415
 
 ## page/11-init.js (193 lines)
   - `tabKind` :2
@@ -1238,7 +1238,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1235 lines)
+## custom.css (1250 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1338,44 +1338,45 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Meaning switcher (v105) :957
 - the glance card's meanings (v135) :963
 - Ask AI in the glance card (v140) :965
-- Site icons are back (user, 2026-11-23) :983
-- Menu lines are tap targets :986
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :989
-- Line breaks, the middle ground (v146 ⚑) :1002
-- Phones :1013
-- Image/video preview :1019
-- Preview (v108, every tab with one, phone and PC) :1023
-- PC :1028
-- Image AI :1032
-- v132 :1034
-- ===== M4 :1039
-- CJK opening bracket first in a title or snippet :1066
-- Loading placeholders in the shape of what comes (script :1070
-- v258 (task 50, ⚑ 1796781129661 :1073
-- v237 ⚑ "loading screens not unified across all tabs" :1081
-- A picture tile's frame until its picture arrives (v269 :1091
-- v249 (task 55; Alex :1093
-- "Fixed" note (page/06 fixedNote) :1101
-- The tab row and the Tools fields under it always sit above the results for taps :1112
-- v161 :1115
-- v187 ⚑ (the user :1120
-- Settings page (v206, NEXT task 12) :1126
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1131
-- Top box :1134
-- Facts :1150
-- AI spot :1159
-- Meaning chips :1163
-- Related searches :1170
-- Box headings ("More from <site>", Discussions, Videos :1179
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1185
-- v212 (SNIPPETS 2026-12-06 picks) :1193
-- v222 :1198
-- ===== v229 (DESIGN :1211
-- headings :1220
-- titles :1222
-- the name line mixes the title and body sizes :1225
-- body :1229
-- meta :1233
+- ✦ in place (Round 2 rule 13, task 41) :975
+- Site icons are back (user, 2026-11-23) :998
+- Menu lines are tap targets :1001
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1004
+- Line breaks, the middle ground (v146 ⚑) :1017
+- Phones :1028
+- Image/video preview :1034
+- Preview (v108, every tab with one, phone and PC) :1038
+- PC :1043
+- Image AI :1047
+- v132 :1049
+- ===== M4 :1054
+- CJK opening bracket first in a title or snippet :1081
+- Loading placeholders in the shape of what comes (script :1085
+- v258 (task 50, ⚑ 1796781129661 :1088
+- v237 ⚑ "loading screens not unified across all tabs" :1096
+- A picture tile's frame until its picture arrives (v269 :1106
+- v249 (task 55; Alex :1108
+- "Fixed" note (page/06 fixedNote) :1116
+- The tab row and the Tools fields under it always sit above the results for taps :1127
+- v161 :1130
+- v187 ⚑ (the user :1135
+- Settings page (v206, NEXT task 12) :1141
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1146
+- Top box :1149
+- Facts :1165
+- AI spot :1174
+- Meaning chips :1178
+- Related searches :1185
+- Box headings ("More from <site>", Discussions, Videos :1194
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1200
+- v212 (SNIPPETS 2026-12-06 picks) :1208
+- v222 :1213
+- ===== v229 (DESIGN :1226
+- headings :1235
+- titles :1237
+- the name line mixes the title and body sizes :1240
+- body :1244
+- meta :1248
 
 ## vision/app.py (302 lines)
   - `load` :21
