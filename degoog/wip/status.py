@@ -9,6 +9,9 @@ from zoneinfo import ZoneInfo
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or "."
 NEXT = f"{ROOT}/degoog/wip/NEXT.md"
 FEED = "https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h"
+# task 65: lane chats get 403 on ntfy.sh, so the PC's probe measurements (probe.m54/m65/m75, on the main topic or the
+# -stats parts) are copied here; a lane reads them in STATUS.md "## Measurements" after its claim PR regenerates it.
+STATS = "https://ntfy.sh/degoog-ct-status-8ad2948359f5-stats/json?poll=1&since=12h"
 ET = ZoneInfo("America/New_York")
 STALE = 30 * 60
 DEFAULT_RUN = 60 * 60  # when no history gives a median
@@ -84,17 +87,37 @@ def live_claims(tlist):
             res.setdefault(n, int(msg[0]))
     return res
 
+def msgs(url):
+    raw = urllib.request.urlopen(url, timeout=20).read().decode().strip().splitlines()
+    evs = [json.loads(x) for x in raw if x.strip()]
+    out = []
+    for e in evs:
+        if e.get("event") != "message": continue
+        try: out.append((e["time"], json.loads(e.get("message", ""))))
+        except Exception: out.append((e["time"], {}))
+    return out
+
+def meas(bodies):
+    """probe.m* from feed bodies, oldest first; later posts win, a part's entries merge (statusSplit splits big values)."""
+    m = {}
+    for b in bodies:
+        p = b.get("probe") if isinstance(b, dict) else None
+        if not isinstance(p, dict): continue
+        for k, v in p.items():
+            if re.fullmatch(r"m\d+", k): o = m.get(k); m[k] = {**o, **v} if isinstance(v, dict) and isinstance(o, dict) and o.get("v") == v.get("v", o.get("v")) else v
+    return m
+
 def feed(no_net):
     if no_net: return None
     try:
-        raw = urllib.request.urlopen(FEED, timeout=20).read().decode().strip().splitlines()
-        evs = [json.loads(x) for x in raw if x.strip()]
-        evs = [e for e in evs if e.get("event") == "message"]
+        evs = msgs(FEED)
         if not evs: return {}
-        e = evs[-1]; body = {}
-        try: body = json.loads(e.get("message", ""))
-        except Exception: pass
-        return {"time": e["time"], "ver": body.get("ver"), "needsPc": body.get("needsPc")}
+        t, body = evs[-1]
+        f = {"time": t, "ver": body.get("ver"), "needsPc": body.get("needsPc")}
+        try: st = msgs(STATS)
+        except Exception: st = []
+        f["meas"] = meas([b for _, b in sorted(evs + st, key=lambda x: x[0])])
+        return f
     except Exception:
         return {"err": True}
 
@@ -145,6 +168,9 @@ def build(no_net=False):
     else:
         L.append(f"Last status post {et(f['time'])}" + (f", version {f['ver']}." if f.get("ver") else "."))
         if f.get("needsPc"): L.append(f"PC note: {plain(json.dumps(f['needsPc']), 300)}")
+        if f.get("meas"):
+            L += ["", "## Measurements", "", "The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).", ""]
+            for k, v in sorted(f["meas"].items()): L.append(f"- probe.{k}: `{json.dumps(v, separators=(',', ':'))[:1500]}`")
     return "\n".join(L) + "\n"
 
 if __name__ == "__main__":
