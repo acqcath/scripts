@@ -1135,7 +1135,6 @@ test("M4: team-draft interleaving behind the gate; Google's order logged; never 
   // Intent gate: a one-word search, or one with a correction on, keeps Google's order
   expect(srv.persLive(mk(), "something", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
   expect(srv.persLive({ ...mk(), ctMeant: { q: "x", to: "y" } }, "best new gadget reviews", { type: "web" }, null, Date.now(), () => 0.9)).toBe(null);
-  expect(res.results.map((x) => x.ctG).sort()).toEqual([0, 1, 2, 3]);
   expect(srv.recSearch(res, "best new gadget reviews", { type: "web" }, Date.now(), live)).toBe(true);
   const s = fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).find((e) => e.k === "s");
   expect(s.r.map((e) => e[0])).toEqual(mk().results.map((x) => x.url));

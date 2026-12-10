@@ -259,10 +259,8 @@ export const recEvent = (raw, now = Date.now()) => {
   if (!PERSONAL) return false;
   let j = null;
   try { j = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return false; }
-  if (!j || (j.k !== "o" && j.k !== "b" && j.k !== "x")) return false;
+  if (!j || (j.k !== "o" && j.k !== "b")) return false;
   const q = normQ(j.q), u = String(j.u || "").slice(0, 500);
-  // M4 "Not for this topic" (a moved result's menu): Google's order for searches like this one
-  if (j.k === "x") { if (!q) return false; persVeto(q); return persAppend({ k: "x", t: now, q }); }
   if (!q || !/^https?:\/\//.test(u)) return false;
   const e = { k: j.k, t: now, q, u };
   if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); if (j.sub) e.sub = 1; }
@@ -274,7 +272,7 @@ export const persStatus = () => { const n = persCount(); return { on: PERSONAL, 
 // failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
 const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
 export const persDrop = async () => {
-  rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PVETO = new Set(); PROVE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
+  rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PROVE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
   rmf(learnFile()); UNS = null;
   rmf(cutFile()); CUTS = null;
