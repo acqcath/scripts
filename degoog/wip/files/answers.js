@@ -848,13 +848,22 @@ export const kpCompare = (a, b) => {
   if (!a || !b || !a.name || !b.name || (a.qid && a.qid === b.qid)) return null;
   const kind = cardKind(a.type);
   if (!kind || kind !== cardKind(b.type)) return null;
-  const fa = new Map(kindFacts(kind, a.facts).map((f) => [f.k, f.v])), fb = new Map(kindFacts(kind, b.facts).map((f) => [f.k, f.v]));
+  return cmpRows(kind, a.name, b.name, kindFacts(kind, a.facts), kindFacts(kind, b.facts));
+};
+const cmpRows = (kind, na, nb, fa0, fb0) => {
+  const fa = new Map(fa0.map((f) => [f.k, f.v])), fb = new Map(fb0.map((f) => [f.k, f.v]));
   const rows = CARD_KINDS[kind].filter((k) => fa.has(k) && fb.has(k)).map((k) => {
     const va = fa.get(k), vb = fb.get(k), d = CMP_BETTER[k], x = cmpNum(va), y = cmpNum(vb);
     const better = d && x && y && x.u === y.u && x.n !== y.n ? (x.n - y.n) * d > 0 ? -1 : 1 : 0;
     return [k, va, vb, better];
   }).slice(0, GLANCE_ROWS * 2);
-  return rows.length >= 2 ? { kind, cols: [a.name, b.name], rows } : null;
+  return rows.length >= 2 ? { kind, cols: [na, nb], rows } : null;
+};
+// v286 (rule 5, products with no Wikidata item): two product glances (prodGlance, each from its own search's pages)
+// -> the same compare card; different products only (same name = null); rows = the product fields both hold
+export const prodCompare = (a, b) => {
+  if (!a || !b || !a.name || !b.name || a.name.toLowerCase() === b.name.toLowerCase()) return null;
+  return cmpRows("product", a.name, b.name, a.facts || [], b.facts || []);
 };
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 export const kpGlance = (kp, q) => {

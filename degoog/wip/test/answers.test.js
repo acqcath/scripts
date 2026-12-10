@@ -567,3 +567,16 @@ test("askedField: the asked row is the one the search names or asks for", () => 
   expect(A.askedField("golden gate bridge", "Height")).toBe(false);
   expect(A.askedField("golden gate bridge height", "Location")).toBe(false);
 });
+test("prodCompare (v286): two products from their own pages, shared fields only, never the same product", () => {
+  const g = (name, facts) => ({ name, facts: facts.map(([k, v]) => ({ k, v })) });
+  const a = g("DBR10", [["Price", "$499"], ["Rating", "4.2 ★"], ["Made by", "Acme"]]);
+  const b = g("DBR12", [["Price", "$599"], ["Rating", "4.6 ★ (20)"], ["Weight", "2 kg"]]);
+  const c = A.prodCompare(a, b);
+  expect(c.cols).toEqual(["DBR10", "DBR12"]);
+  expect(c.rows.map((r) => r[0])).toEqual(["Price", "Rating"]);
+  expect(c.rows[0][3]).toBe(-1);
+  expect(c.rows[1][3]).toBe(1);
+  expect(A.prodCompare(a, null)).toBe(null);
+  expect(A.prodCompare(a, { ...b, name: "dbr10" })).toBe(null);
+  expect(A.prodCompare(a, g("Z", [["Price", "$1"]]))).toBe(null);
+});
