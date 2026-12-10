@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 13:44 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,9 +8,9 @@ Nothing.
 
 ## Running now
 
+- Task 82: Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…. Started Thu 13:45 ET, done by about Thu 14:25 ET.
 - Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 13:43 ET, done by about Thu 14:23 ET.
 - Task 85: BUILD Top box round 5, category cards (weather done v299; next: stocks) (SNIPPETS.md 'Round 5', APPROVED by…. Started Thu 13:15 ET, done by about Thu 13:56 ET.
-- Task 19: Speed, step 3 (Alex,. Started Thu 13:14 ET, done by about Thu 13:54 ET.
 
 ## Queued next
 
@@ -21,7 +21,6 @@ Nothing.
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
-- **topbox** · task 82 (ready): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 83 (waiting): Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
