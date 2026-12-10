@@ -1512,3 +1512,25 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-pkg-link:last-child { flex: none; margin-left: auto; }
 @media (hover: hover) { .ct-pkg-link:hover { text-decoration: underline; } }
 @media (max-width: 600px) { .ct-pkg-v { font-size: 36px; } .ct-pkg-facts { gap: 12px; } }
+
+/* Round 5 flight card (task 85): fixed rows, one size in every state */
+.ct-ans-label.ct-flt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; height: 18px; }
+.ct-flt-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-flt-chip { flex: none; color: var(--text-secondary); }
+.ct-flt-chip.ct-flt-good { color: #a6e3a1; }
+.ct-flt-chip.ct-flt-late { color: #fab387; }
+.ct-flt-chip.ct-flt-bad { color: #f38ba8; }
+.ct-flt-main { display: flex; align-items: flex-start; gap: 12px; height: 92px; margin-top: 10px; white-space: nowrap; overflow: hidden; }
+.ct-flt-main.ct-flt-none { flex-direction: column; gap: 4px; }
+.ct-flt-end { flex: 0 1 auto; min-width: 0; max-width: 40%; }
+.ct-flt-arr { text-align: right; }
+.ct-flt-ap, .ct-flt-gate, .ct-flt-was { overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 18px; height: 18px; color: var(--text-secondary); }
+.ct-flt-was { color: var(--text-cite); }
+.ct-flt-t { font-size: 28px; line-height: 36px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-flt-t small { margin-left: 4px; font-size: 13px; color: var(--text-secondary); }
+.ct-flt-line { position: relative; flex: 1; min-width: 48px; height: 2px; margin-top: 35px; border-radius: 1px; background: linear-gradient(to right, var(--text-secondary) calc(var(--at) * 100%), var(--bg-light) 0); }
+.ct-flt-plane { position: absolute; top: -9px; left: calc(var(--at) * (100% - 18px)); width: 18px; font-size: 18px; line-height: 20px; text-align: center; color: var(--text-primary); }
+.ct-flt-msg { font-size: 24px; line-height: 36px; color: var(--text-primary); }
+.ct-flt-why { font-size: 14px; color: var(--text-secondary); }
+.ct-flt-foot { display: flex; justify-content: space-between; gap: 12px; height: 20px; margin-top: 8px; font-size: 14px; color: var(--text-secondary); }
+@media (max-width: 600px) { .ct-flt-main { gap: 8px; } .ct-flt-t { font-size: 24px; } }

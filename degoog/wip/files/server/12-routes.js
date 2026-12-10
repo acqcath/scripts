@@ -528,6 +528,15 @@ export const routes = [
     },
   },
   {
+    // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
+    method: "get",
+    path: "/flt",
+    async handler(req) {
+      const p = new URL(req.url).searchParams;
+      return new Response(JSON.stringify({ f: await fltFor(p.get("n") || "") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     // Round 5 dictionary card (task 85): the word only (a search that asks about it); Wiktionary, cached forever (server/05-dict)
     method: "get",
     path: "/dict",
@@ -721,6 +730,7 @@ export default {
     { key: "showVideos", label: "Videos", type: "toggle", default: true, description: "Video results as a row of cards." },
     { key: "showTopStories", label: "Top stories", type: "toggle", default: true, description: "Fresh news cards when your results look like news (one extra News search)." },
     { key: "showAnswers", label: "Instant answers", type: "toggle", default: true, description: "One answer above the results: sums, conversions, currency, tracking numbers, versions, facts, CMU courses, scores." },
+    { key: "flightKey", label: "Flight status key", type: "password", secret: true, default: "", description: "Your AeroDataBox key from RapidAPI (free plan). With it, a flight number (\"UA 123\") shows status, times and gates; only the flight number is sent. Empty: no flight card." },
     { key: "showKnowledge", label: "Knowledge panel", type: "toggle", default: true, description: "About a person, place or thing, when your results include its encyclopedia article (replaces degoog's Wikipedia card)." },
     { key: "showMeanings", label: "Other meanings", type: "toggle", default: true, description: "A line offering a word's other meanings when all your results are about one of them." },
     { key: "showImagesRow", label: "Images row", type: "toggle", default: true, description: "A row of pictures for searches that clearly want them (one extra Images search, usually from degoog's cache)." },
@@ -740,7 +750,7 @@ export default {
     const off = (k) => !!s && (s[k] === false || s[k] === "false");
     // Personalized results (M1): one switch for everything that keeps data from your searches, default off
     const on = !!s && (s.personal === true || s.personal === "true");
-    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on };
+    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on, flt: fltKeySet(s && s.flightKey) };
     // Off deletes what it fed (also once after the upgrade: the old switches' data and the auto-Lowered sites);
     // a moment later, so degoog has finished loading the plugin
     if (process.env.CT_NO_TIMERS) persSet(on).catch(() => {});

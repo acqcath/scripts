@@ -1,5 +1,5 @@
-// clean-titles v317
-const CT_VER = "v317";
+// clean-titles v318
+const CT_VER = "v318";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2460,6 +2460,63 @@ const pkgAnswer = (pq, d, now = Date.now()) => {
     repo: ok && /^https?:\/\//.test(p.repo || "") ? p.repo : "",
   };
 };
+// Round 5 flight card (task 85): a flight number. soft = the number alone ("UA 123"): the card shows only when the
+// provider knows it by the time the results draw. Bare codes are only ones that don't name something else.
+const FLT_AIR = { united: "UA", american: "AA", "american airlines": "AA", delta: "DL", southwest: "WN", jetblue: "B6", alaska: "AS", spirit: "NK", frontier: "F9", hawaiian: "HA", allegiant: "G4", "sun country": "SY", "air canada": "AC", westjet: "WS", "british airways": "BA", lufthansa: "LH", "air france": "AF", klm: "KL", iberia: "IB", ryanair: "FR", easyjet: "U2", "aer lingus": "EI", swiss: "LX", "turkish airlines": "TK", emirates: "EK", "qatar airways": "QR", qatar: "QR", etihad: "EY", "singapore airlines": "SQ", "cathay pacific": "CX", ana: "NH", "japan airlines": "JL", "korean air": "KE", qantas: "QF", "air new zealand": "NZ", aeromexico: "AM", volaris: "Y4", "virgin atlantic": "VS", icelandair: "FI" };
+const FLT_CODES = new Set([...Object.values(FLT_AIR), "SN", "OS", "SK", "AY", "TP", "AZ", "LO", "VY", "W6", "DY", "OZ", "CA", "MU", "CZ", "LA", "AV", "CM"]);
+const FLT_BARE = new Set("UA AA DL WN B6 NK F9 G4 BA LH AF KL LX QR EK EY CX QF VS".split(" "));
+const fltQuery = (q) => {
+  const bare = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!bare || bare.length > 60) return null;
+  const s = bare.replace(/\b(flight status|flight tracker|flight|status|tracker|track)\b/g, " ").replace(/\s+/g, " ").trim();
+  const said = /\b(flight|track)/.test(bare);
+  const m = /^(.*?[a-z0-9]) ?(?<!\d)(\d{1,4})$/.exec(s);
+  if (!m) return null;
+  const who = m[1], num = String(Number(m[2]));
+  if (num === "0") return null;
+  const named = Object.hasOwn(FLT_AIR, who);
+  const code = named ? FLT_AIR[who] : who.length === 2 && FLT_CODES.has(who.toUpperCase()) ? who.toUpperCase() : "";
+  if (!code) return null;
+  // without "flight": "united 93", "delta 8", "as 400", "tk 421" are other things
+  if (!said && (named ? m[2].length < 3 : !FLT_BARE.has(code) || m[2].length < 2)) return null;
+  return { n: `${code}${num}`, label: `${code} ${num}`, soft: !said };
+};
+const fltMs = (t) => Date.parse(String((t && t.utc) || "").replace(" ", "T"));
+// "2026-12-11 06:05-05:00" -> that airport's own clock, never the device's
+const fltClock = (t) => { const m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String((t && t.local) || "")); if (!m) return null; const h = Number(m[4]); return { t: `${h % 12 || 12}:${m[5]}`, ap: h < 12 ? "AM" : "PM", day: `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[Number(m[2]) - 1]} ${Number(m[3])}` }; };
+const fltLate = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`);
+// d: the server's reply { f } (f: the flight, or { nf | key | limit }); undefined = still coming
+const fltAnswer = (fq, d, now = Date.now()) => {
+  if (!fq) return null;
+  const f = d && d.f, ok = !!(f && f.dep && f.arr);
+  const base = { kind: "flt", label: fq.label, wait: d === undefined, ok, url: `https://www.flightaware.com/live/flight/${fq.n}` };
+  if (!ok) {
+    const [msg, why] = d === undefined ? ["", ""] : f && f.nf ? ["Not found", `no flight ${fq.label} around today`] : f && f.key ? ["Key not accepted", "check it in Settings"] : f && f.limit ? ["Limit reached", "free requests used up"] : ["No reply", "couldn't reach AeroDataBox"];
+    return { ...base, msg, why };
+  }
+  const side = (m) => {
+    const act = m.rwy || m.rev || m.pred, sc = fltClock(m.sch), ac = fltClock(act), late = Math.round((fltMs(act) - fltMs(m.sch)) / 60000);
+    const shown = ac || sc;
+    return { code: m.code, city: m.city, t: shown ? shown.t : "–", ap: shown ? shown.ap : "", day: (sc || ac || {}).day || "", was: sc && ac && (sc.t !== ac.t || sc.ap !== ac.ap) ? `${sc.t} ${sc.ap}` : "", late: Number.isFinite(late) ? late : null, ms: fltMs(act || m.sch), gate: [m.term ? `Terminal ${m.term}` : "", m.gate ? `Gate ${m.gate}` : "", m.belt ? `Belt ${m.belt}` : ""].filter(Boolean).join(" · ") };
+  };
+  const dep = side(f.dep), arr = side(f.arr), st = String(f.status || "");
+  const air = /^(EnRoute|Departed|Approaching)$/.test(st), done = st === "Arrived";
+  const late = air || done ? arr.late : dep.late;
+  let chip, tone = "";
+  if (/^Cancell?ed/.test(st)) { chip = st === "CanceledUncertain" ? "Likely canceled" : "Canceled"; tone = "bad"; }
+  else if (st === "Diverted") { chip = "Diverted"; tone = "bad"; }
+  else if (done) { chip = late >= 15 ? `Arrived ${fltLate(late)} late` : "Arrived"; tone = late >= 15 ? "late" : "good"; }
+  else if (air) { chip = late >= 15 ? `In the air · ${fltLate(late)} late` : "In the air"; tone = late >= 15 ? "late" : "good"; }
+  else if (late >= 15) { chip = `Delayed ${fltLate(late)}`; tone = "late"; }
+  else if (st === "Delayed") { chip = "Delayed"; tone = "late"; }
+  else if (st === "Boarding") { chip = "Boarding"; tone = "good"; }
+  else if (st === "GateClosed") chip = "Gate closed";
+  // "On time" only when the provider gave a live time for it, not just the timetable
+  else if (late !== null) { chip = "On time"; tone = "good"; }
+  else chip = "Scheduled";
+  const at = done ? 1 : air && arr.ms > dep.ms ? Math.min(0.95, Math.max(0.05, (now - dep.ms) / (arr.ms - dep.ms))) : 0;
+  return { ...base, label: f.airline ? `${fq.label} · ${f.airline}` : fq.label, chip, tone, at, dep, arr, day: dep.day };
+};
 // Round 5 recipes (task 85): the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
 const recipesAnswer = (list) => {
   const short = (s) => String(s || "").replace(/\(([\d,]+)\)/, (m, d) => { const n = Number(d.replace(/,/g, "")); return n < 1000 ? m : `(${n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`})`; });
@@ -2481,7 +2538,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3980,7 +4037,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -4043,9 +4100,12 @@ const earlyStart = () => {
     // Round 5 package card (task 85): the registry and the package name only
     const pq = SHOW.ans !== false && CT.pkgQuery(q);
     if (pq) ask("pkg", key, { e: pq.eco, n: pq.n });
+    // Round 5 flight card (task 85): the flight number only, and only once a key is saved in Settings
+    const fq = SHOW.ans !== false && SHOW.flt && CT.fltQuery(q);
+    if (fq) ask("flt", key, { n: fq.n });
     if (wm) ask("wx", key, { p: wm[1].slice(0, 80) });
     else if (sq) ask("stk", key, { p: sq.p });
-    else if (SHOW.ans !== false && !pq && !dq && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
+    else if (SHOW.ans !== false && !pq && !fq && !dq && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
@@ -6338,6 +6398,7 @@ const ansCard = (a) => {
   else if (a.kind === "dict") dictBody(box, label, a);
   else if (a.kind === "recipes") rcpBody(box, a);
   else if (a.kind === "pkg") pkgBody(box, label, a);
+  else if (a.kind === "flt") fltBody(box, label, a);
   else if (a.cv) cvBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
@@ -6835,6 +6896,40 @@ const pkgVal = (key, q) => { const e = early.get("pkg"); return e && e.key === k
 const pkgFill = (key) => {
   if (searchId() !== key) return;
   const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=pkg]"), a = box && pkgVal(key, curQ());
+  if (!a || a.wait) return;
+  ansVal = a; box.replaceWith(ansCard(a));
+  spdMark("box");
+};
+// Round 5 flight card (task 85): number · airline + status, then departure —✈— arrival with each airport's own times,
+// terminal and gate. One size in every state.
+const fltBody = (box, label, a) => {
+  label.classList.add("ct-flt-head");
+  label.querySelector(".ct-ans-l").textContent = a.label;
+  if (a.chip) label.append(mk("span", `ct-flt-chip${a.tone ? ` ct-flt-${a.tone}` : ""}`, a.chip));
+  const main = mk("div", "ct-flt-main");
+  if (a.ok) {
+    const end = (s, cls) => {
+      const c = mk("div", `ct-flt-end ${cls}`), t = mk("div", "ct-flt-t", s.t);
+      t.append(mk("small", "", s.ap));
+      c.append(mk("div", "ct-flt-ap", [s.code, s.city].filter(Boolean).join(" · ")), t, mk("div", "ct-flt-was", s.was ? `was ${s.was}` : ""), mk("div", "ct-flt-gate", s.gate));
+      return c;
+    };
+    const line = mk("div", "ct-flt-line");
+    line.style.setProperty("--at", String(a.at));
+    line.append(mk("span", "ct-flt-plane", "✈\uFE0E"));
+    main.append(end(a.dep, "ct-flt-dep"), line, end(a.arr, "ct-flt-arr"));
+  } else if (a.msg) main.append(mk("div", "ct-flt-msg", a.msg), mk("div", "ct-flt-why", a.why));
+  if (!a.ok) main.classList.add("ct-flt-none");
+  const f = mk("div", "ct-flt-foot");
+  f.append(mk("span", "", a.day || ""));
+  if (!a.wait) { const l = mk("a", "ct-pkg-link", "FlightAware ↗"); l.href = a.url; l.rel = "noopener"; f.append(l); }
+  box.append(main, f);
+};
+const fltVal = (key, q) => { const e = early.get("flt"); return e && e.key === key ? CT.fltAnswer(CT.fltQuery(q), e.data) : null; };
+// The provider answered after the results were drawn: the card is filled in place (same size)
+const fltFill = (key) => {
+  if (searchId() !== key) return;
+  const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=flt]"), a = box && fltVal(key, curQ());
   if (!a || a.wait) return;
   ansVal = a; box.replaceWith(ansCard(a));
   spdMark("box");
@@ -7367,6 +7462,7 @@ const ansPass = () => {
     // a package named by its registry or install command: our card, not the plain link one ("express npm": only once
     // the registry has it, below)
     { const pq = webTab && page <= 1 && SHOW.ans !== false && CT.pkgQuery(q); if (pq && !pq.soft) ansVal = pkgVal(key, q) || ansVal; }
+    { const fq = webTab && page <= 1 && SHOW.ans !== false && SHOW.flt && CT.fltQuery(q); if (fq && !fq.soft) ansVal = fltVal(key, q) || ansVal; }
     aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
     g.querySelectorAll(".ct-ans, .ct-ai").forEach((x) => x.remove());
     document.querySelectorAll("#results-list > .ct-ans").forEach((x) => x.remove());
@@ -7382,6 +7478,7 @@ const ansPass = () => {
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
     if (!ansVal && CT.pkgQuery(q)) { const a = pkgVal(key, q); if (a && a.ok) ansVal = a; }
+    if (!ansVal && SHOW.flt && CT.fltQuery(q)) { const a = fltVal(key, q); if (a && a.ok) ansVal = a; }
     let rpg = 1;
     try { rpg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     if (!ansVal && webTab && rpg <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
