@@ -895,6 +895,53 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sp-abbr { font-size: 15px; line-height: 20px; }
 .ct-sp-score { min-width: 1.3em; text-align: center; }
 .ct-sp-dash { color: var(--text-secondary); font-size: 15px; }
+/* ===== Weather card (Round 5 5.1.2, task 85; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
+   answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
+   the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
+.ct-ans[data-kind=wx] { cursor: default; }
+.ct-ans-label.ct-wx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
+.ct-wx-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ct-wx-src { flex: none; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-wx-ph { height: 424px; }
+.ct-wx-i { display: inline-block; flex: none; }
+.ct-wx-i svg { display: block; width: 100%; height: 100%; }
+.ct-wx-big { width: 40px; height: 40px; }
+.ct-wx-sm { width: 24px; height: 24px; }
+.ct-wx-now { display: flex; align-items: center; gap: 12px; height: 48px; margin-top: 8px; }
+.ct-wx-l { display: flex; align-items: flex-start; flex: none; }
+.ct-wx-t { font-size: 40px; line-height: 48px; font-weight: 400; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-wx-unit { margin: 6px 0 0 0; padding: 0 2px 0 0; border: 0; background: none; font: inherit; font-size: 15px; line-height: 20px; color: var(--text-secondary); cursor: pointer; border-radius: 4px; }
+.ct-wx-unit:hover { color: var(--text-link); }
+.ct-wx-m { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 20px; }
+.ct-wx-cond { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-primary); }
+.ct-wx-hl { flex: none; white-space: pre; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ct-wx-line { margin-top: 8px; font-size: 15px; line-height: 20px; color: var(--text-primary); }
+.ct-wx-hours { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: 16px; }
+.ct-wx-h3 { display: none; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.ct-wx-hr { display: flex; flex-direction: column; align-items: center; gap: 2px; height: 84px; font-variant-numeric: tabular-nums; }
+.ct-wx-hh { font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
+.ct-wx-ht { font-size: 15px; line-height: 20px; color: var(--text-primary); }
+.ct-wx-hp { min-height: 16px; font-size: 12px; line-height: 16px; color: #89b4fa; font-variant-numeric: tabular-nums; }
+.ct-wx-week { margin-top: 16px; }
+.ct-wx-day { display: grid; grid-template-columns: 52px 24px 36px 40px minmax(0, 1fr) 40px; align-items: center; gap: 12px; height: 36px; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ct-wx-dn { color: var(--text-primary); }
+.ct-wx-lo { text-align: right; color: var(--text-secondary); }
+.ct-wx-hi { color: var(--text-primary); }
+.ct-wx-bar { position: relative; height: 4px; border-radius: 2px; background: var(--bg-light); }
+.ct-wx-fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--text-secondary); }
+.ct-wx-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--text-primary); box-shadow: 0 0 0 2px var(--bg); }
+@media (max-width: 767px) {
+  .ct-wx-big { width: 36px; height: 36px; }
+  .ct-wx-now { height: 44px; }
+  .ct-wx-t { font-size: 36px; line-height: 44px; }
+  .ct-wx-unit { margin-top: 4px; }
+  .ct-wx-m { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+  .ct-wx-cond, .ct-wx-hl { font-size: 14px; line-height: 20px; }
+  .ct-wx-h2 { display: none; }
+  .ct-wx-h3 { display: grid; }
+  .ct-wx-day { grid-template-columns: 44px 24px 32px 36px minmax(0, 1fr) 36px; gap: 10px; }
+  .ct-wx-ph { height: 420px; }
+}
 .ct-live-dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #e5484d; vertical-align: middle; }
 @media (prefers-reduced-motion: no-preference) { .ct-live-dot { animation: ctLive 1.6s ease-in-out infinite; } .ct-sp-logo img { transition: opacity var(--ct-dur) var(--ct-ease); } }
 @media (prefers-reduced-motion: reduce) { .ct-sp-logo img { transition: none; } }

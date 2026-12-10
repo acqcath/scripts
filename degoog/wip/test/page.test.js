@@ -1615,3 +1615,47 @@ test("page v267: top box has no browser memo and ranks sources kp > prod > ai", 
   expect(src).toContain("const BOX_RANK = { kp: 3, prod: 2, ai: 1 }");
   expect(src).toContain("(BOX_RANK[cur.dataset.from] || 0) > (BOX_RANK[kind] || 0)");
 });
+
+// Round 5 weather card (task 85): our own card from /wx, in the results' pass; degoog's weather plugin isn't asked.
+// A slower forecast gets its slot reserved at the results' pass and is filled in place (same size).
+const wxW = () => ({
+  place: "Pittsburgh, PA", at: Date.now(),
+  now: { t: "2026-12-10T14:00", c: 5, feels: 2, code: 3, day: 1 },
+  hours: Array.from({ length: 24 }, (_, i) => ({ t: `2026-12-${i < 9 ? 10 : 11}T${String((15 + i) % 24).padStart(2, "0")}:00`, c: 4, code: i >= 5 && i < 9 ? 63 : 3, p: i >= 5 && i < 9 ? 80 : 0, day: 1 })),
+  days: Array.from({ length: 7 }, (_, i) => ({ d: `2026-12-${10 + i}`, hi: 6 + i, lo: -2 + i, code: 3, p: 0 })),
+});
+test("weather: our card (value size, 12/8-cell strips, 7-day week) and no degoog plugin card", async () => {
+  const commands = [], calls = [];
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Pittsburgh, PA Weather ${i}`, url: `https://wxsite${i}.com/p`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("weather pittsburgh", { res, engines: 20, commands, calls, command: { html: '<h3 class="weather-location">Pittsburgh</h3>', delay: 1 }, bridge: { wx: { data: { w: wxW() }, delay: 1 } } });
+  await new Promise((r) => setTimeout(r, 40));
+  expect(calls.find((c) => c.route === "wx").params.get("p")).toBe("pittsburgh");
+  expect(commands).toEqual([]);
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]");
+  expect(c.querySelector(".ct-ans-l").textContent).toBe("Pittsburgh, PA");
+  expect(c.querySelector(".ct-wx-src").textContent).toMatch(/^Open-Meteo · /);
+  expect(/^-?\d+$/.test(c.querySelector(".ct-wx-t").textContent)).toBe(true);
+  expect(c.querySelectorAll(".ct-wx-h2 .ct-wx-hr").length).toBe(12);
+  expect(c.querySelectorAll(".ct-wx-h3 .ct-wx-hr").length).toBe(8);
+  expect(c.querySelectorAll(".ct-wx-day").length).toBe(7);
+  expect(c.querySelector(".ct-wx-line").textContent).toBe("Rain from 8 PM, 80%");
+  // The unit button switches °F/°C in place
+  const u0 = c.querySelector(".ct-wx-unit").textContent;
+  c.querySelector(".ct-wx-unit").click();
+  const c2 = document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]");
+  expect(c2.querySelector(".ct-wx-unit").textContent).not.toBe(u0);
+  expect(c2.querySelector(".ct-wx-t").textContent).toBe(u0 === "°F" ? "5" : "41");
+});
+test("weather: a forecast slower than the results fills its reserved slot; none for the place -> no card", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Pittsburgh Weather ${i}`, url: `https://wxsite${i}.com/p`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("pittsburgh weather", { res, engines: 5, bridge: { wx: { data: { w: wxW() }, delay: 120 } } });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(document.querySelector("#at-a-glance > .ct-ans[data-kind=wx].ct-wx-wait .ct-wx-ph")).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 200));
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]");
+  expect(c.classList.contains("ct-wx-wait")).toBe(false);
+  expect(c.querySelectorAll(".ct-wx-day").length).toBe(7);
+  const r2 = await run("weather atlantis", { res, engines: 5, bridge: { wx: { data: { w: null }, delay: 120 } } });
+  await new Promise((r) => setTimeout(r, 250));
+  expect(r2.document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]")).toBe(null);
+});
