@@ -517,50 +517,57 @@ const LEAD = { n: 0, led: 0 };
 // had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
 // has that site in its own top 3, so a look-alike name deep in the list never jumps up; not a site you Lowered or an
 // anti-SEO-listed one; pictures stay first. Its first result moves; the rest of the order is unchanged.
-const navLead = (rs, q, tier) => {
-  const nav = navName(q);
-  if (!nav) return false;
-  const host = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
-  const named = (h) => h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
-  const best = new Map(); // host -> its best position in any engine's own order (0 = first)
-  for (const r of rs) {
-    const h = host(r);
-    if (!h || !named(h) || tier(r) === 2 || r.visual) continue;
-    const p = r.ctPos ? Math.min(...Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v)) : Infinity;
-    best.set(h, Math.min(best.get(h) ?? Infinity, p));
-  }
-  const site = [...best].filter(([, p]) => p <= 2).sort((a, b) => a[1] - b[1])[0];
-  if (!site) return false;
-  const i = rs.findIndex((r) => host(r) === site[0] && !r.visual);
-  const at = rs.findIndex((r) => !r.visual);
-  if (i <= at) return false;
-  const [r] = rs.splice(i, 1);
-  rs.splice(at, 0, r);
-  return true;
+// v300 (NEXT task 86, GATE v300): ONE score per result replaces the tier + navLead layers. Lower = better, in "positions":
+// engine position (Google's own; results Google did not rank follow in degoog's order after the last Google one), minus a
+// small agreement term (1 per other engine that has it in its top 10, never the old +5 votes), minus the site-name bonus
+// when the search IS that site (an engine had it top 3), plus quality priors (anti-SEO listed, social profile, page says
+// it is no longer updated), and Alex's Prefer/Lower as bounded terms (PREF positions): they move a result that far, so
+// relevance can still beat a rule. Pictures stay first. ctWhy (kept on the result) says which terms moved it.
+export const LEADW = { pref: 8, nav: 12, agree: 1, seo: 8, social: 5, stale: 4 };
+const LEAD_SOCIAL = /(^|\.)(facebook|instagram|linkedin|x|twitter|tiktok|pinterest)\.com$/i;
+const STALE = /\b(no longer (updated|maintained|supported|active)|has been discontinued|is discontinued|archived page|this page is outdated)\b/i;
+const leadHost = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
+export const leadScore = (rs, q = "") => {
+  const nav = q ? navName(q) : "";
+  const named = (h) => !!nav && h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
+  const gs = rs.map(gPos), maxG = Math.max(-1, ...gs.filter((g) => g != null));
+  const pos = (r) => (r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v) : []);
+  const navBest = new Map();
+  if (nav) rs.forEach((r) => { const h = leadHost(r), p = pos(r); if (h && named(h) && !r.visual && p.length) navBest.set(h, Math.min(navBest.get(h) ?? Infinity, ...p)); });
+  const navSite = [...navBest].filter(([, p]) => p <= 2).sort((a, b) => a[1] - b[1])[0];
+  let ng = 0;
+  const led = maxG >= 0;
+  return rs.map((r, i) => {
+    const h = leadHost(r), why = [];
+    const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0;
+    const listed = seoListed(r.url) && d <= 0;
+    let e = !led ? i : gs[i] != null ? gs[i] : maxG + 1 + ng++;
+    const others = r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => !GOOGLE.test(k) && typeof v === "number" && v < 10 && !/image|news|video/i.test(k)).length : 0;
+    if (led && others && gs[i] != null) { e -= LEADW.agree * Math.min(others, 2); why.push("agree"); }
+    if (d > 0) { e -= LEADW.pref; why.push("pref"); } else if (d < 0) { e += LEADW.pref; why.push("low"); }
+    if (listed) { e += LEADW.seo; why.push("seo"); }
+    const isNav = navSite && h === navSite[0] && !listed && d >= 0;
+    if (isNav) { e -= LEADW.nav; why.push("nav"); }
+    else if (LEAD_SOCIAL.test(h) && !named(h)) { e += LEADW.social; why.push("social"); }
+    if (!isNav && STALE.test(`${r.title || ""} ${r.description || ""}`)) { e += LEADW.stale; why.push("stale"); }
+    return { r, i, e, g: gs[i], listed, why, nav: isNav };
+  });
 };
 export const googleLead = (result, q = "") => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
-  const led0 = googleLead0(result);
-  try { if (q && navLead(result.results, q, (r) => (seoListed(r.url) || (typeof r.ctBase === "number" && typeof r.score === "number" && r.score < r.ctBase) ? 2 : 1))) NAVL.n++; } catch {}
-  return led0;
-};
-export const NAVL = { n: 0 };
-const googleLead0 = (result) => {
-  const rs = result.results;
-  // v185: a site on the public anti-SEO lists (server/06 seoListed) is in the Lowered tier unless you Prefer it
-  const tier = (r) => { const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 || seoListed(r.url) ? 2 : 1; };
-  const ks = rs.map((r, i) => ({ r, i, g: gPos(r), t: tier(r) }));
-  const led = ks.some((x) => x.g != null), listed = ks.filter((x) => x.t === 2 && !(typeof x.r.ctBase === "number" && typeof x.r.score === "number" && x.r.score < x.r.ctBase)).length;
-  if (!led && !listed) return false;
-  // Google didn't answer: degoog's order stays, only the listed sites go below the rest (a stable move)
-  if (!led) ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || (a.t === 2) - (b.t === 2) || a.i - b.i);
-  else ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.t - b.t || (a.g == null) - (b.g == null) || (a.g != null ? a.g - b.g : 0) || a.i - b.i);
+  const ks = leadScore(rs, q);
+  const led = ks.some((x) => x.g != null), listed = ks.filter((x) => x.listed).length;
+  if (!led && !listed && !ks.some((x) => x.nav)) return false;
+  // Google didn't answer: degoog's order (its own index) is the base position (leadScore)
+  ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => x.r);
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; return x.r; });
+  if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
   if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
   return led;
 };
+export const NAVL = { n: 0 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
 
 // ===== Engine health from your own searches (v152) =====

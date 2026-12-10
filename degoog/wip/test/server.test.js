@@ -1784,3 +1784,18 @@ test("task 76: spd.pred on the feed = the skeleton's match rate per word class a
   expect(p["predweb|phone"].cls.ask.mPred).toBe(0);
   expect(p["predimg|pc"].cols).toBe("1/1");
 });
+
+// v300 (task 86): one score, Prefer/Lower bounded, never a hard tier over relevance; a site-name search keeps its site first
+test("server v300: leadScore bounds Prefer, nav site beats a Prefer, social profiles and stale pages sink", async () => {
+  const srv = await import("../files/index.js");
+  const R = (url, g, extra = {}) => ({ url, score: 1, ctBase: 1, ctPos: g == null ? {} : { Startpage: g }, ...extra });
+  const mk = () => ({ results: [R("https://www.reddit.com/r/a", 0, { score: 26 }), R("https://www.reddit.com/r/b", 1, { score: 26 }), R("https://www.desmos.com/", 2, { ctPos: { Startpage: 2, Bing: 0 } }), R("https://www.facebook.com/desmos", 3), R("https://other.org/x", 4, { description: "This page is no longer updated" }), R("https://far.org/", 30, { score: 26 })] });
+  const a = mk(); srv.googleLead(a, "desmos");
+  expect(a.results[0].url).toBe("https://www.desmos.com/"); // the named site beats two Prefer'd threads
+  const b = mk(); srv.googleLead(b, "how do graphs work");
+  expect(b.results.map((r) => r.url).indexOf("https://far.org/")).toBeGreaterThan(2); // Prefer moves 8 places, not to the top
+  expect(b.results[0].url).toBe("https://www.reddit.com/r/a");
+  const c = mk(); srv.googleLead(c, "how do graphs work");
+  const u = c.results.map((r) => r.url);
+  expect(u.indexOf("https://www.facebook.com/desmos")).toBeGreaterThan(u.indexOf("https://other.org/x") - 3);
+});
