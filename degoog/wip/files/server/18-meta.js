@@ -170,9 +170,19 @@ const mtCount = (name, results, sent) => {
 };
 
 // Wrap one engine instance (once)
+// task 75: Startpage's Web engine is wrapped the same way, only to read Google's spelling correction (server/07 gspPut)
+const MT_SPWEB = (s) => /startpage/i.test(s) && !/image|news|video/i.test(s);
+const mtGsp = (query, texts) => {
+  for (const [u, t] of texts) {
+    let h = ""; try { h = new URL(u).hostname; } catch {}
+    if (!/(^|\.)startpage\.com$/.test(h) || !t || t.length > MT_BIG) continue;
+    const m = /React\.createElement\(UIStartpage\.AppSerp\w*, ?(.+)\),?$/m.exec(t), j = m && mtJson(m[1]);
+    if (j) { gspPut(query, j); return; }
+  }
+};
 export const mtWrap = (inst, name = "") => {
   if (!inst || inst.__ctMeta || typeof inst.executeSearch !== "function") return false;
-  const run = inst.executeSearch;
+  const run = inst.executeSearch, sp = MT_SPWEB(`${name} ${inst.name || ""}`) && !MT_ENGINE.test(`${name} ${inst.name || ""}`);
   inst.executeSearch = async function (query, page, timeFilter, context) {
     let seen = [], ctx = context;
     try {
@@ -188,6 +198,7 @@ export const mtWrap = (inst, name = "") => {
       let timer;
       const texts = await Promise.race([Promise.all(seen.map(async ([u, p]) => [u, await p])), new Promise((r) => { timer = setTimeout(() => r(null), 150); if (timer.unref) timer.unref(); })]);
       clearTimeout(timer);
+      if (sp) { if (Number(page || 1) === 1) mtGsp(query, texts || []); return out; } // task 75: Google's correction only
       const used = (texts || []).filter(([u, t]) => mtParse(u, t));
       const list = Array.isArray(out) ? out : out && Array.isArray(out.results) ? out.results : [];
       mtCount(String(this.name || name).slice(0, 30), list, used.length ? used : texts || []);
@@ -200,7 +211,7 @@ export const mtWrap = (inst, name = "") => {
 // degoog's engine list (server/14 etrDegoog); engines are reloaded now and then, so every search looks again (cheap)
 let mtDg = null;
 export const mtHook = () => {
-  const go = (dg) => { try { for (const e of dg.instances()) if (e.instance && MT_ENGINE.test(`${e.id} ${e.instance.name || ""}`)) mtWrap(e.instance, e.id); } catch {} };
+  const go = (dg) => { try { for (const e of dg.instances()) if (e.instance && (MT_ENGINE.test(`${e.id} ${e.instance.name || ""}`) || MT_SPWEB(`${e.id} ${e.instance.name || ""}`))) mtWrap(e.instance, e.id); } catch {} };
   if (mtDg) return go(mtDg);
   return etrDegoog().then((dg) => { if (dg && dg.instances) { mtDg = dg; go(dg); } }, () => {});
 };

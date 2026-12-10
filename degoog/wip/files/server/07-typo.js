@@ -603,7 +603,7 @@ const slipFix = async (qn, r, sl) => {
 // with "Search instead" one tap away. A niche real word stays: when the results use it themselves, nothing changes.
 // The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
 export const KEPT = new Set();
-export const MEANT = { n: 0, sw: 0, kept: 0 };
+export const MEANT = { n: 0, sw: 0, kept: 0, gn: 0, g: 0, gsw: 0, gk: "" }; // g*: task 75 (Google's correction)
 // v210 (NEXT task 13c, Alex: "not sure if i really need this"): related searches judged from use. n = page-1 Web
 // searches that got related searches, click = searches that came from tapping one (saved in counters.json, tag rel)
 export const REL = { n: 0, click: 0 };
@@ -623,13 +623,16 @@ const nearMeant = (w, y) => {
   return d <= Math.max(1, Math.round(w.length / 3)) || (sk(w).length >= 3 && sk(w) === sk(y) && d <= Math.ceil(w.length / 2));
 };
 // q: the search as run; rs: its first results [{title, snippet, url}]; common(w): an everyday word (never changed)
-export const meantFrom = (q, rs, common = (w) => isFunc(w) || (WORDS.get(w) || 0) >= 1000000) => {
-  const qw = norm(q).split(" ").filter(Boolean), docs = (rs || []).slice(0, 10).map((r) => {
-    let h = ""; try { h = new URL(r.url).hostname; } catch {}
-    const t = [...MW(r.title), ...MW(r.snippet)], set = new Set([...t, ...MW(h.replace(/\./g, " "))]);
-    for (let i = 0; i + 1 < t.length; i++) set.add(`${t[i]} ${t[i + 1]}`);
-    return set;
-  });
+const meantCommon = (w) => isFunc(w) || (WORDS.get(w) || 0) >= 1000000;
+// each of the first 10 results as its set of words and word pairs (title, snippet, host)
+const meantDocs = (rs) => (rs || []).slice(0, 10).map((r) => {
+  let h = ""; try { h = new URL(r.url).hostname; } catch {}
+  const t = [...MW(r.title), ...MW(r.snippet)], set = new Set([...t, ...MW(h.replace(/\./g, " "))]);
+  for (let i = 0; i + 1 < t.length; i++) set.add(`${t[i]} ${t[i + 1]}`);
+  return set;
+});
+export const meantFrom = (q, rs, common = meantCommon) => {
+  const qw = norm(q).split(" ").filter(Boolean), docs = meantDocs(rs);
   if (docs.length < 5 || qw.length > 8) return null;
   let changed = false;
   const out = qw.map((w) => {
@@ -645,13 +648,110 @@ export const meantFrom = (q, rs, common = (w) => isFunc(w) || (WORDS.get(w) || 0
   });
   return changed ? out.join(" ") : null;
 };
+// ===== Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe) =====
+// Read from the Startpage answer degoog already fetches through WARP (server/18 hands it over): no new request, no new
+// party, never a Google suggest endpoint. Startpage's answer layout isn't documented (and Startpage can't be reached
+// from the build sandbox), so the reader looks for a spelling node by name (spell / correct / did you mean: a key, or a
+// block's display_type) anywhere except inside the result lists, and keeps only a search close to the typed one (same
+// words but 1-3 changed, each close in letters or sound, or the same letters spaced differently). Status `typo`:
+// gn = Startpage page-1 answers read, g = with Google's correction, gk = where it was found (key names only, never
+// text: the feed is public), gsw = searches switched on it.
+// Evidence, never alone (gspBacked): Google corrects AND the results back the corrected words AND they don't use the
+// typed word. Never a word the web knows as typed: everyday words, words kept with "Search instead", words the results use.
+const GSP = new Map(); // norm(the search Startpage got) -> { to, t }
+const GSP_MS = 10 * 60000;
+const GSP_KEY = /spell|correct|did_?you_?mean|autocorrect/i;
+const GSP_TXT = /^(?:query|text|q|term|value|title|suggestion|corrected\w*|spelling\w*|display\w*|label|html)$/i;
+const gspOk = (qn, s) => {
+  const t = norm(String(s).replace(/<[^>]*>/g, " ").replace(/&(?:\w+|#\d+);/g, " ").replace(/[^\p{L}\p{N}' -]+/gu, " "));
+  if (!t || t === qn || t.length > 120) return null;
+  const a = qn.split(" "), b = t.split(" ");
+  if (Math.abs(a.length - b.length) > 1) return null;
+  if (a.join("") === b.join("")) return t; // only the spacing changed
+  if (a.length !== b.length) return null;
+  let ch = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    ch++;
+    if (dist(a[i], b[i]) > Math.max(2, Math.ceil(a[i].length / 2)) && sk(a[i]) !== sk(b[i])) return null;
+  }
+  return ch && ch <= 3 ? t : null;
+};
+export const gspFrom = (j, q) => {
+  const qn = norm(q);
+  if (!qn || !j || typeof j !== "object") return null;
+  const found = [];
+  let n = 0;
+  const strs = (o, d, out) => {
+    if (d > 4 || out.length > 20) return;
+    if (typeof o === "string") out.push(o);
+    else if (Array.isArray(o)) o.slice(0, 10).forEach((x) => strs(x, d + 1, out));
+    else if (o && typeof o === "object") for (const k of Object.keys(o).slice(0, 30)) if (typeof o[k] === "object" || GSP_TXT.test(k) || GSP_KEY.test(k)) strs(o[k], d + 1, out);
+  };
+  const take = (o, at) => { const out = []; strs(o, 0, out); for (const x of out) found.push([x, at]); };
+  const walk = (o, d, path) => {
+    if (!o || typeof o !== "object" || d > 8 || ++n > 20000) return;
+    if (Array.isArray(o)) { for (const x of o.slice(0, 60)) walk(x, d + 1, path); return; }
+    if (typeof o.display_type === "string" && GSP_KEY.test(o.display_type)) { take(o, `${path}[${o.display_type.slice(0, 30)}]`); return; }
+    for (const k of Object.keys(o).slice(0, 80)) {
+      if (k === "results" && typeof o.display_type === "string") continue; // result text is never a spelling
+      if (GSP_KEY.test(k)) take(o[k], `${path}.${k}`);
+      else walk(o[k], d + 1, `${path}.${k}`);
+    }
+  };
+  walk(j, 0, "");
+  for (const [x, at] of found) { const to = gspOk(qn, x); if (to) return { to, at: at.replace(/[^\w.[\]-]/g, "").slice(0, 80) }; }
+  return null;
+};
+// server/18's Startpage (web, page 1) wrapper: the search as Startpage got it and its parsed answer
+export const gspPut = (q, j) => {
+  const qn = norm(q);
+  if (!qn) return null;
+  const pk = probeKind(q) === "self";
+  if (!pk) MEANT.gn++;
+  const g = gspFrom(j, qn);
+  if (!g) return null;
+  if (!pk) { MEANT.g++; MEANT.gk = g.at; }
+  if (GSP.size > 300) GSP.clear();
+  GSP.set(qn, { to: g.to, t: Date.now() });
+  return g.to;
+};
+export const gspGet = (q) => { const x = GSP.get(norm(q)); return x && Date.now() - x.t < GSP_MS ? x.to : null; };
+export const _gspClear = () => GSP.clear(); // tests
+// Google's correction `to` for the search `q`, kept only when the results back it (null otherwise)
+export const gspBacked = (q, to, rs, common = meantCommon) => {
+  const qn = norm(q), docs = meantDocs(rs);
+  if (!to || docs.length < 5) return null;
+  const has = (w) => docs.filter((d) => d.has(w) || (!w.includes(" ") && [...d].some((y) => y.includes(" ") && y.replace(/ /g, "") === w))).length;
+  const a = qn.split(" "), b = norm(to).split(" ");
+  const typedOk = (w) => w.length >= 3 && !/[\d"]/.test(w) && !learned.keep[w] && !KEPT.has(w);
+  if (a.length !== b.length) { // spacing: "face book" -> "facebook", "lookup" -> "look up"
+    if (a.join("") !== b.join("")) return null;
+    const gone = a.filter((w) => !b.includes(w)), came = b.filter((w) => !a.includes(w));
+    const tp = gone.join(" "), cp = came.join(" ");
+    if (!gone.length || !came.length || !gone.every(typedOk) || (gone.length === 1 && common(gone[0]))) return null;
+    const tn = docs.filter((d) => d.has(tp)).length, cn = has(cp); // the typed spacing itself, exactly
+    return tn <= 1 && cn >= 3 && cn >= 3 * tn ? b.join(" ") : null;
+  }
+  let changed = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    changed++;
+    if (!typedOk(a[i]) || common(a[i])) return null; // a word the web knows as typed stays
+    const tn = has(a[i]), cn = has(b[i]);
+    if (tn > 1 || cn < 3 || cn < 3 * tn) return null;
+  }
+  return changed ? b.join(" ") : null;
+};
 // The results hook's part: the search run again as meant (no longer than MEANT_MS), result.ctMeant for the page's line
 const MEANT_MS = 3000;
 export const meantSwap = async (result, query, params, hs) => {
   const type = mtType(params), qn = norm(query);
   if (!hs || !result || !Array.isArray(result.results) || type !== "web" || Number((params && params.page) || 1) > 1 || !qn || skip(qn) || KEPT.has(qn)) return;
-  const m = meantFrom(qn, result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url })));
+  const rs = result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url }));
+  let m = meantFrom(qn, rs), via = "results";
   if (!probeKind(query)) MEANT.n++; // v205: probe/self-check searches aren't Alex's typing
+  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs); if (b) { m = b; via = "google"; } } // task 75
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
   const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);
@@ -660,8 +760,9 @@ export const meantSwap = async (result, query, params, hs) => {
   if (r2.engineTimings) result.engineTimings = r2.engineTimings;
   result.ctMeant = { q: qn, to: m };
   MEANT.sw++;
+  if (via === "google") MEANT.gsw++;
   if (_fix.size > 2000) _fix.clear();
-  _fix.set(qn, { fix: m, words: [], via: "results" }); // the next look (a reload, another tab) is fixed before searching
+  _fix.set(qn, { fix: m, words: [], via }); // the next look (a reload, another tab) is fixed before searching
 };
 
 export const interceptor = {
