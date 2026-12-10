@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 08:51 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 08:53 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,6 +9,7 @@ Updated Thu 08:51 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
+- Task 78: Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…. Started Thu 08:53 ET, done by about Thu 09:33 ET.
 - Task 24: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 08:50 ET, done by about Thu 09:30 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 08:48 ET, done by about Thu 09:28 ET.
 
@@ -26,7 +27,6 @@ Updated Thu 08:51 ET (made by GitHub on every push to main, no Claude, zero toke
 - **topbox** · task 81 (ready): DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…
 - **topbox** · task 82 (ready): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 83 (waiting): Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…
-- **typo** · task 78 (waiting): Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…
 
 ## Shipped (newest first)
 
