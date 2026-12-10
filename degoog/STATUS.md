@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:38 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:47 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,9 @@ Nothing.
 
 ## Running now
 
+- Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:29 ET, done by about Thu 04:07 ET.
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:54 ET.
 
 ## Queued next
 
@@ -17,12 +18,12 @@ Nothing.
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
-- **rank** · task 54 (waiting): Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…
 - **topbox** · task 42 (ready): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 24 (ready): Top box actions,
 - **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
+- **typo** · task 73 (ready): Best autocorrect (Alex 2026-12-10, ⚑ 1796881522305 follow-up: 'i need the best of the best'). Built so far:…
 
 ## Shipped (newest first)
 
@@ -37,4 +38,4 @@ Nothing.
 
 ## PC
 
-Last status post Thu 03:36 ET, version v274.
+Last status post Thu 03:39 ET, version v275.
