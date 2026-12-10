@@ -55,12 +55,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
    there and in setup-autoupdate.ps1 that say notes show on degoog's page.
 
-30. [claimed 2026-12-10 04:06:31] [small] [area: pcjob] [wait: feed job.lanes shows a "lane started: task N (sonnet|opus)" line and 2+ entries after "lane cost:"; when: job.lanes~lane started: task] Did the
-   token cuts work (from task 22)? Check the started lane's cost line names the model Start-Lanes asked for (if not, `claude
-   --cloud` ignores `--model`: find another way); put the new cost per lane next to the "before" in QUICKSTART "Token
-   cost"; if a chat's cost still comes mostly from its ~87k-token start, say so there. autoupdate-job.ps1 parses with 0 errors (control, 2026-12-08); if the
-   feed has no PC post at all after task 22's merge, read the diff of that file first and revert it if broken.
-
 21. [area: topbox] [wait: feed `fill` n >= 30 on 5+ kinds (v220 counters); when: manual] Top box: same fields for every search of a kind, step 2 (Alex,
    2026-12-07: "i want the same info for every search", "i want it immediately"). v220 built step 1 (QUICKSTART "Card
    fields"; GATE v220): CARD_KINDS, every source mapped into it, JSON-LD kind cards with the results, the model limited
@@ -208,3 +202,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 03:50 task 61: done v261 (release.sh commits the lane's work itself and refuses a PR without code, a dirty tree, a failed merge; guard blocks direct merges and duplicate task numbers; new tasks only via `sh lane.sh add "<text>"`, notes via `sh lane.sh note "title"` (CONTROL/QUICKSTART/CLAUDE.md switched); #459 task 55 re-landed (one left edge on every tab, no centring, Images uncropped, 2 phone columns), #473 GATE row re-landed, both closed; audit v240-v260: nothing else lost; task 57 void (v242 never shipped "&"->"and")) (cost $4.68 opus-5-5, 82 req, 21% before first edit) ; next: none
 - 2026-12-10 03:56 reports (1 ⚑): mapped, no release: 1796874696729 (phone Images: on-screen tiles keep one fixed frame shape after load) as new task 64 (images area is live with claimed 53/60, so it starts after) ; next: 64
 - 2026-12-10 03:58 reports (3 ⚑): done v262 (typo line back on Images/Videos and on the results edge on every tab; typo answer rides with the results; ⚑ questions now go to NEXT.md "Answers for Alex", restated by the control chat) (cost $2.71 opus-5-5, 45 req, 71% before first edit) ; next: 64 (after 53/60)
+- 2026-12-10 04:08 task 30: done, no release (notes only: `--model` works, PC-started [small] lanes run Sonnet; after task 22 Sonnet lanes median $0.62/22 req vs $1.16 before, Opus $2.85/53 req; ~78k-token start is still 46-72% of a lane, QUICKSTART "Token cost") ; next: none

@@ -49,9 +49,18 @@ starts. Unverified until Alex creates it: a release then starts a chat; if it ne
   $10 out / $0.10 cache read; Opus 5.5 exactly double.
 - Before (this task's lane, 2026-12-08, old reading rule, Sonnet 5.5): 29 requests $1.16, 56% before the first edit (partway to release).
   A chat starts at ~87k tokens (system prompt and tools, not ours to cut); NEXT.md + QUICKSTART.md added ~15k more to
-  every request (53 KB). The lane brief is 1.2 KB. After: read the "lane cost" figures of the next releases.
+  every request (53 KB). The lane brief is 1.2 KB.
+- After (NEXT task 30, 2026-12-10, Lane log cost stamps of 35 releases since task 22): Sonnet lanes median $0.62 / 22 req
+  (18 lanes, $0.18-$1.75), so about half the "before"; Opus lanes median $2.85 / 53 req (17 lanes, $1.22-$7.36). Opus
+  lanes are ~4.5x a Sonnet one: 2x the price and about twice the requests (bigger tasks).
+- The start still dominates a small lane: a chat's first request is ~78k tokens (a session that died on its first
+  request read 78,207), written to the 1 h cache (2x input) and re-read on every request. Sonnet task 62: $0.57 in 14 req,
+  ~72% of it that start (write $0.31 + re-reads $0.10); task 59: $0.78 / 24 req, ~63%. Opus task 40: $2.87 / 46 req, ~46%.
+  Fewer requests is the only lever left for small lanes (each costs ~$0.008 Sonnet / $0.016 Opus just to re-read the start).
 - Model: Start-Lanes starts a task tagged `[small]` with `--model sonnet`, everything else (and a small task started
-  again) with `--model opus`. Not yet seen working: check the first PC-started lane's cost line names that model.
+  again) with `--model opus`. Works (task 30, 2026-12-10): PC-started `[small]` lanes 59 and 62 run as claude-sonnet-5-5
+  (session configured_model and the cost stamp), so `claude --cloud` honours `--model`. Note: a start that died at once
+  (usage limit, 4 s) still counts as started, so the next start of that small task gets Opus (task 30 itself).
 
 - Reports chat: `CostRetire` reads right (retires once a report costs more than a fresh chat's first); never seen firing from
   here. A retire now shows on the feed (`job.lanes`, "reports session ... retired").
