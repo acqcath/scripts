@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 14:50 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 14:54 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -25,6 +25,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 14:53 ET · v307 · UTC task 86: slice b: a site search's own site shows its other pages as sitelinks under its row, up to 6, even when the AI scores everything ~1.0; was one 'N more from desmos.com' line; c-swap/d/e/f left in task…
 - Thu 14:45 ET · v305 · UTC task 86: slice a: search intent is a leadScore term, forum threads sink on nav/fact/topic searches, kept on how-to, slightly up on opinion; b/c-swap/d/e/f left in task 86
 - Thu 14:38 ET · v306 · UTC task 85: Round 5 slice 3: sports polish: head "NFL · Week 15" + status right (live dot / Final / "Today 1:00 PM · CBS"), scores in value size between logos 32 px + names (abbr on phones) + records, line score…
 - Thu 14:09 ET · v304 · UTC task 71: job.lanes read: never-claimed chats all claimed at the next 5-h usage reset, so a noclaim now holds new starts until a claim or 5 h; resend no better than the start, so claude -p starts not built;…
@@ -32,7 +33,6 @@ Nothing.
 - Thu 14:00 ET · v301 · UTC task 86: slice 2c: reranker enters the score as a per-search relative logit term, +-5 positions, saturated searches untouched; a/b/d/e/f + model swap left in task 86
 - Thu 13:48 ET · v302 · UTC task 82: step 1: spd.pred also measures the top box predicted vs final per class; feed pred n 2, so (a)(c) and drawing (b) wait on spd.pred.*>=30 x2
 - Thu 13:41 ET · v300 · UTC task 86: slice 1: one leadScore replaces googleLead tiers + navLead, Prefer/Lower bounded, named-site bonus, social/stale/anti-SEO priors; slices 2+ left in task 86
-- Thu 13:38 ET · v299 · UTC task 85: Round 5 slice 1: weather card on Open-Meteo, place on the PC from GeoNames, hourly strip + week bars, °F/°C button
 
 ## PC
 
