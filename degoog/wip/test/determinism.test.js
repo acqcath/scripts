@@ -136,3 +136,45 @@ test("product bundle: the page's own /product ask gets the results hook's run, w
   expect([...outs]).toEqual([JSON.stringify(want)]);
   expect(await S.prodBundle("never-searched-prod", () => Promise.resolve({ v: "plain" }))).toEqual({ v: "plain" });
 });
+
+// Task 69 slice 5: the WHOLE results hook (__ctResults: meant swap, drops, Google lead, reranker, card bundle, product,
+// publisher names, widen, video channels) on the 30 recorded searches x 5 runs. Every side service (reranker, card
+// lookups, result pages) answers the same content each run but with its own random latency (inside the waits), so a
+// difference can only come from arrival order. Compared: everything the page draws from (results + their marks and the
+// side data), never the timings.
+test("determinism: the whole results hook gives the same results + side data on every run, whatever answers first", async () => {
+  const fs = await import("fs"), os = await import("os"), path = await import("path");
+  process.env.CT_NO_TIMERS = "1";
+  const real = globalThis.fetch;
+  const h = (s) => { let x = 0; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+  const fake = async (url, o) => {
+    const u = String(url);
+    await new Promise((r) => setTimeout(r, Math.random() * 25)); // this ask's own timing: different every run
+    if (u.includes("/rank")) { const b = JSON.parse(o.body); return Response.json({ s: b.docs.map((d) => (h(b.q + d) % 1000) / 1000), ms: 5 }); }
+    if (u.includes("wikidata.org")) return Response.json({ search: [] });
+    return new Response("", { status: 404 });
+  };
+  globalThis.fetch = fake;
+  try {
+    S._setVis("http://ct-vision:8077");
+    S.default.init({ id: "clean-titles", dir: fs.mkdtempSync(path.join(os.tmpdir(), "ct-det-")), fetch: fake });
+    const drop = new Set(["ctT", "engineTimings"]);
+    const view = (r) => JSON.stringify(r, (k, v) => (drop.has(k) ? undefined : v));
+    const diffs = [];
+    for (const s of recorded) {
+      const pages = [];
+      for (let r = 0; r < 5; r++) {
+        const runs = ENGINES.map((e) => ({ results: s.answers[e].map((x) => ({ ...x })), timing: { name: e, time: 5, resultCount: 10, status: "ok" } }));
+        const params = { type: "web", page: 1 };
+        globalThis.__ctPre(s.q, params); // degoog's search route: before the engines are asked
+        const result = { results: merge(runs), engineTimings: runs.map((x) => x.timing) };
+        await globalThis.__ctResults(result, s.q, params, async () => ({ results: [] }));
+        // the page's own asks for what missed the results (same cached runs): the typo answer (/fix -> check(q))
+        if (!result.ctFix && !result.ctMeant) await S.fixWith(result, s.q, params, Date.now() + 60000);
+        pages.push(view(result));
+      }
+      if (new Set(pages).size !== 1) { diffs.push(s.q); if (process.env.DET_DBG) { const a = JSON.parse(pages[0]); for (const p of pages.slice(1)) { const b = JSON.parse(p); for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) console.log(s.q, k, String(JSON.stringify(a[k])).slice(0, 600), "\n  VS", String(JSON.stringify(b[k])).slice(0, 600)); } } }
+    }
+    expect(diffs).toEqual([]);
+  } finally { globalThis.fetch = real; }
+}, 60000);
