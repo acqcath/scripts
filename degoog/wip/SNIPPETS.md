@@ -565,3 +565,114 @@ Live-card compare (weather/currency/stocks): NOT built; "why would u even say so
 
 ### 4.8 One technology (Alex 2026-12-10)
 "like the large format is still a snippet. everything is going into this snippet technology" / "that doesnt just apply to the larger format, everything interesting we're pursuing that should be in the top box is synonymous with the snippet and should utilize the same core ideas". RULE: anything shown in the top box is a snippet built from the same pieces and core ideas (Round 2 pieces, reserved slot, checked values, same look); a new card kind or size extends the snippet, never adds a parallel mechanism.
+## Round 5 (2026-12-10): category cards (stocks, weather, scores...), PROPOSED, build nothing until Alex answers the Needs Alex line (NEXT task 81; boards = artifact "Top box round 5", link at the end)
+Alex, word for word: "i want to work on another thing like getting ideas from ddg or google or other search engines brave, etc. like i remember dg for example had a stock thing that showed p and looked really good. and google had weather. like all of that shit really fucking looks good and i think we gotta pull out all the stops with the snippets for certain categories. just really good designs man, like thats what its all about".
+Research (2026-12-10; descriptions from the engines' own help pages and press coverage, not screenshots: the cloud lane can't load result pages): Google (stock card: range tabs 1D-Max, dashed previous-close line, stat grid; weather: temp + feels like, Overview/Precipitation/Wind/Humidity tabs over a 24 h view, 10-day row, data weather.com; sports: logos, line score, Final + next game; converter: two editable rows + formula; flights: status chip + gate/terminal + progress line; dictionary: grouped meanings + audio; lyrics: licensed full text; recipes: carousel with rating/time). DuckDuckGo (finance card: Refinitiv data, 15 min delayed, previous close outside trading hours; currency from XE; weather from Apple: hourly strip + 10-day list with temperature range bars; package/tracking = link). Brave (rich results: calculator, crypto, currency, F1, package tracker, sports for 6 leagues, stock, unit conversion, unix time, weather; each with a provider credit). Bing (stock with after-hours row, weather with radar + "rain starting in" minutes, licensed lyrics). Kagi (27 widgets: weather from Open-Meteo, stock widget, sports, shipping with inline USPS/UPS/FedEx/AU/CA status, clock + conversions, dictionary from Wordnik, "Computer" for currency/crypto/units/hashes).
+
+### 5.0 Rules for every category card (new; Round 2/4 rules stand where not named)
+- Per 4.8 (one technology): every card here IS the snippet (same reserved slot, checked values, Round 2 pieces, same look); V1 extends its type scale, the chart/strip/range bar extend its pieces; no parallel mechanism.
+- V1 Value size: a category card is ONE answer (a temperature, a price, a score, a result, a time), so that one number gets a fifth size "value": 40/48 px PC, 36/44 phone, weight 400, tabular figures. Everything else stays on the 4-size scale. Why: every engine leads these cards with one big number (the answer is that number, read in one glance); today's time card already breaks the scale at 44 px, so this makes it one rule instead of an exception. Changes Round 2 rule 4 ("no oversized numbers") for category cards only, wiki cards untouched: TASTE CALL T1.
+- V2 Never waits: the kind is known on the device from the search words before results (weather word + place, ticker or company + stock/price, "x to y", math, "time in", team name, tracking pattern), so the slot is reserved at first paint at the kind's final height; its data request starts at submit, in parallel with the engines (sources below answer in 0.1-0.4 s, engines 1.0 s p50), so it normally fills before the results. Missing data: last cached value with "as of 14:05" in meta; no cache after 2.5 s = the slot becomes the AI answer at the same height class. Zero ms before paint for every card here.
+- V3 One frame: head line = what it is (place, ticker, teams, words converted) in title size with the source + time as meta at the right ("Open-Meteo · 14:05", "Delayed 15 min"); value row; ONE piece (chart, hourly strip, line score, converter); facts in the Round 2 aligned pairs; at most one action. Tabs/chips only where the second view is a common next ask (stock ranges, weather Hourly/Week is NOT tabbed: both fit).
+- V4 Colour carries data only: up/down = green #a6e3a1 / red #f38ba8 with ▲/▼ (never colour alone), weather icons in their own colours (sun #f9e2af, rain #89b4fa, cloud #9399b2), live = the existing red dot. Flat card background as every other card (a sky gradient behind weather = TASTE CALL T2, recommended no: one card style everywhere).
+- V5 Privacy: only what the card strictly needs leaves the PC: a ticker symbol, a rounded position (0.1°, ~10 km), a team/league, a flight number, a package name. Place names, company names and currency codes are resolved on the PC from cached lists. Every reply cached on the PC.
+- V6 Taps: long-press any value = copy (Round 2); tap a converter's amount or unit = edit in place, computed on the device; drag/hover on a chart = a crosshair with that point's time and value (replaces the head line's value while held, nothing moves).
+
+### 5.1 Per category: today / best of others / ours / data, speed, privacy / now or Alex / losers
+1. Stocks, indices, crypto
+- Today: no card (Round 2 rule 5: Finnhub key needed).
+- Best of others: Google's dashed previous-close line and 1D default; DDG's quiet card and "delayed 15 min" honesty; Bing's after-hours line.
+- Ours: head "Apple Inc. · AAPL · NASDAQ" + meta "Delayed 15 min". Value "232.15" + "USD"; under it "▲ 2.31 (1.00%) today" in green; after hours as one meta line only when the market is closed and it differs. Piece: line chart, faint area fill under the line in the day's colour, dashed previous-close line, crosshair on hover/drag; range chips 1D 5D 1M 6M 1Y 5Y under it (1D default; 1D when closed = the last session). Facts (2 columns phone, 4 PC): Open, High, Low, Prev close, Volume, 52-wk range as a thin range bar with a marker (the same piece as the business hours bar with its now marker), Mkt cap and P/E only when the source has them. No action. Phone chart 120 px, PC 168 px.
+- Data: Yahoo Finance chart JSON (no key, unofficial, like ESPN: price, previous close, intraday + range series, 52-wk high/low, volume); fallback Stooq CSV (no key: price + daily history, no intraday). Name -> ticker: SEC company_tickers.json cached weekly on the PC (US), CoinGecko coin list cached daily (crypto via CoinGecko /simple/price + /market_chart, no key, rate-limited: cache 60 s).
+- Speed: one request at submit, ~0.2-0.4 s, cached 60 s while the market is open, until the next open when closed. Privacy: the ticker symbol only (Yahoo sees the PC's IP, as engines do).
+- Feasible now. Kill signal: Yahoo fails on over 5% of a day's stock cards -> Stooq only (no 1D chart) and a Needs Alex line offering a key (Finnhub/Twelve Data).
+- Losers: no card (Alex asked for it); Finnhub key (needs Alex to sign up, and the free tier's price history is limited); price only, no chart (the chart is what Alex remembered); candlesticks (slower to read than one line).
+
+2. Weather
+- Today: degoog's !weather plugin card, restyled (big temperature, details 2 per row on phones, a week table); no hourly; a place is required (no default city, on purpose).
+- Best of others: Google's hourly view and feels-like next to the temperature; DDG/Apple's week list with temperature range bars on one shared scale (the week read in one look); Bing's "rain starting at" line; Kagi's keyless Open-Meteo source.
+- Ours: head "Pittsburgh, PA" + meta "Open-Meteo · 14:05". Value row: condition icon (40 px, own colours) + "41°" + "Cloudy · Feels like 36°", right side "H 44° L 31°". One plain line only when it matters: "Rain from 6 PM, 80%" (precip >= 50% in the next 12 h) else nothing (no filler). Hourly strip: time / icon / temperature / rain % (only when >= 20%); PC 12 cells every 2 h, phone 8 cells every 3 h (Round 2's "icon per 3 hours"). Week: 7 rows, day / icon / rain % / low / range bar on the week's scale with today's now dot / high. °F or °C from the PC's locale; tap the unit to switch (kept per device). Phone ~452 px, PC ~436 px: the whole answer, nothing hidden behind tabs.
+- Data: Open-Meteo forecast (no key; current, hourly temp/code/precip %, daily max/min). Place -> lat/lon on the PC from a cached GeoNames cities file (~3 MB, once); Open-Meteo's geocoder only for a place not in it.
+- Speed: ~0.1-0.25 s at submit, cached per position 15 min. Privacy: a rounded position only (the place word never leaves for known cities).
+- Feasible now.
+- Losers: today's plugin (no hourly, unknown source, can't be redesigned past CSS); Google's temperature curve instead of the strip (TASTE CALL T3: a curve shows the trend, the strip reads each hour's exact value and icon faster; pick strip); radar map (map tiles leak the area per tile, heavy, rare need); tabs for precip/wind/humidity (a fourth of the card for a second view few open).
+
+3. Sports scores
+- Today: built (ESPN, page/09-answers.js): "NFL · Live · Q3 4:12", logos + abbreviations + scores in one row, one detail line.
+- Best of others: Google's line score per period, Final + the next game, records under the names; Bing/ESPN's last-play line.
+- Ours: Round 2 rule 5's layout, finished: head "NFL · Week 15" + meta (red dot "Q3 4:12" live / "Final"); value row = the two scores in value size beside logos (32 px) and team names, records as meta under them ("9-4"), possession icon when the feed has it; line score table (periods, T); live: one meta line with the last play when the feed has it. Team search with no game today: "Last" and "Next" rows (opponent logo, score or date + TV network) + a standing line "9-4 · 1st AFC North".
+- Data: ESPN public scoreboard (built). Speed: built path, cache 15 s live, 10 min otherwise. Privacy: unchanged (team/league).
+- Feasible now (page piece only).
+- Losers: win-probability bar (not in the feed for every sport; Round 2 rule 5 "one layout for every sport"); stats/lineups tabs (the results cover them).
+
+4. Currency
+- Today: ECB daily rates cached on the PC (built), number answer; Round 2 approved a 30-day line.
+- Best of others: Google's two editable amount + currency rows; DDG/XE's honest "mid-market" note.
+- Ours: head "US dollar to euro" + meta "ECB · Dec 10". Value "92.13 EUR", above it "100 US dollars =". Tap the amount or either currency to edit (swap button between); chart 30D default with chips 30D 1Y 5Y (the ECB history file goes back to 1999: same local file); one meta line "1 USD = 0.9213 EUR". Crypto pairs through 1.'s CoinGecko path.
+- Data: ECB (built). Speed 0, privacy 0 (nothing leaves the PC per search).
+- Feasible now. Losers: intraday live rates (needs a key; the ECB date is shown honestly).
+
+5. Unit conversion
+- Today: answers.js convert (local, incl. cooking), plain answer card.
+- Best of others: Google's editable from/to rows and the formula line ("multiply by 2.54").
+- Ours: value "30.48 cm", above "12 inches =", meta formula "1 in = 2.54 cm"; tap either side to edit amount or unit. Local, 0 ms, nothing leaves.
+- Losers: an "also in" line of other units (not a clear win, P11); a dimension dropdown (the search already names it).
+
+6. Calculator
+- Today: answers.js calc (local), degoog math card restyled.
+- Best of others: Google/DDG's full keypad; Google's graph for functions.
+- Ours: expression as body text grey "12 × 7.5 + 3 =", result in value size; on PC typing edits the expression in place; on phone a "Keypad" tap grows the card with the keypad (your tap grows it, Round 2). Local, 0 ms.
+- Losers: always-on keypad (~260 px of buttons for a one-number answer: not proportionate, Sensibility 3); function graphs (rare; later if searches show them).
+
+7. Time and time zones
+- Today: degoog !time card restyled (44 px time, date, place, zone).
+- Best of others: Google's one-sentence layout; time.is's "N hours ahead of you".
+- Ours: value "4:05 AM" (ticks each minute), "Friday, Dec 11", meta "Tokyo, Japan · JST (UTC+9) · 14 h ahead of you". Conversion ("3pm est to pst"): two values with an arrow, "3:00 PM EST -> 12:00 PM PST", meta "same day". Local (Intl time-zone data; city -> zone from 2.'s cached cities file), 0 ms.
+- Losers: analog clock (slower to read); world-clock list (not asked).
+
+8. Flights
+- Today: no card (Round 2: FlightAware key needed).
+- Best of others: Google's status chip, scheduled vs actual times, terminal/gate, progress line with a plane.
+- Ours (drawn, not buildable without a key): head "UA 123 · United" + status chip "On time"/"Delayed 25 min" (peach); route row "PIT 6:05 AM —✈— ORD 7:10 AM" with the plane on a progress line, actual times when they differ, terminal/gate under each; meta "Dec 11".
+- Data: no keyless source has schedules, delays or gates (OpenSky, keyless, has only airborne positions: "on time" would be a guess, P8 Honest). Needs a key Alex creates (AeroDataBox via RapidAPI free tier, or FlightAware AeroAPI); privacy: the flight number only. Without a key: no card, results as today.
+- Needs Alex (optional, see the Needs Alex line).
+
+9. Dictionary (only when the search asks, 2026-12-07 rule unchanged)
+- Today: degoog define card restyled, shown only on a definition search.
+- Best of others: Google's meanings grouped by part of speech with grey examples and audio; Kagi/DDG's Wordnik compactness.
+- Ours: head = the word in title size + IPA in meta + play icon (audio file only on tap); meanings grouped by part of speech, grey numbers (Round 2 steps style), example in grey under each; 2 per group, "More meanings" grows on tap. "synonym for x" shows synonyms first; "how to pronounce x" shows IPA + audio first; nothing dictionary-like the search didn't ask for.
+- Data: Wiktionary REST definitions (no key; the word only; cached forever). Speed: at submit, ~0.2 s.
+- Losers: Google's origin and use-over-time charts (no free source; not asked).
+
+10. Lyrics
+- Today: song card; its action is Lyrics (Round 4, task 24), opening the best lyrics result.
+- Best of others: Google/Bing show full licensed lyrics in place (they pay LyricFind/Musixmatch).
+- Ours: no change: the Lyrics action stays the answer. Losers: lyrics text in the card (no licensed free source; copying it from lyric sites or community databases republishes copyrighted text).
+
+11. Recipes
+- Today: recipe kind card (Total time, Serves); the top result is usually a recipe.
+- Best of others: Google's recipe carousel: compare 3-5 recipes by rating and time before opening one.
+- Ours: "Top recipes" = 3 rows from the results' own Recipe JSON-LD (already read for cards): site icon · recipe name · "4.8 ★ (1.2k)" · total time · calories when stated; tap = that result lights up (Round 2 tap rule) and opens. Replaces the one-recipe facts card for "x recipe" searches (actw: "recipe" 17/20 after a dish name). No photos (Round 2 rule 3).
+- Data: results' pages (existing path). Speed: arrives with the card bundle (no new request). Privacy 0.
+- Losers: one recipe's facts (answers "this recipe", not "which recipe"); photo carousel (Round 2 rule 3: no pictures; space goes to the compare).
+
+12. Places and maps
+- Today: business card (Round 2): Open/closed chip, today's hours bar with a now marker, pin/phone icons; Hours fill 6/40.
+- Best of others: Google's hours + call/directions buttons; Google's popular times (no free source).
+- Ours: no layout change; the work is fill (task 41(e)). Directions action opens the maps app with the address.
+- Losers: inline map (tiles leak the area, heavy, a picture: Round 2 rule 3); "near me" lists (need a stored home location and send category + area to OpenStreetMap per search; thin data: rejected).
+
+13. Films and shows
+- Today: wiki card (Round 2: scores and where-to-watch only when a result page states them).
+- Best of others: Google's ratings row (IMDb, Rotten Tomatoes, Metacritic side by side) and where-to-watch row.
+- Ours: wiki card + ratings row "8.1 IMDb · 93% RT · 74 Metacritic", each with its favicon, from those sites' JSON-LD aggregateRating when they are in the results; where-to-watch = service icons from the results (same piece as the song's Listen icons). No cast photos.
+- Data: results (no new request). Losers: cast carousel (pictures; not the first want).
+
+14. Packages
+- a) Tracking numbers. Today: answers.js detects UPS (check digit), USPS, FedEx, Amazon -> track link. Best of others: Kagi's inline status. Ours: no change but the frame: carrier name + number in monospace + one action "Track on UPS". Inline status needs carrier developer keys (UPS/FedEx OAuth accounts): not worth asking (rare search).
+- b) Software packages (npm, PyPI, crates). Today: software card + install command row (ct-tb-cmd). Ours: head "react · npm" + meta "MIT"; value = latest version "19.2.1" + "released 3 weeks ago"; install command with copy; facts: weekly downloads, repo. Data: registry JSON (no key; the package name only), at submit, cached 1 h.
+
+### 5.2 Picks and taste calls
+Picks are 5.1's "Ours" for every category. Build order when approved (by searches that would show them, then size): weather, stocks, sports polish, currency + units + time (one converter piece), dictionary, recipes, films, packages. Flights only with a key.
+Taste calls for Alex: T1 value size (40 px PC / 36 phone for the one answer number) vs today's 4-size scale; T2 weather sky gradient vs flat card (recommended flat); T3 weather hourly strip vs Google-style curve (recommended strip). Optional: a flight-status key.
+Boards: https://claude.ai/artifact/1x4D4K7AS5bi8dpwBtdMCz (artifact "Top box round 5": per category today / best of others / data / ours at phone 390 + PC, losers; the three taste calls drawn side by side at the top; source kept in no repo file, re-publish from the control chat by URL if it needs changes). Build task: the control chat adds it once Alex answers T1-T3 (and the flight key, optional).
