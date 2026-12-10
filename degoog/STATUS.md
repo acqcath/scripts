@@ -1,11 +1,11 @@
 # degoog status
 
-Updated Thu 01:23 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 01:34 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
 - 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, the Redirect Engine extension's degoog address (https://libre.tigon-cat.ts.net/search?q=…&lang=en); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep…
-- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Port 8443 (localhost:3000) is served only under the old name degoog.tigon-cat.ts.net, not under libre: run the 8443 command given in the chat of 2026-12-10 (`tailscale serve --bg --https=8443 http://127.0.0.1:3000`) and check which address Materialious's containers use.
+- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Materialious already uses libre:8444. Nothing publishes localhost:3000, so remove the unused 8443 entry: on the PC run `tailscale serve --https=8443 off`.
 
 ## Running now
 
