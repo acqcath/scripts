@@ -865,12 +865,36 @@ export const prodCompare = (a, b) => {
   if (!a || !b || !a.name || !b.name || a.name.toLowerCase() === b.name.toLowerCase()) return null;
   return cmpRows("product", a.name, b.name, a.facts || [], b.facts || []);
 };
+// v288 (task 24 step 2, GATE v223 data: after a song's name, autocomplete adds "lyrics" for 22/24 songs; no other kind
+// has a next-step word at >= 60% of >= 20 names: recipe's "recipe" is the kind word, show "cast" 12/21, software
+// "download" 12/22): the song card's one action is Lyrics. Target, from the results already on the page (no request,
+// no wait): the song's own lyrics page only (a lyrics page whose title/URL holds every word of the song's name and of
+// its artist when the card knows it; fresh-eyes review: a half match can be another song's or a cover's lyrics);
+// none = the card keeps its usual action (no Lyrics).
+const LYRIC_HOST = /(?:^|\.)(?:genius\.com|azlyrics\.com|musixmatch\.com|lyrics\.com|songlyrics\.com|lyricsfreak\.com|metrolyrics\.com|lyricstranslate\.com|letras\.com|letras\.mus\.br|lyrics\.az|lyricsondemand\.com|lyricsmode\.com|lyrics\.lyricfind\.com|elyrics\.net|songtexte\.com|paroles\.net)$/;
+const lyWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/['’]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const songAct = (name, res, artist) => {
+  const nw = [...new Set(lyWords(String(name || "").replace(/\s*\([^)]*\)\s*$/, "")))], aw = lyWords(artist);
+  if (!nw.length) return null;
+  for (const r of res || []) {
+    let u; try { u = new URL(r.url); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    const host = u.hostname.toLowerCase().replace(/^www\./, ""); let path = u.pathname.toLowerCase(); try { path = decodeURIComponent(path); } catch {}
+    if (!LYRIC_HOST.test(host) && !/\blyrics?\b/.test(`${String(r.title || "").toLowerCase()} ${path.replace(/[-_/.]+/g, " ")}`)) continue;
+    // a site's front page, search or artist index is not the song's lyrics page
+    if (path.length < 2 || /\/(?:search|artists?)(?:\/|$)/.test(path)) continue;
+    const have = new Set(lyWords(`${r.title || ""} ${path}`));
+    if (nw.every((w) => have.has(w)) && aw.every((w) => have.has(w))) return { t: "Lyrics", u: u.href, fix: 1 };
+  }
+  return null;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
-export const kpGlance = (kp, q) => {
+// (a song: Lyrics, songAct above)
+export const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kindFacts(kp.type, kp.facts), kp.name, kp.name), act: kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }, src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kindFacts(kp.type, kp.facts), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
