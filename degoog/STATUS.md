@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 14:54 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 14:57 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,9 @@ Nothing.
 
 ## Running now
 
+- Task 38: Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…. Started Thu 14:56 ET, done by about Thu 15:56 ET.
+- Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; next: converter…. Started Thu 14:56 ET, done by about Thu 15:56 ET.
 - Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 14:50 ET, done by about Thu 15:50 ET.
-- Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; next: converter…. Started Thu 14:25 ET, done by about Thu 15:25 ET.
 
 ## Queued next
 
