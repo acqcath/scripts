@@ -1019,6 +1019,30 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-stk-chart { height: 120px; }
   .ct-stk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; height: 148px; }
 }
+/* ===== Converter card (Round 5 5.1.4/5/7, task 85): units, cooking, currency, time zones. Head in title size + source,
+   lead "[12] [inches] =" (amount edited in place, unit = a native picker under its own word), the answer in value size
+   (tap = the other unit's picker; ⇅ swaps), the rule line. Fixed rows: 24 + 28 + 48 + 18 px, editing moves nothing. */
+.ct-ans-label.ct-cv-head { height: 24px; overflow: hidden; } /* the hover copy mark must not grow the row */
+.ct-cv-lead { display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; font-size: 16px; line-height: 24px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
+.ct-cv-n { flex: none; min-width: 2ch; max-width: 12ch; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--text-secondary); border-radius: 0; background: transparent; color: var(--text-primary); font: inherit; font-variant-numeric: tabular-nums; outline: none; field-sizing: content; }
+.ct-cv-n:focus { border-bottom: 1px solid var(--text-link); }
+.ct-cv-n.ct-cv-bad { border-bottom-color: #f38ba8; }
+.ct-cv-pick { position: relative; display: inline-flex; align-items: center; min-width: 0; cursor: pointer; }
+.ct-cv-pt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-cv-pick::after { content: "▾"; flex: none; margin-left: 4px; font-size: 12px; color: var(--text-secondary); }
+.ct-cv-sel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.ct-cv-pick:focus-within { outline: 2px solid var(--text-link); outline-offset: 2px; border-radius: 4px; }
+.ct-cv-eq { flex: none; }
+.ct-cv-val { display: flex; align-items: center; gap: 12px; height: 48px; }
+.ct-cv-to { font-size: 40px; line-height: 48px; font-weight: 400; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-cv-to::after { font-size: 16px; margin-left: 6px; }
+.ct-cv-swap { flex: none; margin-left: auto; width: 36px; height: 36px; border: 1px solid var(--border-light); border-radius: 50%; background: transparent; color: var(--text-secondary); font-size: 18px; line-height: 1; cursor: pointer; }
+.ct-cv-swap:hover { color: var(--text-primary); }
+.ct-cv-rule { height: 18px; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .ct-cv-val { height: 44px; }
+  .ct-cv-to { font-size: 36px; line-height: 44px; }
+}
 .ct-live-dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: #e5484d; vertical-align: middle; }
 @media (prefers-reduced-motion: no-preference) { .ct-live-dot { animation: ctLive 1.6s ease-in-out infinite; } .ct-sp-logo img { transition: opacity var(--ct-dur) var(--ct-ease); } }
 @media (prefers-reduced-motion: reduce) { .ct-sp-logo img { transition: none; } }

@@ -176,13 +176,14 @@ const ansCard = (a) => {
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind === "wx") wxBody(box, label, a);
   else if (a.kind === "stk") stkBody(box, label, a);
+  else if (a.cv) cvBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
     if (a.swatch) { const sw = mk("span", "ct-ans-sw"); sw.style.background = a.swatch; v.append(sw); }
     v.append(a.value);
     box.append(v);
   }
-  if (a.detail && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
   if (a.kind === "sports") spBody(box, a);
   if (a.kind === "cmu") {
     // Facts line: "12 units · 14.3 hrs/wk · 4.0 ★★★★☆ · prereq 15-122"; people line: "Spring 2026 · Railing 4.3 · +N"
@@ -204,6 +205,73 @@ const ansCard = (a) => {
   }
   return box;
 };
+// ===== Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter) =====
+// Units, cooking, currency and time zones are one card: head "Inches to centimeters" in title size (source at the
+// right: "ECB · Dec 10"), the lead line "[12] [inches] =" whose amount and unit are edited in place, the answer in
+// value size (tap it to pick the other unit; ⇅ swaps), then the rule line ("1 in = 2.54 cm"). Everything is worked out
+// on the device (CT.convert / CT.currency / CT.tzConvert with the same words a search would use), nothing leaves the
+// PC, and every row has a fixed height, so editing never moves the page.
+const cvOpts = (a) => { const c = a.cv; return c.set === "cur" ? CT.cvCurrencies(FX) : c.set === "tz" ? CT.TZ_LIST : CT.cvUnits(c.set); };
+const cvPick = (cls, opts, cur, label, text) => {
+  const w = mk("span", `ct-cv-pick ${cls}`), t = mk("span", "ct-cv-pt", text), sel = mk("select", "ct-cv-sel");
+  sel.setAttribute("aria-label", label);
+  const list = opts.some((o) => o.k === cur) ? opts : [{ k: cur, n: text }].concat(opts);
+  for (const o of list) { const op = mk("option", "", o.n); op.value = o.k; if (o.k === cur) op.selected = true; sel.append(op); }
+  w.append(t, sel);
+  return w;
+};
+const cvBody = (box, label, a) => {
+  const c = a.cv;
+  box._cv = a;
+  label.classList.add("ct-wx-head", "ct-cv-head");
+  label.querySelector(".ct-ans-l").textContent = c.head;
+  label.append(mk("span", "ct-wx-src", c.src || ""));
+  const lead = mk("div", "ct-cv-lead"), n = mk("input", "ct-cv-n");
+  n.type = "text"; n.value = c.n; n.inputMode = c.set === "tz" ? "text" : "decimal"; n.autocomplete = "off"; n.spellcheck = false;
+  n.setAttribute("aria-label", c.set === "tz" ? "Time" : "Amount"); n.size = Math.max(2, c.n.length);
+  lead.append(n, cvPick("ct-cv-from", cvOpts(a), c.from, "Convert from", c.lead), mk("span", "ct-cv-eq", "="));
+  const val = mk("div", "ct-cv-val");
+  const sw = mk("button", "ct-cv-swap", "⇅"); sw.type = "button"; sw.setAttribute("aria-label", "Swap");
+  val.append(cvPick("ct-cv-to", cvOpts(a), c.to, "Convert to", a.value), sw);
+  box.append(lead, val, mk("div", "ct-cv-rule", c.rule));
+};
+// The same words a search would use, redone on the device: "12 in to cm", "2 cup of flour to g", "3:00pm est to pst"
+const cvRedo = (c, n, from, to) => {
+  const q = `${n} ${from}${c.ing ? ` of ${c.ing}` : ""} to ${to}`;
+  return c.set === "cur" ? CT.currency(q, FX) : c.set === "tz" ? CT.tzConvert(q) : CT.convert(q);
+};
+// Fill the card in place from a new answer (the amount box keeps focus and what's being typed)
+const cvSet = (box, a) => {
+  const c = a.cv;
+  box._cv = a; ansVal = a; box.dataset.copy = a.copy; box.setAttribute("aria-label", `${a.value}. Copy`);
+  box.querySelector(".ct-ans-l").textContent = c.head;
+  box.querySelector(".ct-wx-src").textContent = c.src || "";
+  box.querySelector(".ct-cv-from .ct-cv-pt").textContent = c.lead;
+  box.querySelector(".ct-cv-to .ct-cv-pt").textContent = a.value;
+  box.querySelector(".ct-cv-from .ct-cv-sel").value = c.from;
+  box.querySelector(".ct-cv-to .ct-cv-sel").value = c.to;
+  box.querySelector(".ct-cv-rule").textContent = c.rule;
+};
+const cvEdit = (box, swap) => {
+  const old = box._cv, c = old.cv, n = box.querySelector(".ct-cv-n");
+  let from = box.querySelector(".ct-cv-from .ct-cv-sel").value, to = box.querySelector(".ct-cv-to .ct-cv-sel").value;
+  if (swap) [from, to] = [to, from];
+  const v = n.value.trim().replace(/,/g, "");
+  const a = v && from !== to ? cvRedo(c, v, from, to) : null;
+  if (a && c.ing && !a.cv.ing) Object.assign(a.cv, { ing: c.ing, set: "cook" }); // cups to tbsp of flour: keep the ingredient for the way back to grams
+  n.classList.toggle("ct-cv-bad", !a && !!v && from !== to);
+  if (!a) { if (from === to) cvSet(box, old); return; } // same unit both sides: nothing to work out
+  n.size = Math.max(2, n.value.length);
+  cvSet(box, a);
+};
+document.addEventListener("input", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-n") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
+document.addEventListener("change", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-sel") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".ct-cv-swap"), box = b && b.closest(".ct-ans");
+  if (!box || !box._cv) return;
+  e.preventDefault(); e.stopPropagation();
+  cvEdit(box, true);
+}, true);
 // ===== Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip) =====
 // Head: the place in title size, source + time at the right. Value row: condition icon, the temperature in value size
 // (its unit is a button: °F/°C, kept per device), condition + feels like, today's high/low at the right. One line only
@@ -1095,7 +1163,7 @@ const glanceAsk = (key, card) => {
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {
   const box = e.target.closest && e.target.closest(".ct-ans[data-copy]");
-  if (!box || e.target.closest("a, button, .ct-stk-chart")) return; // (a chip or the chart's crosshair isn't a copy tap)
+  if (!box || e.target.closest("a, button, input, select, .ct-stk-chart")) return; // (a chip, the chart's crosshair or a converter's editors isn't a copy tap)
   if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
   e.preventDefault();
   const done = () => { box.classList.add("ct-copied"); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove("ct-copied"), 1500); };
