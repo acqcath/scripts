@@ -25,6 +25,9 @@ Usage limits (2026-12-10: a scheduled control run at the reset had to create lan
    (`gh api 'repos/acqcath/scripts/pulls?state=open'`), `list_triggers`, and the status feed (QUICKSTART health check).
 2. Reply in a few lines (never nudge Alex to say 'go' or to check back; nothing needed from Alex = say nothing about it, Alex 2026-12-07; never say the PC will do something "when it wakes": the job's wakes are internal and Alex reads it as the PC being asleep, so say what the feed shows, e.g. when it last reported): what each lane did since last time (from the Lane log), what's waiting on what; every
    "## Needs Alex" line is restated (the bold last line if it's an action); delete a line only once it's done.
+   Every NEXT.md "## Answers for Alex" line is given too (Alex 2026-12-10 ⚑: "all questions i ask here should always be
+   answered in the main degoog control whenever i next reply there"): the answer in plain words, then delete the line in
+   the same turn's note PR (`lane.sh note`).
    Every running or queued task gets a done-by time in ET (Alex, 2026-12-07: "u should always tell me when those tasks are
    gonna be done"), from the MEDIAN claim->release time of the last ~6 releases, recomputed from `git log` each time
    (never a written round figure or the slow end: Alex says estimates run high), +~2 min to start; a queued task starts
