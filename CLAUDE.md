@@ -17,6 +17,7 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    `sh degoog/wip/lane.sh note "title"` (*.md only); a new task only with `sh degoog/wip/lane.sh add "<text>"` (it takes
    the number). A direct `gh api .../merge` or push to main is blocked.
 3. Push back, don't just build (Alex, 2026-12-10: "if u think a change is shit, then dont implement it and just tell me why"): a ⚑ report or task asking for a change that would make degoog worse (or a no-op) is NOT built; instead add a NEXT.md "## Needs Alex" line: what was asked, why it's worse, the better option if any. The control chat relays it; Alex decides.
+3b. Reject your own bad ideas silently (Alex, 2026-12-10: "gotta learn when to reject your own designs without asking me"): a design or change YOU thought of and judged worse or a no-op is dropped with one line in the Lane log, never a Needs Alex question. Needs Alex is only for what Alex asked for that you won't build (rule 3), a taste call between good options, a compromise that costs him something, or an action only he can do.
 4. Design in proportion (degoog/wip/DESIGN.md "How we design"): how a thing works, not just looks; heavy for big
    things, light for fixes; make the best choice yourself, no approval step.
 Unread chats (Alex, 2026-12-07: "im never gonna use these chats"): Alex never opens a lane, scheduled-task or reports
