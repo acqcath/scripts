@@ -208,4 +208,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 06:21 task -: done v265 (degoog's new address libre.tigon-cat.ts.net in live-test.ps1 + QUICKSTART) ; next: none
 - 2026-12-10 07:31 task 44: done v266 (Round 3: Videos channel · age and videos only, forum comment counts, science journal · year · citations, empty tabs filled, pill keeps typed words; real engines' answer formats unseen: status `meta` d per engine, `shape` on a zero parse; found task 68) (cost $3.23 sonnet-5-5, 62 req, 46% before first edit) ; next: 68
 
-- 2026-12-10 08:15 task 39: done v267 (top box ranked kp > prod > ai, v229 browser memo removed) ; next: 69
+- 2026-12-10 08:15 task 39: done v267 (top box ranked kp > prod > ai, v229 browser memo removed) (cost $0.51 sonnet-5-5, 22 req, 57% before first edit) ; next: 69
