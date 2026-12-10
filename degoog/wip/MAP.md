@@ -444,7 +444,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :128
   - `aiwStatus` :135
 
-## server/11-rank.js (769 lines)
+## server/11-rank.js (788 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -504,16 +504,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpbPend` :664
   - `kpbOpen` :665
   - `kpBundle` :668
-  - `meanSeed` :676
-  - `meanFor` :677
-  - `meanQual` :690
-  - `globalThis.__ctQ` :705
-  - `globalThis.__ctPre` :708
-  - `fixWith` :724
-  - `prodWith` :731
-  - `rankPart` :738
+  - `capM` :679
+  - `meanSeed` :680
+  - `meanKey` :681
+  - `meanFor` :682
+  - `meanQual` :697
+  - `globalThis.__ctQ` :711
+  - `globalThis.__ctPre` :714
+  - `fixWith` :730
+  - `prbPut` :742
+  - `prodBundle` :743
+  - `prodWith` :748
+  - `rankPart` :757
 
-## server/12-routes.js (729 lines)
+## server/12-routes.js (732 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -550,29 +554,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/why` :407
   - route `/wd` :412
   - route `/product` :421
-  - route `/qv` :434
-  - route `/qvs` :442
-  - route `/arch` :451
-  - route `/kp` :459
-  - route `/kpvs` :469
-  - route `/ctx` :480
-  - route `/sports` :491
-  - route `/cmu` :499
-  - route `/eol` :507
-  - route `/aiimg` :517
-  - route `/seo` :527
-  - route `/history` :538
-  - route `/import` :548
-  - route `/delete` :554
-  - route `/refind` :560
-  - route `/rec` :566
-  - route `/prefs` :571
-  - route `/spd` :577
-  - route `/rkp` :583
-  - route `/perf` :589
-  - route `/learn` :605
-  - route `/yt` :618
-  - route `/hd` :628
+  - route `/qv` :437
+  - route `/qvs` :445
+  - route `/arch` :454
+  - route `/kp` :462
+  - route `/kpvs` :472
+  - route `/ctx` :483
+  - route `/sports` :494
+  - route `/cmu` :502
+  - route `/eol` :510
+  - route `/aiimg` :520
+  - route `/seo` :530
+  - route `/history` :541
+  - route `/import` :551
+  - route `/delete` :557
+  - route `/refind` :563
+  - route `/rec` :569
+  - route `/prefs` :574
+  - route `/spd` :580
+  - route `/rkp` :586
+  - route `/perf` :592
+  - route `/learn` :608
+  - route `/yt` :621
+  - route `/hd` :631
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23

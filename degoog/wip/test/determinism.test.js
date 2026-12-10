@@ -110,3 +110,29 @@ test("card bundle: whichever part answers first, the page ends with the same car
   // no search made a bundle: the plain card
   expect(await S.kpBundle("never-searched-name", () => Promise.resolve({ title: "plain" }))).toEqual({ title: "plain" });
 });
+
+test("meanings' shares: a function of the meanings + results (no first-answer freeze); other tabs use the Web tab's", async () => {
+  const v = { alts: [{ id: "Q1", label: "Vexa", desc: "band" }, { id: "Q2", label: "Vexa", desc: "town" }] };
+  const rsA = [{ url: "https://a.example/", title: "Vexa band tour", snippet: "x" }, { url: "https://b.example/", title: "Vexa band", snippet: "y" }];
+  const rsB = [{ url: "https://c.example/", title: "Vexa town hall", snippet: "x" }, { url: "https://d.example/", title: "Vexa town", snippet: "y" }];
+  // stand-in scorer: share of titles naming each meaning, answering after a random delay
+  const score = (kp, rs) => new Promise((r) => setTimeout(() => r(Object.fromEntries(kp.alts.map((a) => [a.id, rs.filter((x) => x.title.includes(a.desc)).length / rs.length]))), Math.random() * 10));
+  const outs = new Set();
+  for (let r = 0; r < 5; r++) outs.add(JSON.stringify(await S.meanFor("vexa-t69", v, r % 2 ? rsB : rsA, true, score)));
+  expect([...outs].sort()).toEqual([JSON.stringify({ Q1: 0, Q2: 1 }), JSON.stringify({ Q1: 1, Q2: 0 })]); // follows the results
+  expect(await S.meanFor("vexa-t69", v, rsA, true, score)).toEqual({ Q1: 1, Q2: 0 });
+  expect(await S.meanFor("vexa-t69", v, rsB, false, score)).toEqual({ Q1: 1, Q2: 0 }); // Images: the Web tab's shares
+  expect(await S.meanFor("vexa-other", v, rsB, false, score)).toEqual({ Q1: 0, Q2: 1 }); // no Web shares yet: its own
+});
+
+test("product bundle: the page's own /product ask gets the results hook's run, whichever was quicker", async () => {
+  const want = { v: null, src: { name: "zorbel/zorbel" }, ld: null };
+  const outs = new Set();
+  for (let r = 0; r < 5; r++) {
+    const q = `Zorbel Kit ${r}`;
+    S.prbPut(q, new Promise((res) => setTimeout(() => res(want), Math.random() * 20))); // prodWith's run
+    outs.add(JSON.stringify(await S.prodBundle(q.toLowerCase(), () => Promise.resolve({ v: "own top 6" }))));
+  }
+  expect([...outs]).toEqual([JSON.stringify(want)]);
+  expect(await S.prodBundle("never-searched-prod", () => Promise.resolve({ v: "plain" }))).toEqual({ v: "plain" });
+});

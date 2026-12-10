@@ -4850,13 +4850,13 @@ const ctResults0 = async (result, query, params) => {
   // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
   // v232 (SNIPPETS Round 2 rule 1): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
   // (up to sideWait; kpFor already started before the engines, __ctPre), so it is drawn with them, never later.
-  // The meanings' shares are kept per name (MEANM, the first answer for 12 h): every tab and device orders the
-  // pills, and picks the default, the same way.
+  // The meanings' shares are a function of the meanings + the Web results (meanFor, task 69): every tab and device
+  // orders the pills, and picks the default, the same way.
   const pg1 = Number((params && params.page) || 1) <= 1, p1 = type === "web" && pg1, kn = pg1 ? kpQuery(q) : null;
   const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
   const n = (kn || q).toLowerCase();
   const vP = kn ? kpFor(kn).catch(() => null) : Promise.resolve(null);
-  const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs) : null)).catch(() => null);
+  const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs, type === "web") : null)).catch(() => null);
   // Task 69 (sameness): the card's three parts (the name's card, the results' own card, the meanings' shares) make ONE
   // bundle, put on the results only once all three are settled, never a part that beat a timer. A bundle not done by
   // sideWait is kept in flight by name (KPB) and the page's own /kp ask waits for it (kpBundle), so the page ends with
@@ -4912,15 +4912,22 @@ export const kpBundle = async (q, plain) => {
   if (p) { const kp = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(undefined), RANK_RUN_MS); if (t.unref) t.unref(); })]); if (kp !== undefined) return kp; }
   return plain();
 };
-// v232: meanings' shares per name, kept 12 h and never replaced meanwhile (the first answer's, any tab): the same row
-// order and default pill on every tab and device
-const MEANM = new Map();
-export const meanSeed = (n, ms) => MEANM.set(n, { t: Date.now(), ms }); // tests
-const meanFor = async (n, v, rs) => {
-  const hit = MEANM.get(n);
-  if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.ms;
-  const ms = await meanScores(v, rs).catch(() => null);
-  if (ms) { MEANM.set(n, { t: Date.now(), ms }); if (MEANM.size > 2000) MEANM.delete(MEANM.keys().next().value); }
+// Task 69 (Alex 2026-12-10: sameness by function, never a freeze; replaces v232's "first answer kept 12 h"): the
+// meanings' shares are a function of meanScores' own input (the name's meanings + the top 10 results' titles and
+// snippets), memoised by that input (MEANC). Every tab orders the pills and picks the default the same way: the Web
+// tab's shares for the name (MEANW, from its latest Web results) are used on the other tabs and by meanQual; a tab
+// with no Web shares for the name yet uses its own results.
+const MEANC = new Map(), MEANW = new Map();
+const capM = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
+export const meanSeed = (n, ms) => { MEANW.delete(n); MEANW.set(n, ms); }; // tests
+const meanKey = (v, rs) => JSON.stringify([(v.alts || []).map((a) => [a.id, a.label, a.desc]), (rs || []).slice(0, 10).map((r) => [stripT(r && r.title), stripT(r && r.snippet)])]);
+export const meanFor = async (n, v, rs, web = true, score = meanScores) => {
+  if (!web && MEANW.has(n)) return MEANW.get(n);
+  const k = meanKey(v, rs);
+  let p = MEANC.get(k);
+  if (!p) { p = Promise.resolve().then(() => score(v, rs)).catch(() => null); MEANC.set(k, p); capM(MEANC, 2000); p.then((x) => { if (!x && MEANC.get(k) === p) MEANC.delete(k); }); }
+  const ms = await p;
+  if (ms && web) { MEANW.delete(n); MEANW.set(n, ms); capM(MEANW, 2000); }
   return ms;
 };
 // v247 (task 56, Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
@@ -4934,9 +4941,8 @@ export const meanQual = (q, type, page) => {
     if (!MEAN_QT.has(String(type || "")) || Number(page || 1) > 1) return q;
     const s = String(q || "").trim(), kn = kpQuery(s);
     if (!kn || kn.toLowerCase() !== s.toLowerCase()) return q;
-    const hit = MEANM.get(kn.toLowerCase()), v = kpPeek(kn);
-    if (!hit || !hit.ms || !v || !Array.isArray(v.alts) || v.alts.length < 2) return q;
-    const ms = hit.ms;
+    const ms = MEANW.get(kn.toLowerCase()), v = kpPeek(kn);
+    if (!ms || !v || !Array.isArray(v.alts) || v.alts.length < 2) return q;
     if (!v.alts.every((a) => typeof ms[a.id] === "number")) return q;
     const best = v.alts.reduce((b, a) => (ms[a.id] > ms[b.id] ? a : b), v.alts[0]);
     const t = chipText(best), sw = meanWords(s);
@@ -4970,11 +4976,24 @@ export const fixWith = async (result, query, params, t0 = Date.now()) => {
   const j = await Promise.race([check(q).catch(() => null), cap]);
   if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "" } };
 };
+// Task 69 (sameness): the product / repo / JSON-LD card's data per search (PRDB: the latest per search, at most 500).
+// prodWith keeps its run here; the page's own /product ask (when the run missed the results) gets that same run
+// (top 10 with titles, srcFor over the same 6) instead of a second one over its own top 6, so the card no longer
+// depends on which one was quicker. Bounded by RANK_RUN_MS; no run for the search -> the route's own (plain).
+const PRDB = new Map();
+export const prbPut = (q, p) => { const k = String(q || "").trim().toLowerCase(); PRDB.delete(k); PRDB.set(k, p); capM(PRDB, 500); };
+export const prodBundle = async (q, plain) => {
+  const p = PRDB.get(String(q || "").trim().toLowerCase());
+  if (p) { const j = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(undefined), RANK_RUN_MS); if (t.unref) t.unref(); })]); if (j) return j; }
+  return plain();
+};
 export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
   const xs = rs.filter((r) => r && /^https?:\/\//.test(r.url || "")).slice(0, 10), us = xs.map((r) => r.url);
   if (!us.length) return null;
-  const run = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => { const ld = ldFor(q); if (v || src || ld) result.ctProd = { n: q.toLowerCase(), v: v || null, src: src || null, ...(ld ? { ld } : {}) }; }, () => {});
+  const data = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => ({ v: v || null, src: src || null, ld: ldFor(q) }), () => null);
+  prbPut(q, data);
+  const run = data.then((j) => { if (j && (j.v || j.src || j.ld)) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {
@@ -5435,8 +5454,11 @@ export const routes = [
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
-      const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
-      return jsonOut({ v, src, ld: ldFor(q) }); // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
+      // task 69: the results hook's run for this search when there is one (prodBundle), so the card is the same either way
+      return jsonOut(await prodBundle(q, async () => {
+        const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
+        return { v, src, ld: ldFor(q) }; // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
+      }));
     },
   },
   {
@@ -7096,8 +7118,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v292
-const CT_VER = "v292";
+// clean-titles v293
+const CT_VER = "v293";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -16752,7 +16774,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v292): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v293): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
