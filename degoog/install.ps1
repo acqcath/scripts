@@ -5344,7 +5344,7 @@ export const googleLead = (result, q = "") => {
   // Google didn't answer: degoog's order (its own index) is the base position (leadScore)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; return x.r; });
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; x.r.ctPref = x.why.includes("pref") ? "prefer" : x.why.includes("low") ? "lower" : undefined; return x.r; });
   if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
   if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
   return led;
@@ -7745,8 +7745,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v311
-const CT_VER = "v311";
+// clean-titles v312
+const CT_VER = "v312";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8016,8 +8016,12 @@ const planPage = (items, ctx) => {
   // ⚑ "desmos" (2026-12-10): a site search's own site is ranked with the Preferred sites, never under them (two reddit
   // threads you Prefer sat above desmos.com, the site searched for; the server's navLead had put it first). Only its
   // first result, only the first page, and only a site whose name matches as the plan below picks it.
-  const navFirst = ctx.nav && !ctx.navDone && kept.some((r) => ctx.prefs[r.site] === "prefer") ? kept.find((r) => navDist(ctx.nav, r.site) <= 2 && ctx.prefs[r.site] !== "lower") : null;
-  const w = (r) => (r === navFirst ? 0 : WEIGHT[ctx.prefs[r.site]] ?? 1);
+  // Task 86 slice e: a rule the server already counted in its score (item.scored = ctPref, the same prefer/lower as now)
+  // is not applied again here as a hard group, so relevance can beat it. A tap since the search, a rule the server did
+  // not count, or the page-only SEO lowering still groups.
+  const tier = (r) => (r.scored === ctx.prefs[r.site] ? 1 : WEIGHT[ctx.prefs[r.site]] ?? 1);
+  const navFirst = ctx.nav && !ctx.navDone && kept.some((r) => ctx.prefs[r.site] === "prefer" && tier(r) === 0) ? kept.find((r) => navDist(ctx.nav, r.site) <= 2 && ctx.prefs[r.site] !== "lower") : null;
+  const w = (r) => (r === navFirst ? 0 : tier(r));
   kept.sort((a, b) => w(a) - w(b)); // stable: rank order kept inside each group
   // Site search (first page only): one result of the site meant shown, its look-alikes folded under it
   let navSite = "", alike = new Set();
@@ -10701,7 +10705,7 @@ const listPass = () => {
   for (const el of fresh) {
     if (junk(el)) continue;
     const a = el.querySelector("a.result-title");
-    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
+    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, scored: globalThis.__ctPREFW?.get(aiKey(el.dataset.resultUrl || a.href)), ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
   // Anti-SEO. Personalized results on: the first page's results (as degoog ranked them) go to the server, which adds
   // the signs up per site (worked out after this pass, so it never holds up drawing). Off (M1): nothing is sent or
@@ -15891,7 +15895,7 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window),NL=String.fromCharCode(10);
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
 var C=new Map(),CQ=null;var newQ=function(q){q=String(q==null?"":q).trim().toLowerCase();if(q===CQ)return;CQ=q;C.clear();A.clear();globalThis.__ctMEANT=null;if(globalThis.__ctPERW)globalThis.__ctPERW.clear()};
-var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&(x.ctUp||x.ctSci)){var MW=globalThis.__ctMETAW||(globalThis.__ctMETAW=new Map()),mv={u:x.ctUp||0,s:x.ctSci||null};if(x.url)MW.set(k(x.url),mv);if(x.thumbnail&&x.ctUp)MW.set(x.thumbnail,mv);if(MW.size>3000)Array.from(MW.keys()).slice(0,1000).forEach(function(z){MW.delete(z)})}if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url);if(x&&x.url&&typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:null})});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctFix&&j.ctFix.q&&j.ctFix.j){var X=globalThis.__ctFIXW||(globalThis.__ctFIXW=new Map());X.set(j.ctFix.q,j.ctFix.j);if(X.size>50)X.delete(X.keys().next().value)}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
+var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&(x.ctUp||x.ctSci)){var MW=globalThis.__ctMETAW||(globalThis.__ctMETAW=new Map()),mv={u:x.ctUp||0,s:x.ctSci||null};if(x.url)MW.set(k(x.url),mv);if(x.thumbnail&&x.ctUp)MW.set(x.thumbnail,mv);if(MW.size>3000)Array.from(MW.keys()).slice(0,1000).forEach(function(z){MW.delete(z)})}if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.url){var R=globalThis.__ctPREFW||(globalThis.__ctPREFW=new Map());if(x.ctPref){R.set(k(x.url),x.ctPref);if(R.size>3000)R.delete(R.keys().next().value)}else R.delete(k(x.url))}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url);if(x&&x.url&&typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:null})});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctFix&&j.ctFix.q&&j.ctFix.j){var X=globalThis.__ctFIXW||(globalThis.__ctFIXW=new Map());X.set(j.ctFix.q,j.ctFix.j);if(X.size>50)X.delete(X.keys().next().value)}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
 var ev=function(n,d){return "event: "+n+NL+"data: "+JSON.stringify(d)+NL+NL};
 var sse=function(t){var j=JSON.parse(t);globalThis.__ctFALL=j.ctFall||"";var rs=Array.isArray(j.results)?j.results:[];var tm=Array.isArray(j.engineTimings)?j.engineTimings:[],s="";tm.forEach(function(x){s+=ev("engine-result",{engine:x.name,timing:x,results:rs,retry:false,attempt:0})});s+=ev("results-settled",{});s+=ev("done",{totalTime:j.totalTime||0,engineTimings:tm,relatedSearches:j.relatedSearches||[],totalPages:j.totalPages,imageQuery:j.imageQuery,imageQueryError:j.imageQueryError});return new Response(s,{status:200,headers:{"Content-Type":"text/event-stream"}})};
 var go=function(q,t){q=String(q||"").trim();if(/^(images|videos)$/.test(t||"")||!/^https?:\\/\\/\\S+$/i.test(q))return false;try{var x=new URL(q);if(x.host===location.host)return false;location.replace(x.href);return true}catch(e){return false}};try{var L=new URL(location.href);go(L.searchParams.get("q"),L.searchParams.get("type"))}catch(e){}
@@ -18286,7 +18290,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v311): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v312): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

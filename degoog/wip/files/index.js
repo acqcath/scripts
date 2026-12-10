@@ -5337,7 +5337,7 @@ export const googleLead = (result, q = "") => {
   // Google didn't answer: degoog's order (its own index) is the base position (leadScore)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; return x.r; });
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; x.r.ctPref = x.why.includes("pref") ? "prefer" : x.why.includes("low") ? "lower" : undefined; return x.r; });
   if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
   if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
   return led;

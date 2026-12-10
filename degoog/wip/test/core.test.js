@@ -545,3 +545,10 @@ test("aiSize: Steps for how-tos, Short for facts, Medium for explanations, overv
   expect(k("cardamom")).toBe("medium");
   expect(k("ecoflow river3")).toBe("medium");
 });
+test("page plan: a Prefer/Lower the server already scored is not grouped again (task 86 e)", () => {
+  const items = () => [R("https://one.org/a", "first page here"), { ...R("https://low.com/a", "lowered but fits"), scored: "lower" }, { ...R("https://pref.com/a", "preferred weak fit"), scored: "prefer" }];
+  const urls = (prefs) => C.planPage(items(), C.listCtx("zzz qqq www eee", psl, prefs)).shown.map((r) => r.site);
+  expect(urls({ "low.com": "lower", "pref.com": "prefer" })).toEqual(["one.org", "low.com", "pref.com"]); // server's order stays
+  expect(urls({ "low.com": "prefer" })).toEqual(["low.com", "one.org", "pref.com"]); // tapped since: groups again
+  expect(urls({ "one.org": "lower" })).toEqual(["low.com", "pref.com", "one.org"]); // a rule the server did not count
+});
