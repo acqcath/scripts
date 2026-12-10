@@ -459,3 +459,92 @@ Alex (2026-12-10): "also maybe 1200 should be 1.2k instead smth like that. 10348
 - Mockups: phone tab row is a swipe row (upstream #results-tabs overflow-x:auto), ⚑ and gear sit in the header, not in the tab row.
 
 2026-12-10: Round 3 APPROVED (Alex: "i loike it. just implement everything now and make sure its fast as fuck"). Build brief: wip/ROUND3-BUILD.md.
+
+## Round 4 (2026-12-10): top box rethink, PROPOSED, NOT approved, build nothing yet (NEXT task 74; boards = artifact "Top box round 4", link at the end of this section)
+Alex, word for word: "keep rethinking the snippet seriously. it needs to be better and right now theyre not all answering what i actually need from them"; "idk why the AI thing is 4 lines"; "speed and reliability and best results, accurate, well sourced, relevant, something i actually want to know".
+Inputs: the ⚑ notes recorded in NEXT.md tasks 41/42/38/72 and the rounds above (a lane can't read the saved reports themselves: they live on the PC), and the status feed at v278 (2026-12-10 ~09:20 UTC: `spd`, `fill`, `actw`, `ladder`). Placeholders in the boards are made up; the numbers below are measured.
+
+### 4.1 What Alex wanted from the box, search by search
+| search / ⚑ | what he wanted first | what the box gave |
+|---|---|---|
+| "golden gate bridge height" (41b) | the height | the bridge card; height is one row among 5 (rule 2: same card whatever the wording) |
+| "iphone 16 price", "dbr10 weight" (41b) | the price / the weight | the card; Price filled on 8 of 72 product cards |
+| perfume search (41d) | the perfume (product) | a card about a plant (fixed v234: now no card -> AI answer) |
+| "apple watch band" (41d) | bands to buy | Apple Inc. card (fixed v234: no card) |
+| "ecoflow river3", phone | price, capacity, the specs that matter | "At a glance" + Made by / Released |
+| steelers score (Round 2) | the live score | no live card yet (rule 5, not built) |
+| "something" (Beatles), 1796760666629 | the song, and lyrics / listen | Artist / Released card; font too big |
+| "cardamom", PC, 1796688068316 | what it is and what it's used for | box text looked broken |
+| 1796669106550, phone | the answer the results below already had | the box failed |
+| 1796637321767 | an answer, never "no answer" | "no answer" |
+| 1796637404340 | correct text; "read more" that adds | mistakes; "read more" only repeated |
+| 1796705194546, 1796682028643 | enough info, follow-ups like Gemini | weak, far too little |
+| 1796849603089, 1796863713827 (PC, product) | a Gemini-like overview | a 3-line "✦ AI summary" with Hide AI; he tapped the switch 8 times in 9 s looking for it |
+| 1796889660859 | facts he doesn't have yet | question lines restating the search |
+| "why is it called X" (v26x) | the reason, one sentence | generic pages first (fixed in results, not in the box) |
+| "ephemeral def" | the meaning | slot loaded empty over the card (fixed) |
+| mercury / Sinatra / "dune" | the main meaning's card, other meanings one tap away | built (Round 2 rule 1) |
+
+Feed (v278): Web box on screen p50 3.7 s / p90 22.2 s on PC (n 324), 2.4 s / 17.1 s on phone (n 135), while first results are 1.0 s / 0.9 s. The box was still loading at 30 s on 86 of 324 PC searches (27%) and 29 of 135 phone (21%). The model writing it is Qwen3-1.7B (chat 4.9 s per answer; 10.4 s median at v213). Card fields people want most fill worst: product Price 8/72, business Hours 6/40 and Rating 3/40, song Album 17/78 and Length 1/78, book Author 5/13, company CEO 5/23; model-filled cards: 1 in the whole sample. What people search next after a name (actw, 24 names per kind): song "lyrics" 22/24, recipe "recipe" 17/20, show "cast" 12/21, software "download" 12/22; every other kind has no word over 60%.
+
+Three causes, in order of harm:
+1. The AI part is slow and often never arrives (a fifth to a quarter of searches at 30 s) and is written by a 1.7B model (mistakes, thin). No layout can fix that; it is serving + model (task 42).
+2. The box answers "what is this thing", not "what did I ask": the asked field is a row like any other, and the rows are the easy ones (Released, Made by), not the wanted ones (price, hours, lyrics).
+3. The AI box is a fixed 4 lines whatever the question: too long for "how tall", too short for "why", so it is cut or padded.
+
+### 4.2 Per intent: the one thing a reader wants first, and today
+| intent | wanted first | today | gives it? |
+|---|---|---|---|
+| fact ("x height", "when did", "how old") | the value, one line, sourced | the thing's card (value buried) or 4 AI lines after 3.7 s | partly |
+| person | who they are + known for, alive/age | Born / Died / Occupation / Known for (Known for 19/35) | mostly |
+| thing (song, film, book, software, game) | its main next step: lyrics, latest version + download, where to watch | wiki facts; no action yet (task 24) | no for song/software |
+| how-to | the steps, numbered, short | 3 AI lines or nothing | no |
+| compare (x vs y) | the 2-4 differences that decide it | 3 AI lines; compare card not built | no |
+| product | price (range), rating, 3 specs that matter | Made by / Released; Price 8/72 | no |
+| place / business | open now + today's hours, address | Address / Phone; Hours 6/40 | half |
+| question (why, explain) | the answer in one sentence, then why | 4 AI lines, slow, errors | weakly |
+| ambiguous | main meaning's card, others one tap | pill row + first meaning's card | yes |
+| navigation ("reddit") | the site, no box | no box | yes |
+
+### 4.3 Decisions: options, why the losers lose, pick
+D1. Answering the asked part (search names a field of the thing: height, price, age, hours, length, version...)
+- A. Today (rule 2): the same card whatever the wording. Loses: the asked value sits in row 2-5 at the same weight; Alex has to find it.
+- B. PICK: same card, same rows, same height; the asked field moves to row 1 and its value is bold. Consistency kept (no new piece, nothing moves after paint: the field is known from the search words before the card draws). Matched to the card's own labels + their synonyms (CARD_KINDS); no match = card as today.
+- C. A separate lead line above the card ("227 m"). Loses: a box that is a line taller on some wordings than others (Round 2: same kind = same height), and the value is shown twice.
+- D. The value as the name line ("227 m · Golden Gate Bridge height"). Loses: breaks the name line's one job; long values wrap.
+Taste call for Alex: B vs C.
+
+D2. The AI answer's size ("idk why the AI thing is 4 lines": it was only so a late answer never moves the results)
+- A. Today (rule 8): exactly 4 lines (3 text + follow-up field), Show more. Loses: one size for "how tall is x" and "why did rome fall"; short answers pad or close (results jump up), long ones are cut mid-thought.
+- B. PICK: a length class from the search words, decided on the device at once (same predictor as task 76), reserved at first paint at its final height, and the model told the budget in words: short (fact, who/when/where, yes-no, define) 2 lines; explain (why, how does, what is <idea>) 5 lines; steps (how to) up to 6 numbered lines; compare = the compare rows; open (product overview, "best x", broad question) 6 lines. Plus the follow-up line under each. Text past the budget = Show more (your tap grows it); never grows by itself. Kill signal: over 100 real AI answers, class right (answer fills 75-100% of the slot) under 80% of the time or mean shift over 24 px -> back to A.
+- C. First sentence at once, the rest streamed and the box growing as it comes. Loses: the results below move on every line (rule 11, "late data never makes a box taller").
+- D. Always 2 lines + Show more. Loses: a "why" needs a tap every time; that's the "far too little info" report.
+- E. AI answer below the first 2-3 results, any length. Loses: the best answer isn't first; on phone it's under the fold.
+Streaming inside B: the reserved slot fills sentence by sentence as each passes its source check (D3); first sentence = the direct answer.
+Taste call for Alex: the class heights (2/5/6/6), and B vs A.
+
+D3. Sourced ("well sourced"; task 41 rule: every value checked against a page)
+- A. Today: facts are checked; AI sentences are not. Loses: the "mistakes in the text" report.
+- B. A source line under the answer. Loses: Alex rejected it ("No source line or result counts", task 42).
+- C. PICK: every AI sentence is checked against the result it cites before it is shown (names and numbers must appear in that result; the rest must score above the reranker's cut against that result's text, the reranker already loaded on the GPU); a sentence that fails is dropped, never shown then removed. Each shown sentence ends with that result's site icon (16 px, inline, no extra line); tap = scroll to that result and light it up (same as rule 13 "tap a fact"). Latency: one reranker pass per sentence while the next one is written (to measure in the gate; nothing new leaves the PC).
+- D. Same check, no visible mark, tap a sentence to see its result. Loses: nothing tells Alex it's sourced, and tapping text to find out is a hidden gesture.
+Taste call for Alex: C (icons) vs D (invisible).
+
+D4. "Dropped" cards (results disagree on the thing or its kind, v234 gate)
+- A. Today: no card, the AI answer instead. Keep, with D3 (now sourced) and D2 (right size).
+- B. Show the card of whatever most results are about anyway. Loses: that is exactly the perfume -> plant ⚑; a card is a claim "this is the thing", and the gate failing means we can't back it.
+- C. PICK = A + D3: the AI answer from the top results, every sentence checked; a value the results disagree on is shown as their range ("828-830 m"), Round 2 rule 6. The best-sourced answer is what C already is.
+
+D5. Wanted fields first (not taste: data)
+- Each kind's rows are ordered by what is searched next / asked (actw, the reports), not by what fills easily: product Price, Rating, then the specs; business Open now + today's hours, Address; song Artist, Album + the Lyrics action (22/24, task 24); software Latest version + Download action (12/22 is under 60%: no action, version first); recipe Total time, Serves (the recipe itself is the top result). A row with no value drops (as now).
+- Fill gaps are a root cause to fix, not a look: Price 8/72 and Hours 6/40 come from the results' own JSON-LD/offers only (no new site asked: privacy); task 41(e) finds why they miss.
+
+D6. Never wait, never fail (not taste: required before any of the above ships)
+- The page never waits on the model (already true); the reserved slot is the only thing that does.
+- 27%/21% of boxes still loading at 30 s is the worst defect the box has. Task 42 first: a serving stack that streams (first words < 1 s, >= 40 words/s on the PC's GPU) and the never-fail chain (rule 8). D2's sizing ships only with it: a 6-line reserved slot that stays empty for 20 s is worse than today.
+
+### 4.4 What this changes (if Alex approves)
+- Rule 2: the card stays the same card; the asked field leads it (D1).
+- Rule 8: "exactly 4 lines" replaced by D2's length classes; D3's checked sentences with site icons; everything else in rule 8 stays (never fails, Load again last).
+- Task 42: builds D2 + D3 + D6 (serving + model first, measured). Task 24: song action Lyrics (only kind over 60% besides recipe, whose top result already is a recipe). Task 72: spare lines follow D3 (every line traced to a result). Task 41(e): D5's fill gaps. Task 38 is untouched by this round.
+Boards: https://claude.ai/artifact/Ai21rpPix6bKwtZeR52VQW (artifact "Top box round 4": every decision drawn as today vs each option, pick marked; source kept in no repo file, re-publish from the control chat by URL if it needs changes). Taste calls for Alex: D1 (B asked row first vs C lead line), D2 (length classes and their heights vs today's 4 lines), D3 (C site icons vs D invisible). D4-D6 are data/reliability picks.
