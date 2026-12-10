@@ -1554,9 +1554,36 @@ export const espnGame = (ev, sign) => {
   const comp = ev && Array.isArray(ev.competitions) && ev.competitions[0];
   if (!comp || !Array.isArray(comp.competitors) || comp.competitors.length !== 2) return null;
   const st = (comp.status || ev.status || {}).type || {};
-  const side = (c) => ({ abbr: String((c.team && c.team.abbreviation) || ""), name: String((c.team && (c.team.shortDisplayName || c.team.displayName)) || ""), logo: (() => { const t = c.team || {}; const l = t.logo || (Array.isArray(t.logos) && t.logos[0] && t.logos[0].href) || ""; return l && sign ? sign(l) : ""; })(), score: scoreOf(c), winner: c.winner === true, record: Array.isArray(c.record) ? String((c.record[0] && (c.record[0].displayValue || c.record[0].summary)) || "") : Array.isArray(c.records) ? String((c.records[0] && c.records[0].summary) || "") : "", home: c.homeAway === "home" });
+  const side = (c) => ({ id: String((c.team && c.team.id) || c.id || ""), lines: lineOf(c), abbr: String((c.team && c.team.abbreviation) || ""), name: String((c.team && (c.team.shortDisplayName || c.team.displayName)) || ""), logo: (() => { const t = c.team || {}; const l = t.logo || (Array.isArray(t.logos) && t.logos[0] && t.logos[0].href) || ""; return l && sign ? sign(l) : ""; })(), score: scoreOf(c), winner: c.winner === true, record: Array.isArray(c.record) ? String((c.record[0] && (c.record[0].displayValue || c.record[0].summary)) || "") : Array.isArray(c.records) ? String((c.records[0] && c.records[0].summary) || "") : "", home: c.homeAway === "home" });
   const [a, b] = comp.competitors.map(side);
-  return { state: String(st.state || ""), detail: String(st.shortDetail || st.detail || ""), date: String(ev.date || comp.date || ""), away: a.home ? b : a, home: a.home ? a : b };
+  const bc = [...(Array.isArray(comp.broadcasts) ? comp.broadcasts : []), ...(Array.isArray(comp.geoBroadcasts) ? comp.geoBroadcasts : [])].map((x) => x && ((x.media && x.media.shortName) || (Array.isArray(x.names) && x.names[0]) || "")).find(Boolean) || "";
+  return { id: String(ev.id || comp.id || ""), week: String((ev.week && ev.week.text) || ""), tv: String(bc), state: String(st.state || ""), detail: String(st.shortDetail || st.detail || ""), date: String(ev.date || comp.date || ""), away: a.home ? b : a, home: a.home ? a : b };
+};
+// Period scores ("linescores") as strings; the team schedule usually has none, the day's scoreboard has them
+const lineOf = (c) => (Array.isArray(c && c.linescores) ? c.linescores.map((x) => String(x && (x.displayValue ?? x.value) != null ? (x.displayValue ?? x.value) : "")).slice(0, 20) : []);
+// The day's scoreboard (ESPN's date is US Eastern), only for a live or just-finished game: period scores, the last
+// play and who has the ball, merged into the game. Missing pieces stay missing (the card draws without them).
+export const etDay = (t) => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t)).replace(/-/g, ""); } catch { return new Date(t - 5 * 3600000).toISOString().slice(0, 10).replace(/-/g, ""); } };
+export const boardMerge = (g, j) => {
+  const ev = j && Array.isArray(j.events) && j.events.find((e) => e && String(e.id) === g.id);
+  const comp = ev && Array.isArray(ev.competitions) && ev.competitions[0];
+  if (!comp || !Array.isArray(comp.competitors)) return { g, got: false };
+  const out = { ...g, away: { ...g.away }, home: { ...g.home } };
+  for (const c of comp.competitors) {
+    const s = out[c.homeAway === "home" ? "home" : "away"];
+    const ls = lineOf(c);
+    if (ls.length) s.lines = ls;
+    const sc = scoreOf(c);
+    if (sc) s.score = sc;
+    if (c.winner === true) s.winner = true;
+  }
+  const st = (comp.status || ev.status || {}).type || {};
+  if (st.state === "in" || st.state === "post") { out.state = st.state; out.detail = String(st.shortDetail || st.detail || out.detail); }
+  const si = comp.situation || {};
+  out.play = out.state === "in" ? String((si.lastPlay && si.lastPlay.text) || "").replace(/\s+/g, " ").trim().slice(0, 160) : "";
+  const pid = si.possession != null ? String(si.possession) : "";
+  out.poss = out.state === "in" && pid ? (pid === out.home.id ? "home" : pid === out.away.id ? "away" : "") : "";
+  return { g: out, got: !!(out.away.lines.length && out.home.lines.length) };
 };
 // Live game first; else the last game if it ended within 2 days; else the next one; else the last one
 export const pickGame = (events, now = Date.now()) => {
@@ -1583,9 +1610,21 @@ export const sportsFor = async (q, now = Date.now()) => {
   try {
     const evs = r.status === 200 ? JSON.parse(r.text).events : null;
     const ev = evs ? pickGame(evs, now) : null;
-    const g = ev && espnGame(ev, _sign);
-    if (g) v = { ...g, league: t.tag, team: t.abbr };
-    why("sports", r.status !== 200 ? `ESPN schedule ${r.status ? `http ${r.status}` : "no answer"}` : !Array.isArray(evs) ? "schedule has no events list" : !ev ? `no game among ${evs.length} events` : !g ? "game has no two teams" : !(g.away.logo || g.home.logo) ? (_sign ? "no team logos" : "no image signer") : "ok");
+    let g = ev && espnGame(ev, _sign);
+    // Round 5 sports (task 85): the day's scoreboard for a live or just-finished game (line score, last play)
+    let board = "";
+    if (g && g.id && (g.state === "in" || (g.state === "post" && now - Date.parse(g.date) < 30 * 3600000))) {
+      const b = await net(`${ESPN}/${t.league}/scoreboard?dates=${etDay(Date.parse(g.date))}`, { timeout: 2500, max: 8_000_000, accept: "application/json", headers: QV_UA, imp: true });
+      try { const m = b.status === 200 ? boardMerge(g, JSON.parse(b.text)) : null; if (m) g = m.g; board = !m ? ` · scoreboard ${b.status ? `http ${b.status}` : "no answer"}` : m.got ? " · line score" : " · scoreboard has no line score"; } catch { board = " · scoreboard not JSON"; }
+    }
+    if (g) {
+      // Last and next game (the card's team view when there's no game today) and the team's standing
+      const tm = (JSON.parse(r.text).team) || {};
+      const xs = evs.map((e) => ({ e, st: ((((e.competitions || [])[0] || {}).status || e.status || {}).type || {}).state, t: Date.parse(e.date) })).filter((x) => Number.isFinite(x.t));
+      const lastE = xs.filter((x) => x.st === "post").sort((a, b) => b.t - a.t)[0], nextE = xs.filter((x) => x.st === "pre" && x.t >= now - 6 * 3600000).sort((a, b) => a.t - b.t)[0];
+      v = { ...g, league: t.tag, team: t.abbr, teamName: t.nick || t.name, last: (lastE && espnGame(lastE.e, _sign)) || null, next: (nextE && espnGame(nextE.e, _sign)) || null, rec: String(tm.recordSummary || ""), stand: String(tm.standingSummary || "") };
+    }
+    why("sports", r.status !== 200 ? `ESPN schedule ${r.status ? `http ${r.status}` : "no answer"}` : !Array.isArray(evs) ? "schedule has no events list" : !ev ? `no game among ${evs.length} events` : !g ? "game has no two teams" : !(g.away.logo || g.home.logo) ? (_sign ? "no team logos" : "no image signer") : `ok${board}${v && v.stand ? "" : " · no standing"}`);
   } catch (e) { why("sports", `error: ${String(e && e.message || e).slice(0, 80)}`); }
   _games.set(t.id + t.league, { t: now, v });
   return v;

@@ -1561,9 +1561,36 @@ export const espnGame = (ev, sign) => {
   const comp = ev && Array.isArray(ev.competitions) && ev.competitions[0];
   if (!comp || !Array.isArray(comp.competitors) || comp.competitors.length !== 2) return null;
   const st = (comp.status || ev.status || {}).type || {};
-  const side = (c) => ({ abbr: String((c.team && c.team.abbreviation) || ""), name: String((c.team && (c.team.shortDisplayName || c.team.displayName)) || ""), logo: (() => { const t = c.team || {}; const l = t.logo || (Array.isArray(t.logos) && t.logos[0] && t.logos[0].href) || ""; return l && sign ? sign(l) : ""; })(), score: scoreOf(c), winner: c.winner === true, record: Array.isArray(c.record) ? String((c.record[0] && (c.record[0].displayValue || c.record[0].summary)) || "") : Array.isArray(c.records) ? String((c.records[0] && c.records[0].summary) || "") : "", home: c.homeAway === "home" });
+  const side = (c) => ({ id: String((c.team && c.team.id) || c.id || ""), lines: lineOf(c), abbr: String((c.team && c.team.abbreviation) || ""), name: String((c.team && (c.team.shortDisplayName || c.team.displayName)) || ""), logo: (() => { const t = c.team || {}; const l = t.logo || (Array.isArray(t.logos) && t.logos[0] && t.logos[0].href) || ""; return l && sign ? sign(l) : ""; })(), score: scoreOf(c), winner: c.winner === true, record: Array.isArray(c.record) ? String((c.record[0] && (c.record[0].displayValue || c.record[0].summary)) || "") : Array.isArray(c.records) ? String((c.records[0] && c.records[0].summary) || "") : "", home: c.homeAway === "home" });
   const [a, b] = comp.competitors.map(side);
-  return { state: String(st.state || ""), detail: String(st.shortDetail || st.detail || ""), date: String(ev.date || comp.date || ""), away: a.home ? b : a, home: a.home ? a : b };
+  const bc = [...(Array.isArray(comp.broadcasts) ? comp.broadcasts : []), ...(Array.isArray(comp.geoBroadcasts) ? comp.geoBroadcasts : [])].map((x) => x && ((x.media && x.media.shortName) || (Array.isArray(x.names) && x.names[0]) || "")).find(Boolean) || "";
+  return { id: String(ev.id || comp.id || ""), week: String((ev.week && ev.week.text) || ""), tv: String(bc), state: String(st.state || ""), detail: String(st.shortDetail || st.detail || ""), date: String(ev.date || comp.date || ""), away: a.home ? b : a, home: a.home ? a : b };
+};
+// Period scores ("linescores") as strings; the team schedule usually has none, the day's scoreboard has them
+const lineOf = (c) => (Array.isArray(c && c.linescores) ? c.linescores.map((x) => String(x && (x.displayValue ?? x.value) != null ? (x.displayValue ?? x.value) : "")).slice(0, 20) : []);
+// The day's scoreboard (ESPN's date is US Eastern), only for a live or just-finished game: period scores, the last
+// play and who has the ball, merged into the game. Missing pieces stay missing (the card draws without them).
+export const etDay = (t) => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t)).replace(/-/g, ""); } catch { return new Date(t - 5 * 3600000).toISOString().slice(0, 10).replace(/-/g, ""); } };
+export const boardMerge = (g, j) => {
+  const ev = j && Array.isArray(j.events) && j.events.find((e) => e && String(e.id) === g.id);
+  const comp = ev && Array.isArray(ev.competitions) && ev.competitions[0];
+  if (!comp || !Array.isArray(comp.competitors)) return { g, got: false };
+  const out = { ...g, away: { ...g.away }, home: { ...g.home } };
+  for (const c of comp.competitors) {
+    const s = out[c.homeAway === "home" ? "home" : "away"];
+    const ls = lineOf(c);
+    if (ls.length) s.lines = ls;
+    const sc = scoreOf(c);
+    if (sc) s.score = sc;
+    if (c.winner === true) s.winner = true;
+  }
+  const st = (comp.status || ev.status || {}).type || {};
+  if (st.state === "in" || st.state === "post") { out.state = st.state; out.detail = String(st.shortDetail || st.detail || out.detail); }
+  const si = comp.situation || {};
+  out.play = out.state === "in" ? String((si.lastPlay && si.lastPlay.text) || "").replace(/\s+/g, " ").trim().slice(0, 160) : "";
+  const pid = si.possession != null ? String(si.possession) : "";
+  out.poss = out.state === "in" && pid ? (pid === out.home.id ? "home" : pid === out.away.id ? "away" : "") : "";
+  return { g: out, got: !!(out.away.lines.length && out.home.lines.length) };
 };
 // Live game first; else the last game if it ended within 2 days; else the next one; else the last one
 export const pickGame = (events, now = Date.now()) => {
@@ -1590,9 +1617,21 @@ export const sportsFor = async (q, now = Date.now()) => {
   try {
     const evs = r.status === 200 ? JSON.parse(r.text).events : null;
     const ev = evs ? pickGame(evs, now) : null;
-    const g = ev && espnGame(ev, _sign);
-    if (g) v = { ...g, league: t.tag, team: t.abbr };
-    why("sports", r.status !== 200 ? `ESPN schedule ${r.status ? `http ${r.status}` : "no answer"}` : !Array.isArray(evs) ? "schedule has no events list" : !ev ? `no game among ${evs.length} events` : !g ? "game has no two teams" : !(g.away.logo || g.home.logo) ? (_sign ? "no team logos" : "no image signer") : "ok");
+    let g = ev && espnGame(ev, _sign);
+    // Round 5 sports (task 85): the day's scoreboard for a live or just-finished game (line score, last play)
+    let board = "";
+    if (g && g.id && (g.state === "in" || (g.state === "post" && now - Date.parse(g.date) < 30 * 3600000))) {
+      const b = await net(`${ESPN}/${t.league}/scoreboard?dates=${etDay(Date.parse(g.date))}`, { timeout: 2500, max: 8_000_000, accept: "application/json", headers: QV_UA, imp: true });
+      try { const m = b.status === 200 ? boardMerge(g, JSON.parse(b.text)) : null; if (m) g = m.g; board = !m ? ` · scoreboard ${b.status ? `http ${b.status}` : "no answer"}` : m.got ? " · line score" : " · scoreboard has no line score"; } catch { board = " · scoreboard not JSON"; }
+    }
+    if (g) {
+      // Last and next game (the card's team view when there's no game today) and the team's standing
+      const tm = (JSON.parse(r.text).team) || {};
+      const xs = evs.map((e) => ({ e, st: ((((e.competitions || [])[0] || {}).status || e.status || {}).type || {}).state, t: Date.parse(e.date) })).filter((x) => Number.isFinite(x.t));
+      const lastE = xs.filter((x) => x.st === "post").sort((a, b) => b.t - a.t)[0], nextE = xs.filter((x) => x.st === "pre" && x.t >= now - 6 * 3600000).sort((a, b) => a.t - b.t)[0];
+      v = { ...g, league: t.tag, team: t.abbr, teamName: t.nick || t.name, last: (lastE && espnGame(lastE.e, _sign)) || null, next: (nextE && espnGame(nextE.e, _sign)) || null, rec: String(tm.recordSummary || ""), stand: String(tm.standingSummary || "") };
+    }
+    why("sports", r.status !== 200 ? `ESPN schedule ${r.status ? `http ${r.status}` : "no answer"}` : !Array.isArray(evs) ? "schedule has no events list" : !ev ? `no game among ${evs.length} events` : !g ? "game has no two teams" : !(g.away.logo || g.home.logo) ? (_sign ? "no team logos" : "no image signer") : `ok${board}${v && v.stand ? "" : " · no standing"}`);
   } catch (e) { why("sports", `error: ${String(e && e.message || e).slice(0, 80)}`); }
   _games.set(t.id + t.league, { t: now, v });
   return v;
@@ -7564,8 +7603,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v305
-const CT_VER = "v305";
+// clean-titles v306
+const CT_VER = "v306";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8999,14 +9038,41 @@ const cmuAnswer = (c, course, fces) => {
   return { kind: "cmu", label: "CMU Courses", title: `${c.id} ${course.name}`, href: `https://cmucourses.com/course/${c.id}`, parts, sem: agg ? agg.sem : "", profs, prof: !!c.prof, copy: "" };
 };
 
-// ----- Sports card from the server's ESPN game ({state pre|in|post, detail, date, away, home, league}) -----
+// ----- Sports card (Round 5 5.1.3, task 85) from the server's ESPN game ({state pre|in|post, detail, date, away, home,
+// league, week, tv, play, poss, last, next, rec, stand}) -----
+// Two views, one frame (head + meta right, one piece, facts): "game" = a live game, one that started in the last 24 h
+// (tonight / last night) or one starting in the next 16 h (today): the two scores in value size, records under the
+// names, line score; "team" = no game today: Last and Next rows (opponent, result or date + TV) and the standing.
+const spDay = (t, now, time) => {
+  const d = new Date(t), n = new Date(now);
+  const same = (x, y) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+  const tm = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const day = same(d, n) ? "Today" : same(d, new Date(now + 86400000)) ? "Tomorrow" : same(d, new Date(now - 86400000)) ? "Yesterday" : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return time ? `${day} ${tm}` : day;
+};
+const spDash = (x) => String(x || "").replace(/-/g, "–");
 const sportsAnswer = (g, now = Date.now()) => {
   if (!g || !g.away || !g.home || !g.away.abbr || !g.home.abbr || !["pre", "in", "post"].includes(g.state)) return null;
-  const t = Date.parse(g.date);
-  const when = Number.isFinite(t) ? new Date(t).toLocaleString("en-US", g.state === "pre" ? { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", month: "short", day: "numeric" }) : "";
-  const status = g.state === "in" ? (g.detail || "Live") : g.state === "post" ? (g.detail || "Final") : "Next game";
-  const rec = [g.away, g.home].filter((x) => x.record).map((x) => `${x.abbr} ${x.record.replace(/-/g, "–")}`).join(" · ");
-  return { kind: "sports", label: g.league || "", live: g.state === "in", status, teams: [g.away, g.home], showScore: g.state !== "pre", detail: [when, rec].filter(Boolean).join(" · "), copy: g.state === "pre" ? "" : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr}` };
+  const t = Date.parse(g.date), ok = Number.isFinite(t);
+  const side = (x) => ({ abbr: x.abbr, name: x.name || x.abbr, logo: x.logo || "", score: x.score || "", winner: !!x.winner, record: spDash(x.record) });
+  const teams = [side(g.away), side(g.home)];
+  const game = g.state === "in" || (ok && g.state === "post" && now - t < 24 * 3600000) || (ok && g.state === "pre" && t - now < 16 * 3600000);
+  const mine = (e) => (e.home.abbr === g.team ? [e.home, e.away] : e.away.abbr === g.team ? [e.away, e.home] : null);
+  const row = (e, last) => {
+    const m = e && mine(e), et = e && Date.parse(e.date);
+    if (!m || !Number.isFinite(et)) return null;
+    const [me, op] = m;
+    return { opp: { abbr: op.abbr, name: op.name || op.abbr, logo: op.logo || "" }, at: me === e.home ? "vs" : "at", res: last ? (me.winner ? "W" : op.winner ? "L" : "T") : "", score: last ? `${me.score}–${op.score}` : "", when: last ? spDay(et, now, false) : [spDay(et, now, true), e.tv].filter(Boolean).join(" · ") };
+  };
+  const last = row(g.last, true), next = row(g.next, false);
+  if (!game && (last || next)) {
+    return { kind: "sports", mode: "team", label: [g.league, g.teamName || g.team].filter(Boolean).join(" · "), status: "ESPN", live: false, teams, last, next, stand: [spDash(g.rec), g.stand].filter(Boolean).join(" · "), copy: "" };
+  }
+  // Line score: periods + T, only when both teams have the same number of periods
+  const la = Array.isArray(g.away.lines) ? g.away.lines : [], lh = Array.isArray(g.home.lines) ? g.home.lines : [];
+  const lines = g.state !== "pre" && la.length && la.length === lh.length ? { heads: [...la.map((_, i) => String(i + 1)), "T"], rows: [[g.away.abbr, ...la, g.away.score], [g.home.abbr, ...lh, g.home.score]] } : null;
+  const status = g.state === "in" ? (g.detail || "Live") : g.state === "post" ? (g.detail || "Final") : [ok ? spDay(t, now, true) : "", g.tv].filter(Boolean).join(" · ") || "Next game";
+  return { kind: "sports", mode: "game", label: [g.league, g.week].filter(Boolean).join(" · "), live: g.state === "in", status, teams, showScore: g.state !== "pre", lines, play: g.state === "in" ? String(g.play || "") : "", poss: g.state === "in" ? String(g.poss || "") : "", copy: g.state === "pre" ? "" : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr}` };
 };
 
 // ----- Weather card (Round 5 5.1.2, task 85) from the server's /wx ({place, at, now, hours, days}, °C) -----
@@ -13667,26 +13733,7 @@ const ansCard = (a) => {
     box.append(v);
   }
   if (a.detail && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
-  if (a.kind === "sports") {
-    // Label line: "NFL · Final" or "NFL · ● Live · Q3 4:12" (pulsing red dot); then logos, teams and scores
-    const l = box.querySelector(".ct-ans-l");
-    l.textContent = `${a.label} · `;
-    if (a.live) l.append(mk("span", "ct-live-dot"), "Live · ");
-    l.append(mk("span", "ct-sp-status", a.status));
-    const row = mk("div", "ct-sp");
-    a.teams.forEach((t, i) => {
-      const side = mk("span", `ct-sp-team${t.winner ? " ct-win" : ""}`);
-      const logo = mk("span", "ct-sp-logo");
-      if (t.logo) { const im = new Image(); im.alt = ""; im.decoding = "async"; im.onload = () => im.classList.add("ct-on"); im.src = t.logo; logo.append(im); }
-      side.append(logo, mk("span", "ct-sp-abbr", t.abbr));
-      if (a.showScore) side.append(mk("span", "ct-sp-score", t.score));
-      if (i === 0) side.classList.add("ct-sp-away");
-      row.append(side);
-      if (i === 0) row.append(mk("span", "ct-sp-dash", a.showScore ? "–" : "at"));
-    });
-    box.append(row);
-    if (a.detail) box.append(mk("div", "ct-ans-detail", a.detail));
-  }
+  if (a.kind === "sports") spBody(box, a);
   if (a.kind === "cmu") {
     // Facts line: "12 units · 14.3 hrs/wk · 4.0 ★★★★☆ · prereq 15-122"; people line: "Spring 2026 · Railing 4.3 · +N"
     const facts = mk("div", "ct-ans-detail ct-fit ct-fit-drop");
@@ -13809,6 +13856,70 @@ const stkChart = (wrap, a) => {
   wrap.append(mk("span", "ct-stk-x"), mk("span", "ct-stk-pt"));
   wrap._xy = { X, Y };
 };
+// ===== Sports card (Round 5 5.1.3, task 85): head "NFL · Week 15" + status at the right (red dot "Q3 4:12" live,
+// "Final", "Today 1:00 PM · CBS"); game view = logos 32 px, names (abbreviations on phones) with records under them and
+// the two scores in value size, then the line score and, live, the last play; team view = Last / Next rows + standing.
+// spFill redraws everything under the head in place (the live refresh), so the head and the box never move.
+const spLogo = (u, cls) => {
+  const logo = mk("span", cls);
+  if (u) { const im = new Image(); im.alt = ""; im.decoding = "async"; im.onload = () => im.classList.add("ct-on"); im.src = u; logo.append(im); }
+  return logo;
+};
+const spFill = (box, a) => {
+  box.querySelectorAll(":scope > .ct-sp-body").forEach((x) => x.remove());
+  const body = mk("div", "ct-sp-body");
+  if (a.mode === "team") {
+    for (const [k, r] of [["Last", a.last], ["Next", a.next]]) {
+      if (!r) continue;
+      const row = mk("div", "ct-sp-row");
+      const opp = mk("span", "ct-sp-opp");
+      opp.append(`${r.at} `, spLogo(r.opp.logo, "ct-sp-logo ct-sp-sm"), mk("span", "ct-sp-nm", r.opp.name), mk("span", "ct-sp-abbr", r.opp.abbr));
+      const res = mk("span", "ct-sp-res");
+      if (r.res) res.append(mk("span", `ct-sp-wl ct-sp-${r.res.toLowerCase()}`, r.res), ` ${r.score}`);
+      row.append(mk("span", "ct-sp-k", k), opp, res, mk("span", "ct-sp-when", r.when));
+      body.append(row);
+    }
+    if (a.stand) body.append(mk("div", "ct-sp-stand", a.stand));
+    box.append(body);
+    return;
+  }
+  const row = mk("div", "ct-sp");
+  a.teams.forEach((t, i) => {
+    const side = mk("span", `ct-sp-team${t.winner ? " ct-win" : ""}${i === 0 ? " ct-sp-away" : " ct-sp-home"}`);
+    const nm = mk("span", "ct-sp-who");
+    const top = mk("span", "ct-sp-n");
+    top.append(mk("span", "ct-sp-nm", t.name), mk("span", "ct-sp-abbr", t.abbr));
+    if (a.poss === (i === 0 ? "away" : "home")) { const p = mk("span", "ct-sp-poss", "●"); p.title = "Has the ball"; top.append(p); }
+    nm.append(top, mk("span", "ct-sp-rec", t.record));
+    side.append(spLogo(t.logo, "ct-sp-logo"), nm);
+    row.append(side);
+  });
+  const mid = mk("span", "ct-sp-mid");
+  if (a.showScore) mid.append(mk("span", `ct-sp-score${a.teams[0].winner ? " ct-win" : ""}`, a.teams[0].score), mk("span", "ct-sp-dash", "–"), mk("span", `ct-sp-score${a.teams[1].winner ? " ct-win" : ""}`, a.teams[1].score));
+  else mid.append(mk("span", "ct-sp-dash", "at"));
+  row.insertBefore(mid, row.lastChild);
+  body.append(row);
+  if (a.lines) {
+    const tb = mk("table", "ct-sp-ls"), hd = mk("tr", "");
+    hd.append(mk("th", "", ""), ...a.lines.heads.map((h) => mk("th", "", h)));
+    tb.append(hd);
+    for (const r of a.lines.rows) { const tr = mk("tr", ""); tr.append(mk("th", "", r[0]), ...r.slice(1).map((v) => mk("td", "", v))); tb.append(tr); }
+    body.append(tb);
+  }
+  if (a.play) body.append(mk("div", "ct-sp-play", a.play));
+  box.append(body);
+};
+const spBody = (box, a) => {
+  box._sp = a;
+  const label = box.querySelector(".ct-ans-label");
+  label.classList.add("ct-wx-head");
+  label.querySelector(".ct-ans-l").textContent = a.label;
+  const st = mk("span", "ct-wx-src ct-sp-st");
+  if (a.live) st.append(mk("span", "ct-live-dot"));
+  st.append(mk("span", "ct-sp-status", a.status));
+  label.append(st);
+  spFill(box, a);
+};
 const stkBody = (box, label, a) => {
   box._stk = a;
   label.classList.add("ct-wx-head");
@@ -13926,8 +14037,8 @@ const livePoll = (key, q) => {
     const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=sports]");
     if (!a || !box || searchId() !== key) return;
     ansVal = a;
-    box.querySelectorAll(".ct-sp-score").forEach((el, i) => { el.textContent = a.teams[i].score; });
-    box.querySelectorAll(".ct-sp-team").forEach((el, i) => el.classList.toggle("ct-win", !!a.teams[i].winner));
+    box._sp = a;
+    spFill(box, a);
     const st = box.querySelector(".ct-sp-status");
     if (st) st.textContent = a.status;
     if (!a.live) box.querySelector(".ct-live-dot")?.remove(); else livePoll(key, q);
@@ -16438,18 +16549,52 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-fit > [hidden] { display: none; }
 @media (max-width: 767px) { .ct-fn { display: none; } }
 
-/* Sports card: logos are the image anchors (fixed 28px boxes, shown once decoded), scores in tabular digits */
-.ct-sp { display: flex; align-items: center; gap: 14px; margin-top: 4px; font-size: 24px; line-height: 32px; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ct-sp-team { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+/* ===== Sports card (Round 5 5.1.3, task 85): flat like every answer; head row = the weather/stock head (title size,
+   status at the right). Game view: grid away | scores | home so the scores sit centred whatever the names' widths;
+   logos 32 px (fixed boxes, shown once decoded); scores in value size V1 (40/48 PC, 36/44 phone, tabular), loser grey;
+   names on PC, abbreviations on phones (two names + two value scores don't fit 328 px); records 13 px under the names.
+   Line score: 13/18 table, T column in primary. Team view: Last / Next rows 15/20 in four aligned columns. ===== */
+.ct-sp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 48px; margin-top: 8px; white-space: nowrap; }
+.ct-sp-team { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-secondary); }
 .ct-sp-team.ct-win { color: var(--text-primary); }
-.ct-sp-away { flex-direction: row; }
-.ct-sp-team:not(.ct-sp-away) { flex-direction: row-reverse; }
-.ct-sp-logo { display: inline-block; width: 28px; height: 28px; flex: none; }
-.ct-sp-logo img { width: 28px; height: 28px; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
+.ct-sp-home { flex-direction: row-reverse; text-align: right; }
+.ct-sp-who { display: flex; flex-direction: column; min-width: 0; }
+.ct-sp-n { overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 20px; }
+.ct-sp-rec { font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-sp-abbr { display: none; }
+.ct-sp-poss { margin: 0 4px; font-size: 9px; vertical-align: 2px; color: #f9e2af; }
+.ct-sp-logo { display: inline-block; width: 32px; height: 32px; flex: none; }
+.ct-sp-logo img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
 .ct-sp-logo img.ct-on { opacity: 1; }
-.ct-sp-abbr { font-size: 15px; line-height: 20px; }
-.ct-sp-score { min-width: 1.3em; text-align: center; }
-.ct-sp-dash { color: var(--text-secondary); font-size: 15px; }
+.ct-sp-mid { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
+.ct-sp-score { min-width: 1.2em; text-align: center; font-size: 40px; line-height: 48px; font-weight: 400; color: var(--text-secondary); }
+.ct-sp-score.ct-win { color: var(--text-primary); }
+.ct-sp-dash { color: var(--text-secondary); font-size: 15px; line-height: 20px; }
+.ct-sp-ls { margin-top: 12px; border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.ct-sp-ls th, .ct-sp-ls td { padding: 1px 0 1px 14px; text-align: center; font-weight: 400; min-width: 1.4em; }
+.ct-sp-ls tr > :first-child { padding-left: 0; text-align: left; }
+.ct-sp-ls tr:first-child th { color: var(--text-cite); }
+.ct-sp-ls td:last-child { color: var(--text-primary); }
+.ct-sp-play { margin-top: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.ct-sp-row { display: grid; grid-template-columns: 40px minmax(0, max-content) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 32px; margin-top: 8px; font-size: 15px; line-height: 20px; color: var(--text-primary); white-space: nowrap; }
+.ct-sp-k { color: var(--text-secondary); }
+.ct-sp-opp { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: var(--text-secondary); }
+.ct-sp-opp .ct-sp-nm, .ct-sp-opp .ct-sp-abbr { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; }
+.ct-sp-sm { width: 24px; height: 24px; }
+.ct-sp-res { font-variant-numeric: tabular-nums; }
+.ct-sp-wl.ct-sp-w { color: #a6e3a1; }
+.ct-sp-wl.ct-sp-l { color: #f38ba8; }
+.ct-sp-when { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); font-size: 13px; text-align: right; }
+.ct-sp-stand { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ct-sp-st { display: inline-flex; align-items: center; }
+@media (max-width: 767px) {
+  .ct-sp { gap: 8px; height: 44px; }
+  .ct-sp-team { gap: 8px; }
+  .ct-sp-nm { display: none; }
+  .ct-sp-abbr { display: inline; }
+  .ct-sp-score { font-size: 36px; line-height: 44px; }
+  .ct-sp-row { grid-template-columns: 36px minmax(0, max-content) auto minmax(0, 1fr); gap: 8px; }
+}
 /* ===== Weather card (Round 5 5.1.2, task 85; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
    answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
    the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
@@ -17663,7 +17808,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v305): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v306): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

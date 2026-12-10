@@ -1,5 +1,5 @@
-// clean-titles v305
-const CT_VER = "v305";
+// clean-titles v306
+const CT_VER = "v306";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1433,14 +1433,41 @@ const cmuAnswer = (c, course, fces) => {
   return { kind: "cmu", label: "CMU Courses", title: `${c.id} ${course.name}`, href: `https://cmucourses.com/course/${c.id}`, parts, sem: agg ? agg.sem : "", profs, prof: !!c.prof, copy: "" };
 };
 
-// ----- Sports card from the server's ESPN game ({state pre|in|post, detail, date, away, home, league}) -----
+// ----- Sports card (Round 5 5.1.3, task 85) from the server's ESPN game ({state pre|in|post, detail, date, away, home,
+// league, week, tv, play, poss, last, next, rec, stand}) -----
+// Two views, one frame (head + meta right, one piece, facts): "game" = a live game, one that started in the last 24 h
+// (tonight / last night) or one starting in the next 16 h (today): the two scores in value size, records under the
+// names, line score; "team" = no game today: Last and Next rows (opponent, result or date + TV) and the standing.
+const spDay = (t, now, time) => {
+  const d = new Date(t), n = new Date(now);
+  const same = (x, y) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+  const tm = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const day = same(d, n) ? "Today" : same(d, new Date(now + 86400000)) ? "Tomorrow" : same(d, new Date(now - 86400000)) ? "Yesterday" : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return time ? `${day} ${tm}` : day;
+};
+const spDash = (x) => String(x || "").replace(/-/g, "–");
 const sportsAnswer = (g, now = Date.now()) => {
   if (!g || !g.away || !g.home || !g.away.abbr || !g.home.abbr || !["pre", "in", "post"].includes(g.state)) return null;
-  const t = Date.parse(g.date);
-  const when = Number.isFinite(t) ? new Date(t).toLocaleString("en-US", g.state === "pre" ? { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", month: "short", day: "numeric" }) : "";
-  const status = g.state === "in" ? (g.detail || "Live") : g.state === "post" ? (g.detail || "Final") : "Next game";
-  const rec = [g.away, g.home].filter((x) => x.record).map((x) => `${x.abbr} ${x.record.replace(/-/g, "–")}`).join(" · ");
-  return { kind: "sports", label: g.league || "", live: g.state === "in", status, teams: [g.away, g.home], showScore: g.state !== "pre", detail: [when, rec].filter(Boolean).join(" · "), copy: g.state === "pre" ? "" : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr}` };
+  const t = Date.parse(g.date), ok = Number.isFinite(t);
+  const side = (x) => ({ abbr: x.abbr, name: x.name || x.abbr, logo: x.logo || "", score: x.score || "", winner: !!x.winner, record: spDash(x.record) });
+  const teams = [side(g.away), side(g.home)];
+  const game = g.state === "in" || (ok && g.state === "post" && now - t < 24 * 3600000) || (ok && g.state === "pre" && t - now < 16 * 3600000);
+  const mine = (e) => (e.home.abbr === g.team ? [e.home, e.away] : e.away.abbr === g.team ? [e.away, e.home] : null);
+  const row = (e, last) => {
+    const m = e && mine(e), et = e && Date.parse(e.date);
+    if (!m || !Number.isFinite(et)) return null;
+    const [me, op] = m;
+    return { opp: { abbr: op.abbr, name: op.name || op.abbr, logo: op.logo || "" }, at: me === e.home ? "vs" : "at", res: last ? (me.winner ? "W" : op.winner ? "L" : "T") : "", score: last ? `${me.score}–${op.score}` : "", when: last ? spDay(et, now, false) : [spDay(et, now, true), e.tv].filter(Boolean).join(" · ") };
+  };
+  const last = row(g.last, true), next = row(g.next, false);
+  if (!game && (last || next)) {
+    return { kind: "sports", mode: "team", label: [g.league, g.teamName || g.team].filter(Boolean).join(" · "), status: "ESPN", live: false, teams, last, next, stand: [spDash(g.rec), g.stand].filter(Boolean).join(" · "), copy: "" };
+  }
+  // Line score: periods + T, only when both teams have the same number of periods
+  const la = Array.isArray(g.away.lines) ? g.away.lines : [], lh = Array.isArray(g.home.lines) ? g.home.lines : [];
+  const lines = g.state !== "pre" && la.length && la.length === lh.length ? { heads: [...la.map((_, i) => String(i + 1)), "T"], rows: [[g.away.abbr, ...la, g.away.score], [g.home.abbr, ...lh, g.home.score]] } : null;
+  const status = g.state === "in" ? (g.detail || "Live") : g.state === "post" ? (g.detail || "Final") : [ok ? spDay(t, now, true) : "", g.tv].filter(Boolean).join(" · ") || "Next game";
+  return { kind: "sports", mode: "game", label: [g.league, g.week].filter(Boolean).join(" · "), live: g.state === "in", status, teams, showScore: g.state !== "pre", lines, play: g.state === "in" ? String(g.play || "") : "", poss: g.state === "in" ? String(g.poss || "") : "", copy: g.state === "pre" ? "" : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr}` };
 };
 
 // ----- Weather card (Round 5 5.1.2, task 85) from the server's /wx ({place, at, now, hours, days}, °C) -----
@@ -6101,26 +6128,7 @@ const ansCard = (a) => {
     box.append(v);
   }
   if (a.detail && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
-  if (a.kind === "sports") {
-    // Label line: "NFL · Final" or "NFL · ● Live · Q3 4:12" (pulsing red dot); then logos, teams and scores
-    const l = box.querySelector(".ct-ans-l");
-    l.textContent = `${a.label} · `;
-    if (a.live) l.append(mk("span", "ct-live-dot"), "Live · ");
-    l.append(mk("span", "ct-sp-status", a.status));
-    const row = mk("div", "ct-sp");
-    a.teams.forEach((t, i) => {
-      const side = mk("span", `ct-sp-team${t.winner ? " ct-win" : ""}`);
-      const logo = mk("span", "ct-sp-logo");
-      if (t.logo) { const im = new Image(); im.alt = ""; im.decoding = "async"; im.onload = () => im.classList.add("ct-on"); im.src = t.logo; logo.append(im); }
-      side.append(logo, mk("span", "ct-sp-abbr", t.abbr));
-      if (a.showScore) side.append(mk("span", "ct-sp-score", t.score));
-      if (i === 0) side.classList.add("ct-sp-away");
-      row.append(side);
-      if (i === 0) row.append(mk("span", "ct-sp-dash", a.showScore ? "–" : "at"));
-    });
-    box.append(row);
-    if (a.detail) box.append(mk("div", "ct-ans-detail", a.detail));
-  }
+  if (a.kind === "sports") spBody(box, a);
   if (a.kind === "cmu") {
     // Facts line: "12 units · 14.3 hrs/wk · 4.0 ★★★★☆ · prereq 15-122"; people line: "Spring 2026 · Railing 4.3 · +N"
     const facts = mk("div", "ct-ans-detail ct-fit ct-fit-drop");
@@ -6243,6 +6251,70 @@ const stkChart = (wrap, a) => {
   wrap.append(mk("span", "ct-stk-x"), mk("span", "ct-stk-pt"));
   wrap._xy = { X, Y };
 };
+// ===== Sports card (Round 5 5.1.3, task 85): head "NFL · Week 15" + status at the right (red dot "Q3 4:12" live,
+// "Final", "Today 1:00 PM · CBS"); game view = logos 32 px, names (abbreviations on phones) with records under them and
+// the two scores in value size, then the line score and, live, the last play; team view = Last / Next rows + standing.
+// spFill redraws everything under the head in place (the live refresh), so the head and the box never move.
+const spLogo = (u, cls) => {
+  const logo = mk("span", cls);
+  if (u) { const im = new Image(); im.alt = ""; im.decoding = "async"; im.onload = () => im.classList.add("ct-on"); im.src = u; logo.append(im); }
+  return logo;
+};
+const spFill = (box, a) => {
+  box.querySelectorAll(":scope > .ct-sp-body").forEach((x) => x.remove());
+  const body = mk("div", "ct-sp-body");
+  if (a.mode === "team") {
+    for (const [k, r] of [["Last", a.last], ["Next", a.next]]) {
+      if (!r) continue;
+      const row = mk("div", "ct-sp-row");
+      const opp = mk("span", "ct-sp-opp");
+      opp.append(`${r.at} `, spLogo(r.opp.logo, "ct-sp-logo ct-sp-sm"), mk("span", "ct-sp-nm", r.opp.name), mk("span", "ct-sp-abbr", r.opp.abbr));
+      const res = mk("span", "ct-sp-res");
+      if (r.res) res.append(mk("span", `ct-sp-wl ct-sp-${r.res.toLowerCase()}`, r.res), ` ${r.score}`);
+      row.append(mk("span", "ct-sp-k", k), opp, res, mk("span", "ct-sp-when", r.when));
+      body.append(row);
+    }
+    if (a.stand) body.append(mk("div", "ct-sp-stand", a.stand));
+    box.append(body);
+    return;
+  }
+  const row = mk("div", "ct-sp");
+  a.teams.forEach((t, i) => {
+    const side = mk("span", `ct-sp-team${t.winner ? " ct-win" : ""}${i === 0 ? " ct-sp-away" : " ct-sp-home"}`);
+    const nm = mk("span", "ct-sp-who");
+    const top = mk("span", "ct-sp-n");
+    top.append(mk("span", "ct-sp-nm", t.name), mk("span", "ct-sp-abbr", t.abbr));
+    if (a.poss === (i === 0 ? "away" : "home")) { const p = mk("span", "ct-sp-poss", "●"); p.title = "Has the ball"; top.append(p); }
+    nm.append(top, mk("span", "ct-sp-rec", t.record));
+    side.append(spLogo(t.logo, "ct-sp-logo"), nm);
+    row.append(side);
+  });
+  const mid = mk("span", "ct-sp-mid");
+  if (a.showScore) mid.append(mk("span", `ct-sp-score${a.teams[0].winner ? " ct-win" : ""}`, a.teams[0].score), mk("span", "ct-sp-dash", "–"), mk("span", `ct-sp-score${a.teams[1].winner ? " ct-win" : ""}`, a.teams[1].score));
+  else mid.append(mk("span", "ct-sp-dash", "at"));
+  row.insertBefore(mid, row.lastChild);
+  body.append(row);
+  if (a.lines) {
+    const tb = mk("table", "ct-sp-ls"), hd = mk("tr", "");
+    hd.append(mk("th", "", ""), ...a.lines.heads.map((h) => mk("th", "", h)));
+    tb.append(hd);
+    for (const r of a.lines.rows) { const tr = mk("tr", ""); tr.append(mk("th", "", r[0]), ...r.slice(1).map((v) => mk("td", "", v))); tb.append(tr); }
+    body.append(tb);
+  }
+  if (a.play) body.append(mk("div", "ct-sp-play", a.play));
+  box.append(body);
+};
+const spBody = (box, a) => {
+  box._sp = a;
+  const label = box.querySelector(".ct-ans-label");
+  label.classList.add("ct-wx-head");
+  label.querySelector(".ct-ans-l").textContent = a.label;
+  const st = mk("span", "ct-wx-src ct-sp-st");
+  if (a.live) st.append(mk("span", "ct-live-dot"));
+  st.append(mk("span", "ct-sp-status", a.status));
+  label.append(st);
+  spFill(box, a);
+};
 const stkBody = (box, label, a) => {
   box._stk = a;
   label.classList.add("ct-wx-head");
@@ -6360,8 +6432,8 @@ const livePoll = (key, q) => {
     const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=sports]");
     if (!a || !box || searchId() !== key) return;
     ansVal = a;
-    box.querySelectorAll(".ct-sp-score").forEach((el, i) => { el.textContent = a.teams[i].score; });
-    box.querySelectorAll(".ct-sp-team").forEach((el, i) => el.classList.toggle("ct-win", !!a.teams[i].winner));
+    box._sp = a;
+    spFill(box, a);
     const st = box.querySelector(".ct-sp-status");
     if (st) st.textContent = a.status;
     if (!a.live) box.querySelector(".ct-live-dot")?.remove(); else livePoll(key, q);

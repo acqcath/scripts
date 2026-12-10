@@ -354,7 +354,14 @@ test("server: sports: team names from ESPN's lists (search stays here), live > r
   expect(srv.pickGame([...evs, ev("2026-11-23T09:00Z", "in", 7, 3, "Q2 4:12")], now).date).toBe("2026-11-23T09:00Z");
   const g = srv.espnGame(evs[1], (u) => `/api/proxy/image?url=${encodeURIComponent(u)}&sig=x`);
   expect(g).toMatchObject({ state: "post", detail: "Final", home: { abbr: "PIT", score: "24", winner: true, record: "7-3" }, away: { abbr: "CLE", score: "17", winner: false } });
-  expect(g.home.logo.startsWith("/api/proxy/image?url=")).toBe(true);
+  expect(g.home.logo.startsWith("/api/proxy/image?url=")).toBe(true);  // Round 5: the day's scoreboard adds the line score, the last play and who has the ball (live only)
+  const g2 = { ...srv.espnGame({ ...evs[1], id: "401" }, null), away: { ...g.away, id: "5" }, home: { ...g.home, id: "23" } };
+  const board = { events: [{ id: "401", competitions: [{ status: { type: { state: "in", shortDetail: "Q4 2:00" } }, situation: { lastPlay: { text: "  J.Warren  run for 5  " }, possession: "23" }, competitors: [{ homeAway: "home", score: "24", linescores: [{ value: 7 }, { displayValue: "10" }] }, { homeAway: "away", score: "17", linescores: [{ value: 0 }, { value: 7 }] }] }] }] };
+  const m = srv.boardMerge(g2, board);
+  expect(m.got).toBe(true);
+  expect(m.g).toMatchObject({ state: "in", detail: "Q4 2:00", play: "J.Warren run for 5", poss: "home", home: { lines: ["7", "10"] }, away: { lines: ["0", "7"] } });
+  expect(srv.boardMerge(g2, { events: [] }).got).toBe(false);
+  expect(srv.etDay(Date.parse("2026-11-23T02:00:00Z"))).toBe("20261122");
 });
 
 test("server: knowledge panel data: type from P31, facts per type with labels, as-of, metric + imperial, signed photo", async () => {
