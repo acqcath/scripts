@@ -33,7 +33,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 18:25 Lanes started on degoog's cloud environment can't reach ntfy.sh (shell: proxy 403 "network settings don't allow this host"; WebFetch: ENOTFOUND), so task 19 (speed) is blocked twice now: every step needs the `spd` feed numbers. Allow it once and every lane can read the feed: **add ntfy.sh to the allowed hosts of the cloud environment degoog lanes run in (claude.ai/code > environment settings > Network)**
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
