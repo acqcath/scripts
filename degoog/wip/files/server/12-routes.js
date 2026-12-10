@@ -425,8 +425,11 @@ export const routes = [
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
-      const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
-      return jsonOut({ v, src, ld: ldFor(q) }); // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
+      // task 69: the results hook's run for this search when there is one (prodBundle), so the card is the same either way
+      return jsonOut(await prodBundle(q, async () => {
+        const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
+        return { v, src, ld: ldFor(q) }; // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
+      }));
     },
   },
   {
