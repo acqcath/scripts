@@ -144,7 +144,10 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
    change a figure here only from a measurement taken this way, and mark it measured or unverified.
    After every release, compare estimate vs took: if they differ by more than half, update the figure above in the
    same or the next PR (v178/v180 were estimated 14 and 7 min, took 1.5: nobody updated it until the user asked).
-0. Reports are one-way (the user, 2026-11-28): never answer one like a question. Fix and release every time; a report framed as a
+0. Reports are one-way (the user, 2026-11-28): never answer one like a question in the reports chat (nobody reads it). A
+   question in a note (Alex 2026-12-10: "all questions i ask here should always be answered in the main degoog control
+   whenever i next reply there") still gets fixed, AND its answer goes in the release PR as a NEXT.md "## Answers for
+   Alex" line (`- <UTC> ⚑ <id> "<question>": <answer>`), which the control chat gives on Alex's next message (CONTROL.md). Fix and release every time; a report framed as a
    question ("does this order make sense?") means: find what's actually wrong and make it better. Solve the core issue
    behind the feedback, not the literal suggestion.
    Every ask in a note gets done (audit 2026-12-04: two requests fell through). Split the note into its asks, one per

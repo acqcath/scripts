@@ -132,20 +132,19 @@ const edgeRow = (row) => {
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
 // v238 ⚑ (1796807093096, 1796807147982: on phone Images the line sat at the screen edge while pictures loaded, then
-// moved): ONE fixed place on every tab, like the tab row: its text starts where the tab labels' text starts. The tabs
-// are there before any result, so the line never waits for (or follows) what loads under it.
+// moved): ONE fixed place on every tab, taken from the tab row, which is there before any result, so the line never
+// waits for (or follows) what loads under it. v262 ⚑ (1796874833856: "wouldnt aligned be better?"): the place is the
+// first tab's BOX edge, not its label text (on phones the label sits 16 px inside its box, so the line stood 16 px in
+// from the results); on PC that box is pulled 1rem left of the column (custom.css), so it clamps to the line's own
+// column edge, where the results start. A sideways-scrolled tab row doesn't move it (its scroll is added back).
 const lineUp = () => {
   const fix = document.getElementById("ct-fix"), tabs = document.getElementById("results-tabs");
   if (!fix || !tabs) return;
   const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
-  const tn = lab && [...lab.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
-  if (!tn) return;
-  const r = document.createRange(); r.selectNodeContents(tn);
-  const want = r.getClientRects()[0];
-  if (!want) return;
+  if (!lab) return;
   // Measured from the box's own left edge, so whatever wraps it (main's padding, theme margins) can't add to it
-  const x = Math.round(want.left - fix.getBoundingClientRect().left);
-  if (Number.isFinite(x) && x >= 0 && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
+  const x = Math.max(0, Math.round(lab.getBoundingClientRect().left + (tabs.scrollLeft || 0) - fix.getBoundingClientRect().left));
+  if (Number.isFinite(x) && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
 };
 addEventListener("resize", () => requestAnimationFrame(lineUp), { passive: true });
 // Same search even if degoog tidied the address (e.g. dropped a #) meanwhile

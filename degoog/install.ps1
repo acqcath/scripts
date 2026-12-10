@@ -4013,6 +4013,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     }
   } catch {}
   try { thWarm(result, params); } catch {} // v243 (task 40): Images thumbnails start downloading to the PC now (server/17)
+  const fxP = fixWith(result, query, params, t0).catch(() => {}); // v262: alongside everything below, awaited before the end
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
@@ -4041,6 +4042,9 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
+    await fxP;
+    // v189 meantSwap searched what was meant: that is the line, whatever the typo check said
+    if (result.ctMeant && result.ctFix) delete result.ctFix;
     try { thWarm(result, params); } catch {} // a typo re-search or widen brought other pictures
     speedAdd(SPEED.hook, Date.now() - t0);
     try { spdHook(result, params, pk, Date.now() - t0, ph); } catch {}
@@ -4319,7 +4323,21 @@ globalThis.__ctPre = (query, params) => {
     if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
     const kn = kpQuery(q);
     if (kn) kpFor(kn).catch(() => {});
+    check(q).catch(() => {}); // v262: the typo check too, so it's in hand for the results (fixWith below)
   } catch {}
+};
+// v262 ⚑ (1796874798385, phone Images: no "Did you mean" where Web had one): the typo answer comes WITH the results on
+// every tab (page 1), like the card data (ctKp), as result.ctFix {q, j} -> inline.js __ctFIXW -> page/04 ready("fix").
+// The page's own /fix ask stays; this only makes sure a fast tab (Images) has it in the same pass that draws the
+// results. Started before the engines (__ctPre) and cached, so it is normally done already; it never holds the results
+// past FIX_WAIT_MS from the hook's start (a slow suggestion lookup = the page's own ask, as before).
+const FIX_WAIT_MS = 300;
+export const fixWith = async (result, query, params, t0 = Date.now()) => {
+  const q = String(query || "").trim().slice(0, 300);
+  if (!result || !q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
+  const cap = new Promise((r) => { const t = setTimeout(() => r(null), Math.max(0, t0 + FIX_WAIT_MS - Date.now())); if (t.unref) t.unref(); });
+  const j = await Promise.race([check(q).catch(() => null), cap]);
+  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "" } };
 };
 export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
@@ -5969,8 +5987,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v261
-const CT_VER = "v261";
+// clean-titles v262
+const CT_VER = "v262";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8075,20 +8093,19 @@ const edgeRow = (row) => {
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
 // v238 ⚑ (1796807093096, 1796807147982: on phone Images the line sat at the screen edge while pictures loaded, then
-// moved): ONE fixed place on every tab, like the tab row: its text starts where the tab labels' text starts. The tabs
-// are there before any result, so the line never waits for (or follows) what loads under it.
+// moved): ONE fixed place on every tab, taken from the tab row, which is there before any result, so the line never
+// waits for (or follows) what loads under it. v262 ⚑ (1796874833856: "wouldnt aligned be better?"): the place is the
+// first tab's BOX edge, not its label text (on phones the label sits 16 px inside its box, so the line stood 16 px in
+// from the results); on PC that box is pulled 1rem left of the column (custom.css), so it clamps to the line's own
+// column edge, where the results start. A sideways-scrolled tab row doesn't move it (its scroll is added back).
 const lineUp = () => {
   const fix = document.getElementById("ct-fix"), tabs = document.getElementById("results-tabs");
   if (!fix || !tabs) return;
   const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
-  const tn = lab && [...lab.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
-  if (!tn) return;
-  const r = document.createRange(); r.selectNodeContents(tn);
-  const want = r.getClientRects()[0];
-  if (!want) return;
+  if (!lab) return;
   // Measured from the box's own left edge, so whatever wraps it (main's padding, theme margins) can't add to it
-  const x = Math.round(want.left - fix.getBoundingClientRect().left);
-  if (Number.isFinite(x) && x >= 0 && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
+  const x = Math.max(0, Math.round(lab.getBoundingClientRect().left + (tabs.scrollLeft || 0) - fix.getBoundingClientRect().left));
+  if (Number.isFinite(x) && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
 };
 addEventListener("resize", () => requestAnimationFrame(lineUp), { passive: true });
 // Same search even if degoog tidied the address (e.g. dropped a #) meanwhile
@@ -9396,7 +9413,9 @@ const ask = (route, key, params) => {
 const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? { kp: w.get(n) } : undefined; } catch { return undefined; } };
 // v194: for kp the copy that came with the results wins (it carries kp.res, the results' own card, and the meanings'
 // /embed shares kp.ms, which the page's own ask doesn't)
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
+// v262: the typo answer likewise (server/11 fixWith, inline.js __ctFIXW), so a fast tab (Images) has it in the same pass
+const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.parse(e.sig).q || "").toLowerCase().replace(/\s+/g, " ").trim(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();
@@ -12895,6 +12914,7 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 // v140: the glance card's data (ctKp, from the results hook) is kept by name in __ctKPW for the page's ready("kp").
 // v149: the product/repo card's data (ctProd) likewise in __ctPRW (page/10 prodEarly).
 // v189: the search as meant (ctMeant {q, to}: server/07 meantSwap ran it again) in __ctMEANT for the page's fix line.
+// v262: the typo answer (ctFix {q, j}: server/11 fixWith) by search in __ctFIXW for the page's ready("fix"), every tab.
 // v164: each video result's channel (ctCh) in __ctCHW, by address and by thumbnail (page/02 Web stacks, page/03 Videos).
 // v166: results the server's reranker judged mass-produced SEO content (ctSeo, cached from an earlier look) in __ctSEOW.
 // v167 (M4): results Personalized results moved (ctPers {g: Google's place, w: why}) in __ctPERW for their menu; a search
@@ -12909,7 +12929,7 @@ const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
 var C=new Map(),CQ=null;var newQ=function(q){q=String(q==null?"":q).trim().toLowerCase();if(q===CQ)return;CQ=q;C.clear();A.clear();globalThis.__ctMEANT=null;if(globalThis.__ctPERW)globalThis.__ctPERW.clear()};
 var GO=function(){try{return JSON.parse(sessionStorage.getItem("ct-gord")||"[]").indexOf(CQ)>=0}catch(e){return false}};
-var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url);if(x&&x.url&&typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:null})});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
+var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url);if(x&&x.url&&typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:null})});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctFix&&j.ctFix.q&&j.ctFix.j){var X=globalThis.__ctFIXW||(globalThis.__ctFIXW=new Map());X.set(j.ctFix.q,j.ctFix.j);if(X.size>50)X.delete(X.keys().next().value)}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
 var ev=function(n,d){return "event: "+n+NL+"data: "+JSON.stringify(d)+NL+NL};
 var sse=function(t){var j=JSON.parse(t),rs=Array.isArray(j.results)?j.results:[],gt=rs.filter(function(x){return x&&typeof x.ctG==="number"});if(gt.length&&GO()){gt.sort(function(a,b){return a.ctG-b.ctG});var gi=0;rs=rs.map(function(x){return x&&typeof x.ctG==="number"?gt[gi++]:x})}var tm=Array.isArray(j.engineTimings)?j.engineTimings:[],s="";tm.forEach(function(x){s+=ev("engine-result",{engine:x.name,timing:x,results:rs,retry:false,attempt:0})});s+=ev("results-settled",{});s+=ev("done",{totalTime:j.totalTime||0,engineTimings:tm,relatedSearches:j.relatedSearches||[],totalPages:j.totalPages,imageQuery:j.imageQuery,imageQueryError:j.imageQueryError});return new Response(s,{status:200,headers:{"Content-Type":"text/event-stream"}})};
 var go=function(q,t){q=String(q||"").trim();if(/^(images|videos)$/.test(t||"")||!/^https?:\\/\\/\\S+$/i.test(q))return false;try{var x=new URL(q);if(x.host===location.host)return false;location.replace(x.href);return true}catch(e){return false}};try{var L=new URL(location.href);go(L.searchParams.get("q"),L.searchParams.get("type"))}catch(e){}
@@ -13219,8 +13239,10 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 #at-a-glance > .glance-box:has(> .skeleton-glance) { display: none !important; }
 #results-layout.media-mode #results-main { max-width: none !important; }
 /* v259 (⚑ 1795989093802: a list artifact flashes on every Images load): on Images nothing of the list tabs draws, not even
-   for the frame before degoog's own tab code settles: no list skeleton cards, no result rows, no fix/related boxes. */
-#results-layout.media-mode :is(.skeleton-card, #results-list > .result-item, #ct-fix, #ct-related) { display: none !important; }
+   for the frame before degoog's own tab code settles: no list skeleton cards, no result rows. v262 ⚑ (1796874798385: "why is
+   the did you mean not showing in images"): the typo line is NOT a list artifact: it is one line on every tab (v133), so
+   it stays; v259 had hidden it here. */
+#results-layout.media-mode :is(.skeleton-card, #results-list > .result-item) { display: none !important; }
 
 /* Cleaner web results */
 .result-engines { display: none !important; }
@@ -14955,7 +14977,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v261): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v262): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

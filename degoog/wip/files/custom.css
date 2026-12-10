@@ -126,8 +126,10 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 #at-a-glance > .glance-box:has(> .skeleton-glance) { display: none !important; }
 #results-layout.media-mode #results-main { max-width: none !important; }
 /* v259 (⚑ 1795989093802: a list artifact flashes on every Images load): on Images nothing of the list tabs draws, not even
-   for the frame before degoog's own tab code settles: no list skeleton cards, no result rows, no fix/related boxes. */
-#results-layout.media-mode :is(.skeleton-card, #results-list > .result-item, #ct-fix, #ct-related) { display: none !important; }
+   for the frame before degoog's own tab code settles: no list skeleton cards, no result rows. v262 ⚑ (1796874798385: "why is
+   the did you mean not showing in images"): the typo line is NOT a list artifact: it is one line on every tab (v133), so
+   it stays; v259 had hidden it here. */
+#results-layout.media-mode :is(.skeleton-card, #results-list > .result-item) { display: none !important; }
 
 /* Cleaner web results */
 .result-engines { display: none !important; }

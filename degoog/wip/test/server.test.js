@@ -1681,3 +1681,20 @@ test("v256 task 58: question-frame-only results dropped on every tab; answer pag
   expect(result.results.map((r) => r.url)).toEqual(["https://en.wikipedia.org/wiki/Zorblex", "https://faq.example/zorblex-name", "https://zorblex.com/", "https://blog.example/what-is-zorblex"]);
   expect(srv.answerFirst({ results: result.results.slice() }, "zorblex")).toBe(false);
 });
+
+// v262 ⚑ (phone Images: no "Did you mean" where Web had one): the typo answer rides with the results on every tab,
+// page 1 only, and the typo line is never hidden on Images/Videos (v259 had hidden it there)
+import { fixWith } from "../files/index.js";
+test("server: fixWith puts the typo answer on page-1 results of any tab, normalized", async () => {
+  const a = { results: [] };
+  await fixWith(a, "  Ab  \"x\" ", { type: "images" }); // a quoted search: skipped by the checker, answered at once
+  expect(a.ctFix).toEqual({ q: 'ab "x"', j: { fix: null, words: [], dym: null, via: "" } });
+  const b = { results: [] };
+  await fixWith(b, "ab \"x\"", { type: "images", page: 2 });
+  expect(b.ctFix).toBeUndefined();
+  const c = { results: [] };
+  await fixWith(c, "!w thing", {});
+  expect(c.ctFix).toBeUndefined();
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).not.toMatch(/media-mode :is\([^)]*#ct-fix/);
+});

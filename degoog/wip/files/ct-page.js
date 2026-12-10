@@ -1,5 +1,5 @@
-// clean-titles v261
-const CT_VER = "v261";
+// clean-titles v262
+const CT_VER = "v262";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2104,20 +2104,19 @@ const edgeRow = (row) => {
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
 // v238 ⚑ (1796807093096, 1796807147982: on phone Images the line sat at the screen edge while pictures loaded, then
-// moved): ONE fixed place on every tab, like the tab row: its text starts where the tab labels' text starts. The tabs
-// are there before any result, so the line never waits for (or follows) what loads under it.
+// moved): ONE fixed place on every tab, taken from the tab row, which is there before any result, so the line never
+// waits for (or follows) what loads under it. v262 ⚑ (1796874833856: "wouldnt aligned be better?"): the place is the
+// first tab's BOX edge, not its label text (on phones the label sits 16 px inside its box, so the line stood 16 px in
+// from the results); on PC that box is pulled 1rem left of the column (custom.css), so it clamps to the line's own
+// column edge, where the results start. A sideways-scrolled tab row doesn't move it (its scroll is added back).
 const lineUp = () => {
   const fix = document.getElementById("ct-fix"), tabs = document.getElementById("results-tabs");
   if (!fix || !tabs) return;
   const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
-  const tn = lab && [...lab.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
-  if (!tn) return;
-  const r = document.createRange(); r.selectNodeContents(tn);
-  const want = r.getClientRects()[0];
-  if (!want) return;
+  if (!lab) return;
   // Measured from the box's own left edge, so whatever wraps it (main's padding, theme margins) can't add to it
-  const x = Math.round(want.left - fix.getBoundingClientRect().left);
-  if (Number.isFinite(x) && x >= 0 && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
+  const x = Math.max(0, Math.round(lab.getBoundingClientRect().left + (tabs.scrollLeft || 0) - fix.getBoundingClientRect().left));
+  if (Number.isFinite(x) && x < 80 && fix.style.getPropertyValue("--ct-x") !== `${x}px`) fix.style.setProperty("--ct-x", `${x}px`);
 };
 addEventListener("resize", () => requestAnimationFrame(lineUp), { passive: true });
 // Same search even if degoog tidied the address (e.g. dropped a #) meanwhile
@@ -3425,7 +3424,9 @@ const ask = (route, key, params) => {
 const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? { kp: w.get(n) } : undefined; } catch { return undefined; } };
 // v194: for kp the copy that came with the results wins (it carries kp.res, the results' own card, and the meanings'
 // /embed shares kp.ms, which the page's own ask doesn't)
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? FIXMEM.get(e.sig) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
+// v262: the typo answer likewise (server/11 fixWith, inline.js __ctFIXW), so a fast tab (Images) has it in the same pass
+const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.parse(e.sig).q || "").toLowerCase().replace(/\s+/g, " ").trim(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();

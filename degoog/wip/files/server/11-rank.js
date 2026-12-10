@@ -333,6 +333,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     }
   } catch {}
   try { thWarm(result, params); } catch {} // v243 (task 40): Images thumbnails start downloading to the PC now (server/17)
+  const fxP = fixWith(result, query, params, t0).catch(() => {}); // v262: alongside everything below, awaited before the end
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
@@ -361,6 +362,9 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
+    await fxP;
+    // v189 meantSwap searched what was meant: that is the line, whatever the typo check said
+    if (result.ctMeant && result.ctFix) delete result.ctFix;
     try { thWarm(result, params); } catch {} // a typo re-search or widen brought other pictures
     speedAdd(SPEED.hook, Date.now() - t0);
     try { spdHook(result, params, pk, Date.now() - t0, ph); } catch {}
@@ -639,7 +643,21 @@ globalThis.__ctPre = (query, params) => {
     if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
     const kn = kpQuery(q);
     if (kn) kpFor(kn).catch(() => {});
+    check(q).catch(() => {}); // v262: the typo check too, so it's in hand for the results (fixWith below)
   } catch {}
+};
+// v262 ⚑ (1796874798385, phone Images: no "Did you mean" where Web had one): the typo answer comes WITH the results on
+// every tab (page 1), like the card data (ctKp), as result.ctFix {q, j} -> inline.js __ctFIXW -> page/04 ready("fix").
+// The page's own /fix ask stays; this only makes sure a fast tab (Images) has it in the same pass that draws the
+// results. Started before the engines (__ctPre) and cached, so it is normally done already; it never holds the results
+// past FIX_WAIT_MS from the hook's start (a slow suggestion lookup = the page's own ask, as before).
+const FIX_WAIT_MS = 300;
+export const fixWith = async (result, query, params, t0 = Date.now()) => {
+  const q = String(query || "").trim().slice(0, 300);
+  if (!result || !q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
+  const cap = new Promise((r) => { const t = setTimeout(() => r(null), Math.max(0, t0 + FIX_WAIT_MS - Date.now())); if (t.unref) t.unref(); });
+  const j = await Promise.race([check(q).catch(() => null), cap]);
+  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "" } };
 };
 export const prodWith = (result, q, rs, check = publicUrl) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
