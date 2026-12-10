@@ -1,18 +1,17 @@
 # degoog status
 
-Updated Thu 11:06 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 11:09 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-10 16:07 UTC Top box round 5 (category cards: stocks with a price chart, weather with an hourly strip and week range bars, scores, converters, dictionary, recipes, films, packages) is drawn: boards https://claude.ai/artifact/1x4D4K7AS5bi8dpwBtdMCz, spec SNIPPETS.md 'Round 5'. Everything is keyless, adds 0 ms before the page draws, and sends only what each card needs (a ticker, a rounded…
 
 ## Running now
 
-- Task 81: DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…. Started Thu 10:59 ET, done by about Thu 11:40 ET.
+- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 11:08 ET, done by about Thu 11:48 ET.
 
 ## Queued next
 
-- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
