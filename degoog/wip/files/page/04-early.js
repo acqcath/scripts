@@ -59,7 +59,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans.ct-rcp-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();

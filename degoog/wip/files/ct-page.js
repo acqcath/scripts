@@ -1,5 +1,5 @@
-// clean-titles v312
-const CT_VER = "v312";
+// clean-titles v313
+const CT_VER = "v313";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2419,6 +2419,13 @@ const dictQuery = (q) => {
   }
   return null;
 };
+// Round 5 recipes (task 85): the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
+const recipesAnswer = (list) => {
+  const short = (s) => String(s || "").replace(/\(([\d,]+)\)/, (m, d) => { const n = Number(d.replace(/,/g, "")); return n < 1000 ? m : `(${n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`})`; });
+  const rows = (Array.isArray(list) ? list : []).filter((x) => x && x.n && /^https?:\/\//.test(x.u || "")).slice(0, 3)
+    .map((x) => ({ n: String(x.n), u: x.u, facts: [short(x.r), x.t, x.c].filter(Boolean).join(" · ") }));
+  return rows.length >= 2 ? { kind: "recipes", label: "Top recipes", rows } : null;
+};
 // The server's entry -> the card's data. 2 meanings a group shown, the rest behind "More meanings" (the page)
 const dictAnswer = (d, mode = "def") => {
   if (!d || !d.w || !Array.isArray(d.pos) || !d.pos.length) return null;
@@ -2433,7 +2440,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3808,7 +3815,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans.ct-rcp-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();
@@ -6285,6 +6292,7 @@ const ansCard = (a) => {
   else if (a.kind === "wx") wxBody(box, label, a);
   else if (a.kind === "stk") stkBody(box, label, a);
   else if (a.kind === "dict") dictBody(box, label, a);
+  else if (a.kind === "recipes") rcpBody(box, a);
   else if (a.cv) cvBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
@@ -6416,6 +6424,58 @@ const dictBody = (box, label, a) => {
   }
   if (a.mode !== "syn" && a.syn.length) { const r = synRow(); r.classList.add("ct-dict-more"); box.append(r); more++; }
   if (more) { const b = mk("button", "ct-more ct-dict-mo", "More meanings"); b.type = "button"; b.setAttribute("aria-expanded", "false"); box.append(b); }
+};
+// Round 5 "Top recipes" (task 85, SNIPPETS 5.1 #11): one row a recipe (site icon, name, rating · time · calories),
+// compared before opening one; a tap opens the page and lights its result (Round 2 tap rule). Data with the results:
+// drawn with them. Still being read: its 3 rows open at their final size and fill in place; fewer than 2 recipes
+// closes it. A search naming another type or a site ("… recipe reddit") stays a plain list.
+const recipeSearch = (q) => CT.shapeOf(q) === "recipe" && !CT.filterSite(q) && !/(?:^|\s)site:/i.test(q);
+const rcpBody = (box, a) => {
+  const list = mk("div", "ct-rcp");
+  const res = a.wait ? [] : [...document.querySelectorAll("#results-list .result-item")];
+  for (const x of a.wait ? [null, null, null] : a.rows) {
+    const row = mk(x ? "a" : "div", `ct-rcp-r${x ? "" : " ct-rcp-ph"}`), ic = mk("span", "ct-rcp-i");
+    if (x) {
+      row.href = x.u; row.rel = "noopener"; row.dataset.u = x.u; row.title = x.n;
+      const h = (() => { try { return new URL(x.u).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+      const el = res.find((r) => litKey(r.dataset.resultUrl || (r.querySelector("a.result-title") || {}).href || "") === litKey(x.u));
+      const to = el && el.querySelector("a.result-title"); if (to && to.target) row.target = to.target;
+      const src = favOf(h, (el && el.querySelector("img.result-favicon")?.src) || "");
+      if (src) { const im = mk("img"); im.src = src; im.alt = ""; ic.append(im); }
+      ic.setAttribute("aria-label", h);
+    }
+    row.append(ic, mk("span", "ct-rcp-n", x ? x.n : ""), mk("span", "ct-rcp-f", x ? x.facts : ""));
+    list.append(row);
+  }
+  box.classList.toggle("ct-rcp-wait", !!a.wait);
+  box.append(list);
+};
+document.addEventListener("click", (e) => {
+  const r = e.target.closest && e.target.closest("a.ct-rcp-r");
+  if (!r) return;
+  litUrls(r.dataset.u).forEach((x) => { x.classList.remove("ct-lit"); void x.offsetWidth; x.classList.add("ct-lit"); setTimeout(() => x.classList.remove("ct-lit"), 2200); });
+});
+// The card for the results being drawn: the list when it came with them, its waiting rows while the server is still
+// reading the pages, null when there is none
+const rcpFirst = (key, q) => {
+  const w = globalThis.__ctPRW && globalThis.__ctPRW.get(q.trim().toLowerCase());
+  if (w) return w.ld && w.ld.kind === "recipes" ? CT.recipesAnswer(w.ld.list) : null;
+  const rs = topRes(6);
+  if (rs.length < 2) return null;
+  const wait = { kind: "recipes", wait: true, label: "Top recipes" };
+  within(bridge("product", { q: q.trim(), u: rs.map((r) => r.u).join("|") }).catch(() => null), SLOT_MS).then((j) => {
+    if (searchId() !== key || ansVal !== wait) return;
+    const a = j && j.ld && j.ld.kind === "recipes" ? CT.recipesAnswer(j.ld.list) : null;
+    const box = document.querySelector("#at-a-glance > .ct-ans.ct-rcp-wait");
+    ansVal = a;
+    if (!box) return;
+    if (!a) { box.remove(); return; }
+    const h = box.offsetHeight, card = ansCard(a);
+    if (h) card.style.minHeight = `${h}px`; // 2 rows keep the 3 rows' room: nothing under it moves
+    box.replaceWith(card);
+    seen(card);
+  });
+  return wait;
 };
 const DICTAU = new Map();
 document.addEventListener("click", (e) => {
@@ -7249,6 +7309,9 @@ const ansPass = () => {
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
+    let rpg = 1;
+    try { rpg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+    if (!ansVal && webTab && rpg <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
     if (!ansVal && !(j && j.cycles) && !(w && w.d) && !(cm && cm.c)) {
       // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size
       const wx = early.get("wx");
@@ -7769,6 +7832,7 @@ const productPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (PD.key !== key) { Object.assign(PD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-gl-prod").forEach((x) => x.remove()); }
   if (!webTab || SHOW.kp === false || PD.done || !list) return;
+  if (recipeSearch(curQ())) { PD.done = true; return; } // the "Top recipes" card replaces one recipe's facts (task 85)
   if (!PD.asked) {
     const pe = list.querySelector(".result-item") ? prodEarly(key) : undefined;
     if (pe) { PD.asked = true; PD.d = pe; }

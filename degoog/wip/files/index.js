@@ -1153,6 +1153,8 @@ export const qvFrom = (html, base = "") => {
     if (t === "Recipe") {
       kind = "recipe";
       fact("Rating", star(ldRating(pick))); fact("Total time", isoDur(pick.totalTime) || isoDur(pick.cookTime)); fact("Serves", ldTxt(pick.recipeYield, 40));
+      const cal = /^[^\d]*(\d{1,2},?\d{3}|\d{1,3})(?:\.\d+)?\s*(?:k?cals?\b|calories|$)/i.exec(ldTxt(ld1(pick.nutrition)?.calories, 30));
+      if (cal) fact("Calories", `${cal[1]} cal`);
       const ing = [].concat(pick.recipeIngredient || pick.ingredients || []).map((x) => ldStrip(x)).filter(Boolean).slice(0, 80);
       if (ing.length) lists.push({ label: "ingredients", items: ing });
       const st = ldSteps(pick.recipeInstructions);
@@ -1413,8 +1415,18 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
 const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
 const LDQ = new Map();
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
+// Round 5 recipes (task 85, SNIPPETS 5.1 #11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
+// of the top pages' own Recipe data, in the results' order, each with at least a rating, time or calories. Under 2
+// there is nothing to compare: no card. Every such search counted in WHY.rcp (kill signal: < 70% give a list).
+export const recipeRow = (d, u) => {
+  if (!d || d.kind !== "recipe" || !d.title) return null;
+  const f = Object.fromEntries(d.facts);
+  return f.Rating || f["Total time"] || f.Calories ? { n: d.title.slice(0, 120), u, r: f.Rating || "", t: f["Total time"] || "", c: f.Calories || "" } : null;
+};
+export const recipeList = (rows) => { const list = rows.filter(Boolean).slice(0, 3); return list.length >= 2 ? { kind: "recipes", list } : null; };
+const RST = { n: 0, ok: 0 };
 const productRun = async (q, urls, check, key, titles = []) => {
-  const lds = [];
+  const lds = [], rcs = [], rcp = /\brecipes?\b/i.test(q);
   const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
   const us = all.filter((x) => !hostSkip(x.h)).slice(0, 6);
   let lost = us.length < Math.min(6, all.length);
@@ -1426,13 +1438,14 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const p = pg ? productFrom(pg.html, pg.url) : null;
     if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
-    if (pg && pg.html && !p) try { const d = qvFrom(pg.html, pg.url); if (d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
+    if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
   // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
   // app, shop...) gives that kind's card, structured, with the results (no model): page/10 prodCard -> CT.ldGlance
-  const ld = lds.find(Boolean) || null;
-  LDQ.set(q.toLowerCase(), ld); if (LDQ.size > 300) LDQ.delete(LDQ.keys().next().value);
+  const ld = lds.find(Boolean) || null, many = rcp ? recipeList(rcs) : null;
+  LDQ.set(q.toLowerCase(), rcp ? many : ld); if (LDQ.size > 300) LDQ.delete(LDQ.keys().next().value);
+  if (rcp && !probeKind(q)) { RST.n++; if (many) RST.ok++; why("rcp", `ok ${RST.ok}/${RST.n}${many ? "" : ` · last: ${rcs.filter(Boolean).length} of ${us.length} pages had recipe data`}`); }
   if (ld && !probeKind(q)) try { fillAdd("s", LD_KINDS[ld.kind], kindFacts(LD_KINDS[ld.kind], ld.facts.map(([k, v]) => ({ k, v })))); } catch {}
   const got = items.filter(Boolean);
   let v = null;
@@ -5565,7 +5578,8 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
   if (!us.length) return null;
   const data = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => ({ v: v || null, src: src || null, ld: ldFor(q) }), () => null);
   prbPut(q, data);
-  const run = data.then((j) => { if (j && (j.v || j.src || j.ld)) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
+  // a recipe search says "nothing" too, so the page never opens its slot for a list that isn't coming (task 85)
+  const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 const rankPart = async (result, q, rs, type) => {
