@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 10:57 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 11:00 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 81: DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…. Started Thu 10:59 ET, done by about Thu 11:40 ET.
 - Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 10:57 ET, done by about Thu 11:37 ET.
 
 ## Queued next
@@ -20,7 +21,6 @@ Nothing.
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 72 (ready): ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…
-- **topbox** · task 81 (ready): DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…
 - **topbox** · task 82 (ready): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 83 (waiting): Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
