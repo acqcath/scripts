@@ -255,14 +255,14 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 @media (max-width: 767px) {
   /* Same 8px margin on both sides of the screen (the right column ran into the edge) */
   #results-layout.media-mode, #results-layout.media-mode #results-main { padding-inline: 0 !important; margin-inline: 0 !important; max-width: none !important; width: 100% !important; box-sizing: border-box !important; }
-  /* v237: degoog's own placeholder (before ours replaces it) never shows more than the phone's 3 columns */
+  /* v237: degoog's own placeholder (before ours replaces it) never shows more than the phone's columns (2 up to 520 px, v249) */
   .skeleton-image-grid:not([data-ct-skel]) > :nth-child(n+4) { display: none !important; }
   :is(.image-grid, .skeleton-image-grid) { gap: 4px !important; padding: 8px 8px 24px !important; margin: 0 !important; width: 100% !important; box-sizing: border-box !important; }
   .image-column { gap: 10px !important; }
   .image-thumb-wrap { background: var(--bg-light) !important; }
   :is(.image-card, .ct-skimg) { border-radius: 0 !important; overflow: visible !important; }
   .image-thumb-wrap { border-radius: 8px !important; overflow: hidden !important; }
-  .image-thumb { height: auto !important; object-fit: cover !important; }
+  .image-thumb { height: auto !important; object-fit: contain !important; }
   .image-info { padding: 4px 2px 0 !important; gap: 2px !important; }
   .image-title { display: block !important; font-size: 12px !important; line-height: 15px !important; font-weight: 400 !important; color: var(--text-primary) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
   .image-source { font-size: 11px !important; line-height: 14px !important; }
@@ -1076,9 +1076,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 img.ct-ld { opacity: 0 !important; }
 /* A picture tile's frame before (and, on screen, after) its picture arrives: the expected shape, picture whole inside */
 .image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }
-/* v238 ⚑ (1796796760756: "fill their tile like before", not a frame with empty space): the picture covers the frame
-   (cropped at the edges, never letterboxed); v148's rule stands, the frame on screen keeps its shape, nothing moves */
-.image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover !important; }
+/* v249 (task 55; Alex: "images should not be squares"): pictures are never cropped. v238/v241's cover is undone: the
+   picture sits whole inside its frame (v148); the frame keeps its shape while on screen, so nothing moves */
+.image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain !important; }
 /* Endless scroll starts the next page two screens before the end of the list instead of 320 px before it, so the
    results are there before you reach them. degoog watches its line under the list (.degoog-infinite) coming near the
    screen: the line's box reaches two screens up (negative margin, same padding: nothing moves, its placeholder still
@@ -1168,11 +1168,11 @@ img.ct-ld { opacity: 0 !important; }
 .ct-more { width: auto; display: inline-flex; height: 36px; padding: 0 16px; margin-top: 10px; border-radius: 18px; font-size: 13px; color: var(--text-secondary); }
 .ct-more:hover { color: var(--text-primary); }
 @media (max-width: 767px) and (pointer: coarse) { .ct-gh { font-size: 16px; line-height: 22px; } .ct-more { height: 40px; border-radius: 20px; } }
-/* Wide windows (v210, task 13e: "at 1270 px the column sits left with a wide empty right side"): on list tabs the
-   header, tabs and results keep one shared left edge, which now grows to centre the 44rem column once that is wider
-   than the old gutter (a smooth max(), so nothing jumps while resizing). Images/Videos keep the full width. */
+/* v249 (task 55, Google-style left): the header, tabs and every tab's content share ONE left edge (--ct-gut above) at
+   every width; the v210 centring of list tabs is gone, so nothing moves between tabs. List columns keep their 44rem
+   and leave the space to their right empty; Images fills from that same edge to the window's right gutter. */
 @media (min-width: 768px) {
-  #results-page:not(:has(#results-layout.media-mode)), #results-page.centered-mode:not(:has(#results-layout.media-mode)) { --ct-gut: max(clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem), calc((100vw - 44rem) / 2)); }
+  #results-page #results-layout.media-mode { padding-inline: var(--ct-gut) 1rem !important; }
 }
 /* v212 (SNIPPETS 2026-12-06 picks): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
    spare whole lines hold the next questions (one line each, a tap answers inside the card with a back arrow);

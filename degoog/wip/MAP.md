@@ -1146,7 +1146,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (218 lines)
+## inline.js (229 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)
@@ -1274,7 +1274,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Loading placeholders in the shape of what comes (script :1060
 - v237 ⚑ "loading screens not unified across all tabs" :1067
 - A picture tile's frame before (and, on screen, after) its picture arrives :1077
-- v238 ⚑ (1796796760756 :1079
+- v249 (task 55; Alex :1079
 - "Fixed" note (page/06 fixedNote) :1087
 - The tab row and the Tools fields under it always sit above the results for taps :1098
 - v161 :1101
@@ -1287,7 +1287,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Meaning chips :1149
 - Related searches :1156
 - Box headings ("More from <site>", Discussions, Videos :1165
-- Wide windows (v210, task 13e :1171
+- v249 (task 55, Google-style left) :1171
 - v212 (SNIPPETS 2026-12-06 picks) :1177
 - v222 :1182
 - ===== v229 (DESIGN :1195
