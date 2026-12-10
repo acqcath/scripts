@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 15:55 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 16:00 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Updated Thu 15:55 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 15:55 ET, done by about Thu 16:55 ET.
+- Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 15:59 ET, done by about Thu 16:59 ET.
 - Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; converter…. Started Thu 15:48 ET, done by about Thu 16:48 ET.
 
 ## Queued next
@@ -24,6 +24,7 @@ Updated Thu 15:55 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 16:10 ET · v310 · UTC task 86: slice f card part: a Wikidata card drops a lone mobile-OS 'Runs on' row, the desmos card's only row was 'Runs on Android'; open: (c) cross-encoder + desmos vs k20center probe, (d) rk read on PC, (e)…
 - Thu 15:40 ET · v308 · UTC task 85: Round 5 slice 4: converter card for units, cooking, currency and NEW time zones ("3pm est to pst", local Intl, day + gap line): head "Inches to centimeters" + source right, lead "[12] [inches ▾] ="…
 - Thu 15:06 ET · v309 · UTC task 38: top box name = body size, semibold 600, was 21/18 px; renders in wip/renders/t38-*.png, linked in Needs Alex; headless full run clean
 - Thu 14:53 ET · v307 · UTC task 86: slice b: a site search's own site shows its other pages as sitelinks under its row, up to 6, even when the AI scores everything ~1.0; was one 'N more from desmos.com' line; c-swap/d/e/f left in task…
@@ -31,7 +32,6 @@ Updated Thu 15:55 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 14:38 ET · v306 · UTC task 85: Round 5 slice 3: sports polish: head "NFL · Week 15" + status right (live dot / Final / "Today 1:00 PM · CBS"), scores in value size between logos 32 px + names (abbr on phones) + records, line score…
 - Thu 14:09 ET · v304 · UTC task 71: job.lanes read: never-claimed chats all claimed at the next 5-h usage reset, so a noclaim now holds new starts until a claim or 5 h; resend no better than the start, so claude -p starts not built;…
 - Thu 14:05 ET · v303 · UTC task 85: Round 5 slice 2: stock/index/crypto card: words resolved on the PC from Nasdaq Trader symbol files, only the symbol to Yahoo chart JSON; price in value size, ▲/▼ change, at-close/after-hours line,…
-- Thu 13:48 ET · v302 · UTC task 82: step 1: spd.pred also measures the top box predicted vs final per class; feed pred n 2, so (a)(c) and drawing (b) wait on spd.pred.*>=30 x2
 
 ## PC
 
