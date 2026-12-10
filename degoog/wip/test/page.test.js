@@ -1543,7 +1543,7 @@ test("page v216: dictionary result on a non-definition search is dropped, not fo
 test("page v212: spare card lines = questions answered in place; a tapped fact lights up its result", async () => {
   const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937." : `Visiting the Golden Gate Bridge, tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge.` }));
   const gl = { format: "entity", name: "Golden Gate Bridge", type: "suspension bridge", facts: [{ k: "Span", v: "1,280 m" }] };
-  const qs = { q: ["how long is the golden gate bridge", "golden gate bridge", "when was the golden gate bridge built"], s: [0.4, 0.9, 0.8] };
+  const qs = { q: ["how long is the golden gate bridge", "golden gate bridge", "when was the golden gate bridge built", "what is the golden gate bridge"], s: [0.4, 0.9, 0.8, 0.95] }; // v272: the last only restates the search: no line
   const search = (t) => [{ title: "Golden Gate Bridge history", url: "https://h.example.com/ggb", snippet: "The Golden Gate Bridge was built from 1933 to 1937." }];
   const calls = [];
   const r = await run("golden gate bridge", { res, calls, engines: 40, search, bridge: { glance: { data: { a: gl }, delay: 5 }, qs: { data: qs, delay: 250 } } });

@@ -456,6 +456,7 @@ const check0 = async (q) => {
     if (b && b.split(" ").some((x) => !/\d/.test(x) && !WORDS.has(x) && (learned.w[x] || 0) < 2)) { const b2 = bingFix(b, (await suggestions(b)).map(norm).filter(Boolean)); if (b2) b = b2; }
     if (b) r = { fix: b, words: [], via: "bing-suggest" };
     else { r = localFix(qn, new Set(sl.flatMap((s) => s.split(" ")))); r.via = "local"; }
+    try { r = await slipFix(qn, r, sl); } catch {}
   }
   // Sure enough to change the search only for clear slips. A short word changed by an added or missing letter
   // ("mx" -> "max") or a key-mash ("dfsdf") could be meant, so it's searched as typed with "Did you mean" instead
@@ -466,6 +467,65 @@ const check0 = async (q) => {
   return r;
 };
 const fixFor = async (q) => (await check(q)).fix;
+
+// ===== v272: keyboard slips the web knows (⚑ 1796881522305: an app name with one stray key, and the results were pages about
+// something else entirely) =====
+// A word no list knows (not English, not a name, not from your results, not in the search's own suggestions) is
+// tried against the spellings one keyboard slip away, most likely slip first: a key pressed together with its
+// neighbour ("glimopad": o sits next to p) or doubled, two letters swapped, a neighbouring key hit instead. The web
+// is the dictionary for names: the suggestion engines (Bing, else DuckDuckGo) must know the slip-free spelling as a
+// search of its own AND know nothing for the word as typed. One such spelling = the fix (a single slip, so it is
+// changed before searching, with "Search instead" as always); two or more = offered as "Did you mean" only when one
+// is clearly the better known. A word the web knows as typed is never touched ("amperfy" stays).
+const keyNear = (a, b) => { const p = keyAt[a], q = keyAt[b]; return !!(p && q && Math.abs(p[0] - q[0]) <= 1.5 && Math.abs(p[1] - q[1]) <= 1); };
+export const slipCands = (w) => {
+  const out = new Map();
+  const add = (c, k) => { if (c !== w && c.length >= 3 && !(out.get(c) <= k)) out.set(c, k); };
+  for (let i = 0; i < w.length; i++) {
+    const x = w[i], l = w[i - 1], r = w[i + 1];
+    if ((l && (l === x || keyNear(l, x))) || (r && (r === x || keyNear(r, x)))) add(w.slice(0, i) + w.slice(i + 1), 1);
+    if (r && r !== x) add(w.slice(0, i) + r + x + w.slice(i + 2), 1.2);
+    for (const c of Object.keys(keyAt)) if (c !== x && keyNear(x, c)) add(w.slice(0, i) + c + w.slice(i + 1), 1.5);
+  }
+  return [...out].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+};
+const SLIP_N = 10, SLIP_MS = 1500;
+const _slip = new Map();
+const knownW = (w) => { load(); return WORDS.has(w) || NAMES.has(w) || TREND.has(w) || (learned.w[w] || 0) >= 2 || !!learned.keep[w] || !!learned.fix[w]; };
+// How many of the engine's suggestions are that spelling as a search of its own ("glimpad", "glimpad app")
+const sugFor = async (w, sug) => (await sug(w)).map(norm).filter((s) => s === w || s.startsWith(`${w} `)).length;
+export const webSlip = async (w, sug = suggestions) => {
+  const was = _slip.get(w);
+  if (was && (!was.late || Date.now() - was.t < 600000)) return was;
+  const run = (async () => {
+    if (await sugFor(w, sug)) return { c: null };
+    const cs = slipCands(w).slice(0, SLIP_N);
+    const n = await Promise.all(cs.map((c) => sugFor(c, sug).catch(() => 0)));
+    const hit = cs.map((c, i) => ({ c, n: n[i] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+    if (!hit.length) return { c: null, tried: cs.length };
+    if (hit.length === 1) return { c: hit[0].c, sure: true };
+    return { c: hit[0].n >= 2 * hit[1].n ? hit[0].c : null, sure: false, alt: hit.map((x) => x.c) };
+  })();
+  const r = await Promise.race([run, new Promise((ok) => setTimeout(() => ok(undefined), SLIP_MS))]);
+  // too slow = searched as typed, and that miss is kept 10 min (never a fix landing on the next load of the same search)
+  if (r === undefined) { const m = { c: null, late: true, t: Date.now() }; _slip.set(w, m); return m; }
+  if (_slip.size > 2000) _slip.clear();
+  _slip.set(w, r);
+  return r;
+};
+const slipFix = async (qn, r, sl) => {
+  if (r.fix) return r;
+  const have = new Set(sl.flatMap((s) => s.split(" ")));
+  const ws = qn.split(" ");
+  const odd = ws.map((w, i) => i).filter((i) => ws[i].length >= 5 && /^[a-z]+$/.test(ws[i]) && !have.has(ws[i]) && !knownW(ws[i])).slice(0, 2);
+  if (!odd.length) return r;
+  const got = await Promise.all(odd.map((i) => webSlip(ws[i])));
+  let sure = true, changed = false;
+  odd.forEach((i, k) => { if (got[k].c) { ws[i] = got[k].c; changed = true; if (!got[k].sure) sure = false; } });
+  if (!changed) return r;
+  const f = ws.join(" ");
+  return sure ? { fix: f, words: [], via: "web-slip" } : { fix: null, words: r.words || [], dym: f, via: "web-slip" };
+};
 
 // ===== What you meant, read from the results (v189) =====
 // The user: "can the search just understand what i mean no matter how many misspellings ... and also actual words that

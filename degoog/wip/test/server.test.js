@@ -1698,3 +1698,26 @@ test("server: fixWith puts the typo answer on page-1 results of any tab, normali
   const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
   expect(css).not.toMatch(/media-mode :is\([^)]*#ct-fix/);
 });
+
+// v272 ⚑ 1796881522305 (one stray key in an unknown name, junk results): a word no list knows is tried
+// one keyboard slip away, and the web's suggestions say which spelling exists; a word the web knows as typed stays
+test("server v272: keyboard slips the web knows are fixed; a name the web knows stays", async () => {
+  process.env.DEGOOG_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "ct-"));
+  const srv = await import("../files/index.js");
+  const c = srv.slipCands("glimopad");
+  expect(c.slice(0, 10)).toContain("glimpad"); // o pressed with its neighbour p
+  expect(c.indexOf("glimpad")).toBeLessThan(c.indexOf("glimopsd")); // a stray key before a wrong key
+  const web = { glimpad: ["glimpad", "glimpad app", "glimpad ios"], amperfy: ["amperfy", "amperfy app"] };
+  const sug = async (w) => web[w] || [];
+  expect((await srv.webSlip("glimopad", sug)).c).toBe("glimpad");
+  expect((await srv.webSlip("amperfy", sug)).c).toBe(null); // known as typed: untouched
+  expect((await srv.webSlip("zqxjvbnmw", sug)).c).toBe(null); // nothing known either way: untouched
+  // v272 ⚑ 1796889660859/1796890730049: a yes/no verdict only for a search that asks something
+  expect(srv.glAsks("lantern")).toBe(false);
+  expect(srv.glAsks("is coffee bad for you")).toBe(true);
+  expect(srv.glAsks("mac or pc for coding")).toBe(true);
+  const rs = [{ t: "Lantern by the Band", s: "Mostly a love song, some say about Jo" }, { t: "Lantern song meaning", s: "Not about Jo, the singer said" }];
+  const con = '{"format": "contested", "lead": "Mostly yes", "for": ["Mostly a love song", [1]], "against": ["Not about Jo", [2]]}';
+  expect(srv.glanceParse(con, rs, "lantern")).toBe(null);
+  expect(srv.glanceParse('{"format": "answer", "lead": "Mostly yes"}', rs, "lantern")).toBe(null);
+});
