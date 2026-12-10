@@ -240,6 +240,7 @@ Feature notes per module and version (what each part does, file:function, status
 - Installer docker calls (v87): all embedded files go in with ONE `docker cp $t\. :/tmp/ct-inst`, then one root exec (plugin
   files, inline.js) and one default-user exec (setcss, aittl, safeoff); add new embedded files to those, not new calls.
 - Never read install.ps1 or HANDOFF.md whole (540 KB / 72 KB): grep, or read the sources in files/.
+- Kept docs and their readers (task 46 cut audit, v273): HANDOFF.md = grep target for history (line 1 here); SNIPPETS-1204.md = Alex's 2026-12-04 design chat word for word, read when a top-box design question needs his words (SNIPPETS.md GLANCE). SPEC.md, PLAN.md, BUDGET.md were cut (no reader; `git show b5ded46:degoog/wip/<file>`).
 - A clone with `-b <branch>` is single-branch: fetch main as `git fetch --depth=10 origin main:refs/remotes/origin/main`; cherry-picking WIP onto main needs depth past the shared parent (else every file conflicts as "both added").
 - Name a release from main's newest version (`git log -3 origin/main`), not from the plan: a side PR can take the next number.
 - Python/torch: `pip install --break-system-packages torch transformers` works from PyPI (download.pytorch.org and huggingface.co are blocked), so vision/app.py logic can be checked on a tiny random-config model: test/rerank_equiv.py.

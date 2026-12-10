@@ -60,7 +60,7 @@ Code is split by job into modules that build.py concatenates in NN order into ON
   q as "python|0", so every early ask got a broken search). Next in the user's order: fact rows.
 - Blocks hold only items worth the result they push down (core `blockPick`, v103: no fixed counts; no AI = old caps) and are never stacked (`boxSpot`: a box right under another goes under the next result).
 - Blocks are placed by core `fmtShares`/`boxWorth`/`boxAt`, each block's share by core `blockShare` x fit; fetch gate
-  `blockGo` vs `/cut` median (cut.json). Plan + milestones: PLAN.md.
+  `blockGo` vs `/cut` median (cut.json). Plan + milestones: old PLAN.md (cut v273, task 46: `git show b5ded46:degoog/wip/PLAN.md`).
 - Search identity (page/01): `searchId()` = address + a counter bumped by each degoog search start (its history
   entries {degoog:true,...}: every push, or a rewrite with a new query/page; popstate). Never key per-search state
   by the address alone (Web -> News -> Web -> News once hid all of News's results; fixed v84).
