@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 17:26 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 17:27 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 18: Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible…. Started Thu 17:26 ET, done by about Thu 18:26 ET.
+Nothing running.
 
 ## Queued next
 
@@ -25,6 +25,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 17:27 ET · v231 · UTC task 18: release 4: the live-data part (top box + AI answers with AI on, product panels) is the same work tasks 21/41/69/82/83/85 own and each waits on its own feed numbers; sandbox can't reach engines (403)…
 - Thu 17:20 ET · v314 · UTC task 85: Round 5 slice 7: film card Ratings line off IMDb/RT/Metacritic result pages' own data; feed WHY.flm; where-to-watch icons open
 - Thu 17:16 ET · v316 · UTC reports (updateIssue 22:12 UTC, no ⚑): the 1 FAIL row was cut on the PC by autoupdate-job.ps1 Tail before v298's server-side issueCut; Tail now keeps FAIL rows; which row failed is unknown, the next self-check shows it; ntfy 429 = known…
 - Thu 17:09 ET · v315 · task 69: slice 7: sameness check for reload / slow network / resize / background / tap twice at 390/1280/1920, run by release.sh; found late sports card
@@ -32,7 +33,6 @@ Nothing.
 - Thu 16:37 ET · v312 · UTC task 86: slice e: the page no longer re-groups a Preferred/Lowered site the server already scored, so the bounded +-8 decides; taps since the search and SEO lowering still group; open: (c) cross-encoder…
 - Thu 16:10 ET · v310 · UTC task 86: slice f card part: a Wikidata card drops a lone mobile-OS 'Runs on' row, the desmos card's only row was 'Runs on Android'; open: (c) cross-encoder + desmos vs k20center probe, (d) rk read on PC, (e)…
 - Thu 16:03 ET · v311 · UTC task 85: Round 5 slice 5: dictionary card from Wiktionary via this server (server/05-dict: REST definitions + wikitext IPA/audio/synonyms, cached forever in dict.json; /dict, /dicta audio on tap as base64),…
-- Thu 15:06 ET · v309 · UTC task 38: top box name = body size, semibold 600, was 21/18 px; renders in wip/renders/t38-*.png, linked in Needs Alex; headless full run clean
 
 ## PC
 
