@@ -177,7 +177,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (682 lines)
+## server/07-typo.js (783 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -231,8 +231,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `keepOnce` :618
   - `MW` :619
   - `nearMeant` :620
-  - `meantFrom` :626
-  - `meantSwap` :650
+  - `meantCommon` :626
+  - `meantDocs` :628
+  - `meantFrom` :634
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :651
+  - `gspOk` :665
+  - `gspFrom` :680
+  - `gspPut` :707
+  - `gspGet` :719
+  - `_gspClear` :720
+  - `gspBacked` :722
+  - `meantSwap` :748
 
 ## server/08-vision.js (185 lines)
   - `_setVis` :6
@@ -616,7 +625,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `actwKick` :68
   - `actwStatus` :69
 
-## server/16-probe.js (205 lines)
+## server/16-probe.js (235 lines)
   - `prNorm` :38
   - `_probeSet` :43
   - `probeKind` :46
@@ -632,18 +641,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prIdle` :82
   - `probeSearch` :83
   - `probeRun` :88
-  - `measNew` :130
-  - `_measReset` :132
-  - `measPut` :133
-  - `measHost` :134
-  - `measSearch` :135
-  - `measScore` :140
-  - `measTop` :142
-  - `measImg` :148
-  - `measRun` :163
-  - `measStatus` :192
-  - `probeKick` :199
-  - `probeStatus` :204
+  - `measTypo` :151
+  - `measNew` :158
+  - `_measReset` :160
+  - `measPut` :161
+  - `measHost` :162
+  - `measSearch` :163
+  - `measScore` :168
+  - `measTop` :170
+  - `measImg` :176
+  - `measRun` :191
+  - `measStatus` :221
+  - `probeKick` :229
+  - `probeStatus` :234
 
 ## server/17-thumbs.js (103 lines)
   - `thDir` :15
@@ -659,7 +669,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctImg` :101
   - `_thReset` :102
 
-## server/18-meta.js (276 lines)
+## server/18-meta.js (287 lines)
   - `mtText` :13
   - `mtVidKey` :18
   - `mtTitleKey` :23
@@ -686,15 +696,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mtShape` :148
   - `mtMeta` :159
   - `mtCount` :164
-  - `mtWrap` :173
-  - `mtHook` :202
-  - `mtApply` :210
-  - `mtStatus` :220
-  - `mtType` :223
-  - `mtVideoSite` :227
-  - `mtIsVideo` :233
-  - `mtVideosOnly` :234
-  - `mtFill` :252
+  - `MT_SPWEB` :174
+  - `mtGsp` :175
+  - `mtWrap` :183
+  - `mtHook` :213
+  - `mtApply` :221
+  - `mtStatus` :231
+  - `mtType` :234
+  - `mtVideoSite` :238
+  - `mtIsVideo` :244
+  - `mtVideosOnly` :245
+  - `mtFill` :263
 
 ## page/01-base.js (268 lines)
   - `bridgeReq` :3

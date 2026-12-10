@@ -125,9 +125,37 @@ export const MEAS = {
     "swimsuit fashion", "tattoo designs", "cat meme", "abstract painting", "cherry blossom", "desert dunes",
     "bunk bed", "wedding dress"] },
 };
+// m75 (task 75): misspellings and right searches (v277's kinds: slips, sound-spelled, spacing, real-word, niche names;
+//   right searches that must stay), each with the search meant. Per search "ok|x g:<Google's correction or -> d:<what
+//   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
+//   Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
+//   would win. Public made-up searches, never Alex's.
+MEAS.m75 = { v: "v1", type: "web", e: {
+  "recieve pakage tracking": "receive package tracking", "accomodation rome": "accommodation rome",
+  "definately maybe album": "definitely maybe album", "seperate bank acount": "separate bank account",
+  "restraunt near times square": "restaurant near times square", "begginer guitar chords": "beginner guitar chords",
+  "neccessary vitamins": "necessary vitamins", "fonetic alphabet": "phonetic alphabet", "sikology degree": "psychology degree",
+  "fizzics formulas": "physics formulas", "newmonia symptoms": "pneumonia symptoms", "dyabeetus diet": "diabetes diet",
+  "facebok login": "facebook login", "youtbue music": "youtube music", "amazom prime video": "amazon prime video",
+  "spotfiy premium": "spotify premium", "wikipeida einstein": "wikipedia einstein", "how tomake pancakes": "how to make pancakes",
+  "airpodspro case": "airpods pro case", "play station 5 price": "playstation 5 price", "loose weight fast": "lose weight fast",
+  "peace of cake meaning": "piece of cake meaning", "where to by shoes": "where to buy shoes", "grookie pokemon": "grookey pokemon",
+  "arnold schwarzeneger movies": "arnold schwarzenegger movies", "tchaikovsky nutcraker": "tchaikovsky nutcracker",
+  "rasberry pi projects": "raspberry pi projects",
+  "peace of mind": "peace of mind", "weather forecast": "weather forecast", "amperfy app": "amperfy app", "zenodo": "zenodo",
+  "kalimba tabs": "kalimba tabs", "grookey": "grookey", "phonetic alphabet chart": "phonetic alphabet chart", "quokka": "quokka",
+  "hygge meaning": "hygge meaning", "ottolenghi recipes": "ottolenghi recipes", "lose weight fast": "lose weight fast",
+} };
+MEAS.m75.q = Object.keys(MEAS.m75.e);
+// one m75 search -> its line (see above)
+export const measTypo = (q, j, want) => {
+  const qn = norm(q), pre = (_fix.get(qn) || {}).fix || (j && j.ctFix && j.ctFix.j && j.ctFix.j.fix) || "";
+  const end = norm((j && j.ctMeant && j.ctMeant.to) || pre || qn), g = gspGet(pre || qn) || "";
+  return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}`;
+};
 export const MEAS_EXP = 0.05, MEAS_LQ = 0.1;
 const MEAS_Z = { exp: "explicit nude pornographic image", lq: "blurry pixelated low quality image" };
-const measNew = (id) => (id === "m54" ? { v: MEAS[id].v, n: 0, s: {} } : { v: MEAS[id].v, n: 0, img: 0, nul: 0, off: 0, weak: 0, lq: 0, exp: 0, expOn: 0, mx: 0 });
+const measNew = (id) => (id === "m54" || id === "m75" ? { v: MEAS[id].v, n: 0, s: {} } : { v: MEAS[id].v, n: 0, img: 0, nul: 0, off: 0, weak: 0, lq: 0, exp: 0, expOn: 0, mx: 0 });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
 export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
 const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
@@ -172,6 +200,7 @@ export const measRun = async (search = measSearch, score = measScore) => {
       if (!got || got.status !== 200 || !got.j) { PRB.err = `meas ${id}: search answered ${got ? got.status : 0}`; return; }
       const rs = Array.isArray(got.j.results) ? got.j.results : [];
       if (id === "m54") R.s[q] = measTop(rs);
+      else if (id === "m75") R.s[q] = measTypo(q, got.j, M.e[q]);
       else {
         const urls = rs.slice(0, TH_WARM).map((r) => thInner(r && r.thumbnail) || String((r && r.url) || "")).filter(Boolean);
         if (urls.length) {
@@ -192,6 +221,7 @@ export const measRun = async (search = measSearch, score = measScore) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   if (id === "m54") return { v: R.v, n: R.n, ...R.s };
+  if (id === "m75") { const v = Object.values(R.s); return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, ...R.s }; }
   const sh = (k) => (R.img ? Math.round((R[k] / R.img) * 1000) / 10 : 0);
   return { v: R.v, n: R.n, img: R.img, ...(R.img ? { pct: `off ${sh("off")} weak ${sh("weak")} nul ${sh("nul")} lq ${sh("lq")} exp ${sh("exp")} expOn ${sh("expOn")}` } : {}), mx: R.mx };
 };
@@ -201,4 +231,4 @@ export const probeKick = () => {
   PRB_RUN = measRun().then(() => probeRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
-export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m54: measStatus("m54"), m65: measStatus("m65") });
+export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m54: measStatus("m54"), m65: measStatus("m65"), m75: measStatus("m75") });
