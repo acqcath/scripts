@@ -483,8 +483,10 @@ test("status feed quota (v237): only key changes post at once, the rest every 20
   expect(srv.statusWhen(t + 60e3, { ...st, txt: a, force: true }).post).toBe(false); // a PC wake with nothing new
   expect(srv.statusWhen(t + 3601e3, { ...st, txt: a, force: true }).post).toBe(true);
   const h = srv.statusWhen(t + 60e3, { ...st, txt: b }); // an engine flip: held, retried once the gap is over
-  expect(h.post).toBe(false); expect(h.at).toBe(19 * 60e3);
-  expect(srv.statusWhen(t + 20 * 60e3, { ...st, txt: b }).post).toBe(true);
+  expect(h.post).toBe(false); expect(h.at).toBe(59 * 60e3);
+  expect(srv.statusWhen(t + 60 * 60e3, { ...st, txt: b }).post).toBe(true);
   expect(srv.statusWhen(t + 1000, { ...st, txt: c }).post).toBe(true); // a report waiting: at once
   expect(srv.statusWhen(t + 1000, { ...st, txt: c, quiet: t + 5000 }).post).toBe(false); // after a 429
+  srv.NTFY.log.length = 0; for (let i = 0; i < srv.FEED_DAY; i++) srv.NTFY.log.push(t); // task 59: the feed's share of the day is counted
+  expect(srv.ntfyUsed(t + 1000)).toBe(srv.FEED_DAY); expect(srv.ntfyUsed(t + 864e5 + 1)).toBe(0); srv.NTFY.log.length = 0;
 });
