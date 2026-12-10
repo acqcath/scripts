@@ -67,7 +67,7 @@ const thInner = (t) => { try { const x = new URL(String(t || ""), "http://local"
 // Results hook (server/11), Images answers only: remember every thumbnail, start fetching the first screen's now
 export const thWarm = (result, params) => {
   try {
-    if (String((params && params.type) || "") !== "images" || !result || !Array.isArray(result.results)) return 0;
+    if (mtType(params) !== "images" || !result || !Array.isArray(result.results)) return 0;
     const idx = thIndex(), now = Date.now();
     let n = 0;
     for (const [i, r] of result.results.entries()) {

@@ -228,7 +228,7 @@ export const recSearch = (result, query, params, now = Date.now(), live = null) 
   const src = live ? live.list.concat(result.results.filter((x) => ok_(x) && x.ctWide)).slice(0, 60) : result.results.slice(0, 60).filter(ok_);
   const r = src.map((x, i) => { const e = [String(x.url).slice(0, 500), gPos(x)], t = persTier(x); if (live && live.moved.has(i)) e.push(t, 1); else if (t !== 1) e.push(t); return e; });
   if (!r.length) return false;
-  const s = { k: "s", t: now, q, tab: String((params && params.type) || "web").slice(0, 20), page, r };
+  const s = { k: "s", t: now, q, tab: mtType(params).slice(0, 20), page, r };
   if (live) s.il = live.il + "-".repeat(r.length - live.il.length); // widened results take no part
   // M8: what touched each result, for the per-feature proof (indices into r): S = judged mass-produced SEO (lowered
   // within the page), L = on a site anti-SEO lowered by itself, W = added by widen

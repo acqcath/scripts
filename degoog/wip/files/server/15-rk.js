@@ -56,7 +56,7 @@ export const rkPre = (result) => (result && Array.isArray(result.results) ? resu
 // after the results hook: count this search (pk = probeKind: "probe" -> RKP, "self" -> nowhere)
 export const rkAdd = (result, query, params, pre, pk) => {
   if (pk === "self" || !pre || !result || !Array.isArray(result.results)) return;
-  if (String((params && params.type) || "web") !== "web" || Number((params && params.page) || 1) > 1) return;
+  if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return;
   const q = String(query || "").trim();
   if (!q || q.startsWith("!")) return;
   const rs = result.results, by = new Map(rs.map((r) => [r && r.url, r]));
