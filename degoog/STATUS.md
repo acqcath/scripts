@@ -1,12 +1,10 @@
 # degoog status
 
-Updated Thu 10:31 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 10:53 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 15:40 UTC Compare cards for live cards (weather, currency, stocks) not built: SNIPPETS rule 5 says compare is same-kind cards with a fixed better direction per field; live cards have none (is warmer or a higher rate 'better'? no), currency X vs Y is already a conversion, stocks need a Finnhub key you'd have to create, so it would be a no-op or a guess. Better: leave as is; if you want…
-- 2026-12-10 13:23 UTC Images tightening (task 65) not built, measured first as you asked: on 32 varied Images searches (768 first-screen pictures, incl. massage, swimsuit fashion, bodybuilder, yoga pose) the image AI found 0 explicit pictures (top explicit score 0.019, line 0.05) and 0 blurry/low-quality ones; 11.1% were off-topic and are already folded into the 'unrelated' row; 1% didn't load.…
-- 2026-12-10 13:44 UTC The AI answer box is rebuilt (v285, task 42) to be fast: it streams sentence by sentence, starts the moment the engines answer, jumps ahead of every other model job, and is sized Short 2 / Medium 5 / Steps 8 lines like you chose. Two compromises until task 83 measures it on your PC: (1) the words come at about 30 a second, not the 40 you asked for, because the model is still…
+Nothing.
 
 ## Running now
 
