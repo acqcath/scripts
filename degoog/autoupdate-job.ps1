@@ -246,7 +246,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     $rot = if (Test-Path $rf) { (Get-Content $rf -Raw).Trim() } else { '' }; $rotF = Join-Path $dir 'reports-session-rotated.txt'
     $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
     if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and ([int]$cnt[1] -ge 30 -or ($costWhy = CostRetire $id ([int]$cnt[1])))))) {
-      if ($retired -notcontains $id) { Add-Content -Path $retF -Value $id }; $retired += $id; Lane-Log "reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
+      if ($retired -notcontains $id) { Set-Content -Path $retF -Value (@($retired) + $id | Select-Object -Last 50) }; $retired += $id;  # capped at 50 ids (task 46) Lane-Log "reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
       Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
     }
     if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
