@@ -1,5 +1,5 @@
-// clean-titles v297
-const CT_VER = "v297";
+// clean-titles v298
+const CT_VER = "v298";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -266,7 +266,11 @@ const planPage = (items, ctx) => {
   for (const it of items) { const r = ctx.add(it); if (r.rec) recs.push(r.rec); else dups.push(it); }
   for (const r of recs) r.alts = altLabels(r);
   const kept = recs.filter((r) => (ctx.prefs[r.site] === "hide" ? (hidden.push(r), false) : true));
-  const w = (r) => WEIGHT[ctx.prefs[r.site]] ?? 1;
+  // ⚑ "desmos" (2026-12-10): a site search's own site is ranked with the Preferred sites, never under them (two reddit
+  // threads you Prefer sat above desmos.com, the site searched for; the server's navLead had put it first). Only its
+  // first result, only the first page, and only a site whose name matches as the plan below picks it.
+  const navFirst = ctx.nav && !ctx.navDone && kept.some((r) => ctx.prefs[r.site] === "prefer") ? kept.find((r) => navDist(ctx.nav, r.site) <= 2 && ctx.prefs[r.site] !== "lower") : null;
+  const w = (r) => (r === navFirst ? 0 : WEIGHT[ctx.prefs[r.site]] ?? 1);
   kept.sort((a, b) => w(a) - w(b)); // stable: rank order kept inside each group
   // Site search (first page only): one result of the site meant shown, its look-alikes folded under it
   let navSite = "", alike = new Set();
