@@ -844,6 +844,44 @@ export const fillStatus = () => {
   for (const src of ["s", "a"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
   return out;
 };
+// v291 (task 41, Round 2 rule 13 "drug card": Used for / Common side effects from official labels): the FDA's drug
+// label (openFDA, public, no key) for a medication card. Side effects = the label's own "most common adverse
+// reactions" list (first 3); Used for = an OTC label's Purpose line ("Pain reliever/fever reducer"). Anything the
+// label doesn't state in those words keeps Wikidata's value (prescription "Used for" stays Wikidata's: label
+// indications are paragraphs, not a glance value).
+export const fdaUrl = (name) => {
+  const n = String(name || "").toLowerCase().replace(/[^a-z0-9 -]/g, "").trim().slice(0, 60);
+  if (n.length < 3) return "";
+  return `https://api.fda.gov/drug/label.json?search=${encodeURIComponent(`openfda.generic_name:"${n}"`)}+${encodeURIComponent(`openfda.brand_name:"${n}"`)}&limit=5`;
+};
+const fdaStr = (x) => (Array.isArray(x) ? x.join(" ") : String(x || "")).replace(/\s+/g, " ").trim();
+export const fdaSide = (text) => {
+  const t = fdaStr(text).replace(/≥|>=|&gt;/g, ">");
+  const m = /most (?:common|frequent|commonly (?:reported|observed)) (?:adverse (?:reactions?|events?)|side effects)\b(?:\s*\([^)]*\))?(?:[^.:;]{0,160}?)\b(?:are|were|is|was|include|included|includes)\s*:?\s*([^.;]{3,300})/i.exec(t);
+  if (!m) return [];
+  const out = [];
+  for (let x of m[1].replace(/\([^)]*\)/g, "").replace(/\[[^\]]*\]/g, "").split(/,|\band\b|\bor\b/)) {
+    x = x.replace(/^\s*(?:and|or)\s+/i, "").replace(/\s*\d+(?:\.\d+)?\s*%.*$/, "").trim().toLowerCase();
+    if (x.length < 3 || x.length > 40 || /\b(?:placebo|patients?|incidence|trials?|studies|treated|compared|greater|than)\b/.test(x)) continue;
+    if (!out.includes(x)) out.push(x);
+    if (out.length === 3) break;
+  }
+  return out;
+};
+export const fdaPurpose = (purpose) => {
+  const p = fdaStr(purpose).replace(/^purposes?\s*:?\s*/i, "").replace(/\s*\*.*$/, "").trim();
+  return p.length >= 3 && p.length <= 60 && !/[.;]/.test(p) ? p.charAt(0).toUpperCase() + p.slice(1) : "";
+};
+// openFDA answer JSON -> {used, side} (each "" when no label says it plainly)
+export const fdaFacts = (j) => {
+  const rs = (j && Array.isArray(j.results) ? j.results : []);
+  let side = [], used = "";
+  for (const r of rs) {
+    if (!side.length) side = fdaSide(r.adverse_reactions);
+    if (!used) used = fdaPurpose(r.purpose);
+  }
+  return { used, side: side.join(", ") };
+};
 // One meaning's card data (glance card) from its Wikidata item: h = {id, label, description}, ent = the item with
 // claims + enwiki sitelink. Shared by the search's top item, the other likely meanings and a tap on a meaning (v135).
 // Meanings besides the top item whose cards come in the first answer: what a phone's swipe row shows without
@@ -863,17 +901,32 @@ const kpCard = async (h, ent) => {
     const ids = [...new Set(plan.rows.flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 20);
     const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Made by") || { vals: [] }).vals.find((x) => x.id);
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
-    const [lab, sum, raw, mk] = await Promise.all([
+    const fu = plan.type === "medication" ? fdaUrl(h.label || plan.title) : "";
+    const [lab, sum, raw, mk, fda] = await Promise.all([
       ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }) : null,
       net(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`, { timeout: 3000, max: 200000, accept: "application/json", headers: WD_UA }),
       prod ? net(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw&section=0`, { timeout: 3000, max: 400000, headers: WD_UA }) : null,
       maker ? wdGet({ action: "wbgetclaims", entity: maker.id, property: "P856" }) : null,
+      fu ? net(fu, { timeout: 2500, max: 3_000_000, accept: "application/json" }).catch(() => null) : null,
     ]);
     const labels = {};
     for (const id of ids) { const l = lab && lab.entities && lab.entities[id] && lab.entities[id].labels && lab.entities[id].labels.en; if (l) labels[id] = l.value; }
     let sj = null;
     try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
+    // Medications: the FDA label's words win where it states them plainly (v291)
+    if (fu) {
+      let fj = null;
+      try { fj = fda && fda.status === 200 ? JSON.parse(fda.text) : null; } catch {}
+      const ff = fdaFacts(fj);
+      for (const [k, v] of [["Used for", ff.used], ["Side effects", ff.side]]) {
+        if (!v) continue;
+        const at = facts.findIndex((x) => x.k === k);
+        if (at >= 0) facts[at] = { k, v }; else facts.push({ k, v });
+      }
+      facts.sort((a, b) => (a.k === "Used for" ? 0 : 1) - (b.k === "Used for" ? 0 : 1));
+      if (!ff.side) why("kp-fda", fda ? (fda.status === 200 ? "no common-side-effects line" : `http ${fda.status || "no answer"}`) : "not asked");
+    }
     // Products: the infobox adds what Wikidata lacks (specs, launch price); its official sites back the panel up
     const hosts = [];
     if (prod) {
@@ -7016,8 +7069,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v290
-const CT_VER = "v290";
+// clean-titles v291
+const CT_VER = "v291";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -16672,7 +16725,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v290): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v291): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

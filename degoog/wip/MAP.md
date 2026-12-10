@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (531 lines)
+## server/03-data.js (584 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -72,13 +72,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpText` :359
   - `fillAdd` :384
   - `fillStatus` :391
-  - `kpCard` :401
-  - `kpById` :447
-  - `kpSeed` :461
-  - `kpPeek` :462
-  - `kpFor` :470
-  - `kpByTitle` :483
-  - `kpRun` :497
+  - `fdaUrl` :401
+  - `fdaStr` :406
+  - `fdaSide` :407
+  - `fdaPurpose` :420
+  - `fdaFacts` :425
+  - `kpCard` :439
+  - `kpById` :500
+  - `kpSeed` :514
+  - `kpPeek` :515
+  - `kpFor` :523
+  - `kpByTitle` :536
+  - `kpRun` :550
 
 ## server/04-pages.js (471 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
