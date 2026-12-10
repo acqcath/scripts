@@ -33,7 +33,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 18:55 "something" on Web is all The Beatles song (PC probe top 8: Apple Music, thebeatles.com, Spotify, YouTube, Musixmatch...). degoog adds no song push on Web (pills only steer Images/Videos/News); that is what Bing/Startpage rank. The only other big meaning is the plain word, and your 12-07 rule drops dictionary pages unless the search asks for a definition. Forcing in the next Wikidata meanings (Something Corporate etc.) would bury what people mean, so not built. Better option, your taste: let ONE dictionary result through for a bare single common word with a meanings row (e.g. "something", "faith"). **reply 'dict ok' or 'leave it' in the degoog control chat**
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
