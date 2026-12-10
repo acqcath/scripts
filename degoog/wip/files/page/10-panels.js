@@ -293,12 +293,10 @@ const kpPass = () => {
   // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
-  { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   const put = infoTop(CT.kpGlance(kp, q), "kp");
-  if (put === null) return; // v229: this search's box showed something else before
   if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
@@ -354,7 +352,7 @@ const productPass = () => {
   if (glanceOn(list)) { PD.done = true; return; }
   // v172 ⚑: product / repo / package facts are the top box (in place, same size: fine even after paint)
   const put = infoTop(PD.d, "prod");
-  if (put || put === null) { PD.done = true; return; } // v229: null = this search's box showed something else before
+  if (put) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
     // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)

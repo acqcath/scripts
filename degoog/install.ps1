@@ -6273,8 +6273,8 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v266
-const CT_VER = "v266";
+// clean-titles v267
+const CT_VER = "v267";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12045,7 +12045,7 @@ document.addEventListener("click", (e) => {
 });
 const ansCard = (a) => {
   const box = mk("div", "ct-ans");
-  box.dataset.kind = a.kind;
+  box.dataset.kind = a.kind; box.dataset.from = a.from || "";
   if (a.copy) { box.tabIndex = 0; box.setAttribute("role", "button"); box.dataset.copy = a.copy; box.setAttribute("aria-label", `${a.value || a.title || a.copy}. Copy`); }
   const label = mk("div", "ct-ans-label");
   label.append(mk("span", "ct-ans-l", a.src ? `${a.label} · ${a.src}` : a.label), mk("span", "ct-ans-copied", "Copied"));
@@ -12236,35 +12236,20 @@ const snipBody = (tx, a) => {
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
 // (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
-// v229 (DESIGN.md, Alex: "it just changed, can we stop it from changing all the time"): the same search shows the same
-// top box. Its data arrives at different speeds (a card asked late lands in a cache, so the next load had it early and
-// put a different card on top minutes later). So the first thing a search's top box showed is remembered in this
-// browser for as long as the server keeps its results (12 h): a later load shows that again, never another card;
-// "ai" = it fell back to the AI answer. A tap (a meaning pick) is yours and isn't held to it.
-const BOXM = "ct-boxm", BOXM_MS = 12 * 3600 * 1000;
-const boxId = (kind, name) => (kind === "ai" ? "ai" : `${kind === "prod" ? "prod" : "kp"}:${String(name || "").toLowerCase().trim()}`);
-const boxWas = (q) => { try { const m = JSON.parse(localStorage.getItem(BOXM) || "{}"), e = m[q.trim().toLowerCase()]; return e && Date.now() - e.t < BOXM_MS ? e.id : ""; } catch { return ""; } };
-const boxSet = (q, id) => {
-  try {
-    const k = q.trim().toLowerCase(), m = JSON.parse(localStorage.getItem(BOXM) || "{}");
-    if (m[k] && Date.now() - m[k].t < BOXM_MS) return;
-    for (const [x, e] of Object.entries(m)) if (!e || Date.now() - e.t >= BOXM_MS) delete m[x];
-    const ks = Object.keys(m); if (ks.length >= 300) delete m[ks[0]];
-    m[k] = { id, t: Date.now() }; localStorage.setItem(BOXM, JSON.stringify(m));
-  } catch {}
-};
-// null = this search's box showed something else before: the caller draws nothing (not a list card either)
+// Task 39 (Alex: "couldnt u just make it so the behavior is consistent that way it doesnt even need to cache"): the top
+// box is a pure function of what has arrived, never of the order it arrived in. Sources have a fixed rank (a checked
+// Wikipedia card over product / repo facts over the AI's facts); a card only ever gives way to a higher rank, never to
+// a later arrival of the same or a lower one. The v229 browser memo (it froze a wrong first answer for 12 h) is gone.
+const BOX_RANK = { kp: 3, prod: 2, ai: 1 };
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
   g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
-  const was = tapped ? "" : boxWas(curQ());
-  if (was && was !== boxId(kind, g.name)) return null;
   if (!tapped && cmdShown(top)) return false; // task 49: a command card on screen keeps the box
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
-  if (kind === "ai" && cur && cur.dataset.kind === "info") return false;
+  if (!tapped && cur && cur.dataset.kind === "info" && (BOX_RANK[cur.dataset.from] || 0) > (BOX_RANK[kind] || 0)) return false;
   // Late data keeps the room that is already on screen, never more; no room left (the box had nothing and closed) = it
   // doesn't push the results, the caller puts the card where nothing seen moves
   const spot = cur || kids.find((x) => x.classList.contains("ct-ai") && !x.classList.contains("ct-ai-fail"));
@@ -12281,7 +12266,6 @@ const infoTop = (g, kind, tapped) => {
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
   if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
-  if (!tapped) boxSet(curQ(), boxId(kind, g.name));
   spdMark("box");
   return true;
 };
@@ -12568,7 +12552,7 @@ const snipWait = (box) => {
 };
 const glanceAsk = (key, card) => {
   const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
-  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); boxSet(q, "ai"); } };
+  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
   if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
   if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
@@ -12915,12 +12899,10 @@ const kpPass = () => {
   // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   if (late) { if (infoTop(CT.kpGlance(kp, q), "kp")) spdMark("kpLate"); return; }
-  { const was = boxWas(q); if (was && was !== boxId("kp", CT.kpGlance(kp, q).name)) return; } // v229: before anything moves
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   const put = infoTop(CT.kpGlance(kp, q), "kp");
-  if (put === null) return; // v229: this search's box showed something else before
   if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q), "kp"));
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
@@ -12976,7 +12958,7 @@ const productPass = () => {
   if (glanceOn(list)) { PD.done = true; return; }
   // v172 ⚑: product / repo / package facts are the top box (in place, same size: fine even after paint)
   const put = infoTop(PD.d, "prod");
-  if (put || put === null) { PD.done = true; return; } // v229: null = this search's box showed something else before
+  if (put) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
     // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)
@@ -15389,7 +15371,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v266): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v267): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

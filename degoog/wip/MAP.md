@@ -889,7 +889,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :253
   - `groups` :266
 
-## page/09-answers.js (726 lines)
+## page/09-answers.js (710 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -915,30 +915,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `glSumNew` :284
   - `glSum` :292
   - `snipBody` :293
-  - `boxId` :348
-  - `boxWas` :349
-  - `boxSet` :350
-  - `infoTop` :360
-  - `snipFit` :391
-  - `snipQs` :427
-  - `qaOpen` :450
-  - `qaClose` :472
-  - `litNorm` :476
-  - `litFind` :477
-  - `litUp` :486
-  - `snipAIKeep` :529
-  - `snipAIWas` :530
-  - `snipAI` :531
-  - `endOf` :592
-  - `ansPass` :597
-  - `glLabel` :658
-  - `within` :663
-  - `snipWait` :664
-  - `glanceAsk` :672
-  - `ansCopy` :689
-  - `onlyPass` :703
+  - `infoTop` :347
+  - `snipFit` :375
+  - `snipQs` :411
+  - `qaOpen` :434
+  - `qaClose` :456
+  - `litNorm` :460
+  - `litFind` :461
+  - `litUp` :470
+  - `snipAIKeep` :513
+  - `snipAIWas` :514
+  - `snipAI` :515
+  - `endOf` :576
+  - `ansPass` :581
+  - `glLabel` :642
+  - `within` :647
+  - `snipWait` :648
+  - `glanceAsk` :656
+  - `ansCopy` :673
+  - `onlyPass` :687
 
-## page/10-panels.js (418 lines)
+## page/10-panels.js (416 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :70
@@ -958,11 +955,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `askOpen` :213
   - `glanceOn` :248
   - `kpPass` :254
-  - `prodAbout` :314
-  - `prodCard` :321
-  - `prodEarly` :323
-  - `productPass` :331
-  - `sideRow` :382
+  - `prodAbout` :312
+  - `prodCard` :319
+  - `prodEarly` :321
+  - `productPass` :329
+  - `sideRow` :380
 
 ## page/11-init.js (193 lines)
   - `tabKind` :2
