@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 15:09 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 15:17 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,12 +8,12 @@ Updated Thu 15:09 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
+- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 15:17 ET, done by about Thu 16:17 ET.
 - Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; converter…. Started Thu 14:56 ET, done by about Thu 15:56 ET.
 - Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 14:50 ET, done by about Thu 15:50 ET.
 
 ## Queued next
 
-- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
