@@ -1574,6 +1574,47 @@ export const dictQuery = (q) => {
   }
   return null;
 };
+// Round 5 package card (task 85): a search that names the registry or its install command. soft = the registry word
+// comes after the name ("express npm"): the card shows only when the registry has it by the time the results draw.
+const PKG_NAME = "((?:@[a-z0-9][a-z0-9._-]*\\/)?[a-z0-9][a-z0-9._-]{0,100})";
+const PKG_PATS = [
+  [`(npm install|npm i|npm package|npm|yarn add|pnpm add) ${PKG_NAME}`, "npm"],
+  [`(pip3? install|pip3?|pypi) ${PKG_NAME}`, "pypi"],
+  [`(cargo add|cargo install|rust crate|crates\\.io) ${PKG_NAME}`, "crates"],
+  [`${PKG_NAME} (npm package|npm)`, "npm", true],
+  [`${PKG_NAME} (pypi|python package)`, "pypi", true],
+  [`${PKG_NAME} (rust crate|crates\\.io)`, "crates", true],
+].map(([re, eco, soft]) => [new RegExp(`^${re}$`, "i"), eco, !!soft]);
+const PKG_NOT = new Set(("a access add an and audit best boy build cache calculator check ci command commands config create dev docs download error errors exec find fix for forex freeze from help how i in init install is latest link list login ls mirror my new no not of on or outdated package packages private proxy publish registry remove run scripts search show size start test the to token uninstall update upgrade use value version vs what where why with workspace workspaces yarn pip npm pnpm cargo python rust node my").split(" "));
+export const pkgQuery = (q) => {
+  const s = String(q || "").trim().replace(/\s+/g, " ");
+  if (!s || s.length > 130) return null;
+  for (const [re, eco, soft] of PKG_PATS) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const n = soft ? m[1] : m[2], how = (soft ? m[2] : m[1]).toLowerCase();
+    if (PKG_NOT.has(n.toLowerCase())) return null;
+    const cmd = eco === "npm" ? `${how === "yarn add" ? "yarn add" : how === "pnpm add" ? "pnpm add" : "npm install"} ${n}` : eco === "pypi" ? `pip install ${n}` : `cargo ${how === "cargo install" ? "install" : "add"} ${n}`;
+    return { eco, n, cmd, soft };
+  }
+  return null;
+};
+const PKG_SITE = { npm: ["npm", (n) => `https://www.npmjs.com/package/${n}`], pypi: ["PyPI", (n) => `https://pypi.org/project/${n}/`], crates: ["crates.io", (n) => `https://crates.io/crates/${n}`] };
+const pkgAgo = (t, now) => { const d = (now - Date.parse(t)) / 86400000; const u = (n, w) => `released ${n} ${w}${n === 1 ? "" : "s"} ago`; return !Number.isFinite(d) ? "" : d < 1 ? "released today" : d < 2 ? "released yesterday" : d < 14 ? u(Math.floor(d), "day") : d < 60 ? u(Math.floor(d / 7), "week") : d < 730 ? u(Math.floor(d / 30.4), "month") : u(Math.floor(d / 365), "year"); };
+// d: the server's reply { p } ; undefined = still coming (the card at its final size, install command already there)
+export const pkgAnswer = (pq, d, now = Date.now()) => {
+  if (!pq) return null;
+  const [site, url] = PKG_SITE[pq.eco], p = d && d.p, ok = !!(p && p.v);
+  const n = ok ? p.n : pq.n;
+  return {
+    kind: "pkg", label: `${n} · ${site}`, eco: pq.eco, cmd: pq.cmd, url: url(n), site, wait: d === undefined, ok,
+    value: ok ? String(p.v) : d === undefined ? "" : p && p.nf ? "Not found" : "No reply",
+    when: ok ? pkgAgo(p.t, now) : d === undefined ? "" : p && p.nf ? `no package named ${pq.n} on ${site}` : `couldn't reach ${site}`,
+    lic: ok ? String(p.lic || "") : "",
+    dl: ok && p.dl > 0 ? Number(p.dl).toLocaleString("en-US") : "", dlK: ok && p.dlDays === 90 ? "Downloads, 90 days" : "Weekly downloads",
+    repo: ok && /^https?:\/\//.test(p.repo || "") ? p.repo : "",
+  };
+};
 // Round 5 recipes (task 85): the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
 export const recipesAnswer = (list) => {
   const short = (s) => String(s || "").replace(/\(([\d,]+)\)/, (m, d) => { const n = Number(d.replace(/,/g, "")); return n < 1000 ? m : `(${n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`})`; });

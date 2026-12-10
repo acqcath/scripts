@@ -1,5 +1,5 @@
-// clean-titles v316
-const CT_VER = "v316";
+// clean-titles v317
+const CT_VER = "v317";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2419,6 +2419,47 @@ const dictQuery = (q) => {
   }
   return null;
 };
+// Round 5 package card (task 85): a search that names the registry or its install command. soft = the registry word
+// comes after the name ("express npm"): the card shows only when the registry has it by the time the results draw.
+const PKG_NAME = "((?:@[a-z0-9][a-z0-9._-]*\\/)?[a-z0-9][a-z0-9._-]{0,100})";
+const PKG_PATS = [
+  [`(npm install|npm i|npm package|npm|yarn add|pnpm add) ${PKG_NAME}`, "npm"],
+  [`(pip3? install|pip3?|pypi) ${PKG_NAME}`, "pypi"],
+  [`(cargo add|cargo install|rust crate|crates\\.io) ${PKG_NAME}`, "crates"],
+  [`${PKG_NAME} (npm package|npm)`, "npm", true],
+  [`${PKG_NAME} (pypi|python package)`, "pypi", true],
+  [`${PKG_NAME} (rust crate|crates\\.io)`, "crates", true],
+].map(([re, eco, soft]) => [new RegExp(`^${re}$`, "i"), eco, !!soft]);
+const PKG_NOT = new Set(("a access add an and audit best boy build cache calculator check ci command commands config create dev docs download error errors exec find fix for forex freeze from help how i in init install is latest link list login ls mirror my new no not of on or outdated package packages private proxy publish registry remove run scripts search show size start test the to token uninstall update upgrade use value version vs what where why with workspace workspaces yarn pip npm pnpm cargo python rust node my").split(" "));
+const pkgQuery = (q) => {
+  const s = String(q || "").trim().replace(/\s+/g, " ");
+  if (!s || s.length > 130) return null;
+  for (const [re, eco, soft] of PKG_PATS) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const n = soft ? m[1] : m[2], how = (soft ? m[2] : m[1]).toLowerCase();
+    if (PKG_NOT.has(n.toLowerCase())) return null;
+    const cmd = eco === "npm" ? `${how === "yarn add" ? "yarn add" : how === "pnpm add" ? "pnpm add" : "npm install"} ${n}` : eco === "pypi" ? `pip install ${n}` : `cargo ${how === "cargo install" ? "install" : "add"} ${n}`;
+    return { eco, n, cmd, soft };
+  }
+  return null;
+};
+const PKG_SITE = { npm: ["npm", (n) => `https://www.npmjs.com/package/${n}`], pypi: ["PyPI", (n) => `https://pypi.org/project/${n}/`], crates: ["crates.io", (n) => `https://crates.io/crates/${n}`] };
+const pkgAgo = (t, now) => { const d = (now - Date.parse(t)) / 86400000; const u = (n, w) => `released ${n} ${w}${n === 1 ? "" : "s"} ago`; return !Number.isFinite(d) ? "" : d < 1 ? "released today" : d < 2 ? "released yesterday" : d < 14 ? u(Math.floor(d), "day") : d < 60 ? u(Math.floor(d / 7), "week") : d < 730 ? u(Math.floor(d / 30.4), "month") : u(Math.floor(d / 365), "year"); };
+// d: the server's reply { p } ; undefined = still coming (the card at its final size, install command already there)
+const pkgAnswer = (pq, d, now = Date.now()) => {
+  if (!pq) return null;
+  const [site, url] = PKG_SITE[pq.eco], p = d && d.p, ok = !!(p && p.v);
+  const n = ok ? p.n : pq.n;
+  return {
+    kind: "pkg", label: `${n} · ${site}`, eco: pq.eco, cmd: pq.cmd, url: url(n), site, wait: d === undefined, ok,
+    value: ok ? String(p.v) : d === undefined ? "" : p && p.nf ? "Not found" : "No reply",
+    when: ok ? pkgAgo(p.t, now) : d === undefined ? "" : p && p.nf ? `no package named ${pq.n} on ${site}` : `couldn't reach ${site}`,
+    lic: ok ? String(p.lic || "") : "",
+    dl: ok && p.dl > 0 ? Number(p.dl).toLocaleString("en-US") : "", dlK: ok && p.dlDays === 90 ? "Downloads, 90 days" : "Weekly downloads",
+    repo: ok && /^https?:\/\//.test(p.repo || "") ? p.repo : "",
+  };
+};
 // Round 5 recipes (task 85): the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
 const recipesAnswer = (list) => {
   const short = (s) => String(s || "").replace(/\(([\d,]+)\)/, (m, d) => { const n = Number(d.replace(/,/g, "")); return n < 1000 ? m : `(${n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`})`; });
@@ -2440,7 +2481,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3939,7 +3980,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -3999,9 +4040,12 @@ const earlyStart = () => {
     // Round 5 dictionary card (task 85): only on a search that asks about the word, and only the word is sent
     const dq = SHOW.ans !== false && !wm && !eq && !cq && CT.dictQuery(q);
     if (dq) ask("dict", key, { w: dq.w });
+    // Round 5 package card (task 85): the registry and the package name only
+    const pq = SHOW.ans !== false && CT.pkgQuery(q);
+    if (pq) ask("pkg", key, { e: pq.eco, n: pq.n });
     if (wm) ask("wx", key, { p: wm[1].slice(0, 80) });
     else if (sq) ask("stk", key, { p: sq.p });
-    else if (SHOW.ans !== false && !dq && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
+    else if (SHOW.ans !== false && !pq && !dq && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
@@ -6293,6 +6337,7 @@ const ansCard = (a) => {
   else if (a.kind === "stk") stkBody(box, label, a);
   else if (a.kind === "dict") dictBody(box, label, a);
   else if (a.kind === "recipes") rcpBody(box, a);
+  else if (a.kind === "pkg") pkgBody(box, label, a);
   else if (a.cv) cvBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
@@ -6767,6 +6812,30 @@ const stkFill = (key) => {
   const e = early.get("stk"), a = e && e.key === key && e.data && e.data.s ? stkVal(e.data.s, e) : null;
   if (!box) return;
   if (!a) { box.remove(); if (ansVal && ansVal.kind === "stk") ansVal = null; return; }
+  ansVal = a; box.replaceWith(ansCard(a));
+  spdMark("box");
+};
+// Round 5 package card (task 85): name · registry + license, the latest version big, the install command, downloads and
+// repo. One size in every state (waiting, found, not found), so nothing below ever moves.
+const pkgBody = (box, label, a) => {
+  label.classList.add("ct-pkg-head");
+  label.querySelector(".ct-ans-l").textContent = a.label;
+  if (a.lic) label.append(mk("span", "ct-pkg-lic", a.lic));
+  const v = mk("div", "ct-pkg-main");
+  v.append(mk("span", a.ok || a.wait ? "ct-pkg-v" : "ct-pkg-v ct-pkg-no", a.value), mk("span", "ct-pkg-w", a.when));
+  const f = mk("div", "ct-pkg-facts");
+  if (a.dl) { const s = mk("span", "", `${a.dlK} `); s.append(mk("b", "", a.dl)); f.append(s); }
+  const link = (t, u) => { const l = mk("a", "ct-pkg-link", `${t} ↗`); l.href = u; l.rel = "noopener"; f.append(l); };
+  if (a.repo) link(a.repo.replace(/^https?:\/\/(?:www\.)?(?:github\.com\/)?/, ""), a.repo); // owner/repo fits a phone
+  if (!a.wait) link(a.site, a.url);
+  box.append(v, glCmd(a.cmd), f);
+};
+const pkgVal = (key, q) => { const e = early.get("pkg"); return e && e.key === key ? CT.pkgAnswer(CT.pkgQuery(q), e.data === null ? null : e.data) : null; };
+// The registry answered after the results were drawn: the card is filled in place (same size)
+const pkgFill = (key) => {
+  if (searchId() !== key) return;
+  const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=pkg]"), a = box && pkgVal(key, curQ());
+  if (!a || a.wait) return;
   ansVal = a; box.replaceWith(ansCard(a));
   spdMark("box");
 };
@@ -7295,6 +7364,9 @@ const ansPass = () => {
     let q = "", page = 1;
     try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
+    // a package named by its registry or install command: our card, not the plain link one ("express npm": only once
+    // the registry has it, below)
+    { const pq = webTab && page <= 1 && SHOW.ans !== false && CT.pkgQuery(q); if (pq && !pq.soft) ansVal = pkgVal(key, q) || ansVal; }
     aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
     g.querySelectorAll(".ct-ans, .ct-ai").forEach((x) => x.remove());
     document.querySelectorAll("#results-list > .ct-ans").forEach((x) => x.remove());
@@ -7309,6 +7381,7 @@ const ansPass = () => {
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
+    if (!ansVal && CT.pkgQuery(q)) { const a = pkgVal(key, q); if (a && a.ok) ansVal = a; }
     let rpg = 1;
     try { rpg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     if (!ansVal && webTab && rpg <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
