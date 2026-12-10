@@ -232,7 +232,7 @@ const earlyStart = () => {
       early.set("img", e);
       fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => {
-          e.data = j && Array.isArray(j.results) ? j : null;
+          e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; // task 44: a stand-in (empty tab) is no box
           // Image AI scores the row's pictures now, in parallel with the web results
           if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]); }
           // task 60: the row's first pictures load now too, so their tiles are drawn in their true shapes (IMRAT)
@@ -245,7 +245,7 @@ const earlyStart = () => {
       const e = { key, data: undefined };
       early.set(name, e);
       fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, BG).then((x) => (x.ok ? x.json() : null))
-        .then((j) => { e.data = j && Array.isArray(j.results) ? j : null; }, () => { e.data = null; });
+        .then((j) => { e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; }, () => { e.data = null; });
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
     if (pic) imgGo();

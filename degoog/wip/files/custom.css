@@ -30,6 +30,9 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 15px; --ct-desc-lh-phone: 22px;
 @media (max-width: 767px) and (pointer: coarse) { .result-url-row .ct-date { color: var(--text-secondary); } }
 .result-url-row .ct-paywall { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); }
 .result-url-row .ct-paywall::before { content: "·"; margin-right: 4px; }
+/* task 44: a paper's year and citations, a thread's comment count (never cut off: the name before them truncates) */
+.result-url-row .ct-sci { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.result-url-row .ct-sci::before { content: "·"; margin-right: 4px; }
 /* Fold lines ("N more from site.com", "N unrelated results"), v147 ⚑ "make the best design": a soft pill like the
    chips in Kagi/Arc/Google's mobile refinements instead of a bare blue link. Site folds carry the site's icon; the
    unrelated fold is outlined and muted (it holds what was set aside). Same pill on every tab. */

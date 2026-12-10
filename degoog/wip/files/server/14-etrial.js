@@ -92,6 +92,7 @@ const etrDegoog = () => (_etrDg ||= (async () => {
       return {
         one: (id, q) => srch.searchSingleEngine(id, q, 1, "any", undefined, undefined, undefined, undefined, undefined, undefined, { forceFresh: true, hardTimeout: true }),
         entries: () => load.allEngineEntries().map((e) => ({ id: e.id, name: e.instance && e.instance.name })),
+        instances: () => load.allEngineEntries(), // server/18 (task 44)
         layer: async (l) => { const L = reg.compatLayer(l); return L && (await reg.isLayerOn(L)) ? L : null; },
         addRepo: (u) => store[0].addRepo(u).catch((e) => { if (!/already/i.test(String(e && e.message))) throw e; }),
         installItem: (u, p) => store[1].installItem(u, p, "engine"),

@@ -1,5 +1,5 @@
-// clean-titles v265
-const CT_VER = "v265";
+// clean-titles v266
+const CT_VER = "v266";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -507,6 +507,39 @@ const dateLabel = (raw, now = Date.now()) => {
   if (/ago$|^(?:today|yesterday)$/i.test(s)) return s.toLowerCase();
   return relDate(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s, now) || s;
 };
+// ===== Round 3 source lines (task 44) =====
+// Counts: under 1,000 as is; to 9,999 one decimal without ".0"; from 10,000 whole thousands; then millions
+const shortCount = (n) => {
+  n = Math.round(+n) || 0;
+  if (n < 1000) return String(n);
+  if (n < 10000) return `${Math.round(n / 100) / 10}k`;
+  if (Math.round(n / 1000) < 1000) return `${Math.round(n / 1000)}k`;
+  return `${Math.round(n / 100000) / 10}M`;
+};
+// A video's upload age, short ("2 yr ago")
+const ageShort = (t, now = Date.now()) => {
+  const s = (now - t) / 1000;
+  if (!t || !(s > -86400)) return "";
+  const d = s / 86400;
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min ago`;
+  if (d < 1) return `${Math.floor(s / 3600)} hr ago`;
+  if (d < 7) return Math.floor(d) === 1 ? "1 day ago" : `${Math.floor(d)} days ago`;
+  if (d < 30) return `${Math.floor(d / 7)} wk ago`;
+  if (d < 365) return `${Math.min(11, Math.floor(d / 30.44))} mo ago`;
+  return `${Math.max(1, Math.floor(d / 365.25))} yr ago`;
+};
+// The counters a Reddit / Hacker News description starts with ("r/x · 12 votes · 84 comments · text",
+// "5 points • 3 comments • by a"): the comment count and how many characters to cut. forum = the result shows its
+// community; without it only the "points then comments" form counts (an article may start "3 comments")
+const commentCut = (text, forum = true) => {
+  const m = /^\s*(?:r\/[\w-]+\s*[·•|]\s*)?(\d[\d,.]*[kKmM]?\s+(?:points?|votes?|upvotes?)\s*[·•|,-]\s*)?(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply)\b[\s.·•:|-]*/i.exec(String(text || ""));
+  if (!m || (!forum && !m[1])) return null;
+  const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
+  return { n, len: m[0].length };
+};
+const commentLabel = (n) => `${shortCount(n)} comment${+n === 1 ? "" : "s"}`;
+// A paper's year and citations ("2019 · 1.2k cit."), either left off when unknown
+const sciBits = (s) => (s ? [s.y ? String(s.y) : "", s.c != null ? `${shortCount(s.c)} cit.` : ""].filter(Boolean).join(" · ") : "");
 // "yesterday", "3 days ago" within about a week; otherwise the exact date. now injectable for tests
 const relDate = (d, now = Date.now()) => {
   const t = d instanceof Date ? d.getTime() : Date.parse(d);
@@ -1721,6 +1754,11 @@ const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).so
 // the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
 // search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
 // search on screen: its pill is marked; a search that is none of the row's pills gets no row (null).
+// task 44 ⚑ 1796760979162: what the search box shows after a pill tap: the typed words, "" when q isn't another pill's
+const meaningTyped = (chips, base, q) => {
+  const row = meaningRow(chips, base, q), b = String(base || "").trim();
+  return row && String(q || "").trim().toLowerCase() !== b.toLowerCase() ? b : "";
+};
 const meaningRow = (chips, base, q) => {
   if (!Array.isArray(chips) || chips.length < 2) return null;
   const b = String(base || "").trim(), s = String(q || "").trim().toLowerCase();
@@ -1968,7 +2006,7 @@ const qaAbout = (question, text) => {
   return n >= (ws.length >= 3 ? 2 : 1);
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2780,7 +2818,18 @@ const row = (el) => {
     const sp = el.querySelector(".result-snippet");
     if (sp) for (const n of sp.childNodes) if (n.nodeType === 3) n.data = n.data.replace(/\s*Archived post\.\s*New comments (cannot be posted|\.\.\.)[^.]*\.?(\s*and votes cannot be cast\.?)?/gi, " ").replace(/\s{2,}/g, " ");
   }
+  // Science (task 44): the journal in place of the site, then year and citations (server/18, drawn with the result)
+  const sci = globalThis.__ctMETAW?.get(aiKey(el.dataset.resultUrl || a.href))?.s;
+  if (sci && sci.j) site = sci.j;
+  // Videos tab (task 44): the channel in place of the site (unknown: the site), then the upload age (unknown: left off)
+  const onVideos = curType() === "videos";
+  const ch = onVideos ? globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) : "";
+  const up = onVideos ? globalThis.__ctMETAW?.get(aiKey(el.dataset.resultUrl || a.href))?.u : 0;
+  if (ch) site = ch;
+  if (cite && up) { const d = mk("span", "ct-date", CT.ageShort(up)); d.dataset.raw = new Date(up).toISOString().slice(0, 10); cite.after(d); }
   if (cite && site && cite.textContent.trim() !== site) { cite.title = cite.textContent.trim(); cite.textContent = site; }
+  const sb = CT.sciBits(sci);
+  if (cite && sb) cite.after(mk("span", "ct-sci", sb));
   hang(a);
   // Snippet: a leading date ("Feb 1, 2022 ... text", "3 days ago —") and junk ellipses go (core cleanSnippet);
   // the date (degoog's own first, else the one from the text) moves to the source line, after the site name
@@ -2789,6 +2838,16 @@ const row = (el) => {
     let dRaw = "";
     const rd = p0.querySelector(".result-date");
     if (rd) { dRaw = (rd.textContent || "").trim(); rd.remove(); }
+    // Forums (task 44): the comment count moves from the description to the source line ("r/x · 84 comments")
+    const cc = CT.commentCut(p0.textContent, !!fn);
+    if (cc && cite) {
+      let left = cc.len;
+      const tw = document.createTreeWalker(p0, NodeFilter.SHOW_TEXT);
+      for (let n; left > 0 && (n = tw.nextNode());) { const k = Math.min(left, n.data.length); n.data = n.data.slice(k); left -= k; }
+      p0.querySelectorAll("b, strong, em").forEach((x) => { if (!x.textContent) x.remove(); });
+      el.dataset.ctCom = String(cc.n);
+      cite.after(mk("span", "ct-sci ct-com", CT.commentLabel(cc.n)));
+    }
     let n0 = p0.firstChild;
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
     if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; n0.data = c.text; }
@@ -2797,13 +2856,14 @@ const row = (el) => {
     for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
     const label = dRaw ? CT.dateLabel(dRaw) : "";
-    if (label && cite) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; cite.after(d); }
+    // never two dates: a paper's year is already there
+    if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; (el.querySelector(".result-url-row .ct-com") || cite).after(d); }
     hang(p0);
   }
   // "Paywall": a word on the source line, drawn with the result (core PAYWALL_SITES)
-  if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || cite).after(t); }
+  if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
   // "PDF" on the source line for PDF files (any search), like the Paywall word
-  if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || cite).after(t); }
+  if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
   // News: every story is the same card. One with no picture, or whose picture fails, gets its source's icon in the
   // picture's place (v119: those became a different, plain-list format among the cards)
   if (/[?&]type=news\b/.test(location.search)) newsPic(el);
@@ -3158,6 +3218,12 @@ const imgDup = (el, text) => {
   ks.forEach((k) => IST.seen.add(k));
   return false;
 };
+let imgWeb = "";
+const imgToWeb = () => {
+  if (imgWeb === searchId()) return;
+  imgWeb = searchId();
+  setTimeout(() => document.querySelector('.results-tab[data-type="web"]')?.click(), 0);
+};
 const card = (el, isImage) => {
   const src = el.querySelector(isImage ? ".image-source" : ".video-source");
   const t = el.querySelector(isImage ? ".image-title" : ".video-title");
@@ -3173,6 +3239,7 @@ const card = (el, isImage) => {
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   mediaSeen();
+  if (isImage && globalThis.__ctFALL === "web") imgToWeb(); // task 44: no picture anywhere: plain Web results
   if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
@@ -3487,7 +3554,7 @@ const earlyStart = () => {
       early.set("img", e);
       fetch(`/api/search?q=${encodeURIComponent(q)}&type=images`, BG).then((x) => (x.ok ? x.json() : null))
         .then((j) => {
-          e.data = j && Array.isArray(j.results) ? j : null;
+          e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; // task 44: a stand-in (empty tab) is no box
           // Image AI scores the row's pictures now, in parallel with the web results
           if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]); }
           // task 60: the row's first pictures load now too, so their tiles are drawn in their true shapes (IMRAT)
@@ -3500,7 +3567,7 @@ const earlyStart = () => {
       const e = { key, data: undefined };
       early.set(name, e);
       fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, BG).then((x) => (x.ok ? x.json() : null))
-        .then((j) => { e.data = j && Array.isArray(j.results) ? j : null; }, () => { e.data = null; });
+        .then((j) => { e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; }, () => { e.data = null; });
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
     if (pic) imgGo();
@@ -5202,11 +5269,14 @@ const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
 const forumRow = (r) => {
   const a = mk("a", "ct-fi"); a.href = r.href;
-  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", r.forum));
-  const n = COUNT.exec(r.snippet);
-  const bits = [n ? `${n[1].trim()} ${n[2].toLowerCase()}` : "", ago(r.w)].filter(Boolean);
+  // task 44: the same source line as the result rows: comment count shortened; a paper's journal, year, citations
+  const sci = globalThis.__ctMETAW?.get(aiKey(r.href))?.s;
+  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", (sci && sci.j) || r.forum));
+  const cc = CT.commentCut(r.snippet), com = r.el && r.el.dataset.ctCom;
+  const n = cc || com ? null : COUNT.exec(r.snippet);
+  const bits = [com ? CT.commentLabel(+com) : cc ? CT.commentLabel(cc.n) : n ? `${n[1].trim()} ${n[2].toLowerCase()}` : "", CT.sciBits(sci), sci && sci.y ? "" : ago(r.w)].filter(Boolean);
   if (bits.length) meta.append(mk("span", "ct-when", bits.join(" · ")));
-  const snip = r.snippet.replace(new RegExp(`^\\s*${COUNT.source}[\\s.·:-]*`, "i"), "");
+  const snip = cc ? r.snippet.slice(cc.len) : r.snippet.replace(new RegExp(`^\\s*${COUNT.source}[\\s.·:-]*`, "i"), "");
   // The community is already on the line above: drop it from the title (" : r/SteamDeck", " - Stack Overflow")
   const t = r.title.replace(/\s*[:|\-–—]\s*r\/[\w-]+\s*$/i, "").replace(new RegExp(`\\s*[-|–—:]\\s*${r.forum.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "") || r.title;
   a.append(meta, mk("span", "ct-ft", t));
@@ -5231,8 +5301,11 @@ const videoCard = (r) => {
   }
   pic.append(mk("span", "ct-play"));
   if (r.dur) pic.append(mk("span", "ct-dur", r.dur));
-  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", siteName(r.h)));
-  if (r.w) meta.append(mk("span", "ct-when", ago(r.w)));
+  // task 44: the channel in place of the site, then the upload age
+  const ch = globalThis.__ctCHW?.get(aiKey(r.href)), up = globalThis.__ctMETAW?.get(aiKey(r.href))?.u;
+  const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", ch || siteName(r.h)));
+  const age = up ? CT.ageShort(up) : r.w ? ago(r.w) : "";
+  if (age) meta.append(mk("span", "ct-when", age));
   a.append(pic, mk("span", "ct-ct", r.title), meta);
   return a;
 };
@@ -6402,7 +6475,16 @@ const meanOwn = (q, kp, rows) => {
   if (row) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips: ch })); } catch {}
   return row;
 };
+// task 44: a tapped meaning pill searches its words, but the box keeps what you typed ("mercury", not "mercury planet")
+const meanBox = () => {
+  const box = document.getElementById("results-search-input");
+  if (!box || box === document.activeElement) return;
+  let st = null; try { st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); } catch {}
+  const typed = st && CT.meaningTyped(st.chips, st.base, curQ());
+  if (typed && box.value !== typed) box.value = typed;
+};
 const meanPass = () => {
+  if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");

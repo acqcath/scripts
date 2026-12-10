@@ -541,7 +541,18 @@ const row = (el) => {
     const sp = el.querySelector(".result-snippet");
     if (sp) for (const n of sp.childNodes) if (n.nodeType === 3) n.data = n.data.replace(/\s*Archived post\.\s*New comments (cannot be posted|\.\.\.)[^.]*\.?(\s*and votes cannot be cast\.?)?/gi, " ").replace(/\s{2,}/g, " ");
   }
+  // Science (task 44): the journal in place of the site, then year and citations (server/18, drawn with the result)
+  const sci = globalThis.__ctMETAW?.get(aiKey(el.dataset.resultUrl || a.href))?.s;
+  if (sci && sci.j) site = sci.j;
+  // Videos tab (task 44): the channel in place of the site (unknown: the site), then the upload age (unknown: left off)
+  const onVideos = curType() === "videos";
+  const ch = onVideos ? globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) : "";
+  const up = onVideos ? globalThis.__ctMETAW?.get(aiKey(el.dataset.resultUrl || a.href))?.u : 0;
+  if (ch) site = ch;
+  if (cite && up) { const d = mk("span", "ct-date", CT.ageShort(up)); d.dataset.raw = new Date(up).toISOString().slice(0, 10); cite.after(d); }
   if (cite && site && cite.textContent.trim() !== site) { cite.title = cite.textContent.trim(); cite.textContent = site; }
+  const sb = CT.sciBits(sci);
+  if (cite && sb) cite.after(mk("span", "ct-sci", sb));
   hang(a);
   // Snippet: a leading date ("Feb 1, 2022 ... text", "3 days ago —") and junk ellipses go (core cleanSnippet);
   // the date (degoog's own first, else the one from the text) moves to the source line, after the site name
@@ -550,6 +561,16 @@ const row = (el) => {
     let dRaw = "";
     const rd = p0.querySelector(".result-date");
     if (rd) { dRaw = (rd.textContent || "").trim(); rd.remove(); }
+    // Forums (task 44): the comment count moves from the description to the source line ("r/x · 84 comments")
+    const cc = CT.commentCut(p0.textContent, !!fn);
+    if (cc && cite) {
+      let left = cc.len;
+      const tw = document.createTreeWalker(p0, NodeFilter.SHOW_TEXT);
+      for (let n; left > 0 && (n = tw.nextNode());) { const k = Math.min(left, n.data.length); n.data = n.data.slice(k); left -= k; }
+      p0.querySelectorAll("b, strong, em").forEach((x) => { if (!x.textContent) x.remove(); });
+      el.dataset.ctCom = String(cc.n);
+      cite.after(mk("span", "ct-sci ct-com", CT.commentLabel(cc.n)));
+    }
     let n0 = p0.firstChild;
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
     if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; n0.data = c.text; }
@@ -558,13 +579,14 @@ const row = (el) => {
     for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
     const label = dRaw ? CT.dateLabel(dRaw) : "";
-    if (label && cite) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; cite.after(d); }
+    // never two dates: a paper's year is already there
+    if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; (el.querySelector(".result-url-row .ct-com") || cite).after(d); }
     hang(p0);
   }
   // "Paywall": a word on the source line, drawn with the result (core PAYWALL_SITES)
-  if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || cite).after(t); }
+  if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
   // "PDF" on the source line for PDF files (any search), like the Paywall word
-  if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || cite).after(t); }
+  if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
   // News: every story is the same card. One with no picture, or whose picture fails, gets its source's icon in the
   // picture's place (v119: those became a different, plain-list format among the cards)
   if (/[?&]type=news\b/.test(location.search)) newsPic(el);
