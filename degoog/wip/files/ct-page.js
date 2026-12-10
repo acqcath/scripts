@@ -1,5 +1,5 @@
-// clean-titles v289
-const CT_VER = "v289";
+// clean-titles v290
+const CT_VER = "v290";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -1621,7 +1621,7 @@ const kindFacts = (kind0, facts) => {
   const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
   for (const f of fs) {
     const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
-    if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
+    if (lab && !by.has(lab)) by.set(lab, f.u && f.u.length ? { k: lab, v: f.v, u: f.u } : { k: lab, v: f.v });
   }
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
   if (kind !== "product") return out;
@@ -1744,6 +1744,9 @@ const prodGlance = (p, q) => {
   if (p.rel) facts.push({ k: "Released", v: p.rel });
   if (p.brand) facts.push({ k: "Made by", v: p.brand });
   for (const [k, v] of p.specs || []) facts.push({ k, v });
+  // task 41 (Round 2 rule 13): each fact keeps the result pages it came from (server productMerge u), for the tap
+  const su = p.u && typeof p.u === "object" ? p.u : {};
+  for (const f of facts) { const us = su[f.k]; if (Array.isArray(us) && us.length) f.u = us.filter((x) => typeof x === "string" && /^https?:\/\//.test(x)).slice(0, 6); }
   let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(p.url || "");
   return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(kindFacts("product", facts), q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
@@ -1757,7 +1760,7 @@ const LD_WHAT = { recipe: "Recipe", film: "Film", book: "Book", software: "App",
 const ldGlance = (d, q) => {
   const kind = d && LD_KIND[d.kind];
   if (!kind || !d.title) return null;
-  const facts = glanceFacts(kindFacts(kind, (d.facts || []).map(([k, v]) => ({ k, v }))), q, d.title);
+  const from = [d.ru, d.url].find((x) => /^https?:\/\//.test(x || "")), facts = glanceFacts(kindFacts(kind, (d.facts || []).map(([k, v]) => (from ? { k, v, u: [from] } : { k, v }))), q, d.title);
   if (facts.length < 2) return null;
   let host = ""; try { host = new URL(d.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(d.url || "");
@@ -6033,7 +6036,7 @@ const glKV = (facts) => {
   // v282 (task 42, D1): the row the search asks for is highlighted, in its own place (the first such row only)
   const q = curQ();
   let lit = false;
-  facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; if (!lit && CT.askedField(q, k)) { lit = true; c.classList.add("ct-tb-asked"); } g.append(c); });
+  facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; if (Array.isArray(f.u) && f.u.length) c.dataset.u = f.u.join(" "); if (!lit && CT.askedField(q, k)) { lit = true; c.classList.add("ct-tb-asked"); } g.append(c); });
   return g;
 };
 const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
@@ -6244,6 +6247,13 @@ const litFind = (v, all) => {
   let hit = rows.filter((r, i) => txt[i].includes(` ${n} `) || txt[i].includes(n));
   if (!hit.length && ws.length) hit = rows.filter((r, i) => ws.every((w) => txt[i].includes(w)));
   return all ? hit : hit.slice(0, 1);
+};
+// task 41 (Round 2 rule 13): a fact that knows its source pages (data-u, product cards) lights exactly those results
+const litKey = (u) => { try { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}${x.search}`.toLowerCase(); } catch { return ""; } };
+const litUrls = (us) => {
+  const want = new Set(String(us || "").split(" ").map(litKey).filter(Boolean));
+  if (!want.size) return [];
+  return [...document.querySelectorAll("#results-list .result-item")].filter((r) => r.style.display !== "none" && !r.hidden && !r.closest("[hidden]") && want.has(litKey(r.dataset.resultUrl || (r.querySelector("a.result-title") || {}).href || "")));
 };
 const litUp = (rows) => {
   if (!rows.length) return false;
@@ -6488,6 +6498,7 @@ document.addEventListener("click", (e) => {
   if (bk) { const box = bk.closest(".ct-ans"); if (box) qaClose(box); return; }
   if (lpDone || swDone) { lpDone = swDone = false; return; }
   const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-ol > li');
+  if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
   if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b") || {}).textContent, fv.matches("li")))) return;
   // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
   const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");

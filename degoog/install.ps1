@@ -181,7 +181,7 @@ export const kindFacts = (kind0, facts) => {
   const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
   for (const f of fs) {
     const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
-    if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
+    if (lab && !by.has(lab)) by.set(lab, f.u && f.u.length ? { k: lab, v: f.v, u: f.u } : { k: lab, v: f.v });
   }
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
   if (kind !== "product") return out;
@@ -1260,12 +1260,14 @@ const nameKey = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/
 // word of one name is in the other). The maker's own page (host carries the brand) leads name, picture, specs.
 // The maker's own list price (v104, the user: no store prices): its page's lowest offer in its main currency; no maker
 // page = no price
-const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true } : null; };
+// a product page's result URL (the one shown in the list), else its own
+const pgUrl = (m) => (m && (m.ru || m.url)) || "";
+const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true, us: [pgUrl(m)].filter(Boolean) } : null; };
 // v231 (SNIPPETS Round 2 rules 6 + 10: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
 // among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
 // pages) = that price, otherwise the range lo–hi, never one shop at random
 export const shopPrice = (ps) => {
-  const one = (ps || []).map((m) => (m && m.offers && m.offers.length ? [...m.offers].filter((o) => o.p > 0).sort((a, b) => a.p - b.p)[0] : null)).filter(Boolean);
+  const one = (ps || []).map((m) => { const o = m && m.offers && m.offers.length ? [...m.offers].filter((x) => x.p > 0).sort((a, b) => a.p - b.p)[0] : null; if (m) Object.defineProperty(m, "_lo", { value: o, configurable: true }); return o; }).filter(Boolean);
   if (!one.length) return null;
   const cn = {}; for (const o of one) cn[o.cur] = (cn[o.cur] || 0) + 1;
   const cur = Object.keys(cn).sort((a, b) => cn[b] - cn[a])[0], all = one.filter((o) => o.cur === cur).map((o) => o.p).sort((a, b) => a - b);
@@ -1273,8 +1275,10 @@ export const shopPrice = (ps) => {
   const med = all[Math.floor(all.length / 2)], xs = all.filter((x) => x >= med / 2 && x <= med * 2);
   const vn = {}; for (const x of xs) vn[x] = (vn[x] || 0) + 1;
   const top = Object.keys(vn).sort((a, b) => vn[b] - vn[a])[0];
-  if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true };
-  return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true };
+  // task 41 (Round 2 rule 13, tap a fact = the result it came from): us = the pages whose price made the value
+  const at = (ok) => (ps || []).filter((m, i) => one.includes(m && m._lo) && ok(m._lo)).map(pgUrl).filter(Boolean);
+  if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true, us: at((o) => o.cur === cur && o.p === Number(top)) };
+  return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true, us: at((o) => o.cur === cur && xs.includes(o.p)) };
 };
 export const productMerge = (items, score = []) => {
   const xs = items.map((p, i) => p && { ...p, s: typeof score[i] === "number" ? score[i] : null }).filter(Boolean);
@@ -1289,11 +1293,16 @@ export const productMerge = (items, score = []) => {
   const maker = bk && same.find((p) => p.host.replace(/[^a-z0-9]/g, "").includes(bk));
   const lead = maker || best;
   const rated = same.filter((p) => p.rating).sort((a, b) => (b.rating.n || 0) - (a.rating.n || 0))[0];
-  const specs = [];
-  for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) specs.push([k, v]);
-  const rels = same.map((p) => p.rel).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
+  const specs = [], su = {};
+  for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) { specs.push([k, v]); su[k] = [pgUrl(p)]; }
+  const relP = same.filter((p) => p.rel).sort((a, b) => Date.parse(a.rel) - Date.parse(b.rel))[0];
+  const brandP = lead.brand ? lead : best;
+  // task 41 (Round 2 rule 13): u = each fact's source pages (result URLs), so a tap on the fact lights that result
+  const price = maker ? listPrice(maker) : shopPrice(same);
+  const u = { Price: price && price.us, Rating: rated && [pgUrl(rated)], Released: relP && [pgUrl(relP)], "Made by": brandP.brand && [pgUrl(brandP)], ...su };
+  for (const k of Object.keys(u)) if (!u[k] || !u[k].length) delete u[k];
   return { name: lead.name, brand: lead.brand || best.brand, img: lead.img || (same.find((p) => p.img) || {}).img || "", url: lead.url, pic: lead.pic || "",
-    price: maker ? listPrice(maker) : shopPrice(same), rating: rated ? rated.rating : null, specs, rel: rels[0] || "", from: same.map((p) => p.host) };
+    price, rating: rated ? rated.rating : null, specs, rel: relP ? relP.rel : "", from: same.map((p) => p.host), u };
 };
 const PROD_HOPS = 4;
 // -> {html, url}, {blocked: true} (refused, robot check, or a host skipped for blocking), or null
@@ -1345,8 +1354,9 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const pg = await pageHtml(x.u, check, x.t).catch(() => null);
     if (pg && pg.blocked) { lost = true; lostH.push(x.h); return null; }
     const p = pg ? productFrom(pg.html, pg.url) : null;
+    if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
-    if (pg && pg.html && !p) try { const d = qvFrom(pg.html, pg.url); if (d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url }; } catch {}
+    if (pg && pg.html && !p) try { const d = qvFrom(pg.html, pg.url); if (d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
   // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
@@ -7006,8 +7016,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v289
-const CT_VER = "v289";
+// clean-titles v290
+const CT_VER = "v290";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8629,7 +8639,7 @@ const kindFacts = (kind0, facts) => {
   const al = { ...CARD_ALIAS[""], ...(CARD_ALIAS[kind] || {}) }, by = new Map();
   for (const f of fs) {
     const k = kindKey(f.k), lab = want.find((w) => w.toLowerCase() === k) || (al[k] && want.includes(al[k]) ? al[k] : "");
-    if (lab && !by.has(lab)) by.set(lab, { k: lab, v: f.v });
+    if (lab && !by.has(lab)) by.set(lab, f.u && f.u.length ? { k: lab, v: f.v, u: f.u } : { k: lab, v: f.v });
   }
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
   if (kind !== "product") return out;
@@ -8752,6 +8762,9 @@ const prodGlance = (p, q) => {
   if (p.rel) facts.push({ k: "Released", v: p.rel });
   if (p.brand) facts.push({ k: "Made by", v: p.brand });
   for (const [k, v] of p.specs || []) facts.push({ k, v });
+  // task 41 (Round 2 rule 13): each fact keeps the result pages it came from (server productMerge u), for the tap
+  const su = p.u && typeof p.u === "object" ? p.u : {};
+  for (const f of facts) { const us = su[f.k]; if (Array.isArray(us) && us.length) f.u = us.filter((x) => typeof x === "string" && /^https?:\/\//.test(x)).slice(0, 6); }
   let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(p.url || "");
   return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(kindFacts("product", facts), q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
@@ -8765,7 +8778,7 @@ const LD_WHAT = { recipe: "Recipe", film: "Film", book: "Book", software: "App",
 const ldGlance = (d, q) => {
   const kind = d && LD_KIND[d.kind];
   if (!kind || !d.title) return null;
-  const facts = glanceFacts(kindFacts(kind, (d.facts || []).map(([k, v]) => ({ k, v }))), q, d.title);
+  const from = [d.ru, d.url].find((x) => /^https?:\/\//.test(x || "")), facts = glanceFacts(kindFacts(kind, (d.facts || []).map(([k, v]) => (from ? { k, v, u: [from] } : { k, v }))), q, d.title);
   if (facts.length < 2) return null;
   let host = ""; try { host = new URL(d.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(d.url || "");
@@ -13041,7 +13054,7 @@ const glKV = (facts) => {
   // v282 (task 42, D1): the row the search asks for is highlighted, in its own place (the first such row only)
   const q = curQ();
   let lit = false;
-  facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; if (!lit && CT.askedField(q, k)) { lit = true; c.classList.add("ct-tb-asked"); } g.append(c); });
+  facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; if (Array.isArray(f.u) && f.u.length) c.dataset.u = f.u.join(" "); if (!lit && CT.askedField(q, k)) { lit = true; c.classList.add("ct-tb-asked"); } g.append(c); });
   return g;
 };
 const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
@@ -13252,6 +13265,13 @@ const litFind = (v, all) => {
   let hit = rows.filter((r, i) => txt[i].includes(` ${n} `) || txt[i].includes(n));
   if (!hit.length && ws.length) hit = rows.filter((r, i) => ws.every((w) => txt[i].includes(w)));
   return all ? hit : hit.slice(0, 1);
+};
+// task 41 (Round 2 rule 13): a fact that knows its source pages (data-u, product cards) lights exactly those results
+const litKey = (u) => { try { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}${x.search}`.toLowerCase(); } catch { return ""; } };
+const litUrls = (us) => {
+  const want = new Set(String(us || "").split(" ").map(litKey).filter(Boolean));
+  if (!want.size) return [];
+  return [...document.querySelectorAll("#results-list .result-item")].filter((r) => r.style.display !== "none" && !r.hidden && !r.closest("[hidden]") && want.has(litKey(r.dataset.resultUrl || (r.querySelector("a.result-title") || {}).href || "")));
 };
 const litUp = (rows) => {
   if (!rows.length) return false;
@@ -13496,6 +13516,7 @@ document.addEventListener("click", (e) => {
   if (bk) { const box = bk.closest(".ct-ans"); if (box) qaClose(box); return; }
   if (lpDone || swDone) { lpDone = swDone = false; return; }
   const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-ol > li');
+  if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
   if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b") || {}).textContent, fv.matches("li")))) return;
   // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
   const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");
@@ -16651,7 +16672,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v289): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v290): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
