@@ -1,0 +1,58 @@
+// v276 (task 73, Alex 2026-12-10 "i need the best of the best"): autocorrect beyond one keyboard slip. Each check
+// fails on v275 (positive control): sound-spelled words, runs of words typed without spaces, real words in the
+// wrong place, and words kept with "Search instead" never changed by any opinion.
+import { test, expect } from "bun:test";
+import { _typoSet, _localFix, realWord, meantFrom } from "../files/index.js";
+
+const W = {
+  the: 5e9, news: 3e8, is: 4e9, a: 9e9, of: 8e9, to: 8e9, here: 6e8, there: 1e9, their: 1e9, problem: 2e8,
+  golden: 2e6, gate: 1e6, bridge: 2e6, gold: 5e6, en: 2e5, psychology: 2.4e7, biology: 3e7, virology: 5e5, degree: 5e7,
+  phonetic: 776290, fanatic: 9e5, genetic: 5e6, kinetic: 2e6, alphabet: 5e6, iphone: 50988, phone: 5e7, ne: 3e5,
+  lose: 1e8, loose: 3e7, weight: 1e8, fast: 1e8, from: 3e9, form: 2e8, buy: 2e8, by: 4e9, where: 5e8, shoes: 3e7,
+  peace: 5e7, piece: 6e7, mind: 1e8, fields: 4e7, how: 1e9,
+};
+const P = {
+  "golden gate": 3e5, "gate bridge": 2e5, "there is": 7e9, "their is": 1.4e7, "lose weight": 1.2e8, "loose weight": 8.3e6,
+  "from here": 1.75e8, "form here": 1.2e7, "here to": 2e8, "to there": 3e7, "to their": 9e8, "to buy": 2e9, "to by": 1.6e8,
+  "where to": 3e8, "peace of": 1.17e8, "piece of": 9.4e8, "of mind": 3e8, "form fields": 1.2e7, "is a": 5e9, "a problem": 2e8,
+  "weight fast": 1e6, "psychology degree": 1e6, "biology degree": 1e6, "phonetic alphabet": 1e6,
+};
+
+test("typo: sound-spelled words get their sound-alike as a candidate and are never fixed to a closer-in-letters word", () => {
+  _typoSet(W, P);
+  const s = _localFix("sikology degree");
+  expect(s.fix).toBe(null); // v275 fixed it to "biology degree" before searching
+  expect(s.words.find((x) => x.w === "sikology").c).toContain("psychology");
+  expect(_localFix("fonetic alphabet").words.find((x) => x.w === "fonetic").c).toContain("phonetic");
+  _typoSet(null);
+});
+
+test("typo: words run together split into several words; a split word whose first half is no word is joined", () => {
+  _typoSet(W, P);
+  expect(_localFix("goldengatebridge").fix).toBe("golden gate bridge");
+  expect(_localFix("ipho ne 15").fix).toBe("iphone 15");
+  expect(_localFix("gold en gate").fix).toBe("golden gate"); // unchanged behaviour
+  _typoSet(null);
+});
+
+test("typo: real words in the wrong place are scored over the whole search; right ones stay", () => {
+  _typoSet(W, P);
+  expect(realWord("their is a problem").to).toBe("there is a problem");
+  expect(realWord("loose weight fast").to).toBe("lose weight fast");
+  expect(realWord("where to by shoes").to).toBe("where to buy shoes");
+  expect(realWord("form here to there").to).toBe("from here to there"); // not "...to their" (can't end a search)
+  expect(realWord("peace of mind")).toBe(null); // reads only 8x better as "piece of": not enough
+  expect(realWord("form fields")).toBe(null);
+  expect(realWord("there is a problem")).toBe(null);
+  _typoSet(null);
+});
+
+test("typo: a word kept with Search instead is never swapped by the real-word check or the results check", () => {
+  _typoSet(W, P, ["loose", "blorpie"]);
+  expect(realWord("loose weight fast")).toBe(null);
+  const R = (t, s, u) => ({ title: t, snippet: s, url: u });
+  const mon = Array.from({ length: 8 }, (_, i) => R(`Blorpey ${i}`, "blorpey facts", `https://m${i}.example`));
+  expect(meantFrom("blorpie", mon, () => false)).toBe(null);
+  _typoSet(null);
+  expect(meantFrom("blorpie", mon, () => false)).toBe("blorpey");
+});
