@@ -457,7 +457,7 @@ export const teamDraft = (A, B, rnd = Math.random) => {
   return { out, team };
 };
 // result (after googleLead), the search's vector if in hand -> {list (Google-led), il, moved: Set} or null
-export const persLive = (result, query, params, vq = null, now = Date.now(), rnd = Math.random) => {
+export const persLive = (result, query, params, vq = null, now = Date.now(), rnd = null) => {
   if (!PERSONAL || !PM || !gateRead().on || !result || !Array.isArray(result.results)) return null;
   if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return null;
   const q = normQ(query);
@@ -473,10 +473,11 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   const rows = top.map((x) => [String(x.url).slice(0, 500), gPos(x), persTier(x)]);
   const pr = persOrder(M, q, rows, ctx, false, v);
   if (!pr.moved) return null;
-  const { out, team } = teamDraft(rows.map((_, i) => i), pr.order, rnd);
+  // task 69: the interleaving coin is seeded by the words (a reload of the same search gets the same order)
+  const { out, team } = teamDraft(rows.map((_, i) => i), pr.order, rnd || seedRnd(`il|${q}`));
   const moved = new Set();
   out.forEach((g, at) => { if (g !== at) moved.add(g); });
-  if (!moved.size) return null; // the coin gave Google's order exactly
+  if (!moved.size) return null; // the coins gave Google's order exactly
   const rest = result.results.filter((x) => !top.includes(x));
   result.results = out.map((g) => top[g]).concat(rest);
   return { list: top, il: top.map((_, g) => team.get(g) || "A").join(""), moved };

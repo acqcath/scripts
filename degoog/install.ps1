@@ -3301,9 +3301,11 @@ export const betaGreater = (a1, b1, a0, b0) => { // P(X1 > X0), X ~ Beta, on a g
 export const armCounts = (log, R) => { const c = [0, 0, 0, 0]; for (const e of log || []) if (e.a && e.a[R] != null && e.ok != null) c[(e.a[R] ? 0 : 2) + (e.ok ? 0 : 1)]++; return c; }; // [solved with, unsolved with, solved without, unsolved without]
 export const armPick = (log, R, rnd = Math.random) => { const [s1, f1, s0, f0] = armCounts(log, R); return betaDraw(1 + s1, 1 + f1, rnd) >= betaDraw(1 + s0, 1 + f0, rnd) ? 1 : 0; };
 // The arms for this search: only rules that would change something get one; a reload of the same words keeps its arms
-export const layoutArms = (n, q, rnd = Math.random) => {
+// Task 69: the coins are seeded by the words and the stored record's counts (seedRnd), never per load
+export const layoutArms = (n, q, rnd = null) => {
   const L = learnLoad(), last = L.log[L.log.length - 1];
   if (last && last.q.toLowerCase() === String(q).toLowerCase()) return last.a || {};
+  if (!rnd) rnd = seedRnd(`arms|${String(q).trim().toLowerCase()}|${armCounts(L.log, "N")}|${armCounts(L.log, "C")}`);
   const a = {}, st = L.stat[needsKey(n)];
   if (st && Object.values(st).some((v) => v > 0)) a.N = armPick(L.log, "N", rnd);
   if (cutNow() != null) a.C = armPick(L.log, "C", rnd);
@@ -3914,7 +3916,7 @@ export const teamDraft = (A, B, rnd = Math.random) => {
   return { out, team };
 };
 // result (after googleLead), the search's vector if in hand -> {list (Google-led), il, moved: Set} or null
-export const persLive = (result, query, params, vq = null, now = Date.now(), rnd = Math.random) => {
+export const persLive = (result, query, params, vq = null, now = Date.now(), rnd = null) => {
   if (!PERSONAL || !PM || !gateRead().on || !result || !Array.isArray(result.results)) return null;
   if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return null;
   const q = normQ(query);
@@ -3930,10 +3932,11 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   const rows = top.map((x) => [String(x.url).slice(0, 500), gPos(x), persTier(x)]);
   const pr = persOrder(M, q, rows, ctx, false, v);
   if (!pr.moved) return null;
-  const { out, team } = teamDraft(rows.map((_, i) => i), pr.order, rnd);
+  // task 69: the interleaving coin is seeded by the words (a reload of the same search gets the same order)
+  const { out, team } = teamDraft(rows.map((_, i) => i), pr.order, rnd || seedRnd(`il|${q}`));
   const moved = new Set();
   out.forEach((g, at) => { if (g !== at) moved.add(g); });
-  if (!moved.size) return null; // the coin gave Google's order exactly
+  if (!moved.size) return null; // the coins gave Google's order exactly
   const rest = result.results.filter((x) => !top.includes(x));
   result.results = out.map((g) => top[g]).concat(rest);
   return { list: top, il: top.map((_, g) => team.get(g) || "A").join(""), moved };
@@ -6722,10 +6725,56 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
   result.ctFall = how;
 };
 
+// ===== Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page =====
+// What the engines return over time is the only allowed change. Two sources of OUR variation are removed here:
+// - per-load randomness: every coin degoog flips (interleaving, layout trials) comes from seedRnd(key), a fixed
+//   sequence per key (the search words, plus the stored profile's counts where they matter), never Math.random;
+// - which engine answered in time: degoog's search asks each engine through hedge() (install patch in inline.js,
+//   "engine hedge"): a slow engine's second try starts IN PARALLEL at 60% of its timeout (never after it, so no
+//   added wait), a quick transient failure (timeout / network / parse error) is retried once at once, and the first
+//   good answer wins. Transient failures are no longer kept in degoog's engine cache (2 min of pages missing that
+//   engine); a block, captcha or rate limit still is (asking again would only hurt).
+const fnv = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const seedRnd = (key) => { // mulberry32 on the key's hash: uniforms in [0, 1)
+  let a = fnv(key);
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+const TRANSIENT = /^(timeout|network|parse_error)$/;
+export const HEDGE = { n: 0, hedged: 0, retried: 0, saved: 0 };
+const runOk = (r) => !!(r && r.timing && (r.timing.status == null || r.timing.status === "ok"));
+const transient = (r) => !!(r && r.timing && TRANSIENT.test(String(r.timing.status || "")));
+// run(fresh) -> the engine's run (fresh = skip the cache read); tP -> the engine's timeout in ms (or null).
+// Never waits past what the first try alone would: when the first try ends badly the second is only waited for up to
+// the engine's own timeout; a second try still running later still fills degoog's cache for the next load.
+const sleep = (ms) => new Promise((res) => { const t = setTimeout(() => res(undefined), Math.max(0, ms)); if (t.unref) t.unref(); });
+export const hedge = async (run, tP, frac = 0.6) => {
+  HEDGE.n++;
+  const t0 = Date.now();
+  const a = Promise.resolve().then(() => run(false)).then((r) => r, () => null);
+  const ms = Number(await Promise.resolve(tP).catch(() => null)) || 0;
+  const first = await Promise.race([a.then((r) => ({ r })), ms > 0 ? sleep(frac * ms) : new Promise(() => {})]);
+  if (first) { // answered before the hedge point
+    if (runOk(first.r) || (first.r && !transient(first.r)) || !(ms > 0)) return first.r;
+    HEDGE.retried++;
+    const b = await Promise.race([Promise.resolve().then(() => run(true)).then((r) => r, () => null), sleep(ms - (Date.now() - t0))]);
+    if (runOk(b)) { HEDGE.saved++; return b; }
+    return first.r;
+  }
+  HEDGE.hedged++; // still out at 60%: a second try in parallel, the first good answer wins
+  const b = Promise.resolve().then(() => run(true)).then((r) => r, () => null);
+  return new Promise((res) => {
+    let done = false;
+    a.then((r) => { if (!done) { done = true; res(r); } }); // the first try's answer, good or bad, ends the wait
+    b.then((r) => { if (!done && runOk(r)) { done = true; HEDGE.saved++; res(r); } });
+  });
+};
+globalThis.__ctHedge = hedge;
+export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${HEDGE.n} saved ${HEDGE.saved}` : "");
+
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v282
-const CT_VER = "v282";
+// clean-titles v283
+const CT_VER = "v283";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -13996,6 +14045,27 @@ try {
     } else console.log("google order: degoog's merge changed, not patched");
   }
 } catch (e) { console.log(`google order: not patched (${e.message})`); }
+// Engine hedge (task 69, Alex 2026-12-10: a page never depends on which engine answered in time): every engine of a
+// search is asked through the plugin's hedge (server/19 __ctHedge: a second try in parallel at 60% of the engine's
+// timeout, a quick transient failure retried once, the first good answer wins, never a longer wait than before), and
+// a transient failure (timeout / network / parse error) is no longer kept in degoog's engine cache (it was served for
+// 2 min as "this engine had nothing"). Blocks, captchas and rate limits are still kept. Idempotent; when degoog's code
+// changes nothing is patched and degoog asks each engine once, as before.
+try {
+  const xf = "/app/src/server/search/index.ts";
+  let s = fs.readFileSync(xf, "utf8");
+  if (s.includes("__ctSSE")) console.log("engine hedge: in place");
+  else {
+    const call = /rawActiveEngines\.map\(\(\{ id, input \}\) =>(\s*)searchSingleEngine\(/g, def = "export const search = async (";
+    const keep = /\n(\s*)await _keepRun\(key, \{ \.\.\.run, \.\.\.\(await boxScore\(engineContext\)\) \}\);/g;
+    if ((s.match(call) || []).length === 1 && s.split(def).length === 2 && (s.match(keep) || []).length === 1 && s.includes("getEngineTimeout")) {
+      s = s.replace(call, (m, ws) => `rawActiveEngines.map(({ id, input }) =>${ws}__ctSSE(`)
+        .replace(def, () => `const __ctSSE = (...a: any[]): ReturnType<typeof searchSingleEngine> => { const h = (globalThis as any).__ctHedge; const run = (fresh: boolean) => (searchSingleEngine as any)(...a.slice(0, 10), ...a.slice(10, 11).map((o: any) => (fresh ? { ...(o || {}), forceFresh: true } : o))); return h ? h(run, getEngineTimeout(a[0]).catch(() => null)) : run(false); };\n${def}`)
+        .replace(keep, (m, ws) => `\n${ws}if (!/^(timeout|network|parse_error)$/.test(String(run.timing.status))) await _keepRun(key, { ...run, ...(await boxScore(engineContext)) }); else await boxScore(engineContext);`);
+      fs.writeFileSync(xf, s); console.log("engine hedge: patched");
+    } else console.log("engine hedge: degoog's search changed, not patched");
+  }
+} catch (e) { console.log(`engine hedge: not patched (${e.message})`); }
 // Startpage's Anubis gate (v178): Startpage serves a proof-of-work at difficulty 5; degoog refuses anything above 4
 // (DEFAULT_MAX_DIFFICULTY), so 14 of 49 Startpage asks came back empty and Google's order led only 40 of 98 searches
 // (feed 2026-12-04). Measured: difficulty 5 = 0.34-1.16 s per solve in Bun (median ~0.5 s), inside the 2 s engine
@@ -15923,7 +15993,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v282): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v283): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

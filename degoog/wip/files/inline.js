@@ -202,6 +202,27 @@ try {
     } else console.log("google order: degoog's merge changed, not patched");
   }
 } catch (e) { console.log(`google order: not patched (${e.message})`); }
+// Engine hedge (task 69, Alex 2026-12-10: a page never depends on which engine answered in time): every engine of a
+// search is asked through the plugin's hedge (server/19 __ctHedge: a second try in parallel at 60% of the engine's
+// timeout, a quick transient failure retried once, the first good answer wins, never a longer wait than before), and
+// a transient failure (timeout / network / parse error) is no longer kept in degoog's engine cache (it was served for
+// 2 min as "this engine had nothing"). Blocks, captchas and rate limits are still kept. Idempotent; when degoog's code
+// changes nothing is patched and degoog asks each engine once, as before.
+try {
+  const xf = "/app/src/server/search/index.ts";
+  let s = fs.readFileSync(xf, "utf8");
+  if (s.includes("__ctSSE")) console.log("engine hedge: in place");
+  else {
+    const call = /rawActiveEngines\.map\(\(\{ id, input \}\) =>(\s*)searchSingleEngine\(/g, def = "export const search = async (";
+    const keep = /\n(\s*)await _keepRun\(key, \{ \.\.\.run, \.\.\.\(await boxScore\(engineContext\)\) \}\);/g;
+    if ((s.match(call) || []).length === 1 && s.split(def).length === 2 && (s.match(keep) || []).length === 1 && s.includes("getEngineTimeout")) {
+      s = s.replace(call, (m, ws) => `rawActiveEngines.map(({ id, input }) =>${ws}__ctSSE(`)
+        .replace(def, () => `const __ctSSE = (...a: any[]): ReturnType<typeof searchSingleEngine> => { const h = (globalThis as any).__ctHedge; const run = (fresh: boolean) => (searchSingleEngine as any)(...a.slice(0, 10), ...a.slice(10, 11).map((o: any) => (fresh ? { ...(o || {}), forceFresh: true } : o))); return h ? h(run, getEngineTimeout(a[0]).catch(() => null)) : run(false); };\n${def}`)
+        .replace(keep, (m, ws) => `\n${ws}if (!/^(timeout|network|parse_error)$/.test(String(run.timing.status))) await _keepRun(key, { ...run, ...(await boxScore(engineContext)) }); else await boxScore(engineContext);`);
+      fs.writeFileSync(xf, s); console.log("engine hedge: patched");
+    } else console.log("engine hedge: degoog's search changed, not patched");
+  }
+} catch (e) { console.log(`engine hedge: not patched (${e.message})`); }
 // Startpage's Anubis gate (v178): Startpage serves a proof-of-work at difficulty 5; degoog refuses anything above 4
 // (DEFAULT_MAX_DIFFICULTY), so 14 of 49 Startpage asks came back empty and Google's order led only 40 of 98 searches
 // (feed 2026-12-04). Measured: difficulty 5 = 0.34-1.16 s per solve in Bun (median ~0.5 s), inside the 2 s engine
