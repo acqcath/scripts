@@ -4706,16 +4706,18 @@ const spdPred = (k, b) => {
   if (b.pcol != null) { const c = o.cols || (o.cols = [0, 0]); c[1]++; if (+b.pcol === +b.fcol) c[0]++; return; }
   if (b.sh == null) return;
   spdPush(o, "sh", +b.sh);
-  const c = o.cls[b.pcl] || (o.cls[b.pcl] = { n: 0, m: 0, mOk: 0, t: 0, sh: 0 });
+  const c = o.cls[b.pcl] || (o.cls[b.pcl] = { n: 0, m: 0, mOk: 0, t: 0, sh: 0, b: 0, bOk: 0, bh: 0, bhN: 0 });
   c.n++; c.sh += Math.min(2000, Math.max(0, +b.sh) || 0);
   if (b.pt) c.t++;
   if (b.pm === 0 || b.pm === 1) { c.m++; if (b.pm === b.fm) c.mOk++; }
+  if (b.pb === 0 || b.pb === 1 || b.pb === 2) { c.b = (c.b || 0) + 1; if (b.pb === b.fb) c.bOk = (c.bOk || 0) + 1; }
+  if (b.bsh != null && isFinite(+b.bsh)) { c.bhN = (c.bhN || 0) + 1; c.bh = (c.bh || 0) + Math.min(2000, Math.max(0, +b.bsh)); }
 };
 const predSum = (o) => ({
   n: o.n, skt: [pct(o.skt, 0.5), pct(o.skt, 0.9)], sh: [pct(o.sh, 0.5), pct(o.sh, 0.9)],
   shMean: Array.isArray(o.sh) && o.sh.length ? Math.round(o.sh.reduce((a, x) => a + x, 0) / o.sh.length) : null,
   cols: o.cols ? `${o.cols[0]}/${o.cols[1]}` : undefined,
-  cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null }])),
+  cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null, bRate: v.b ? Math.round((v.bOk / v.b) * 100) / 100 : null, bPred: v.b || 0, bhMean: v.bhN ? Math.round(v.bh / v.bhN) : null }])),
 });
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {

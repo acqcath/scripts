@@ -4713,16 +4713,18 @@ const spdPred = (k, b) => {
   if (b.pcol != null) { const c = o.cols || (o.cols = [0, 0]); c[1]++; if (+b.pcol === +b.fcol) c[0]++; return; }
   if (b.sh == null) return;
   spdPush(o, "sh", +b.sh);
-  const c = o.cls[b.pcl] || (o.cls[b.pcl] = { n: 0, m: 0, mOk: 0, t: 0, sh: 0 });
+  const c = o.cls[b.pcl] || (o.cls[b.pcl] = { n: 0, m: 0, mOk: 0, t: 0, sh: 0, b: 0, bOk: 0, bh: 0, bhN: 0 });
   c.n++; c.sh += Math.min(2000, Math.max(0, +b.sh) || 0);
   if (b.pt) c.t++;
   if (b.pm === 0 || b.pm === 1) { c.m++; if (b.pm === b.fm) c.mOk++; }
+  if (b.pb === 0 || b.pb === 1 || b.pb === 2) { c.b = (c.b || 0) + 1; if (b.pb === b.fb) c.bOk = (c.bOk || 0) + 1; }
+  if (b.bsh != null && isFinite(+b.bsh)) { c.bhN = (c.bhN || 0) + 1; c.bh = (c.bh || 0) + Math.min(2000, Math.max(0, +b.bsh)); }
 };
 const predSum = (o) => ({
   n: o.n, skt: [pct(o.skt, 0.5), pct(o.skt, 0.9)], sh: [pct(o.sh, 0.5), pct(o.sh, 0.9)],
   shMean: Array.isArray(o.sh) && o.sh.length ? Math.round(o.sh.reduce((a, x) => a + x, 0) / o.sh.length) : null,
   cols: o.cols ? `${o.cols[0]}/${o.cols[1]}` : undefined,
-  cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null }])),
+  cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null, bRate: v.b ? Math.round((v.bOk / v.b) * 100) / 100 : null, bPred: v.b || 0, bhMean: v.bhN ? Math.round(v.bh / v.bhN) : null }])),
 });
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
@@ -7354,8 +7356,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v301
-const CT_VER = "v301";
+// clean-titles v302
+const CT_VER = "v302";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -12637,10 +12639,10 @@ let SKP = null; // this search's skeleton: what it predicted
 const predNote = (o) => { const q = curQ(), cls = CT.predClass(q); if (SKP && SKP.q === q.toLowerCase() && SKP.ty === curType()) return; SKP = { q: q.toLowerCase(), ty: curType(), cls, t: performance.now(), top: null, pt: 0, pm: null, ...o }; };
 const predTop = (last) => {
   const q = curQ(), cls = CT.predClass(q), h = predGet()[predK(cls)] || {};
-  const t = CT.predPick(h.top, 4), m = CT.predPick(h.m);
+  const t = CT.predPick(h.top, 4), m = CT.predPick(h.m), b = CT.predPick(h.b), bh = CT.predPick(h.bh, 8);
   const tops = Array.isArray(h.top) ? h.top.filter((x) => typeof x === "number") : [];
   const top = t != null ? t : tops.length >= CT.PRED_MIN ? Math.min(...tops) : last;
-  predNote({ top, pt: t != null ? 1 : 0, pm: m });
+  predNote({ top, pt: t != null ? 1 : 0, pm: m, pb: b, pbh: bh });
   return top;
 };
 // At the search's report: the final layout vs what the skeleton drew; kept for the next prediction. {} = nothing drawn
@@ -12654,9 +12656,13 @@ const predFinal = (q) => {
   const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
   if (!r) return out;
   const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = list.querySelector(".ct-mean") ? 1 : 0;
-  Object.assign(out, { pm: s.pm, fm, pt: s.pt, sh: Math.abs(top - (s.top || 0)) });
+  // task 82 (b): the top box measured the same way, predicted only, not drawn yet: 0 none / 1 card / 2 AI answer + its height
+  const g = document.getElementById("at-a-glance"), gr = g && g.getClientRects().length ? g.getBoundingClientRect() : null;
+  const fbh = gr && gr.height >= 8 ? Math.round(gr.height) : 0, fb = !fbh ? 0 : g.querySelector(".ct-aiw, .ct-ans") ? 2 : 1;
+  Object.assign(out, { pm: s.pm, fm, pt: s.pt, sh: Math.abs(top - (s.top || 0)), pb: s.pb, fb, bsh: s.pbh != null ? Math.abs(fbh - s.pbh) : null });
   const all = predGet(), k = predK(s.cls), h = all[k] || (all[k] = { m: [], top: [] });
   h.m = [...(h.m || []), fm].slice(-CT.PRED_N); h.top = [...(h.top || []), top].slice(-CT.PRED_N);
+  h.b = [...(h.b || []), fb].slice(-CT.PRED_N); h.bh = [...(h.bh || []), fbh].slice(-CT.PRED_N);
   try { localStorage.setItem(PRED, JSON.stringify(all)); } catch {}
   return out;
 };
@@ -17199,7 +17205,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v301): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v302): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

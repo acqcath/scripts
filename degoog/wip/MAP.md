@@ -463,7 +463,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :128
   - `aiwStatus` :135
 
-## server/11-rank.js (827 lines)
+## server/11-rank.js (829 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -491,52 +491,52 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `spdHook` :262
   - `spdPage` :271
   - `spdPred` :290
-  - `predSum` :303
-  - `spdSum` :309
-  - `spdStatus` :310
-  - `rankWait` :314
-  - `dictDrop` :318
-  - `qOnlyDrop` :332
-  - `answerFirst` :338
-  - `globalThis.__ctResults` :350
-- **Video channels (v164)** :420
-  - `ytId` :428
-  - `chOf` :438
-  - `chWith` :450
-- **Thin Web results look wider (v160)** :457
-  - `relaxQ` :466
-  - `aiOnTopic` :474
-  - `widen` :475
-- **Google's order leads (v153)** :505
-  - `leadHost` :529
-  - `leadScore` :530
-  - `googleLead` :556
-  - `logit` :576
-  - `relLead` :577
-  - `leadStatus` :599
-- **Engine health from your own searches (v152)** :601
-  - `engFailing` :607
-  - `engAdd` :608
-  - `engStatus` :622
-  - `ctResults` :628
-  - `ctResults0` :633
-  - `kpMake` :689
-  - `kpbPut` :699
-  - `kpbPend` :703
-  - `kpbOpen` :704
-  - `kpBundle` :707
-  - `capM` :718
-  - `meanSeed` :719
-  - `meanKey` :720
-  - `meanFor` :721
-  - `meanQual` :736
-  - `globalThis.__ctQ` :750
-  - `globalThis.__ctPre` :753
-  - `fixWith` :769
-  - `prbPut` :781
-  - `prodBundle` :782
-  - `prodWith` :787
-  - `rankPart` :796
+  - `predSum` :305
+  - `spdSum` :311
+  - `spdStatus` :312
+  - `rankWait` :316
+  - `dictDrop` :320
+  - `qOnlyDrop` :334
+  - `answerFirst` :340
+  - `globalThis.__ctResults` :352
+- **Video channels (v164)** :422
+  - `ytId` :430
+  - `chOf` :440
+  - `chWith` :452
+- **Thin Web results look wider (v160)** :459
+  - `relaxQ` :468
+  - `aiOnTopic` :476
+  - `widen` :477
+- **Google's order leads (v153)** :507
+  - `leadHost` :531
+  - `leadScore` :532
+  - `googleLead` :558
+  - `logit` :578
+  - `relLead` :579
+  - `leadStatus` :601
+- **Engine health from your own searches (v152)** :603
+  - `engFailing` :609
+  - `engAdd` :610
+  - `engStatus` :624
+  - `ctResults` :630
+  - `ctResults0` :635
+  - `kpMake` :691
+  - `kpbPut` :701
+  - `kpbPend` :705
+  - `kpbOpen` :706
+  - `kpBundle` :709
+  - `capM` :720
+  - `meanSeed` :721
+  - `meanKey` :722
+  - `meanFor` :723
+  - `meanQual` :738
+  - `globalThis.__ctQ` :752
+  - `globalThis.__ctPre` :755
+  - `fixWith` :771
+  - `prbPut` :783
+  - `prodBundle` :784
+  - `prodWith` :789
+  - `rankPart` :798
 
 ## server/12-routes.js (753 lines)
   - `statusNow` :7
@@ -945,7 +945,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctLog` :686
   - `globalThis.__ctRecBugs` :687
 
-## page/07-layout.js (354 lines)
+## page/07-layout.js (358 lines)
   - `topGap` :5
   - `gapSkip` :98
 - **Loading skeletons in the shape of what comes** :113
@@ -965,10 +965,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `predNote` :275
   - `predTop` :276
   - `predFinal` :285
-  - `frameAR` :307
-  - `picLoad` :312
-  - `thumbLoad` :334
-  - `noUsage` :346
+  - `frameAR` :311
+  - `picLoad` :316
+  - `thumbLoad` :338
+  - `noUsage` :350
 
 ## page/08-blocks.js (490 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
