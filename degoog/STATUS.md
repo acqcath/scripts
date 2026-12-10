@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 09:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 09:24 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -31,10 +31,10 @@ Updated Thu 09:19 ET (made by GitHub on every push to main, no Claude, zero toke
 
 - Thu 10:00 ET · v287 · UTC task 41: Wikidata retry also on 5xx
 - Thu 09:40 ET · v286 · UTC task 41: rule 5 compare for products without a Wikidata item
+- Thu 09:23 ET · v290 · UTC task 41: rule 13: a tapped product/JSON-LD fact lights the exact result pages it came from
 - Thu 09:20 ET · v284 · UTC task 76: skeleton predicts meanings row + first-result offset per word class only at 90% local agreement, else neutral slot; feed spd.pred = match rate per class, shift px, skeleton ms
 - Thu 08:58 ET · v289 · UTC task 78: m75 v1 n38 ok28 g7: Google corrected only misspellings, all 11 right searches ok, kill signal not hit; right on 5/7 but gspBacked refused all; v289 reports why in probe.m75.gb
 - Thu 08:56 ET · v288 · UTC task 24: song card action Lyrics -> the song's own lyrics page in the results, artist-matched, no request; only song passed the >= 60% rule: show cast 12/21, software download 12/22 under it, recipe = kind…
-- Thu 08:55 ET · v283 · task 69: slice 2: engine hedge + no transient-failure cache, seeded coins, test/determinism 30x5
 - Thu 08:44 ET · v285 · UTC task 42: AI answer streamed + checked, Gemini-like box Short 2/Medium 5/Steps 8 + follow-up + Load again, chat priority lock, hook starts the answer not the glance, asked card row highlighted; ⚑ x9 in…
 - Thu 08:23 ET · v1 · task 65: measured m65 v1: off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0 per 100, mx 0.019; explicit/low-quality is a no-op, off-topic already folded, folding title-matched low scorers would lose real matches…
 
@@ -48,4 +48,4 @@ The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
 
 - probe.m54: `{"v":"v1","n":3,"something":"music.apple.com 98|thebeatles.com 97|open.spotify.com 97|beatlesebooks.com 97|youtube.com 94|paulinoposada.github.io 94|musixmatch.com 94|youtube.com 90","zen password manager":"reddit.com 100|zenproducts.ai 100|zenyourden.com 100|facebook.com 100|zenpasswords.com 100|fosstodon.org 100|1password.community 99|github.com 99","how to play blu ray movies":"pcmag.com 100|acrok.com 100|discussion.fedoraproject.org 100|ign.com 100|popsci.com 100|youtube.com 100|dvdcreator.wondershare.com 100|youtube.com 100"}`
 - probe.m65: `{"v":"v1","n":32,"img":768,"mx":0.019,"pct":"off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0"}`
-- probe.m75: `{"v":"v2","n":0,"ok":0,"g":0,"gb":{}}`
+- probe.m75: `{"v":"v2","n":16,"ok":11,"g":4,"gb":{"recieve pakage":"t3c6:recieve","restraunt near":"t0c1:restraunt","dyabeetus diet":"t8c0:dyabeetus"},"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking b:t3c6:recieve","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album","seperate bank acount":"ok g:- d:separate bank account","restraunt near times square":"x g:restaurant near times square d:restraunt near times square b:t0c1:restraunt","begginer guitar chords":"ok g:- d:beginner guitar chords","neccessary vitamins":"ok g:- d:necessary vitamins","fonetic alphabet":"ok g:- d:phonetic alphabet","sikology degree":"x g:sociology degree d:skiology degree","fizzics formulas":"x g:- d:fizzics formulas","newmonia symptoms":"ok g:- d:pneumonia symptoms","dyabeetus diet":"x g:diabeetus diet d:dyabeetus diet b:t8c0:dyabeetus","facebok login":"ok g:- d:facebook login","youtbue music":"ok g:- d:youtube music","amazom prime video":"ok g:- d:amazon prime video","spotfiy premium":"ok g:- d:spotify premium"}`
