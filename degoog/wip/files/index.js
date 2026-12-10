@@ -169,6 +169,18 @@ export const kindFacts = (kind0, facts) => {
   const base = want.slice(0, 4);
   return [...out.filter((f) => base.includes(f.k)), ...out.filter((f) => !base.includes(f.k)).slice(0, PRODUCT_SPECS)];
 };
+const CHIP_MAX = 36;
+export const chipText = (a) => {
+  const par = /\(([^()]{2,80})\)\s*$/.exec(String(a.wiki || ""));
+  let t = par ? par[1].trim() : String(a.desc || "").replace(/\s*\([^)]*\)/g, "").split(/\s*[;,]\s*/)[0].trim();
+  if (t.length > CHIP_MAX) {
+    const ws = t.split(/\s+/), out = [];
+    for (const w of ws) { if ([...out, w].join(" ").length > CHIP_MAX - 1) break; out.push(w); }
+    while (out.length > 1 && MEAN_STOP.has(out[out.length - 1].toLowerCase())) out.pop();
+    t = `${out.length ? out.join(" ") : t.slice(0, CHIP_MAX - 1)}…`;
+  }
+  return t;
+};
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
@@ -824,6 +836,14 @@ export const kpById = async (id) => {
   } catch (err) { v = why("kp", `by id: ${String(err && err.message || err).slice(0, 80)}`); }
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
+};
+// v247 (task 56): the card data if this name's lookup is already in hand (never asks), for the engine query's sync hook
+export const kpSeed = (q, v) => _kp.set(createHash("sha256").update(`kp2\n${String(q).trim().slice(0, 80).toLowerCase()}`).digest("hex").slice(0, 24), { t: Date.now(), v }); // tests
+export const kpPeek = (q) => {
+  const name = String(q || "").trim().slice(0, 80);
+  if (name.length < 2) return null;
+  const hit = _kp.get(createHash("sha256").update(`kp2\n${name.toLowerCase()}`).digest("hex").slice(0, 24));
+  return hit && Date.now() - hit.t < TTL ? hit.v : null;
 };
 // The same name asked twice at once (the results hook and the page's own ask, v140) shares one run
 const _kpRun = new Map();
@@ -3900,7 +3920,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try {
     const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // v137: an error reason with an "ok" status counts too
     if (hs && Array.isArray(result.results) && !result.results.length && bad) {
-      const r2 = await hs({ query, ...(params || {}) });
+      const r2 = await hs({ query: meanQual(query, params && params.type, params && params.page), ...(params || {}) }); // v247: as the engines were first asked
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
@@ -4158,7 +4178,7 @@ const ctResults = async (result, query, params) => {
   // answer lands in their caches, the page's own ask gets it and fills the top box in place (page/10 kpPass late,
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
-  try { await rankPart(result, q, rs, type); } finally {
+  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
     const side = [kpw, pw].filter(Boolean);
@@ -4171,6 +4191,7 @@ const ctResults = async (result, query, params) => {
 // v232: meanings' shares per name, kept 12 h and never replaced meanwhile (the first answer's, any tab): the same row
 // order and default pill on every tab and device
 const MEANM = new Map();
+export const meanSeed = (n, ms) => MEANM.set(n, { t: Date.now(), ms }); // tests
 const meanFor = async (n, v, rs) => {
   const hit = MEANM.get(n);
   if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.ms;
@@ -4178,6 +4199,28 @@ const meanFor = async (n, v, rs) => {
   if (ms) { MEANM.set(n, { t: Date.now(), ms }); if (MEANM.size > 2000) MEANM.delete(MEANM.keys().next().value); }
   return ms;
 };
+// v247 (task 56, Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
+// first pill is the plain search and is on by default; on Images, Videos and News (page 1) the search then carries
+// that meaning ("something Beatles song") to the engines and to the rankers/image AI, so off-meaning pictures are
+// dropped by the same AI rule as Web. Needs the row's data already in hand (the name's card lookup + the shares kept
+// per name by any earlier tab): else, and for a search with one meaning or one already switched to a pill, unchanged.
+const MEAN_QT = new Set(["images", "videos", "news"]);
+export const meanQual = (q, type, page) => {
+  try {
+    if (!MEAN_QT.has(String(type || "")) || Number(page || 1) > 1) return q;
+    const s = String(q || "").trim(), kn = kpQuery(s);
+    if (!kn || kn.toLowerCase() !== s.toLowerCase()) return q;
+    const hit = MEANM.get(kn.toLowerCase()), v = kpPeek(kn);
+    if (!hit || !hit.ms || !v || !Array.isArray(v.alts) || v.alts.length < 2) return q;
+    const ms = hit.ms;
+    if (!v.alts.every((a) => typeof ms[a.id] === "number")) return q;
+    const best = v.alts.reduce((b, a) => (ms[a.id] > ms[b.id] ? a : b), v.alts[0]);
+    const t = chipText(best), sw = meanWords(s);
+    if (!t || [...meanWords(t)].every((w) => sw.has(w))) return q;
+    return `${s} ${t}`;
+  } catch { return q; }
+};
+globalThis.__ctQ = (query, params) => meanQual(query, params && params.type, params && params.page);
 // v232: called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
 // (meanings row + card) runs during the engine wait, so the results rarely wait for it
 globalThis.__ctPre = (query, params) => {
@@ -4437,7 +4480,7 @@ export const routes = [
     async handler(req) {
       let b = {};
       try { b = await req.json(); } catch {}
-      const q = String(b.q || "").slice(0, 200), urls = Array.isArray(b.u) ? b.u.slice(0, 300).map(String) : [];
+      const q = meanQual(String(b.q || "").slice(0, 200), "images", 1), urls = Array.isArray(b.u) ? b.u.slice(0, 300).map(String) : [];
       const j = await vis("/score", { q, urls, budget: 1.6 }, 2500);
       return jsonOut(j && Array.isArray(j.p) ? { p: j.p, ms: j.ms, d: j.device } : { p: null });
     },

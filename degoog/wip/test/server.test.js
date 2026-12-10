@@ -1644,3 +1644,19 @@ test("settings: typo fixer claims learning only with Personalized results; histo
   expect(h).not.toMatch(/prefers-color-scheme/);
   expect(h).toMatch(/--bg:#1e1e2e/);
 });
+
+test("server: Images/Videos/News carry the default meaning pill's words (task 56); Web, one meaning and no data stay as asked", async () => {
+  const srv = await import("../files/index.js");
+  const alts = [{ id: "Q1", label: "Something", desc: "song by the Beatles", wiki: "Something (Beatles song)" }, { id: "Q2", label: "Something", desc: "American rock band", wiki: "Something Corporate" }];
+  expect(srv.meanQual("something", "images", 1)).toBe("something");
+  srv.kpSeed("something", { alts });
+  expect(srv.meanQual("something", "images", 1)).toBe("something");
+  srv.meanSeed("something", { Q1: 0.7, Q2: 0.3 });
+  expect(srv.meanQual("something", "images", 1)).toBe("something Beatles song");
+  expect(srv.meanQual("something", "videos", 1)).toBe("something Beatles song");
+  expect(srv.meanQual("something", "news", 1)).toBe("something Beatles song");
+  expect(srv.meanQual("something", "web", 1)).toBe("something");
+  expect(srv.meanQual("something", "images", 2)).toBe("something");
+  expect(srv.meanQual("something Beatles song", "images", 1)).toBe("something Beatles song");
+  expect(globalThis.__ctQ("something", { type: "images" })).toBe("something Beatles song");
+});

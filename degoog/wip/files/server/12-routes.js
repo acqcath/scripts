@@ -209,7 +209,7 @@ export const routes = [
     async handler(req) {
       let b = {};
       try { b = await req.json(); } catch {}
-      const q = String(b.q || "").slice(0, 200), urls = Array.isArray(b.u) ? b.u.slice(0, 300).map(String) : [];
+      const q = meanQual(String(b.q || "").slice(0, 200), "images", 1), urls = Array.isArray(b.u) ? b.u.slice(0, 300).map(String) : [];
       const j = await vis("/score", { q, urls, budget: 1.6 }, 2500);
       return jsonOut(j && Array.isArray(j.p) ? { p: j.p, ms: j.ms, d: j.device } : { p: null });
     },

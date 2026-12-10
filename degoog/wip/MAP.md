@@ -30,7 +30,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (523 lines)
+## server/03-data.js (531 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -74,9 +74,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `fillStatus` :391
   - `kpCard` :401
   - `kpById` :447
-  - `kpFor` :462
-  - `kpByTitle` :475
-  - `kpRun` :489
+  - `kpSeed` :461
+  - `kpPeek` :462
+  - `kpFor` :470
+  - `kpByTitle` :483
+  - `kpRun` :497
 
 ## server/04-pages.js (461 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -397,7 +399,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :424
   - `proveFrom` :436
 
-## server/11-rank.js (629 lines)
+## server/11-rank.js (652 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -446,10 +448,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `engAdd` :494
   - `engStatus` :508
   - `ctResults` :514
-  - `meanFor` :574
-  - `globalThis.__ctPre` :583
-  - `prodWith` :591
-  - `rankPart` :598
+  - `meanSeed` :574
+  - `meanFor` :575
+  - `meanQual` :588
+  - `globalThis.__ctQ` :603
+  - `globalThis.__ctPre` :606
+  - `prodWith` :614
+  - `rankPart` :621
 
 ## server/12-routes.js (704 lines)
   - `statusNow` :7
@@ -1141,7 +1146,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (204 lines)
+## inline.js (218 lines)
   - `put` :11
 
 ## safeoff.js (101 lines)

@@ -300,7 +300,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try {
     const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // v137: an error reason with an "ok" status counts too
     if (hs && Array.isArray(result.results) && !result.results.length && bad) {
-      const r2 = await hs({ query, ...(params || {}) });
+      const r2 = await hs({ query: meanQual(query, params && params.type, params && params.page), ...(params || {}) }); // v247: as the engines were first asked
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
@@ -558,7 +558,7 @@ const ctResults = async (result, query, params) => {
   // answer lands in their caches, the page's own ask gets it and fills the top box in place (page/10 kpPass late,
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
-  try { await rankPart(result, q, rs, type); } finally {
+  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
     const side = [kpw, pw].filter(Boolean);
@@ -571,6 +571,7 @@ const ctResults = async (result, query, params) => {
 // v232: meanings' shares per name, kept 12 h and never replaced meanwhile (the first answer's, any tab): the same row
 // order and default pill on every tab and device
 const MEANM = new Map();
+export const meanSeed = (n, ms) => MEANM.set(n, { t: Date.now(), ms }); // tests
 const meanFor = async (n, v, rs) => {
   const hit = MEANM.get(n);
   if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.ms;
@@ -578,6 +579,28 @@ const meanFor = async (n, v, rs) => {
   if (ms) { MEANM.set(n, { t: Date.now(), ms }); if (MEANM.size > 2000) MEANM.delete(MEANM.keys().next().value); }
   return ms;
 };
+// v247 (task 56, Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
+// first pill is the plain search and is on by default; on Images, Videos and News (page 1) the search then carries
+// that meaning ("something Beatles song") to the engines and to the rankers/image AI, so off-meaning pictures are
+// dropped by the same AI rule as Web. Needs the row's data already in hand (the name's card lookup + the shares kept
+// per name by any earlier tab): else, and for a search with one meaning or one already switched to a pill, unchanged.
+const MEAN_QT = new Set(["images", "videos", "news"]);
+export const meanQual = (q, type, page) => {
+  try {
+    if (!MEAN_QT.has(String(type || "")) || Number(page || 1) > 1) return q;
+    const s = String(q || "").trim(), kn = kpQuery(s);
+    if (!kn || kn.toLowerCase() !== s.toLowerCase()) return q;
+    const hit = MEANM.get(kn.toLowerCase()), v = kpPeek(kn);
+    if (!hit || !hit.ms || !v || !Array.isArray(v.alts) || v.alts.length < 2) return q;
+    const ms = hit.ms;
+    if (!v.alts.every((a) => typeof ms[a.id] === "number")) return q;
+    const best = v.alts.reduce((b, a) => (ms[a.id] > ms[b.id] ? a : b), v.alts[0]);
+    const t = chipText(best), sw = meanWords(s);
+    if (!t || [...meanWords(t)].every((w) => sw.has(w))) return q;
+    return `${s} ${t}`;
+  } catch { return q; }
+};
+globalThis.__ctQ = (query, params) => meanQual(query, params && params.type, params && params.page);
 // v232: called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
 // (meanings row + card) runs during the engine wait, so the results rarely wait for it
 globalThis.__ctPre = (query, params) => {
