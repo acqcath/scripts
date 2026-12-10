@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 04:00 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 04:04 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,9 +8,8 @@ Nothing.
 
 ## Running now
 
-- Task 75: Google's own correction as the strongest autocorrect signal (Alex 2026-12-10, privacy-safe, after v277): read…. Started Thu 03:56 ET, done by about Thu 04:34 ET.
-- Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
+- Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 03:47 ET, done by about Thu 04:03 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:47 ET, done by about Thu 04:03 ET.
 
 ## Queued next
 
@@ -26,11 +25,12 @@ Nothing.
 - **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
 - **topbox** · task 74 (ready): DESIGN ROUND, opus (Alex 2026-12-10: 'keep rethinking the snippet seriously. it needs to be better and right…
 - **topbox** · task 76 (ready): Right expectations before anything loads (Alex 2026-12-10: 'give users good expectations like where they will…
+- **typo** · task 78 (waiting): Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…
 
 ## Shipped (newest first)
 
 - Thu 04:10 ET · v273 · task 46: cut audit: SPEC/PLAN/BUDGET.md cut, HANDOFF + SNIPPETS-1204 readers named in QUICKSTART; reports-session-retired.txt capped at 50, the last uncapped PC file; this lane was PC-started and claimed…
-- Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
+- Thu 04:02 ET · v278 · task 75: Google's correction read from Startpage's answer, used only when the results back it; layout unseen from the sandbox, PC probe m75 measures it; task 78 waits on probe.m75
 - Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
 - Thu 03:54 ET · v277 · task 73: cost $2.45 opus-5-5, 37 req, 59% before first edit
 - Thu 03:50 ET · v276 · task 41: Round 2 rule 13: card ✦ = AI answer about it in place with back arrow, retry once + Load again; test in flag.test
@@ -40,4 +40,4 @@ Nothing.
 
 ## PC
 
-Last status post Thu 03:55 ET, version v277.
+Last status post Thu 04:04 ET, version v278.
