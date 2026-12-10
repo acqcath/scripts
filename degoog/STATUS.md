@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 14:05 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 14:10 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,7 @@ Nothing.
 ## Running now
 
 - Task 71: Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…. Started Thu 14:05 ET, done by about Thu 15:05 ET.
-- Task 85: BUILD Top box round 5, category cards (weather done v299; next: stocks) (SNIPPETS.md 'Round 5', APPROVED by…. Started Thu 13:54 ET, done by about Thu 14:54 ET.
+- Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; next: sports polish) (SNIPPETS.md…. Started Thu 13:54 ET, done by about Thu 14:54 ET.
 - Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 13:48 ET, done by about Thu 14:48 ET.
 
 ## Queued next
@@ -26,6 +26,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Thu 14:05 ET · v303 · UTC task 85: Round 5 slice 2: stock/index/crypto card: words resolved on the PC from Nasdaq Trader symbol files, only the symbol to Yahoo chart JSON; price in value size, ▲/▼ change, at-close/after-hours line,…
 - Thu 14:00 ET · v301 · UTC task 86: slice 2c: reranker enters the score as a per-search relative logit term, +-5 positions, saturated searches untouched; a/b/d/e/f + model swap left in task 86
 - Thu 13:50 ET · v298 · UTC reports (⚑ 1796924592223 desmos + updateIssue 13:23): named site no longer under Preferred sites on the page; questions must name the search, no 'desmo valves'; update-issue keeps its FAIL rows: the 13:23 FAIL row was cut off so it is unknown, the next…
 - Thu 13:48 ET · v302 · UTC task 82: step 1: spd.pred also measures the top box predicted vs final per class; feed pred n 2, so (a)(c) and drawing (b) wait on spd.pred.*>=30 x2
@@ -33,7 +34,6 @@ Nothing.
 - Thu 13:38 ET · v299 · UTC task 85: Round 5 slice 1: weather card on Open-Meteo, place on the PC from GeoNames, hourly strip + week bars, °F/°C button
 - Thu 13:32 ET · v297 · UTC task 54: probe.m54 read once ntfy.sh was allowed: blu ray + zen password ⚑ already right, marked "-"; "something" songs = engines' order, pushback in Needs Alex
 - Thu 13:21 ET · v296 · UTC task 72: top-box spare lines answer, not ask: whole empty lines show the next facts with their answers, e.g. "Written by Paul McCartney", per-kind Wikidata fields from the same item fetch, only when a shown…
-- Thu 11:20 ET · v295 · UTC task 69: slice 6: personal order waits for the search vector, no race; reranker/widen/channel late answers listed with routes in task 69
 
 ## PC
 
