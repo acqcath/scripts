@@ -80,7 +80,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
 
-
 18. [claimed 2026-12-09 23:51:19] [area: all] Check everything against PRINCIPLES.md (Alex, 2026-12-07: "can we make sure we have consistent and sensible behavior
    everywhere" ... "check everything"). Big work: gate it. Walk every tab (Web, Images, Videos, Forums, News, Science,
    Tools, Settings, ⚑ box, notes), phone 390 px + PC 1280 px, real searches of each intent (site, fact, compare, browse,
