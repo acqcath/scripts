@@ -44,7 +44,16 @@ function Issue($text) {
     else { docker exec $c rm -f /app/data/plugins/clean-titles/update-issue.txt | Out-Null }
   } catch {}
 }
-function Tail($t) { if ($t.Length -gt 2800) { $t.Substring($t.Length - 2800) } else { $t } }
+# ⚑ updateIssue 2026-12-10 22:12 UTC ("1 FAIL", no FAIL row): the self-check's FAIL row sits above the engine rows, so
+# the last 2800 characters lost it HERE, before the server's issueCut (v298) could keep it. Every FAIL row not already
+# in the kept tail now goes first (each up to 300 chars), then the tail fills the rest of the 2800.
+function Tail($t) {
+  if ($t.Length -le 2800) { return $t }
+  $rows = @($t -split "`r?`n" | Where-Object { $_ -match '\bFAIL\b' -and $_ -notmatch '\d+ FAIL \(clean-titles self-check\)' } | ForEach-Object { if ($_.Length -gt 300) { $_.Substring(0, 300) } else { $_ } } | Select-Object -First 4)
+  $head = ($rows -join "`n"); $n = 2800 - $head.Length - 5; $tail = $t.Substring($t.Length - $n)
+  $rows = @($rows | Where-Object { -not $tail.Contains($_) })
+  if ($rows.Count) { "$($rows -join "`n")`n...`n$tail" } else { $t.Substring($t.Length - 2800) }
+}
 # Reports from the flag in degoog go to Claude by themselves, all into ONE standing Claude Code cloud session on
 # acqcath/scripts (its id in reports-session.txt), as soon as a ⚑ is saved or the updater hit a problem. Sending is non-interactive
 # (`claude -p --cloud <id>`, prompt on stdin, JSON result); only CREATING a cloud session needs a terminal, so that

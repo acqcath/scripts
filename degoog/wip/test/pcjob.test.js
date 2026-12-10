@@ -163,3 +163,14 @@ test("lane starts: a noclaim holds every new start until a claim lands or 5 h pa
   expect(b).toMatch(/held \(chats queued since/);
   expect(b).toMatch(/\[math\]::Max\(0, \[int\]\(\$since - \$claimM\)\)/);
 });
+
+// ⚑ updateIssue 2026-12-10 22:12 UTC: "1 FAIL" arrived with no FAIL row; the PC job's Tail kept only the last 2800
+// characters of the installer output, and the FAIL row sits above the engine rows. Tail must keep FAIL rows first.
+test("Tail keeps the self-check's FAIL rows when it cuts the installer output", () => {
+  const b = body(src, "Tail");
+  expect(b).toMatch(/\\bFAIL\\b/);
+  expect(b).toMatch(/clean-titles self-check/);
+  expect(b).toMatch(/2800/);
+  // the old one-liner (last 2800 characters only) is gone
+  expect(src).not.toMatch(/function Tail\(\$t\) \{ if \(\$t\.Length -gt 2800\) \{ \$t\.Substring\(\$t\.Length - 2800\) \} else \{ \$t \} \}/);
+});
