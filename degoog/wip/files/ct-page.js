@@ -1,5 +1,5 @@
-// clean-titles v268
-const CT_VER = "v268";
+// clean-titles v269
+const CT_VER = "v269";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5083,8 +5083,7 @@ const skel = (root) => {
 // v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): a picture that
 // hasn't loaded has no height, so its tile was only a title line. Every tile now gets its frame at once: the
 // shape this tab's pictures had last time on this device (skel store), shimmering. When the picture arrives
-// off screen the tile takes its true shape; on screen it keeps the frame (the picture shown whole inside it), so
-// nothing you're looking at moves.
+// the tile takes its true shape (v269: on screen too; the frame lasts only until the picture loads).
 const frameAR = () => {
   const w = document.getElementById("results-list")?.clientWidth || innerWidth, t = skelGet()[skelKey(w)];
   const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 0.7; // v249: never a square when nothing is learned yet
@@ -5103,8 +5102,9 @@ const picLoad = (el) => {
   const done = () => {
     im.classList.remove("ct-ld");
     if (!wrap) return;
-    const r = wrap.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) { wrap.classList.remove("ct-frame"); wrap.style.removeProperty("--ct-ar"); }
+    // v269 (task 64, Alex: "completely get rid of that square bullshit"): every tile takes its picture's true shape
+    // the moment it loads, on screen too; the frame only lasts until then
+    wrap.classList.remove("ct-frame"); wrap.style.removeProperty("--ct-ar");
   };
   im.addEventListener("load", done, { once: true });
   im.addEventListener("error", done, { once: true });
