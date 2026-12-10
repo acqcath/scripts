@@ -33,8 +33,8 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, the Redirect Engine extension's degoog address (https://libre.tigon-cat.ts.net/search?q=…&lang=en); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep them per address).
-- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Materialious already uses libre:8444. Nothing publishes localhost:3000, so remove the unused 8443 entry: on the PC run `tailscale serve --https=8443 off`.
+- 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, the Redirect Engine extension's degoog address (https://libre.tigon-cat.ts.net/search?q=…&lang=en); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep them per address). [Alex 2026-12-10 in the design chat, after being given both: "already done gang". Control chat: drop without restating.]
+- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Materialious already uses libre:8444. Nothing publishes localhost:3000, so remove the unused 8443 entry: on the PC run `tailscale serve --https=8443 off`. [Alex 2026-12-10 in the design chat, after being given both: "already done gang". Control chat: drop without restating.]
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
