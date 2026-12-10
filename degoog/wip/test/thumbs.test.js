@@ -11,7 +11,8 @@ const setup = (slow = 0) => {
   const seen = [];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-th-"));
   S.default.init({ id: "clean-titles", dir, fetch: async (u) => {
-    seen.push(u);
+    // an earlier file's typo-suggestion lookups (meta.test: duckduckgo /ac, bing osjson) can land here late: not pictures
+    if (!/\/ac\/\?q=|osjson/.test(String(u))) seen.push(u);
     if (slow) await new Promise((r) => setTimeout(r, slow));
     if (/bad/.test(u)) return new Response("nope", { status: 404 });
     return new Response(new Uint8Array([0xff, 0xd8, 0xff, seen.length]), { status: 200, headers: { "content-type": "image/jpeg" } });
