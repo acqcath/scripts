@@ -98,7 +98,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
        that note carries a ✓. LEFT: only the live-data part: top box + AI answers with the AI on, product panels (feed /
        reports; can't be faked in the sandbox).
 
-24. [area: topbox] ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row order, asked field only highlighted cleanly; D2 three sizes Short 2 / Medium 5 / Steps 8 lines (SNIPPETS.md 4.6), roomy not cramped, Gemini-like or better; D3 sentences checked against results but NO visible sources/icons/citations; D4 = C. SPEED IS THE GATE (box on screen p50 was 3.7 s, 'atrocious'): measure before/after; any compromise goes to Needs Alex before it ships. Top box actions,
+24. [claimed 2026-12-10 13:50:03] [area: topbox] ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row order, asked field only highlighted cleanly; D2 three sizes Short 2 / Medium 5 / Steps 8 lines (SNIPPETS.md 4.6), roomy not cramped, Gemini-like or better; D3 sentences checked against results but NO visible sources/icons/citations; D4 = C. SPEED IS THE GATE (box on screen p50 was 3.7 s, 'atrocious'): measure before/after; any compromise goes to Needs Alex before it ships. Top box actions,
    step 2 (SNIPPETS.md "Claude's picks" 2026-12-06, Actions; GATE v223). Step 1 built v223: server/16-actw.js counts the word
    autocomplete adds after 24 fixed public names per CARD_KINDS kind; feed `actw.<kind>` = "n<names> word=<first added>/<added>".
    Now read it and decide: a kind gets an action only if one word that names a next step (not a kind word like "movie") is added
