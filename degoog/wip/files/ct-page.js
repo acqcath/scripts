@@ -1,5 +1,5 @@
-// clean-titles v310
-const CT_VER = "v310";
+// clean-titles v311
+const CT_VER = "v311";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -633,7 +633,7 @@ const DICT_TITLE = /\b(?:which spelling|correct spelling|definition (?:&|and) me
 // Does the search ask about a word (or an equivalent: define x, x meaning, what does x mean, x synonym, how to say x)?
 // Not bare "word" (Microsoft Word), "mean" (Mean Girls) or "spells" (game spells). "def" at either end counts (task 49:
 // "ephemeral def" missed it, so the server dropped the dictionary pages and the word card the search asked for)
-const DICT_ASK = /(?:^|\s)def\s|\sdef\s*$|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
+const DICT_ASK = /(?:^|\s)def\s|\sdef\s*$|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|pronunc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
 const dictAsk = (q) => DICT_ASK.test(String(q || ""));
 // a result (address, title) that is dictionary-like on a search that doesn't ask about the word
 const dictOff = (q, url, title) => {
@@ -2377,7 +2377,59 @@ const predPick = (vals, tol = 0) => {
   return hits / a.length >= PRED_RATE ? best : null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
+// ----- Dictionary card (Round 5 5.1.9, task 85) from the server's /dict (Wiktionary, cached forever there) -----
+// Only on a search that asks about a word (the 2026-12-07 rule; a test checks each match also passes core dictAsk), and only when the word itself can be
+// read off the wording: "define x", "x def/definition/meaning", "meaning/definition of x", "what does x mean",
+// "x synonym(s)", "synonym(s) for x", "another word for x", "how to pronounce x", "x pronunciation", "how do you say x",
+// "how to spell x", "what does x stand for" (acronyms: Wiktionary has their entries). x = 1-3 words. Etymology isn't
+// asked for: the REST definitions carry none (spec 9 Losers: origin charts).
+// Not a translation ("x meaning in hindi", "what does x mean in spanish") or a song/dream/name/emoji meaning (no
+// dictionary entry answers those). mode: def | syn (synonyms first) | say (pronunciation first).
+const DICT_PATS = [
+  [/^(?:define|def|definition of|definitions of|meaning of|the meaning of|dictionary)\s+(.+)$/, "def"],
+  [/^(?:what is|whats|what's) (?:the )?(?:meaning|definition) of\s+(.+)$/, "def"],
+  [/^what (?:does|do|did|is) (?:the word )?(.+?) mean$/, "def"],
+  [/^(.+?)\s+(?:def|define|defined|definition|definitions|meaning|meanings|dictionary|dictionary definition)$/, "def"],
+  [/^(?:synonyms?|antonyms?|thesaurus|another word|other words?|a word similar|similar words?) (?:for|of|to)\s+(.+)$/, "syn"],
+  [/^(.+?)\s+(?:synonyms?|thesaurus|antonyms?)$/, "syn"],
+  [/^how (?:to|do you|do i|does one|should i) (?:pronounce|say) (?:the word )?(.+)$/, "say"],
+  [/^how (?:is|do you say) (.+?) pronounced$/, "say"],
+  [/^how (?:do you|to) say (?:the word )?(.+)$/, "say"],
+  [/^how (?:to|do you|do i) spell\s+(.+)$/, "def"],
+  [/^(?:spell|spelling of)\s+(.+)$/, "def"],
+  [/^what (?:does|do) (.+?) stand for$/, "def"],
+  [/^(.+?) stands? for$/, "def"],
+  [/^(?:pronunciation of|pronounce)\s+(.+)$/, "say"],
+  [/^(.+?)\s+(?:pronunciation|pronounce|pronounciation|how to pronounce)$/, "say"],
+];
+const DICT_NOTW = /\b(?:in|lyrics?|song|ending|dream|dreams|tattoo|emoji|name|names|symbol|number|flag|colou?r|spiritual|biblical|bible|slang|urban|text|texting|tiktok|movie|book|poem|quote|logo|sign|zodiac|tarot|card)\b/i;
+const dictQuery = (q) => {
+  const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/["“”]/g, "").replace(/\s+/g, " ");
+  if (!s || s.length > 80) return null; // (every pattern below is an asking form core dictAsk also counts)
+  for (const [re, mode] of DICT_PATS) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const w = m[1].replace(/^(?:the word|word|a|an|the)\s+/, "").replace(/^'(.+)'$/, "$1").trim();
+    if (!w || w.split(" ").length > 3 || !/^[\p{L}][\p{L}' -]*$/u.test(w) || DICT_NOTW.test(w)) return null;
+    return { w, mode };
+  }
+  return null;
+};
+// The server's entry -> the card's data. 2 meanings a group shown, the rest behind "More meanings" (the page)
+const dictAnswer = (d, mode = "def") => {
+  if (!d || !d.w || !Array.isArray(d.pos) || !d.pos.length) return null;
+  const groups = d.pos.filter((g) => g && Array.isArray(g.d) && g.d.length).map((g) => ({ p: String(g.p || ""), items: g.d.map((x) => ({ t: String(x.t || ""), ex: String(x.ex || "") })).filter((x) => x.t) })).filter((g) => g.items.length);
+  if (!groups.length) return null;
+  const syn = Array.isArray(d.syn) ? d.syn.map(String).filter(Boolean).slice(0, 12) : [];
+  const m = mode === "syn" && syn.length ? "syn" : mode === "say" && (d.ipa || d.au) ? "say" : "def";
+  return {
+    kind: "dict", label: d.w, src: "Wiktionary", ipa: String(d.ipa || ""), au: String(d.au || ""), groups, syn, mode: m,
+    hidden: groups.reduce((n, g) => n + Math.max(0, g.items.length - 2), 0) + (m !== "syn" && syn.length ? 1 : 0),
+    copy: `${d.w}${d.ipa ? ` ${d.ipa}` : ""}: ${groups[0].items[0].t}`,
+  };
+};
+
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3787,6 +3839,8 @@ const glance = () => {
   // Round 5 (task 85): weather is our own card (server /wx, page/09 wxVal); degoog's weather plugin only if ours has
   // nothing for this place
   { const e = early.get("wx"); if (/^!weather /.test(bang) && e && e.key === searchId() && e.data !== null && !(e.data && !e.data.w)) return; }
+  // ...and the dictionary (task 85): our card while it's coming or in hand; degoog's define card only if ours has none
+  { const e = early.get("dict"); if (/^!define /.test(bang) && e && e.key === searchId() && e.data !== null && !(e.data && !e.data.d)) return; }
   const good = [...g.querySelectorAll(".command-result")].some((c) => c.style.display !== "none" && c.parentElement?.style.display !== "none" && !/^\s*Usage:/.test(c.textContent));
   if (good) return;
   const put = (html) => {
@@ -3874,7 +3928,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -3931,9 +3985,12 @@ const earlyStart = () => {
     const wb = SHOW.ans !== false && bangFor(q), wm = wb && /^!weather\s+(.+)$/.exec(wb);
     // Round 5 stock card (task 85): the name/ticker words only; this server finds the symbol and asks Yahoo
     const sq = SHOW.ans !== false && !wm && !eq && !cq && CT.stkQuery(q);
+    // Round 5 dictionary card (task 85): only on a search that asks about the word, and only the word is sent
+    const dq = SHOW.ans !== false && !wm && !eq && !cq && CT.dictQuery(q);
+    if (dq) ask("dict", key, { w: dq.w });
     if (wm) ask("wx", key, { p: wm[1].slice(0, 80) });
     else if (sq) ask("stk", key, { p: sq.p });
-    else if (SHOW.ans !== false && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
+    else if (SHOW.ans !== false && !dq && !eq && !wq && !cq && /^[a-z][a-z .'&-]*$/i.test(q) && q.split(/\s+/).length <= 6 && !CT.answer(q, Date.now(), { fx: FX })) ask("sports", key, { q });
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
@@ -6223,6 +6280,7 @@ const ansCard = (a) => {
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind === "wx") wxBody(box, label, a);
   else if (a.kind === "stk") stkBody(box, label, a);
+  else if (a.kind === "dict") dictBody(box, label, a);
   else if (a.cv) cvBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
@@ -6318,6 +6376,65 @@ document.addEventListener("click", (e) => {
   if (!box || !box._cv) return;
   e.preventDefault(); e.stopPropagation();
   cvEdit(box, true);
+}, true);
+// ===== Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word) =====
+// Head: the word in title size, its IPA in meta grey, a play button (the sound is fetched only on that tap, through
+// this server), "Wiktionary" at the right. Meanings grouped by part of speech, grey numbers, the example in grey
+// under each; 2 a group, "More meanings" opens the rest in place (your tap: the card may grow then, never by itself).
+// "synonym for x": the synonyms first, each one a search for its meaning (no dead end); "how to pronounce x": the
+// head's play button is the answer, the meanings stay closed to 1 a group. In hand with the results or not at all
+// (degoog's define card then, as before): no reserved slot, so nothing moves.
+const dictLink = (w) => { const a = mk("a", "ct-dict-sl", w); try { const u = new URL(location.href); u.searchParams.set("q", `${w} meaning`); u.searchParams.delete("page"); a.href = u.pathname + u.search; } catch { a.href = `?q=${encodeURIComponent(`${w} meaning`)}`; } return a; };
+const dictBody = (box, label, a) => {
+  box._dict = a;
+  label.classList.add("ct-dict-head");
+  label.querySelector(".ct-ans-l").textContent = a.label;
+  if (a.ipa) label.append(mk("span", "ct-dict-ipa", a.ipa));
+  if (a.au) { const p = mk("button", "ct-dict-play"); p.type = "button"; p.dataset.f = a.au; p.setAttribute("aria-label", `Play how ${a.label} sounds`); p.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'; label.append(p); }
+  label.append(mk("span", "ct-dict-src", a.src));
+  const synRow = () => { const r = mk("div", "ct-dict-syn"); r.append(mk("span", "ct-dict-sk", "Similar")); a.syn.forEach((w, i) => { if (i) r.append(", "); r.append(dictLink(w)); }); return r; };
+  if (a.mode === "syn") box.append(synRow());
+  const keep = a.mode === "say" ? 1 : 2;
+  let more = 0;
+  for (const g of a.groups) {
+    const gr = mk("div", "ct-dict-g");
+    if (g.p) gr.append(mk("div", "ct-dict-pos", g.p.toLowerCase()));
+    const ol = mk("ol", "ct-dict-ol");
+    g.items.forEach((x, i) => {
+      const li = mk("li", i >= keep ? "ct-dict-more" : "");
+      li.append(mk("span", "ct-dict-t", x.t));
+      if (x.ex) li.append(mk("div", "ct-dict-ex", x.ex));
+      ol.append(li);
+      if (i >= keep) more++;
+    });
+    gr.append(ol);
+    box.append(gr);
+  }
+  if (a.mode !== "syn" && a.syn.length) { const r = synRow(); r.classList.add("ct-dict-more"); box.append(r); more++; }
+  if (more) { const b = mk("button", "ct-more ct-dict-mo", "More meanings"); b.type = "button"; b.setAttribute("aria-expanded", "false"); box.append(b); }
+};
+const DICTAU = new Map();
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".ct-dict-mo, .ct-dict-play"), box = b && b.closest(".ct-ans[data-kind=dict]");
+  if (!box) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.classList.contains("ct-dict-mo")) {
+    const open = box.classList.toggle("ct-dict-open");
+    b.textContent = open ? "Fewer meanings" : "More meanings"; b.setAttribute("aria-expanded", String(open));
+    return;
+  }
+  const f = b.dataset.f, play = (u) => { try { new Audio(u).play().catch(() => b.classList.add("ct-dict-off")); } catch { b.classList.add("ct-dict-off"); } };
+  if (DICTAU.has(f)) { play(DICTAU.get(f)); return; }
+  b.classList.add("ct-dict-load");
+  bridge("dicta", { f }).then((j) => {
+    b.classList.remove("ct-dict-load");
+    const x = j && j.a;
+    if (!x || !x.a) { b.classList.add("ct-dict-off"); return; }
+    const bin = atob(x.a), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const u = URL.createObjectURL(new Blob([u8], { type: x.t || "audio/mpeg" }));
+    DICTAU.set(f, u); play(u);
+  }, () => { b.classList.remove("ct-dict-load"); b.classList.add("ct-dict-off"); });
 }, true);
 // ===== Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip) =====
 // Head: the place in title size, source + time at the right. Value row: condition icon, the temperature in value size
@@ -7127,7 +7244,8 @@ const ansPass = () => {
     if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
-    else {
+    else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
+    if (!ansVal && !(j && j.cycles) && !(w && w.d) && !(cm && cm.c)) {
       // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size
       const wx = early.get("wx");
       if (wx && wx.key === key && wx.data === undefined) ansVal = { kind: "wx", wait: true, label: (() => { try { return JSON.parse(wx.sig).p; } catch { return ""; } })(), src: "Open-Meteo" };

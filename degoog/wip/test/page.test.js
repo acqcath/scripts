@@ -1734,3 +1734,53 @@ test("page task 86b: a site search's own site shows its other pages as sitelinks
   expect([...document.querySelectorAll(".ct-fold, .ct-more")].map((x) => x.textContent).join(" ")).not.toMatch(/desmos\.com/);
   expect(errors).toEqual([]);
 });
+
+// Round 5 dictionary card (task 85): our card from /dict on a search that asks about the word (only the word sent);
+// degoog's define plugin isn't asked while ours is coming or in hand; ours has none -> degoog's card, as before.
+const dictD = () => ({ w: "ephemeral", ipa: "/ɪˈfɛm(ə)ɹəl/", au: "En-us-ephemeral.ogg", syn: ["transient", "fleeting"],
+  pos: [{ p: "Adjective", d: [{ t: "Lasting a short time.", ex: "Fame is ephemeral." }, { t: "Existing one day only.", ex: "" }, { t: "(botany) Short-lived.", ex: "" }] }, { p: "Noun", d: [{ t: "A short-lived thing.", ex: "" }] }] });
+test("dictionary: our card (word, IPA, play, groups, 2 a group, More meanings) and no degoog define card", async () => {
+  const commands = [], calls = [];
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Ephemeral thing ${i}`, url: `https://site${i}.example.com/e`, snippet: "x", engines: ["a"] }));
+  const { document, win } = await run("ephemeral def", { res, engines: 20, commands, calls, command: { html: '<div class="define-result"><h3>ephemeral</h3><p>old card</p></div>', delay: 1 },
+    bridge: { dict: { data: { d: dictD() }, delay: 1 }, dicta: { data: { a: { t: "audio/mpeg", a: "AAAA" } }, delay: 1 } } });
+  await new Promise((r) => setTimeout(r, 40));
+  expect(calls.find((c) => c.route === "dict").params.get("w")).toBe("ephemeral");
+  expect(commands).toEqual([]);
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=dict]");
+  expect(c.querySelector(".ct-ans-l").textContent).toBe("ephemeral");
+  expect(c.querySelector(".ct-dict-ipa").textContent).toBe("/ɪˈfɛm(ə)ɹəl/");
+  expect(c.querySelector(".ct-dict-src").textContent).toBe("Wiktionary");
+  expect([...c.querySelectorAll(".ct-dict-pos")].map((x) => x.textContent)).toEqual(["adjective", "noun"]);
+  expect(c.querySelectorAll(".ct-dict-ol li").length).toBe(4);
+  expect(c.querySelectorAll(".ct-dict-ol li.ct-dict-more").length).toBe(1);
+  expect(c.querySelector(".ct-dict-ex").textContent).toBe("Fame is ephemeral.");
+  expect(c.querySelector(".ct-dict-syn.ct-dict-more")).toBeTruthy(); // synonyms only behind More on a meaning search
+  const mo = c.querySelector(".ct-dict-mo");
+  mo.click();
+  expect(c.classList.contains("ct-dict-open")).toBe(true);
+  expect(mo.textContent).toBe("Fewer meanings");
+  // play: the sound comes through this server only on the tap
+  const played = [];
+  win.Audio = class { constructor(u) { this.u = u; } play() { played.push(this.u); return Promise.resolve(); } };
+  win.URL.createObjectURL = () => "blob:x";
+  expect(calls.some((x) => x.route === "dicta")).toBe(false);
+  c.querySelector(".ct-dict-play").click();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(calls.find((x) => x.route === "dicta").params.get("f")).toBe("En-us-ephemeral.ogg");
+  expect(played).toEqual(["blob:x"]);
+});
+test("dictionary: 'synonyms for' puts the synonyms first (each a search); no entry -> degoog's define card", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Happy thing ${i}`, url: `https://site${i}.example.com/h`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("synonyms for ephemeral", { res, engines: 20, bridge: { dict: { data: { d: dictD() }, delay: 1 } } });
+  await new Promise((r) => setTimeout(r, 30));
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=dict]");
+  expect(c.children[1].classList.contains("ct-dict-syn")).toBe(true);
+  expect(c.querySelector(".ct-dict-sl").getAttribute("href")).toBe("/search?q=transient+meaning");
+  const commands = [];
+  const r = await run("zzqx def", { res, engines: 30, commands, command: { html: '<div class="define-result"><h3>zzqx</h3><p>old card</p></div>', delay: 1 }, bridge: { dict: { data: { d: null }, delay: 1 } } });
+  await new Promise((x) => setTimeout(x, 30));
+  expect(commands).toEqual(["!define zzqx"]);
+  expect(r.document.querySelector("#at-a-glance .ct-ans[data-kind=dict]")).toBeNull();
+  expect(r.document.querySelector("#at-a-glance .command-result")?.textContent).toContain("old card");
+});

@@ -929,6 +929,31 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-sp-score { font-size: 36px; line-height: 44px; }
   .ct-sp-row { grid-template-columns: 36px minmax(0, max-content) auto minmax(0, 1fr); gap: 8px; }
 }
+/* ===== Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9). Flat like every answer. Head = the wx head
+   (word at 18/24 title size, IPA in meta grey, play button, source right); meanings on the 22 px body line, examples
+   in grey on 20, grey numbers (the steps style); 2 a group until "More meanings" (your tap opens the rest in place). */
+.ct-ans[data-kind=dict] { cursor: default; }
+.ct-ans-label.ct-dict-head { display: flex; justify-content: flex-start; align-items: baseline; gap: 10px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
+.ct-dict-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-dict-ipa { flex: none; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.ct-dict-play { flex: none; align-self: center; width: 28px; height: 28px; padding: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.ct-dict-play svg { display: block; width: 20px; height: 20px; }
+@media (hover: hover) { .ct-dict-play:hover { color: var(--text-primary); background: var(--bg-hover); } }
+.ct-dict-play.ct-dict-load { opacity: .5; }
+.ct-dict-play.ct-dict-off { display: none; }
+.ct-dict-src { flex: none; margin-left: auto; font-size: 13px; line-height: 18px; color: var(--text-cite); }
+.ct-dict-g { margin-top: 12px; }
+.ct-dict-pos { font-style: italic; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.ct-dict-ol { list-style: decimal; margin: 4px 0 0; padding-left: 22px; }
+.ct-dict-ol li { padding-left: 4px; margin: 0 0 6px; font-size: 15px; line-height: 22px; color: var(--text-primary); }
+.ct-dict-ol li::marker { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ct-dict-ex { font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.ct-dict-syn { margin-top: 12px; font-size: 15px; line-height: 22px; color: var(--text-secondary); }
+.ct-dict-sk { margin-right: 8px; font-size: 14px; }
+.ct-dict-sl { color: var(--text-primary); text-decoration: none; } /* only result titles are link blue (v210) */
+@media (hover: hover) { .ct-dict-sl:hover { text-decoration: underline; } }
+.ct-ans[data-kind=dict]:not(.ct-dict-open) .ct-dict-more { display: none; }
+.ct-dict-mo { margin-top: 8px; } /* the page's one "More" button look (.ct-more) */
 /* ===== Weather card (Round 5 5.1.2, task 85; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
    answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
    the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
