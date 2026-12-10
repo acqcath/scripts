@@ -411,6 +411,16 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
 - Only a few results: Show them; folded row at the bottom with one tap to restore.
 - Everything looks off-topic: A batch never folds all of its results (built).
 - Typo: Same "Showing … / search instead" line, same spot, every tab.
+  - How it decides (v277, task 73 "best of the best"): sure = fixed before searching with the one-tap undo line;
+    unsure = searched as typed + Did you mean; a word the web knows as typed is never changed. Opinions, in order:
+    Bing/DDG suggestions (letters off), the word list (one slip; runs of words split into everyday words,
+    "goldengatebridge"; a split word joined when its first half is no word, "ipho ne"), keyboard slips the web knows
+    (v272), sound-alikes (same consonant sounds, "fonetic"/"sikology"/"fizzics": always candidates, never a sure fix,
+    and they stop a closer-in-letters word being forced: "sikology" is not "biology"), real words in the wrong place
+    (their/there, loose/lose, by/buy, form/from...: the whole search scored by word pairs, offered only when the
+    suggestion engines know the swapped search, never forced), then the results (v189). "Search instead" with
+    Personalized results on keeps that word from every opinion; a tapped fix is automatic from then on.
+    Rejected: neural/LLM corrector (latency, invents words), query-log learning (no logs).
 - One meaning: No pill row on any tab.
 - Dictionary search not asked for: Dictionary pages never appear.
 - Switch tab and back, reload, other device: Same order, same pill, nothing re-sorts.

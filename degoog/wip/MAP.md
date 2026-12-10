@@ -177,7 +177,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (615 lines)
+## server/07-typo.js (682 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -196,38 +196,43 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `hasFile` :95
   - `ensureData` :97
   - `load` :110
-  - `learn` :135
-  - `keep` :157
-  - `accept` :159
-  - `dist` :173
-  - `bingBackoff` :189
-  - `suggestions` :190
-  - `skip` :220
-  - `bingFix` :223
-  - `edits` :253
-  - `slip` :270
-  - `localFix` :280
-  - `sk` :380
-  - `soundAlike` :385
-  - `broken` :397
-  - `questions` :398
-  - `check` :427
-  - `forceFix` :435
-  - `check0` :447
-  - `fixFor` :469
-  - `keyNear` :480
-  - `slipCands` :481
-  - `knownW` :494
-  - `sugFor` :496
-  - `webSlip` :497
-  - `slipFix` :516
-- **What you meant, read from the results (v189)** :530
-  - `relKeep` :545
-  - `keepOnce` :551
-  - `MW` :552
-  - `nearMeant` :553
-  - `meantFrom` :559
-  - `meantSwap` :583
+  - `_typoSet` :135
+  - `_localFix` :141
+  - `learn` :143
+  - `keep` :165
+  - `accept` :167
+  - `dist` :181
+  - `bingBackoff` :197
+  - `suggestions` :198
+  - `skip` :228
+  - `bingFix` :231
+  - `edits` :263
+  - `slip` :280
+  - `localFix` :290
+  - `sk` :401
+  - `soundAlike` :406
+  - `segment` :416
+  - `CONF` :429
+  - `realWord` :437
+  - `broken` :455
+  - `questions` :456
+  - `check` :485
+  - `forceFix` :493
+  - `check0` :505
+  - `fixFor` :536
+  - `keyNear` :547
+  - `slipCands` :548
+  - `knownW` :561
+  - `sugFor` :563
+  - `webSlip` :564
+  - `slipFix` :583
+- **What you meant, read from the results (v189)** :597
+  - `relKeep` :612
+  - `keepOnce` :618
+  - `MW` :619
+  - `nearMeant` :620
+  - `meantFrom` :626
+  - `meantSwap` :650
 
 ## server/08-vision.js (185 lines)
   - `_setVis` :6

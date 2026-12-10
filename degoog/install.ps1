@@ -1897,6 +1897,14 @@ const load = () => {
   const t = setInterval(save, 60000);
   if (t && t.unref) t.unref();
 };
+// Tests: a small word list in place of the downloaded one (null puts it back to read from disk); keep = kept words
+export const _typoSet = (words, pairs, keep = []) => {
+  WORDS.clear(); PAIRS.clear(); TOTAL = 0; PTOTAL = 0; SOUND = null; learned = EMPTY(); loaded = !!words;
+  for (const [w, n] of Object.entries(words || {})) { WORDS.set(w, n); TOTAL += n; }
+  for (const [p, n] of Object.entries(pairs || {})) { PAIRS.set(p, n); PTOTAL += n; }
+  for (const w of keep) learned.keep[w] = 1;
+};
+export const _localFix = (q) => localFix(norm(q), new Set());
 // Learn from a page of results: each word or word pair counts once per search
 const learn = (titles) => {
   if (!LEARN) return;
@@ -1998,6 +2006,8 @@ const bingFix = (qn, sl) => {
       if (k < 1 || k > w.length) continue;
       const cw = w.slice(0, k), cand = cw.join(" "), cs = cand.replace(/ /g, "");
       if (cand === qn) continue;
+      // v276 (task 73d): a word you kept with "Search instead" (Personalized results on) is never changed, by any opinion
+      if (qw.some((x) => learned.keep[x] && !cw.includes(x))) continue;
       const joined = cs === qs;
       const qOnly = qw.filter((x) => !cw.includes(x)), cOnly = cw.filter((x) => !qw.includes(x));
       // Missing space plus a typo in that word ("asurascxns" -> "asura scans"): all other words must match exactly
@@ -2055,7 +2065,9 @@ const localFix = (qn, extra) => {
   const words = [];
   for (const w of qn.split(" ")) {
     const prev = words[words.length - 1], j = prev + w;
-    if (prev && !/\d/.test(j) && (WORDS.get(j) || 0) >= 100000 && !(WORDS.has(prev) && WORDS.has(w) && (PAIRS.get(`${prev} ${w}`) || 0) > 0)) words[words.length - 1] = j;
+    // v276 (task 73b): or when the first half is no word at all and the joined one is ("ipho ne 15" -> "iphone 15")
+    const half = prev && !WORDS.has(prev) && !isName(prev) && !learned.keep[prev] && (!WORDS.has(w) || w.length <= 2) && ((WORDS.get(j) || 0) >= 10000 || extra.has(j));
+    if (prev && !/\d/.test(j) && (half || ((WORDS.get(j) || 0) >= 100000 && !(WORDS.has(prev) && WORDS.has(w) && (PAIRS.get(`${prev} ${w}`) || 0) > 0)))) words[words.length - 1] = j;
     else words.push(w);
   }
   const unknown = [];
@@ -2114,9 +2126,18 @@ const localFix = (qn, extra) => {
         else if (known(b)) { for (const c of edits(a)) if (known(c) && c.length > 2) consider(`${c} ${b}`, pair(c, b) > 0 ? 1 : -1.5, 2); }
       }
     }
-    if (!scored.size) { unknown.push({ w, c: soundAlike(w) }); return w; }
+    // v276 (task 73b): several words run together ("goldengatebridge" -> "golden gate bridge"): the likeliest split
+    // into everyday words; sure only when English puts every neighbouring pair side by side
+    if (w.length >= 8 && ![...scored.keys()].some((k) => k.includes(" ") && k.replace(/ /g, "") === w)) {
+      const sg = segment(w);
+      if (sg && sg.length >= 3) { const ok = sg.every((x, k) => !k || (PAIRS.get(`${sg[k - 1]} ${x}`) || 0) > 0); consider(sg.join(" "), ok ? 2 : -1.5, 1); if (!ok) scored.get(sg.join(" ")).tier = 2; }
+    }
+    // v276 (task 73a): spelled by sound ("fonetic", "sikology", "fizzics"): sound-alike words always join the
+    // candidates, and a closest-in-letters word they don't back is never fixed before searching ("sikology" is not "biology")
+    const snd = soundAlike(w);
+    if (!scored.size) { unknown.push({ w, c: snd }); return w; }
     const r = [...scored].sort((x, y) => y[1].s - x[1].s);
-    const c = r.map((x) => x[0]).slice(0, 6);
+    const c = [...new Set([...r.slice(0, 4).map((x) => x[0]), ...snd, ...r.slice(4, 6).map((x) => x[0])])];
     // Sure when the closest spelling clearly wins (10x more likely than any other equally close one, and not
     // beaten by a further one) and is a common word or one from your results
     const near1 = Math.min(...r.map((x) => x[1].tier));
@@ -2127,7 +2148,7 @@ const localFix = (qn, extra) => {
     const common = top.length > 1 || (WORDS.get(top[0]) || 0) >= (w.length >= 8 ? 5000000 : 0);
     const typoLike = top.every(mine) || (common && (near1 > 1 ? w.length >= 8 && (WORDS.get(top[0]) || 0) >= 1000000 : top.length > 1 || slip(w, tierR[0][0])));
     const sure = typoLike && !beaten && r[0][0] === tierR[0][0] && (tierR.length === 1 || tierR[0][1].s - tierR[1][1].s >= 1) && top.every((x) => mine(x) || (WORDS.get(x) || 0) >= 100000) && (w.length >= 4 || tierR.length === 1 || tierR[0][1].s - tierR[1][1].s >= 1.5);
-    if (sure) return c[0];
+    if (sure && (!snd.length || top.length > 1 || snd.includes(top[0]))) return c[0];
     unknown.push({ w, c });
     return w;
   };
@@ -2144,7 +2165,7 @@ const localFix = (qn, extra) => {
 // Sound-alike spellings ("chimminy" -> "chimney"): same consonant sounds, close in letters. Only offered
 // through the page check (Did you mean), never changed before searching
 const sk = (w) => {
-  const s = w.toLowerCase().replace(/[^a-z]/g, "").replace(/^(kn|gn|pn|wr)/, (m) => m[1]).replace(/x/g, "ks").replace(/ph/g, "f").replace(/ck|q/g, "k").replace(/c(?=[eiy])/g, "s").replace(/ch|sh/g, "x").replace(/c/g, "k").replace(/dg|j/g, "g").replace(/gh/g, "").replace(/z/g, "s").replace(/th/g, "0").replace(/v/g, "f");
+  const s = w.toLowerCase().replace(/[^a-z]/g, "").replace(/^(kn|gn|pn|wr|ps)/, (m) => m[1]).replace(/sch|ych|ch(?=[rlmnt])/g, (m) => m.replace("ch", "k")).replace(/wh/g, "w").replace(/x/g, "ks").replace(/ph/g, "f").replace(/ck|q/g, "k").replace(/c(?=[eiy])/g, "s").replace(/ch|sh/g, "x").replace(/c/g, "k").replace(/dg|j/g, "g").replace(/gh/g, "").replace(/z/g, "s").replace(/th/g, "0").replace(/v/g, "f");
   return s ? s[0] + s.slice(1).replace(/[aeiouyhw]/g, "").replace(/(.)\1+/g, "$1") : "";
 };
 let SOUND = null;
@@ -2155,6 +2176,43 @@ const soundAlike = (w) => {
     for (const [x, n] of WORDS) if (n >= 20000 && x.length >= 3) { const k = sk(x); if (!SOUND.has(k)) SOUND.set(k, []); SOUND.get(k).push(x); }
   }
   return (SOUND.get(sk(w)) || []).filter((x) => dist(w, x) <= Math.max(3, Math.ceil(w.length / 2))).sort((a, b) => WORDS.get(b) - WORDS.get(a)).slice(0, 6);
+};
+// v276 (task 73b): a run of words typed without spaces, split the likeliest way (each part an everyday word; fewer,
+// commoner parts win, as in Norvig's segmenter); null when no split into everyday words exists
+const segment = (w) => {
+  if (!TOTAL || w.length > 40) return null;
+  const cost = (x) => { const n = WORDS.get(x) || 0; return n >= 10000 && (x.length > 1 || x === "a" || x === "i") ? -Math.log10(n / TOTAL) : Infinity; };
+  const best = [0], from = [0];
+  for (let i = 1; i <= w.length; i++) { best[i] = Infinity; for (let k = Math.max(0, i - 20); k < i; k++) { const c = best[k] + cost(w.slice(k, i)); if (c < best[i]) { best[i] = c; from[i] = k; } } }
+  if (!Number.isFinite(best[w.length])) return null;
+  const out = [];
+  for (let i = w.length; i > 0; i = from[i]) out.unshift(w.slice(from[i], i));
+  return out;
+};
+// v276 (task 73c): real words in the wrong place ("their is a problem", "loose weight", "where to by shoes", "form here
+// to there"). Each word is tried against the words it is commonly confused with, and the WHOLE search is scored: how
+// well every neighbouring pair reads as English. gain = how many times (log10) better the best one-word swap reads
+const CONF = (() => {
+  const m = new Map();
+  for (const g of ["their there", "by buy", "peace piece", "loose lose", "form from", "then than", "weather whether", "brake break", "principal principle", "accept except", "affect effect", "advice advise", "quite quiet", "desert dessert", "stationary stationery", "wear where", "hear here", "right write", "week weak", "whole hole", "sea see", "plain plane", "waist waste", "flour flower", "meat meet", "threw through", "past passed", "complement compliment", "to too", "know no", "new knew", "aloud allowed", "council counsel", "cite site sight", "fair fare", "pray prey", "role roll", "board bored", "course coarse", "led lead", "lightning lightening", "dyeing dying", "breath breathe", "cloths clothes"]) {
+    const ws = g.split(" ");
+    for (const w of ws) m.set(w, ws.filter((x) => x !== w));
+  }
+  return m;
+})();
+export const realWord = (qn) => {
+  load();
+  const ws = qn.split(" ");
+  if (ws.length < 2 || ws.length > 8) return null;
+  const lp = (a, b) => Math.log10((PAIRS.get(`${a} ${b}`) || 0) + 1);
+  const around = (x, i) => (i ? lp(ws[i - 1], x) : 0) + (i + 1 < ws.length ? lp(x, ws[i + 1]) : 0);
+  let best = null;
+  ws.forEach((w, i) => {
+    if (!CONF.has(w) || learned.keep[w]) return;
+    // ...never a word that can't end a search put last ("from here to there" is not "...to their")
+    for (const c of CONF.get(w)) { if (i === ws.length - 1 && /^(their|the|a|than|whether)$/.test(c)) continue; const gain = around(c, i) - around(w, i); if (gain >= 1 && (!best || gain > best.gain)) best = { to: ws.map((x, k) => (k === i ? c : x)).join(" "), gain }; }
+  });
+  return best;
 };
 // People also ask: question-style Bing suggestions for the search ("how ...", "what ...", "is ...")
 const QW = /^(what|how|why|is|are|can|does|do|did|when|where|who|which|should|will|was)\b/;
@@ -2227,6 +2285,15 @@ const check0 = async (q) => {
   // Sure enough to change the search only for clear slips. A short word changed by an added or missing letter
   // ("mx" -> "max") or a key-mash ("dfsdf") could be meant, so it's searched as typed with "Did you mean" instead
   if (r.fix && r.fix !== qn && !forceFix(qn, r.fix)) r = { fix: null, words: r.words || [], dym: r.fix, via: r.via };
+  // Real words in the wrong place are only ever offered ("Did you mean"), and only when the suggestion engines know the
+  // swapped search as one people type (the web is the referee), or, with no answer from them, when it reads 300x better
+  if (!r.fix && !r.dym) {
+    const rw = realWord(qn);
+    if (rw) {
+      const s2 = (await suggestions(rw.to)).map(norm), backed = s2.some((s) => s === rw.to || s.startsWith(`${rw.to} `));
+      if (backed || (!sl.length && !s2.length && rw.gain >= 2.5)) r = { fix: null, words: r.words || [], dym: rw.to, via: "real-word" };
+    }
+  }
   if (r.fix === qn) r.fix = null;
   // Only kept when Bing answered, so a slow moment never sticks
   if (sl.length) { if (_fix.size > 2000) _fix.clear(); _fix.set(qn, r); }
@@ -2319,7 +2386,7 @@ const MW = (s) => String(s || "").toLowerCase().replace(/<[^>]*>/g, " ").split(/
 const nearMeant = (w, y) => {
   if (y === w || /\d/.test(y) || y.length < 3 || Math.abs(y.length - w.length) > Math.max(2, Math.ceil(w.length / 2))) return false;
   const d = dist(w, y);
-  return d <= Math.max(1, Math.round(w.length / 3)) || (w[0] === y[0] && sk(w) === sk(y) && d <= Math.ceil(w.length / 2));
+  return d <= Math.max(1, Math.round(w.length / 3)) || (sk(w).length >= 3 && sk(w) === sk(y) && d <= Math.ceil(w.length / 2));
 };
 // q: the search as run; rs: its first results [{title, snippet, url}]; common(w): an everyday word (never changed)
 export const meantFrom = (q, rs, common = (w) => isFunc(w) || (WORDS.get(w) || 0) >= 1000000) => {
@@ -2332,7 +2399,7 @@ export const meantFrom = (q, rs, common = (w) => isFunc(w) || (WORDS.get(w) || 0
   if (docs.length < 5 || qw.length > 8) return null;
   let changed = false;
   const out = qw.map((w) => {
-    if (w.length < 4 || /[\d"]/.test(w) || common(w)) return w;
+    if (w.length < 4 || /[\d"]/.test(w) || common(w) || learned.keep[w]) return w; // v276: kept words stay
     const typed = docs.filter((d) => d.has(w) || [...d].some((y) => y.replace(/ /g, "") === w)).length;
     const cnt = new Map();
     for (const d of docs) for (const y of d) { const y1 = y.replace(/ /g, ""); if (y1 !== w && nearMeant(w, y1) && !(y.includes(" ") && y.split(" ").some((z) => z.length < 2))) cnt.set(y, (cnt.get(y) || 0) + 1); }
@@ -6432,8 +6499,8 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v276
-const CT_VER = "v276";
+// clean-titles v277
+const CT_VER = "v277";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -15584,7 +15651,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v276): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v277): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
