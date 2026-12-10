@@ -242,4 +242,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 18:38 UTC task 85: done v299 (Round 5 slice 1: weather card on Open-Meteo, place on the PC from GeoNames, hourly strip + week bars, °F/°C button) (cost $4.55 opus-5-5, 77 req, 30% before first edit) ; next: 85
 - 2026-12-10 18:41 UTC task 86: done v300 (slice 1: one leadScore replaces googleLead tiers + navLead, Prefer/Lower bounded, named-site bonus, social/stale/anti-SEO priors; slices 2+ left in task 86) (cost $0.68 sonnet-5-5, 41 req, 28% before first edit) ; next: 86
 
-- 2026-12-10 19:00 UTC task 86: done v301 (slice 2c: reranker enters the score as a per-search relative logit term, +-5 positions, saturated searches untouched; a/b/d/e/f + model swap left in task 86) ; next: none
+- 2026-12-10 19:00 UTC task 86: done v301 (slice 2c: reranker enters the score as a per-search relative logit term, +-5 positions, saturated searches untouched; a/b/d/e/f + model swap left in task 86) (cost $0.34 sonnet-5-5, 20 req, 55% before first edit) ; next: none
