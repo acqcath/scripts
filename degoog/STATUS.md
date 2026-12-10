@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:55 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:56 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 75: Google's own correction as the strongest autocorrect signal (Alex 2026-12-10, privacy-safe, after v277): read…. Started Thu 03:56 ET, done by about Thu 04:34 ET.
 - Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:29 ET, done by about Thu 04:07 ET.
@@ -24,7 +25,6 @@ Nothing.
 - **topbox** · task 24 (ready): Top box actions,
 - **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
 - **topbox** · task 74 (ready): DESIGN ROUND, opus (Alex 2026-12-10: 'keep rethinking the snippet seriously. it needs to be better and right…
-- **typo** · task 75 (ready): Google's own correction as the strongest autocorrect signal (Alex 2026-12-10, privacy-safe, after v277): read…
 
 ## Shipped (newest first)
 
