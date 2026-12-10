@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:22 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:24 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,8 +9,7 @@ Updated Thu 03:22 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 67: v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…. Started Thu 03:17 ET, done by about Thu 03:29 ET.
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:29 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:35 ET.
 
 ## Queued next
 
@@ -27,6 +26,7 @@ Updated Thu 03:22 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
 - Thu 03:45 ET · v269 · task 64: picLoad drops .ct-frame on load on screen too; true shapes everywhere
 - Thu 03:30 ET · v268 · task 68: server reads tab via mtType; real-degoog check and task 44 meta/p50 leftover not done: sandbox blocks engines
 - Thu 03:15 ET · v267 · task 39: top box ranked kp > prod > ai, v229 browser memo removed
@@ -34,7 +34,6 @@ Updated Thu 03:22 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 01:21 ET · v265 · task -: degoog's new address libre.tigon-cat.ts.net in live-test.ps1 + QUICKSTART
 - Wed 23:17 ET · v247 · UTC task 63: already in main: v247 meanQual restored by #512, bun test 265 pass
 - Wed 23:15 ET · v264 · UTC task 60: cost $2.46 opus-5-5, 46 req, 49% before first edit
-- Wed 23:12 ET · v263 · task 66 (zero-token status page): tell Alex: open degoog/STATUS.md on GitHub for status; GitHub rebuilds it on every push to main
 
 ## PC
 
