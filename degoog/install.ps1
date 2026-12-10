@@ -4620,10 +4620,13 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
   try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
   try { answerFirst(result, query); } catch {} // v256 (task 58): a "why ..." question's answer pages first
-  // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
-  // personalized order uses it only if it's in hand by then: it never adds a wait
+  // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores).
+  // Task 69 (rule 4: personal order from the stored profile + the words only, never timing): the personalized order
+  // waits for that ask to settle (embFor's own timeout, no race), so a first load and a reload use the same vector.
+  // It runs beside the reranker + widen, so it adds no wait unless the embed model is slower than both.
   const pv = {};
-  try { if (!pk && persLiveReady()) embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
+  let pvP = null;
+  try { if (!pk && persLiveReady()) pvP = embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try {
     // v187: the top box's model work starts as soon as the engines answered (Web page 1), in parallel with the reranker's
     // wait (hook median 0.8 s), so the page's ask finds it running or done (cached per search words). v282 (task 42):
@@ -4641,6 +4644,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { dictDrop(result, query); } catch {} // widen can bring more
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
+    if (pvP) await pvP;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
@@ -7118,8 +7122,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v294
-const CT_VER = "v294";
+// clean-titles v295
+const CT_VER = "v295";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -16774,7 +16778,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v294): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v295): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
