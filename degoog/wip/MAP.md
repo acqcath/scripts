@@ -444,7 +444,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :128
   - `aiwStatus` :135
 
-## server/11-rank.js (742 lines)
+## server/11-rank.js (769 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -498,14 +498,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `engAdd` :569
   - `engStatus` :583
   - `ctResults` :589
-  - `meanSeed` :649
-  - `meanFor` :650
-  - `meanQual` :663
-  - `globalThis.__ctQ` :678
-  - `globalThis.__ctPre` :681
-  - `fixWith` :697
-  - `prodWith` :704
-  - `rankPart` :711
+  - `ctResults0` :594
+  - `kpMake` :650
+  - `kpbPut` :660
+  - `kpbPend` :664
+  - `kpbOpen` :665
+  - `kpBundle` :668
+  - `meanSeed` :676
+  - `meanFor` :677
+  - `meanQual` :690
+  - `globalThis.__ctQ` :705
+  - `globalThis.__ctPre` :708
+  - `fixWith` :724
+  - `prodWith` :731
+  - `rankPart` :738
 
 ## server/12-routes.js (729 lines)
   - `statusNow` :7

@@ -252,7 +252,7 @@ const aiSummaryAsk = async (messages, maxTokens = 1500) => {
   const t = setTimeout(() => ab.abort(), 90000);
   let out = "";
   try {
-    for await (const ch of ad.stream({ baseUrl: st.baseUrl, model: st.model, apiKey: st.apiKey, extraHeaders: st.extraHeaders, sessionId: "degoog-ctflag" }, messages, { maxTokens, disableThinking: true, tokenParam: st.tokenParam, signal: ab.signal })) {
+    for await (const ch of ad.stream({ baseUrl: st.baseUrl, model: st.model, apiKey: st.apiKey, extraHeaders: st.extraHeaders, sessionId: "degoog-ctflag" }, messages, { maxTokens, temperature: 0, disableThinking: true, tokenParam: st.tokenParam, signal: ab.signal })) {
       if (ch.kind === "text") out += ch.text;
       else if (ch.kind === "error") return null;
     }
