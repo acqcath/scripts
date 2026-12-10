@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 04:26 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 04:28 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,9 +8,8 @@ Updated Thu 04:26 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 77: Personalization that improves results, never echoes (Alex 2026-12-10: 'personalized results shouldnt fuck up…. Started Thu 04:19 ET, done by about Thu 04:35 ET.
-- Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 04:18 ET, done by about Thu 04:34 ET.
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 04:18 ET, done by about Thu 04:34 ET.
+- Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 04:18 ET, done by about Thu 04:25 ET.
 
 ## Queued next
 
@@ -30,10 +29,10 @@ Updated Thu 04:26 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 04:27 ET · v280 · task 77: cost $1.50 sonnet-5-5, 51 req, 26% before first edit
 - Thu 04:22 ET · v279 · task 41: Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test
 - Thu 04:10 ET · v273 · task 46: cut audit: SPEC/PLAN/BUDGET.md cut, HANDOFF + SNIPPETS-1204 readers named in QUICKSTART; reports-session-retired.txt capped at 50, the last uncapped PC file; this lane was PC-started and claimed…
 - Thu 04:02 ET · v278 · task 75: Google's correction read from Startpage's answer, used only when the results back it; layout unseen from the sandbox, PC probe m75 measures it; task 78 waits on probe.m75
-- Thu 03:55 ET · v270 · task 67: re-landed v233's PC-start code from its orphan commit a6c843d: --permission-mode auto, CLI kept attached 60 s, claim check + failed-start line, cap counts claimed chats, cuts d2/s2.js/390…
 - Thu 03:54 ET · v277 · task 73: cost $2.45 opus-5-5, 37 req, 59% before first edit
 - Thu 03:50 ET · v276 · task 41: Round 2 rule 13: card ✦ = AI answer about it in place with back arrow, retry once + Load again; test in flag.test
 - Thu 03:37 ET · v275 · task 65: no task-65 code: task 70's v274 shipped the PC Images probe while this lane built the same, discarded; fixed thumbs.test leak that failed bun test in every cloud lane; 65 stays open, waits on…
