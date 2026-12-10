@@ -559,3 +559,6 @@ Boards: https://claude.ai/artifact/Ai21rpPix6bKwtZeR52VQW (artifact "Top box rou
 
 ### 4.6 Correction (Alex 2026-12-10: "2, 5, 6 or 6 lines what the fuck kinda schizo phrase is this. really be logical here")
 D2's "2/5/6/6" is replaced by THREE answer sizes, named by what the question needs: Short (facts: how tall, when, who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8 lines, numbered. Each size is reserved at first paint from the search words, then a follow-up field; text past the size = Show more on tap. Compare uses the compare table, not a size. Same rest of D2 (roomy, Gemini-like or better, never grows by itself, kill signal unchanged).
+
+### 4.7 Alex's answers (2026-12-10)
+Live-card compare (weather/currency/stocks): NOT built; "why would u even say some bullshit like this if u already know its a dumb idea. good creativity, im glad u came up with it, but also gotta learn when to reject your own designs without asking me". Images (task 65): ok, nothing more tightened. AI box v285: keep AI answer only, the Steps / Most recommended / Results disagree format cards stay gone.
