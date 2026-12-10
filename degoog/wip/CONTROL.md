@@ -21,6 +21,9 @@ No manual setup for Alex (Alex, 2026-12-09: "stop making me do shit manually"): 
 Usage limits (2026-12-10: a scheduled control run at the reset had to create lane tasks, which needs Alex's approval, and he was away): never schedule a run that must create other scheduled tasks. Lanes cut off by a limit are restarted by the PC job (quiet 30 min = restart) and the merge-triggered routine; if a successor is wanted, it does `sh lane.sh claim next` itself.
 
 ## On every message from Alex ('go', or anything else)
+0. (task 66, v263) A bare "?" / "status" / "what's up" is NOT answered from scratch (it re-reads this whole chat): reply with the link
+   https://github.com/acqcath/scripts/blob/main/degoog/STATUS.md (GitHub rebuilds it on every push to main, zero tokens: needs you,
+   running + ETA, queued, last 8 shipped, PC feed) and stop. Only changes and decisions get steps 1-2 below.
 1. `git fetch --depth=20 origin main`; read NEXT.md (Open + Lane log), `git log --oneline -15 origin/main`, open PRs
    (`gh api 'repos/acqcath/scripts/pulls?state=open'`), `list_triggers`, and the status feed (QUICKSTART health check).
 2. Reply in a few lines (never nudge Alex to say 'go' or to check back; nothing needed from Alex = say nothing about it, Alex 2026-12-07; never say the PC will do something "when it wakes": the job's wakes are internal and Alex reads it as the PC being asleep, so say what the feed shows, e.g. when it last reported): what each lane did since last time (from the Lane log), what's waiting on what; every

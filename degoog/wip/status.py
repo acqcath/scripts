@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Zero-token status page (NEXT task 66): writes degoog/STATUS.md from NEXT.md, git and the status feed.
+Run by .github/workflows/degoog-status.yml on every push to main (no Claude involved). Stdlib only.
+  python3 degoog/wip/status.py [--out FILE] [--no-net]   (from the repo root; needs git history for the ETA)"""
+import json, re, subprocess, sys, time, urllib.request
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
+
+ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or "."
+NEXT = f"{ROOT}/degoog/wip/NEXT.md"
+FEED = "https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h"
+ET = ZoneInfo("America/New_York")
+STALE = 30 * 60
+DEFAULT_RUN = 60 * 60  # when no history gives a median
+
+def sh(*a):
+    return subprocess.run(a, capture_output=True, text=True, cwd=ROOT).stdout
+
+def sections(text):
+    out, cur = {}, None
+    for ln in text.splitlines():
+        if ln.startswith("## "):
+            cur = ln[3:].split(" (")[0].strip(); out[cur] = []
+        elif cur is not None:
+            out[cur].append(ln)
+    return out
+
+def tasks(lines):
+    res, cur = [], None
+    for ln in lines:
+        m = re.match(r"^(\d+)\. (.*)", ln)
+        if m: cur = [int(m.group(1)), m.group(2)]; res.append(cur)
+        elif cur and ln.startswith("   "): pass
+    return res
+
+def plain(s, n=150):
+    s = re.sub(r"\[(claimed|wait|area|small)[^\]]*\]\s*", "", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + "…"
+
+def et(ts):
+    return datetime.fromtimestamp(ts, ET).strftime("%a %H:%M ET")
+
+def parse_utc(s):
+    for f in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try: return datetime.strptime(s, f).replace(tzinfo=timezone.utc).timestamp()
+        except ValueError: pass
+
+def lane_log(lines):
+    res = []
+    for ln in lines:
+        m = re.match(r"^- (\d{4}-\d\d-\d\d \d\d:\d\d) (.*?): (done|blocked|waiting)(.*)$", ln)
+        if m: res.append((parse_utc(m.group(1)), m.group(2), m.group(3), m.group(4), ln))
+    return res
+
+def claim_time(n):
+    """oldest commit on main whose NEXT.md added `N. [claimed`"""
+    out = sh("git", "log", "--format=%ct", "-S", f"\n{n}. [claimed", "--", "degoog/wip/NEXT.md").split()
+    return int(out[-1]) if out else None
+
+def median_run(log):
+    d = []
+    for ts, who, kind, rest, _ in log[-30:][::-1]:
+        m = re.match(r"task (\d+)", who)
+        if kind == "done" and m and re.search(r"\bv\d+", rest) and ts:
+            c = claim_time(int(m.group(1)))
+            if c and 0 < ts - c < 8 * 3600: d.append(ts - c)
+        if len(d) == 6: break
+    d.sort()
+    return d[len(d) // 2] if d else DEFAULT_RUN
+
+def live_claims(tlist):
+    now, res = time.time(), {}
+    for n, t in tlist:
+        m = re.match(r"\[claimed (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]", t)
+        if m and (c := parse_utc(m.group(1))) and now - c < STALE: res[n] = c
+    for ln in sh("git", "ls-remote", "--heads", "origin", "lane-t*").splitlines():
+        m = re.search(r"refs/heads/lane-t(\d+)$", ln)
+        if not m: continue
+        n = int(m.group(1))
+        sh("git", "fetch", "-q", "--depth=1", "origin", f"lane-t{n}")
+        msg = sh("git", "log", "-1", "--format=%ct%n%B", "FETCH_HEAD").split("\n", 1)
+        if len(msg) == 2 and msg[0].isdigit() and "released" not in msg[1][:60] and now - int(msg[0]) < STALE:
+            res.setdefault(n, int(msg[0]))
+    return res
+
+def feed(no_net):
+    if no_net: return None
+    try:
+        raw = urllib.request.urlopen(FEED, timeout=20).read().decode().strip().splitlines()
+        evs = [json.loads(x) for x in raw if x.strip()]
+        evs = [e for e in evs if e.get("event") == "message"]
+        if not evs: return {}
+        e = evs[-1]; body = {}
+        try: body = json.loads(e.get("message", ""))
+        except Exception: pass
+        return {"time": e["time"], "ver": body.get("ver"), "needsPc": body.get("needsPc")}
+    except Exception:
+        return {"err": True}
+
+def build(no_net=False):
+    text = open(NEXT, encoding="utf-8").read()
+    sec = sections(text)
+    log = lane_log(sec.get("Lane log", []))
+    opens = tasks(sec.get("Open", []))
+    area_of = lambda t: (re.search(r"\[area: ([^\]]+)\]", t) or [0, "other"])[1]
+    L = ["# degoog status", "", f"Updated {et(time.time())} (made by GitHub on every push to main, no Claude, zero tokens).", ""]
+    need = [l[2:] for k in ("Needs Alex", "Answers for Alex") for l in sec.get(k, []) if l.startswith("- ")]
+    L += ["## Needs you", ""]
+    if need:
+        for l in need: L.append(f"- {plain(l, 400)}")
+    else: L.append("Nothing.")
+    L += ["", "## Running now", ""]
+    live = {n: c for n, c in live_claims(opens).items() if any(k == n for k, _ in opens)}
+    if live:
+        med = median_run(log)
+        for n, c in sorted(live.items(), key=lambda x: -x[1]):
+            t = next((t for k, t in opens if k == n), "")
+            L.append(f"- Task {n}: {plain(t, 110)}. Started {et(c)}, done by about {et(c + med)}.")
+    else: L.append("Nothing running.")
+    L += ["", "## Queued next", ""]
+    q = [(n, t) for n, t in opens if n not in live and "[claimed" not in t]
+    by = {}
+    for n, t in q: by.setdefault(area_of(t), []).append((n, t))
+    if q:
+        for a, ts in sorted(by.items()):
+            for n, t in ts:
+                w = "waiting" if "[wait:" in t else "ready"
+                L.append(f"- **{a}** · task {n} ({w}): {plain(t, 110)}")
+    else: L.append("Nothing queued.")
+    L += ["", "## Shipped (newest first)", ""]
+    done = [x for x in log if x[2] == "done" and re.search(r"\bv\d+", x[3])][-8:]
+    done.sort(key=lambda x: -(x[0] or 0))
+    for ts, who, _, rest, _ in done:
+        v = re.search(r"\bv\d+", rest).group(0)
+        note = re.sub(r"^[^(]*\(", "", rest.split(" ; next")[0]).rstrip(")") if "(" in rest else ""
+        note = re.sub(r"\s*\(cost [^)]*\)?", "", note).rstrip(") ")
+        L.append(f"- {et(ts)} · {v} · {plain(who, 60)}: {plain(note, 200)}")
+    if not done: L.append("Nothing yet.")
+    L += ["", "## PC", ""]
+    f = feed(no_net)
+    if f is None: L.append("Not checked.")
+    elif f.get("err"): L.append("Status feed could not be read just now.")
+    elif not f: L.append("No post on the status feed in the last 12 hours.")
+    else:
+        L.append(f"Last status post {et(f['time'])}" + (f", version {f['ver']}." if f.get("ver") else "."))
+        if f.get("needsPc"): L.append(f"PC note: {plain(json.dumps(f['needsPc']), 300)}")
+    return "\n".join(L) + "\n"
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    out = a[a.index("--out") + 1] if "--out" in a else f"{ROOT}/degoog/STATUS.md"
+    s = build("--no-net" in a)
+    open(out, "w", encoding="utf-8").write(s)
