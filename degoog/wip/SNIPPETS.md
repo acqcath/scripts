@@ -419,3 +419,14 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
 Report ids this round answers (fixed.json once built or confirmed): 1796760979162, 1796760993952 (pills); 1796788839364, 1796788931968 (left edge, v249).
 
 2026-12-10 (Alex: "delete everything im not wanting to look at"): the canvas now holds only the Round 3 Tab* boards. Round 2 and report boards are in its version history (version 1796882528-b671); this file stays the spec.
+
+### Round 3 revision (2026-12-10), REPLACES the Round 3 list above; still not approved as a whole
+Alex, word for word: "why are we doing just site instead of cut off titles, compare the designs and show me and decide what uthink is best ur self as well, i dont think the description is a good idea . also a bit curious why tools  are gone and why the tabs are not in the same order as they used to be. i think the previous order was quite logical. i think news was alreadygood, u gotta elaborate more on what changes ur actually making and whetheyre worth it.  everything else i like, pls check if those are the best places to place them and whether they are actually feasible and dont lose out on latency or speed compared to if they werent there"
+- Tab row unchanged: Web, Images, Videos, Forums, News, Science, Tools, then flag (the earlier boards drew it wrong).
+- Images captions unchanged (title one line + site). Site-only and full-title rejected. News unchanged.
+- Meaning pill: typed search stays; qualifier goes to engines only (as v247 does for the default pill).
+- Videos: channel name (ctCh, already fetched, no new wait) replaces the site on the source line; none known = site, never filled later. Non-videos to the end. No extra row; age stays where degoog already puts it.
+- Forums: comment count on the source line ("r/x · 84 comments"), taken from the start of the Reddit/Hacker News snippet; no extra row, no new request.
+- Science: no change. degoog's SearchResult has no journal or citation fields; they'd need a second lookup the results wait for.
+- Empty tab ladder as above (costs time only when the tab would be empty).
+- Seen while checking, not fixed: spd videos|pc hook p50 1118 ms; likely chWith's channel wait (CH_WAIT_MS 1200). Measure before changing.
