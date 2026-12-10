@@ -61,3 +61,31 @@ test("probe: counters survive a restart; a changed meaning (tag) starts from 0",
   S._blkReset();
   fs.rmSync(dir, { recursive: true, force: true });
 });
+// NEXT task 70: measurement sets (made-up results only)
+test("meas: web top 8 by reranker score, host and score x100", () => {
+  const rs = [{ url: "https://www.alpha.test/a", ctRel: 0.2 }, { url: "https://m.beta.test/b", ctRel: 0.9 }, { url: "https://gamma.test/c" }];
+  expect(S.measTop(rs)).toBe("beta.test 90|alpha.test 20|gamma.test");
+  expect(S.measTop([{ url: "https://a.test" }, { url: "https://b.test" }])).toBe("a.test|b.test");
+});
+test("meas: image counts (page fold line, weak, broken, explicit, low quality)", () => {
+  const p = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.05, 0.001, null], e = [0, 0, 0, 0, 0, 0, 0, 0.3, 0], l = [0.2, 0, 0, 0, 0, 0, 0, 0, 0];
+  const o = S.measImg(p, e, l);
+  expect(o).toEqual({ img: 9, nul: 1, off: 1, weak: 1, lq: 1, exp: 1, expOn: 0, mx: 0.3 });
+});
+test("meas: runs each set once, saved per search, stops when the image AI is out", async () => {
+  S._probeSet({ idle: 0, gap: 0 }); S._measReset();
+  const seen = [];
+  const search = async (q, type) => { seen.push(type); return { status: 200, j: { results: [{ url: "https://x.test/1", thumbnail: "https://x.test/1.jpg", ctRel: 0.5 }] } }; };
+  await S.measRun(search, async () => null);
+  expect(S.measStatus("m54").n).toBe(3);
+  expect(S.measStatus("m65").n).toBe(0);
+  expect(S.probeStatus().err).toContain("image AI");
+  await S.measRun(search, async (q, urls) => urls.map(() => 0.5));
+  expect(S.measStatus("m65").n).toBe(S.MEAS.m65.q.length);
+  expect(S.MEAS.m65.q.length).toBeGreaterThanOrEqual(30);
+  const n = seen.length;
+  await S.measRun(search, async (q, urls) => urls.map(() => 0.5));
+  expect(seen.length).toBe(n);
+  expect(S.probeStatus().m65.pct).toContain("off 0");
+  S._measReset();
+});

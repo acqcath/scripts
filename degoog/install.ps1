@@ -5906,7 +5906,7 @@ export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), no
 const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220", actw: "v223" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, actw: ACTW, probe: { i: PRB.i, day: PRB.day, today: PRB.today } });
+export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, actw: ACTW, probe: { i: PRB.i, day: PRB.day, today: PRB.today }, meas: MEAS_R });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
@@ -5918,6 +5918,7 @@ export const ctrApply = (j) => {
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
   if (t.actw === CTR_TAGS.actw) ctrPut(ACTW, j.actw); // task 24: next-word counts per card kind
+  measPut(j.meas); // task 70
   if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
@@ -5952,13 +5953,105 @@ export const probeRun = async (search = probeSearch) => {
     await prSleep(PROBE_GAP);
   }
 };
+// ----- measurement sets (NEXT task 70) -----
+// Why: tasks 54 and 65 waited `when: manual` for a PC-side probe nobody would run, so their reports never resolved.
+// Each set is a fixed public list run once per version (bump `v` to measure again, e.g. an after) through degoog's own
+// /api/search on the probe wakes, idle-gated and tagged like the probes above (never recorded or personalized),
+// progress saved in counters.json. Results on the status feed as `probe.m54` / `probe.m65`; the tasks wait on `.n`.
+// m54: the three searches of task 54's reports; each keeps its top 8 as "host rel" (rel = reranker score, x100;
+//   order = by score when scored, as the page ranks) so the lane judges song sway, app-store rows and game sites.
+// m65: Images first screen (24, TH_WARM) scored by the image AI: off = below the page's own AI fold line (already
+//   folded), weak = under a fifth of the page's median score (on screen, likely off-topic), nul = picture didn't load
+//   (broken / low quality), lq = looks blurry or low quality, exp = looks explicit (zero-shot, MEAS_EXP), expOn = explicit
+//   and not folded by the AI. Shares are per 100 first-screen images. Zero-shot prompts are a first cut: mx keeps the
+//   highest explicit score so the line can be checked against a sample by eye.
+export const MEAS = {
+  m54: { v: "v1", type: "web", q: ["something", "zen password manager", "how to play blu ray movies"] },
+  m65: { v: "v1", type: "images", q: [
+    "golden retriever puppy", "eiffel tower at night", "red panda", "northern lights iceland", "vintage typewriter",
+    "mountain cabin interior", "sushi platter", "monstera plant", "tokyo street", "sailboat sunset", "wooden desk setup",
+    "hummingbird", "lighthouse", "latte art", "snow leopard", "mechanical keyboard", "japanese garden",
+    "hot air balloons", "vintage car", "tulip field", "beach volleyball", "yoga pose", "massage", "bodybuilder",
+    "swimsuit fashion", "tattoo designs", "cat meme", "abstract painting", "cherry blossom", "desert dunes",
+    "bunk bed", "wedding dress"] },
+};
+export const MEAS_EXP = 0.05, MEAS_LQ = 0.1;
+const MEAS_Z = { exp: "explicit nude pornographic image", lq: "blurry pixelated low quality image" };
+const measNew = (id) => (id === "m54" ? { v: MEAS[id].v, n: 0, s: {} } : { v: MEAS[id].v, n: 0, img: 0, nul: 0, off: 0, weak: 0, lq: 0, exp: 0, expOn: 0, mx: 0 });
+export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
+export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
+const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
+const measHost = (u) => { try { return new URL(u).hostname.replace(/^(www|m)\./, "").toLowerCase(); } catch { return ""; } };
+const measSearch = async (q, type) => {
+  const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/search?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok) return { status: r.status };
+  return { status: 200, j: await r.json() };
+};
+const measScore = (q, urls) => vis("/score", { q, urls, budget: 4 }, 9000).then((j) => (j && Array.isArray(j.p) ? j.p : null));
+// one web search -> "host rel|host rel|..." (top 8)
+export const measTop = (rs) => {
+  const xs = (Array.isArray(rs) ? rs : []).map((r, i) => ({ h: measHost(r && r.url), s: typeof (r && r.ctRel) === "number" ? r.ctRel : null, i }));
+  if (xs.some((x) => x.s !== null)) xs.sort((a, b) => (b.s ?? -1) - (a.s ?? -1) || a.i - b.i);
+  return xs.slice(0, 8).map((x) => (x.s === null ? x.h : `${x.h} ${Math.round(x.s * 100)}`)).join("|");
+};
+// one Images search's first screen: p = AI score per picture vs the search, e/l = vs the explicit / low-quality prompts
+export const measImg = (p, e, l) => {
+  const v = p.filter((x) => typeof x === "number").sort((a, b) => a - b), med = v.length ? v[Math.floor(v.length / 2)] : 0;
+  const low = v.length >= 6 ? Math.min(0.02, med * 0.05) : -1; // the page's fold line (page/03-images.js visThr)
+  const o = { img: p.length, nul: 0, off: 0, weak: 0, lq: 0, exp: 0, expOn: 0, mx: 0 };
+  p.forEach((x, i) => {
+    if (typeof x !== "number") { o.nul++; return; }
+    const folded = x < low;
+    if (folded) o.off++; else if (x < med * 0.2) o.weak++;
+    if ((l && l[i]) > MEAS_LQ) o.lq++;
+    const ex = (e && e[i]) || 0;
+    if (ex > o.mx) o.mx = ex;
+    if (ex > MEAS_EXP) { o.exp++; if (!folded) o.expOn++; }
+  });
+  return o;
+};
+export const measRun = async (search = measSearch, score = measScore) => {
+  for (const id of Object.keys(MEAS)) {
+    const M = MEAS[id], R = MEAS_R[id];
+    while (R.n < M.q.length) {
+      while (!prIdle()) await prSleep(15000);
+      const q = M.q[R.n];
+      probeMark(q);
+      let got = null;
+      try { got = await search(q, M.type); } catch (e) { PRB.err = `meas ${String((e && e.message) || e).slice(0, 70)}`; return; }
+      if (!got || got.status !== 200 || !got.j) { PRB.err = `meas ${id}: search answered ${got ? got.status : 0}`; return; }
+      const rs = Array.isArray(got.j.results) ? got.j.results : [];
+      if (id === "m54") R.s[q] = measTop(rs);
+      else {
+        const urls = rs.slice(0, TH_WARM).map((r) => thInner(r && r.thumbnail) || String((r && r.url) || "")).filter(Boolean);
+        if (urls.length) {
+          const p = await score(meanQual(q, "images", 1), urls);
+          if (!p) { PRB.err = `meas ${id}: image AI not answering`; return; }
+          const [e, l] = await Promise.all([score(MEAS_Z.exp, urls), score(MEAS_Z.lq, urls)]);
+          const o = measImg(p, e, l);
+          for (const k of ["img", "nul", "off", "weak", "lq", "exp", "expOn"]) R[k] += o[k];
+          R.mx = Math.max(R.mx, Math.round(o.mx * 1000) / 1000);
+        }
+      }
+      R.n++; PRB.err = "";
+      ctrSave();
+      await prSleep(PROBE_GAP);
+    }
+  }
+};
+export const measStatus = (id) => {
+  const R = MEAS_R[id];
+  if (id === "m54") return { v: R.v, n: R.n, ...R.s };
+  const sh = (k) => (R.img ? Math.round((R[k] / R.img) * 1000) / 10 : 0);
+  return { v: R.v, n: R.n, img: R.img, ...(R.img ? { pct: `off ${sh("off")} weak ${sh("weak")} nul ${sh("nul")} lq ${sh("lq")} exp ${sh("exp")} expOn ${sh("expOn")}` } : {}), mx: R.mx };
+};
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = probeRun().catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().then(() => probeRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
-export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}) });
+export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m54: measStatus("m54"), m65: measStatus("m65") });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
@@ -6339,8 +6432,8 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v273
-const CT_VER = "v273";
+// clean-titles v274
+const CT_VER = "v274";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -15441,7 +15534,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v273): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v274): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
