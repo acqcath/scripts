@@ -7603,8 +7603,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v306
-const CT_VER = "v306";
+// clean-titles v307
+const CT_VER = "v307";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -13359,17 +13359,26 @@ const groups = () => {
   const late = rows.some((r) => painted(r.el));
 
   // Sitelinks: the top result's other pages from your results, under it (they leave the list, so no repeats)
-  if (G.slTop !== top.el) { G.sl?.remove(); G.sl = null; G.slTop = top.el; }
-  if (SHOW.sl && !top.video && !top.forum && !painted(G.sl || top.el)) {
-    const base = top.href.split("#")[0];
-    const same = rows.filter((r) => r !== top && r.h === top.h && !used(r.el) && !r.video && !r.forum && r.href.split("#")[0] !== base);
+  // Task 86 slice b (⚑ 'desmos', GATE v307): on a site search (planPage's ctx.navSite, page 1) they go under the site
+  // meant's own first row, wherever it ranks, and are its other pages in the engines' order, up to 6, with no worth
+  // check against the result below: the AI scored all 30 'desmos' results 0.97-1.0, so "fits better than what it
+  // pushes down" dropped them and the site's pages became one "N more from desmos.com" line. They are what a site
+  // search asks for. Pages the answer AI folded as off-topic stay out.
+  const navS = LP && LP.key === key && LP.ctx && LP.ctx.navSite;
+  const onNav = (r) => !!navS && !!r && (r.h === navS || r.h.endsWith(`.${navS}`));
+  const navRow = navS ? rows.find((r) => shown(r.el) && onNav(r) && !r.video && !r.forum && !r.el.dataset.ctUnrel) : null;
+  const slH = navRow || top;
+  if (G.slTop !== slH.el) { G.sl?.remove(); G.sl = null; G.slTop = slH.el; }
+  if (SHOW.sl && !slH.video && !slH.forum && !painted(G.sl || slH.el)) {
+    const base = slH.href.split("#")[0];
+    const same = rows.filter((r) => r !== slH && (navRow ? onNav(r) && !r.el.dataset.ctUnrel : r.h === slH.h) && !used(r.el) && !r.video && !r.forum && r.href.split("#")[0] !== base);
     const have = G.sl ? G.sl.children.length : 0;
     // each sitelink is worth its place only if it fits better than the result it pushes down (no AI: up to 4)
-    const below = rows.find((r) => r !== top && shown(r.el) && !same.includes(r));
-    const keep = same.length ? CT.blockPick(same, 1, below && typeof below.ai === "number" ? below.ai : null, 4 - have, 0) : [];
+    const below = rows.find((r) => r !== slH && shown(r.el) && !same.includes(r));
+    const keep = !same.length ? [] : navRow ? same.slice(0, Math.max(0, 6 - have)) : CT.blockPick(same, 1, below && typeof below.ai === "number" ? below.ai : null, 4 - have, 0);
     if (keep.length && (G.sl || keep.length >= 2)) {
-      if (!G.sl) { G.sl = fadeIn(mk("div", "ct-sl")); top.el.querySelector(".result-body")?.append(G.sl); }
-      const brand = top.title.split(/\s[-|·:–—]\s/).pop();
+      if (!G.sl) { G.sl = fadeIn(mk("div", "ct-sl")); slH.el.querySelector(".result-body")?.append(G.sl); }
+      const brand = slH.title.split(/\s[-|·:–—]\s/).pop();
       for (const r of keep) {
         const a = mk("a", "ct-sl-i"); a.href = r.href;
         const t = r.title.split(/\s[-|·:–—]\s/).filter((x) => x !== brand).join(" - ") || r.title;
@@ -17808,7 +17817,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v306): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v307): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

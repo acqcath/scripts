@@ -1714,3 +1714,23 @@ test("stocks: a quote slower than the results fills its reserved slot; none for 
   await new Promise((r) => setTimeout(r, 250));
   expect(r2.document.querySelector("#at-a-glance > .ct-ans[data-kind=stk]")).toBe(null);
 });
+
+// task 86 slice b (⚑ 1796924592223 'desmos'): a site search's own site gets its other pages as sitelinks under its row,
+// not one "N more from desmos.com" line, even when the answer AI scores every result ~1.0 (nothing to tell apart).
+test("page task 86b: a site search's own site shows its other pages as sitelinks, saturated AI scores or not", async () => {
+  const mkr = (u, t, s) => ({ title: t, url: u, snippet: s, sources: ["bing", "startpage"] });
+  const res = [mkr("https://www.desmos.com/", "Desmos | Let's learn together.", "Free graphing calculator and math tools."),
+    mkr("https://www.reddit.com/r/math/comments/abc/desmos_is_great/", "Desmos is great : r/math", "Thread about desmos."),
+    mkr("https://www.desmos.com/calculator", "Desmos | Graphing Calculator", "Graph functions, plot points."),
+    mkr("https://www.desmos.com/scientific", "Desmos | Scientific Calculator", "A free scientific calculator."),
+    mkr("https://www.k20center.ou.edu/desmos", "Desmos Home Page", "Desmos lessons for teachers."),
+    mkr("https://www.desmos.com/geometry", "Desmos | Geometry", "Construct circles, lines and polygons.")];
+  const aiw = res.map((r, i) => [aiKeyT(r.url), { p: i === 1 || i === 4 ? 1 : 0.97, best: null }]);
+  const { document, errors } = await run("desmos", { res, aiw });
+  const sl = [...document.querySelectorAll(".ct-sl .ct-sl-i")];
+  expect(sl.map((a) => new URL(a.href).pathname)).toEqual(["/calculator", "/scientific", "/geometry"]);
+  const head = document.querySelector(".ct-sl").closest(".result-item");
+  expect(head.querySelector("a.result-title").href).toBe("https://www.desmos.com/");
+  expect([...document.querySelectorAll(".ct-fold, .ct-more")].map((x) => x.textContent).join(" ")).not.toMatch(/desmos\.com/);
+  expect(errors).toEqual([]);
+});
