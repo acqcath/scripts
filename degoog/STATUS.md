@@ -1,14 +1,10 @@
 # degoog status
 
-Updated Thu 03:30 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:34 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, the Redirect Engine extension's degoog address (https://libre.tigon-cat.ts.net/search?q=…&lang=en); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep…
-- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Materialious already uses libre:8444. Nothing publishes localhost:3000, so remove the unused 8443 entry: on the PC run `tailscale serve --https=8443 off`. [Alex 2026-12-10 in the design chat, after being given both: "already done gang". Control chat: drop without restating.]
-- 2026-12-10 08:25 ⚑ 1796889660859 "we gotta do more work with this snippet idea. be creative and tell me": v271 drops question lines that only restate the search ("What does X mean?" under X). Ideas for next (say which to build): (1) answer, don't ask: a spare line shows a question WITH its one-line answer ("Who wrote it? George Harrison") instead of a tappable "?"; (2) only questions that add a…
-- 2026-12-10 08:25 ⚑ 1796890730049 "why is reddit being prioritized / things changed after Images then Web": the AI box read the one-word search as a disputed question ("· Question / Mostly yes"); that marks the search as "sources disagree", which switches your personal order off, so the second load fell back to the engines' order with the reddit thread first. v271: a yes/no verdict card (and that…
-- 2026-12-10 08:25 ⚑ 1796881522305 autocorrect: v271 tries words no dictionary knows one keyboard slip away (a key hit together with its neighbour, swapped letters, a neighbouring key), and asks Bing/DuckDuckGo suggestions which spelling exists as a search; only when the typed word is unknown to the web and exactly one slip-free spelling is known, it searches that ("Search instead" stays). A word…
+Nothing.
 
 ## Running now
 
@@ -27,6 +23,7 @@ Updated Thu 03:30 ET (made by GitHub on every push to main, no Claude, zero toke
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 24 (ready): Top box actions,
+- **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
 
 ## Shipped (newest first)
 
