@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:58 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:59 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -11,7 +11,6 @@ Nothing.
 - Task 75: Google's own correction as the strongest autocorrect signal (Alex 2026-12-10, privacy-safe, after v277): read…. Started Thu 03:56 ET, done by about Thu 04:34 ET.
 - Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:47 ET, done by about Thu 04:25 ET.
-- Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:29 ET, done by about Thu 04:07 ET.
 
 ## Queued next
 
@@ -19,6 +18,7 @@ Nothing.
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
+- **rank** · task 77 (ready): Personalization that improves results, never echoes (Alex 2026-12-10: 'personalized results shouldnt fuck up…
 - **topbox** · task 42 (ready): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
