@@ -61,7 +61,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
    2-3 specs that define that product type") from Wikidata class / JSON-LD category. Big work: gate each. Then the control
    chat tells Alex what changed (v220: same rows per kind, recipes/films/books/apps/shops from the pages' own data).
 
-19. [claimed 2026-12-10 04:06:19] [area: topbox] [wait: spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain); when: spd.ai.gl.n>=100] Speed, step 3 (Alex,
+19. [claimed 2026-12-10 18:14:38] [area: topbox] [wait: spd.ai.gl mptOff n >= 20 (v217 A/B; ct-vision decodes every 5th answer plain); when: spd.ai.gl.n>=100] Speed, step 3 (Alex,
    2026-12-07: "optimize everything for speed. its incredibly slow right now"). v217 (GATE v217) made the top box's model
    decode with prompt lookup and starts the AI summary at once on a glance miss. Next, by GATE v217's kill signal: (a)
    `spd.ai.gl.look` 0 with gen set = lookup fails on the PC (fallback): find why; (b) mpt p50 not below ~0.8x mptOff =
