@@ -2504,29 +2504,35 @@ export const gspPut = (q, j) => {
   return g.to;
 };
 export const gspGet = (q) => { const x = GSP.get(norm(q)); return x && Date.now() - x.t < GSP_MS ? x.to : null; };
-export const _gspClear = () => GSP.clear(); // tests
+export const _gspClear = () => { GSP.clear(); GSPW.clear(); }; // tests
+const GSPW = new Map(); // task 78: norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
+export const gspWhy = (q) => GSPW.get(norm(q)) || "";
 // Google's correction `to` for the search `q`, kept only when the results back it (null otherwise)
-export const gspBacked = (q, to, rs, common = meantCommon) => {
+// task 78: `out.why` says which check refused it (the probe's `gb`: docsN, spc, common:<w>, short:<w>, t<n>c<n>:<w>)
+export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
   const qn = norm(q), docs = meantDocs(rs);
-  if (!to || docs.length < 5) return null;
+  if (!to || docs.length < 5) { out.why = `docs${docs.length}`; return null; }
   const has = (w) => docs.filter((d) => d.has(w) || (!w.includes(" ") && [...d].some((y) => y.includes(" ") && y.replace(/ /g, "") === w))).length;
   const a = qn.split(" "), b = norm(to).split(" ");
   const typedOk = (w) => w.length >= 3 && !/[\d"]/.test(w) && !learned.keep[w] && !KEPT.has(w);
   if (a.length !== b.length) { // spacing: "face book" -> "facebook", "lookup" -> "look up"
-    if (a.join("") !== b.join("")) return null;
+    if (a.join("") !== b.join("")) { out.why = "spc"; return null; }
     const gone = a.filter((w) => !b.includes(w)), came = b.filter((w) => !a.includes(w));
     const tp = gone.join(" "), cp = came.join(" ");
-    if (!gone.length || !came.length || !gone.every(typedOk) || (gone.length === 1 && common(gone[0]))) return null;
+    if (!gone.length || !came.length || !gone.every(typedOk) || (gone.length === 1 && common(gone[0]))) { out.why = "spc"; return null; }
     const tn = docs.filter((d) => d.has(tp)).length, cn = has(cp); // the typed spacing itself, exactly
+    out.why = `t${tn}c${cn}`;
     return tn <= 1 && cn >= 3 && cn >= 3 * tn ? b.join(" ") : null;
   }
   let changed = 0;
   for (let i = 0; i < a.length; i++) {
     if (a[i] === b[i]) continue;
     changed++;
-    if (!typedOk(a[i]) || common(a[i])) return null; // a word the web knows as typed stays
+    if (!typedOk(a[i])) { out.why = `short:${a[i].slice(0, 20)}`; return null; }
+    if (common(a[i])) { out.why = `common:${a[i].slice(0, 20)}`; return null; } // a word the web knows as typed stays
     const tn = has(a[i]), cn = has(b[i]);
-    if (tn > 1 || cn < 3 || cn < 3 * tn) return null;
+    out.why = `t${tn}c${cn}`;
+    if (tn > 1 || cn < 3 || cn < 3 * tn) { out.why += `:${a[i].slice(0, 20)}`; return null; }
   }
   return changed ? b.join(" ") : null;
 };
@@ -2538,7 +2544,11 @@ export const meantSwap = async (result, query, params, hs) => {
   const rs = result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url }));
   let m = meantFrom(qn, rs), via = "results";
   if (!probeKind(query)) MEANT.n++; // v205: probe/self-check searches aren't Alex's typing
-  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs); if (b) { m = b; via = "google"; } } // task 75
+  const gw = {};
+  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } } // task 75
+  else gw.why = "res"; // the results alone said it
+  if (GSPW.size > 300) GSPW.clear();
+  GSPW.set(qn, gw.why || "");
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
   const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);
@@ -6456,7 +6466,7 @@ export const MEAS = {
 //   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
 //   Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
 //   would win. Public made-up searches, never Alex's.
-MEAS.m75 = { v: "v1", type: "web", e: {
+MEAS.m75 = { v: "v2", type: "web", e: {
   "recieve pakage tracking": "receive package tracking", "accomodation rome": "accommodation rome",
   "definately maybe album": "definitely maybe album", "seperate bank acount": "separate bank account",
   "restraunt near times square": "restaurant near times square", "begginer guitar chords": "beginner guitar chords",
@@ -6477,7 +6487,8 @@ MEAS.m75.q = Object.keys(MEAS.m75.e);
 export const measTypo = (q, j, want) => {
   const qn = norm(q), pre = (_fix.get(qn) || {}).fix || (j && j.ctFix && j.ctFix.j && j.ctFix.j.fix) || "";
   const end = norm((j && j.ctMeant && j.ctMeant.to) || pre || qn), g = gspGet(pre || qn) || "";
-  return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}`;
+  const b = g ? gspWhy(pre || qn) : ""; // task 78: why Google's correction was or wasn't used
+  return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}${b ? ` b:${b}` : ""}`;
 };
 export const MEAS_EXP = 0.05, MEAS_LQ = 0.1;
 const MEAS_Z = { exp: "explicit nude pornographic image", lq: "blurry pixelated low quality image" };
@@ -6547,7 +6558,7 @@ export const measRun = async (search = measSearch, score = measScore) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   if (id === "m54") return { v: R.v, n: R.n, ...R.s };
-  if (id === "m75") { const v = Object.values(R.s); return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, ...R.s }; }
+  if (id === "m75") { const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]])); return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s }; }
   const sh = (k) => (R.img ? Math.round((R[k] / R.img) * 1000) / 10 : 0);
   return { v: R.v, n: R.n, img: R.img, ...(R.img ? { pct: `off ${sh("off")} weak ${sh("weak")} nul ${sh("nul")} lq ${sh("lq")} exp ${sh("exp")} expOn ${sh("expOn")}` } : {}), mx: R.mx };
 };
@@ -6995,8 +7006,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v288
-const CT_VER = "v288";
+// clean-titles v289
+const CT_VER = "v289";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -16640,7 +16651,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v288): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v289): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
