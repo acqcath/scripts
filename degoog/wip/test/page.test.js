@@ -1599,9 +1599,23 @@ test("v226: degoog's own quoted-sentence box never shows", () => {
 
 // v238 ⚑ (1796796760756, 1796796725414): Images pictures cover their tile (no letterboxed frame), and the grid adds no
 // top padding of its own under the meanings row / typo line
-test("Images: pictures fill their tile, no extra gap above the grid", () => {
+test("Images: pictures never cropped (v249), no extra gap above the grid", () => {
   const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
-  expect(css).toMatch(/\.image-thumb-wrap\.ct-frame > img \{[^}]*object-fit: cover !important/);
-  expect(css).not.toMatch(/\.image-thumb \{[^}]*object-fit: contain/);
+  expect(css).toMatch(/\.image-thumb-wrap\.ct-frame > img \{[^}]*object-fit: contain !important/);
+  expect(css).not.toMatch(/\.image-thumb[^{]*\{[^}]*object-fit: cover/);
   expect(css).toMatch(/#results-layout\.media-mode :is\(\.image-grid, \.skeleton-image-grid\) \{ padding-top: 0 !important; \}/);
+});
+
+// v249 (task 55, Alex 2026-12-09: "i cant flick thru the rest since its just wider and adjusts the search bar weirdly"):
+// the header and tabs sit at one left edge on every tab, so no tab may re-centre or re-size them; Images starts at that
+// same edge; phones get 2 columns (loading tiles and degoog's own steps)
+test("header never moves between tabs; Images start at the shared left edge; 2 columns up to 520px", () => {
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).not.toMatch(/--ct-gut:[^;]*100vw - 44rem/);
+  expect(css).not.toMatch(/--ct-gut:[^;]*:not\(:has\(#results-layout\.media-mode\)\)/);
+  expect((css.match(/--ct-gut:/g) || []).length).toBe(1);
+  expect(css).toMatch(/#results-page #results-layout#results-layout\.media-mode \{ padding-inline: var\(--ct-gut\) 1rem !important; \}/);
+  const inl = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
+  expect(inl).toContain("{upTo:520,columns:2},{upTo:800,columns:3}");
+  expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("innerWidth <= 520 ? 2");
 });

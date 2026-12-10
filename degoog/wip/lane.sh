@@ -16,8 +16,14 @@
 #                        running task): prints the change. release.sh runs it and refuses; save prints it; beat records it
 #                        for build.py to print. Clear it with ONE of:
 #   sh lane.sh ack covered "<how>"   this lane now does the new part too
-#   sh lane.sh ack split M           the new part is task M, added to NEXT.md "## Open" in this branch; the release's Lane
+#   sh lane.sh ack split M           the new part is task M, added with `sh lane.sh add` (task 61); the release's Lane
 #                        log line must name M in its next: (check vNNN enforces both)
+#   sh lane.sh add "<text>"  (task 61) the ONLY way to add a task: takes the next free number on fresh main (above every
+#                        number NEXT.md names), appends "N. <text>" to "## Open", merges it at once and prints N.
+#                        Control and lanes both picked numbers by hand and collided (two 49s, 50s, 60s).
+#   sh lane.sh note "title"  (task 61) the only merge route for notes (*.md: NEXT.md lines, specs, QUICKSTART): commits
+#                        this checkout's changes, rebases onto main, refuses anything but *.md (code ships only with
+#                        release.sh) or a NEXT.md with a duplicate task number, opens the PR, merges it, checks main.
 #   sh lane.sh done vNNN after the release merged (release.sh calls it): retires lane-tN (deletes are refused from cloud
 #                        chats, so it gets a 'released' marker commit that claim ignores).
 # Resume (v209): each beat's commit message on lane-tN carries the note (Task / Base / one line per save). A claim that
@@ -81,7 +87,7 @@ check_text() {
   { echo "lane: task $n CHANGED on main since this lane claimed it (- what you read, + now):"
     printf '%s\n' "$cur" > "$tf.now"; diff "$tf" "$tf.now" | sed -n 's/^[<>]/&/p' | sed 's/^</-/; s/^>/+/'; rm -f "$tf.now"
     echo "lane: the release is refused until you either cover the new part here, then 'sh lane.sh ack covered \"<how>\"',"
-    echo "      or add it to NEXT.md \"## Open\" as a new task M, name M in your Lane log line's next:, then 'sh lane.sh ack split M'"; } > "$chf"
+    echo "      or add it as a new task with 'sh lane.sh add \"<text>\"' (prints M), name M in your Lane log line's next:, then 'sh lane.sh ack split M'"; } > "$chf"
   cat "$chf"; return 6
 }
 stamp_of() { printf '%s\n' "$1" | sed -n 's/^[0-9]*\. .*\[claimed \([^]]*\)\].*/\1/p'; }
@@ -105,7 +111,59 @@ next_task() {
     echo "${f%%:*}"; return 0
   done
 }
+# task 61: merge PR $1 (branch $2); 0 = merged and main's merge commit holds this checkout's version of files $3
+merge_pr() {
+  mr=$(gh api -X PUT "repos/$R/pulls/$1/merge" -f merge_method=squash --jq '"\(.merged) \(.sha)"' 2>/dev/null) || { sleep 8; mr=$(gh api -X PUT "repos/$R/pulls/$1/merge" -f merge_method=squash --jq '"\(.merged) \(.sha)"' 2>/dev/null); }
+  case "$mr" in "true "?*) ;; *) gh api -X PATCH "repos/$R/pulls/$1" -f state=closed >/dev/null 2>&1; gh api -X DELETE "repos/$R/git/refs/heads/$2" >/dev/null 2>&1; return 1;; esac
+  gh api -X DELETE "repos/$R/git/refs/heads/$2" >/dev/null 2>&1; msha=${mr#true }; return 0
+}
+# task 61: the next free task number on main: above every "N. " task and every "task N" NEXT.md names
+next_free() { git show "$ms:degoog/wip/NEXT.md" | { grep -oE '^[0-9]{1,3}\. |[Tt]asks? [0-9]{1,3}\b' || true; } | grep -oE '[0-9]+' | sort -n | tail -1 | awk '{print $1+1} END{if(NR==0)print 1}'; }
 case "${1:-}" in
+add)
+  txt=$(printf '%s' "${2:?task text}" | tr '\n' ' ' | sed 's/^ *[0-9]*\. *//')
+  for try in 1 2 3; do
+    fetch_main; n=$(next_free); tmp=$(mktemp -d); git show "$ms:degoog/wip/NEXT.md" > "$tmp/next"
+    # after the last line of "## Open" (before the blank lines ahead of the next heading)
+    awk -v t="$n. $txt" '/^## /{ if (on) { print t; print ""; put=1 } on=/^## Open/ ; if (on) {buf=""} }
+      on && !/^## / { if ($0 ~ /^[ \t]*$/) { buf=buf $0 "\n"; next } printf "%s", buf; buf=""; print; next }
+      { print } END { if (on && !put) print t }' "$tmp/next" > "$tmp/new"
+    grep -q "^$n\. " "$tmp/new" || { rm -rf "$tmp"; echo "lane: NEXT.md on main has no \"## Open\" heading: add the task by hand with 'sh lane.sh note'"; exit 1; }
+    python3 "$top/degoog/wip/hooks/guard.py" --next "$tmp/new" || { rm -rf "$tmp"; exit 2; }
+    blob=$(git hash-object -w "$tmp/new"); br="add-t$n-$(date -u +%H%M%S)"
+    GIT_INDEX_FILE="$tmp/idx" git read-tree "$ms" && GIT_INDEX_FILE="$tmp/idx" git update-index --cacheinfo "100644,$blob,degoog/wip/NEXT.md" \
+      && tree=$(GIT_INDEX_FILE="$tmp/idx" git write-tree) && c=$(git commit-tree "$tree" -p "$ms" -m "degoog NEXT: task $n (lane.sh add)") || { rm -rf "$tmp"; echo "lane: could not build the add commit"; exit 1; }
+    rm -rf "$tmp"
+    git -c push.negotiate=true push -q origin "$c:refs/heads/$br" 2>/dev/null || { echo "lane: add push failed (push access? add_repo first)"; exit 1; }
+    pr=$(gh api "repos/$R/pulls" -f title="degoog NEXT: task $n" -f head="$br" -f base=main -f body="New task (lane.sh add)." --jq .number) || exit 1
+    if merge_pr "$pr" "$br"; then echo "lane: added task $n (PR #$pr)"; echo "$n"; exit 0; fi
+    echo "lane: main moved while adding (try $try): retrying with a fresh number"
+  done
+  echo "lane: could not add the task after 3 tries"; exit 1
+  ;;
+note)
+  title=${2:?PR title}; cd "$top"
+  git add -A && { git diff --cached --quiet || git commit -q -m "$title"; }
+  for try in 1 2 3; do
+    git fetch -q --depth=50 origin main 2>/dev/null || git fetch -q origin main || exit 1; ms=$(git rev-parse FETCH_HEAD)
+    git merge-base --is-ancestor "$ms" HEAD || git rebase -q "$ms" >/dev/null 2>&1 || { git rebase --abort 2>/dev/null; echo "lane: note: conflict rebasing onto main: rebase by hand ('git rebase FETCH_HEAD'), rerun"; exit 4; }
+    fl=$(git diff --name-only "$ms" HEAD)
+    [ -n "$fl" ] || { echo "lane: note: nothing differs from main"; exit 0; }
+    code=$(printf '%s\n' "$fl" | grep -v '\.md$' || true)
+    [ -z "$code" ] || { echo "lane: note takes *.md only; code ships with release.sh ($(echo $code)). Blocked lane: 'sh lane.sh beat' (keeps the code on lane-tN), 'git stash', rerun."; exit 8; }
+    python3 "$top/degoog/wip/hooks/guard.py" --next "$top/degoog/wip/NEXT.md" || exit 2
+    br="note-$(date -u +%m%d-%H%M%S)"
+    git -c push.negotiate=true push -q origin "HEAD:refs/heads/$br" 2>/dev/null || { echo "lane: note push failed (push access? add_repo first)"; exit 1; }
+    pr=$(gh api "repos/$R/pulls" -f title="$title" -f head="$br" -f base=main -f body="Notes (lane.sh note)." --jq .number) || exit 1
+    if merge_pr "$pr" "$br"; then
+      git fetch -q --depth=1 origin "$msha" 2>/dev/null || true
+      for f in $fl; do [ "$(git rev-parse -q --verify "$msha:$f")" = "$(git rev-parse -q --verify "HEAD:$f")" ] || echo "lane: note: main's $f differs from this checkout's (merged with a change made meanwhile: check it)"; done
+      echo "lane: note merged (PR #$pr)"; exit 0
+    fi
+    echo "lane: note PR #$pr did not merge (try $try): rebasing onto main again"
+  done
+  echo "lane: note could not merge after 3 tries"; exit 1
+  ;;
 next-task) fetch_main; next_task ;;   # what `claim next` would take (test/lane_check.sh)
 claim)
   n=${2:?task number or next}; fetch_main; pre=claim
@@ -138,6 +196,7 @@ claim)
   fi
   gh api -X DELETE "repos/$R/git/refs/heads/$br" >/dev/null 2>&1
   printf '%s|%s\n' "$n" "$stamp" > "$cf"; rm -f "$nf.lines" "$sf" "$chf"
+  git show "$ms:degoog/wip/NEXT.md" | sed -n 's/^\([0-9]*\)\. .*/\1/p' > "$gd/lane-nums"   # task 61: ack split takes only newer tasks
   task_text "$n" > "$tf"   # v215: what this lane works on; check/save/release compare main's text with it
   resume "$n"
   { echo "Task: $(tkey "$line")"; echo "Base: $(git rev-parse HEAD)"; cat "$nf.lines" 2>/dev/null; } > "$nf"; rm -f "$nf.lines"
@@ -173,7 +232,7 @@ check)
   # split tasks: each must be an open task in this branch's NEXT.md and named in the release's Lane log next:
   nx="$top/degoog/wip/NEXT.md"; ll=$(grep "^- .* done $2\b" "$nx" | tail -1 | sed -n 's/.*next:\(.*\)/\1/p')
   for m in $(cat "$sf"); do
-    grep -q "^$m\. " "$nx" || { echo "lane: split task $m is not in NEXT.md: add it under \"## Open\""; exit 6; }
+    { grep -q "^$m\. " "$nx" || git show "$ms:degoog/wip/NEXT.md" | grep -q "^$m\. "; } || { echo "lane: split task $m is not in NEXT.md: add it with 'sh lane.sh add'"; exit 6; }
     printf '%s\n' "$ll" | grep -q "\b$m\b" || { echo "lane: the Lane log line for $2 must name split task $m in its next:"; exit 6; }
   done
   ;;
@@ -184,8 +243,9 @@ ack)
   covered) how=${3:?how the new part is covered}; echo "- $(date -u '+%m-%d %H:%M') ack: task $n edit covered: $how" >> "$nf";;
   split) m=${3:?new task number}; case "$m" in *[!0-9]*) echo "lane: split takes a task number"; exit 1;; esac
     [ "$m" != "$n" ] || { echo "lane: split needs a NEW task number"; exit 1; }
-    if git show "$ms:degoog/wip/NEXT.md" | grep -q "^$m\. "; then echo "lane: task $m already exists on main: pick a free number"; exit 1; fi
-    grep -q "^$m\. " "$top/degoog/wip/NEXT.md" || { echo "lane: add task $m to NEXT.md \"## Open\" first (self-contained: the new part of task $n)"; exit 1; }
+    # task 61: M comes from `sh lane.sh add` (on main at once), never a number picked by hand
+    if [ -f "$gd/lane-nums" ] && grep -qx "$m" "$gd/lane-nums"; then echo "lane: task $m existed when this lane claimed: split needs a NEW task ('sh lane.sh add')"; exit 1; fi
+    git show "$ms:degoog/wip/NEXT.md" | grep -q "^$m\. " || { echo "lane: task $m is not on main: add the new part with 'sh lane.sh add \"<self-contained text>\"' (it prints M), then ack split M"; exit 1; }
     echo "$m" >> "$sf"; echo "- $(date -u '+%m-%d %H:%M') ack: task $n edit split into task $m" >> "$nf";;
   *) echo "usage: sh lane.sh ack covered \"<how>\" | ack split M"; exit 1;;
   esac
@@ -200,7 +260,7 @@ done)
     c=$(GIT_COMMITTER_DATE='2000-01-01T00:00:00Z' git commit-tree "$(git rev-parse 'HEAD^{tree}')" -p HEAD -m "lane t$n: released ${2:-} (lane.sh done)") \
       && git push -q -f origin "$c:refs/heads/lane-t$n" 2>/dev/null
   fi
-  rm -f "$cf" "$nf" "$tf" "$sf" "$chf"
+  rm -f "$cf" "$nf" "$tf" "$sf" "$chf" "$gd/lane-nums"
   ;;
-*) echo "usage: sh lane.sh claim N|next | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | done vNNN"; exit 1 ;;
+*) echo "usage: sh lane.sh claim N|next | add \"text\" | note \"title\" | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | done vNNN"; exit 1 ;;
 esac

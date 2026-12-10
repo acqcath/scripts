@@ -215,3 +215,14 @@ try {
   else if (s.split("const DEFAULT_MAX_DIFFICULTY = 4;").length === 2) { s = s.replace("const DEFAULT_MAX_DIFFICULTY = 4;", "const DEFAULT_MAX_DIFFICULTY = 5;"); fs.writeFileSync(af, s); console.log("anubis limit: patched to 5"); }
   else console.log("anubis limit: degoog's code changed, not patched");
 } catch (e) { console.log(`anubis limit: not patched (${e.message})`); }
+// v249 (task 55): Images on a phone are 2 columns (degoog's own steps start at 3 columns up to 800 px). The client bundle
+// is built, so its column steps are patched in place; page/07-layout.js's loading tiles count the same 2 up to 520 px.
+// Idempotent; if degoog's bundle changed the phone keeps its 3 columns (the loading tiles read the real count there).
+try {
+  const bf = "/app/src/public/app.js";
+  let s = fs.readFileSync(bf, "utf8");
+  const a = "{upTo:800,columns:3}", b = "{upTo:520,columns:2},{upTo:800,columns:3}";
+  if (s.includes(b)) console.log("image columns: in place");
+  else if (s.split(a).length === 2) { fs.writeFileSync(bf, s.replace(a, b)); console.log("image columns: patched (2 up to 520 px)"); }
+  else console.log("image columns: degoog's code changed, not patched");
+} catch (e) { console.log(`image columns: not patched (${e.message})`); }

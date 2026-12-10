@@ -27,7 +27,7 @@ E
 git add -A && git commit -qm init && git remote add origin "$t/origin.git" && git push -q origin main
 gd=$(git rev-parse --absolute-git-dir); cd degoog/wip
 # what `claim 7` leaves (its GitHub part skipped)
-echo "7|2026-01-01 00:00:00" > "$gd/lane-claim"; printf 'Task: 7. First\nBase: x\n' > "$gd/lane-note"
+printf '7\n8\n' > "$gd/lane-nums"; echo "7|2026-01-01 00:00:00" > "$gd/lane-claim"; printf 'Task: 7. First\nBase: x\n' > "$gd/lane-note"
 git fetch -q origin main; ms=$(git rev-parse FETCH_HEAD)
 eval "$(sed -n '/^task_text()/,/on {print}/p' lane.sh)"
 task_text 7 > "$gd/lane-task"
@@ -46,12 +46,12 @@ sh lane.sh save "done: x; next: y" 2>/dev/null | grep -q 'new thing' || fail "sa
 sh lane.sh ack covered "did the new thing" >/dev/null 2>&1
 sh lane.sh check >/dev/null || fail "still refused after ack covered"
 grep -q 'ack: task 7 edit covered' "$gd/lane-note" || fail "ack not in the resume note"
-# second edit, split route: refused until task 9 exists and the Lane log names it
+# second edit, split route: refused until task 9 exists on main and the Lane log names it
 edit 's/also do the new thing\./also do the new thing. And a third thing./'
 sh lane.sh check >/dev/null; [ $? = 6 ] || fail "second edit not refused"
 sh lane.sh ack split 8 >/dev/null 2>&1 && fail "split into an existing task accepted"
 sh lane.sh ack split 9 >/dev/null 2>&1 && fail "split accepted before task 9 was written"
-sed -i 's/^8\. /9. The third thing (split from 7).\n8. /' NEXT.md
+edit 's/^8\. /9. The third thing (split from 7).\n8. /'   # task 61: `lane.sh add` puts it on main at once
 sh lane.sh ack split 9 >/dev/null 2>&1 || fail "split into new task 9 refused"
 echo "- 2026-01-01 01:00 task 7: done v2 ; next: none" >> NEXT.md
 sh lane.sh check v2 >/dev/null; [ $? = 6 ] || fail "release passed without naming split task 9 in next:"
