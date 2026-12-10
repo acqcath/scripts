@@ -1,5 +1,5 @@
-// clean-titles v257
-const CT_VER = "v257";
+// clean-titles v258
+const CT_VER = "v258";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2274,7 +2274,7 @@ let LP = null;
 // News / Science / Forums: off-kind results (core tabLow) move to the end of the batch degoog just inserted, before
 // paint; the same title twice from one site shows once. Web keeps everything (listPass does its own ordering).
 const tabPlanned = new WeakSet();
-let TP = { key: "", seen: new Map(), titles: new Set() };
+let TP = { key: "", seen: new Map(), titles: new Map() };
 const tabPass = () => {
   if (webTab) return;
   let tab = "";
@@ -2285,7 +2285,10 @@ const tabPass = () => {
   const fresh = [...list.children].filter((el) => el.classList.contains("result-item") && !tabPlanned.has(el));
   if (!fresh.length) return;
   const key = searchId();
-  if (TP.key !== key) TP = { key, seen: new Map(), titles: new Set() };
+  // titles: host|title -> the element showing it. v258 (task 50, ⚑ 1796781129661: "everything disappeared for a sec ...
+  // absolutely blank results"): degoog drawing the same search's results again (new elements) found every title
+  // "already shown" by the elements it had just removed and hid them all. A copy is only a copy of one still on the page.
+  if (TP.key !== key) TP = { key, seen: new Map(), titles: new Map() };
   const low = [];
   for (const el of fresh) {
     tabPlanned.add(el);
@@ -2295,8 +2298,9 @@ const tabPass = () => {
     let h = "";
     try { h = new URL(el.dataset.resultUrl || a.href).hostname.replace(/^www\./, ""); } catch {}
     const t = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-    if (TP.titles.has(`${h}|${t}`)) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
-    TP.titles.add(`${h}|${t}`);
+    const was = TP.titles.get(`${h}|${t}`);
+    if (was && was !== el && was.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
+    TP.titles.set(`${h}|${t}`, el);
     // Off-kind for this tab, or about something else entirely (no word of the search anywhere in it): moves down
     if (CT.tabLow(tab, h, a.textContent, TP.seen)) low.push(el);
   }
@@ -2879,12 +2883,9 @@ const visFlush = () => {
   Promise.all([need.length ? visAsk(q0, need) : null, ...new Set(urls.map((u) => VS.w.get(u)).filter(Boolean))]).then(fin);
 };
 const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = key; VS.p.clear(); VS.w.clear(); VS.q = []; } };
-// Web's Images row: pictures the AI sees as off-topic leave the row (also when the score comes after the row is drawn)
-const visRow = () => {
-  const th = visThr();
-  if (!th) return;
-  for (const a of document.querySelectorAll(".ct-imgs .ct-im[data-ct-v]")) { const p = VS.p.get(a.dataset.ctV); if (typeof p === "number" && p < th.low && !a.querySelector("img.ct-on")) a.remove(); } // a picture already showing stays (v132)
-};
+// Web's Images row: a picture the AI already judged off-topic is never drawn (page/08). v258 (task 50, ⚑ 1796781129661:
+// "i dont want it to ever even appear, i dont want it hidden every time"): one scored later is no longer pulled out of
+// the drawn row: its tile had already shown as an empty box, then vanished. What the row shows stays.
 const visApply = () => {
   const th = visThr();
   if (!th) return;
@@ -2904,7 +2905,6 @@ const visApply = () => {
     if (fold.length) { for (const el of fold) { el.style.display = "none"; el.dataset.ctUnrel = "1"; } mediaFoldAdd(kind, fold); }
     else if (back.length && R) mediaFoldAdd(kind, []);
   }
-  visRow();
 };
 const MR = {};
 const mediaRel = (el, kind, text, title) => {
@@ -3477,7 +3477,7 @@ const earlyStart = () => {
         .then((j) => {
           e.data = j && Array.isArray(j.results) ? j : null;
           // Image AI scores the row's pictures now, in parallel with the web results
-          if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]).then(visRow); }
+          if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]); }
         }, () => { e.data = null; });
     };
     // One search of another degoog type (news, forums, science), kept for this page as early[name]
@@ -6682,6 +6682,26 @@ globalThis.__ctPass = () => ({ batches: BATCHES, ms: Object.fromEntries(PASS_MS)
 // stays steady by request; skeletons and grids (containers) never animate.
 const ENTERED = new WeakSet();
 const ENTER_SEL = "#results-list > *, #results-list :is(.image-card, .video-card), #at-a-glance > *, #sidebar-col > *";
+// v258 (task 50, ⚑ 1796781129661: "everything disappeared for a sec and only web showed ... then it resolved"): degoog
+// redraws a search's results as NEW elements (a retry or a page's results drawn again, a result whose data changed,
+// glance/sidebar panels drawn again), and each new element faded in from nothing, so the whole page went blank under
+// the tab row for ~0.4 s although nothing had changed. What this search already showed is never faded in again: it's
+// known by what it is (result address, block kind), not by which element holds it.
+const ENTERK = { key: "", seen: new Set() };
+const enterKey = (el) => {
+  const u = el.dataset.resultUrl || el.querySelector?.("a[href^='http']")?.getAttribute("href") || "";
+  const box = el.closest("#results-list, #at-a-glance, #sidebar-col")?.id || "";
+  const cls = [...el.classList].filter((c) => !/^(ct-in|result-stream-in|selected|active)$/.test(c)).sort().join(".");
+  return `${box}|${cls}|${u}`;
+};
+const enterSeen = (el) => {
+  const id = searchId();
+  if (ENTERK.key !== id) { ENTERK.key = id; ENTERK.seen.clear(); }
+  const k = enterKey(el);
+  if (ENTERK.seen.has(k)) return true;
+  ENTERK.seen.add(k);
+  return false;
+};
 const enterPass = () => {
   let n = 0;
   for (const el of document.querySelectorAll(ENTER_SEL)) {
@@ -6690,6 +6710,7 @@ const enterPass = () => {
     ENTERED.add(el);
     el.classList.remove("result-stream-in");
     if (el.id === "ct-fix" || el.style.display === "none" || el.classList.contains("ct-in") || el.classList.contains("no-results") || /skeleton|ct-sk|^(image|video)-grid$|media-scroll-sentinel/.test(el.className)) continue;
+    if (enterSeen(el)) continue; // shown before in this search: drawn again in place, no second entrance
     fadeIn(el, n++);
   }
 };

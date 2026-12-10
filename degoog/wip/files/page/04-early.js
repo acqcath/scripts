@@ -221,7 +221,7 @@ const earlyStart = () => {
         .then((j) => {
           e.data = j && Array.isArray(j.results) ? j : null;
           // Image AI scores the row's pictures now, in parallel with the web results
-          if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]).then(visRow); }
+          if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]); }
         }, () => { e.data = null; });
     };
     // One search of another degoog type (news, forums, science), kept for this page as early[name]

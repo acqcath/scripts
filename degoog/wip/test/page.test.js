@@ -980,6 +980,43 @@ test("page: News -> Web -> News again shows News's results (switching tabs fast 
   expect(errors).toEqual([]);
 });
 
+test("page v258 (task 50 ⚑ 1796781129661): the same results drawn again as new elements stay shown and never fade in again (no blank list)", async () => {
+  const res = [1, 2, 3, 4].map((i) => ({ title: `Kalimba story ${i}`, url: `https://news${i}.example.com/kalimba-${i}`, snippet: `Kalimba news number ${i}.`, sources: ["bing"] }));
+  const { document, fire, errors } = await run("kalimba", { type: "news", res });
+  const list = document.getElementById("results-list");
+  const entering = () => [...list.querySelectorAll(".result-item")].filter((el) => el.classList.contains("ct-in")).length;
+  // degoog redraws the same search's results (a retry, a page drawn again): new elements, same results
+  list.innerHTML = res.map((r, i) => render(TPL, ctx(r, i))).join("");
+  fire([...list.children]);
+  // every result still shows (they were all hidden as copies of the elements degoog had just removed: a blank list)
+  expect([...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none").length).toBe(4);
+  expect(entering()).toBe(0);
+  // a result this search hadn't shown yet still enters
+  list.insertAdjacentHTML("beforeend", render(TPL, ctx({ ...res[0], title: "Kalimba story 5", url: "https://news5.example.com/kalimba-5" }, 4)));
+  fire([list.lastElementChild]);
+  expect(entering()).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("page v258 (task 50): Web: a result degoog draws again in place (its data changed) stays shown", async () => {
+  const res = [1, 2, 3, 4, 5].map((i) => ({ title: `Kalimba guide ${i}`, url: `https://site${i}.example.com/kalimba-${i}`, snippet: `Kalimba tips number ${i}.`, sources: ["bing"] }));
+  const { document, fire, errors } = await run("kalimba", { res });
+  const list = document.getElementById("results-list");
+  const shown = () => [...list.querySelectorAll(".result-item")].filter((el) => el.style.display !== "none").length;
+  const before = shown();
+  const old = [...list.querySelectorAll(".result-item")][2];
+  const t = document.createElement("div"); t.innerHTML = render(TPL, ctx(res[2], 2));
+  const nu = t.firstElementChild; old.replaceWith(nu); fire([nu]);
+  expect(shown()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test("v258 (task 50): degoog's own placeholder never paints, and a drawn Images-row tile is never pulled out", () => {
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).toContain(":is(.skeleton-results, .skeleton-image-grid):not([data-ct-skel]) > * { visibility: hidden !important; }");
+  expect(CODE).not.toMatch(/\.ct-imgs \.ct-im\[data-ct-v\][^\n]*\.remove\(\)/);
+});
+
 test("page v90: endless scroll's next page never changes what's already on screen (sitelinks don't grow)", async () => {
   const mkr = (h, p, t) => ({ title: t, url: `https://${h}/${p}`, snippet: `${t} for the rust programming language, with examples.`, sources: ["bing", "startpage"] });
   const res = [mkr("doc.rust-lang.org", "book/ch01-00-getting-started.html", "Getting Started - The Rust Programming Language"),
