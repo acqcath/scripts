@@ -1,10 +1,10 @@
 # degoog status
 
-Updated Thu 13:35 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 13:37 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 18:55 "something" on Web is all The Beatles song (PC probe top 8: Apple Music, thebeatles.com, Spotify, YouTube, Musixmatch...). degoog adds no song push on Web (pills only steer Images/Videos/News); that is what Bing/Startpage rank. The only other big meaning is the plain word, and your 12-07 rule drops dictionary pages unless the search asks for a definition. Forcing in the next…
+Nothing.
 
 ## Running now
 
@@ -27,6 +27,7 @@ Updated Thu 13:35 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 13:50 ET · v298 · UTC reports (⚑ 1796924592223 desmos + updateIssue 13:23): named site no longer under Preferred sites on the page; questions must name the search, no 'desmo valves'; update-issue keeps its FAIL rows: the 13:23 FAIL row was cut off so it is unknown, the next…
 - Thu 13:32 ET · v297 · UTC task 54: probe.m54 read once ntfy.sh was allowed: blu ray + zen password ⚑ already right, marked "-"; "something" songs = engines' order, pushback in Needs Alex
 - Thu 13:21 ET · v296 · UTC task 72: top-box spare lines answer, not ask: whole empty lines show the next facts with their answers, e.g. "Written by Paul McCartney", per-kind Wikidata fields from the same item fetch, only when a shown…
 - Thu 11:40 ET · v294 · UTC task 69: slice 5: whole results hook determinism test, 30 searches x 5 runs with random side-service timing
@@ -34,7 +35,6 @@ Updated Thu 13:35 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 10:50 ET · v292 · UTC task 69: card bundle: card, results' card and meaning shares arrive together, page's /kp ask waits for the same bundle; ai-summary temperature 0; hedge on status feed
 - Thu 10:32 ET · v293 · UTC task 69: product bundle: page's /product ask gets the results' own run; meaning shares a function of meanings + results, 12 h freeze removed
 - Thu 09:53 ET · v291 · UTC task 41: drug card: side effects from the FDA label's most-common list, OTC purpose as Used for; Wikidata kept when a label says nothing
-- Thu 09:23 ET · v290 · UTC task 41: rule 13: a tapped product/JSON-LD fact lights the exact result pages it came from
 
 ## PC
 
