@@ -87,7 +87,7 @@ const pav = (ys, ws) => {
 // ----- History: the log read into finished searches ("units") -----
 // lines -> { units: [{t, q, r: [[u, g, tier?, moved?]], kept: url|null, sit}], vec: Map q -> Float32Array, gapCut, dwellCut }
 export const persHistory = (lines) => {
-  const S = [], O = [], B = [], V = new Map(), X = [], I = [];
+  const S = [], O = [], B = [], V = new Map(), I = [];
   let model = "";
   for (const e of lines) if (e && e.k === "e" && e.m) model = e.m; // the newest model's vectors only
   for (const e of lines) {
@@ -95,7 +95,6 @@ export const persHistory = (lines) => {
     if (e.k === "s" && e.tab === "web" && (e.page || 1) === 1 && Array.isArray(e.r) && e.r.length) S.push(e);
     else if (e.k === "o") O.push(e);
     else if (e.k === "b") B.push(e);
-    else if (e.k === "x" && e.q) X.push(e.q);
     else if (e.k === "i" && e.q && e.u) I.push(e); // M5: imported (search words -> page opened)
     else if (e.k === "e" && e.v && (e.m || "") === model) try { V.set(e.q, f16(e.v)); } catch {}
   }
@@ -139,7 +138,7 @@ export const persHistory = (lines) => {
     });
     u.done = !!u.opens.length;
   });
-  return { units, vec: V, gapCut, dwellCut, veto: X, imports: I };
+  return { units, vec: V, gapCut, dwellCut, imports: I };
 };
 
 // ----- Model: counts over a set of finished units -----
@@ -406,7 +405,6 @@ export const persSplit = (q) => !!SPLIT.get(String(q || "").toLowerCase());
 // The log keeps each interleaved search in GOOGLE's order (so replay and the position baseline stay right) with
 // il = the team of each place and moved entries marked [url, g, tier, 1] (never learned from).
 let PM = null;
-let PVETO = new Set();
 const ilWins = (units, W) => {
   let a = 0, b = 0;
   units.forEach((u, ui) => {
@@ -434,7 +432,7 @@ const persLiveModel = (H) => {
   }
   const refind = new Map();
   for (const x of kept.values()) if (x.n >= 2) { const y = refind.get(x.q); if (!y || x.t > y.t) refind.set(x.q, x); }
-  return { H, M, il: ilWins(M.units), refind, veto: new Set(H.veto || []) };
+  return { H, M, il: ilWins(M.units), refind };
 };
 const losing = (w) => w.a + w.b > 0 && betaAbove(w.a + w.b, w.b) <= 0.05;
 // The searches just before this one in the same sitting (gap cut from your own gaps)
@@ -468,12 +466,6 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   const { M, H } = PM;
   if (!M.K) return null;
   const v = vq || M.vec.get(q) || null;
-  // Not for this topic
-  for (const x of [...PM.veto, ...PVETO]) {
-    if (x === q) return null;
-    const vx = M.vec.get(x);
-    if (v && vx && M.h && 1 - dot(v, vx) <= M.h) return null;
-  }
   const ctx = sittingCtx(H, now);
   if (losing(PM.il) || losing(ilWins(M.units, persWeights(M, q, ctx, v)))) return null;
   const top = result.results.slice(0, 60).filter((x) => x && !x.ctWide && /^https?:\/\//.test(x.url || ""));
@@ -485,7 +477,6 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   const moved = new Set();
   out.forEach((g, at) => { if (g !== at) moved.add(g); });
   if (!moved.size) return null; // the coin gave Google's order exactly
-  top.forEach((x, g) => { x.ctG = g; });
   const rest = result.results.filter((x) => !top.includes(x));
   result.results = out.map((g) => top[g]).concat(rest);
   return { list: top, il: top.map((_, g) => team.get(g) || "A").join(""), moved };
@@ -500,7 +491,6 @@ export const persRefind = (typed) => {
   return best ? { q: best.q, u: best.u } : null;
 };
 export const persLiveReady = () => !!(PERSONAL && PM && gateRead().on);
-export const persVeto = (q) => { const k = normQ(q); if (k) PVETO.add(k); };
 export const _persLiveSet = (pm) => { PM = pm; };
 export const persLiveFrom = (lines) => persLiveModel(persHistory(lines));
 
