@@ -1,15 +1,14 @@
 # degoog status
 
-Updated Thu 04:23 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 04:26 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-10 09:25 Top box round 4 is ready (SNIPPETS.md "Round 4", boards: https://claude.ai/artifact/Ai21rpPix6bKwtZeR52VQW). Found: the box is still loading at 30 s on 27% of PC searches (21% phone, p90 22 s), it answers the thing not the question, and its fields are the easy ones (price on 8 of 72 product cards). Three calls are yours: D1 asked field as the card's first row (pick) or a lead…
 
 ## Running now
 
 - Task 77: Personalization that improves results, never echoes (Alex 2026-12-10: 'personalized results shouldnt fuck up…. Started Thu 04:19 ET, done by about Thu 04:35 ET.
-- Task 74: DESIGN ROUND, opus (Alex 2026-12-10: 'keep rethinking the snippet seriously. it needs to be better and right…. Started Thu 04:19 ET, done by about Thu 04:35 ET.
 - Task 54: Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…. Started Thu 04:18 ET, done by about Thu 04:34 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 04:18 ET, done by about Thu 04:34 ET.
 
@@ -20,11 +19,12 @@ Nothing.
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 71 (waiting): Task 46's rest (v273 did the cut audit + PC file cap). Lane chats get 403 on ntfy.sh, so job.lanes was…
-- **topbox** · task 42 (ready): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
+- **rank** · task 80 (ready): Task 77 leftovers (v280 shipped the intent gate, per-topic cold start N=5, top1 fixed and +-3 bound,…
+- **topbox** · task 42 (waiting): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
-- **topbox** · task 24 (ready): Top box actions,
-- **topbox** · task 72 (ready): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
+- **topbox** · task 24 (waiting): Top box actions,
+- **topbox** · task 72 (waiting): Spare lines answer, not ask (Alex 2026-12-10 ⚑ 1796889660859, picked ideas (1)+(2); (3) what-changed-lately…
 - **topbox** · task 76 (ready): Right expectations before anything loads (Alex 2026-12-10: 'give users good expectations like where they will…
 - **typo** · task 78 (waiting): Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…
 
@@ -41,4 +41,4 @@ Nothing.
 
 ## PC
 
-Last status post Thu 04:04 ET, version v278.
+Last status post Thu 04:24 ET, version v279.
