@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 02:18 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 02:31 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -20,6 +20,7 @@ Updated Thu 02:18 ET (made by GitHub on every push to main, no Claude, zero toke
 - **pcjob** · task 46 (waiting): Task 45's rest, once v233 runs on the PC. v233 (task 45) made a PC start count only once its chat claims:…
 - **pcjob** · task 67 (ready): v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…
 - **rank** · task 54 (waiting): Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…
+- **rank** · task 68 (ready): The server never learns the tab: degoog's routes pass `searchType`, but server/11 and 12 read `params.type`…
 - **topbox** · task 42 (ready): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
@@ -38,4 +39,4 @@ Updated Thu 02:18 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Thu 01:22 ET, version v265.
+Last status post Thu 02:22 ET, version v265.
