@@ -883,18 +883,52 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-fit > [hidden] { display: none; }
 @media (max-width: 767px) { .ct-fn { display: none; } }
 
-/* Sports card: logos are the image anchors (fixed 28px boxes, shown once decoded), scores in tabular digits */
-.ct-sp { display: flex; align-items: center; gap: 14px; margin-top: 4px; font-size: 24px; line-height: 32px; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ct-sp-team { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+/* ===== Sports card (Round 5 5.1.3, task 85): flat like every answer; head row = the weather/stock head (title size,
+   status at the right). Game view: grid away | scores | home so the scores sit centred whatever the names' widths;
+   logos 32 px (fixed boxes, shown once decoded); scores in value size V1 (40/48 PC, 36/44 phone, tabular), loser grey;
+   names on PC, abbreviations on phones (two names + two value scores don't fit 328 px); records 13 px under the names.
+   Line score: 13/18 table, T column in primary. Team view: Last / Next rows 15/20 in four aligned columns. ===== */
+.ct-sp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 48px; margin-top: 8px; white-space: nowrap; }
+.ct-sp-team { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-secondary); }
 .ct-sp-team.ct-win { color: var(--text-primary); }
-.ct-sp-away { flex-direction: row; }
-.ct-sp-team:not(.ct-sp-away) { flex-direction: row-reverse; }
-.ct-sp-logo { display: inline-block; width: 28px; height: 28px; flex: none; }
-.ct-sp-logo img { width: 28px; height: 28px; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
+.ct-sp-home { flex-direction: row-reverse; text-align: right; }
+.ct-sp-who { display: flex; flex-direction: column; min-width: 0; }
+.ct-sp-n { overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 20px; }
+.ct-sp-rec { font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-sp-abbr { display: none; }
+.ct-sp-poss { margin: 0 4px; font-size: 9px; vertical-align: 2px; color: #f9e2af; }
+.ct-sp-logo { display: inline-block; width: 32px; height: 32px; flex: none; }
+.ct-sp-logo img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
 .ct-sp-logo img.ct-on { opacity: 1; }
-.ct-sp-abbr { font-size: 15px; line-height: 20px; }
-.ct-sp-score { min-width: 1.3em; text-align: center; }
-.ct-sp-dash { color: var(--text-secondary); font-size: 15px; }
+.ct-sp-mid { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
+.ct-sp-score { min-width: 1.2em; text-align: center; font-size: 40px; line-height: 48px; font-weight: 400; color: var(--text-secondary); }
+.ct-sp-score.ct-win { color: var(--text-primary); }
+.ct-sp-dash { color: var(--text-secondary); font-size: 15px; line-height: 20px; }
+.ct-sp-ls { margin-top: 12px; border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.ct-sp-ls th, .ct-sp-ls td { padding: 1px 0 1px 14px; text-align: center; font-weight: 400; min-width: 1.4em; }
+.ct-sp-ls tr > :first-child { padding-left: 0; text-align: left; }
+.ct-sp-ls tr:first-child th { color: var(--text-cite); }
+.ct-sp-ls td:last-child { color: var(--text-primary); }
+.ct-sp-play { margin-top: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.ct-sp-row { display: grid; grid-template-columns: 40px minmax(0, max-content) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 32px; margin-top: 8px; font-size: 15px; line-height: 20px; color: var(--text-primary); white-space: nowrap; }
+.ct-sp-k { color: var(--text-secondary); }
+.ct-sp-opp { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: var(--text-secondary); }
+.ct-sp-opp .ct-sp-nm, .ct-sp-opp .ct-sp-abbr { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; }
+.ct-sp-sm { width: 24px; height: 24px; }
+.ct-sp-res { font-variant-numeric: tabular-nums; }
+.ct-sp-wl.ct-sp-w { color: #a6e3a1; }
+.ct-sp-wl.ct-sp-l { color: #f38ba8; }
+.ct-sp-when { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); font-size: 13px; text-align: right; }
+.ct-sp-stand { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ct-sp-st { display: inline-flex; align-items: center; }
+@media (max-width: 767px) {
+  .ct-sp { gap: 8px; height: 44px; }
+  .ct-sp-team { gap: 8px; }
+  .ct-sp-nm { display: none; }
+  .ct-sp-abbr { display: inline; }
+  .ct-sp-score { font-size: 36px; line-height: 44px; }
+  .ct-sp-row { grid-template-columns: 36px minmax(0, max-content) auto minmax(0, 1fr); gap: 8px; }
+}
 /* ===== Weather card (Round 5 5.1.2, task 85; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
    answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
    the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */

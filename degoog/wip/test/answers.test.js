@@ -120,12 +120,24 @@ test("answers: CMU course numbers by CMU Courses' method (2 recent fall/spring s
   expect(A.cmuAnswer({ id: "15-213", level: true }, { name: "Intro" }, []).parts).toEqual([]); // no evaluations: just the course
 });
 
-test("answers: sports card data (final, live, next)", () => {
-  const g = { state: "post", detail: "Final", date: "2026-11-22T18:00Z", league: "NFL", away: { abbr: "CLE", score: "17", record: "3-7" }, home: { abbr: "PIT", score: "24", winner: true, record: "7-3" } };
-  expect(A.sportsAnswer(g, now)).toMatchObject({ label: "NFL", status: "Final", live: false, showScore: true, copy: "CLE 17 – 24 PIT", detail: "Sun, Nov 22 · CLE 3–7 · PIT 7–3" });
-  expect(A.sportsAnswer({ ...g, state: "in", detail: "Q3 4:12" }, now)).toMatchObject({ live: true, status: "Q3 4:12" });
-  expect(A.sportsAnswer({ ...g, state: "pre" }, now)).toMatchObject({ status: "Next game", showScore: false, copy: "" });
-  expect(A.sportsAnswer({ ...g, state: "postponed" }, now)).toBe(null);
+test("answers: sports card data (Round 5: game view with line score, live, today; team view with last/next)", () => {
+  const t0 = Date.parse("2026-11-22T18:00Z");
+  const g = { state: "post", detail: "Final", date: "2026-11-22T18:00Z", league: "NFL", week: "Week 12", team: "PIT", teamName: "Steelers", away: { abbr: "CLE", name: "Browns", score: "17", record: "3-7", lines: ["0", "7", "3", "7"] }, home: { abbr: "PIT", name: "Steelers", score: "24", winner: true, record: "7-3", lines: ["7", "10", "0", "7"] } };
+  const a = A.sportsAnswer(g, t0 + 6 * 3600000);
+  expect(a).toMatchObject({ mode: "game", label: "NFL · Week 12", status: "Final", live: false, showScore: true, copy: "CLE 17 – 24 PIT" });
+  expect(a.teams.map((x) => x.record)).toEqual(["3–7", "7–3"]);
+  expect(a.lines).toEqual({ heads: ["1", "2", "3", "4", "T"], rows: [["CLE", "0", "7", "3", "7", "17"], ["PIT", "7", "10", "0", "7", "24"]] });
+  expect(A.sportsAnswer({ ...g, home: { ...g.home, lines: ["7"] } }, t0).lines).toBe(null);
+  expect(A.sportsAnswer({ ...g, state: "in", detail: "Q3 4:12", play: "Pickens 12 yd pass", poss: "home" }, t0)).toMatchObject({ live: true, status: "Q3 4:12", play: "Pickens 12 yd pass", poss: "home" });
+  const pre = A.sportsAnswer({ ...g, state: "pre", tv: "CBS" }, t0 - 3 * 3600000);
+  expect(pre).toMatchObject({ mode: "game", showScore: false, copy: "", lines: null });
+  expect(pre.status.endsWith(" · CBS")).toBe(true);
+  // No game today: Last and Next rows from the team's side, the standing line
+  const last = { ...g }, next = { state: "pre", date: "2026-11-30T18:00Z", tv: "FOX", away: { abbr: "PIT", name: "Steelers" }, home: { abbr: "BAL", name: "Ravens" } };
+  const tv = A.sportsAnswer({ ...g, last, next, rec: "7-3", stand: "1st in AFC North" }, t0 + 3 * 86400000);
+  expect(tv).toMatchObject({ mode: "team", label: "NFL · Steelers", stand: "7–3 · 1st in AFC North", last: { res: "W", score: "24–17", at: "vs", opp: { abbr: "CLE" } }, next: { at: "at", opp: { abbr: "BAL" }, res: "" } });
+  expect(tv.next.when.endsWith(" · FOX")).toBe(true);
+  expect(A.sportsAnswer({ ...g, state: "postponed" }, t0)).toBe(null);
 });
 
 test("knowledge panel: which searches ask, and the same-article check", () => {
