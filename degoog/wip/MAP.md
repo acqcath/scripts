@@ -326,7 +326,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `histPage` :105
   - `load` :116
 
-## server/10-needs.js (290 lines)
+## server/10-needs.js (292 lines)
   - `needsParse` :24
   - `cutFile` :36
   - `readCuts` :38
@@ -354,26 +354,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `betaGreater` :126
   - `armCounts` :133
   - `armPick` :134
-  - `layoutArms` :136
-  - `layoutProve` :144
-  - `needsFor` :153
-- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :172
-  - `persDir` :180
-  - `persLog` :181
-  - `normQ` :186
-  - `gPos` :188
-  - `persCount` :189
-  - `persAppend` :205
-  - `recSearch` :221
-  - `persVec` :248
-  - `recEvent` :258
-  - `persStatus` :270
-  - `rmf` :273
-  - `persDrop` :274
-  - `persHas` :282
-  - `persSet` :283
+  - `layoutArms` :137
+  - `layoutProve` :146
+  - `needsFor` :155
+- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :174
+  - `persDir` :182
+  - `persLog` :183
+  - `normQ` :188
+  - `gPos` :190
+  - `persCount` :191
+  - `persAppend` :207
+  - `recSearch` :223
+  - `persVec` :250
+  - `recEvent` :260
+  - `persStatus` :272
+  - `rmf` :275
+  - `persDrop` :276
+  - `persHas` :284
+  - `persSet` :285
 
-## server/10-pers.js (523 lines)
+## server/10-pers.js (524 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -416,12 +416,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sittingCtx` :439
   - `teamDraft` :446
   - `persLive` :460
-  - `persRefind` :485
-  - `persLiveReady` :493
-  - `_persLiveSet` :494
-  - `persLiveFrom` :495
-- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :497
-  - `proveFrom` :509
+  - `persRefind` :486
+  - `persLiveReady` :494
+  - `_persLiveSet` :495
+  - `persLiveFrom` :496
+- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :498
+  - `proveFrom` :510
 
 ## server/11-rank.js (715 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -711,6 +711,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mtIsVideo` :244
   - `mtVideosOnly` :245
   - `mtFill` :263
+
+## server/19-same.js (47 lines)
+- **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
+  - `fnv` :11
+  - `seedRnd` :12
+  - `runOk` :18
+  - `transient` :19
+  - `sleep` :23
+  - `hedge` :24
+  - `globalThis.__ctHedge` :45
+  - `hedgeStatus` :46
 
 ## page/01-base.js (268 lines)
   - `bridgeReq` :3
@@ -1246,7 +1257,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (228 lines)
+## inline.js (249 lines)
   - `put` :11
 
 ## safeoff.js (119 lines)
