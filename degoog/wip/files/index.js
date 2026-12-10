@@ -118,7 +118,7 @@ export const CARD_KINDS = {
   place: ["Country", "Population", "Area"],
   company: ["Founded", "CEO", "Headquarters"],
   structure: ["Location", "Height", "Opened", "Architect"],
-  film: ["Released", "Director", "Length"],
+  film: ["Ratings", "Released", "Director", "Length"],
   show: ["First aired", "Network", "Seasons"],
   song: ["Artist", "Album", "Released", "Length"],
   album: ["Artist", "Released", "Label"],
@@ -1425,8 +1425,24 @@ export const recipeRow = (d, u) => {
 };
 export const recipeList = (rows) => { const list = rows.filter(Boolean).slice(0, 3); return list.length >= 2 ? { kind: "recipes", list } : null; };
 const RST = { n: 0, ok: 0 };
+// Round 5 films (task 85, SNIPPETS 5.1 #13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
+// number off that site's own result page (its Movie/TVSeries aggregateRating, shown as the site shows it: IMDb /10, RT %,
+// Metacritic /100). A site not in the results, blocked or without the data drops out of the line; none = no fact.
+const FILM_SITES = [["imdb.com", "IMDb", ""], ["rottentomatoes.com", "RT", "%"], ["metacritic.com", "Metacritic", ""]];
+export const filmRating = (html, host) => {
+  const site = FILM_SITES.find(([d]) => host === d || host.endsWith(`.${d}`));
+  if (!site) return null;
+  for (const o of ldObjects(html)) {
+    if (!ldTypes(o).some((t) => t === "Movie" || t === "TVSeries")) continue;
+    const a = ld1(o.aggregateRating), v = a && Number(a.ratingValue);
+    if (v > 0 && v <= 100) return { s: site[1], t: `${+v.toFixed(1)}${site[2]} ${site[1]}` };
+  }
+  return null;
+};
+export const filmRatings = (rows) => { const seen = new Set(), out = []; for (const r of rows) if (r && !seen.has(r.s)) { seen.add(r.s); out.push(r.t); } return out.join(" · "); };
+const FST = { n: 0, ok: 0 };
 const productRun = async (q, urls, check, key, titles = []) => {
-  const lds = [], rcs = [], rcp = /\brecipes?\b/i.test(q);
+  const lds = [], rcs = [], frs = [], rcp = /\brecipes?\b/i.test(q);
   const all = urls.map((u, i) => ({ u, t: titles[i] || "", h: hostOf(u) })).filter((x) => x.h);
   const us = all.filter((x) => !hostSkip(x.h)).slice(0, 6);
   let lost = us.length < Math.min(6, all.length);
@@ -1438,12 +1454,18 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const p = pg ? productFrom(pg.html, pg.url) : null;
     if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
+    if (pg && pg.html) try { frs[us.indexOf(x)] = filmRating(pg.html, x.h); } catch {}
     if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
   // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
   // app, shop...) gives that kind's card, structured, with the results (no model): page/10 prodCard -> CT.ldGlance
   const ld = lds.find(Boolean) || null, many = rcp ? recipeList(rcs) : null;
+  if (ld && ld.kind === "movie") {
+    const rt = filmRatings(frs);
+    if (rt) ld.facts.unshift(["Ratings", rt]);
+    if (!probeKind(q)) { FST.n++; if (rt) FST.ok++; why("flm", `ratings ${FST.ok}/${FST.n} film cards${rt ? "" : ` · last: ${frs.filter(Boolean).length} of ${us.length} pages gave a rating`}`); }
+  }
   LDQ.set(q.toLowerCase(), rcp ? many : ld); if (LDQ.size > 300) LDQ.delete(LDQ.keys().next().value);
   if (rcp && !probeKind(q)) { RST.n++; if (many) RST.ok++; why("rcp", `ok ${RST.ok}/${RST.n}${many ? "" : ` · last: ${rcs.filter(Boolean).length} of ${us.length} pages had recipe data`}`); }
   if (ld && !probeKind(q)) try { fillAdd("s", LD_KINDS[ld.kind], kindFacts(LD_KINDS[ld.kind], ld.facts.map(([k, v]) => ({ k, v })))); } catch {}

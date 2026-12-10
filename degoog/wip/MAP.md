@@ -86,7 +86,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpByTitle` :560
   - `kpRun` :574
 
-## server/04-pages.js (484 lines)
+## server/04-pages.js (506 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -129,15 +129,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ldFor` :366
   - `recipeRow` :370
   - `recipeList` :375
-  - `productRun` :377
-  - `starLine` :422
-  - `starsFor` :428
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :440
-  - `srcKind` :443
-  - `ago` :454
-  - `num` :455
-  - `srcCard` :456
-  - `srcFor` :466
+  - `filmRating` :381
+  - `filmRatings` :391
+  - `productRun` :393
+  - `starLine` :444
+  - `starsFor` :450
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :462
+  - `srcKind` :465
+  - `ago` :476
+  - `num` :477
+  - `srcCard` :478
+  - `srcFor` :488
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10

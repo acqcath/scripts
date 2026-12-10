@@ -966,7 +966,7 @@ export const CARD_KINDS = {
   place: ["Country", "Population", "Area"],
   company: ["Founded", "CEO", "Headquarters"],
   structure: ["Location", "Height", "Opened", "Architect"],
-  film: ["Released", "Director", "Length"],
+  film: ["Ratings", "Released", "Director", "Length"],
   show: ["First aired", "Network", "Seasons"],
   song: ["Artist", "Album", "Released", "Length"],
   album: ["Artist", "Released", "Label"],
