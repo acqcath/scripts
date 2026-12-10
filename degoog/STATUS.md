@@ -1,15 +1,14 @@
 # degoog status
 
-Updated Thu 16:04 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 16:30 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 20:06 Task 38 (v309): the top box's name is now normal text size, semibold, not the big title size. Phone: https://github.com/acqcath/scripts/blob/main/degoog/wip/renders/t38-phone.png PC: https://github.com/acqcath/scripts/blob/main/degoog/wip/renders/t38-pc.png (made-up test page). Look at the two pictures and say if the box still looks off.
+Nothing.
 
 ## Running now
 
-- Task 86: [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…. Started Thu 15:59 ET, done by about Thu 16:59 ET.
-- Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; converter…. Started Thu 15:48 ET, done by about Thu 16:48 ET.
+- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 16:15 ET, done by about Thu 17:15 ET.
 
 ## Queued next
 
