@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:15 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,9 @@ Updated Thu 03:15 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 39: Same page by construction, not by a page cache (Alex 2026-12-08: "the whole window will be layed out and look…. Started Thu 03:12 ET, done by about Thu 03:19 ET.
+- Task 67: v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…. Started Thu 03:17 ET, done by about Thu 03:28 ET.
+- Task 64: ⚑ report 2026-12-10 (id 1796874696729; fixed.json when done; phone 393 px, Images tab, product search): "why…. Started Thu 03:16 ET, done by about Thu 03:28 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:27 ET.
 
 ## Queued next
 
@@ -18,9 +20,7 @@ Updated Thu 03:15 ET (made by GitHub on every push to main, no Claude, zero toke
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 46 (waiting): Task 45's rest, once v233 runs on the PC. v233 (task 45) made a PC start count only once its chat claims:…
-- **pcjob** · task 67 (ready): v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…
 - **rank** · task 54 (waiting): Task 51's rest: (b) PC "something" Web too swayed to songs (the meanings pill should win only its share of…
-- **rank** · task 68 (ready): The server never learns the tab: degoog's routes pass `searchType`, but server/11 and 12 read `params.type`…
 - **topbox** · task 42 (ready): BUILD after 41 (same area): SNIPPETS.md "Round 2 (2026-12-08)" rule 8 (4-line slot, never-fail chain, Load…
 - **topbox** · task 38 (ready): Box name size (Alex 2026-12-08 on v229: "idk if the big font really is doing it for me for the snippet"): the…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
@@ -28,15 +28,15 @@ Updated Thu 03:15 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 03:30 ET · v268 · task 68: server reads tab via mtType; real-degoog check and task 44 meta/p50 leftover not done: sandbox blocks engines
+- Thu 03:15 ET · v267 · task 39: top box ranked kp > prod > ai, v229 browser memo removed
 - Thu 02:31 ET · v266 · task 44: Round 3: Videos channel · age and videos only, forum comment counts, science journal · year · citations, empty tabs filled, pill keeps typed words; real engines' answer formats unseen: status `meta`…
 - Thu 01:21 ET · v265 · task -: degoog's new address libre.tigon-cat.ts.net in live-test.ps1 + QUICKSTART
 - Wed 23:17 ET · v247 · UTC task 63: already in main: v247 meanQual restored by #512, bun test 265 pass
 - Wed 23:15 ET · v264 · UTC task 60: cost $2.46 opus-5-5, 46 req, 49% before first edit
 - Wed 23:12 ET · v263 · task 66 (zero-token status page): tell Alex: open degoog/STATUS.md on GitHub for status; GitHub rebuilds it on every push to main
 - Wed 23:08 ET · v241 · task 53: checked: v241 cover was undone by v249 on Alex's ask, no-gap rule custom.css:94 holds, typo line fixed by v262, Images flash guard custom.css:132 in place; pixabay on Web = engine variance in…
-- Wed 22:58 ET · v262 · reports (3 ⚑): typo line back on Images/Videos and on the results edge on every tab; typo answer rides with the results; ⚑ questions now go to NEXT.md "Answers for Alex", restated by the control chat
-- Wed 22:50 ET · v261 · task 61: release.sh commits the lane's work itself and refuses a PR without code, a dirty tree, a failed merge; guard blocks direct merges and duplicate task numbers; new tasks only via `sh lane.sh add…
 
 ## PC
 
-Last status post Thu 02:33 ET, version v266.
+Last status post Thu 03:17 ET, version v267.
