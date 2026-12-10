@@ -243,4 +243,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 18:41 UTC task 86: done v300 (slice 1: one leadScore replaces googleLead tiers + navLead, Prefer/Lower bounded, named-site bonus, social/stale/anti-SEO priors; slices 2+ left in task 86) (cost $0.68 sonnet-5-5, 41 req, 28% before first edit) ; next: 86
 
 - 2026-12-10 19:00 UTC task 86: done v301 (slice 2c: reranker enters the score as a per-search relative logit term, +-5 positions, saturated searches untouched; a/b/d/e/f + model swap left in task 86) (cost $0.34 sonnet-5-5, 20 req, 55% before first edit) ; next: none
-- 2026-12-10 18:48 UTC task 82: done v302 (step 1: spd.pred also measures the top box predicted vs final per class; feed pred n 2, so (a)(c) and drawing (b) wait on spd.pred.*>=30 x2) ; next: none (82 waits: spd.pred.*>=30 x2)
+- 2026-12-10 18:48 UTC task 82: done v302 (step 1: spd.pred also measures the top box predicted vs final per class; feed pred n 2, so (a)(c) and drawing (b) wait on spd.pred.*>=30 x2) (cost $1.80 opus-5-5, 36 req, 49% before first edit) ; next: none (82 waits: spd.pred.*>=30 x2)
