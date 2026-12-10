@@ -1428,7 +1428,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1459 lines)
+## custom.css (1458 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1569,11 +1569,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - ===== v229 (DESIGN :1383
 - headings :1392
 - titles :1394
-- the name line mixes the title and body sizes :1397
-- body :1401
-- meta :1405
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1408
-- v282 (task 42, SNIPPETS 4 :1456
+- the name line :1397
+- body :1400
+- meta :1404
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1407
+- v282 (task 42, SNIPPETS 4 :1455
 
 ## vision/app.py (374 lines)
   - `load` :21

@@ -1383,8 +1383,8 @@ img.ct-ld { opacity: 0 !important; }
 /* ===== v229 (DESIGN.md: "one type scale and spacing, phone + PC"; Alex: the top box "tighter and smaller than the
    results under it", forum text "a smidge too small", headings below the titles they group) =====
    Four sizes, set by role, the same roles on every tab; only the values differ between phone and PC:
-   heading (a block's name, above what it groups) > title (every title: results, threads, the top box's name) > body
-   (all reading text: snippets, the top box's facts and answer, buttons) > meta (what you scan past: sources, counts,
+   heading (a block's name, above what it groups) > title (every title: results, threads) > body
+   (all reading text: snippets, the top box's name (semibold; task 38, Alex: "idk if the big font really is doing it"), the top box's facts and answer, buttons) > meta (what you scan past: sources, counts,
    dates, small chips). Body was 13 px on phones (under the 14-17 px body size of Apple's and Google's guidelines) and
    16 in the top box but 15 under it: now one body size everywhere. The top box keeps its 24 px line grid (v222). */
 html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b: 15px; --ct-m: 13px; }
@@ -1393,10 +1393,9 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-gh, #ct-qa h3 { font-size: var(--ct-h) !important; line-height: var(--ct-h-lh) !important; font-weight: 600 !important; }
 /* titles */
 .ct-ft, #results-list > .result-item.ct-sub .result-title { font-size: var(--ct-t) !important; line-height: var(--ct-t-lh) !important; }
-#at-a-glance .ct-info-n { font-size: var(--ct-t); line-height: 24px; font-weight: 500; }
-/* the name line mixes the title and body sizes: every piece is a 24 px box aligned to the top, so the line stays one
-   24 px grid line (baseline-aligned, the bigger name grew it to ~26 px and the box's fit then dropped a piece: a 22 px
-   jump, caught headless) */
+#at-a-glance .ct-info-n { font-size: var(--ct-b); line-height: 24px; font-weight: 600; }
+/* the name line: every piece is a 24 px box aligned to the top, so the line stays one 24 px grid line (baseline-aligned
+   pieces of different size or weight can grow it, and the box's fit then drops a piece: a 22 px jump, caught headless) */
 #at-a-glance .ct-tb-h { line-height: 24px; } #at-a-glance .ct-tb-h > * { line-height: 24px; vertical-align: top; }
 /* body */
 .ct-fs, .ct-sl-t, .ct-fold-b, #ct-qa summary, .ct-gl-facts, .ct-gl-act, #at-a-glance > .ct-ans > .ct-ans-text, .ct-tb-f > .ct-info-k, .ct-tb-f > b { font-size: var(--ct-b) !important; }
