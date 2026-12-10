@@ -209,4 +209,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 08:15 task 39: done v267 (top box ranked kp > prod > ai, v229 browser memo removed) (cost $0.51 sonnet-5-5, 22 req, 57% before first edit) ; next: 69
 
 - 2026-12-10 08:30 task 68: done v268 (server reads tab via mtType; real-degoog check and task 44 meta/p50 leftover not done: sandbox blocks engines) (cost $0.24 sonnet-5-5, 17 req, 41% before first edit) ; next: 69
-- 2026-12-10 08:45 task 64: done v269 (picLoad drops .ct-frame on load on screen too; true shapes everywhere) ; next: 67
+- 2026-12-10 08:45 task 64: done v269 (picLoad drops .ct-frame on load on screen too; true shapes everywhere) (cost $0.36 sonnet-5-5, 29 req, 31% before first edit) ; next: 67
