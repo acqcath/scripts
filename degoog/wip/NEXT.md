@@ -192,4 +192,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 01:30 reports (1 ⚑): mapped, no release: 1796863632330 (Web Images row small and bleeding past the column's left edge; false 'scrolled while typing' bugs) as new task 60 (same area as claimed 53, so it starts after) ; next: 60
 - 2026-12-10 01:50 reports (1 ⚑): mapped, no release: 1796863713827 (AI box still not like Gemini) onto task 42; its 'push feedback to the task already on it' ask is how mapping already works (NEXT.md text, a running lane sees the edit through lane.sh check, v215), so nothing to build; its Images row bleed is task 60's ; next: 42
 - 2026-12-10 01:40 task 57: done v254 (no "&"->"and" rewrite exists on main: v242 never merged, nothing to revert; never-redo note in GATE) (cost $0.40 sonnet-5-5, 26 req, 69% before first edit) ; next: none
-- 2026-12-10 00:55 task 54: done v255 (blocked on the PC probe, no code change; task now carries [wait:]) ; next: none
+- 2026-12-10 00:55 task 54: done v255 (blocked on the PC probe, no code change; task now carries [wait:]) (cost $0.18 sonnet-5-5, 12 req, 53% before first edit) ; next: none
