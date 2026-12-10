@@ -81,7 +81,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 4. [small] [wait: 3+ sends with job.cost; when: manual] Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`, `job.chars`).
    Once 3+ sends show them (fresh-chat first reports vs later ones), trim flagPick (files/server/09-flags.js) only
    where the numbers show waste; no numbers yet = leave it.
-10. [wait: a `signin` PC note (feed `needsPc`) or Alex says 'sign the PC back in'; when: needsPc~sign] Sign the PC's Claude CLI in from afar
+10. Sign the PC's Claude CLI in from afar
    (big work: gate it). v204 stopped every window on the PC: a signed-out CLI now only shows the note "the PC's Claude CLI
    is signed out ... Say 'sign the PC back in' in the degoog control chat" (key `signin`, autoupdate-job.ps1 `Start-Why`;
    job.txt logs the headless console's screen). Goal: Alex signs it in from his phone, never at the PC. Route to weigh
