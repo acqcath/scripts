@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 03:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:21 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,14 +9,13 @@ Updated Thu 03:19 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 67: v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…. Started Thu 03:17 ET, done by about Thu 03:28 ET.
-- Task 64: ⚑ report 2026-12-10 (id 1796874696729; fixed.json when done; phone 393 px, Images tab, product search): "why…. Started Thu 03:16 ET, done by about Thu 03:28 ET.
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:27 ET.
+- Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:20 ET, done by about Thu 03:33 ET.
+- Task 67: v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…. Started Thu 03:17 ET, done by about Thu 03:29 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:29 ET.
 
 ## Queued next
 
 - **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
-- **images** · task 65 (ready): Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 46 (waiting): Task 45's rest, once v233 runs on the PC. v233 (task 45) made a PC start count only once its chat claims:…
@@ -28,6 +27,7 @@ Updated Thu 03:19 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 03:45 ET · v269 · task 64: picLoad drops .ct-frame on load on screen too; true shapes everywhere
 - Thu 03:30 ET · v268 · task 68: server reads tab via mtType; real-degoog check and task 44 meta/p50 leftover not done: sandbox blocks engines
 - Thu 03:15 ET · v267 · task 39: top box ranked kp > prod > ai, v229 browser memo removed
 - Thu 02:31 ET · v266 · task 44: Round 3: Videos channel · age and videos only, forum comment counts, science journal · year · citations, empty tabs filled, pill keeps typed words; real engines' answer formats unseen: status `meta`…
@@ -35,8 +35,7 @@ Updated Thu 03:19 ET (made by GitHub on every push to main, no Claude, zero toke
 - Wed 23:17 ET · v247 · UTC task 63: already in main: v247 meanQual restored by #512, bun test 265 pass
 - Wed 23:15 ET · v264 · UTC task 60: cost $2.46 opus-5-5, 46 req, 49% before first edit
 - Wed 23:12 ET · v263 · task 66 (zero-token status page): tell Alex: open degoog/STATUS.md on GitHub for status; GitHub rebuilds it on every push to main
-- Wed 23:08 ET · v241 · task 53: checked: v241 cover was undone by v249 on Alex's ask, no-gap rule custom.css:94 holds, typo line fixed by v262, Images flash guard custom.css:132 in place; pixabay on Web = engine variance in…
 
 ## PC
 
-Last status post Thu 03:17 ET, version v267.
+Last status post Thu 03:19 ET, version v268.
