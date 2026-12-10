@@ -582,3 +582,28 @@ test("page: X vs Y compare card from both things' cards, mirrored rows", async (
   expect(cmp.querySelector(".ct-cmp-win")).toBe(null); // no field here has a fixed better direction
   await win.happyDOM.close();
 });
+
+// ⚑ 2026-12-10: the update problem's FAIL row was cut off (the text kept only its last 3000 characters)
+import { issueCut, qsNames } from "../files/index.js";
+test("update issue: a long self-check keeps its head and every FAIL row", () => {
+  const rows = ["2026-12-10T13:23:07", "self-check after updating to abc: 1 FAIL", "Page code   PASS", "Some patch   FAIL  the reason"];
+  for (let i = 0; i < 80; i++) rows.push(`Engine: E${i}   GOOD  ${i} results, 500 ms per search`);
+  rows.push("1 FAIL (clean-titles self-check)");
+  const t = rows.join("\r\n"), c = issueCut(t);
+  expect(t.length).toBeGreaterThan(3000);
+  expect(c.length).toBeLessThanOrEqual(3000);
+  expect(c).toContain("Some patch   FAIL  the reason");
+  expect(c.startsWith("2026-12-10T13:23:07\nself-check after updating")).toBe(true);
+  expect(c).toContain("1 FAIL (clean-titles self-check)");
+  expect(c).toMatch(/\(\d+ more lines cut\)$/);
+  expect(issueCut("short\nFAIL x")).toBe("short\nFAIL x");
+});
+test("questions: kept only when they name what was searched (⚑ 1796924592223)", () => {
+  expect(qsNames("How do acmeo valves work?", "acmeos")).toBe(false);
+  expect(qsNames("How to acmeos art?", "acmeos")).toBe(true);
+  expect(qsNames("What is Acmeos's best feature?", "acmeos")).toBe(true);
+  expect(qsNames("Are graph tools free?", "graph tool")).toBe(true);
+  expect(qsNames("Is the tool free?", "graph tool")).toBe(false);
+  expect(qsNames("why do cats purr loudly at night", "why do cats purr loudly at night sometimes")).toBe(true);
+  expect(qsNames("why do cats purr", "why do cats purr loudly at night sometimes")).toBe(false);
+});

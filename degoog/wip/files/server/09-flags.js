@@ -44,7 +44,20 @@ const readFlags = () => { if (FLAGS) return FLAGS; try { const j = JSON.parse(fs
   if (FLAGS.resend !== FLAG_RESEND) { flagResend(FLAGS, FLAG_RESEND, typeof CT_FIXED === "object" ? CT_FIXED : null); saveFlags(); }
   return FLAGS; };
 const saveFlags = () => { try { fs.writeFileSync(`${flagsFile()}.tmp`, JSON.stringify(FLAGS)); fs.renameSync(`${flagsFile()}.tmp`, flagsFile()); } catch {} };
-const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = st.mtimeMs; const text = fs.readFileSync(issueFile(), "utf8").trim(); return text && t > (readFlags().issueAt || 0) ? { t, text: text.slice(-3000) } : null; } catch { return null; } };
+const flagIssue = () => { try { const st = fs.statSync(issueFile()); const t = st.mtimeMs; const text = fs.readFileSync(issueFile(), "utf8").trim(); return text && t > (readFlags().issueAt || 0) ? { t, text: issueCut(text) } : null; } catch { return null; } };
+// ⚑ 2026-12-10 updateIssue "1 FAIL" with no FAIL row: the text was cut to its LAST 3000 characters, and the self-check's
+// FAIL row (above the engine rows) was the part cut off. Now: the first lines (time, what failed) and every FAIL line
+// always stay; the rest fills up to max in order, and a cut says how many lines it left out.
+export const issueCut = (text, max = 3000) => {
+  const s = String(text || "").replace(/\r\n?/g, "\n");
+  if (s.length <= max) return s;
+  const ls = s.split("\n"), keep = new Set([0, 1, ls.length - 1]);
+  ls.forEach((l, i) => { if (/\bFAIL\b/.test(l)) keep.add(i); });
+  let n = [...keep].reduce((a, i) => a + Math.min(ls[i].length, 400) + 1, 0);
+  for (let i = 0; i < ls.length; i++) if (!keep.has(i) && n + ls[i].length + 1 <= max - 40) { keep.add(i); n += ls[i].length + 1; }
+  const out = ls.filter((_, i) => keep.has(i)).map((l) => l.slice(0, 400)), cut = ls.length - out.length;
+  return (cut ? `${out.join("\n")}\n(${cut} more lines cut)` : out.join("\n")).slice(0, max);
+};
 // ===== Pictures of the screen (NEXT task 36, v236) =====
 // Each ⚑ says how many pictures follow (`shots`, page/06 shotSend); they come as base64 parts through /flagshot and are
 // kept as <DIR>/shots/<flag id>-<closed|open>.png, never in flags.json (nor the repo, nor the status feed). A report

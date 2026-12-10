@@ -114,6 +114,18 @@ statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key
 const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
 globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering
 { const t = setTimeout(statusSoon, 20000); t.unref && t.unref(); const iv = setInterval(statusSoon, 6 * 3600e3); iv.unref && iv.unref(); }
+// ⚑ 1796924592223 (a one-word name's card offered "How do desmo valves work?": the engines' "People also ask" can be
+// about a near-miss word, and the reranker scores it as on topic). A question is kept, for the card's spare lines and
+// the PAA box alike, only when it names what was searched: every word of a short search (1-3 words), at least half of
+// a longer one; a word counts with a plural or possessive ending, never as a shorter or different word.
+const QS_FRAME = new Set("what whats does do did is are was were the a an of how who why when where which can could mean means meaning definition define to in on for it its this that".split(" "));
+const qsWords = (t) => String(t || "").toLowerCase().replace(/['\u2019]s\b/g, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w && !QS_FRAME.has(w));
+export const qsNames = (t, q) => {
+  const qw = [...new Set(qsWords(q))], tw = new Set(qsWords(t));
+  if (!qw.length) return true;
+  const n = qw.filter((w) => tw.has(w) || tw.has(`${w}s`) || tw.has(`${w}es`)).length;
+  return qw.length <= 3 ? n === qw.length : n * 2 >= qw.length;
+};
 export const routes = [
   {
     // ⚑ Save: {q, type, cats, note, ctx, top: [{title, url, snippet}]} is kept until you send -> {n: how many wait}
@@ -356,7 +368,7 @@ export const routes = [
     async handler(req) {
       const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
       let qs = [], sc = null;
-      try { if (!skip(norm(q))) qs = await questions(q); } catch {}
+      try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
       // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
       // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
       if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}

@@ -122,6 +122,17 @@ const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === 
   expect(p2.dups.map((x) => x.url)).toContain("https://m.youtube.com/watch?v=D0LZz3Zxk00");
   for (const f of p2.folds.values()) expect(p2.shown).toContain(f.after);
 });
+test("page plan: a site search's own site stays first over Preferred sites (⚑ 2026-12-10)", () => {
+  // the server's order (navLead put the named site first); the page's Prefer move used to put it under the forum
+  const items = [R("https://acmegraph.com/", "Acmegraph home"), R("https://www.example-forum.com/t/1", "thread one"), R("https://www.example-forum.com/t/2", "thread two"),
+    R("https://acmegraph.com/calc", "Acmegraph calc"), R("https://other.org/x", "other")];
+  const p = C.planPage(items, C.listCtx("acmegraph", psl, { "example-forum.com": "prefer" }));
+  expect(p.shown[0].url).toBe("https://acmegraph.com/");
+  expect(p.shown.slice(1, 3).map((r) => r.site)).toEqual(["example-forum.com", "example-forum.com"]);
+  // a Lowered named site is not lifted; a plain search keeps Prefer first
+  expect(C.planPage(items, C.listCtx("acmegraph", psl, { "example-forum.com": "prefer", "acmegraph.com": "lower" })).shown[0].site).toBe("example-forum.com");
+  expect(C.planPage(items, C.listCtx("graph tools online today", psl, { "example-forum.com": "prefer" })).shown[0].site).toBe("example-forum.com");
+});
 test("no public suffix list: host minus www, never a bare suffix", () => {
   expect(C.regDomain("www.bbc.co.uk", null)).toBe("bbc.co.uk");
   expect(C.regDomain("news.bbc.co.uk", null)).toBe("news.bbc.co.uk");

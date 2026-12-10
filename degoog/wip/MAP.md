@@ -279,7 +279,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :203
   - `doiNames` :207
 
-## server/09-flags.js (319 lines)
+## server/09-flags.js (332 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -290,37 +290,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readFlags` :43
   - `saveFlags` :46
   - `flagIssue` :47
-- **Pictures of the screen (NEXT task 36, v236)** :48
-  - `shotDir` :53
-  - `shotFile` :54
-  - `flagReady` :56
-  - `shotPart` :60
-  - `shotPrune` :84
-  - `shotSeal` :94
-  - `shotOpen` :98
-  - `shotLinks` :104
-  - `ntfyUsed` :124
-  - `shotPut` :125
-  - `flagOpen` :136
-  - `flagCats` :141
-  - `flagCtxClean` :144
-  - `flagSnapClean` :156
-  - `flagLogClean` :164
-  - `flagUrl` :188
-  - `flagPick` :189
-  - `flagPrompt` :226
-  - `enMsgs` :233
-  - `aiAsk` :234
-  - `aiSummaryAsk` :235
-  - `flagCount` :262
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :263
-  - `flagDue` :265
-  - `fixedNews` :268
-  - `flagPrune` :281
-  - `waitsCheck` :287
-  - `pcWrite` :291
-  - `pcListen` :304
-  - `searchSeen` :314
+  - `issueCut` :51
+- **Pictures of the screen (NEXT task 36, v236)** :61
+  - `shotDir` :66
+  - `shotFile` :67
+  - `flagReady` :69
+  - `shotPart` :73
+  - `shotPrune` :97
+  - `shotSeal` :107
+  - `shotOpen` :111
+  - `shotLinks` :117
+  - `ntfyUsed` :137
+  - `shotPut` :138
+  - `flagOpen` :149
+  - `flagCats` :154
+  - `flagCtxClean` :157
+  - `flagSnapClean` :169
+  - `flagLogClean` :177
+  - `flagUrl` :201
+  - `flagPick` :202
+  - `flagPrompt` :239
+  - `enMsgs` :246
+  - `aiAsk` :247
+  - `aiSummaryAsk` :248
+  - `flagCount` :275
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :276
+  - `flagDue` :278
+  - `fixedNews` :281
+  - `flagPrune` :294
+  - `waitsCheck` :300
+  - `pcWrite` :304
+  - `pcListen` :317
+  - `searchSeen` :327
 
 ## server/10-hist.js (119 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -518,7 +519,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodWith` :752
   - `rankPart` :761
 
-## server/12-routes.js (732 lines)
+## server/12-routes.js (744 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -530,54 +531,56 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `statusPush` :81
   - `statusSoon` :114
   - `globalThis.__ctStatusSoon` :115
-  - route `/flag` :121
-  - route `/flagshot` :153
-  - route `/flags` :166
-  - route `/fixednews` :201
-  - route `/vis` :212
-  - route `/status` :225
-  - route `/needs` :236
-  - route `/seen` :249
-  - route `/shape` :255
-  - route `/askai` :261
-  - route `/glance` :267
-  - route `/sumai` :281
-  - route `/aiw` :289
-  - route `/sides` :295
-  - route `/speed` :301
-  - route `/cut` :307
-  - route `/rank` :313
-  - route `/near` :324
-  - route `/fix` :334
-  - route `/qs` :355
-  - route `/relay` :369
-  - route `/sites` :389
-  - route `/why` :407
-  - route `/wd` :412
-  - route `/product` :421
-  - route `/qv` :437
-  - route `/qvs` :445
-  - route `/arch` :454
-  - route `/kp` :462
-  - route `/kpvs` :472
-  - route `/ctx` :483
-  - route `/sports` :494
-  - route `/cmu` :502
-  - route `/eol` :510
-  - route `/aiimg` :520
-  - route `/seo` :530
-  - route `/history` :541
-  - route `/import` :551
-  - route `/delete` :557
-  - route `/refind` :563
-  - route `/rec` :569
-  - route `/prefs` :574
-  - route `/spd` :580
-  - route `/rkp` :586
-  - route `/perf` :592
-  - route `/learn` :608
-  - route `/yt` :621
-  - route `/hd` :631
+  - `qsWords` :122
+  - `qsNames` :123
+  - route `/flag` :133
+  - route `/flagshot` :165
+  - route `/flags` :178
+  - route `/fixednews` :213
+  - route `/vis` :224
+  - route `/status` :237
+  - route `/needs` :248
+  - route `/seen` :261
+  - route `/shape` :267
+  - route `/askai` :273
+  - route `/glance` :279
+  - route `/sumai` :293
+  - route `/aiw` :301
+  - route `/sides` :307
+  - route `/speed` :313
+  - route `/cut` :319
+  - route `/rank` :325
+  - route `/near` :336
+  - route `/fix` :346
+  - route `/qs` :367
+  - route `/relay` :381
+  - route `/sites` :401
+  - route `/why` :419
+  - route `/wd` :424
+  - route `/product` :433
+  - route `/qv` :449
+  - route `/qvs` :457
+  - route `/arch` :466
+  - route `/kp` :474
+  - route `/kpvs` :484
+  - route `/ctx` :495
+  - route `/sports` :506
+  - route `/cmu` :514
+  - route `/eol` :522
+  - route `/aiimg` :532
+  - route `/seo` :542
+  - route `/history` :553
+  - route `/import` :563
+  - route `/delete` :569
+  - route `/refind` :575
+  - route `/rec` :581
+  - route `/prefs` :586
+  - route `/spd` :592
+  - route `/rkp` :598
+  - route `/perf` :604
+  - route `/learn` :620
+  - route `/yt` :633
+  - route `/hd` :643
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -1079,7 +1082,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :94
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :149
 
-## core.js (834 lines)
+## core.js (838 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1112,88 +1115,88 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `hostOf` :250
   - `acctOf` :257
   - `planPage` :261
-  - `plainWords` :332
-  - `copyKey` :333
-  - `within` :334
-  - `sameCopy` :335
-  - `bag` :339
-  - `jaccard` :340
-  - `vidWords` :346
-  - `contentAsk` :351
-  - `vidSimilar` :352
-  - `varietyOrder` :353
-- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :367
-  - `unblockText` :372
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :377
-  - `staleBest` :382
-  - `snipWords` :390
-  - `overlap` :397
-  - `seoSigns` :401
-  - `seoSure` :424
-  - `seoVerdict` :425
-  - `betaAbove` :427
-- **Paywall tag** :429
-  - `paywalled` :434
-- **Snippet cleanup** :436
-  - `cleanSnippet` :440
-  - `doiPublisher` :450
-  - `joinBroken` :461
-  - `tidyText` :473
-  - `dateLabel` :501
-- **Round 3 source lines (task 44)** :507
-  - `shortCount` :509
-  - `ageShort` :517
-  - `commentCut` :531
-  - `commentLabel` :537
-  - `sciBits` :539
-  - `relDate` :541
-- **Patterns ("paste anything")** :552
-  - `upsValid` :554
-  - `isbnValid` :561
-  - `cmuCourse` :568
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :580
-  - `tabLow` :590
-  - `kindHost` :603
-  - `kindSet` :604
-  - `listKinds` :605
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :610
-- **Dictionary pages: dropped unless the search asks about the word** :615
-  - `dictAsk` :630
-  - `dictOff` :632
-  - `relToks` :639
-  - `qToks` :647
-  - `relWords` :649
-  - `relIdent` :654
-  - `relHit` :655
-  - `matchShare` :656
-  - `qOnly` :663
-  - `answerAsk` :674
-  - `answers` :675
-  - `namesIt` :684
-  - `relJudgeable` :691
-  - `relCore` :695
-  - `related` :702
-  - `mediaWeak` :708
-  - `mediaWeakFold` :713
-  - `topicToks` :719
-  - `topicOf` :720
-  - `tidyTitle` :732
-  - `fmtShares` :742
-  - `boxWorth` :743
-  - `blockPick` :752
-  - `boxSpot` :766
-  - `boxAt` :767
-  - `cutMedian` :773
-  - `blockGo` :774
-  - `blockShare` :777
-- **M4: answer shape and contested check, from the needs call** :778
-  - `shapePick` :780
-  - `questionStyle` :787
-  - `prodShow` :791
-  - `resultsSubject` :796
-  - `cardOff` :811
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :817
-  - `aiSize` :827
+  - `plainWords` :336
+  - `copyKey` :337
+  - `within` :338
+  - `sameCopy` :339
+  - `bag` :343
+  - `jaccard` :344
+  - `vidWords` :350
+  - `contentAsk` :355
+  - `vidSimilar` :356
+  - `varietyOrder` :357
+- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :371
+  - `unblockText` :376
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :381
+  - `staleBest` :386
+  - `snipWords` :394
+  - `overlap` :401
+  - `seoSigns` :405
+  - `seoSure` :428
+  - `seoVerdict` :429
+  - `betaAbove` :431
+- **Paywall tag** :433
+  - `paywalled` :438
+- **Snippet cleanup** :440
+  - `cleanSnippet` :444
+  - `doiPublisher` :454
+  - `joinBroken` :465
+  - `tidyText` :477
+  - `dateLabel` :505
+- **Round 3 source lines (task 44)** :511
+  - `shortCount` :513
+  - `ageShort` :521
+  - `commentCut` :535
+  - `commentLabel` :541
+  - `sciBits` :543
+  - `relDate` :545
+- **Patterns ("paste anything")** :556
+  - `upsValid` :558
+  - `isbnValid` :565
+  - `cmuCourse` :572
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :584
+  - `tabLow` :594
+  - `kindHost` :607
+  - `kindSet` :608
+  - `listKinds` :609
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :614
+- **Dictionary pages: dropped unless the search asks about the word** :619
+  - `dictAsk` :634
+  - `dictOff` :636
+  - `relToks` :643
+  - `qToks` :651
+  - `relWords` :653
+  - `relIdent` :658
+  - `relHit` :659
+  - `matchShare` :660
+  - `qOnly` :667
+  - `answerAsk` :678
+  - `answers` :679
+  - `namesIt` :688
+  - `relJudgeable` :695
+  - `relCore` :699
+  - `related` :706
+  - `mediaWeak` :712
+  - `mediaWeakFold` :717
+  - `topicToks` :723
+  - `topicOf` :724
+  - `tidyTitle` :736
+  - `fmtShares` :746
+  - `boxWorth` :747
+  - `blockPick` :756
+  - `boxSpot` :770
+  - `boxAt` :771
+  - `cutMedian` :777
+  - `blockGo` :778
+  - `blockShare` :781
+- **M4: answer shape and contested check, from the needs call** :782
+  - `shapePick` :784
+  - `questionStyle` :791
+  - `prodShow` :795
+  - `resultsSubject` :800
+  - `cardOff` :815
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :821
+  - `aiSize` :831
 
 ## answers.js (1295 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
