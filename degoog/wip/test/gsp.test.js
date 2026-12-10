@@ -45,6 +45,13 @@ test("gspBacked: Google corrects AND the results back it; a word the web knows a
   expect(S.gspBacked("how tomake pancakes", "how to make pancakes", hm, common)).toBe("how to make pancakes");
   // fewer than 5 results: no opinion
   expect(S.gspBacked("sikology degree", "psychology degree", few("psychology").slice(0, 4), common)).toBe(null);
+  // task 78: why it was refused, for the probe's `gb`
+  const w = (q, to, rs) => { const o = {}; S.gspBacked(q, to, rs, common, o); return o.why; };
+  expect(w("sikology degree", "psychology degree", few("psychology").slice(0, 4))).toBe("docs4");
+  expect(w("peace of mind", "piece of mind", pc)).toBe("common:peace");
+  expect(w("where to by shoes", "where to buy shoes", pc)).toBe("short:by");
+  expect(w("sikology degree", "psychology degree", few("biology"))).toMatch(/^t0c0:sikology$/);
+  expect(w("sikology degree", "psychology degree", few("psychology"))).toMatch(/^t0c\d+$/);
 });
 
 test("Startpage Web is wrapped only to read Google's correction; meantSwap switches on it with the undo line", async () => {
@@ -81,10 +88,11 @@ test("Startpage Web is wrapped only to read Google's correction; meantSwap switc
 test("m75: the misspelling set runs on the PC and reports Google's correction and what degoog searched", () => {
   expect(S.MEAS.m75.q.length).toBe(38);
   expect(S.MEAS.m75.q.filter((q) => S.MEAS.m75.e[q] !== q).length).toBe(27);
-  expect(S.measTypo("grookie pokemon", { ctMeant: { q: "grookie pokemon", to: "grookey pokemon" } }, "grookey pokemon")).toMatch(/^ok g:\S+ d:grookey pokemon$/);
+  expect(S.measTypo("grookie pokemon", { ctMeant: { q: "grookie pokemon", to: "grookey pokemon" } }, "grookey pokemon")).toMatch(/^ok g:\S+ d:grookey pokemon( b:\S+)?$/);
   expect(S.measTypo("zenodo", {}, "zenodo")).toBe("ok g:- d:zenodo");
   expect(S.measTypo("loose weight fast", {}, "lose weight fast")).toBe("x g:- d:loose weight fast");
   const st = S.probeStatus().m75;
-  expect(st.v).toBe("v1");
+  expect(st.v).toBe("v2");
   expect(st.n).toBe(0);
+  expect(st.gb).toEqual({});
 });

@@ -177,7 +177,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :243
   - `seoListStatus` :255
 
-## server/07-typo.js (783 lines)
+## server/07-typo.js (793 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -240,8 +240,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `gspPut` :707
   - `gspGet` :719
   - `_gspClear` :720
-  - `gspBacked` :722
-  - `meantSwap` :748
+  - `gspWhy` :722
+  - `gspBacked` :725
+  - `meantSwap` :754
 
 ## server/08-vision.js (216 lines)
   - `_setVis` :6
@@ -646,7 +647,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `actwKick` :68
   - `actwStatus` :69
 
-## server/16-probe.js (235 lines)
+## server/16-probe.js (236 lines)
   - `prNorm` :38
   - `_probeSet` :43
   - `probeKind` :46
@@ -663,18 +664,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `probeSearch` :83
   - `probeRun` :88
   - `measTypo` :151
-  - `measNew` :158
-  - `_measReset` :160
-  - `measPut` :161
-  - `measHost` :162
-  - `measSearch` :163
-  - `measScore` :168
-  - `measTop` :170
-  - `measImg` :176
-  - `measRun` :191
-  - `measStatus` :221
-  - `probeKick` :229
-  - `probeStatus` :234
+  - `measNew` :159
+  - `_measReset` :161
+  - `measPut` :162
+  - `measHost` :163
+  - `measSearch` :164
+  - `measScore` :169
+  - `measTop` :171
+  - `measImg` :177
+  - `measRun` :192
+  - `measStatus` :222
+  - `probeKick` :230
+  - `probeStatus` :235
 
 ## server/17-thumbs.js (103 lines)
   - `thDir` :15

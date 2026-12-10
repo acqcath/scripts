@@ -130,7 +130,7 @@ export const MEAS = {
 //   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
 //   Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
 //   would win. Public made-up searches, never Alex's.
-MEAS.m75 = { v: "v1", type: "web", e: {
+MEAS.m75 = { v: "v2", type: "web", e: {
   "recieve pakage tracking": "receive package tracking", "accomodation rome": "accommodation rome",
   "definately maybe album": "definitely maybe album", "seperate bank acount": "separate bank account",
   "restraunt near times square": "restaurant near times square", "begginer guitar chords": "beginner guitar chords",
@@ -151,7 +151,8 @@ MEAS.m75.q = Object.keys(MEAS.m75.e);
 export const measTypo = (q, j, want) => {
   const qn = norm(q), pre = (_fix.get(qn) || {}).fix || (j && j.ctFix && j.ctFix.j && j.ctFix.j.fix) || "";
   const end = norm((j && j.ctMeant && j.ctMeant.to) || pre || qn), g = gspGet(pre || qn) || "";
-  return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}`;
+  const b = g ? gspWhy(pre || qn) : ""; // task 78: why Google's correction was or wasn't used
+  return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}${b ? ` b:${b}` : ""}`;
 };
 export const MEAS_EXP = 0.05, MEAS_LQ = 0.1;
 const MEAS_Z = { exp: "explicit nude pornographic image", lq: "blurry pixelated low quality image" };
@@ -221,7 +222,7 @@ export const measRun = async (search = measSearch, score = measScore) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   if (id === "m54") return { v: R.v, n: R.n, ...R.s };
-  if (id === "m75") { const v = Object.values(R.s); return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, ...R.s }; }
+  if (id === "m75") { const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]])); return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s }; }
   const sh = (k) => (R.img ? Math.round((R[k] / R.img) * 1000) / 10 : 0);
   return { v: R.v, n: R.n, img: R.img, ...(R.img ? { pct: `off ${sh("off")} weak ${sh("weak")} nul ${sh("nul")} lq ${sh("lq")} exp ${sh("exp")} expOn ${sh("expOn")}` } : {}), mx: R.mx };
 };

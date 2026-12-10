@@ -717,29 +717,35 @@ export const gspPut = (q, j) => {
   return g.to;
 };
 export const gspGet = (q) => { const x = GSP.get(norm(q)); return x && Date.now() - x.t < GSP_MS ? x.to : null; };
-export const _gspClear = () => GSP.clear(); // tests
+export const _gspClear = () => { GSP.clear(); GSPW.clear(); }; // tests
+const GSPW = new Map(); // task 78: norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
+export const gspWhy = (q) => GSPW.get(norm(q)) || "";
 // Google's correction `to` for the search `q`, kept only when the results back it (null otherwise)
-export const gspBacked = (q, to, rs, common = meantCommon) => {
+// task 78: `out.why` says which check refused it (the probe's `gb`: docsN, spc, common:<w>, short:<w>, t<n>c<n>:<w>)
+export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
   const qn = norm(q), docs = meantDocs(rs);
-  if (!to || docs.length < 5) return null;
+  if (!to || docs.length < 5) { out.why = `docs${docs.length}`; return null; }
   const has = (w) => docs.filter((d) => d.has(w) || (!w.includes(" ") && [...d].some((y) => y.includes(" ") && y.replace(/ /g, "") === w))).length;
   const a = qn.split(" "), b = norm(to).split(" ");
   const typedOk = (w) => w.length >= 3 && !/[\d"]/.test(w) && !learned.keep[w] && !KEPT.has(w);
   if (a.length !== b.length) { // spacing: "face book" -> "facebook", "lookup" -> "look up"
-    if (a.join("") !== b.join("")) return null;
+    if (a.join("") !== b.join("")) { out.why = "spc"; return null; }
     const gone = a.filter((w) => !b.includes(w)), came = b.filter((w) => !a.includes(w));
     const tp = gone.join(" "), cp = came.join(" ");
-    if (!gone.length || !came.length || !gone.every(typedOk) || (gone.length === 1 && common(gone[0]))) return null;
+    if (!gone.length || !came.length || !gone.every(typedOk) || (gone.length === 1 && common(gone[0]))) { out.why = "spc"; return null; }
     const tn = docs.filter((d) => d.has(tp)).length, cn = has(cp); // the typed spacing itself, exactly
+    out.why = `t${tn}c${cn}`;
     return tn <= 1 && cn >= 3 && cn >= 3 * tn ? b.join(" ") : null;
   }
   let changed = 0;
   for (let i = 0; i < a.length; i++) {
     if (a[i] === b[i]) continue;
     changed++;
-    if (!typedOk(a[i]) || common(a[i])) return null; // a word the web knows as typed stays
+    if (!typedOk(a[i])) { out.why = `short:${a[i].slice(0, 20)}`; return null; }
+    if (common(a[i])) { out.why = `common:${a[i].slice(0, 20)}`; return null; } // a word the web knows as typed stays
     const tn = has(a[i]), cn = has(b[i]);
-    if (tn > 1 || cn < 3 || cn < 3 * tn) return null;
+    out.why = `t${tn}c${cn}`;
+    if (tn > 1 || cn < 3 || cn < 3 * tn) { out.why += `:${a[i].slice(0, 20)}`; return null; }
   }
   return changed ? b.join(" ") : null;
 };
@@ -751,7 +757,11 @@ export const meantSwap = async (result, query, params, hs) => {
   const rs = result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url }));
   let m = meantFrom(qn, rs), via = "results";
   if (!probeKind(query)) MEANT.n++; // v205: probe/self-check searches aren't Alex's typing
-  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs); if (b) { m = b; via = "google"; } } // task 75
+  const gw = {};
+  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } } // task 75
+  else gw.why = "res"; // the results alone said it
+  if (GSPW.size > 300) GSPW.clear();
+  GSPW.set(qn, gw.why || "");
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
   const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);
