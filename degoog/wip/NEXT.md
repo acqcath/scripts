@@ -217,4 +217,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-10 08:30 task 70: done v274 (16-probe.js MEAS sets: 54's 3 searches + 32 generic Images searches run by the PC itself once per set version, feed probe.m54 / probe.m65; waits now when: probe.m54.n>=3 / probe.m65.n>=30) (cost $2.08 opus-5-5, 42 req, 61% before first edit) ; next: none (54 and 65 start when the PC's counts land)
 - 2026-12-10 08:37 task 65: done v275 (no task-65 code: task 70's v274 shipped the PC Images probe while this lane built the same, discarded; fixed thumbs.test leak that failed bun test in every cloud lane; 65 stays open, waits on probe.m65) (cost $2.27 opus-5-5, 51 req, 47% before first edit) ; next: none
 - 2026-12-10 08:50 task 41: done v276 (Round 2 rule 13: card ✦ = AI answer about it in place with back arrow, retry once + Load again; test in flag.test) (cost $1.69 opus-5-5, 29 req, 48% before first edit) ; next: 41
-- 2026-12-10 08:54 task 73: done v277 ; next: none
+- 2026-12-10 08:54 task 73: done v277 (cost $2.45 opus-5-5, 37 req, 59% before first edit) ; next: none
