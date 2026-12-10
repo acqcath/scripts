@@ -255,8 +255,6 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 @media (max-width: 767px) {
   /* Same 8px margin on both sides of the screen (the right column ran into the edge) */
   #results-layout.media-mode, #results-layout.media-mode #results-main { padding-inline: 0 !important; margin-inline: 0 !important; max-width: none !important; width: 100% !important; box-sizing: border-box !important; }
-  /* v237: degoog's own placeholder (before ours replaces it) never shows more than the phone's 3 columns */
-  .skeleton-image-grid:not([data-ct-skel]) > :nth-child(n+4) { display: none !important; }
   :is(.image-grid, .skeleton-image-grid) { gap: 4px !important; padding: 8px 8px 24px !important; margin: 0 !important; width: 100% !important; box-sizing: border-box !important; }
   .image-column { gap: 10px !important; }
   .image-thumb-wrap { background: var(--bg-light) !important; }
@@ -1061,6 +1059,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* Loading placeholders in the shape of what comes (script.js skel): measured rows for list tabs, the real grid for
    Images; pictures keep the same shimmer until they've loaded and the image AI answered, then fade in */
 .skeleton-results.ct-skel-m { display: block !important; gap: 0 !important; }
+/* v258 (task 50, ⚑ 1796781129661: "the thing that shows up right before image ... i dont want it to ever even appear"):
+   degoog's own placeholder (grey cards, its 4-6 column picture grid) never paints: until the page has drawn ours in
+   its place it takes its room but shows nothing, so the only waiting look anyone sees is ours */
+:is(.skeleton-results, .skeleton-image-grid):not([data-ct-skel]) > * { visibility: hidden !important; }
 .ct-skc { position: relative; }
 .ct-skb { position: absolute; }
 .ct-skt { display: inline-block; height: .72em; vertical-align: middle; border-radius: 4px; }

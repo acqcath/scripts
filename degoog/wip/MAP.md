@@ -665,37 +665,37 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :250
   - `junk` :261
 
-## page/02-list.js (586 lines)
+## page/02-list.js (590 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
   - `takeSites` :21
   - `sitePrefs` :31
   - `tabPass` :38
-  - `ufNew` :74
-  - `ufFlag` :76
-  - `ufAdd` :77
-  - `ufRow` :78
-  - `ufCheck` :105
-  - `aiAbout` :127
-  - `aiKeep` :132
-  - `relPass` :134
-  - `forumPass` :199
-  - `forumLab` :228
-  - `listPass` :234
-  - `siteBox` :295
-  - `foldPass` :318
-  - `canHD` :393
-  - `sizeHint` :405
-  - `lowres` :413
-  - `hdImg` :414
-  - `newsPic` :462
-  - `picKey` :481
-  - `hang` :493
-  - `row` :504
-  - `aiImg` :585
+  - `ufNew` :78
+  - `ufFlag` :80
+  - `ufAdd` :81
+  - `ufRow` :82
+  - `ufCheck` :109
+  - `aiAbout` :131
+  - `aiKeep` :136
+  - `relPass` :138
+  - `forumPass` :203
+  - `forumLab` :232
+  - `listPass` :238
+  - `siteBox` :299
+  - `foldPass` :322
+  - `canHD` :397
+  - `sizeHint` :409
+  - `lowres` :417
+  - `hdImg` :418
+  - `newsPic` :466
+  - `picKey` :485
+  - `hang` :497
+  - `row` :508
+  - `aiImg` :589
 
-## page/03-images.js (432 lines)
+## page/03-images.js (428 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -704,25 +704,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `visQueue` :31
   - `visFlush` :41
   - `visKey` :56
-  - `visRow` :58
-  - `visApply` :63
-  - `mediaRel` :85
-  - `mediaFold` :114
-  - `mediaFoldAdd` :129
-  - `mediaEnd` :140
-  - `mediaSeen` :154
-  - `recBack` :171
-  - `recLeft` :176
-  - `previewPass` :223
-  - `relatedStrip` :237
-  - `relOk` :284
-  - `vidInfo` :294
-  - `vidStack` :301
-  - `imgDup` :327
-  - `card` :337
-  - `slugTitle` :390
-  - `handle` :402
-  - `scan` :411
+  - `visApply` :60
+  - `mediaRel` :81
+  - `mediaFold` :110
+  - `mediaFoldAdd` :125
+  - `mediaEnd` :136
+  - `mediaSeen` :150
+  - `recBack` :167
+  - `recLeft` :172
+  - `previewPass` :219
+  - `relatedStrip` :233
+  - `relOk` :280
+  - `vidInfo` :290
+  - `vidStack` :297
+  - `imgDup` :323
+  - `card` :333
+  - `slugTitle` :386
+  - `handle` :398
+  - `scan` :407
 
 ## page/04-early.js (394 lines)
   - `bangFor` :5
@@ -922,16 +921,18 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `productPass` :322
   - `sideRow` :373
 
-## page/11-init.js (172 lines)
+## page/11-init.js (193 lines)
   - `tabKind` :2
   - `tabKeep` :3
   - `passReset` :31
   - `globalThis.__ctPass` :32
-  - `enterPass` :42
-  - `safe` :53
-  - `tabRescue` :58
-  - `init` :73
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :128
+  - `enterKey` :48
+  - `enterSeen` :54
+  - `enterPass` :62
+  - `safe` :74
+  - `tabRescue` :79
+  - `init` :94
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :149
 
 ## core.js (784 lines)
 - **Sites: registrable domain via the public suffix list** :4
@@ -1171,7 +1172,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1220 lines)
+## custom.css (1222 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1203,108 +1204,109 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Phones :185
 - Hide the empty info-panel placeholders (results and AI summary still show loading) :249
 - Phones :252
-- ===== Tabs ====================================================== :271
-- Images :277
-- First result sits a bit closer to the tabs :284
-- Site icon that failed to load (degoog swaps in a letter) :291
-- Link line stays calm :293
-- Phones :298
-- Thumbnails :312
-- AI summary "Read more" :315
-- Science :318
-- Forums :328
-- News = Google/Apple News cards :340
-- News stories with no picture :405
-- Videos :410
-- ===== Interaction (beyond Google) ================================ :439
-- phones :446
-- ===== Platform polish ============================================ :459
-- Mac :461
-- iPhone :467
-- AI summary :473
-- AI summary sources, Google AI Overview style :476
-- Show less :483
-- Key phrases :490
-- ===== Instant answers (define, time, weather, math, every ! command) ====== :497
-- Time :514
-- Weather :520
-- Math :536
-- Define (def / define word) :546
-- PC :561
-- Result menu :564
-- People also ask :578
-- The answer (v147 ⚑ "the answers' UI") :587
-- Sitelinks, Discussions and forums, Videos, Top stories :604
-- Discussions :619
-- no dead strip between a list and its "More …" button :621
-- Videos and Top stories :630
-- Sitelinks :656
-- Narrow windows with a mouse :664
-- Tools :679
-- ⚑ Flag :686
-- eight short choices in an even two-column grid, the same on phone and PC (v117) :708
-- Phone (touch) :718
-- ===== Answer card (local answers) :747
-- v226 (task 18; Alex v187 :750
-- Featured snippet :764
-- v150 :766
-- v161 ⚑ snippet card :775
-- v178 ⚑ (a tap on its edge missed it) :787
-- v188 top-box formats (design canvas "degoog snippet formats") :797
-- v191 ⚑ (393 px iPhone :805
-- ===== AI summary spot :832
-- The panel over the 3 lines :849
-- Opened with ⌄ (your tap) :857
-- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :862
-- CMU card details :865
-- Sports card :872
-- Knowledge panel (spec 3) :889
-- Glance card (v104) :897
-- Same-shape results (spec 8) :918
-- "Only reddit :920
-- "Open archived copy" :923
-- Images row (spec 12) :927
-- Quick view :935
-- Meaning switcher (v105) :948
-- the glance card's meanings (v135) :954
-- Ask AI in the glance card (v140) :956
-- Site icons are back (user, 2026-11-23) :974
-- Menu lines are tap targets :977
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :980
-- Line breaks, the middle ground (v146 ⚑) :993
-- Phones :1004
-- Image/video preview :1010
-- Preview (v108, every tab with one, phone and PC) :1014
-- PC :1019
-- Image AI :1023
-- v132 :1025
-- ===== M4 :1030
-- CJK opening bracket first in a title or snippet :1057
-- Loading placeholders in the shape of what comes (script :1061
-- v237 ⚑ "loading screens not unified across all tabs" :1068
-- A picture tile's frame before (and, on screen, after) its picture arrives :1078
-- v238 ⚑ (1796796760756 :1080
-- "Fixed" note (page/06 fixedNote) :1088
-- The tab row and the Tools fields under it always sit above the results for taps :1099
-- v161 :1102
-- v187 ⚑ (the user :1107
-- Settings page (v206, NEXT task 12) :1113
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1118
-- Top box :1121
-- Facts :1137
-- AI spot :1146
-- Meaning chips :1150
-- Related searches :1157
-- Box headings ("More from <site>", Discussions, Videos :1166
-- Wide windows (v210, task 13e :1172
-- v212 (SNIPPETS 2026-12-06 picks) :1178
-- v222 :1183
-- ===== v229 (DESIGN :1196
-- headings :1205
-- titles :1207
-- the name line mixes the title and body sizes :1210
-- body :1214
-- meta :1218
+- ===== Tabs ====================================================== :269
+- Images :275
+- First result sits a bit closer to the tabs :282
+- Site icon that failed to load (degoog swaps in a letter) :289
+- Link line stays calm :291
+- Phones :296
+- Thumbnails :310
+- AI summary "Read more" :313
+- Science :316
+- Forums :326
+- News = Google/Apple News cards :338
+- News stories with no picture :403
+- Videos :408
+- ===== Interaction (beyond Google) ================================ :437
+- phones :444
+- ===== Platform polish ============================================ :457
+- Mac :459
+- iPhone :465
+- AI summary :471
+- AI summary sources, Google AI Overview style :474
+- Show less :481
+- Key phrases :488
+- ===== Instant answers (define, time, weather, math, every ! command) ====== :495
+- Time :512
+- Weather :518
+- Math :534
+- Define (def / define word) :544
+- PC :559
+- Result menu :562
+- People also ask :576
+- The answer (v147 ⚑ "the answers' UI") :585
+- Sitelinks, Discussions and forums, Videos, Top stories :602
+- Discussions :617
+- no dead strip between a list and its "More …" button :619
+- Videos and Top stories :628
+- Sitelinks :654
+- Narrow windows with a mouse :662
+- Tools :677
+- ⚑ Flag :684
+- eight short choices in an even two-column grid, the same on phone and PC (v117) :706
+- Phone (touch) :716
+- ===== Answer card (local answers) :745
+- v226 (task 18; Alex v187 :748
+- Featured snippet :762
+- v150 :764
+- v161 ⚑ snippet card :773
+- v178 ⚑ (a tap on its edge missed it) :785
+- v188 top-box formats (design canvas "degoog snippet formats") :795
+- v191 ⚑ (393 px iPhone :803
+- ===== AI summary spot :830
+- The panel over the 3 lines :847
+- Opened with ⌄ (your tap) :855
+- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :860
+- CMU card details :863
+- Sports card :870
+- Knowledge panel (spec 3) :887
+- Glance card (v104) :895
+- Same-shape results (spec 8) :916
+- "Only reddit :918
+- "Open archived copy" :921
+- Images row (spec 12) :925
+- Quick view :933
+- Meaning switcher (v105) :946
+- the glance card's meanings (v135) :952
+- Ask AI in the glance card (v140) :954
+- Site icons are back (user, 2026-11-23) :972
+- Menu lines are tap targets :975
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :978
+- Line breaks, the middle ground (v146 ⚑) :991
+- Phones :1002
+- Image/video preview :1008
+- Preview (v108, every tab with one, phone and PC) :1012
+- PC :1017
+- Image AI :1021
+- v132 :1023
+- ===== M4 :1028
+- CJK opening bracket first in a title or snippet :1055
+- Loading placeholders in the shape of what comes (script :1059
+- v258 (task 50, ⚑ 1796781129661 :1062
+- v237 ⚑ "loading screens not unified across all tabs" :1070
+- A picture tile's frame before (and, on screen, after) its picture arrives :1080
+- v238 ⚑ (1796796760756 :1082
+- "Fixed" note (page/06 fixedNote) :1090
+- The tab row and the Tools fields under it always sit above the results for taps :1101
+- v161 :1104
+- v187 ⚑ (the user :1109
+- Settings page (v206, NEXT task 12) :1115
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1120
+- Top box :1123
+- Facts :1139
+- AI spot :1148
+- Meaning chips :1152
+- Related searches :1159
+- Box headings ("More from <site>", Discussions, Videos :1168
+- Wide windows (v210, task 13e :1174
+- v212 (SNIPPETS 2026-12-06 picks) :1180
+- v222 :1185
+- ===== v229 (DESIGN :1198
+- headings :1207
+- titles :1209
+- the name line mixes the title and body sizes :1212
+- body :1216
+- meta :1220
 
 ## vision/app.py (302 lines)
   - `load` :21

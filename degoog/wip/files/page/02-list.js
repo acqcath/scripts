@@ -34,7 +34,7 @@ let LP = null;
 // News / Science / Forums: off-kind results (core tabLow) move to the end of the batch degoog just inserted, before
 // paint; the same title twice from one site shows once. Web keeps everything (listPass does its own ordering).
 const tabPlanned = new WeakSet();
-let TP = { key: "", seen: new Map(), titles: new Set() };
+let TP = { key: "", seen: new Map(), titles: new Map() };
 const tabPass = () => {
   if (webTab) return;
   let tab = "";
@@ -45,7 +45,10 @@ const tabPass = () => {
   const fresh = [...list.children].filter((el) => el.classList.contains("result-item") && !tabPlanned.has(el));
   if (!fresh.length) return;
   const key = searchId();
-  if (TP.key !== key) TP = { key, seen: new Map(), titles: new Set() };
+  // titles: host|title -> the element showing it. v258 (task 50, ⚑ 1796781129661: "everything disappeared for a sec ...
+  // absolutely blank results"): degoog drawing the same search's results again (new elements) found every title
+  // "already shown" by the elements it had just removed and hid them all. A copy is only a copy of one still on the page.
+  if (TP.key !== key) TP = { key, seen: new Map(), titles: new Map() };
   const low = [];
   for (const el of fresh) {
     tabPlanned.add(el);
@@ -55,8 +58,9 @@ const tabPass = () => {
     let h = "";
     try { h = new URL(el.dataset.resultUrl || a.href).hostname.replace(/^www\./, ""); } catch {}
     const t = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-    if (TP.titles.has(`${h}|${t}`)) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
-    TP.titles.add(`${h}|${t}`);
+    const was = TP.titles.get(`${h}|${t}`);
+    if (was && was !== el && was.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
+    TP.titles.set(`${h}|${t}`, el);
     // Off-kind for this tab, or about something else entirely (no word of the search anywhere in it): moves down
     if (CT.tabLow(tab, h, a.textContent, TP.seen)) low.push(el);
   }

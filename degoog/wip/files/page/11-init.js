@@ -39,6 +39,26 @@ globalThis.__ctPass = () => ({ batches: BATCHES, ms: Object.fromEntries(PASS_MS)
 // stays steady by request; skeletons and grids (containers) never animate.
 const ENTERED = new WeakSet();
 const ENTER_SEL = "#results-list > *, #results-list :is(.image-card, .video-card), #at-a-glance > *, #sidebar-col > *";
+// v258 (task 50, ⚑ 1796781129661: "everything disappeared for a sec and only web showed ... then it resolved"): degoog
+// redraws a search's results as NEW elements (a retry or a page's results drawn again, a result whose data changed,
+// glance/sidebar panels drawn again), and each new element faded in from nothing, so the whole page went blank under
+// the tab row for ~0.4 s although nothing had changed. What this search already showed is never faded in again: it's
+// known by what it is (result address, block kind), not by which element holds it.
+const ENTERK = { key: "", seen: new Set() };
+const enterKey = (el) => {
+  const u = el.dataset.resultUrl || el.querySelector?.("a[href^='http']")?.getAttribute("href") || "";
+  const box = el.closest("#results-list, #at-a-glance, #sidebar-col")?.id || "";
+  const cls = [...el.classList].filter((c) => !/^(ct-in|result-stream-in|selected|active)$/.test(c)).sort().join(".");
+  return `${box}|${cls}|${u}`;
+};
+const enterSeen = (el) => {
+  const id = searchId();
+  if (ENTERK.key !== id) { ENTERK.key = id; ENTERK.seen.clear(); }
+  const k = enterKey(el);
+  if (ENTERK.seen.has(k)) return true;
+  ENTERK.seen.add(k);
+  return false;
+};
 const enterPass = () => {
   let n = 0;
   for (const el of document.querySelectorAll(ENTER_SEL)) {
@@ -47,6 +67,7 @@ const enterPass = () => {
     ENTERED.add(el);
     el.classList.remove("result-stream-in");
     if (el.id === "ct-fix" || el.style.display === "none" || el.classList.contains("ct-in") || el.classList.contains("no-results") || /skeleton|ct-sk|^(image|video)-grid$|media-scroll-sentinel/.test(el.className)) continue;
+    if (enterSeen(el)) continue; // shown before in this search: drawn again in place, no second entrance
     fadeIn(el, n++);
   }
 };

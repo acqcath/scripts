@@ -54,12 +54,9 @@ const visFlush = () => {
   Promise.all([need.length ? visAsk(q0, need) : null, ...new Set(urls.map((u) => VS.w.get(u)).filter(Boolean))]).then(fin);
 };
 const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = key; VS.p.clear(); VS.w.clear(); VS.q = []; } };
-// Web's Images row: pictures the AI sees as off-topic leave the row (also when the score comes after the row is drawn)
-const visRow = () => {
-  const th = visThr();
-  if (!th) return;
-  for (const a of document.querySelectorAll(".ct-imgs .ct-im[data-ct-v]")) { const p = VS.p.get(a.dataset.ctV); if (typeof p === "number" && p < th.low && !a.querySelector("img.ct-on")) a.remove(); } // a picture already showing stays (v132)
-};
+// Web's Images row: a picture the AI already judged off-topic is never drawn (page/08). v258 (task 50, ⚑ 1796781129661:
+// "i dont want it to ever even appear, i dont want it hidden every time"): one scored later is no longer pulled out of
+// the drawn row: its tile had already shown as an empty box, then vanished. What the row shows stays.
 const visApply = () => {
   const th = visThr();
   if (!th) return;
@@ -79,7 +76,6 @@ const visApply = () => {
     if (fold.length) { for (const el of fold) { el.style.display = "none"; el.dataset.ctUnrel = "1"; } mediaFoldAdd(kind, fold); }
     else if (back.length && R) mediaFoldAdd(kind, []);
   }
-  visRow();
 };
 const MR = {};
 const mediaRel = (el, kind, text, title) => {
