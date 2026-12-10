@@ -266,8 +266,12 @@ export const planPage = (items, ctx) => {
   // ⚑ "desmos" (2026-12-10): a site search's own site is ranked with the Preferred sites, never under them (two reddit
   // threads you Prefer sat above desmos.com, the site searched for; the server's navLead had put it first). Only its
   // first result, only the first page, and only a site whose name matches as the plan below picks it.
-  const navFirst = ctx.nav && !ctx.navDone && kept.some((r) => ctx.prefs[r.site] === "prefer") ? kept.find((r) => navDist(ctx.nav, r.site) <= 2 && ctx.prefs[r.site] !== "lower") : null;
-  const w = (r) => (r === navFirst ? 0 : WEIGHT[ctx.prefs[r.site]] ?? 1);
+  // Task 86 slice e: a rule the server already counted in its score (item.scored = ctPref, the same prefer/lower as now)
+  // is not applied again here as a hard group, so relevance can beat it. A tap since the search, a rule the server did
+  // not count, or the page-only SEO lowering still groups.
+  const tier = (r) => (r.scored === ctx.prefs[r.site] ? 1 : WEIGHT[ctx.prefs[r.site]] ?? 1);
+  const navFirst = ctx.nav && !ctx.navDone && kept.some((r) => ctx.prefs[r.site] === "prefer" && tier(r) === 0) ? kept.find((r) => navDist(ctx.nav, r.site) <= 2 && ctx.prefs[r.site] !== "lower") : null;
+  const w = (r) => (r === navFirst ? 0 : tier(r));
   kept.sort((a, b) => w(a) - w(b)); // stable: rank order kept inside each group
   // Site search (first page only): one result of the site meant shown, its look-alikes folded under it
   let navSite = "", alike = new Set();

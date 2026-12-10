@@ -1161,7 +1161,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :94
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :149
 
-## core.js (838 lines)
+## core.js (842 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1194,88 +1194,88 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `hostOf` :250
   - `acctOf` :257
   - `planPage` :261
-  - `plainWords` :336
-  - `copyKey` :337
-  - `within` :338
-  - `sameCopy` :339
-  - `bag` :343
-  - `jaccard` :344
-  - `vidWords` :350
-  - `contentAsk` :355
-  - `vidSimilar` :356
-  - `varietyOrder` :357
-- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :371
-  - `unblockText` :376
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :381
-  - `staleBest` :386
-  - `snipWords` :394
-  - `overlap` :401
-  - `seoSigns` :405
-  - `seoSure` :428
-  - `seoVerdict` :429
-  - `betaAbove` :431
-- **Paywall tag** :433
-  - `paywalled` :438
-- **Snippet cleanup** :440
-  - `cleanSnippet` :444
-  - `doiPublisher` :454
-  - `joinBroken` :465
-  - `tidyText` :477
-  - `dateLabel` :505
-- **Round 3 source lines (task 44)** :511
-  - `shortCount` :513
-  - `ageShort` :521
-  - `commentCut` :535
-  - `commentLabel` :541
-  - `sciBits` :543
-  - `relDate` :545
-- **Patterns ("paste anything")** :556
-  - `upsValid` :558
-  - `isbnValid` :565
-  - `cmuCourse` :572
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :584
-  - `tabLow` :594
-  - `kindHost` :607
-  - `kindSet` :608
-  - `listKinds` :609
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :614
-- **Dictionary pages: dropped unless the search asks about the word** :619
-  - `dictAsk` :634
-  - `dictOff` :636
-  - `relToks` :643
-  - `qToks` :651
-  - `relWords` :653
-  - `relIdent` :658
-  - `relHit` :659
-  - `matchShare` :660
-  - `qOnly` :667
-  - `answerAsk` :678
-  - `answers` :679
-  - `namesIt` :688
-  - `relJudgeable` :695
-  - `relCore` :699
-  - `related` :706
-  - `mediaWeak` :712
-  - `mediaWeakFold` :717
-  - `topicToks` :723
-  - `topicOf` :724
-  - `tidyTitle` :736
-  - `fmtShares` :746
-  - `boxWorth` :747
-  - `blockPick` :756
-  - `boxSpot` :770
-  - `boxAt` :771
-  - `cutMedian` :777
-  - `blockGo` :778
-  - `blockShare` :781
-- **M4: answer shape and contested check, from the needs call** :782
-  - `shapePick` :784
-  - `questionStyle` :791
-  - `prodShow` :795
-  - `resultsSubject` :800
-  - `cardOff` :815
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :821
-  - `aiSize` :831
+  - `plainWords` :340
+  - `copyKey` :341
+  - `within` :342
+  - `sameCopy` :343
+  - `bag` :347
+  - `jaccard` :348
+  - `vidWords` :354
+  - `contentAsk` :359
+  - `vidSimilar` :360
+  - `varietyOrder` :361
+- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :375
+  - `unblockText` :380
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :385
+  - `staleBest` :390
+  - `snipWords` :398
+  - `overlap` :405
+  - `seoSigns` :409
+  - `seoSure` :432
+  - `seoVerdict` :433
+  - `betaAbove` :435
+- **Paywall tag** :437
+  - `paywalled` :442
+- **Snippet cleanup** :444
+  - `cleanSnippet` :448
+  - `doiPublisher` :458
+  - `joinBroken` :469
+  - `tidyText` :481
+  - `dateLabel` :509
+- **Round 3 source lines (task 44)** :515
+  - `shortCount` :517
+  - `ageShort` :525
+  - `commentCut` :539
+  - `commentLabel` :545
+  - `sciBits` :547
+  - `relDate` :549
+- **Patterns ("paste anything")** :560
+  - `upsValid` :562
+  - `isbnValid` :569
+  - `cmuCourse` :576
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :588
+  - `tabLow` :598
+  - `kindHost` :611
+  - `kindSet` :612
+  - `listKinds` :613
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :618
+- **Dictionary pages: dropped unless the search asks about the word** :623
+  - `dictAsk` :638
+  - `dictOff` :640
+  - `relToks` :647
+  - `qToks` :655
+  - `relWords` :657
+  - `relIdent` :662
+  - `relHit` :663
+  - `matchShare` :664
+  - `qOnly` :671
+  - `answerAsk` :682
+  - `answers` :683
+  - `namesIt` :692
+  - `relJudgeable` :699
+  - `relCore` :703
+  - `related` :710
+  - `mediaWeak` :716
+  - `mediaWeakFold` :721
+  - `topicToks` :727
+  - `topicOf` :728
+  - `tidyTitle` :740
+  - `fmtShares` :750
+  - `boxWorth` :751
+  - `blockPick` :760
+  - `boxSpot` :774
+  - `boxAt` :775
+  - `cutMedian` :781
+  - `blockGo` :782
+  - `blockShare` :785
+- **M4: answer shape and contested check, from the needs call** :786
+  - `shapePick` :788
+  - `questionStyle` :795
+  - `prodShow` :799
+  - `resultsSubject` :804
+  - `cardOff` :819
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :825
+  - `aiSize` :835
 
 ## answers.js (1590 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
