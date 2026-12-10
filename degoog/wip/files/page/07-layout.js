@@ -213,7 +213,7 @@ const skel = (root) => {
       // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
       // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
       // whatever width the placeholder measured before the page settled
-      const cols = PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6;
+      const cols = innerWidth <= 520 ? 2 : PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
       const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
@@ -268,7 +268,7 @@ const skel = (root) => {
 // nothing you're looking at moves.
 const frameAR = () => {
   const w = document.getElementById("results-list")?.clientWidth || innerWidth, t = skelGet()[skelKey(w)];
-  const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 1;
+  const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 0.7; // v249: never a square when nothing is learned yet
   return `1 / ${Math.min(1.6, Math.max(0.5, ar)).toFixed(3)}`;
 };
 const picLoad = (el) => {

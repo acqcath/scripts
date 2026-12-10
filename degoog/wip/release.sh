@@ -8,6 +8,12 @@ v=$1; n=${v#v}
 # task 28: the GitHub-triggered scheduled task fires on head branches matching (v|next-t)[0-9].* ; the branch is $v
 printf '%s' "$v" | grep -qE '^v[0-9]+$' || { echo "release: the version must be vNNN (it names the branch that starts the next tasks)"; exit 1; }
 # task 28: every waiting task says what ends its wait in a form the server checks (or "when: manual"), on its first line
+# task 61 (control 2026-12-10: v241, v249, v254, v256 merged with only NEXT.md; the code sat uncommitted, then in
+# follow-up PRs): release.sh commits the lane's work itself, then refuses anything left uncommitted
+top=$(git rev-parse --show-toplevel)
+git add -A -- "$top/degoog" && { git diff --cached --quiet || git commit -q -m "$v: the lane's work (release.sh commits it)"; }
+dirty() { d=$(git status --porcelain | head -20); [ -z "$d" ] || { echo "release: uncommitted changes outside degoog/ (commit them into this release or drop them, rerun):"; echo "$d"; exit 11; }; }
+dirty
 bad=$(awk '/^## /{on=/^## Open/; next} on && /^[0-9]+\. / && /\[wait:/ && !/\[wait:[^]]*when:[^]]*\]/ {print $1}' "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" | tr '\n' ' ')
 [ -z "$bad" ] || { echo "release: task(s) $bad wait without 'when:' (format: [wait: text; when: a.b>=30 or c.d=text | manual], QUICKSTART \"Task starting\")"; exit 7; }
 # v184: the repo guard runs here too, not only as a Claude Code hook: hooks don't load in claude.ai chats (probed
@@ -20,13 +26,12 @@ chk
 grep -q "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" || { echo "release: add your Lane log line to degoog/wip/NEXT.md first (\"- <UTC> task N: done $v ; next: <startable tasks or none>\", format in CONTROL.md), commit, rerun"; exit 5; }
 # v215 (NEXT task 23, Alex: "i dont want my things to go unsolved"): Alex may edit a task while its lane runs; the release
 # waits until the lane covered the new text or split it into a new task its Lane log next: names (lane.sh check/ack)
-(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1 && python3 test/lanecost_check.py >/dev/null 2>&1) || { echo "release: test/lane_check.sh or test/lanecost_check.py fails: fix that first"; exit 6; }
+(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1 && sh test/release_check.sh >/dev/null 2>&1 && python3 test/lanecost_check.py >/dev/null 2>&1) || { echo "release: test/lane_check.sh, test/release_check.sh or test/lanecost_check.py fails: fix that first"; exit 6; }
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh check "$v") || { echo "release: refused (exit 6): task changed on main since the claim; do what lane.sh printed above, commit, rerun"; exit 6; }
 # Parallel lanes (NEXT.md, 2026-12-06): another chat may have merged since this branch was cut. Rebase onto main;
 # conflicts only in generated files are settled by rebuilding them, any other conflict stops the release (exit 4).
 git fetch -q --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || git fetch -q --depth=50 origin main
 if ! git merge-base --is-ancestor origin/main HEAD; then
-  top=$(git rev-parse --show-toplevel)
   GEN=" degoog/wip/MAP.md degoog/wip/files/index.js degoog/wip/files/ct-page.js degoog/install.ps1 "
   if ! git rebase -q origin/main >/dev/null 2>&1; then
     while :; do
@@ -44,6 +49,16 @@ fi
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh beat) || { echo "release: lane.sh says this chat lost its task: stop, release nothing"; exit 9; }
 # NEXT task 22: what this lane cost goes into its Lane log line (feed job.lanes "lane cost:"); never stops a release
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && python3 lanecost.py --stamp "$v" && { git diff --quiet -- NEXT.md || git commit -q -m "$v: lane cost" -- NEXT.md; }) || true
+# task 61: the PR must carry code. Files whose diff vs main is more than notes (*.md) or version numbers; none =
+# the lane's work isn't on this branch (left on a claude/* branch, stashed, or never written): refuse
+codefiles() { for f in $(git diff --name-only "$1" HEAD); do case "$f" in *.md) continue;; esac
+  if git diff --numstat "$1" HEAD -- ":(top)$f" | grep -q '^-'; then echo "$f"; continue; fi   # binary
+  d=$(git diff -U0 "$1" HEAD -- ":(top)$f" | grep '^[-+]' | grep -v '^+++ \|^--- ' | sed -E 's/v[0-9]+/vN/g')
+  # code = a changed line that isn't the same line with only its version number changed
+  [ "$(printf '%s\n' "$d" | sed -n 's/^-//p' | sort)" = "$(printf '%s\n' "$d" | sed -n 's/^+//p' | sort)" ] || echo "$f"; done; return 0; }
+dirty
+cf=$(codefiles origin/main); all=$(git diff --name-only origin/main HEAD)
+[ -n "$cf" ] || { echo "release: this branch has no code vs main (only: $(echo $all)). Your work is not on HEAD: look in 'git stash list', 'git log --all --oneline -5', your claude/* branch or lane-tN; bring it here, rerun. A notes-only change goes through 'sh lane.sh note \"title\"', not a release."; exit 8; }
 # v208: a branch with this number already on GitHub = another chat's release in flight (pushed or PR touched < 30 min
 # ago: take the next number) or a dead lane's leftover (its PR closed, the branch replaced): never blocks this release
 force=
@@ -57,8 +72,21 @@ fi
 git -c push.negotiate=true push $force -u origin HEAD:$v
 pr=$(gh api repos/acqcath/scripts/pulls -f title="$2" -f head="$v" -f base=main -f body="$3" --jq .number)
 echo "PR #$pr"
+[ -n "$pr" ] || { echo "release: opening the PR failed"; exit 12; }
+# task 61: what GitHub got must hold the code found above (a push of the wrong HEAD is caught here, before the merge)
+pf=$(gh api "repos/acqcath/scripts/pulls/$pr/files?per_page=100" --jq '.[].filename')
+hit=; for f in $cf; do printf '%s\n' "$pf" | grep -qxF "$f" && hit=1; done
+[ -n "$hit" ] || { gh api -X PATCH "repos/acqcath/scripts/pulls/$pr" -f state=closed >/dev/null; echo "release: PR #$pr holds none of this release's code ($(echo $cf)); closed it. Push HEAD as $v again: rerun"; exit 8; }
 chk
-gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged || { sleep 10; gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq .merged; }
+mr=$(gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq '"\(.merged) \(.sha)"' 2>/dev/null) || { sleep 10; mr=$(gh api -X PUT repos/acqcath/scripts/pulls/$pr/merge -f merge_method=squash --jq '"\(.merged) \(.sha)"' 2>/dev/null); }
+echo "merged: $mr"
+case "$mr" in "true "?*) ;; *) echo "release: PR #$pr did NOT merge (\"$mr\"): nothing shipped; fix why (conflict? rebase onto main), rerun"; exit 12;; esac
+# task 61: main's merge commit must hold every code file of this release as built here
+ms=${mr#true }; git fetch -q --depth=1 origin "$ms" 2>/dev/null || git fetch -q --depth=1 origin main
+# (a file another merge also changed meanwhile only has to differ from the main this branch was built on)
+bs=$(git rev-parse origin/main); miss=
+for f in $cf; do m=$(git rev-parse -q --verify "$ms:$f"); [ "$m" = "$(git rev-parse -q --verify "HEAD:$f")" ] || { [ "$m" != "$(git rev-parse -q --verify "$bs:$f")" ] && [ -n "$m$(git rev-parse -q --verify "HEAD:$f")" ]; } || miss="$miss $f"; done
+[ -z "$miss" ] || { echo "release: MERGED as $ms but main lacks this release's version of:$miss. Re-land those files with the next release (sh lane.sh add the fix)"; exit 10; }
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh done "$v") || true
 # Rule 000: this session's one release is done; hand off now (the guard blocks a second one). Time read here, never typed.
 echo "HANDED OFF: the Lane log line in NEXT.md tells the degoog control chat (CONTROL.md). Do NOT call create_trigger. Startable tasks on that line: the PC job starts them itself on its wake (v200 Start-Lanes), so no notification. Nobody reads this chat: final reply = one word (CLAUDE.md Unread chats)."

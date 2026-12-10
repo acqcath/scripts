@@ -4,7 +4,28 @@
 # Code, not a reminder: a release or merge that skips these is BLOCKED (exit 2; the reason goes back to Claude).
 #  1. Big work gate (the user, 2026-12-04): every degoog version release needs its line in degoog/wip/GATE.md first.
 #  2. Hand-off (QUICKSTART rule 000): one merged release per session; the next release is blocked until a new session.
+#  3. task 61 (control 2026-12-10: four releases merged without their code; task numbers collided three times): code
+#     reaches main only through release.sh (which refuses a PR without code), notes only through `lane.sh note`,
+#     tasks only through `lane.sh add`; a direct merge or push to main is BLOCKED, and so is a NEXT.md with a
+#     duplicate task number (also `python3 guard.py --next FILE`, which lane.sh runs).
 import json, os, re, subprocess, sys
+def dup_numbers(path):
+    if not os.path.exists(path):
+        return []
+    seen, dup = set(), []
+    for l in open(path, encoding="utf-8"):
+        m = re.match(r"(\d+)\. ", l)
+        if m:
+            (dup.append(m.group(1)) if m.group(1) in seen else seen.add(m.group(1)))
+    return dup
+def dup_msg(path):
+    d = dup_numbers(path)
+    return f"BLOCKED: {path} has duplicate task number(s) {', '.join(sorted(set(d), key=int))}. Renumber the newer one with the next free number (sh lane.sh add takes one for you), fix every reference to it, rerun." if d else ""
+if len(sys.argv) == 3 and sys.argv[1] == "--next":
+    m = dup_msg(sys.argv[2])
+    if m:
+        print(m, file=sys.stderr); sys.exit(2)
+    sys.exit(0)
 try:
     cmd = (json.load(sys.stdin).get("tool_input") or {}).get("command", "")
 except Exception:
@@ -12,11 +33,20 @@ except Exception:
 # Only an actual run counts (start of the command or after ; & | ( ), not text that mentions it (echo, a heredoc)
 rel = re.search(r"(?:^|[;&|(]\s*)(?:sh|bash)\s+\S*release\.sh\s+(v\d+)", cmd)
 merge = re.search(r"(?:^|[;&|(]\s*)gh\s+api\b[^;&|\n]*pulls/\d+/merge", cmd)
-if not (rel or merge):
-    sys.exit(0)
-root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or "."
+push_main = re.search(r"(?:^|[;&|(]\s*)git\b[^;&|\n]*\spush\b[^;&|\n]*\s(?:\S*:)?(?:refs/heads/)?main(?:\s|$)", cmd)
+note = re.search(r"(?:^|[;&|(]\s*)(?:sh|bash)\s+\S*lane\.sh\s+note\b", cmd)
 def block(msg):
     print(msg, file=sys.stderr); sys.exit(2)
+if merge or push_main:
+    block("BLOCKED (task 61): no direct merge or push to main. Code ships only with `sh release.sh vNNN ...` (it commits the work and refuses a PR without code); notes and NEXT.md edits with `sh lane.sh note \"title\"` (degoog/wip); a new task with `sh lane.sh add \"text\"`.")
+if not (rel or note):
+    sys.exit(0)
+root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or "."
+dm = dup_msg(os.path.join(root, "degoog/wip/NEXT.md"))
+if dm:
+    block(dm)
+if note:
+    sys.exit(0)
 sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID") or "unknown"
 log = f"/tmp/ct-releases-{sid}"
 done = open(log).read().split() if os.path.exists(log) else []

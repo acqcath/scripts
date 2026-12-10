@@ -12,6 +12,10 @@ degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. 
    timer/polling scheduled task (the user, 2026-12-06: wastes tokens). Startable tasks named on that line are started by
    the PC job itself on its release wake (v200, autoupdate-job.ps1 `Start-Lanes`; v208: a lane claims with `sh degoog/wip/lane.sh claim N`, a lane that goes quiet
    30 min is restarted, usage limits are silent, only a start failing 6 h becomes a Needs Alex note).
+2b. Merge routes (task 61, enforced by guard.py + release.sh): code ships only with `sh release.sh vNNN` (it commits
+   every degoog/ change itself and refuses a PR without code: never a follow-up PR); notes/NEXT.md edits only with
+   `sh degoog/wip/lane.sh note "title"` (*.md only); a new task only with `sh degoog/wip/lane.sh add "<text>"` (it takes
+   the number). A direct `gh api .../merge` or push to main is blocked.
 3. Push back, don't just build (Alex, 2026-12-10: "if u think a change is shit, then dont implement it and just tell me why"): a ⚑ report or task asking for a change that would make degoog worse (or a no-op) is NOT built; instead add a NEXT.md "## Needs Alex" line: what was asked, why it's worse, the better option if any. The control chat relays it; Alex decides.
 4. Design in proportion (degoog/wip/DESIGN.md "How we design"): how a thing works, not just looks; heavy for big
    things, light for fixes; make the best choice yourself, no approval step.
