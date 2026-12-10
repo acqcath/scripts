@@ -33,7 +33,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, RedirectWeb's rule (target https://libre.tigon-cat.ts.net/search?q=…&lang=en, same query part as now); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep them per address).
+- 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, the Redirect Engine extension's degoog address (https://libre.tigon-cat.ts.net/search?q=…&lang=en); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep them per address).
 - 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Port 8443 (localhost:3000) is served only under the old name degoog.tigon-cat.ts.net, not under libre: run the 8443 command given in the chat of 2026-12-10 (`tailscale serve --bg --https=8443 http://127.0.0.1:3000`) and check which address Materialious's containers use.
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
