@@ -41,6 +41,14 @@ starts. Unverified until Alex creates it: a release then starts a chat; if it ne
   must change or drop the wait, or it is started again (4 a day at most).
 - A dead lane: the job wakes once for it.
 - A start counts once its chat claims (v233, task 45; 2026-12-08 the PC logged "lane started" twice for 45 and 36, no claim landed, and the 4-a-day cap paused them): `claude --permission-mode auto --model M --cloud "<prompt>"`, CLI kept attached 60 s after the id; 6 min later the job checks the `[claimed]` stamp on main: `lane claimed` or `lane start failed ... never claimed` (prompt re-sent with `claude -p --cloud <id>`, new chat after 31 min) in job.lanes; job.txt has the CLI screen after each start. Cap: 4 claimed chats or 8 starts per task per day.
+- Chain, measured from job.lanes 2026-12-10 (task 71; feed stamps are PC local = UTC-5): release merged -> PC installed
+  84-87 s (install itself ~78 s, 67 s of it the self-check) -> lane started 5-90 s later (same or next wake) -> claim
+  merged on main 11-25 s after the `lane started` line -> PC logs `lane claimed` at its next wake (+12-25 s). So merge
+  -> next lane working is ~2-3 min (task 46: claimed 1.5 min after v270 merged). A chat that never claims is queued
+  behind the account's 5-h usage limit, not broken: all of 2026-12-10's (65, 72, 80, 42, 82, 85, 19 ...) claimed at the
+  next reset (bursts 08:1x, 13:1x, 18:1x UTC), 30 min to 5 h late, and the re-sent prompt landed with them (no
+  better than the start). So since v304 a noclaim holds every new start (`held (chats queued since ..)`) until some
+  chat claims after it or 5 h pass; new chats every 31 min only queued duplicates and ate the 8-a-day cap.
 - Status feed: the main topic is one message under 4096 bytes; keys named in `more` are on
   `degoog-ct-status-8ad2948359f5-stats` (parts; `since=12h`).
 
