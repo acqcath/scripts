@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 08:46 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 08:49 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,7 @@ Updated Thu 08:46 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 08:45 ET, done by about Thu 09:25 ET.
+- Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 08:48 ET, done by about Thu 09:28 ET.
 
 ## Queued next
 
@@ -30,6 +30,7 @@ Updated Thu 08:46 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 09:40 ET · v286 · UTC task 41: rule 5 compare for products without a Wikidata item
 - Thu 09:20 ET · v284 · UTC task 76: skeleton predicts meanings row + first-result offset per word class only at 90% local agreement, else neutral slot; feed spd.pred = match rate per class, shift px, skeleton ms
 - Thu 08:55 ET · v283 · task 69: slice 2: engine hedge + no transient-failure cache, seeded coins, test/determinism 30x5
 - Thu 08:44 ET · v285 · UTC task 42: AI answer streamed + checked, Gemini-like box Short 2/Medium 5/Steps 8 + follow-up + Load again, chat priority lock, hook starts the answer not the glance, asked card row highlighted; ⚑ x9 in…
@@ -37,11 +38,10 @@ Updated Thu 08:46 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 04:58 ET · v281 · task 65: feed probe.m* copied into STATUS.md for lanes; images work itself not started, feed unreadable here
 - Thu 04:55 ET · v282 · task 80: cost $0.54 sonnet-5-5, 29 req, 35% before first edit
 - Thu 04:27 ET · v280 · task 77: cost $1.50 sonnet-5-5, 51 req, 26% before first edit
-- Thu 04:22 ET · v279 · task 41: Round 2 rule 5 compare card: X vs Y same kind, mirrored rows from both Wikidata cards, checks only on fixed-direction fields; tests in answers.test + flag.test
 
 ## PC
 
-Last status post Thu 08:47 ET, version v285.
+Last status post Thu 08:49 ET, version v286.
 
 ## Measurements
 
