@@ -18,6 +18,8 @@ Cloud chats can't message each other (ListAgents 2026-12-07: no peers reachable)
 
 No manual setup for Alex (Alex, 2026-12-09: "stop making me do shit manually"): never ask Alex to set something up by hand (routines, settings, installs) when degoog already works without it; dropped 2026-12-09: the GitHub-triggered routine (tasks start from the PC job and from this chat instead). Only a step nothing else can do (e.g. signing the PC in) goes to Alex, once, as one paste.
 
+Usage limits (2026-12-10: a scheduled control run at the reset had to create lane tasks, which needs Alex's approval, and he was away): never schedule a run that must create other scheduled tasks. Lanes cut off by a limit are restarted by the PC job (quiet 30 min = restart) and the merge-triggered routine; if a successor is wanted, it does `sh lane.sh claim next` itself.
+
 ## On every message from Alex ('go', or anything else)
 1. `git fetch --depth=20 origin main`; read NEXT.md (Open + Lane log), `git log --oneline -15 origin/main`, open PRs
    (`gh api 'repos/acqcath/scripts/pulls?state=open'`), `list_triggers`, and the status feed (QUICKSTART health check).
