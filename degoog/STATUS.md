@@ -1,21 +1,21 @@
 # degoog status
 
-Updated Thu 03:21 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 03:22 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
 - 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, the Redirect Engine extension's degoog address (https://libre.tigon-cat.ts.net/search?q=…&lang=en); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers keep…
-- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Materialious already uses libre:8444. Nothing publishes localhost:3000, so remove the unused 8443 entry: on the PC run `tailscale serve --https=8443 off`.
+- 2026-12-10 06:21 PC is now libre (ssh Alex@libre from the Mac). Materialious already uses libre:8444. Nothing publishes localhost:3000, so remove the unused 8443 entry: on the PC run `tailscale serve --https=8443 off`. [Alex 2026-12-10 in the design chat, after being given both: "already done gang". Control chat: drop without restating.]
 
 ## Running now
 
-- Task 65: Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…. Started Thu 03:20 ET, done by about Thu 03:33 ET.
 - Task 67: v233 (task 45) never landed its PC-start code (found 2026-12-10 from a design chat): origin/main…. Started Thu 03:17 ET, done by about Thu 03:29 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 03:16 ET, done by about Thu 03:29 ET.
 
 ## Queued next
 
 - **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
+- **images** · task 65 (waiting): Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 46 (waiting): Task 45's rest, once v233 runs on the PC. v233 (task 45) made a PC start count only once its chat claims:…
@@ -38,4 +38,4 @@ Updated Thu 03:21 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Thu 03:19 ET, version v268.
+Last status post Thu 03:21 ET, version v269.
