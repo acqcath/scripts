@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 08:53 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 08:58 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,8 +9,6 @@ Updated Thu 08:53 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 78: Judge task 75 (v278, Google's correction from Startpage's answer) on the PC's own probe: read probe.m75 (ok…. Started Thu 08:53 ET, done by about Thu 09:33 ET.
-- Task 24: ALEX DECIDED Round 4 (2026-12-10, SNIPPETS.md 4.5 wins over everything below): D1 same exact card, same row…. Started Thu 08:50 ET, done by about Thu 09:30 ET.
 - Task 41: BUILD the approved round 2 spec: [v231 BUILT: rule 10 / (c) field table (one label per meaning, app +…. Started Thu 08:48 ET, done by about Thu 09:28 ET.
 
 ## Queued next
@@ -27,21 +25,22 @@ Updated Thu 08:53 ET (made by GitHub on every push to main, no Claude, zero toke
 - **topbox** · task 81 (ready): DESIGN ROUND, opus, no build (Alex 2026-12-10: 'i want to work on another thing like getting ideas from ddg…
 - **topbox** · task 82 (ready): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 83 (waiting): Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…
+- **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
 
 - Thu 10:00 ET · v287 · UTC task 41: Wikidata retry also on 5xx
 - Thu 09:40 ET · v286 · UTC task 41: rule 5 compare for products without a Wikidata item
 - Thu 09:20 ET · v284 · UTC task 76: skeleton predicts meanings row + first-result offset per word class only at 90% local agreement, else neutral slot; feed spd.pred = match rate per class, shift px, skeleton ms
+- Thu 08:58 ET · v289 · UTC task 78: m75 v1 n38 ok28 g7: Google corrected only misspellings, all 11 right searches ok, kill signal not hit; right on 5/7 but gspBacked refused all; v289 reports why in probe.m75.gb
+- Thu 08:56 ET · v288 · UTC task 24: song card action Lyrics -> the song's own lyrics page in the results, artist-matched, no request; only song passed the >= 60% rule: show cast 12/21, software download 12/22 under it, recipe = kind…
 - Thu 08:55 ET · v283 · task 69: slice 2: engine hedge + no transient-failure cache, seeded coins, test/determinism 30x5
 - Thu 08:44 ET · v285 · UTC task 42: AI answer streamed + checked, Gemini-like box Short 2/Medium 5/Steps 8 + follow-up + Load again, chat priority lock, hook starts the answer not the glance, asked card row highlighted; ⚑ x9 in…
 - Thu 08:23 ET · v1 · task 65: measured m65 v1: off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0 per 100, mx 0.019; explicit/low-quality is a no-op, off-topic already folded, folding title-matched low scorers would lose real matches…
-- Thu 04:58 ET · v281 · task 65: feed probe.m* copied into STATUS.md for lanes; images work itself not started, feed unreadable here
-- Thu 04:55 ET · v282 · task 80: cost $0.54 sonnet-5-5, 29 req, 35% before first edit
 
 ## PC
 
-Last status post Thu 08:51 ET, version v287.
+Last status post Thu 08:59 ET, version v289.
 
 ## Measurements
 
@@ -49,4 +48,4 @@ The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
 
 - probe.m54: `{"v":"v1","n":3,"something":"music.apple.com 98|thebeatles.com 97|open.spotify.com 97|beatlesebooks.com 97|youtube.com 94|paulinoposada.github.io 94|musixmatch.com 94|youtube.com 90","zen password manager":"reddit.com 100|zenproducts.ai 100|zenyourden.com 100|facebook.com 100|zenpasswords.com 100|fosstodon.org 100|1password.community 99|github.com 99","how to play blu ray movies":"pcmag.com 100|acrok.com 100|discussion.fedoraproject.org 100|ign.com 100|popsci.com 100|youtube.com 100|dvdcreator.wondershare.com 100|youtube.com 100"}`
 - probe.m65: `{"v":"v1","n":32,"img":768,"mx":0.019,"pct":"off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0"}`
-- probe.m75: `{"v":"v1","n":38,"ok":28,"g":7,"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album","seperate bank acount":"x g:- d:separate bank accounts","restraunt near times square":"x g:restaurant near times square d:restraunt near times square","begginer guitar chords":"x g:beginner guitar chords d:begginer guitar chords","neccessary vitamins":"ok g:- d:necessary vitamins","fonetic alphabet":"ok g:- d:phonetic alphabet","sikology degree":"x g:sociology degree d:skiology degree","fizzics formulas":"x g:- d:fizzics formulas","newmonia symptoms":"ok g:- d:pneumonia symptoms","dyabeetus diet":"x g:diabeetus diet d:dyabeetus diet","facebok login":"ok g:- d:facebook login","youtbue music":"ok g:- d:youtube music","amazom prime video":"ok g:- d:amazon prime video","spotfiy premium":"ok g:- d:spotify premium","wikipeida einstein":"ok g:- d:wikipedia einstein","how tomake pancakes":"ok g:- d:how to make pancakes","airpodspro case":"ok g:- d:airpods pro case","play station 5 price":"ok g:- d:playstation 5 price","loose weight fast":"x g:lose weight fast d:loose weight fast","peace of cake meaning":"x g:- d:peace of cake meaning","where to by shoes":"x g:where to buy shoes d:where to by shoes","grookie pokemon":"ok g:- d:grookey pokemon","arnold schwarzeneger movies":"ok g:- d:arnold schwarzenegger movies","tchaikovsky nutcraker":"ok g:- d:tchaikovsky nutcrack`
+- probe.m75: `{"v":"v2","n":0,"ok":0,"g":0,"gb":{}}`
