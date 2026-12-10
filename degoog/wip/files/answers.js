@@ -1615,6 +1615,63 @@ export const pkgAnswer = (pq, d, now = Date.now()) => {
     repo: ok && /^https?:\/\//.test(p.repo || "") ? p.repo : "",
   };
 };
+// Round 5 flight card (task 85): a flight number. soft = the number alone ("UA 123"): the card shows only when the
+// provider knows it by the time the results draw. Bare codes are only ones that don't name something else.
+const FLT_AIR = { united: "UA", american: "AA", "american airlines": "AA", delta: "DL", southwest: "WN", jetblue: "B6", alaska: "AS", spirit: "NK", frontier: "F9", hawaiian: "HA", allegiant: "G4", "sun country": "SY", "air canada": "AC", westjet: "WS", "british airways": "BA", lufthansa: "LH", "air france": "AF", klm: "KL", iberia: "IB", ryanair: "FR", easyjet: "U2", "aer lingus": "EI", swiss: "LX", "turkish airlines": "TK", emirates: "EK", "qatar airways": "QR", qatar: "QR", etihad: "EY", "singapore airlines": "SQ", "cathay pacific": "CX", ana: "NH", "japan airlines": "JL", "korean air": "KE", qantas: "QF", "air new zealand": "NZ", aeromexico: "AM", volaris: "Y4", "virgin atlantic": "VS", icelandair: "FI" };
+const FLT_CODES = new Set([...Object.values(FLT_AIR), "SN", "OS", "SK", "AY", "TP", "AZ", "LO", "VY", "W6", "DY", "OZ", "CA", "MU", "CZ", "LA", "AV", "CM"]);
+const FLT_BARE = new Set("UA AA DL WN B6 NK F9 G4 BA LH AF KL LX QR EK EY CX QF VS".split(" "));
+export const fltQuery = (q) => {
+  const bare = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!bare || bare.length > 60) return null;
+  const s = bare.replace(/\b(flight status|flight tracker|flight|status|tracker|track)\b/g, " ").replace(/\s+/g, " ").trim();
+  const said = /\b(flight|track)/.test(bare);
+  const m = /^(.*?[a-z0-9]) ?(?<!\d)(\d{1,4})$/.exec(s);
+  if (!m) return null;
+  const who = m[1], num = String(Number(m[2]));
+  if (num === "0") return null;
+  const named = Object.hasOwn(FLT_AIR, who);
+  const code = named ? FLT_AIR[who] : who.length === 2 && FLT_CODES.has(who.toUpperCase()) ? who.toUpperCase() : "";
+  if (!code) return null;
+  // without "flight": "united 93", "delta 8", "as 400", "tk 421" are other things
+  if (!said && (named ? m[2].length < 3 : !FLT_BARE.has(code) || m[2].length < 2)) return null;
+  return { n: `${code}${num}`, label: `${code} ${num}`, soft: !said };
+};
+const fltMs = (t) => Date.parse(String((t && t.utc) || "").replace(" ", "T"));
+// "2026-12-11 06:05-05:00" -> that airport's own clock, never the device's
+const fltClock = (t) => { const m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String((t && t.local) || "")); if (!m) return null; const h = Number(m[4]); return { t: `${h % 12 || 12}:${m[5]}`, ap: h < 12 ? "AM" : "PM", day: `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[Number(m[2]) - 1]} ${Number(m[3])}` }; };
+const fltLate = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`);
+// d: the server's reply { f } (f: the flight, or { nf | key | limit }); undefined = still coming
+export const fltAnswer = (fq, d, now = Date.now()) => {
+  if (!fq) return null;
+  const f = d && d.f, ok = !!(f && f.dep && f.arr);
+  const base = { kind: "flt", label: fq.label, wait: d === undefined, ok, url: `https://www.flightaware.com/live/flight/${fq.n}` };
+  if (!ok) {
+    const [msg, why] = d === undefined ? ["", ""] : f && f.nf ? ["Not found", `no flight ${fq.label} around today`] : f && f.key ? ["Key not accepted", "check it in Settings"] : f && f.limit ? ["Limit reached", "free requests used up"] : ["No reply", "couldn't reach AeroDataBox"];
+    return { ...base, msg, why };
+  }
+  const side = (m) => {
+    const act = m.rwy || m.rev || m.pred, sc = fltClock(m.sch), ac = fltClock(act), late = Math.round((fltMs(act) - fltMs(m.sch)) / 60000);
+    const shown = ac || sc;
+    return { code: m.code, city: m.city, t: shown ? shown.t : "–", ap: shown ? shown.ap : "", day: (sc || ac || {}).day || "", was: sc && ac && (sc.t !== ac.t || sc.ap !== ac.ap) ? `${sc.t} ${sc.ap}` : "", late: Number.isFinite(late) ? late : null, ms: fltMs(act || m.sch), gate: [m.term ? `Terminal ${m.term}` : "", m.gate ? `Gate ${m.gate}` : "", m.belt ? `Belt ${m.belt}` : ""].filter(Boolean).join(" · ") };
+  };
+  const dep = side(f.dep), arr = side(f.arr), st = String(f.status || "");
+  const air = /^(EnRoute|Departed|Approaching)$/.test(st), done = st === "Arrived";
+  const late = air || done ? arr.late : dep.late;
+  let chip, tone = "";
+  if (/^Cancell?ed/.test(st)) { chip = st === "CanceledUncertain" ? "Likely canceled" : "Canceled"; tone = "bad"; }
+  else if (st === "Diverted") { chip = "Diverted"; tone = "bad"; }
+  else if (done) { chip = late >= 15 ? `Arrived ${fltLate(late)} late` : "Arrived"; tone = late >= 15 ? "late" : "good"; }
+  else if (air) { chip = late >= 15 ? `In the air · ${fltLate(late)} late` : "In the air"; tone = late >= 15 ? "late" : "good"; }
+  else if (late >= 15) { chip = `Delayed ${fltLate(late)}`; tone = "late"; }
+  else if (st === "Delayed") { chip = "Delayed"; tone = "late"; }
+  else if (st === "Boarding") { chip = "Boarding"; tone = "good"; }
+  else if (st === "GateClosed") chip = "Gate closed";
+  // "On time" only when the provider gave a live time for it, not just the timetable
+  else if (late !== null) { chip = "On time"; tone = "good"; }
+  else chip = "Scheduled";
+  const at = done ? 1 : air && arr.ms > dep.ms ? Math.min(0.95, Math.max(0.05, (now - dep.ms) / (arr.ms - dep.ms))) : 0;
+  return { ...base, label: f.airline ? `${fq.label} · ${f.airline}` : fq.label, chip, tone, at, dep, arr, day: dep.day };
+};
 // Round 5 recipes (task 85): the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
 export const recipesAnswer = (list) => {
   const short = (s) => String(s || "").replace(/\(([\d,]+)\)/, (m, d) => { const n = Number(d.replace(/,/g, "")); return n < 1000 ? m : `(${n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`})`; });
