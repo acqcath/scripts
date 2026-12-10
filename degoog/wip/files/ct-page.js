@@ -1,5 +1,5 @@
-// clean-titles v251
-const CT_VER = "v251";
+// clean-titles v252
+const CT_VER = "v252";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -594,8 +594,9 @@ const DICT_SITE = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary
 // Definition TV, Spelling Bee, Definition of Done, a song's meaning are not dictionary pages)
 const DICT_TITLE = /\b(?:which spelling|correct spelling|definition (?:&|and) meaning|definition of \w+ by|meaning in (?:hindi|urdu|tamil|telugu|bengali|marathi|gujarati|kannada|malayalam|punjabi|nepali|english)|synonyms? (?:of|for)|antonyms? (?:of|for)|how to pronounce|pronunciation of|in a sentence|use .{1,20} in a sentence)\b/i;
 // Does the search ask about a word (or an equivalent: define x, x meaning, what does x mean, x synonym, how to say x)?
-// Not bare "word" (Microsoft Word), "mean" (Mean Girls) or "spells" (game spells)
-const DICT_ASK = /(?:^|\s)def\s|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
+// Not bare "word" (Microsoft Word), "mean" (Mean Girls) or "spells" (game spells). "def" at either end counts (task 49:
+// "ephemeral def" missed it, so the server dropped the dictionary pages and the word card the search asked for)
+const DICT_ASK = /(?:^|\s)def\s|\sdef\s*$|\b(?:define|defined|definitions?|meanings?|means|synonyms?|antonyms?|thesaurus|pronounc\w*|spell|spelling|spelled|spelt|dictionary|etymology|slang|acronym|abbreviation|stands? for|rhymes? with|plural of|past tense|translat\w*|how (?:do you|to) say|word for|another word|in a sentence|origin of the word)\b|\bwhat (?:does|do|did|is) .*\bmean\b|\bmean(?:s|ing)? in \w+/i;
 const dictAsk = (q) => DICT_ASK.test(String(q || ""));
 // a result (address, title) that is dictionary-like on a search that doesn't ask about the word
 const dictOff = (q, url, title) => {
@@ -3304,6 +3305,10 @@ const spdMark = (what) => {
     else if (what === "box" && SPD.first && !SPD.box && !spdBoxBusy()) { SPD.box = now; spdSend(); }
   } catch {}
 };
+// A command card on screen in the top box (degoog's own, or ours from a command word at the end: "ephemeral def").
+// Task 49 (⚑ 1796784931577): once shown it IS the top box: no snippet slot is added over it (custom.css hides every
+// other child of #at-a-glance under a .ct-ans, so the card vanished and the slot loaded with nothing to read)
+const cmdShown = (g) => !!g && [...g.children].filter((c) => c.classList.contains("command-result")).some((c) => c.style.display !== "none" && !/^\s*Usage:/.test(c.textContent) && c.textContent.trim());
 const glance = () => {
   const g = document.getElementById("at-a-glance");
   if (!g || !webTab) return;
@@ -5838,6 +5843,7 @@ const infoTop = (g, kind, tapped) => {
   g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
   const was = tapped ? "" : boxWas(curQ());
   if (was && was !== boxId(kind, g.name)) return null;
+  if (!tapped && cmdShown(top)) return false; // task 49: a command card on screen keeps the box
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
@@ -6019,13 +6025,16 @@ const snipAI = (box, on) => {
   tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(Number(box.dataset.lines) || slotLines()));
   let p = SUMC.get(q);
   if (!p) { p = bridge("sumai", {}, JSON.stringify({ q: curQ(), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null); SUMC.set(q, p); p.then((t) => { if (!t) SUMC.delete(q); }); }
-  p.then((t) => {
+  // your tap: its own deadline; the box's own wait: what is left of the slot's (at least 5 s for the AI answer)
+  const dl = !box._tapped && box._dl ? Math.max(Math.min(5000, SLOT_MS), box._dl - Date.now()) : SLOT_MS;
+  within(p, dl).then((t) => {
     if (!box.classList.contains("ct-snip-aion")) return;
     box.classList.remove("ct-snip-load");
     // v222: nothing to show and you didn't ask = no box at all (never an empty one, never a "nothing here" line); a
     // card that had facts goes back to them
     if (!t && !box._tapped) {
       if (a.kind === "nosnip") { box.remove(); ansVal = null; aiVal = false; } else snipAI(box, false);
+      spdMark("box"); // the slot's wait ended here
       return;
     }
     // No answer to your tap: why, in the same lines (no model set at all, or the model didn't answer)
@@ -6098,7 +6107,7 @@ const ansPass = () => {
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (glanceAsk); no facts -> the AI's answer; no AI -> this line.
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
-      && !(aiVal && SHOW.kp !== false && prodEarly(key)))
+      && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
@@ -6127,9 +6136,15 @@ const GLC = new Map();
 // The label row says what the box is (the canvas's labels), so the format reads before its first line
 const GL_LABEL = { answer: "Answer", steps: "Steps", vs: "Compared", recipe: "Recipe", word: "Meaning", software: "Software", best: "Most recommended", news: "Latest", contested: "Results disagree" };
 const glLabel = (a) => (a.format === "steps" && !a.steps ? "Fix" : a.format === "place" && a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : GL_LABEL[a.format] || "At a glance");
+// Task 49 (SNIPPETS Round 2 rule 8: a slot never loads forever): the box's loading lines end by a deadline, whatever
+// the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,
+// or no box at all; your tap says "unavailable"). A late answer still lands in the server's cache for the next load.
+const SLOT_MS = globalThis.CT_SLOT_MS || 30000; // (a test sets CT_SLOT_MS)
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), Math.max(0, ms)))]);
 const snipWait = (box) => {
   const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
   if (!tx || !lab) return;
+  box._dl = Date.now() + SLOT_MS;
   box.classList.add("ct-snip-load", "ct-gl-wait"); lab.textContent = "At a glance";
   setLines(box, slotLines());
   tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(slotLines()));
@@ -6140,7 +6155,8 @@ const glanceAsk = (key, card) => {
   if (rs.length < 2) { miss(); return; }
   let p = GLC.get(k);
   if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
-  p.then((a) => {
+  // the facts get at most 20 s of the slot (ct-vision's own limit), so the AI answer still has time in it
+  within(p, Math.min(20000, ((card && card._dl) || Date.now() + SLOT_MS) - Date.now())).then((a) => {
     if (searchId() !== key) return;
     if (!a) { miss(); return; }
     // v187: the model's own one-line summary, never a quoted sentence; no source line (like the Wikipedia card)

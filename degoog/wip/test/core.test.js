@@ -447,8 +447,8 @@ test("contentAsk: searches for the thing itself (lyrics, recipe, specs), not for
 
 // v216 (NEXT task 17): dictionary pages are dropped unless the search asks about the word
 test("core v216: dictAsk / dictOff", () => {
-  for (const q of ["define under", "under meaning", "what does ngl mean", "synonym for happy", "happy synonyms", "how to pronounce quinoa", "how to spell necessary", "def ephemeral", "under in a sentence", "what does lol stand for", "plural of cactus", "how do you say hello in spanish"]) expect([q, C.dictAsk(q)]).toEqual([q, true]);
-  for (const q of ["under", "something", "microsoft word download", "mean girls", "elden ring spells", "nyt games"]) expect([q, C.dictAsk(q)]).toEqual([q, false]);
+  for (const q of ["define under", "under meaning", "what does ngl mean", "synonym for happy", "happy synonyms", "how to pronounce quinoa", "how to spell necessary", "def ephemeral", "ephemeral def", "under in a sentence", "what does lol stand for", "plural of cactus", "how do you say hello in spanish"]) expect([q, C.dictAsk(q)]).toEqual([q, true]);
+  for (const q of ["under", "something", "default settings", "undefined is not a function", "microsoft word download", "mean girls", "elden ring spells", "nyt games"]) expect([q, C.dictAsk(q)]).toEqual([q, false]);
   expect(C.dictOff("under", "https://www.merriam-webster.com/dictionary/under", "Under Definition & Meaning")).toBe(true);
   expect(C.dictOff("under", "https://en.wiktionary.org/wiki/under", "under - Wiktionary")).toBe(true);
   expect(C.dictOff("something", "https://www.britannica.com/dictionary/something", "Something")).toBe(true);

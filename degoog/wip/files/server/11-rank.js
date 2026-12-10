@@ -65,12 +65,15 @@ export const askFor = async (b) => {
 // The snippet's ✦ AI switch (v161 ⚑: "there should always be an option to switch snippet to ai"): the search answered
 // by ai-summary's model from the top results, in the snippet's own three lines. No gibberish check (v180 ⚑: "can the
 // card just show real results no gibberish check ... its just ruining results"): the model always answers from the
-// results. b = {q, r: results} -> text or null (no model); cached per search + pages.
+// results. b = {q, r: results} -> text or null (no model); cached per search words (task 49).
 const SUM_SYS = "You write the answer box at the top of a search results page. Using the search results below first (and what you know when they don't settle it), answer or explain the search in at most 3 short sentences of plain text: no markdown, no lists, no preamble, no mention of 'the results'.";
 export const sumFor = (b) => {
   const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
   if (!q) return Promise.resolve(null);
-  return cached(`s|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
+  // Task 49 (speed): one summary per search words, like glanceFor: the page's /sumai always joins the run its /glance
+  // miss started, even when its top results moved in between (by URLs it started a second model run, queued behind
+  // the first: ~2x the wait on exactly the searches that already waited for a glance miss)
+  return cached(`sum|${q.toLowerCase()}`, async () => {
     const t0 = Date.now(), meta = {};
     const t = await aiAsk([{ role: "system", content: SUM_SYS }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220, meta);
     if (t != null && !probeKind(q)) { speedAdd(SPEED.sum, Date.now() - t0); spdAi("sum", meta); } // v213: the top box's AI summary time (after a glance miss)
