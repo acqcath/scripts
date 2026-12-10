@@ -698,6 +698,21 @@ test("needs: one batched pass parses into format shares, needs and block fits", 
   expect(needsParse([0.1])).toBe(null);
 });
 
+// v291 (task 41, Round 2 rule 13 drug card): FDA label -> Side effects (its "most common" list) + OTC Used for (Purpose)
+test("fdaFacts: common side effects from the label's own list, OTC purpose as Used for, nothing guessed", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.fdaSide(["6 ADVERSE REACTIONS The following adverse reactions are discussed elsewhere. Most common adverse reactions (>5%) are diarrhea, nausea/vomiting, flatulence, asthenia, indigestion, abdominal discomfort, and headache. (6.1)"])).toEqual(["diarrhea", "nausea/vomiting", "flatulence"]);
+  expect(srv.fdaSide("The most common adverse reactions (≥5% and twice placebo) in pooled placebo-controlled trials were nausea, diarrhea/loose stool, tremor, dyspepsia, decreased appetite, hyperhidrosis, ejaculation failure, and decreased libido.")).toEqual(["nausea", "diarrhea/loose stool", "tremor"]);
+  expect(srv.fdaSide("Adverse reactions were reported in clinical trials. Seizures may occur.")).toEqual([]);
+  expect(srv.fdaPurpose(["Purpose Pain reliever/fever reducer"])).toBe("Pain reliever/fever reducer");
+  expect(srv.fdaPurpose(["Purpose Antihistamine"])).toBe("Antihistamine");
+  expect(srv.fdaPurpose(["This product is used to relieve pain. It also reduces fever and is great for headaches of all sorts."])).toBe("");
+  expect(srv.fdaFacts({ results: [{ purpose: ["Purpose Pain reliever/fever reducer"] }, { adverse_reactions: ["Most common adverse reactions (incidence >5%) are diarrhea, nausea and headache."] }] })).toEqual({ used: "Pain reliever/fever reducer", side: "diarrhea, nausea, headache" });
+  expect(srv.fdaFacts(null)).toEqual({ used: "", side: "" });
+  expect(srv.fdaUrl("Ibuprofen")).toBe('https://api.fda.gov/drug/label.json?search=openfda.generic_name%3A%22ibuprofen%22+openfda.brand_name%3A%22ibuprofen%22&limit=5');
+  expect(srv.fdaUrl("x")).toBe("");
+});
+
 test("M2: first-screen cutoff store keeps a running median", async () => {
   const fs2 = await import("node:fs"), os2 = await import("node:os"), path2 = await import("node:path");
   const srv2 = await import("../files/index.js");
