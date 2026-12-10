@@ -295,7 +295,7 @@ const kpPass = () => {
   const late = drawnFor === key;
   if (!list || !webTab || SHOW.kp === false || glanceOn(list) || (late && kpLateKey === key)) return;
   const d = ready("kp", key), kp0 = d && d.kp;
-  if (!kp0 || (early.get("kp") || {}).meanOnly) return;
+  if (!kp0 || (early.get("kp") || {}).meanOnly || CT.vsQuery(curQ())) return; // "X vs Y": the compare card's spot (vsPass)
   kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
@@ -336,6 +336,27 @@ const kpPass = () => {
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
+};
+
+// Round 2 rule 5 (task 41): "X vs Y" -> the compare card in the top box, from the two things' own cards (server /kpvs):
+// both of one card kind (CT.kpCompare), each one what the results are about (CT.kpAgree, the single card's rule); else
+// nothing here and the AI answer keeps the spot. Decided once per search, from the data alone (not arrival order:
+// kpPass leaves a vs search to this pass).
+const VS_WHAT = { structure: "landmark", company: "company" };
+let vsKey = "";
+const vsPass = () => {
+  const key = searchId(), list = document.getElementById("results-list");
+  if (!list || !webTab || SHOW.kp === false || vsKey === key) return;
+  const d = ready("kpvs", key);
+  if (!d || !d.a || !d.b) return;
+  const rows = [...list.querySelectorAll(".result-item")];
+  if (!rows.length) return;
+  vsKey = key;
+  const c = CT.kpCompare(d.a, d.b);
+  if (!c) return;
+  const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
+  if (![d.a, d.b].every((k) => CT.kpAgree(k, top5, ""))) return;
+  infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: VS_WHAT[c.kind] || c.kind, facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
 };
 
 // Product / repo / package / paper card: asked once the results are on the page (every first page: whether there is

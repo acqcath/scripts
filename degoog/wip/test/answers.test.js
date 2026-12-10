@@ -509,3 +509,27 @@ test("v238: 2-column facts on PC hold twice the rows", () => {
   expect(A.glanceTwo([...g.facts, { k: "Known for", v: "a value far too long to sit in half the card" }])).toBe(false);
   expect(A.glanceClean({ name: "X", facts: Array.from({ length: 12 }, (_, i) => ({ k: `K${i}`, v: "v" })) }).facts.length).toBe(A.GLANCE_ROWS * 2);
 });
+
+// Round 2 rule 5 (task 41): X vs Y compare card from the two things' own cards
+test("vsQuery: two card names, else null", () => {
+  expect(A.vsQuery("iphone 15 vs iphone 16")).toEqual(["iphone 15", "iphone 16"]);
+  expect(A.vsQuery("Inception versus Interstellar")).toEqual(["Inception", "Interstellar"]);
+  expect(A.vsQuery("why is x vs y")).toBe(null);
+  expect(A.vsQuery("dune vs dune")).toBe(null);
+  expect(A.vsQuery("golden gate bridge")).toBe(null);
+});
+test("kpCompare: same kind only, shared fields, a mark only on fixed-direction fields", () => {
+  const p = (name, facts, qid) => ({ qid, name, type: "product", facts: facts.map(([k, v]) => ({ k, v })) });
+  const a = p("Phone A", [["Price", "$799"], ["Weight", "171 g"], ["Battery", "3,349 mAh"], ["Storage", "128 GB"]], "Q1");
+  const b = p("Phone B", [["Price", "$899"], ["Weight", "170 g"], ["Battery", "3,561 mAh"], ["Storage", "1 TB"], ["Rating", "4.5 ★"]], "Q2");
+  const c = A.kpCompare(a, b);
+  expect(c.cols).toEqual(["Phone A", "Phone B"]);
+  expect(c.rows.map((r) => r[0])).toEqual(["Price", "Storage", "Battery", "Weight"]);
+  expect(c.rows.find((r) => r[0] === "Price")[3]).toBe(-1); // lower price: A
+  expect(c.rows.find((r) => r[0] === "Battery")[3]).toBe(1);
+  expect(c.rows.find((r) => r[0] === "Storage")[3]).toBe(1); // 1 TB > 128 GB
+  expect(c.rows.find((r) => r[0] === "Weight")[3]).toBe(0); // no fixed direction
+  expect(A.kpCompare(a, { ...b, type: "film" })).toBe(null); // different kinds: the AI answer
+  expect(A.kpCompare(a, { ...b, qid: "Q1" })).toBe(null);
+  expect(A.kpCompare(p("X", [["Price", "$1"]], "Q3"), p("Y", [["Price", "$2"]], "Q4"))).toBe(null); // < 2 rows
+});

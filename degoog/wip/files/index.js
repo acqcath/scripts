@@ -5070,6 +5070,18 @@ export const routes = [
     },
   },
   {
+    // Round 2 rule 5 (task 41): "X vs Y" -> both things' cards (the same cached kpFor as each name's own card), asked at
+    // once; the page builds the compare card from them (answers.js kpCompare) or leaves the spot to the AI answer
+    method: "get",
+    path: "/kpvs",
+    async handler(req) {
+      const sp = new URL(req.url).searchParams, a = (sp.get("a") || "").slice(0, 80), b = (sp.get("b") || "").slice(0, 80);
+      const strip = (v) => { if (!v) return null; const { alts, cards, ms, res, ...c } = v; return c.qid && c.title ? c : null; };
+      const [x, y] = a && b ? await Promise.all([kpFor(a).catch(() => null), kpFor(b).catch(() => null)]) : [null, null];
+      return jsonOut({ a: strip(x), b: strip(y) });
+    },
+  },
+  {
     // M2b: this tab's earlier searches (newest first, sent by the page, kept nowhere) pick the search's meaning
     method: "get",
     path: "/ctx",

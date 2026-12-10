@@ -826,6 +826,15 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip > .ct-tb-vs { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
 .ct-tb-vs > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-vh { font-weight: 600; }
+/* Round 2 rule 5 (task 41): compare card, mirrored rows, the field in the middle; values clip with "…" in their cell */
+.ct-snip > .ct-cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 16px; }
+.ct-cmp > .ct-cmp-r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.ct-cmp-a, .ct-cmp-b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+.ct-cmp-a { text-align: right; }
+.ct-cmp-k { text-align: center; font-size: 14px; }
+.ct-cmp-win { color: var(--text-primary); font-weight: 600; }
+.ct-cmp-win > .ct-gl-ic { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.ct-snip-open .ct-cmp-a, .ct-snip-open .ct-cmp-b { white-space: normal; overflow-wrap: anywhere; }
 .ct-tb-pic { float: right; width: 96px; height: 96px; margin: 4px 0 4px 12px; border-radius: 8px; object-fit: cover; background: var(--bg-light); }
 @media (max-width: 767px) { .ct-tb-pic { width: 72px; height: 72px; } }
 .ct-snip-more:not(.ct-snip-load) .ct-snip { cursor: pointer; }

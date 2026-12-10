@@ -554,3 +554,31 @@ test("flag: recBugs ignores a scroll with the box only focused", () => {
   expect(recBugs(typed, {}, 1000)).toEqual([`page scrolled while typing in ${F}: 0 -> 120`]);
   expect(recBugs([[0, "f", F], [100, "k", F], [3000, "sc", 120]], {}, 4000)).toEqual([]);
 });
+
+// Round 2 rule 5 (task 41): "X vs Y" of one kind = the compare card in the top box, mirrored rows from both cards
+test("page: X vs Y compare card from both things' cards, mirrored rows", async () => {
+  const win = new Window({ url: "https://degoog.local/search?q=inception%20vs%20interstellar", width: 1400, height: 900 });
+  const { document } = win;
+  const r = (u, t) => `<div class="result-item" data-result-url="${u}"><a class="result-title" href="${u}">${t}</a><p class="result-snippet">${t}, two Christopher Nolan films compared.</p></div>`;
+  document.body.innerHTML = '<div id="results-tabs"><div class="results-tab active" data-type="web">All</div></div><div id="at-a-glance"></div><div id="results-list">' + [r("https://a.com/1", "Inception vs Interstellar film"), r("https://b.com/2", "Inception or Interstellar: which film"), r("https://c.com/3", "Interstellar vs Inception film ranking"), r("https://d.com/4", "Inception vs Interstellar film debate")].join("") + "</div>";
+  const film = (qid, name, rel, len) => ({ qid, title: name, name, type: "film", desc: "2010 film", facts: [{ k: "Released", v: rel }, { k: "Director", v: "Christopher Nolan" }, { k: "Length", v: len }] });
+  win.fetch = async (url, init) => {
+    const q = init && init.body ? JSON.parse(init.body).query || "" : "";
+    let out = {};
+    if (/bridge kpvs /.test(q)) out = { a: film("Q25188", "Inception", "2010", "148 min"), b: { ...film("Q13417189", "Interstellar", "2014", "169 min"), desc: "2014 film" } };
+    return new win.Response(JSON.stringify({ html: JSON.stringify(out).replace(/&/g, "&amp;").replace(/</g, "&lt;") }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  win.matchMedia = (m) => ({ matches: /min-width: 1180px/.test(m), addEventListener() {}, removeEventListener() {} });
+  const mos = [];
+  class MO { constructor(cb) { mos.push(cb); } observe() {} disconnect() {} takeRecords() { return []; } }
+  const scope = new Proxy(win, { has: () => true, get: (t, k) => { if (k === "MutationObserver") return MO; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; } });
+  globalThis.__ctAIW = win.__ctAIW = new Map(); globalThis.__ctPUBW = win.__ctPUBW = new Map();
+  new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8")}\n}`)(scope);
+  for (let i = 0; i < 10 && !document.querySelector(".ct-cmp"); i++) { await new Promise((r) => setTimeout(r, 30)); mos.forEach((cb) => cb([])); }
+  const cmp = document.querySelector("#at-a-glance .ct-cmp");
+  expect(cmp).toBeTruthy();
+  expect(document.querySelector("#at-a-glance .ct-tb-h").textContent).toBe("Inception vs Interstellar · film");
+  expect([...cmp.querySelectorAll(".ct-cmp-r")].map((x) => [...x.children].map((c) => c.textContent))).toEqual([["2010", "Released", "2014"], ["Christopher Nolan", "Director", "Christopher Nolan"], ["148 min", "Length", "169 min"]]);
+  expect(cmp.querySelector(".ct-cmp-win")).toBe(null); // no field here has a fixed better direction
+  await win.happyDOM.close();
+});
