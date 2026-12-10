@@ -440,3 +440,6 @@ Alex (2026-12-10): "brow aht did the old news thing look like, i want comparison
 Science, Alex (2026-12-10): "i liked B for science, maybe just replace the link with like nature reviews for example and then have 2019 after than, then 1200 cit. u really gotta make use of space here"
 - Source line = "<journal> · <year> · <N> cit." in place of the site; no journal = site name; missing parts left off; no extra row; nothing filled late. REPLACES "Science: no change" (that was wrong: no second lookup is needed).
 - How: SearXNG paper engines already parse journal (europepmc, core, arxiv); degoog's searx bridge (bridge/actions.py _one_result) keeps publishedAt but drops journal/comments. Citations: openalex/semantic_scholar put them in `comments`; Europe PMC's response has citedByCount (engine doesn't parse it). Check which science engines the PC runs before building.
+
+Videos, Alex (2026-12-10): "btw why the fuck is wiki how showing up under videos if it aint a vieo"
+- Pages that are not videos (not on a video site and no length) are REMOVED from the Videos tab, not moved to the end (REPLACES "Non-videos to the end" for Videos). They stay on Web; the empty-tab ladder still applies if nothing is left. Confirm on a real saved response before building.
