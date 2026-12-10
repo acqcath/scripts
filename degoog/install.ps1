@@ -5969,8 +5969,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v260
-const CT_VER = "v260";
+// clean-titles v261
+const CT_VER = "v261";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -10915,7 +10915,7 @@ const skel = (root) => {
       // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
       // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
       // whatever width the placeholder measured before the page settled
-      const cols = PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6;
+      const cols = innerWidth <= 520 ? 2 : PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
       const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
@@ -10970,7 +10970,7 @@ const skel = (root) => {
 // nothing you're looking at moves.
 const frameAR = () => {
   const w = document.getElementById("results-list")?.clientWidth || innerWidth, t = skelGet()[skelKey(w)];
-  const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 1;
+  const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 0.7; // v249: never a square when nothing is learned yet
   return `1 / ${Math.min(1.6, Math.max(0.5, ar)).toFixed(3)}`;
 };
 const picLoad = (el) => {
@@ -13072,6 +13072,17 @@ try {
   else if (s.split("const DEFAULT_MAX_DIFFICULTY = 4;").length === 2) { s = s.replace("const DEFAULT_MAX_DIFFICULTY = 4;", "const DEFAULT_MAX_DIFFICULTY = 5;"); fs.writeFileSync(af, s); console.log("anubis limit: patched to 5"); }
   else console.log("anubis limit: degoog's code changed, not patched");
 } catch (e) { console.log(`anubis limit: not patched (${e.message})`); }
+// v249 (task 55): Images on a phone are 2 columns (degoog's own steps start at 3 columns up to 800 px). The client bundle
+// is built, so its column steps are patched in place; page/07-layout.js's loading tiles count the same 2 up to 520 px.
+// Idempotent; if degoog's bundle changed the phone keeps its 3 columns (the loading tiles read the real count there).
+try {
+  const bf = "/app/src/public/app.js";
+  let s = fs.readFileSync(bf, "utf8");
+  const a = "{upTo:800,columns:3}", b = "{upTo:520,columns:2},{upTo:800,columns:3}";
+  if (s.includes(b)) console.log("image columns: in place");
+  else if (s.split(a).length === 2) { fs.writeFileSync(bf, s.replace(a, b)); console.log("image columns: patched (2 up to 520 px)"); }
+  else console.log("image columns: degoog's code changed, not patched");
+} catch (e) { console.log(`image columns: not patched (${e.message})`); }
 
 '@)
 [IO.File]::WriteAllText("$t\psl.enc", @'
@@ -13345,7 +13356,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   .image-thumb-wrap { background: var(--bg-light) !important; }
   :is(.image-card, .ct-skimg) { border-radius: 0 !important; overflow: visible !important; }
   .image-thumb-wrap { border-radius: 8px !important; overflow: hidden !important; }
-  .image-thumb { height: auto !important; object-fit: cover !important; }
+  .image-thumb { height: auto !important; object-fit: contain !important; }
   .image-info { padding: 4px 2px 0 !important; gap: 2px !important; }
   .image-title { display: block !important; font-size: 12px !important; line-height: 15px !important; font-weight: 400 !important; color: var(--text-primary) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
   .image-source { font-size: 11px !important; line-height: 14px !important; }
@@ -14164,9 +14175,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 img.ct-ld { opacity: 0 !important; }
 /* A picture tile's frame before (and, on screen, after) its picture arrives: the expected shape, picture whole inside */
 .image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }
-/* v238 ⚑ (1796796760756: "fill their tile like before", not a frame with empty space): the picture covers the frame
-   (cropped at the edges, never letterboxed); v148's rule stands, the frame on screen keeps its shape, nothing moves */
-.image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover !important; }
+/* v249 (task 55; Alex: "images should not be squares"): pictures are never cropped. v238/v241's cover is undone: the
+   picture sits whole inside its frame (v148); the frame keeps its shape while on screen, so nothing moves */
+.image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain !important; }
 /* Endless scroll starts the next page two screens before the end of the list instead of 320 px before it, so the
    results are there before you reach them. degoog watches its line under the list (.degoog-infinite) coming near the
    screen: the line's box reaches two screens up (negative margin, same padding: nothing moves, its placeholder still
@@ -14256,16 +14267,13 @@ img.ct-ld { opacity: 0 !important; }
 .ct-more { width: auto; display: inline-flex; height: 36px; padding: 0 16px; margin-top: 10px; border-radius: 18px; font-size: 13px; color: var(--text-secondary); }
 .ct-more:hover { color: var(--text-primary); }
 @media (max-width: 767px) and (pointer: coarse) { .ct-gh { font-size: 16px; line-height: 22px; } .ct-more { height: 40px; border-radius: 20px; } }
-/* Wide windows (v210, task 13e: "at 1270 px the column sits left with a wide empty right side"): on list tabs the
-   header, tabs and results keep one shared left edge, which now grows to centre the 44rem column once that is wider
-   than the old gutter (a smooth max(), so nothing jumps while resizing).
-   v259 (⚑ 1796697605682, 1796788839364: "the top bar/search moves on Images vs other tabs"): Images/Videos use the
-   same left edge (logo, search bar, tabs, ⚑ and gear sit exactly where they do on Web); the picture grid starts at
-   that edge and leans left, running out to the old small right gutter, so it keeps its width for pictures. */
+/* v249 (task 55, Google-style left; re-landed v261, task 61): the header, tabs and every tab's content share ONE left
+   edge (--ct-gut above) at every width; the v210 centring of list tabs is gone, so nothing moves between tabs or while
+   resizing. List columns keep their 44rem and leave the space to their right empty; Images/Videos fill from that same
+   edge to the window's right gutter (v259 ⚑ 1796697605682, 1796788839364 asked the same: the bar never moves). */
 @media (min-width: 768px) {
-  #results-page, #results-page.centered-mode { --ct-gut: max(clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem), calc((100vw - 44rem) / 2)); }
-  /* id twice: beats the shared gutter rule above, whose :is() counts as two ids (#results-tabs + #tools-panel) */
-  #results-page #results-layout#results-layout.media-mode { padding-inline-end: clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem) !important; }
+  /* id twice: beats the shared gutter rule above, whose :is() counts as two ids (#results-tabs + #tools-panel), v259 */
+  #results-page #results-layout#results-layout.media-mode { padding-inline: var(--ct-gut) 1rem !important; }
 }
 /* v212 (SNIPPETS 2026-12-06 picks): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
    spare whole lines hold the next questions (one line each, a tap answers inside the card with a back arrow);
@@ -14947,7 +14955,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v260): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v261): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

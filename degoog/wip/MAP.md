@@ -1156,7 +1156,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (218 lines)
+## inline.js (229 lines)
   - `put` :11
 
 ## safeoff.js (119 lines)
@@ -1173,7 +1173,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1230 lines)
+## custom.css (1227 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1287,7 +1287,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - v258 (task 50, ⚑ 1796781129661 :1065
 - v237 ⚑ "loading screens not unified across all tabs" :1073
 - A picture tile's frame before (and, on screen, after) its picture arrives :1083
-- v238 ⚑ (1796796760756 :1085
+- v249 (task 55; Alex :1085
 - "Fixed" note (page/06 fixedNote) :1093
 - The tab row and the Tools fields under it always sit above the results for taps :1104
 - v161 :1107
@@ -1300,15 +1300,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Meaning chips :1155
 - Related searches :1162
 - Box headings ("More from <site>", Discussions, Videos :1171
-- Wide windows (v210, task 13e :1177
-- v212 (SNIPPETS 2026-12-06 picks) :1188
-- v222 :1193
-- ===== v229 (DESIGN :1206
-- headings :1215
-- titles :1217
-- the name line mixes the title and body sizes :1220
-- body :1224
-- meta :1228
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1177
+- v212 (SNIPPETS 2026-12-06 picks) :1185
+- v222 :1190
+- ===== v229 (DESIGN :1203
+- headings :1212
+- titles :1214
+- the name line mixes the title and body sizes :1217
+- body :1221
+- meta :1225
 
 ## vision/app.py (302 lines)
   - `load` :21
