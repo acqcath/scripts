@@ -215,6 +215,7 @@ const paa = () => {
         }
       }
       if (!CT.dictAsk(q)) qs = qs.filter((t) => !CT.dictAsk(t)); // v216 (task 17): no "what does x mean?" unless asked
+      { const w = CT.relWords(q); if (w.length) qs = qs.filter((t) => CT.matchShare(w, t) > 0); } // v256 (task 58): a question naming none of the search's content words ("Why is it called tailgating?") never shows
       if (qs.length < 2) return;
       const box = document.createElement("div");
       box.id = "ct-qa";

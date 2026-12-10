@@ -494,3 +494,28 @@ test("v237 images: cards whose words say little go to the image AI; folded only 
   expect(mediaWeakFold(0.15, 0.2)).toBe(false); // near the page's typical score: stays
   expect(mediaWeakFold(undefined, 0.2)).toBe(false); // no AI score: stays
 });
+
+// v256 (task 58 ⚑): "why is it called <product>": results and questions that share only the question's frame leave
+test("question frame: a result or PAA question sharing only why/is/it/called with the search leaves", async () => {
+  const { relWords, relJudgeable, matchShare, qOnly, answers, answerAsk } = await import("../files/core.js");
+  const q = "why is it called zorblex";
+  expect(relWords(q)).toEqual(["zorblex"]);
+  expect(relJudgeable(q)).toBe(true);
+  expect(qOnly(q, "youtube.com Some Artist - Why (Official Music Video)")).toBe(true);
+  expect(qOnly(q, "youtube.com Why - YouTube")).toBe(true);
+  expect(matchShare(relWords(q), "Why is it called tailgating?")).toBe(0);
+  expect(qOnly(q, "Why is it called tailgating?")).toBe(true);
+  expect(qOnly(q, "zorblex.com Why Zorblex? Our story")).toBe(false);
+  expect(qOnly(q, "A page about cooking pasta")).toBe(false); // no frame word either: the usual fold decides
+  expect(qOnly("zorblex why", "Why - YouTube")).toBe(false); // not a question search
+  expect(qOnly("why is it called", "Why - YouTube")).toBe(false); // all frame: nothing else to judge by
+  expect(relWords("why is it called")).toEqual(["called"]);
+  expect(relJudgeable("who are you who do you work for")).toBe(false);
+  expect(answerAsk(q)).toBe(true);
+  expect(answerAsk("what is zorblex named after")).toBe(true);
+  expect(answerAsk("what is zorblex")).toBe(false);
+  expect(answers(q, "Zorblex - Wikipedia", "Zorblex was named after the founder's dog, because ...")).toBe(true);
+  expect(answers(q, "Where the Zorblex name came from", "The name came from a typo in 2009.")).toBe(true);
+  expect(answers(q, "What is Zorblex? A complete guide", "Zorblex is a tool for building widgets fast.")).toBe(false);
+  expect(answers(q, "Tailgating", "It is named after the tailgate of a truck.")).toBe(false); // not about the thing
+});

@@ -1660,3 +1660,24 @@ test("server: Images/Videos/News carry the default meaning pill's words (task 56
   expect(srv.meanQual("something Beatles song", "images", 1)).toBe("something Beatles song");
   expect(globalThis.__ctQ("something", { type: "images" })).toBe("something Beatles song");
 });
+
+test("v256 task 58: question-frame-only results dropped on every tab; answer pages before generic ones", async () => {
+  const srv = await import("../files/index.js");
+  const q = "why is it called zorblex";
+  const mk = (url, title, snippet, extra = {}) => ({ url, title, snippet, ...extra });
+  const result = { results: [
+    mk("https://zorblex.com/", "Zorblex - Home", "Zorblex is the fast widget tool."),
+    mk("https://blog.example/what-is-zorblex", "What is Zorblex?", "Zorblex is a tool for widgets."),
+    mk("https://en.wikipedia.org/wiki/Zorblex", "Zorblex - Wikipedia", "Zorblex was named after the founder's dog."),
+    mk("https://www.youtube.com/watch?v=1", "Some Artist - Why (Official Music Video)", "Official video for Why."),
+    mk("https://faq.example/zorblex-name", "Zorblex FAQ", "The name came from a typo, because the domain was free."),
+    mk("https://www.youtube.com/watch?v=2", "Why - YouTube", ""),
+  ] };
+  const before = srv.QAN.drop;
+  srv.qOnlyDrop(result, q);
+  expect(result.results.length).toBe(4);
+  expect(srv.QAN.drop).toBe(before + 2);
+  expect(srv.answerFirst(result, q)).toBe(true);
+  expect(result.results.map((r) => r.url)).toEqual(["https://en.wikipedia.org/wiki/Zorblex", "https://faq.example/zorblex-name", "https://zorblex.com/", "https://blog.example/what-is-zorblex"]);
+  expect(srv.answerFirst({ results: result.results.slice() }, "zorblex")).toBe(false);
+});

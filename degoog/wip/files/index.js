@@ -182,6 +182,48 @@ export const chipText = (a) => {
   }
   return t;
 };
+const REL_STOP = new Set("the and for with from what whats how who whos why when where which this that these those are was were you your can does did will about into than then there many much".split(" "));
+const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// v256 (task 58 ⚑ "why is it called <product>": two music videos named "Why" and a PAA about another word ranked among
+// the answers): a question's frame ("why is it called", "how does", "what is") says what is asked, not what about.
+// For a search that starts with a question word those words (and "called", "named", "known") are not search words:
+// the search is judged by its content words alone, so a result or question that shares only the frame leaves.
+const Q_HEAD = /^(?:why|how|what|whats|who|whos|where|when|which)$/;
+const Q_FRAME = new Set("why how what whats who whos where when which is are was were do does did it its they them this that the a an s called named known".split(" "));
+// (a search that is all frame, "why is it called", keeps its words: there is nothing else to judge by)
+const qToks = (q) => { const t = relToks(q); if (t.length < 2 || !Q_HEAD.test(t[0])) return t; const c = t.filter((w) => !Q_FRAME.has(w)); return c.length ? c : t; };
+// A model name split by a space ("dbr 12", "rtx 4090", "galaxy s 24") also counts written together ("dbr12")
+export const relWords = (q) => {
+  const t = qToks(q), joined = [];
+  for (let i = 0; i + 1 < t.length; i++) if (/^\p{L}+$/u.test(t[i]) && /^\d+$/.test(t[i + 1]) && t[i].length <= 6) joined.push(t[i] + t[i + 1]);
+  return [...new Set([...t.filter((w) => (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4)), ...joined])];
+};
+export const relIdent = (q) => { const t = relToks(q); return t.length > 0 && t.every((w) => /\d/.test(w)); };
+const relHit = (w, t) => t === w || (w.length >= 4 && t.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
+export const matchShare = (words, text) => {
+  if (!words.length) return 1;
+  const toks = [...new Set(relToks(text))];
+  return words.filter((w) => toks.some((t) => relHit(w, t))).length / words.length;
+};
+// task 58: a result that shares only the question's frame with a question search ("<artist> - Why (Official Music
+// Video)" on "why is it called <product>"): none of the search's content words, but a frame word. Leaves every tab.
+export const qOnly = (q, text) => {
+  const t = relToks(q);
+  if (t.length < 2 || !Q_HEAD.test(t[0]) || t.every((w) => Q_FRAME.has(w))) return false;
+  const words = relWords(q);
+  if (!words.length || matchShare(words, text) > 0) return false;
+  const frame = new Set(t.filter((w) => Q_FRAME.has(w) && w.length >= 3));
+  return relToks(text).some((w) => frame.has(w));
+};
+// task 58 (b): a "why ..." / "what is <thing> named after" question's answer pages: the snippet states the answer ("named after",
+// "because", "the name came from") and names the thing. Server/11 answerFirst moves them above the generic pages.
+const ANS_WHY = /\b(?:because|named (?:after|for|by)|was named|is named|name (?:came|comes|was|is) from|the name (?:came|comes|derives|was|refers)|derives? (?:from|its)|derived from|comes from|came from|stands for|short for|so called|so-called|called (?:it|that) because|due to|the reason|origin of)\b/i;
+export const answerAsk = (q) => { const t = relToks(q); return t.length >= 3 && (t[0] === "why" || (/^(?:what|whats|how)$/.test(t[0]) && t.some((w) => /^(?:called|named|name|stand|stands|origin)$/.test(w)))); };
+export const answers = (q, title, snippet) => {
+  if (!answerAsk(q)) return false;
+  const words = relWords(q);
+  return words.length > 0 && matchShare(words, `${title || ""} ${snippet || ""}`) > 0 && ANS_WHY.test(String(snippet || ""));
+};
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
@@ -2114,7 +2156,9 @@ const WH2 = /^(what|how|why|when|where|who|which) (?!(is|are|was|were|do|does|di
 const broken = (s) => WH2.test(s);
 const questions = async (q) => {
   const qn = norm(q);
-  const want = toks(qn).filter((w) => w.length >= 3);
+  // v256 (task 58 ⚑ "Why is it called tailgating?" on "why is it called <product>"): only the search's content words
+  // count (core relWords drops a question's frame: why, is, it, called), matched as words, not inside other words
+  const want = relWords(qn);
   const lists = await Promise.all(["", "what ", "what is ", "what does ", "how ", "how to ", "how do ", "why ", "who is ", "when ", "is ", "can "].map((p) => suggestions(p + qn)));
   const out = [], seen = new Set();
   // Take turns between question forms (what, how, why, who, is...) so the list is varied like Google's
@@ -2122,7 +2166,7 @@ const questions = async (q) => {
   for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) mixed.push(l[i]);
   for (const s of mixed.map(norm)) {
     if (!QW.test(s) || seen.has(s) || s.split(" ").length < 3 || s === qn || broken(s)) continue;
-    if (want.length && !want.some((w) => s.includes(w))) continue;
+    if (want.length && !matchShare(want, s)) continue;
     // Same question in other words ("why are the steelers called that" / "why are they called steelers"): keep one
     const sw = new Set(s.split(" "));
     if (out.some((o) => { const ow = o.toLowerCase().replace(/\?$/, "").split(" "); return ow.filter((w) => sw.has(w)).length >= 0.7 * Math.max(ow.length, sw.size); })) continue;
@@ -3920,6 +3964,31 @@ const dictDrop = (result, query) => {
   if (!d) return;
   result.results = keep; DICTN.s++; DICTN.n += d;
 };
+// v256 (task 58 ⚑ "why is it called <product>": "<artist> - Why (Official Music Video)" 7th, "Why - YouTube" 9th, and
+// most rows below the 4 answers were generic "what is <product>" pages). One rule for every tab (core qOnly/answers):
+// (a) a result that shares only the question's frame ("why", "called") and none of its content words is dropped, like
+// a dictionary page: it matched the wording, not the thing. (b) a "why ..." question (or "what is X named after"): the
+// pages whose snippet states the answer ("named after", "because", "the name came from") and name the thing move
+// above the others, keeping Google's order among themselves and among the rest. Pictures stay first. Status `qa`.
+export const QAN = { drop: 0, moved: 0 };
+export const qOnlyDrop = (result, query) => {
+  if (!result || !Array.isArray(result.results)) return;
+  const keep = result.results.filter((r) => !r || !qOnly(query, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`));
+  QAN.drop += result.results.length - keep.length;
+  result.results = keep;
+};
+export const answerFirst = (result, query) => {
+  const rs = result && result.results;
+  if (!Array.isArray(rs) || rs.length < 2 || !answerAsk(query)) return false;
+  const ks = rs.map((r, i) => ({ r, i, a: !!r && !r.visual && answers(query, stripT(r.title || ""), stripT(r.snippet || "")) }));
+  if (!ks.some((x) => x.a)) return false;
+  ks.sort((a, b) => Number(!!(b.r && b.r.visual)) - Number(!!(a.r && a.r.visual)) || Number(b.a) - Number(a.a) || a.i - b.i);
+  const before = rs.map((r) => r && r.url).join("\n");
+  result.results = ks.map((x) => x.r);
+  const moved = result.results.map((r) => r && r.url).join("\n") !== before;
+  if (moved) QAN.moved++;
+  return moved;
+};
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
@@ -3940,10 +4009,12 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
   try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
+  try { qOnlyDrop(result, query); } catch {} // v256 (task 58): results sharing only the question's frame leave
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
   try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
+  try { answerFirst(result, query); } catch {} // v256 (task 58): a "why ..." question's answer pages first
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores), so the
   // personalized order uses it only if it's in hand by then: it never adds a wait
   const pv = {};
@@ -4294,7 +4365,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, fill: fillStatus(), actw: actwStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, qa: { ...QAN }, fill: fillStatus(), actw: actwStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
