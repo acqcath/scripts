@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 02:15 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 02:18 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,12 +9,11 @@ Updated Thu 02:15 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-Nothing running.
+- Task 44: BUILD NOW: approved by Alex 2026-12-10, full brief in wip/ROUND3-BUILD.md (wins over anything older). (Design…. Started Thu 02:18 ET, done by about Thu 02:24 ET.
 
 ## Queued next
 
 - **all** · task 39 (ready): Same page by construction, not by a page cache (Alex 2026-12-08: "the whole window will be layed out and look…
-- **design** · task 44 (ready): BUILD NOW: approved by Alex 2026-12-10, full brief in wip/ROUND3-BUILD.md (wins over anything older). (Design…
 - **images** · task 65 (ready): Images relevance, tightened without losing real matches (Alex 2026-12-10, re ⚑ 1796700263849 whose…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
