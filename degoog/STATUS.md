@@ -1,10 +1,11 @@
 # degoog status
 
-Updated Thu 01:03 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 01:22 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-10 06:21 degoog moved to https://libre.tigon-cat.ts.net/, so anything saved with the old address needs the new one: on the iPhone, RedirectWeb's rule (target https://libre.tigon-cat.ts.net/search?q=…&lang=en, same query part as now); in Zen on the Mac and the PC, the degoog search engine and any bookmarks. Settings you changed inside degoog on a device may need setting again (browsers…
+- 2026-12-10 06:21 The PC's ssh name and any old address left in Materialious are unchecked. On the PC, paste this in the terminal, then paste the result into the control chat: `& { $o = @((tailscale status --json | Out-String | ConvertFrom-Json).Self.DNSName; tailscale serve status; Get-ChildItem $HOME\Materialious -Recurse -Depth 3 -File -Include *.yml,*.yaml,*.env,*.ps1,*.json,*.conf -EA 0 |…
 
 ## Running now
 
@@ -27,8 +28,8 @@ Nothing running.
 
 ## Shipped (newest first)
 
+- Thu 01:21 ET · v265 · task -: degoog's new address libre.tigon-cat.ts.net in live-test.ps1 + QUICKSTART
 - Wed 23:17 ET · v247 · UTC task 63: already in main: v247 meanQual restored by #512, bun test 265 pass
-- Wed 23:15 ET · v259 · task 53: PC Images left edge; Images hides list rows/skeletons; pixabay open, 1796700263849 needs a re-send
 - Wed 23:15 ET · v264 · UTC task 60: cost $2.46 opus-5-5, 46 req, 49% before first edit
 - Wed 23:12 ET · v263 · task 66 (zero-token status page): tell Alex: open degoog/STATUS.md on GitHub for status; GitHub rebuilds it on every push to main
 - Wed 23:08 ET · v241 · task 53: checked: v241 cover was undone by v249 on Alex's ask, no-gap rule custom.css:94 holds, typo line fixed by v262, Images flash guard custom.css:132 in place; pixabay on Web = engine variance in…
