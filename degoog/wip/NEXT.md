@@ -35,7 +35,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
-- 2026-12-10 03:58 ⚑ 1796874798385 "why is the did you mean not showing in images? what happened to consistent behavior": v259 (a fix for a list flash on Images) hid every list-tab box on Images, and the typo line was caught in it. v262 un-hides it and also sends the typo answer with the results on every tab, so a fast tab like Images has it in the same draw instead of dropping it.
 - 2026-12-10 04:08 ⚑ 1795989093802 (Web) "the pixabay sounds result only shows sometimes when switching tabs": it is an ordinary web result (degoog has no Pixabay box; Pixabay is only one of its Images engines), so it is there only when the engine that found it answered. degoog keeps each engine's answer to a search for 12 h, but a failed or timed-out one for only 2 min, so a tab switch can re-ask a slow engine and its pages come and go; nothing of ours drops it. Task 39 (same page every time) covers making that steady; to look at this one search, send a ⚑ on it again.
 
 ## Open (2026-12-06)
