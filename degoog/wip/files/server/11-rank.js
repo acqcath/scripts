@@ -248,7 +248,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // summary after a glance miss): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
-export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, th: { hit: 0, miss: 0, wait: 0, fail: 0 } }; // th: server/17 thumbnails kept on the PC
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, th: { hit: 0, miss: 0, wait: 0, fail: 0 } }; // th: server/17 thumbnails kept on the PC
 const spdAi = (kind, m) => {
   if (!m || typeof m.gen !== "number") return;
   const o = SPDS.ai[kind] || (SPDS.ai[kind] = { n: 0, look: 0 });
@@ -277,14 +277,39 @@ export const spdPage = (b) => {
   if (b.noBox) o.noBox++;
   if (b.load != null) spdPush(o, "load", +b.load);
   if (b.hit) { o.hit++; } else { for (const f of ["first", "box", "net", "e", "h", "kb"]) if (b[f] != null) spdPush(o, f, +b[f]); }
+  spdPred(k, b);
   if (b.th != null) spdPush(o, "th", +b.th); // v243 (task 40): first screen's thumbnails, this search's p50 (cached searches too)
   try { ctrSave(); } catch {}
   return true;
 };
+// task 76 (GATE.md v284): the skeleton's prediction vs the final page, per tab|phone/PC: n searches with a skeleton,
+// skt = ms from the request to the skeleton on screen, sh = the first result's shift from where the skeleton put it (px),
+// per word class (page CT.predClass): m = meanings row predicted and right / predicted / n, t = searches whose offset
+// was predicted; cols = picture grid columns right / n. Status: rates and the shift's p50/p90 + mean.
+const PRED_CLS = new Set(["none", "vs", "ask", "num", "name", "long"]);
+const spdPred = (k, b) => {
+  if (!b.pcl || !PRED_CLS.has(b.pcl)) return;
+  const o = SPDS.pred[k] || (SPDS.pred[k] = { n: 0, cls: {} });
+  o.n++;
+  if (b.skt != null) spdPush(o, "skt", +b.skt);
+  if (b.pcol != null) { const c = o.cols || (o.cols = [0, 0]); c[1]++; if (+b.pcol === +b.fcol) c[0]++; return; }
+  if (b.sh == null) return;
+  spdPush(o, "sh", +b.sh);
+  const c = o.cls[b.pcl] || (o.cls[b.pcl] = { n: 0, m: 0, mOk: 0, t: 0, sh: 0 });
+  c.n++; c.sh += Math.min(2000, Math.max(0, +b.sh) || 0);
+  if (b.pt) c.t++;
+  if (b.pm === 0 || b.pm === 1) { c.m++; if (b.pm === b.fm) c.mOk++; }
+};
+const predSum = (o) => ({
+  n: o.n, skt: [pct(o.skt, 0.5), pct(o.skt, 0.9)], sh: [pct(o.sh, 0.5), pct(o.sh, 0.9)],
+  shMean: Array.isArray(o.sh) && o.sh.length ? Math.round(o.sh.reduce((a, x) => a + x, 0) / o.sh.length) : null,
+  cols: o.cols ? `${o.cols[0]}/${o.cols[1]}` : undefined,
+  cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null }])),
+});
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), th: spdSum(SPDS.th || {}), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
 };
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 // v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab

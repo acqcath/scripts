@@ -43,6 +43,7 @@ const spdSend = () => {
   const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
   const th = spdTh();
   const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  try { Object.assign(b, predFinal(SPD.q)); } catch {} // task 76: the skeleton's prediction vs the final page
   bridge("spd", {}, JSON.stringify(b)).catch(() => {});
 };
 // v243 (task 40): Images tab: how long the first screen's thumbnails took, request to last byte, as the browser timed
@@ -67,7 +68,7 @@ const spdMark = (what) => {
       let ty = "web"; try { ty = new URL(location.href).searchParams.get("type") || "web"; } catch {}
       const t = globalThis.__ctT, q = curQ().toLowerCase();
       clearTimeout(SPD.to);
-      Object.assign(SPD, { key, ty, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
+      Object.assign(SPD, { key, ty, q, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
     }
     if (what === "first" && !SPD.first) {
       SPD.first = now;

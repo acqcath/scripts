@@ -423,7 +423,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :498
   - `proveFrom` :510
 
-## server/11-rank.js (715 lines)
+## server/11-rank.js (740 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -450,39 +450,41 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pct` :261
   - `spdHook` :262
   - `spdPage` :271
-  - `spdSum` :284
-  - `spdStatus` :285
-  - `rankWait` :289
-  - `dictDrop` :293
-  - `qOnlyDrop` :307
-  - `answerFirst` :313
-  - `globalThis.__ctResults` :325
-- **Video channels (v164)** :389
-  - `ytId` :397
-  - `chOf` :407
-  - `chWith` :419
-- **Thin Web results look wider (v160)** :426
-  - `relaxQ` :435
-  - `aiOnTopic` :443
-  - `widen` :444
-- **Google's order leads (v153)** :474
-  - `navLead` :489
-  - `googleLead` :510
-  - `googleLead0` :518
-  - `leadStatus` :533
-- **Engine health from your own searches (v152)** :535
-  - `engFailing` :541
-  - `engAdd` :542
-  - `engStatus` :556
-  - `ctResults` :562
-  - `meanSeed` :622
-  - `meanFor` :623
-  - `meanQual` :636
-  - `globalThis.__ctQ` :651
-  - `globalThis.__ctPre` :654
-  - `fixWith` :670
-  - `prodWith` :677
-  - `rankPart` :684
+  - `spdPred` :290
+  - `predSum` :303
+  - `spdSum` :309
+  - `spdStatus` :310
+  - `rankWait` :314
+  - `dictDrop` :318
+  - `qOnlyDrop` :332
+  - `answerFirst` :338
+  - `globalThis.__ctResults` :350
+- **Video channels (v164)** :414
+  - `ytId` :422
+  - `chOf` :432
+  - `chWith` :444
+- **Thin Web results look wider (v160)** :451
+  - `relaxQ` :460
+  - `aiOnTopic` :468
+  - `widen` :469
+- **Google's order leads (v153)** :499
+  - `navLead` :514
+  - `googleLead` :535
+  - `googleLead0` :543
+  - `leadStatus` :558
+- **Engine health from your own searches (v152)** :560
+  - `engFailing` :566
+  - `engAdd` :567
+  - `engStatus` :581
+  - `ctResults` :587
+  - `meanSeed` :647
+  - `meanFor` :648
+  - `meanQual` :661
+  - `globalThis.__ctQ` :676
+  - `globalThis.__ctPre` :679
+  - `fixWith` :695
+  - `prodWith` :702
+  - `rankPart` :709
 
 ## server/12-routes.js (721 lines)
   - `statusNow` :7
@@ -811,27 +813,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `handle` :405
   - `scan` :414
 
-## page/04-early.js (412 lines)
+## page/04-early.js (413 lines)
   - `bangFor` :5
   - `markDrawn` :26
 - **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :31
   - `spdSend` :40
-  - `spdTh` :51
-  - `spdBoxBusy` :60
-  - `spdMark` :61
-  - `cmdShown` :84
-  - `glance` :85
-  - `cardCheck` :119
-  - `ask` :162
-  - `kpWith` :169
-  - `fixWith` :173
-  - `imPre` :177
-  - `ready` :184
-  - `earlyStart` :186
-  - `nearWord` :279
-  - `lower` :290
-  - `wordsOf` :291
-  - `extras` :295
+  - `spdTh` :52
+  - `spdBoxBusy` :61
+  - `spdMark` :62
+  - `cmdShown` :85
+  - `glance` :86
+  - `cardCheck` :120
+  - `ask` :163
+  - `kpWith` :170
+  - `fixWith` :174
+  - `imPre` :178
+  - `ready` :185
+  - `earlyStart` :187
+  - `nearWord` :280
+  - `lower` :291
+  - `wordsOf` :292
+  - `extras` :296
 
 ## page/05-sites-tools.js (377 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -887,7 +889,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctLog` :686
   - `globalThis.__ctRecBugs` :687
 
-## page/07-layout.js (315 lines)
+## page/07-layout.js (354 lines)
   - `topGap` :5
   - `gapSkip` :98
 - **Loading skeletons in the shape of what comes** :113
@@ -901,10 +903,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `skelLearn` :169
   - `skelDefRows` :201
   - `skel` :206
-  - `frameAR` :268
-  - `picLoad` :273
-  - `thumbLoad` :295
-  - `noUsage` :307
+- **Right expectations before anything loads (task 76; GATE.md v284)** :266
+  - `predGet` :272
+  - `predK` :273
+  - `predNote` :275
+  - `predTop` :276
+  - `predFinal` :285
+  - `frameAR` :307
+  - `picLoad` :312
+  - `thumbLoad` :334
+  - `noUsage` :346
 
 ## page/08-blocks.js (490 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -1139,7 +1147,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `resultsSubject` :796
   - `cardOff` :811
 
-## answers.js (1223 lines)
+## answers.js (1248 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1244,6 +1252,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `leadSnippet` :1194
   - `qaStem` :1215
   - `qaAbout` :1216
+- **Right expectations before anything loads (task 76)** :1223
+  - `predClass` :1231
+  - `predPick` :1241
 
 ## ctcheck.js (247 lines)
   - `row` :8

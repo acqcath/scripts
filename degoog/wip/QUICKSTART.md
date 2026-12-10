@@ -104,6 +104,8 @@ tokens as greedy, plain fallback on error, CT_CHAT_LOOKUP=0 turns it off; test/c
 `pip install --break-system-packages torch "transformers>=4.51,<5"`, ~2 min); a /glance miss starts the AI summary at
 once (the page's /sumai joins it). New `spd.ai.<gl|sum>`: gen (model ms), wait (queued), toks, mpt (ms/token with
 lookup) vs mptOff (every 5th answer decoded plain, 20 per ct-vision start: the A/B). Tag spd v217 (v213 numbers above).
+v284 (task 76): `spd.pred.<tab>|<dev>` = skeleton vs final page: skt [p50,p90] ms request -> skeleton on screen (compare
+with spd.srv e = engine wait), sh = first result shift px, cls.<class> mRate/tPred/shMean. Before/after numbers: task 82.
 
 ## Card fields (v220, NEXT task 21)
 Top-box cards: fixed fields per kind in files/answers.js `CARD_KINDS` (+ `CARD_ALIAS`, `kindFacts`; build.py copies them into

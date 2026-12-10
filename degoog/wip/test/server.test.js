@@ -1747,3 +1747,20 @@ test("server v272: keyboard slips the web knows are fixed; a name the web knows 
   expect(srv.glanceParse(con, rs, "lantern")).toBe(null);
   expect(srv.glanceParse('{"format": "answer", "lead": "Mostly yes"}', rs, "lantern")).toBe(null);
 });
+
+test("task 76: spd.pred on the feed = the skeleton's match rate per word class and the mean shift in px", async () => {
+  const srv = await import("../files/index.js");
+  const s0 = srv.spdStatus().pred["predweb|phone"];
+  const n0 = s0 ? s0.n : 0;
+  srv.spdPage({ ty: "predweb", dev: "phone", first: 900, pcl: "name", skt: 40, pm: 1, fm: 1, pt: 1, sh: 0 });
+  srv.spdPage({ ty: "predweb", dev: "phone", first: 900, pcl: "name", skt: 60, pm: 1, fm: 0, pt: 0, sh: 48 });
+  srv.spdPage({ ty: "predweb", dev: "phone", first: 900, pcl: "ask", skt: 50, pm: null, fm: 0, pt: 0, sh: 0 });
+  srv.spdPage({ ty: "predimg", dev: "pc", first: 900, pcl: "name", skt: 30, pcol: 5, fcol: 5 });
+  srv.spdPage({ ty: "predweb", dev: "phone", first: 900, pcl: "evil<script>", sh: 5 }); // unknown class: ignored
+  const p = srv.spdStatus().pred;
+  expect(p["predweb|phone"].n - n0).toBe(3);
+  expect(p["predweb|phone"].cls.name.mRate).toBe(0.5);
+  expect(p["predweb|phone"].cls.name.shMean).toBe(24);
+  expect(p["predweb|phone"].cls.ask.mPred).toBe(0);
+  expect(p["predimg|pc"].cols).toBe("1/1");
+});

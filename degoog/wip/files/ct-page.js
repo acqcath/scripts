@@ -1,5 +1,5 @@
-// clean-titles v283
-const CT_VER = "v283";
+// clean-titles v284
+const CT_VER = "v284";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2040,8 +2040,33 @@ const qaAbout = (question, text) => {
   const n = ws.filter((w) => hay.has(w)).length;
   return n >= (ws.length >= 3 ? 2 : 1);
 };
+// ===== Right expectations before anything loads (task 76) =====
+// The skeleton drawn before the engines answer predicts the page from the search's words alone, locally and
+// deterministically: predClass puts the search in a word-shape class; this device keeps the last PRED_N finals per
+// tab|phone/PC|class (page/07 predLog: meanings row 0/1, the first result's offset in px); predPick says a piece only
+// when PRED_RATE of them agree (and PRED_MIN are in), else null = a neutral slot, never a wrong shape.
+// Nothing about the search leaves the device for this: the feed gets only the class name and px/0-1 numbers.
+const PRED_N = 20, PRED_MIN = 8, PRED_RATE = 0.9;
+const PRED_ASK = /^(?:how|what|whats|what's|why|when|where|who|whos|who's|which|is|are|can|does|do|did|should|will|was|were)\b/i;
+const predClass = (q) => {
+  const s = String(q || "").trim().replace(/\s+/g, " ");
+  if (!s) return "none";
+  if (vsQuery(s) || /\s(?:vs\.?|versus)\s/i.test(s)) return "vs";
+  if (PRED_ASK.test(s) || /\?$/.test(s)) return "ask";
+  const n = s.split(" ").length;
+  if (/\d/.test(s)) return n <= 3 ? "num" : "long";
+  return n <= 3 ? "name" : "long";
+};
+// The value most of the last finals had, when PRED_RATE of them agree (px values: within `tol` px of it), else null
+const predPick = (vals, tol = 0) => {
+  const a = Array.isArray(vals) ? vals.slice(-PRED_N).filter((v) => typeof v === "number" && isFinite(v)) : [];
+  if (a.length < PRED_MIN) return null;
+  let best = null, hits = 0;
+  for (const v of a) { const h = a.filter((x) => Math.abs(x - v) <= tol).length; if (h > hits) { hits = h; best = v; } }
+  return hits / a.length >= PRED_RATE ? best : null;
+};
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3400,6 +3425,7 @@ const spdSend = () => {
   const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
   const th = spdTh();
   const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  try { Object.assign(b, predFinal(SPD.q)); } catch {} // task 76: the skeleton's prediction vs the final page
   bridge("spd", {}, JSON.stringify(b)).catch(() => {});
 };
 // v243 (task 40): Images tab: how long the first screen's thumbnails took, request to last byte, as the browser timed
@@ -3424,7 +3450,7 @@ const spdMark = (what) => {
       let ty = "web"; try { ty = new URL(location.href).searchParams.get("type") || "web"; } catch {}
       const t = globalThis.__ctT, q = curQ().toLowerCase();
       clearTimeout(SPD.to);
-      Object.assign(SPD, { key, ty, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
+      Object.assign(SPD, { key, ty, q, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
     }
     if (what === "first" && !SPD.first) {
       SPD.first = now;
@@ -5067,6 +5093,7 @@ const skel = (root) => {
         colsEl.push(col);
       }
       g.replaceChildren(...colsEl);
+      predNote({ cols });
       continue;
     }
     // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
@@ -5086,9 +5113,47 @@ const skel = (root) => {
       y += s.h + s.gap;
     }
     g.classList.add("ct-skel-m");
-    if (!more && rowsOf[0].top) g.style.paddingTop = `${rowsOf[0].top}px`;
+    // task 76: the first result's offset (what sits above it: meanings row, a list card) as this search's word class
+    // predicts it (predTop); no agreement yet = the measured last offset (no data) or the smallest one (a neutral slot)
+    const top = more ? 0 : predTop(rowsOf[0].top || 0);
+    if (top) g.style.paddingTop = `${top}px`;
     g.replaceChildren(...cards);
   }
+};
+// ===== Right expectations before anything loads (task 76; GATE.md v284) =====
+// Per tab|phone/PC|word class (CT.predClass, from the search words only), this device keeps the last finals: m = a
+// meanings row came (0/1), top = the first result's offset in the list (px). The skeleton uses a value only when
+// CT.predPick finds PRED_RATE agreement; the search's report (page/04 spdSend -> /spd) carries predicted vs final, so
+// the feed's spd.pred gives the match rate per class and the mean shift in px. Only the class and numbers are sent.
+const PRED = "ct-pred";
+const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{}") || {}; } catch { return {}; } };
+const predK = (cls) => `${curType()}|${PHONE.matches ? "p" : "d"}|${cls}`;
+let SKP = null; // this search's skeleton: what it predicted
+const predNote = (o) => { const q = curQ(), cls = CT.predClass(q); if (SKP && SKP.q === q.toLowerCase() && SKP.ty === curType()) return; SKP = { q: q.toLowerCase(), ty: curType(), cls, t: performance.now(), top: null, pt: 0, pm: null, ...o }; };
+const predTop = (last) => {
+  const q = curQ(), cls = CT.predClass(q), h = predGet()[predK(cls)] || {};
+  const t = CT.predPick(h.top, 4), m = CT.predPick(h.m);
+  const tops = Array.isArray(h.top) ? h.top.filter((x) => typeof x === "number") : [];
+  const top = t != null ? t : tops.length >= CT.PRED_MIN ? Math.min(...tops) : last;
+  predNote({ top, pt: t != null ? 1 : 0, pm: m });
+  return top;
+};
+// At the search's report: the final layout vs what the skeleton drew; kept for the next prediction. {} = nothing drawn
+const predFinal = (q) => {
+  const s = SKP, list = document.getElementById("results-list");
+  if (!s || s.q !== String(q || "").toLowerCase() || !list) return {};
+  SKP = null;
+  const T = (globalThis.__ctT && globalThis.__ctT.q === s.q) ? globalThis.__ctT.t0 : null;
+  const out = { pcl: s.cls, skt: T != null ? Math.max(0, Math.round(s.t - T)) : null };
+  if (s.cols) { out.pcol = s.cols; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
+  const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
+  if (!r) return out;
+  const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = list.querySelector(".ct-mean") ? 1 : 0;
+  Object.assign(out, { pm: s.pm, fm, pt: s.pt, sh: Math.abs(top - (s.top || 0)) });
+  const all = predGet(), k = predK(s.cls), h = all[k] || (all[k] = { m: [], top: [] });
+  h.m = [...(h.m || []), fm].slice(-CT.PRED_N); h.top = [...(h.top || []), top].slice(-CT.PRED_N);
+  try { localStorage.setItem(PRED, JSON.stringify(all)); } catch {}
+  return out;
 };
 // Pictures shimmer in place (same tile as the placeholder) until they've loaded and the image AI has answered,
 // then fade in; the first screen's pictures load first instead of waiting for the browser's lazy start

@@ -236,6 +236,7 @@ const skel = (root) => {
         colsEl.push(col);
       }
       g.replaceChildren(...colsEl);
+      predNote({ cols });
       continue;
     }
     // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
@@ -255,9 +256,47 @@ const skel = (root) => {
       y += s.h + s.gap;
     }
     g.classList.add("ct-skel-m");
-    if (!more && rowsOf[0].top) g.style.paddingTop = `${rowsOf[0].top}px`;
+    // task 76: the first result's offset (what sits above it: meanings row, a list card) as this search's word class
+    // predicts it (predTop); no agreement yet = the measured last offset (no data) or the smallest one (a neutral slot)
+    const top = more ? 0 : predTop(rowsOf[0].top || 0);
+    if (top) g.style.paddingTop = `${top}px`;
     g.replaceChildren(...cards);
   }
+};
+// ===== Right expectations before anything loads (task 76; GATE.md v284) =====
+// Per tab|phone/PC|word class (CT.predClass, from the search words only), this device keeps the last finals: m = a
+// meanings row came (0/1), top = the first result's offset in the list (px). The skeleton uses a value only when
+// CT.predPick finds PRED_RATE agreement; the search's report (page/04 spdSend -> /spd) carries predicted vs final, so
+// the feed's spd.pred gives the match rate per class and the mean shift in px. Only the class and numbers are sent.
+const PRED = "ct-pred";
+const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{}") || {}; } catch { return {}; } };
+const predK = (cls) => `${curType()}|${PHONE.matches ? "p" : "d"}|${cls}`;
+let SKP = null; // this search's skeleton: what it predicted
+const predNote = (o) => { const q = curQ(), cls = CT.predClass(q); if (SKP && SKP.q === q.toLowerCase() && SKP.ty === curType()) return; SKP = { q: q.toLowerCase(), ty: curType(), cls, t: performance.now(), top: null, pt: 0, pm: null, ...o }; };
+const predTop = (last) => {
+  const q = curQ(), cls = CT.predClass(q), h = predGet()[predK(cls)] || {};
+  const t = CT.predPick(h.top, 4), m = CT.predPick(h.m);
+  const tops = Array.isArray(h.top) ? h.top.filter((x) => typeof x === "number") : [];
+  const top = t != null ? t : tops.length >= CT.PRED_MIN ? Math.min(...tops) : last;
+  predNote({ top, pt: t != null ? 1 : 0, pm: m });
+  return top;
+};
+// At the search's report: the final layout vs what the skeleton drew; kept for the next prediction. {} = nothing drawn
+const predFinal = (q) => {
+  const s = SKP, list = document.getElementById("results-list");
+  if (!s || s.q !== String(q || "").toLowerCase() || !list) return {};
+  SKP = null;
+  const T = (globalThis.__ctT && globalThis.__ctT.q === s.q) ? globalThis.__ctT.t0 : null;
+  const out = { pcl: s.cls, skt: T != null ? Math.max(0, Math.round(s.t - T)) : null };
+  if (s.cols) { out.pcol = s.cols; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
+  const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
+  if (!r) return out;
+  const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = list.querySelector(".ct-mean") ? 1 : 0;
+  Object.assign(out, { pm: s.pm, fm, pt: s.pt, sh: Math.abs(top - (s.top || 0)) });
+  const all = predGet(), k = predK(s.cls), h = all[k] || (all[k] = { m: [], top: [] });
+  h.m = [...(h.m || []), fm].slice(-CT.PRED_N); h.top = [...(h.top || []), top].slice(-CT.PRED_N);
+  try { localStorage.setItem(PRED, JSON.stringify(all)); } catch {}
+  return out;
 };
 // Pictures shimmer in place (same tile as the placeholder) until they've loaded and the image AI has answered,
 // then fade in; the first screen's pictures load first instead of waiting for the browser's lazy start
