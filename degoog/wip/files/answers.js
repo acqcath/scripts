@@ -99,7 +99,15 @@ export const calc = (q) => {
 
 // ----- Units (incl. cooking). Factor = size of one unit in the base unit of its kind. -----
 const U = {};
-const unit = (kind, factor, names, show) => { for (const n of names) U[n] = { kind, factor, show: show || names[0] }; };
+// Converter card names (Round 5 5.1.5): "inches" / "inch" for the head and the "12 inches =" line, from the word list
+const longest = (a) => a.reduce((x, y) => (y.length > x.length ? y : x), "");
+const unit = (kind, factor, names, show) => {
+  const words = names.filter((n) => /^[a-z][a-z ]{2,}$/.test(n));
+  const one = longest(words.filter((n) => !/s$/.test(n))) || show || names[0];
+  const many = longest(words.filter((n) => /s$/.test(n) || n === "feet")) || one;
+  const u = { kind, factor, show: show || names[0], one, many };
+  for (const n of names) U[n] = u;
+};
 // length (m)
 unit("len", 1e-3, ["mm", "millimeter", "millimeters", "millimetre", "millimetres"]);
 unit("len", 1e-2, ["cm", "centimeter", "centimeters", "centimetre", "centimetres"]);
@@ -172,6 +180,19 @@ const UNIT_NAMES = Object.keys(U).sort((a, b) => b.length - a.length).map((n) =>
 const TEMP_NAMES = "°c|°f|celsius|fahrenheit|kelvins?|c|f|k";
 const ING = Object.keys(CUP_G).sort((a, b) => b.length - a.length).join("|");
 const UNIT_RE = new RegExp(`^(?:convert\\s+|how many\\s+(${UNIT_NAMES})\\s+(?:are\\s+)?in\\s+)?(-?${NUM})\\s*(${UNIT_NAMES}|${TEMP_NAMES})(?:\\s+(?:of\\s+)?(${ING}))?(?:\\s+(?:to|in|into|as|=)\\s+(${UNIT_NAMES}|${TEMP_NAMES}))?\\s*\\??$`, "i");
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const TEMP_FULL = { C: ["degree Celsius", "degrees Celsius", "Celsius"], F: ["degree Fahrenheit", "degrees Fahrenheit", "Fahrenheit"], K: ["kelvin", "kelvins", "Kelvin"] };
+const TEMP_RULE = { CF: "°F = °C × 9/5 + 32", FC: "°C = (°F − 32) × 5/9", CK: "K = °C + 273.15", KC: "°C = K − 273.15", FK: "K = (°F − 32) × 5/9 + 273.15", KF: "°F = (K − 273.15) × 9/5 + 32" };
+// Converter card (Round 5 5.1.5, task 85): every unit answer also carries cv = what the card draws and edits on the
+// device: head "Inches to centimeters", lead "12 inches =", the rule line "1 in = 2.54 cm", and the keys to redo it.
+const cvRule = (a, b) => `1 ${unitShow(a, 1)} = ${fmtNum(a.factor / b.factor, 6)} ${unitShow(b, a.factor / b.factor)}`;
+// The units a converter's pickers offer: the same kind (cooking: volume and mass), one entry per unit
+export const cvUnits = (kind) => {
+  if (kind === "temp") return ["C", "F", "K"].map((k) => ({ k: k.toLowerCase(), n: TEMP_FULL[k][2] }));
+  const seen = new Set(), out = [];
+  for (const u of Object.values(U)) if ((kind === "cook" ? u.kind === "vol" || u.kind === "mass" : u.kind === kind) && !seen.has(u)) { seen.add(u); out.push({ k: u.show.toLowerCase(), n: cap1(u.many) }); }
+  return out;
+};
 export const convert = (q) => {
   const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/degrees?\s+/g, "°");
   const m = UNIT_RE.exec(s);
@@ -184,7 +205,9 @@ export const convert = (q) => {
     if (a === b) return null;
     const r = fromK(toK(v, a), b);
     if (b === "K" && r < 0) return null;
-    return { kind: "unit", label: "Unit converter", value: `${fmtNum(r, 4)}${a === "K" || b === "K" ? NBSP : ""}${b === "K" ? "K" : `°${b}`}`, detail: `${exact(v)}${a === "K" ? " K" : ` °${a}`} = ${exact(r)}${b === "K" ? " K" : ` °${b}`}`, copy: plain(r) };
+    const value = `${fmtNum(r, 4)}${a === "K" || b === "K" ? NBSP : ""}${b === "K" ? "K" : `°${b}`}`;
+    return { kind: "unit", label: "Unit converter", value, detail: `${exact(v)}${a === "K" ? " K" : ` °${a}`} = ${exact(r)}${b === "K" ? " K" : ` °${b}`}`, copy: plain(r),
+      cv: { head: `${TEMP_FULL[a][2]} to ${TEMP_FULL[b][2]}`, n: plain(v), lead: TEMP_FULL[a][Math.abs(v) === 1 ? 0 : 1], value, rule: TEMP_RULE[a + b], from: a.toLowerCase(), to: b.toLowerCase(), set: "temp", src: "" } };
   }
   const a = U[from], b = U[to];
   if (!a || !b) return null;
@@ -194,11 +217,15 @@ export const convert = (q) => {
     if (!g || !((a.kind === "vol" && b.kind === "mass") || (a.kind === "mass" && b.kind === "vol"))) return null;
     const perL = g / 1000 / U.cup.factor; // kg per litre
     const r = a.kind === "vol" ? (v * a.factor * perL) / b.factor : (v * a.factor / perL) / b.factor;
-    return { kind: "unit", label: `Cooking · ${ing}`, value: `${fmtNum(r, 3)} ${unitShow(b, r)}`, detail: `${exact(v)} ${unitShow(a, v)} ${ing} ≈ ${exact(Number(r.toPrecision(4)))} ${unitShow(b, r)} · 1 cup = ${g} g`, copy: plain(Number(r.toPrecision(4))) };
+    const value = `${fmtNum(r, 3)} ${unitShow(b, r)}`;
+    return { kind: "unit", label: `Cooking · ${ing}`, value, detail: `${exact(v)} ${unitShow(a, v)} ${ing} ≈ ${exact(Number(r.toPrecision(4)))} ${unitShow(b, r)} · 1 cup = ${g} g`, copy: plain(Number(r.toPrecision(4))),
+      cv: { head: `${cap1(a.many)} of ${ing} to ${b.many}`, n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup of ${ing} ≈ ${g} g`, from: a.show.toLowerCase(), to: b.show.toLowerCase(), ing, set: "cook", src: "" } };
   }
   if (a === b) return null;
   const r = (v * a.factor) / b.factor;
-  return { kind: "unit", label: "Unit converter", value: `${fmtNum(r, 6)} ${unitShow(b, r)}`, detail: `${exact(v)} ${unitShow(a, v)} = ${exact(r)} ${unitShow(b, r)}`, copy: plain(r) };
+  const value = `${fmtNum(r, 6)} ${unitShow(b, r)}`;
+  return { kind: "unit", label: "Unit converter", value, detail: `${exact(v)} ${unitShow(a, v)} = ${exact(r)} ${unitShow(b, r)}`, copy: plain(r),
+    cv: { head: `${cap1(a.many)} to ${b.many}`, n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: a.show.toLowerCase(), to: b.show.toLowerCase(), set: a.kind, src: "" } };
 };
 
 // ----- Tip / percent -----
@@ -387,6 +414,15 @@ const SYM = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", INR: "₹" };
 const CUR_NAMES = Object.keys(CUR).sort((a, b) => b.length - a.length).map((n) => n.replace(/[$€£¥₹]/g, "\\$&")).join("|");
 const CUR_RE = new RegExp(`^(?:convert\\s+)?(${CUR_NAMES})?\\s*(${NUM})\\s*(${CUR_NAMES})?\\s+(?:to|in|into|=)\\s+(${CUR_NAMES})\\s*\\??$`, "i");
 const money = (v, c) => { const d = c === "JPY" || c === "KRW" || c === "ISK" || c === "HUF" || c === "IDR" ? 0 : 2; const t = v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); return SYM[c] ? `${SYM[c]}${t}` : `${t} ${c}`; };
+// Currency names for the converter card's head, lead line and pickers: [one, many]
+const CUR_NAME = { AUD: ["Australian dollar"], BGN: ["Bulgarian lev", "Bulgarian leva"], BRL: ["Brazilian real", "Brazilian reais"], CAD: ["Canadian dollar"], CHF: ["Swiss franc"],
+  CNY: ["Chinese yuan", "Chinese yuan"], CZK: ["Czech koruna", "Czech korunas"], DKK: ["Danish krone", "Danish kroner"], EUR: ["euro"], GBP: ["British pound"], HKD: ["Hong Kong dollar"],
+  HUF: ["Hungarian forint"], IDR: ["Indonesian rupiah", "Indonesian rupiahs"], ILS: ["Israeli shekel"], INR: ["Indian rupee"], ISK: ["Icelandic króna", "Icelandic krónur"], JPY: ["Japanese yen", "Japanese yen"],
+  KRW: ["South Korean won", "South Korean won"], MXN: ["Mexican peso"], MYR: ["Malaysian ringgit"], NOK: ["Norwegian krone", "Norwegian kroner"], NZD: ["New Zealand dollar"], PHP: ["Philippine peso"],
+  PLN: ["Polish złoty", "Polish złoty"], RON: ["Romanian leu", "Romanian lei"], SEK: ["Swedish krona", "Swedish kronor"], SGD: ["Singapore dollar"], THB: ["Thai baht", "Thai baht"],
+  TRY: ["Turkish lira", "Turkish lira"], USD: ["US dollar"], ZAR: ["South African rand", "South African rand"] };
+const curName = (c, many) => { const n = CUR_NAME[c] || [c]; return many ? n[1] || `${n[0]}s` : n[0]; };
+export const cvCurrencies = (fx) => Object.keys(CUR_NAME).filter((c) => c === "EUR" || (fx && fx.rates && fx.rates[c])).map((c) => ({ k: c.toLowerCase(), n: `${c} · ${cap1(curName(c))}` }));
 export const currency = (q, fx) => {
   if (!fx || !fx.rates) return null;
   const m = CUR_RE.exec(String(q).trim().toLowerCase().replace(/\s+/g, " "));
@@ -396,7 +432,59 @@ export const currency = (q, fx) => {
   if (!a || !b || a === b || !per(a) || !per(b)) return null;
   const r = (v / per(a)) * per(b), one = per(b) / per(a);
   const day = fx.date ? new Date(`${fx.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
-  return { kind: "currency", label: `Currency · ECB rate${day ? ` of ${day}` : ""}`, value: money(r, b), detail: `${money(v, a)} · 1 ${a} = ${one.toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${b}`, copy: plain(Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : 2))) };
+  const rule = `1 ${a} = ${one.toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${b}`, value = money(r, b);
+  return { kind: "currency", label: `Currency · ECB rate${day ? ` of ${day}` : ""}`, value, detail: `${money(v, a)} · ${rule}`, copy: plain(Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : 2))),
+    cv: { head: `${cap1(curName(a))} to ${curName(b)}`, n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `ECB${day ? ` · ${day}` : ""}` } };
+};
+
+// ----- Time zone conversion ("3pm est to pst", "15:30 utc in tokyo"): local, Intl's zone data, 0 ms -----
+const TZ = { est: "America/New_York", edt: "America/New_York", et: "America/New_York", eastern: "America/New_York", "new york": "America/New_York",
+  cst: "America/Chicago", cdt: "America/Chicago", ct: "America/Chicago", central: "America/Chicago", chicago: "America/Chicago",
+  mst: "America/Denver", mdt: "America/Denver", mt: "America/Denver", mountain: "America/Denver", denver: "America/Denver", arizona: "America/Phoenix", phoenix: "America/Phoenix",
+  pst: "America/Los_Angeles", pdt: "America/Los_Angeles", pt: "America/Los_Angeles", pacific: "America/Los_Angeles", "los angeles": "America/Los_Angeles", la: "America/Los_Angeles",
+  akst: "America/Anchorage", alaska: "America/Anchorage", hst: "Pacific/Honolulu", hawaii: "Pacific/Honolulu",
+  utc: "UTC", gmt: "UTC", z: "UTC", bst: "Europe/London", uk: "Europe/London", london: "Europe/London",
+  cet: "Europe/Paris", cest: "Europe/Paris", paris: "Europe/Paris", berlin: "Europe/Berlin", eet: "Europe/Athens", msk: "Europe/Moscow", moscow: "Europe/Moscow",
+  ist: "Asia/Kolkata", india: "Asia/Kolkata", dubai: "Asia/Dubai", gst: "Asia/Dubai", sgt: "Asia/Singapore", singapore: "Asia/Singapore", hkt: "Asia/Hong_Kong", "hong kong": "Asia/Hong_Kong",
+  "china": "Asia/Shanghai", beijing: "Asia/Shanghai", shanghai: "Asia/Shanghai", jst: "Asia/Tokyo", japan: "Asia/Tokyo", tokyo: "Asia/Tokyo", kst: "Asia/Seoul", korea: "Asia/Seoul", seoul: "Asia/Seoul",
+  aest: "Australia/Sydney", aedt: "Australia/Sydney", sydney: "Australia/Sydney", melbourne: "Australia/Melbourne", nzst: "Pacific/Auckland", nzdt: "Pacific/Auckland", auckland: "Pacific/Auckland" };
+// The pickers: one entry per zone, named the way people say it
+export const TZ_LIST = [["est", "Eastern (New York)"], ["cst", "Central (Chicago)"], ["mst", "Mountain (Denver)"], ["arizona", "Arizona"], ["pst", "Pacific (Los Angeles)"], ["akst", "Alaska"], ["hst", "Hawaii"],
+  ["utc", "UTC"], ["london", "London"], ["paris", "Paris"], ["berlin", "Berlin"], ["eet", "Athens"], ["moscow", "Moscow"], ["dubai", "Dubai"], ["india", "India"], ["singapore", "Singapore"],
+  ["hong kong", "Hong Kong"], ["china", "China"], ["tokyo", "Tokyo"], ["seoul", "Seoul"], ["sydney", "Sydney"], ["melbourne", "Melbourne"], ["auckland", "Auckland"]].map(([k, n]) => ({ k, n }));
+const TZ_NAMES = Object.keys(TZ).sort((a, b) => b.length - a.length).join("|");
+const TZ_RE = new RegExp(`^(?:convert\\s+|what(?:'s| is)\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?\\s+(${TZ_NAMES})(?:\\s+time)?\\s+(?:to|in|into|=)\\s+(${TZ_NAMES})(?:\\s+time)?\\s*\\??$`, "i");
+const tzParts = (zone, t) => { const o = {}; for (const p of new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(t)) o[p.type] = +p.value; return o; };
+const tzOff = (zone, t) => { const p = tzParts(zone, t); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(t / 60000) * 60000; };
+// Intl's en-US short names cover the US zones and UTC; elsewhere it says "GMT+9", so the common names are kept here
+// as [standard, summer] (summer = this instant's offset is above the year's lowest)
+const TZ_ABBR = { "Asia/Tokyo": ["JST"], "Asia/Seoul": ["KST"], "Asia/Kolkata": ["IST"], "Asia/Singapore": ["SGT"], "Asia/Hong_Kong": ["HKT"], "Asia/Dubai": ["GST"], "Europe/Moscow": ["MSK"],
+  "Asia/Shanghai": ["China time"], "Europe/London": ["GMT", "BST"], "Europe/Paris": ["CET", "CEST"], "Europe/Berlin": ["CET", "CEST"], "Europe/Athens": ["EET", "EEST"],
+  "Australia/Sydney": ["AEST", "AEDT"], "Australia/Melbourne": ["AEST", "AEDT"], "Pacific/Auckland": ["NZST", "NZDT"] };
+const tzAbbr = (zone, t) => {
+  const k = TZ_ABBR[zone];
+  if (k) { const y = new Date(t).getUTCFullYear(), std = Math.min(tzOff(zone, Date.UTC(y, 0, 1)), tzOff(zone, Date.UTC(y, 6, 1))); return k[tzOff(zone, t) > std && k[1] ? 1 : 0]; }
+  return (new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" }).formatToParts(t).find((p) => p.type === "timeZoneName") || {}).value || zone;
+};
+const hm = (h, m) => `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+export const tzConvert = (q, now = Date.now()) => {
+  const m = TZ_RE.exec(String(q).trim().toLowerCase().replace(/\s+/g, " "));
+  if (!m) return null;
+  let h = +m[1]; const mi = m[2] ? +m[2] : 0, ap = m[3] ? m[3][0] : "";
+  if (mi > 59 || (ap ? h < 1 || h > 12 : h > 23) || (!ap && !m[2])) return null; // "3 est to pst" alone: not clearly a time
+  if (ap === "p" && h < 12) h += 12; if (ap === "a" && h === 12) h = 0;
+  const za = TZ[m[4]], zb = TZ[m[5]];
+  if (za === zb) return null;
+  const d = tzParts(za, now), wall = Date.UTC(d.year, d.month - 1, d.day, h, mi);
+  let t = wall - tzOff(za, wall); t = wall - tzOff(za, t); // today in the first zone, at that wall time
+  const e = tzParts(zb, t), dd = Math.round((Date.UTC(e.year, e.month - 1, e.day) - Date.UTC(d.year, d.month - 1, d.day)) / 864e5);
+  const A = tzAbbr(za, t), B = tzAbbr(zb, t);
+  const diff = (tzOff(zb, t) - tzOff(za, t)) / 36e5, dh = Math.abs(diff);
+  const day = dd === 0 ? "same day" : dd > 0 ? "next day" : "previous day";
+  const value = `${hm(e.hour, e.minute)} ${B}`, lead = `${hm(h, mi)} ${A}`;
+  const rule = diff === 0 ? `Same time · ${day}` : `${B} is ${dh % 1 ? dh.toFixed(1).replace(/\.0$/, "") : dh} hour${dh === 1 ? "" : "s"} ${diff > 0 ? "ahead of" : "behind"} ${A} · ${day}`;
+  return { kind: "tz", label: "Time zones", value, detail: `${lead} = ${value} · ${day}`, copy: value,
+    cv: { head: `${A} to ${B}`, n: hm(h, mi).replace(/ (AM|PM)$/, (x) => x.toLowerCase().replace(" ", "")), lead: A, value, rule, from: m[4], to: m[5], set: "tz", src: "" } };
 };
 
 // ----- Versions and support (endoflife.date): the page asks the server for one product's release cycles at page
@@ -1205,7 +1293,7 @@ export const answer = (q, now = Date.now(), data = {}) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return null;
   if (/^\d{2}-\d{3}\b/.test(s)) return null;
-  return pattern(s) || convert(s) || currency(s, data.fx) || percent(s) || dateMath(s, now) || calc(s);
+  return pattern(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || percent(s) || dateMath(s, now) || calc(s);
 };
 
 // ===== Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet =====

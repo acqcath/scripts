@@ -1,5 +1,5 @@
-// clean-titles v307
-const CT_VER = "v307";
+// clean-titles v308
+const CT_VER = "v308";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -940,7 +940,15 @@ const calc = (q) => {
 
 // ----- Units (incl. cooking). Factor = size of one unit in the base unit of its kind. -----
 const U = {};
-const unit = (kind, factor, names, show) => { for (const n of names) U[n] = { kind, factor, show: show || names[0] }; };
+// Converter card names (Round 5 5.1.5): "inches" / "inch" for the head and the "12 inches =" line, from the word list
+const longest = (a) => a.reduce((x, y) => (y.length > x.length ? y : x), "");
+const unit = (kind, factor, names, show) => {
+  const words = names.filter((n) => /^[a-z][a-z ]{2,}$/.test(n));
+  const one = longest(words.filter((n) => !/s$/.test(n))) || show || names[0];
+  const many = longest(words.filter((n) => /s$/.test(n) || n === "feet")) || one;
+  const u = { kind, factor, show: show || names[0], one, many };
+  for (const n of names) U[n] = u;
+};
 // length (m)
 unit("len", 1e-3, ["mm", "millimeter", "millimeters", "millimetre", "millimetres"]);
 unit("len", 1e-2, ["cm", "centimeter", "centimeters", "centimetre", "centimetres"]);
@@ -1013,6 +1021,19 @@ const UNIT_NAMES = Object.keys(U).sort((a, b) => b.length - a.length).map((n) =>
 const TEMP_NAMES = "°c|°f|celsius|fahrenheit|kelvins?|c|f|k";
 const ING = Object.keys(CUP_G).sort((a, b) => b.length - a.length).join("|");
 const UNIT_RE = new RegExp(`^(?:convert\\s+|how many\\s+(${UNIT_NAMES})\\s+(?:are\\s+)?in\\s+)?(-?${NUM})\\s*(${UNIT_NAMES}|${TEMP_NAMES})(?:\\s+(?:of\\s+)?(${ING}))?(?:\\s+(?:to|in|into|as|=)\\s+(${UNIT_NAMES}|${TEMP_NAMES}))?\\s*\\??$`, "i");
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const TEMP_FULL = { C: ["degree Celsius", "degrees Celsius", "Celsius"], F: ["degree Fahrenheit", "degrees Fahrenheit", "Fahrenheit"], K: ["kelvin", "kelvins", "Kelvin"] };
+const TEMP_RULE = { CF: "°F = °C × 9/5 + 32", FC: "°C = (°F − 32) × 5/9", CK: "K = °C + 273.15", KC: "°C = K − 273.15", FK: "K = (°F − 32) × 5/9 + 273.15", KF: "°F = (K − 273.15) × 9/5 + 32" };
+// Converter card (Round 5 5.1.5, task 85): every unit answer also carries cv = what the card draws and edits on the
+// device: head "Inches to centimeters", lead "12 inches =", the rule line "1 in = 2.54 cm", and the keys to redo it.
+const cvRule = (a, b) => `1 ${unitShow(a, 1)} = ${fmtNum(a.factor / b.factor, 6)} ${unitShow(b, a.factor / b.factor)}`;
+// The units a converter's pickers offer: the same kind (cooking: volume and mass), one entry per unit
+const cvUnits = (kind) => {
+  if (kind === "temp") return ["C", "F", "K"].map((k) => ({ k: k.toLowerCase(), n: TEMP_FULL[k][2] }));
+  const seen = new Set(), out = [];
+  for (const u of Object.values(U)) if ((kind === "cook" ? u.kind === "vol" || u.kind === "mass" : u.kind === kind) && !seen.has(u)) { seen.add(u); out.push({ k: u.show.toLowerCase(), n: cap1(u.many) }); }
+  return out;
+};
 const convert = (q) => {
   const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/degrees?\s+/g, "°");
   const m = UNIT_RE.exec(s);
@@ -1025,7 +1046,9 @@ const convert = (q) => {
     if (a === b) return null;
     const r = fromK(toK(v, a), b);
     if (b === "K" && r < 0) return null;
-    return { kind: "unit", label: "Unit converter", value: `${fmtNum(r, 4)}${a === "K" || b === "K" ? NBSP : ""}${b === "K" ? "K" : `°${b}`}`, detail: `${exact(v)}${a === "K" ? " K" : ` °${a}`} = ${exact(r)}${b === "K" ? " K" : ` °${b}`}`, copy: plain(r) };
+    const value = `${fmtNum(r, 4)}${a === "K" || b === "K" ? NBSP : ""}${b === "K" ? "K" : `°${b}`}`;
+    return { kind: "unit", label: "Unit converter", value, detail: `${exact(v)}${a === "K" ? " K" : ` °${a}`} = ${exact(r)}${b === "K" ? " K" : ` °${b}`}`, copy: plain(r),
+      cv: { head: `${TEMP_FULL[a][2]} to ${TEMP_FULL[b][2]}`, n: plain(v), lead: TEMP_FULL[a][Math.abs(v) === 1 ? 0 : 1], value, rule: TEMP_RULE[a + b], from: a.toLowerCase(), to: b.toLowerCase(), set: "temp", src: "" } };
   }
   const a = U[from], b = U[to];
   if (!a || !b) return null;
@@ -1035,11 +1058,15 @@ const convert = (q) => {
     if (!g || !((a.kind === "vol" && b.kind === "mass") || (a.kind === "mass" && b.kind === "vol"))) return null;
     const perL = g / 1000 / U.cup.factor; // kg per litre
     const r = a.kind === "vol" ? (v * a.factor * perL) / b.factor : (v * a.factor / perL) / b.factor;
-    return { kind: "unit", label: `Cooking · ${ing}`, value: `${fmtNum(r, 3)} ${unitShow(b, r)}`, detail: `${exact(v)} ${unitShow(a, v)} ${ing} ≈ ${exact(Number(r.toPrecision(4)))} ${unitShow(b, r)} · 1 cup = ${g} g`, copy: plain(Number(r.toPrecision(4))) };
+    const value = `${fmtNum(r, 3)} ${unitShow(b, r)}`;
+    return { kind: "unit", label: `Cooking · ${ing}`, value, detail: `${exact(v)} ${unitShow(a, v)} ${ing} ≈ ${exact(Number(r.toPrecision(4)))} ${unitShow(b, r)} · 1 cup = ${g} g`, copy: plain(Number(r.toPrecision(4))),
+      cv: { head: `${cap1(a.many)} of ${ing} to ${b.many}`, n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup of ${ing} ≈ ${g} g`, from: a.show.toLowerCase(), to: b.show.toLowerCase(), ing, set: "cook", src: "" } };
   }
   if (a === b) return null;
   const r = (v * a.factor) / b.factor;
-  return { kind: "unit", label: "Unit converter", value: `${fmtNum(r, 6)} ${unitShow(b, r)}`, detail: `${exact(v)} ${unitShow(a, v)} = ${exact(r)} ${unitShow(b, r)}`, copy: plain(r) };
+  const value = `${fmtNum(r, 6)} ${unitShow(b, r)}`;
+  return { kind: "unit", label: "Unit converter", value, detail: `${exact(v)} ${unitShow(a, v)} = ${exact(r)} ${unitShow(b, r)}`, copy: plain(r),
+    cv: { head: `${cap1(a.many)} to ${b.many}`, n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: a.show.toLowerCase(), to: b.show.toLowerCase(), set: a.kind, src: "" } };
 };
 
 // ----- Tip / percent -----
@@ -1228,6 +1255,15 @@ const SYM = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", INR: "₹" };
 const CUR_NAMES = Object.keys(CUR).sort((a, b) => b.length - a.length).map((n) => n.replace(/[$€£¥₹]/g, "\\$&")).join("|");
 const CUR_RE = new RegExp(`^(?:convert\\s+)?(${CUR_NAMES})?\\s*(${NUM})\\s*(${CUR_NAMES})?\\s+(?:to|in|into|=)\\s+(${CUR_NAMES})\\s*\\??$`, "i");
 const money = (v, c) => { const d = c === "JPY" || c === "KRW" || c === "ISK" || c === "HUF" || c === "IDR" ? 0 : 2; const t = v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); return SYM[c] ? `${SYM[c]}${t}` : `${t} ${c}`; };
+// Currency names for the converter card's head, lead line and pickers: [one, many]
+const CUR_NAME = { AUD: ["Australian dollar"], BGN: ["Bulgarian lev", "Bulgarian leva"], BRL: ["Brazilian real", "Brazilian reais"], CAD: ["Canadian dollar"], CHF: ["Swiss franc"],
+  CNY: ["Chinese yuan", "Chinese yuan"], CZK: ["Czech koruna", "Czech korunas"], DKK: ["Danish krone", "Danish kroner"], EUR: ["euro"], GBP: ["British pound"], HKD: ["Hong Kong dollar"],
+  HUF: ["Hungarian forint"], IDR: ["Indonesian rupiah", "Indonesian rupiahs"], ILS: ["Israeli shekel"], INR: ["Indian rupee"], ISK: ["Icelandic króna", "Icelandic krónur"], JPY: ["Japanese yen", "Japanese yen"],
+  KRW: ["South Korean won", "South Korean won"], MXN: ["Mexican peso"], MYR: ["Malaysian ringgit"], NOK: ["Norwegian krone", "Norwegian kroner"], NZD: ["New Zealand dollar"], PHP: ["Philippine peso"],
+  PLN: ["Polish złoty", "Polish złoty"], RON: ["Romanian leu", "Romanian lei"], SEK: ["Swedish krona", "Swedish kronor"], SGD: ["Singapore dollar"], THB: ["Thai baht", "Thai baht"],
+  TRY: ["Turkish lira", "Turkish lira"], USD: ["US dollar"], ZAR: ["South African rand", "South African rand"] };
+const curName = (c, many) => { const n = CUR_NAME[c] || [c]; return many ? n[1] || `${n[0]}s` : n[0]; };
+const cvCurrencies = (fx) => Object.keys(CUR_NAME).filter((c) => c === "EUR" || (fx && fx.rates && fx.rates[c])).map((c) => ({ k: c.toLowerCase(), n: `${c} · ${cap1(curName(c))}` }));
 const currency = (q, fx) => {
   if (!fx || !fx.rates) return null;
   const m = CUR_RE.exec(String(q).trim().toLowerCase().replace(/\s+/g, " "));
@@ -1237,7 +1273,59 @@ const currency = (q, fx) => {
   if (!a || !b || a === b || !per(a) || !per(b)) return null;
   const r = (v / per(a)) * per(b), one = per(b) / per(a);
   const day = fx.date ? new Date(`${fx.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
-  return { kind: "currency", label: `Currency · ECB rate${day ? ` of ${day}` : ""}`, value: money(r, b), detail: `${money(v, a)} · 1 ${a} = ${one.toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${b}`, copy: plain(Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : 2))) };
+  const rule = `1 ${a} = ${one.toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${b}`, value = money(r, b);
+  return { kind: "currency", label: `Currency · ECB rate${day ? ` of ${day}` : ""}`, value, detail: `${money(v, a)} · ${rule}`, copy: plain(Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : 2))),
+    cv: { head: `${cap1(curName(a))} to ${curName(b)}`, n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `ECB${day ? ` · ${day}` : ""}` } };
+};
+
+// ----- Time zone conversion ("3pm est to pst", "15:30 utc in tokyo"): local, Intl's zone data, 0 ms -----
+const TZ = { est: "America/New_York", edt: "America/New_York", et: "America/New_York", eastern: "America/New_York", "new york": "America/New_York",
+  cst: "America/Chicago", cdt: "America/Chicago", ct: "America/Chicago", central: "America/Chicago", chicago: "America/Chicago",
+  mst: "America/Denver", mdt: "America/Denver", mt: "America/Denver", mountain: "America/Denver", denver: "America/Denver", arizona: "America/Phoenix", phoenix: "America/Phoenix",
+  pst: "America/Los_Angeles", pdt: "America/Los_Angeles", pt: "America/Los_Angeles", pacific: "America/Los_Angeles", "los angeles": "America/Los_Angeles", la: "America/Los_Angeles",
+  akst: "America/Anchorage", alaska: "America/Anchorage", hst: "Pacific/Honolulu", hawaii: "Pacific/Honolulu",
+  utc: "UTC", gmt: "UTC", z: "UTC", bst: "Europe/London", uk: "Europe/London", london: "Europe/London",
+  cet: "Europe/Paris", cest: "Europe/Paris", paris: "Europe/Paris", berlin: "Europe/Berlin", eet: "Europe/Athens", msk: "Europe/Moscow", moscow: "Europe/Moscow",
+  ist: "Asia/Kolkata", india: "Asia/Kolkata", dubai: "Asia/Dubai", gst: "Asia/Dubai", sgt: "Asia/Singapore", singapore: "Asia/Singapore", hkt: "Asia/Hong_Kong", "hong kong": "Asia/Hong_Kong",
+  "china": "Asia/Shanghai", beijing: "Asia/Shanghai", shanghai: "Asia/Shanghai", jst: "Asia/Tokyo", japan: "Asia/Tokyo", tokyo: "Asia/Tokyo", kst: "Asia/Seoul", korea: "Asia/Seoul", seoul: "Asia/Seoul",
+  aest: "Australia/Sydney", aedt: "Australia/Sydney", sydney: "Australia/Sydney", melbourne: "Australia/Melbourne", nzst: "Pacific/Auckland", nzdt: "Pacific/Auckland", auckland: "Pacific/Auckland" };
+// The pickers: one entry per zone, named the way people say it
+const TZ_LIST = [["est", "Eastern (New York)"], ["cst", "Central (Chicago)"], ["mst", "Mountain (Denver)"], ["arizona", "Arizona"], ["pst", "Pacific (Los Angeles)"], ["akst", "Alaska"], ["hst", "Hawaii"],
+  ["utc", "UTC"], ["london", "London"], ["paris", "Paris"], ["berlin", "Berlin"], ["eet", "Athens"], ["moscow", "Moscow"], ["dubai", "Dubai"], ["india", "India"], ["singapore", "Singapore"],
+  ["hong kong", "Hong Kong"], ["china", "China"], ["tokyo", "Tokyo"], ["seoul", "Seoul"], ["sydney", "Sydney"], ["melbourne", "Melbourne"], ["auckland", "Auckland"]].map(([k, n]) => ({ k, n }));
+const TZ_NAMES = Object.keys(TZ).sort((a, b) => b.length - a.length).join("|");
+const TZ_RE = new RegExp(`^(?:convert\\s+|what(?:'s| is)\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?\\s+(${TZ_NAMES})(?:\\s+time)?\\s+(?:to|in|into|=)\\s+(${TZ_NAMES})(?:\\s+time)?\\s*\\??$`, "i");
+const tzParts = (zone, t) => { const o = {}; for (const p of new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(t)) o[p.type] = +p.value; return o; };
+const tzOff = (zone, t) => { const p = tzParts(zone, t); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(t / 60000) * 60000; };
+// Intl's en-US short names cover the US zones and UTC; elsewhere it says "GMT+9", so the common names are kept here
+// as [standard, summer] (summer = this instant's offset is above the year's lowest)
+const TZ_ABBR = { "Asia/Tokyo": ["JST"], "Asia/Seoul": ["KST"], "Asia/Kolkata": ["IST"], "Asia/Singapore": ["SGT"], "Asia/Hong_Kong": ["HKT"], "Asia/Dubai": ["GST"], "Europe/Moscow": ["MSK"],
+  "Asia/Shanghai": ["China time"], "Europe/London": ["GMT", "BST"], "Europe/Paris": ["CET", "CEST"], "Europe/Berlin": ["CET", "CEST"], "Europe/Athens": ["EET", "EEST"],
+  "Australia/Sydney": ["AEST", "AEDT"], "Australia/Melbourne": ["AEST", "AEDT"], "Pacific/Auckland": ["NZST", "NZDT"] };
+const tzAbbr = (zone, t) => {
+  const k = TZ_ABBR[zone];
+  if (k) { const y = new Date(t).getUTCFullYear(), std = Math.min(tzOff(zone, Date.UTC(y, 0, 1)), tzOff(zone, Date.UTC(y, 6, 1))); return k[tzOff(zone, t) > std && k[1] ? 1 : 0]; }
+  return (new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" }).formatToParts(t).find((p) => p.type === "timeZoneName") || {}).value || zone;
+};
+const hm = (h, m) => `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+const tzConvert = (q, now = Date.now()) => {
+  const m = TZ_RE.exec(String(q).trim().toLowerCase().replace(/\s+/g, " "));
+  if (!m) return null;
+  let h = +m[1]; const mi = m[2] ? +m[2] : 0, ap = m[3] ? m[3][0] : "";
+  if (mi > 59 || (ap ? h < 1 || h > 12 : h > 23) || (!ap && !m[2])) return null; // "3 est to pst" alone: not clearly a time
+  if (ap === "p" && h < 12) h += 12; if (ap === "a" && h === 12) h = 0;
+  const za = TZ[m[4]], zb = TZ[m[5]];
+  if (za === zb) return null;
+  const d = tzParts(za, now), wall = Date.UTC(d.year, d.month - 1, d.day, h, mi);
+  let t = wall - tzOff(za, wall); t = wall - tzOff(za, t); // today in the first zone, at that wall time
+  const e = tzParts(zb, t), dd = Math.round((Date.UTC(e.year, e.month - 1, e.day) - Date.UTC(d.year, d.month - 1, d.day)) / 864e5);
+  const A = tzAbbr(za, t), B = tzAbbr(zb, t);
+  const diff = (tzOff(zb, t) - tzOff(za, t)) / 36e5, dh = Math.abs(diff);
+  const day = dd === 0 ? "same day" : dd > 0 ? "next day" : "previous day";
+  const value = `${hm(e.hour, e.minute)} ${B}`, lead = `${hm(h, mi)} ${A}`;
+  const rule = diff === 0 ? `Same time · ${day}` : `${B} is ${dh % 1 ? dh.toFixed(1).replace(/\.0$/, "") : dh} hour${dh === 1 ? "" : "s"} ${diff > 0 ? "ahead of" : "behind"} ${A} · ${day}`;
+  return { kind: "tz", label: "Time zones", value, detail: `${lead} = ${value} · ${day}`, copy: value,
+    cv: { head: `${A} to ${B}`, n: hm(h, mi).replace(/ (AM|PM)$/, (x) => x.toLowerCase().replace(" ", "")), lead: A, value, rule, from: m[4], to: m[5], set: "tz", src: "" } };
 };
 
 // ----- Versions and support (endoflife.date): the page asks the server for one product's release cycles at page
@@ -2046,7 +2134,7 @@ const answer = (q, now = Date.now(), data = {}) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return null;
   if (/^\d{2}-\d{3}\b/.test(s)) return null;
-  return pattern(s) || convert(s) || currency(s, data.fx) || percent(s) || dateMath(s, now) || calc(s);
+  return pattern(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || percent(s) || dateMath(s, now) || calc(s);
 };
 
 // ===== Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet =====
@@ -2284,7 +2372,7 @@ const predPick = (vals, tol = 0) => {
   return hits / a.length >= PRED_RATE ? best : null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, convert, percent, dateMath, pattern, currency, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -6130,13 +6218,14 @@ const ansCard = (a) => {
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind === "wx") wxBody(box, label, a);
   else if (a.kind === "stk") stkBody(box, label, a);
+  else if (a.cv) cvBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
     if (a.swatch) { const sw = mk("span", "ct-ans-sw"); sw.style.background = a.swatch; v.append(sw); }
     v.append(a.value);
     box.append(v);
   }
-  if (a.detail && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
   if (a.kind === "sports") spBody(box, a);
   if (a.kind === "cmu") {
     // Facts line: "12 units · 14.3 hrs/wk · 4.0 ★★★★☆ · prereq 15-122"; people line: "Spring 2026 · Railing 4.3 · +N"
@@ -6158,6 +6247,73 @@ const ansCard = (a) => {
   }
   return box;
 };
+// ===== Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter) =====
+// Units, cooking, currency and time zones are one card: head "Inches to centimeters" in title size (source at the
+// right: "ECB · Dec 10"), the lead line "[12] [inches] =" whose amount and unit are edited in place, the answer in
+// value size (tap it to pick the other unit; ⇅ swaps), then the rule line ("1 in = 2.54 cm"). Everything is worked out
+// on the device (CT.convert / CT.currency / CT.tzConvert with the same words a search would use), nothing leaves the
+// PC, and every row has a fixed height, so editing never moves the page.
+const cvOpts = (a) => { const c = a.cv; return c.set === "cur" ? CT.cvCurrencies(FX) : c.set === "tz" ? CT.TZ_LIST : CT.cvUnits(c.set); };
+const cvPick = (cls, opts, cur, label, text) => {
+  const w = mk("span", `ct-cv-pick ${cls}`), t = mk("span", "ct-cv-pt", text), sel = mk("select", "ct-cv-sel");
+  sel.setAttribute("aria-label", label);
+  const list = opts.some((o) => o.k === cur) ? opts : [{ k: cur, n: text }].concat(opts);
+  for (const o of list) { const op = mk("option", "", o.n); op.value = o.k; if (o.k === cur) op.selected = true; sel.append(op); }
+  w.append(t, sel);
+  return w;
+};
+const cvBody = (box, label, a) => {
+  const c = a.cv;
+  box._cv = a;
+  label.classList.add("ct-wx-head", "ct-cv-head");
+  label.querySelector(".ct-ans-l").textContent = c.head;
+  label.append(mk("span", "ct-wx-src", c.src || ""));
+  const lead = mk("div", "ct-cv-lead"), n = mk("input", "ct-cv-n");
+  n.type = "text"; n.value = c.n; n.inputMode = c.set === "tz" ? "text" : "decimal"; n.autocomplete = "off"; n.spellcheck = false;
+  n.setAttribute("aria-label", c.set === "tz" ? "Time" : "Amount"); n.size = Math.max(2, c.n.length);
+  lead.append(n, cvPick("ct-cv-from", cvOpts(a), c.from, "Convert from", c.lead), mk("span", "ct-cv-eq", "="));
+  const val = mk("div", "ct-cv-val");
+  const sw = mk("button", "ct-cv-swap", "⇅"); sw.type = "button"; sw.setAttribute("aria-label", "Swap");
+  val.append(cvPick("ct-cv-to", cvOpts(a), c.to, "Convert to", a.value), sw);
+  box.append(lead, val, mk("div", "ct-cv-rule", c.rule));
+};
+// The same words a search would use, redone on the device: "12 in to cm", "2 cup of flour to g", "3:00pm est to pst"
+const cvRedo = (c, n, from, to) => {
+  const q = `${n} ${from}${c.ing ? ` of ${c.ing}` : ""} to ${to}`;
+  return c.set === "cur" ? CT.currency(q, FX) : c.set === "tz" ? CT.tzConvert(q) : CT.convert(q);
+};
+// Fill the card in place from a new answer (the amount box keeps focus and what's being typed)
+const cvSet = (box, a) => {
+  const c = a.cv;
+  box._cv = a; ansVal = a; box.dataset.copy = a.copy; box.setAttribute("aria-label", `${a.value}. Copy`);
+  box.querySelector(".ct-ans-l").textContent = c.head;
+  box.querySelector(".ct-wx-src").textContent = c.src || "";
+  box.querySelector(".ct-cv-from .ct-cv-pt").textContent = c.lead;
+  box.querySelector(".ct-cv-to .ct-cv-pt").textContent = a.value;
+  box.querySelector(".ct-cv-from .ct-cv-sel").value = c.from;
+  box.querySelector(".ct-cv-to .ct-cv-sel").value = c.to;
+  box.querySelector(".ct-cv-rule").textContent = c.rule;
+};
+const cvEdit = (box, swap) => {
+  const old = box._cv, c = old.cv, n = box.querySelector(".ct-cv-n");
+  let from = box.querySelector(".ct-cv-from .ct-cv-sel").value, to = box.querySelector(".ct-cv-to .ct-cv-sel").value;
+  if (swap) [from, to] = [to, from];
+  const v = n.value.trim().replace(/,/g, "");
+  const a = v && from !== to ? cvRedo(c, v, from, to) : null;
+  if (a && c.ing && !a.cv.ing) Object.assign(a.cv, { ing: c.ing, set: "cook" }); // cups to tbsp of flour: keep the ingredient for the way back to grams
+  n.classList.toggle("ct-cv-bad", !a && !!v && from !== to);
+  if (!a) { if (from === to) cvSet(box, old); return; } // same unit both sides: nothing to work out
+  n.size = Math.max(2, n.value.length);
+  cvSet(box, a);
+};
+document.addEventListener("input", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-n") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
+document.addEventListener("change", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-sel") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".ct-cv-swap"), box = b && b.closest(".ct-ans");
+  if (!box || !box._cv) return;
+  e.preventDefault(); e.stopPropagation();
+  cvEdit(box, true);
+}, true);
 // ===== Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip) =====
 // Head: the place in title size, source + time at the right. Value row: condition icon, the temperature in value size
 // (its unit is a button: °F/°C, kept per device), condition + feels like, today's high/low at the right. One line only
@@ -7049,7 +7205,7 @@ const glanceAsk = (key, card) => {
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {
   const box = e.target.closest && e.target.closest(".ct-ans[data-copy]");
-  if (!box || e.target.closest("a, button, .ct-stk-chart")) return; // (a chip or the chart's crosshair isn't a copy tap)
+  if (!box || e.target.closest("a, button, input, select, .ct-stk-chart")) return; // (a chip, the chart's crosshair or a converter's editors isn't a copy tap)
   if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
   e.preventDefault();
   const done = () => { box.classList.add("ct-copied"); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove("ct-copied"), 1500); };
