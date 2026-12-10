@@ -526,6 +526,26 @@ const LEAD = { n: 0, led: 0 };
 // it is no longer updated), and Alex's Prefer/Lower as bounded terms (PREF positions): they move a result that far, so
 // relevance can still beat a rule. Pictures stay first. ctWhy (kept on the result) says which terms moved it.
 export const LEADW = { pref: 8, nav: 12, agree: 1, seo: 8, social: 5, stale: 4 };
+// v305 (NEXT task 86 slice a, GATE v305): the search's INTENT is a score term. Alex's 'desmos' flag: forum threads sat
+// above the site and the answer. Forums only when asked: a forum thread (MT_KIND.forums: reddit, Stack Exchange, Quora,
+// forum.* hosts, thread paths) moves FORUMW[intent] positions: down on nav/fact/buy/topic searches, not at all on
+// how-to (Q&A threads answer those), up a little on opinion searches ('best', 'vs', 'worth it', 'reddit'). The site the
+// search names is never moved by it. queryIntent is pure words (nav also needs leadScore's engine top-3 check).
+export const FORUMW = { nav: 8, fact: 5, product: 3, other: 3, howto: 0, opinion: -2 };
+const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
+const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
+const I_BUY = /\b(buy|price|prices|cheap|cheapest|deals?|discount|coupon|for sale|shop|order online)\b/;
+const I_FACT = /^(what|who|whom|when|where|which|why|is|are|was|were|does|did|do|can|define|meaning of|definition of|how (many|much|old|tall|long|far|big))\b|\b(meaning|definition|population|capital of|born|age of|height of|net worth)\b/;
+export const queryIntent = (q, nav = false) => {
+  const s = String(q || "").toLowerCase().trim();
+  if (nav) return "nav";
+  if (I_OPIN.test(s)) return "opinion";
+  if (I_HOW.test(s)) return "howto";
+  if (I_BUY.test(s)) return "product";
+  if (I_FACT.test(s)) return "fact";
+  return "other";
+};
+const isForum = (r) => { try { return MT_KIND.forums(r); } catch { return false; } };
 const LEAD_SOCIAL = /(^|\.)(facebook|instagram|linkedin|x|twitter|tiktok|pinterest)\.com$/i;
 const STALE = /\b(no longer (updated|maintained|supported|active)|has been discontinued|is discontinued|archived page|this page is outdated)\b/i;
 const leadHost = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
@@ -539,6 +559,7 @@ export const leadScore = (rs, q = "") => {
   const navSite = [...navBest].filter(([, p]) => p <= 2).sort((a, b) => a[1] - b[1])[0];
   let ng = 0;
   const led = maxG >= 0;
+  const intent = queryIntent(q, !!navSite), fw = FORUMW[intent] || 0;
   return rs.map((r, i) => {
     const h = leadHost(r), why = [];
     const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0;
@@ -552,7 +573,9 @@ export const leadScore = (rs, q = "") => {
     if (isNav) { e -= LEADW.nav; why.push("nav"); }
     else if (LEAD_SOCIAL.test(h) && !named(h)) { e += LEADW.social; why.push("social"); }
     if (!isNav && STALE.test(`${r.title || ""} ${r.description || ""}`)) { e += LEADW.stale; why.push("stale"); }
-    return { r, i, e, g: gs[i], listed, why, nav: isNav };
+    const forum = q && fw && !r.visual && !named(h) && isForum(r);
+    if (forum) { e += fw; why.push(fw > 0 ? "forum-" : "forum+"); }
+    return { r, i, e, g: gs[i], listed, why, nav: isNav, intent, forum };
   });
 };
 export const googleLead = (result, q = "") => {
@@ -560,7 +583,8 @@ export const googleLead = (result, q = "") => {
   if (!Array.isArray(rs) || rs.length < 2) return false;
   const ks = leadScore(rs, q);
   const led = ks.some((x) => x.g != null), listed = ks.filter((x) => x.listed).length;
-  if (!led && !listed && !ks.some((x) => x.nav)) return false;
+  if (!led && !listed && !ks.some((x) => x.nav || x.forum)) return false;
+  result.ctIntent = ks[0].intent; // v305: per-search intent (rk per intent reads it; never the words)
   // Google didn't answer: degoog's order (its own index) is the base position (leadScore)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");

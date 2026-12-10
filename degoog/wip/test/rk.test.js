@@ -55,11 +55,13 @@ test("rk v211: a site's name puts that site first when an engine has it top 3", 
   const a = { results: rs() };
   S.googleLead(a, "zorbel flora");
   expect(a.results[0].url).toBe("https://www.zorbelflora.com/");
-  expect(a.results.slice(1).map((r) => r.url)).toEqual(["https://forum.example/t/1", "https://forum.example/t/2", "https://q.example/a", "https://q.example/b"]);
+  // v305: a site-name search is nav intent, so the forum threads sink below the other pages (intent term)
+  expect(a.results.slice(1).map((r) => r.url)).toEqual(["https://q.example/a", "https://q.example/b", "https://forum.example/t/1", "https://forum.example/t/2"]);
   // no engine has it top 3: nothing moves
   const b = { results: rs().map((r) => (r.url.includes("zorbel") ? { ...r, ctPos: { Startpage: 3, Bing: 5 } } : r)) };
   S.googleLead(b, "zorbel flora");
-  expect(b.results[0].url).toBe("https://forum.example/t/1");
+  expect(b.results[0].url).toBe("https://q.example/a"); // v305: topic search, threads sink 3 (intent term); no nav jump
+  expect(String(b.results.find((r) => r.url.includes("zorbel")).ctWhy || "")).not.toContain("nav"); // no site jump
   // not a site's name (4+ words / a question): nothing moves
   const c = { results: rs() };
   S.googleLead(c, "is zorbel flora any good");
