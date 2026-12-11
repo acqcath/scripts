@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 03:17 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 03:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,6 @@ Nothing.
 ## Running now
 
 - Task 100: REPORT BOX (Alex 2026-12-11, flag 1796974961948, decided): remove the 4 chips (Missing result, Wrong order,…. Started Fri 03:14 ET, done by about Fri 04:14 ET.
-- Task 98: release.sh push fails from a detached checkout: line ~78 'git push ... origin HEAD:$v' needs…. Started Fri 03:14 ET, done by about Fri 04:14 ET.
 - Task 95: Task 83 (a) from task 87 (GATE v332): the AI answer writes 18 words/s (v331 feed ai.aiw wps p50 18 / p90 32,…. Started Fri 03:03 ET, done by about Fri 04:03 ET.
 - Task 97: CHEAP CONTROL START (Alex 2026-12-11: typing 'degoog control' should do it all fast, with as few tokens as…. Started Fri 03:01 ET, done by about Fri 04:01 ET.
 
@@ -29,6 +28,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 03:14 ET · v337 · UTC task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
 - Fri 03:10 ET · v336 · UTC task 96: a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test
 - Fri 03:05 ET · v332 · UTC task 87: v331 feed: first p50 4.1 s but piece 0.56 s; aiwCheck not the cause, d1 3/70; retry on 31/70 answers via 10 s no-first-words aborts; v332 counts why asks fail (spd.aiw.rw), splits first0/fp, fixes…
 - Fri 03:02 ET · v335 · UTC task 79: slice 2: page loads stop re-downloading 2.4 MB: degoog's /public/*.js cache rule missed files in folders (page script, psl, theme CSS, 534 KB font sent with no cache header), inline.js adds a…
@@ -36,7 +36,6 @@ Nothing.
 - Fri 02:42 ET · v333 · UTC task 92: custom CSS minified copy: 147,893 -> 100,998 chars, -32%, same rules checked by test; slices 2-3 left as task 93
 - Fri 02:21 ET · v330 · UTC task 90: FlightAware link now ICAO e.g. AAL100, not live-verified: host blocked in sandbox; soft flight number with a saved key shows key/limit/no-reply card instead of nothing, Not found stays hidden
 - Fri 01:50 ET · v329 · UTC task 88: ranking rework: order = Google's own + named-site lift + anti-SEO applied once on the server (lists, auto-Lowered, page signs; Alex's 06:55 addendum) + relLead; agree/social/stale/Prefer/Lower/forum…
-- Fri 01:40 ET · v327 · UTC task 85: Round 5 slice 11: song Listen / film Watch icons from the results, svcLinks; headless look not checked in sandbox
 
 ## PC
 
