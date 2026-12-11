@@ -1046,7 +1046,7 @@ try {
   $out = ''
   try { $out = & ([scriptblock]::Create($code)) *>&1 | Out-String -Width 200 } catch { $out = "installer error: $($_.Exception.Message)" }
   "$(Get-Date -Format s) version $sha`n$out" | Set-Content -Path $log -Encoding UTF8
-  if ($null -ne $clip) { try { Set-Clipboard -Value $clip } catch {} }   # the installer copies its table; keep yours
+  if ($null -ne $clip) { try { Set-Clipboard -Value $clip -ErrorAction Stop } catch {} }   # the installer copies its table; keep yours
   Judge $sha $out
 } catch {
   Log "update check failed $(Get-Date -Format s): $($_.Exception.Message)"

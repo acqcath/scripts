@@ -54,7 +54,7 @@ foreach ($f in 'job.txt', 'watcher.txt') {
   if (Test-Path $p) { $bad = @(Get-Content $p -Tail 30 | Where-Object { $_ -match 'fail|error|could not|exception' } | Select-Object -Last 2); $n = (($bad -join ' | ') -replace '\s+', ' '); if ($n.Length -gt 150) { $n = $n.Substring(0, 150) }; Row "$f recent errors" ($bad.Count -eq 0) $n }
   else { Row "$f exists" $false }
 }
-if (-not $c) { Write-Host ($rows -join "`n"); ($rows -join "`n") | Set-Clipboard; return }
+if (-not $c) { Write-Host ($rows -join "`n"); try { ($rows -join "`n") | Set-Clipboard -ErrorAction Stop } catch {}; return }
 Write-Host '[3/4] status, WARP and odd searches inside degoog (~1-2 min)...'
 [IO.File]::WriteAllText("$env:TEMP\ct-live.js", @'
 const P = process.env.DEGOOG_PORT || 4444, B = `http://127.0.0.1:${P}`;
@@ -110,5 +110,5 @@ try {
   $rows.Add('--- feature self-check ---'); foreach ($l in $k) { if ([string]$l -match '\S') { $rows.Add([string]$l) } }
 } catch { Row 'Feature self-check' $false $_.Exception.Message } finally { Remove-Item -Force "$env:TEMP\ct-check.js" -ErrorAction SilentlyContinue }
 $txt = "degoog live test $(Get-Date -Format s)`n" + ($rows -join "`n") + "`n$(@($rows | Where-Object { $_ -match '\sFAIL(\s|$)' }).Count) FAIL"
-Write-Host $txt; $txt | Set-Clipboard; Write-Host '(copied to clipboard)'
+Write-Host $txt; try { $txt | Set-Clipboard -ErrorAction Stop; Write-Host '(copied to clipboard)' } catch {}
 }
