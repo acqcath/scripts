@@ -186,3 +186,14 @@ test("determinism: the whole results hook gives the same results + side data on 
     expect(diffs).toEqual([]);
   } finally { globalThis.fetch = real; }
 }, 60000);
+
+test("hedge: its counters survive a restart (task 93: kept in memory only, every install zeroed them before n 150)", async () => {
+  await S.hedge(() => Promise.resolve({ results: [], timing: { name: "E", time: 1, resultCount: 0, status: "ok" } }), 50);
+  const j = JSON.parse(JSON.stringify(S.ctrSnap()));
+  expect(j.spd.hedge.n).toBeGreaterThan(0);
+  j.spd.hedge = { n: 160, hedged: 7, retried: 3, saved: 4 };
+  S.ctrApply(j);
+  expect(S.hedgeStatus()).toBe("7+3/160 saved 4");
+  await S.hedge(() => Promise.resolve({ results: [], timing: { name: "E", time: 1, resultCount: 0, status: "ok" } }), 50);
+  expect(S.hedgeStatus()).toBe("7+3/161 saved 4");
+});

@@ -5352,7 +5352,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // summary after a glance miss): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
-export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
 const spdAi = (kind, m) => {
   if (!m || typeof m.gen !== "number") return;
   const o = SPDS.ai[kind] || (SPDS.ai[kind] = { n: 0, look: 0 });
@@ -8184,7 +8184,10 @@ export const seedRnd = (key) => { // mulberry32 on the key's hash: uniforms in [
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 };
 const TRANSIENT = /^(timeout|network|parse_error)$/;
-export const HEDGE = { n: 0, hedged: 0, retried: 0, saved: 0 };
+// Counters live in SPDS.hedge (saved with the speed counters, task 93): kept in memory only they restarted at 0 on every
+// install (a release every ~10 min), so task 93's "re-read at n >= 150" could never be reached. n counts every engine
+// ask (installer self-check ones included: they time the same engines).
+const hedgeC = () => { const o = SPDS.hedge && typeof SPDS.hedge === "object" ? SPDS.hedge : (SPDS.hedge = {}); for (const k of ["n", "hedged", "retried", "saved"]) if (typeof o[k] !== "number") o[k] = 0; return o; };
 const runOk = (r) => !!(r && r.timing && (r.timing.status == null || r.timing.status === "ok"));
 const transient = (r) => !!(r && r.timing && TRANSIENT.test(String(r.timing.status || "")));
 // run(fresh) -> the engine's run (fresh = skip the cache read); tP -> the engine's timeout in ms (or null).
@@ -8192,6 +8195,7 @@ const transient = (r) => !!(r && r.timing && TRANSIENT.test(String(r.timing.stat
 // the engine's own timeout; a second try still running later still fills degoog's cache for the next load.
 const sleep = (ms) => new Promise((res) => { const t = setTimeout(() => res(undefined), Math.max(0, ms)); if (t.unref) t.unref(); });
 export const hedge = async (run, tP, frac = 0.6) => {
+  const HEDGE = hedgeC();
   HEDGE.n++;
   const t0 = Date.now();
   const a = Promise.resolve().then(() => run(false)).then((r) => r, () => null);
@@ -8216,7 +8220,7 @@ export const hedge = async (run, tP, frac = 0.6) => {
   });
 };
 globalThis.__ctHedge = hedge;
-export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${HEDGE.n} saved ${HEDGE.saved}` : "");
+export const hedgeStatus = () => { const h = hedgeC(); return h.n ? `${h.hedged}+${h.retried}/${h.n} saved ${h.saved}` : ""; };
 // ----- server/20-llmp.js: task 95's llama.cpp probe (GATE.md v335) -----
 // ===== llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335) =====
 // Why: the AI answer writes ~18 words/s (v331 feed ai.aiw wps p50 18; ~30 tokens/s on HF transformers fp16 with prompt
