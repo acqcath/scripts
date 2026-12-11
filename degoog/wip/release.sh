@@ -26,7 +26,7 @@ chk
 grep -q "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" || { echo "release: add your Lane log line to degoog/wip/NEXT.md first (\"- <UTC> task N: done $v ; next: <startable tasks or none>\", format in CONTROL.md), commit, rerun"; exit 5; }
 # v215 (NEXT task 23, Alex: "i dont want my things to go unsolved"): Alex may edit a task while its lane runs; the release
 # waits until the lane covered the new text or split it into a new task its Lane log next: names (lane.sh check/ack)
-(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1 && sh test/release_check.sh >/dev/null 2>&1 && python3 test/lanecost_check.py >/dev/null 2>&1) || { echo "release: test/lane_check.sh, test/release_check.sh or test/lanecost_check.py fails: fix that first"; exit 6; }
+(cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1 && sh test/release_check.sh >/dev/null 2>&1 && python3 test/lanecost_check.py >/dev/null 2>&1 && python3 test/ctl_check.py >/dev/null 2>&1) || { echo "release: test/lane_check.sh, test/release_check.sh, test/lanecost_check.py or test/ctl_check.py fails: fix that first"; exit 6; }
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh check "$v") || { echo "release: refused (exit 6): task changed on main since the claim; do what lane.sh printed above, commit, rerun"; exit 6; }
 # Parallel lanes (NEXT.md, 2026-12-06): another chat may have merged since this branch was cut. Rebase onto main;
 # conflicts only in generated files are settled by rebuilding them, any other conflict stops the release (exit 4).

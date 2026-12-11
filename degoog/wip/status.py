@@ -15,6 +15,7 @@ STATS = "https://ntfy.sh/degoog-ct-status-8ad2948359f5-stats/json?poll=1&since=1
 ET = ZoneInfo("America/New_York")
 STALE = 30 * 60
 DEFAULT_RUN = 60 * 60  # when no history gives a median
+REF = "HEAD"  # whose history gives claim times (ctl.py: origin/main)
 
 def sh(*a):
     return subprocess.run(a, capture_output=True, text=True, cwd=ROOT).stdout
@@ -58,7 +59,7 @@ def lane_log(lines):
 
 def claim_time(n):
     """oldest commit on main whose NEXT.md added `N. [claimed`"""
-    out = sh("git", "log", "--format=%ct", "-S", f"\n{n}. [claimed", "--", "degoog/wip/NEXT.md").split()
+    out = sh("git", "log", REF, "--format=%ct", "-S", f"\n{n}. [claimed", "--", "degoog/wip/NEXT.md").split()
     return int(out[-1]) if out else None
 
 def median_run(log):
