@@ -131,4 +131,4 @@
 - 2026-12-11 08:36 UTC task 104: done audit-server-b ; next: none
 - 2026-12-11 08:14 UTC task 95: done v341 (GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built) (cost $4.26 opus-5-5, 65 req, 53% before first edit) ; next: 101 (waits for probe.m95)
 - 2026-12-11 08:44 UTC task 99: done v342 (drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test) (cost $0.38 sonnet-5-5, 26 req, 46% before first edit) ; next: none
-- 2026-12-11 08:51 UTC task 109: done v343 (done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added) ; next: none
+- 2026-12-11 08:51 UTC task 109: done v343 (done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added) (cost $0.67 sonnet-5-5, 43 req, 21% before first edit) ; next: none
