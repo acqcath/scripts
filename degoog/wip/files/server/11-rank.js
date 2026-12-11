@@ -532,7 +532,7 @@ const LEAD = { n: 0, led: 0 };
 // had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
 // has that site in its own top 3, so a look-alike name deep in the list never jumps up; pictures stay first. Its first result moves; the rest of the order is unchanged.
 // v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
-// task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v328) replayed each alone on test/replay.js (14 searches
+// task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v329) replayed each alone on test/replay.js (14 searches
 // incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
 // 62/84 vs 56/84 = gain). The named-site lift clearly helped (12/14 vs Google's 8/14); agreement (4/14), forum (9/14,
 // wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
