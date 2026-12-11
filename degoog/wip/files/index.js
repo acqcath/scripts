@@ -5344,8 +5344,11 @@ const chOf = (id, get) => {
 export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
   const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && !r.ctCh && ytId(r.url));
   if (!rs.length) return;
-  const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {})));
+  let done = false;
+  const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {}))).then(() => { done = true; });
+  lateAsk("ch");
   await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
+  if (!done) { const had = rs.filter((r) => r.ctCh).length; run.then(() => { if (rs.filter((r) => r.ctCh).length > had) lateHit("ch"); }); }
 };
 
 // ===== Thin Web results look wider (v160) =====
@@ -5377,7 +5380,9 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
   const asks = [hs({ query: q, ...(params || {}), type: "news", searchType: "news", page: 1 })];
   if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", searchType: "web", page: 1 }));
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), WIDE_MS); if (t.unref) t.unref(); });
-  const got = await Promise.all(asks.map((p) => Promise.race([Promise.resolve(p).catch(() => null), cap])));
+  const LT = {}; // an ask still out at the cap that comes back with results = a reload can widen where this load didn't
+  const got = await Promise.all(asks.map((p) => { const w = Promise.resolve(p).catch(() => null); w.then((x) => { if (LT.out && x && Array.isArray(x.results) && x.results.length && !LT.hit) { LT.hit = 1; lateHit("widen"); } }); return Promise.race([w.then((x) => ({ x })), cap]).then((v) => { if (!v) LT.out = 1; return v ? v.x : null; }); }));
+  lateAsk("widen");
   const seen = new Set(result.results.map((r) => r && r.url)), extra = [];
   for (const g of got) for (const x of (g && Array.isArray(g.results) ? g.results : [])) {
     if (!x || !/^https?:\/\//.test(x.url || "") || seen.has(x.url) || extra.length >= WIDE_MAX * 2) continue;
@@ -5736,8 +5741,9 @@ const rankPart = async (result, q, rs, type) => {
       INFL.set(key, run);
     }
     const wait = rankWait(SPEED.rank);
+    lateAsk("rank");
     got = !wait ? null : await Promise.race([run, new Promise((r) => { const t = setTimeout(() => r(null), wait); if (t.unref) t.unref(); })]);
-    if (!got) return;
+    if (!got) { run.then((g) => { if (g) lateHit("rank"); }, () => {}); return; } // scores the reload has and this load lacks
   }
   rs.forEach((r, i) => { if (typeof got.rel[i] === "number") r.ctRel = got.rel[i]; if (got.best[i]) r.ctBest = got.best[i]; });
   result.ctAi = 1;
@@ -5756,7 +5762,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), actw: actwStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), actw: actwStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), ...(lateStatus() ? { late: lateStatus() } : {}), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -7898,3 +7904,12 @@ export const hedge = async (run, tP, frac = 0.6) => {
 };
 globalThis.__ctHedge = hedge;
 export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${HEDGE.n} saved ${HEDGE.saved}` : "");
+// Late side parts (task 69 slice 9 probe, PRINCIPLES 12): the reranker (rankWait), widen's asks (WIDE_MS) and video
+// channels (CH_WAIT_MS) are each waited for a bounded time; one that finishes after its wait is in the next load
+// (cached), so that first load and its reload differ. Counted per kind: [late, asked]: the feed's `late` says how
+// often each happens on real searches, which decides whether its page-ask route (late part fills reserved space) is
+// worth building. Counts only, never a search's words.
+export const LATE = { rank: [0, 0], widen: [0, 0], ch: [0, 0] };
+export const lateAsk = (k) => { LATE[k][1]++; };
+export const lateHit = (k) => { LATE[k][0]++; };
+export const lateStatus = () => Object.entries(LATE).filter(([, v]) => v[1]).map(([k, v]) => `${k} ${v[0]}/${v[1]}`).join(" ");

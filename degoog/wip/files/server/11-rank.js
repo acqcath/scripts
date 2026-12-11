@@ -453,8 +453,11 @@ const chOf = (id, get) => {
 export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
   const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && !r.ctCh && ytId(r.url));
   if (!rs.length) return;
-  const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {})));
+  let done = false;
+  const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {}))).then(() => { done = true; });
+  lateAsk("ch");
   await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
+  if (!done) { const had = rs.filter((r) => r.ctCh).length; run.then(() => { if (rs.filter((r) => r.ctCh).length > had) lateHit("ch"); }); }
 };
 
 // ===== Thin Web results look wider (v160) =====
@@ -486,7 +489,9 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
   const asks = [hs({ query: q, ...(params || {}), type: "news", searchType: "news", page: 1 })];
   if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", searchType: "web", page: 1 }));
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), WIDE_MS); if (t.unref) t.unref(); });
-  const got = await Promise.all(asks.map((p) => Promise.race([Promise.resolve(p).catch(() => null), cap])));
+  const LT = {}; // an ask still out at the cap that comes back with results = a reload can widen where this load didn't
+  const got = await Promise.all(asks.map((p) => { const w = Promise.resolve(p).catch(() => null); w.then((x) => { if (LT.out && x && Array.isArray(x.results) && x.results.length && !LT.hit) { LT.hit = 1; lateHit("widen"); } }); return Promise.race([w.then((x) => ({ x })), cap]).then((v) => { if (!v) LT.out = 1; return v ? v.x : null; }); }));
+  lateAsk("widen");
   const seen = new Set(result.results.map((r) => r && r.url)), extra = [];
   for (const g of got) for (const x of (g && Array.isArray(g.results) ? g.results : [])) {
     if (!x || !/^https?:\/\//.test(x.url || "") || seen.has(x.url) || extra.length >= WIDE_MAX * 2) continue;
@@ -845,8 +850,9 @@ const rankPart = async (result, q, rs, type) => {
       INFL.set(key, run);
     }
     const wait = rankWait(SPEED.rank);
+    lateAsk("rank");
     got = !wait ? null : await Promise.race([run, new Promise((r) => { const t = setTimeout(() => r(null), wait); if (t.unref) t.unref(); })]);
-    if (!got) return;
+    if (!got) { run.then((g) => { if (g) lateHit("rank"); }, () => {}); return; } // scores the reload has and this load lacks
   }
   rs.forEach((r, i) => { if (typeof got.rel[i] === "number") r.ctRel = got.rel[i]; if (got.best[i]) r.ctBest = got.best[i]; });
   result.ctAi = 1;

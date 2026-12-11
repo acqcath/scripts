@@ -506,7 +506,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :128
   - `aiwStatus` :135
 
-## server/11-rank.js (855 lines)
+## server/11-rank.js (861 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -546,42 +546,42 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ytId` :431
   - `chOf` :441
   - `chWith` :453
-- **Thin Web results look wider (v160)** :460
-  - `relaxQ` :469
-  - `aiOnTopic` :477
-  - `widen` :478
-- **Google's order leads (v153)** :508
-  - `queryIntent` :540
-  - `isForum` :549
-  - `leadHost` :552
-  - `leadScore` :553
-  - `googleLead` :582
-  - `logit` :603
-  - `relLead` :604
-  - `leadStatus` :626
-- **Engine health from your own searches (v152)** :628
-  - `engFailing` :634
-  - `engAdd` :635
-  - `engStatus` :649
-  - `ctResults` :655
-  - `ctResults0` :660
-  - `kpMake` :716
-  - `kpbPut` :726
-  - `kpbPend` :730
-  - `kpbOpen` :731
-  - `kpBundle` :734
-  - `capM` :745
-  - `meanSeed` :746
-  - `meanKey` :747
-  - `meanFor` :748
-  - `meanQual` :763
-  - `globalThis.__ctQ` :777
-  - `globalThis.__ctPre` :780
-  - `fixWith` :796
-  - `prbPut` :808
-  - `prodBundle` :809
-  - `prodWith` :814
-  - `rankPart` :824
+- **Thin Web results look wider (v160)** :463
+  - `relaxQ` :472
+  - `aiOnTopic` :480
+  - `widen` :481
+- **Google's order leads (v153)** :513
+  - `queryIntent` :545
+  - `isForum` :554
+  - `leadHost` :557
+  - `leadScore` :558
+  - `googleLead` :587
+  - `logit` :608
+  - `relLead` :609
+  - `leadStatus` :631
+- **Engine health from your own searches (v152)** :633
+  - `engFailing` :639
+  - `engAdd` :640
+  - `engStatus` :654
+  - `ctResults` :660
+  - `ctResults0` :665
+  - `kpMake` :721
+  - `kpbPut` :731
+  - `kpbPend` :735
+  - `kpbOpen` :736
+  - `kpBundle` :739
+  - `capM` :750
+  - `meanSeed` :751
+  - `meanKey` :752
+  - `meanFor` :753
+  - `meanQual` :768
+  - `globalThis.__ctQ` :782
+  - `globalThis.__ctPre` :785
+  - `fixWith` :801
+  - `prbPut` :813
+  - `prodBundle` :814
+  - `prodWith` :819
+  - `rankPart` :829
 
 ## server/12-routes.js (799 lines)
   - `statusNow` :7
@@ -820,7 +820,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mtVideosOnly` :245
   - `mtFill` :263
 
-## server/19-same.js (47 lines)
+## server/19-same.js (56 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
   - `fnv` :11
   - `seedRnd` :12
@@ -830,6 +830,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `hedge` :24
   - `globalThis.__ctHedge` :45
   - `hedgeStatus` :46
+  - `lateAsk` :53
+  - `lateHit` :54
+  - `lateStatus` :55
 
 ## page/01-base.js (268 lines)
   - `bridgeReq` :3

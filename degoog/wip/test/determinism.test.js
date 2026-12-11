@@ -178,3 +178,20 @@ test("determinism: the whole results hook gives the same results + side data on 
     expect(diffs).toEqual([]);
   } finally { globalThis.fetch = real; }
 }, 60000);
+
+// Task 69 slice 9 probe: a side part that finishes after its wait is counted (feed `late`), one that makes it is not
+import { chWith, LATE, lateStatus } from "../files/index.js";
+test("late side parts are counted: video channels past their wait", async () => {
+  const slow = (ms, name) => () => new Promise((r) => setTimeout(() => r({ status: 200, text: JSON.stringify({ author_name: name }) }), ms));
+  const before = [...LATE.ch];
+  const a = { results: [{ url: "https://www.youtube.com/watch?v=aaaaaaaaaa1" }] };
+  await chWith(a, slow(5, "Fast"), 200); // answered inside the wait: on this load, not late
+  expect(a.results[0].ctCh).toBe("Fast");
+  const b = { results: [{ url: "https://www.youtube.com/watch?v=bbbbbbbbbb2" }] };
+  await chWith(b, slow(80, "Slow"), 10); // past the wait: this load lacks it, the reload has it
+  expect(b.results[0].ctCh).toBeUndefined();
+  await new Promise((r) => setTimeout(r, 120));
+  expect(LATE.ch[1] - before[1]).toBe(2);
+  expect(LATE.ch[0] - before[0]).toBe(1);
+  expect(lateStatus()).toContain("ch ");
+});

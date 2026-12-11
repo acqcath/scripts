@@ -44,3 +44,12 @@ export const hedge = async (run, tP, frac = 0.6) => {
 };
 globalThis.__ctHedge = hedge;
 export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${HEDGE.n} saved ${HEDGE.saved}` : "");
+// Late side parts (task 69 slice 9 probe, PRINCIPLES 12): the reranker (rankWait), widen's asks (WIDE_MS) and video
+// channels (CH_WAIT_MS) are each waited for a bounded time; one that finishes after its wait is in the next load
+// (cached), so that first load and its reload differ. Counted per kind: [late, asked]: the feed's `late` says how
+// often each happens on real searches, which decides whether its page-ask route (late part fills reserved space) is
+// worth building. Counts only, never a search's words.
+export const LATE = { rank: [0, 0], widen: [0, 0], ch: [0, 0] };
+export const lateAsk = (k) => { LATE[k][1]++; };
+export const lateHit = (k) => { LATE[k][0]++; };
+export const lateStatus = () => Object.entries(LATE).filter(([, v]) => v[1]).map(([k, v]) => `${k} ${v[0]}/${v[1]}`).join(" ");
