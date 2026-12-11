@@ -232,4 +232,4 @@ export const probeKick = () => {
   PRB_RUN = measRun().then(() => probeRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
-export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m54: measStatus("m54"), m65: measStatus("m65"), m75: measStatus("m75") });
+export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m54: measStatus("m54"), m65: measStatus("m65"), m75: measStatus("m75"), m95: llpStatus() });

@@ -195,7 +195,7 @@ export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
   try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
-  const go = () => { etrialAfterEval(); try { probeKick(); } catch {} try { actwKick(); } catch {} }; // v205: probe searches ride the same wakes (server/16-probe.js) // v189: the engine trial runs after the eval (needs its cut), no-op once done
+  const go = () => { etrialAfterEval(); try { probeKick(); } catch {} try { llpKick(); } catch {} try { actwKick(); } catch {} }; // v205: probe searches ride the same wakes (server/16-probe.js) // v189: the engine trial runs after the eval (needs its cut), no-op once done
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };

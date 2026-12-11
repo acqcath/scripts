@@ -504,7 +504,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :498
   - `proveFrom` :510
 
-## server/11-aiw.js (166 lines)
+## server/11-aiw.js (171 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `aiwFold` :29
@@ -514,10 +514,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwCut` :58
   - `aiwFeed` :68
   - `aiwWake` :81
-  - `aiwRun` :82
-  - `aiwJob` :142
-  - `aiwPoll` :158
-  - `aiwStatus` :165
+  - `aiwMsgs` :83
+  - `aiwRun` :91
+  - `aiwJob` :147
+  - `aiwPoll` :163
+  - `aiwStatus` :170
 
 ## server/11-rank.js (884 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -849,6 +850,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `hedge` :24
   - `globalThis.__ctHedge` :45
   - `hedgeStatus` :46
+
+## server/20-llmp.js (181 lines)
+- **llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335)** :2
+  - `_llpSet` :22
+  - `llpBase` :30
+  - `llpRead` :31
+  - `llpWrite` :32
+  - `llpLoad` :33
+  - `llpSave` :39
+  - `llpRec` :41
+  - `llpJob` :50
+  - `llpCheck` :52
+  - `llpHf` :58
+  - `llpLl` :68
+  - `llpSleep` :93
+  - `llpIdle` :94
+  - `llpWaitIdle` :95
+  - `llpHealth` :96
+  - `llpRun` :97
+  - `llpKick` :156
+  - `llpSum` :161
+  - `llpVerdict` :170
+  - `llpStatus` :176
 
 ## page/01-base.js (268 lines)
   - `bridgeReq` :3
@@ -1671,31 +1695,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Round 5 package card (task 85) :1513
 - Round 5 flight card (task 85) :1530
 
-## vision/app.py (390 lines)
+## vision/app.py (429 lines)
   - `load` :21
   - `load_chat` :56
   - `chat` :95
-  - `rerank` :126
-  - `embed` :149
-  - `fetch` :211
-  - `embed_images` :221
-  - `embed_text` :230
-  - `ensure` :238
-  - `warm` :256
-  - route GET `/health` :272
-  - `health` :273
-  - route POST `/score` :276
-  - `score` :277
-  - route POST `/near` :293
-  - `near` :294
-  - route POST `/rank` :304
-  - `rank` :305
-  - route POST `/embed` :320
-  - `embed_route` :321
-  - route POST `/chat` :335
-  - `chat_route` :336
-  - `chat_stream` :361
-  - `err` :388
+  - `rerank` :127
+  - `embed` :150
+  - `fetch` :212
+  - `embed_images` :222
+  - `embed_text` :231
+  - `ensure` :239
+  - `warm` :257
+  - `vram` :273
+  - route GET `/health` :277
+  - `health` :278
+  - `reload_chat` :287
+  - `unpark_after` :293
+  - `chat_park` :298
+  - route POST `/score` :315
+  - `score` :316
+  - route POST `/near` :332
+  - `near` :333
+  - route POST `/rank` :343
+  - `rank` :344
+  - route POST `/embed` :359
+  - `embed_route` :360
+  - route POST `/chat` :374
+  - `chat_route` :375
+  - `chat_stream` :400
+  - `err` :427
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release ping, a saved ⚑ or next-run.txt; installs after degoog is unused for 15 s and no game runs; sends reports (Issue() puts update problems on the server)

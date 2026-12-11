@@ -79,13 +79,17 @@ const aiwFeed = (job, last = false) => {
   }
 };
 const aiwWake = (job) => { for (const f of job.wait) f(); job.wait.clear(); };
-const aiwRun = async (job) => {
+// the model's messages and token cap for a job (v335: also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
+const aiwMsgs = (job) => {
   const sz = AIW_SIZE[job.size] || AIW_SIZE.medium;
   const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}`;
   const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
     ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: job.f }]
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
-  const n = job.f ? 160 : sz.n;
+  return { msgs, n: job.f ? 160 : sz.n };
+};
+const aiwRun = async (job) => {
+  const { msgs, n } = aiwMsgs(job);
   let meta = null;
   // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
   // v332 (task 87): a re-ask after Preempted waits behind the newer answer by design, so it gets 60 s for its first
@@ -124,6 +128,7 @@ const aiwRun = async (job) => {
   // pre = answers stopped for a newer search's (they finish after it: Alex had left them, so no timings from them)
   if (meta && meta.held != null) { const h = o.held || (o.held = {}); h[meta.held] = (h[meta.held] || 0) + 1; }
   if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
+  if (!job.f && !job.fail && job.rs.length) try { llpRec(job); } catch {} // v335 (task 95): the llama.cpp probe's prompts
   if (job.first) spdPush(o, "first", job.first);
   // v332 (task 87): first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
   if (job.first && !job.retry) spdPush(o, "first0", job.first);
