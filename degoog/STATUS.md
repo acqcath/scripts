@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 14:49 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 14:50 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,6 @@ Nothing.
 ## Running now
 
 - Task 130: [priority: before the other audit fixes] ONE pre-release check (Alex 2026-12-11: 'prioritize preventing bugs…. Started Fri 14:40 ET, done by about Fri 14:54 ET.
-- Task 123: Migrate AI Summary into our own plugin (Alex 2026-12-11; its settings: Ollama provider, base…. Started Fri 14:40 ET, done by about Fri 14:54 ET.
 - Task 117: AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 14:40 ET, done by about Fri 14:54 ET.
 
 ## Queued next
@@ -34,6 +33,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 14:42 ET · v363 · task 123: own OpenAI-compatible AI client as Settings fields aiBase/aiModel/aiKey/aiTimeout, no thinking, replaces reading ai-summary's provider code; panel/prompt/installer-off split to task 132
 - Fri 13:50 ET · v361 · task 122: Time/UUID/IP/Speed Test cards built; Define, Time, Weather, Math, Wikipedia slot, UUID, IP, Speed Test, Help switched off by the installer; verdicts in NOTES 'Built-in plugins'; At a Glance probe =…
 - Fri 13:50 ET · v362 · task 131: FEATURES.md: 26 features, each with does / always true / where / guard, Gap none; test/features.test.js fails on a missing file, name, guard test or an unlisted module
 - Fri 06:40 ET · v358 · task 115: U5 jsonOut/bodyOf, U2 number boundary; U1 + selfUrl split to task 129
@@ -41,7 +41,6 @@ Nothing.
 - Fri 06:18 ET · v357 · task 124: bareTitle path-word guess gone; fallback is the site name only; title order: engine title, img alt, same page's title in another result, address words, site name; before/after share not measurable…
 - Fri 06:15 ET · v359 · task 125: blank band was the stub's live game without line score/play, not the page: reserve is task 69 iv's on purpose; fixture now has both; full headless exit 0
 - Fri 06:10 ET · v355 · task 114: R4 page dead code D1-D3,D5-D7,D10,D11; R8 debris: pycache, renders, sweep.patch, ROUND3-BUILD, rerank_equiv; R5/R6/R7/R9/R10-rest in task 127
-- Fri 06:05 ET · v354 · task 121: cost $0.39 sonnet-5-5, 30 req, 44% before first edit
 
 ## PC
 
