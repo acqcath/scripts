@@ -110,3 +110,17 @@ test("aiw: follow-ups are their own answers, with the first answer as context", 
   expect(m.some((x) => x.role === "assistant" && x.content.includes("opened in 1937"))).toBe(true);
   srv.stop(true);
 });
+
+test("aiw: an answer stopped for a newer search's (Preempted) asks again without using a try, with its search's start time (v323, task 19)", async () => {
+  const { asks, srv } = fakeVis((k) => (k === 1 ? ["The Golden Gate Bridge opened in 1937. ", { err: "Preempted" }] : k === 2 ? [{ err: "boom" }] : ["The Golden Gate Bridge opened in 1937. ", "Joseph Strauss led the work."]));
+  const pre0 = S.spdStatus().ai.aiw.pre || 0;
+  const b = { q: "golden gate bridge opened year v323", r: rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.t).toBe("The Golden Gate Bridge opened in 1937. Joseph Strauss led the work."); // nothing shown twice
+  expect(asks.length).toBe(3); // preempted (free) + a real error (the one retry) + the answer
+  expect(asks.every((a) => typeof a.t === "number" && a.t === asks[0].t)).toBe(true); // the same search start each time
+  const st = S.spdStatus().ai.aiw;
+  expect(st.pre).toBe(pre0 + 1); // counted apart; no timings from a run Alex had left
+  srv.stop(true);
+});

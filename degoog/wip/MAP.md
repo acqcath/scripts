@@ -311,33 +311,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `gspBacked` :725
   - `meantSwap` :754
 
-## server/08-vision.js (216 lines)
+## server/08-vision.js (218 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
   - `visChatName` :29
   - `visChat` :37
-  - `visChatStream` :47
-  - `embFor` :79
-  - `f16` :93
-  - `dot` :101
-  - `ctxWalk` :107
-  - `ctxFor` :115
-  - `meanScores` :129
-  - `jsonOut` :144
-  - `stripT` :151
-  - `sentences` :152
-  - `doiLoad` :159
-  - `doiSave` :160
-  - `doiNice` :161
-  - `doiPrefixOf` :168
-  - `doiAsk` :169
-  - `doihLoad` :181
-  - `doihSave` :182
-  - `doiLanding` :183
-  - `doiHostAsk` :189
-  - `favFor` :203
-  - `doiNames` :207
+  - `visChatStream` :49
+  - `embFor` :81
+  - `f16` :95
+  - `dot` :103
+  - `ctxWalk` :109
+  - `ctxFor` :117
+  - `meanScores` :131
+  - `jsonOut` :146
+  - `stripT` :153
+  - `sentences` :154
+  - `doiLoad` :161
+  - `doiSave` :162
+  - `doiNice` :163
+  - `doiPrefixOf` :170
+  - `doiAsk` :171
+  - `doihLoad` :183
+  - `doihSave` :184
+  - `doiLanding` :185
+  - `doiHostAsk` :191
+  - `favFor` :205
+  - `doiNames` :209
 
 ## server/09-flags.js (332 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -493,7 +493,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :498
   - `proveFrom` :510
 
-## server/11-aiw.js (149 lines)
+## server/11-aiw.js (154 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `aiwFold` :29
@@ -504,9 +504,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwFeed` :68
   - `aiwWake` :81
   - `aiwRun` :82
-  - `aiwJob` :125
-  - `aiwPoll` :141
-  - `aiwStatus` :148
+  - `aiwJob` :130
+  - `aiwPoll` :146
+  - `aiwStatus` :153
 
 ## server/11-rank.js (875 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
@@ -1647,31 +1647,31 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Round 5 package card (task 85) :1502
 - Round 5 flight card (task 85) :1519
 
-## vision/app.py (374 lines)
+## vision/app.py (390 lines)
   - `load` :21
   - `load_chat` :56
   - `chat` :95
   - `rerank` :126
   - `embed` :149
-  - `fetch` :199
-  - `embed_images` :209
-  - `embed_text` :218
-  - `ensure` :226
-  - `warm` :244
-  - route GET `/health` :260
-  - `health` :261
-  - route POST `/score` :264
-  - `score` :265
-  - route POST `/near` :281
-  - `near` :282
-  - route POST `/rank` :292
-  - `rank` :293
-  - route POST `/embed` :308
-  - `embed_route` :309
-  - route POST `/chat` :323
-  - `chat_route` :324
-  - `chat_stream` :347
-  - `err` :372
+  - `fetch` :211
+  - `embed_images` :221
+  - `embed_text` :230
+  - `ensure` :238
+  - `warm` :256
+  - route GET `/health` :272
+  - `health` :273
+  - route POST `/score` :276
+  - `score` :277
+  - route POST `/near` :293
+  - `near` :294
+  - route POST `/rank` :304
+  - `rank` :305
+  - route POST `/embed` :320
+  - `embed_route` :321
+  - route POST `/chat` :335
+  - `chat_route` :336
+  - `chat_stream` :361
+  - `err` :388
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release ping, a saved ⚑ or next-run.txt; installs after degoog is unused for 15 s and no game runs; sends reports (Issue() puts update problems on the server)
