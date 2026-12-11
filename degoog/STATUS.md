@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 05:58 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 06:03 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 05:57 ET, done by about Fri 06:07 ET.
+Nothing running.
 
 ## Queued next
 
@@ -36,6 +36,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 05:49 ET · v353 · task 93: real-degoog jank trace: topGap forced 5-6 whole-page style recalcs per endless-scroll page; now once per frame: worst phone scroll long task ~416 -> ~244 ms, desktop scroll long tasks -> 0; skel…
 - Fri 05:29 ET · v352 · chat image titles: every Images card has a title line
 - Fri 04:46 ET · v351 · reports (updateIssue 04:43 UTC, no ⚑): self-check FAIL 'Contested check' = stale row: v350 removed the /sides route but ctcheck still asked it; row dropped, /shape row now says when the route itself gave no reply, test/ctcheck.test.js…
 - Fri 04:35 ET · v350 · task 113: R1 glance pipeline, R2 ladder, R3 actw + fixed probes + m54/m65 + etrial runner removed; persSplit false claim gone (B6); m75, m95, probeKind, etrDegoog kept; answers.js glance helpers all still have…
@@ -43,7 +44,6 @@ Nothing.
 - Fri 04:22 ET · v349 · task 93: engine slice: e p90 825 < 1500, no hedge change; hedge counter now survives installs
 - Fri 04:13 ET · v347 · task 111: B2 feed trust: status/stats posts Ed25519-signed on the PC, ctl.py/status.py verify via feedverify.py against FEED-PUB.md and drop unsigned/stale; shot topic now derived from the PC key (SA17);…
 - Fri 04:04 ET · v346 · reports: updateIssue "Requested Clipboard operation did not succeed", sent twice: the install finished but its last Set-Clipboard threw in the background job; every Set-Clipboard in degoog/*.ps1 is now…
-- Fri 03:49 ET · v344 · task 110: B1 relay `..`, B3 import dedupe, B8 rankWait+hedge, B9 retire Lane-Log, B11 SB20 learn.json; SB21 not a bug: persShadow body is synchronous, persDrop can't interleave
 
 ## PC
 
