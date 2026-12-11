@@ -121,4 +121,4 @@
 - 2026-12-11 08:35 UTC task 105: done audit-shared ; next: none
 - 2026-12-11 08:35 UTC task 102: done audit-page (6,297 lines read; 11 bugs/risks incl. pkgFill uses the flight check (09:777) and a ReferenceError in dead early-listener code, 12 dead, 32 unity items, 13 speed; page.md ends COMPLETE) ; next: none
 - 2026-12-11 08:36 UTC task 104: done audit-server-b ; next: none
-- 2026-12-11 08:32 UTC task 109: done v340 (done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added) ; next: none
+- 2026-12-11 08:32 UTC task 109: done v340 (done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added) (cost $0.28 sonnet-5-5, 15 req, 50% before first edit) ; next: none
