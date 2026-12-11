@@ -470,6 +470,14 @@ export const routes = [
     },
   },
   {
+    // task 69 slice 9: a search's video channels the results didn't carry, waited for (server/11 chFor, page/03 vidLate)
+    method: "get",
+    path: "/ch",
+    async handler(req) {
+      return jsonOut({ ch: await chFor((new URL(req.url).searchParams.get("ids") || "").split(",").slice(0, 60)) });
+    },
+  },
+  {
     method: "get",
     path: "/kp",
     async handler(req) {

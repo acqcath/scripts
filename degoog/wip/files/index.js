@@ -5348,6 +5348,15 @@ export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
   await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
 };
 
+// Task 69 slice 9: the page's own ask for the channels its Videos lacked (chWith's wait ran out; page/03 vidLate):
+// waited for fully (chOf's own 4 s, one more try after a failed answer), so the page restacks the way a reload
+// draws it. Only video ids come in (never the search); answers fill the same cache chWith reads.
+export const chFor = async (ids, get = net) => {
+  const ok = [...new Set(Array.isArray(ids) ? ids : [])].filter((x) => /^[\w-]{11}$/.test(x)).slice(0, 60), out = {};
+  await Promise.all(ok.map((id) => chOf(id, get).catch(() => { CHC.delete(id); return ""; }).then((n) => (n || CHC.has(id) ? n : chOf(id, get).catch(() => { CHC.delete(id); return ""; }))).then((n) => { if (n) out[id] = n; })));
+  return out;
+};
+
 // ===== Thin Web results look wider (v160) =====
 // A niche subtopic (a game feature asked as a question) got two off-topic Web results while the same search's Top
 // stories had the right pages: the engines' web index matched the question words, not the topic. When the reranker
@@ -6212,6 +6221,14 @@ export const routes = [
     async handler(req) {
       const p = new URL(req.url).searchParams;
       return new Response(JSON.stringify({ a: await archFind((p.get("u") || "").slice(0, 2000), p.get("pw") === "1") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
+    // task 69 slice 9: a search's video channels the results didn't carry, waited for (server/11 chFor, page/03 vidLate)
+    method: "get",
+    path: "/ch",
+    async handler(req) {
+      return jsonOut({ ch: await chFor((new URL(req.url).searchParams.get("ids") || "").split(",").slice(0, 60)) });
     },
   },
   {

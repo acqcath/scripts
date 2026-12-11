@@ -506,7 +506,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :128
   - `aiwStatus` :135
 
-## server/11-rank.js (855 lines)
+## server/11-rank.js (864 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -546,44 +546,45 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ytId` :431
   - `chOf` :441
   - `chWith` :453
-- **Thin Web results look wider (v160)** :460
-  - `relaxQ` :469
-  - `aiOnTopic` :477
-  - `widen` :478
-- **Google's order leads (v153)** :508
-  - `queryIntent` :540
-  - `isForum` :549
-  - `leadHost` :552
-  - `leadScore` :553
-  - `googleLead` :582
-  - `logit` :603
-  - `relLead` :604
-  - `leadStatus` :626
-- **Engine health from your own searches (v152)** :628
-  - `engFailing` :634
-  - `engAdd` :635
-  - `engStatus` :649
-  - `ctResults` :655
-  - `ctResults0` :660
-  - `kpMake` :716
-  - `kpbPut` :726
-  - `kpbPend` :730
-  - `kpbOpen` :731
-  - `kpBundle` :734
-  - `capM` :745
-  - `meanSeed` :746
-  - `meanKey` :747
-  - `meanFor` :748
-  - `meanQual` :763
-  - `globalThis.__ctQ` :777
-  - `globalThis.__ctPre` :780
-  - `fixWith` :796
-  - `prbPut` :808
-  - `prodBundle` :809
-  - `prodWith` :814
-  - `rankPart` :824
+  - `chFor` :463
+- **Thin Web results look wider (v160)** :469
+  - `relaxQ` :478
+  - `aiOnTopic` :486
+  - `widen` :487
+- **Google's order leads (v153)** :517
+  - `queryIntent` :549
+  - `isForum` :558
+  - `leadHost` :561
+  - `leadScore` :562
+  - `googleLead` :591
+  - `logit` :612
+  - `relLead` :613
+  - `leadStatus` :635
+- **Engine health from your own searches (v152)** :637
+  - `engFailing` :643
+  - `engAdd` :644
+  - `engStatus` :658
+  - `ctResults` :664
+  - `ctResults0` :669
+  - `kpMake` :725
+  - `kpbPut` :735
+  - `kpbPend` :739
+  - `kpbOpen` :740
+  - `kpBundle` :743
+  - `capM` :754
+  - `meanSeed` :755
+  - `meanKey` :756
+  - `meanFor` :757
+  - `meanQual` :772
+  - `globalThis.__ctQ` :786
+  - `globalThis.__ctPre` :789
+  - `fixWith` :805
+  - `prbPut` :817
+  - `prodBundle` :818
+  - `prodWith` :823
+  - `rankPart` :833
 
-## server/12-routes.js (799 lines)
+## server/12-routes.js (807 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -625,32 +626,33 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/qv` :449
   - route `/qvs` :457
   - route `/arch` :466
-  - route `/kp` :474
-  - route `/kpvs` :484
-  - route `/ctx` :495
-  - route `/sports` :506
-  - route `/wx` :515
-  - route `/pkg` :524
-  - route `/flt` :533
-  - route `/dict` :542
-  - route `/dicta` :551
-  - route `/stk` :560
-  - route `/cmu` :568
-  - route `/eol` :576
-  - route `/aiimg` :586
-  - route `/seo` :596
-  - route `/history` :607
-  - route `/import` :617
-  - route `/delete` :623
-  - route `/refind` :629
-  - route `/rec` :635
-  - route `/prefs` :640
-  - route `/spd` :646
-  - route `/rkp` :652
-  - route `/perf` :658
-  - route `/learn` :674
-  - route `/yt` :687
-  - route `/hd` :697
+  - route `/ch` :475
+  - route `/kp` :482
+  - route `/kpvs` :492
+  - route `/ctx` :503
+  - route `/sports` :514
+  - route `/wx` :523
+  - route `/pkg` :532
+  - route `/flt` :541
+  - route `/dict` :550
+  - route `/dicta` :559
+  - route `/stk` :568
+  - route `/cmu` :576
+  - route `/eol` :584
+  - route `/aiimg` :594
+  - route `/seo` :604
+  - route `/history` :615
+  - route `/import` :625
+  - route `/delete` :631
+  - route `/refind` :637
+  - route `/rec` :643
+  - route `/prefs` :648
+  - route `/spd` :654
+  - route `/rkp` :660
+  - route `/perf` :666
+  - route `/learn` :682
+  - route `/yt` :695
+  - route `/hd` :705
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -890,7 +892,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :508
   - `aiImg` :611
 
-## page/03-images.js (435 lines)
+## page/03-images.js (483 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -912,12 +914,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `relOk` :280
   - `vidInfo` :290
   - `vidStack` :297
-  - `imgDup` :323
-  - `imgToWeb` :334
-  - `card` :339
-  - `slugTitle` :393
-  - `handle` :405
-  - `scan` :414
+  - `vidArgs` :326
+  - `vidLate` :327
+  - `vidRestack` :349
+  - `imgDup` :371
+  - `imgToWeb` :382
+  - `card` :387
+  - `slugTitle` :441
+  - `handle` :453
+  - `scan` :462
 
 ## page/04-early.js (449 lines)
   - `bangFor` :5

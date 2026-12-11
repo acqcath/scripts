@@ -1408,6 +1408,38 @@ test("page: video copies are hidden; the same channel's and similar videos stack
   expect(cards[3].style.display).toBe("none"); // copies never come back
 });
 
+// Task 69 slice 9 ((iii)): channels the results didn't carry come from the page's own /ch ask; the grid restacks so a
+// first load ends like a reload that had them (same copies, same stacks, same "+N from" badges)
+test("page: video channels that come late restack the grid the same as a reload that had them", async () => {
+  const yt = (id, title) => ({ url: `https://www.youtube.com/watch?v=${id}`, title, thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` });
+  const res = [
+    yt("aaaaaaaaaaa", "Qorvan pottery wheel basics"),
+    yt("bbbbbbbbbbb", "Qorvan pottery glazing with ash"),
+    yt("ccccccccccc", "Qorvan pottery wheel basics again"),
+    yt("ddddddddddd", "Qorvan pottery kiln wiring explained"),
+    yt("eeeeeeeeeee", "Qorvan pottery wheel basics again today"),
+  ];
+  const chs = { bbbbbbbbbbb: "Ash Studio", ccccccccccc: "Ash Studio", ddddddddddd: "Ash Studio" };
+  const look = (document) => {
+    const cards = [...document.querySelectorAll(".video-card")];
+    return { copy: cards.filter((c) => c.dataset.ctCopy).map((c) => c.dataset.idx), dup: cards.filter((c) => c.dataset.ctDup).map((c) => c.dataset.idx),
+      shown: cards.filter((c) => c.style.display !== "none").map((c) => c.dataset.idx), badges: cards.map((c) => c.querySelector(".ct-vstack")?.title || "") };
+  };
+  const reload = await run("qorvan pottery", { type: "videos", res, chw: Object.entries(chs).map(([id, n]) => [`https://i.ytimg.com/vi/${id}/hqdefault.jpg`, n]) });
+  const calls = [];
+  const first = await run("qorvan pottery", { type: "videos", res, calls, bridge: { ch: { data: { ch: chs }, delay: 5 } } });
+  const before = look(first.document);
+  await new Promise((r) => setTimeout(r, 60));
+  expect(first.errors).toEqual([]);
+  const ask = calls.filter((c) => c.route === "ch");
+  expect(ask.length).toBe(1); // one ask for the search, only the ids that had no channel
+  expect(ask[0].params.get("ids").split(",").sort()).toEqual(["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee"]);
+  const want = look(reload.document);
+  expect(want.badges[1]).toBe("2 more from Ash Studio"); expect(want.copy).toEqual(["2", "3", "4"]); // a head (3) becomes a copy
+  expect(before).not.toEqual(want); // the stacks did depend on the late channels
+  expect(look(first.document)).toEqual(want);
+});
+
 // v172 ⚑: one fixed-size box on top. Wikipedia's card for the search is that box (not a snippet on top and a card
 // under it), with ✦ AI in it; a song's lyrics search gets the song's card there too
 test("page: the Wikipedia card is the top box, not a second box under a snippet; lyrics searches get the song", async () => {

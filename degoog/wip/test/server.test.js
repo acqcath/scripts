@@ -1834,3 +1834,17 @@ test("server v305: intent term, forums only when asked", async () => {
   const d = { results: [R("https://www.reddit.com/r/x", 0), R("https://reddit.com/", 1)] }; srv.googleLead(d, "photosynthesis");
   expect(d.results[0].url).toBe("https://www.reddit.com/r/x"); // only 2 results, both forums: same move, order kept
 });
+
+// Task 69 slice 9: the page's /ch ask waits for every channel (no 250 ms cut), retries a failed answer once, and
+// takes only video ids
+test("server: chFor waits for late channels, retries a failed answer once, ignores what isn't a video id", async () => {
+  const srv = await import("../files/index.js");
+  let n = 0;
+  const get = async (u) => {
+    if (u.includes("SSSSSSSSSS1")) { await new Promise((r) => setTimeout(r, 400)); return { status: 200, text: JSON.stringify({ author_name: "Slow Chan" }) }; }
+    if (u.includes("FFFFFFFFFF1")) return ++n === 1 ? { status: 503, text: "" } : { status: 200, text: JSON.stringify({ author_name: "Flaky Chan" }) };
+    return { status: 404, text: "" };
+  };
+  expect(await srv.chFor(["SSSSSSSSSS1", "FFFFFFFFFF1", "GGGGGGGGGG1", "not an id", "../x"], get)).toEqual({ SSSSSSSSSS1: "Slow Chan", FFFFFFFFFF1: "Flaky Chan" });
+  expect(await srv.chFor("x", get)).toEqual({});
+});

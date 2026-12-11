@@ -90,7 +90,8 @@ check_text() {
     echo "      or add it as a new task with 'sh lane.sh add \"<text>\"' (prints M), name M in your Lane log line's next:, then 'sh lane.sh ack split M'"; } > "$chf"
   cat "$chf"; return 6
 }
-stamp_of() { printf '%s\n' "$1" | sed -n 's/^[0-9]*\. .*\[claimed \([^]]*\)\].*/\1/p'; }
+# the stamp right after the number (a line once carried a doubled '69. [claimed A] 69. [claimed B]': the greedy .* read B)
+stamp_of() { printf '%s\n' "$1" | sed -n 's/^[0-9]*\. \[claimed \([^]]*\)\].*/\1/p'; }
 beat_mins() { d=$(gh api "repos/$R/branches/lane-t$1" --jq .commit.commit.committer.date 2>/dev/null) && [ -n "$d" ] && mins "$d" || echo 999; }
 # task 27: the top startable task's number (same rules as the PC's Start-Lanes: first-line tags only), or nothing
 next_task() {

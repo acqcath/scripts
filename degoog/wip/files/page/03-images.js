@@ -297,6 +297,7 @@ const vidInfo = (el) => {
 const vidStack = (el, text, host) => {
   const key = searchId();
   if (VST.key !== key) Object.assign(VST, { key, seen: new Map(), heads: [], ch: new Map() });
+  el.dataset.ctVs = "1";
   const { id, ch } = vidInfo(el), t = CT.titleKey(text), w = CT.vidWords(text);
   const ck = [id && `id:${id}`, t.split(" ").length >= 3 && `t:${host}|${t}`].filter(Boolean);
   if (ck.some((k) => VST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
@@ -316,6 +317,53 @@ const vidStack = (el, text, host) => {
   st.badge.title = `${n} more${from}`;
   st.badge.setAttribute("aria-label", `${n} more video${n > 1 ? "s" : ""}${from}`);
   return true;
+};
+// Task 69 slice 9 ((iii) late channels; Alex 2026-12-10: same input -> same page, never on which answer was quicker):
+// a YouTube video whose channel the results didn't carry (server/11 chWith waits only 250 ms) is asked once more
+// (/ch, waited for fully, server/11 chFor); when a channel comes back the grid's stacks are rebuilt in page order, so
+// the first load ends the way a reload (whose server cache has the channel) draws it. Copies (same video) never change.
+const VCH = { key: "", asked: new Set(), q: [] };
+const vidArgs = (el) => ({ text: el.querySelector(".video-title")?.textContent || "", host: (el.querySelector(".video-source")?.textContent || "").trim().toLowerCase().replace(/^www\./, "") });
+const vidLate = (el) => {
+  const key = searchId();
+  if (VCH.key !== key) Object.assign(VCH, { key, asked: new Set(), q: [] });
+  const { id, ch } = vidInfo(el);
+  if (!id || ch || VCH.asked.has(id)) return;
+  VCH.asked.add(id); VCH.q.push(id);
+  if (VCH.q.length > 1) return;
+  setTimeout(() => {
+    if (VCH.key !== key) return;
+    const ids = VCH.q.splice(0);
+    bridge("ch", { ids: ids.join(",") }).then((j) => {
+      if (searchId() !== key || !j || !j.ch) return;
+      const W = globalThis.__ctCHW || (globalThis.__ctCHW = new Map());
+      let n = 0;
+      for (const c of document.querySelectorAll(".video-card[data-ct-vs]")) {
+        const v = vidInfo(c), raw = c.querySelector("img")?.getAttribute("src") || "", name = !v.ch && v.id && j.ch[v.id];
+        if (name && raw) { W.set(raw, String(name).slice(0, 80)); n++; }
+      }
+      if (n) safe("vidlate", vidRestack);
+    }, () => {});
+  }, 0);
+};
+const vidRestack = () => {
+  const cards = [...document.querySelectorAll(".video-card[data-ct-vs]")];
+  const was = new Map(cards.map((c) => [c, !!c.dataset.ctCopy]));
+  for (const c of cards) { c.querySelector(".ct-vstack")?.remove(); if (c.dataset.ctCopy) { delete c.dataset.ctCopy; c.style.display = ""; } }
+  VST.key = "";
+  for (const c of cards) { const a = vidArgs(c); vidStack(c, a.text, a.host); }
+  const R = MR.video;
+  for (const c of cards) {
+    if (c.dataset.ctDup) continue;
+    const a = vidArgs(c);
+    if (was.get(c) && !c.dataset.ctCopy) { mediaRel(c, "video", `https://${a.host}/ ${a.text}`, a.text); visQueue(c, "video"); }
+    else if (!was.get(c) && c.dataset.ctCopy) {
+      // a head that now stacks: out of the off-topic row and the picture check, it waits under its stack's "+N"
+      c.classList.remove("ct-vpend"); delete c.dataset.ctV;
+      if (c.dataset.ctUnrel) { delete c.dataset.ctUnrel; if (R) { R.out = R.out.filter((x) => x !== c); if (R.uf) R.uf.out = R.uf.out.filter((x) => x !== c); } }
+    }
+  }
+  if (R && R.uf) mediaEnd("video");
 };
 // Exact copies of an image (v164: "same for all types of results"): the same picture (its original address) or the
 // same page with the same title is hidden for good; the first stays
@@ -352,7 +400,7 @@ const card = (el, isImage) => {
   picLoad(el);
   mediaSeen();
   if (isImage && globalThis.__ctFALL === "web") imgToWeb(); // task 44: no picture anywhere: plain Web results
-  if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
+  if (!isImage) { const vs = vidStack(el, t ? t.textContent : text, host); if (!el.dataset.ctDup) vidLate(el); if (vs) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
