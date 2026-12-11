@@ -399,7 +399,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); try { relLead(result, query); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -522,30 +522,25 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // The user wants Google's big-data ranking, not degoog's vote count: Google (Startpage) found the right explainer
 // first while degoog's merge (+5 for each extra engine that has a result) let pages two engines agreed on outrank it.
 // With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
-// Google's order; the other engines' results only fill in after them, in degoog's order. Site rules still win (a
-// preferred site above, a lowered one below: ctBase = score before them), pictures stay first as degoog has them, and
-// a search Google didn't answer keeps degoog's order. The answer AI only folds off-topic results (page relPass),
+// Google's order; the other engines' results only fill in after them, in degoog's order. Pictures stay first as degoog
+// has them, and a search Google didn't answer keeps degoog's order (both without site rules since task 88). The answer AI only folds off-topic results (page relPass),
 // it never reorders.
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
 // v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
 // "something borrowed blooms" had 2 reddit threads above the brand's own site, and the ranking check (rk.nav, 2026-12-07)
 // had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
-// has that site in its own top 3, so a look-alike name deep in the list never jumps up; not a site you Lowered or an
-// anti-SEO-listed one; pictures stay first. Its first result moves; the rest of the order is unchanged.
-// v300 (NEXT task 86, GATE v300): ONE score per result replaces the tier + navLead layers. Lower = better, in "positions":
-// engine position (Google's own; results Google did not rank follow in degoog's order after the last Google one), minus a
-// small agreement term (1 per other engine that has it in its top 10, never the old +5 votes), minus the site-name bonus
-// when the search IS that site (an engine had it top 3), plus quality priors (anti-SEO listed, social profile, page says
-// it is no longer updated), and Alex's Prefer/Lower as bounded terms (PREF positions): they move a result that far, so
-// relevance can still beat a rule. Pictures stay first. ctWhy (kept on the result) says which terms moved it.
-export const LEADW = { pref: 8, nav: 12, agree: 1, seo: 8, social: 5, stale: 4 };
-// v305 (NEXT task 86 slice a, GATE v305): the search's INTENT is a score term. Alex's 'desmos' flag: forum threads sat
-// above the site and the answer. Forums only when asked: a forum thread (MT_KIND.forums: reddit, Stack Exchange, Quora,
-// forum.* hosts, thread paths) moves FORUMW[intent] positions: down on nav/fact/buy/topic searches, not at all on
-// how-to (Q&A threads answer those), up a little on opinion searches ('best', 'vs', 'worth it', 'reddit'). The site the
-// search names is never moved by it. queryIntent is pure words (nav also needs leadScore's engine top-3 check).
-export const FORUMW = { nav: 8, fact: 5, product: 3, other: 3, howto: 0, opinion: -2 };
+// has that site in its own top 3, so a look-alike name deep in the list never jumps up; pictures stay first. Its first result moves; the rest of the order is unchanged.
+// v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
+// task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v328) replayed each alone on test/replay.js (14 searches
+// incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
+// 62/84 vs 56/84 = gain). Only the named-site lift clearly helped (12/14 vs Google's 8/14; agreement 4/14, forum 9/14
+// but wrong on opinion searches, the rest 8/14 = no-op), so it is the ONLY push left; the others' code is deleted.
+// Order = Google's own positions; results Google didn't rank follow in degoog's merge order WITHOUT site rules
+// (ctBase, the score before your stored Prefer/Lower: those are kept in degoog's list but no longer applied).
+// Hide is degoog's own filter. Pictures stay first. ONE place decides order: here; the page never reorders.
+export const LEADW = { nav: 12 };
+// Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
 const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
 const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
 const I_BUY = /\b(buy|price|prices|cheap|cheapest|deals?|discount|coupon|for sale|shop|order online)\b/;
@@ -559,81 +554,37 @@ export const queryIntent = (q, nav = false) => {
   if (I_FACT.test(s)) return "fact";
   return "other";
 };
-const isForum = (r) => { try { return MT_KIND.forums(r); } catch { return false; } };
-const LEAD_SOCIAL = /(^|\.)(facebook|instagram|linkedin|x|twitter|tiktok|pinterest)\.com$/i;
-const STALE = /\b(no longer (updated|maintained|supported|active)|has been discontinued|is discontinued|archived page|this page is outdated)\b/i;
 const leadHost = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
+const engPos = (r) => (r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v) : []);
 export const leadScore = (rs, q = "") => {
   const nav = q ? navName(q) : "";
   const named = (h) => !!nav && h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
   const gs = rs.map(gPos), maxG = Math.max(-1, ...gs.filter((g) => g != null));
-  const pos = (r) => (r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v) : []);
-  const navBest = new Map();
-  if (nav) rs.forEach((r) => { const h = leadHost(r), p = pos(r); if (h && named(h) && !r.visual && p.length) navBest.set(h, Math.min(navBest.get(h) ?? Infinity, ...p)); });
-  const navSite = [...navBest].filter(([, p]) => p <= 2).sort((a, b) => a[1] - b[1])[0];
-  let ng = 0;
-  const led = maxG >= 0;
-  const intent = queryIntent(q, !!navSite), fw = FORUMW[intent] || 0;
-  return rs.map((r, i) => {
-    const h = leadHost(r), why = [];
-    const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0;
-    const listed = seoListed(r.url) && d <= 0;
-    let e = !led ? i : gs[i] != null ? gs[i] : maxG + 1 + ng++;
-    const others = r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => !GOOGLE.test(k) && typeof v === "number" && v < 10 && !/image|news|video/i.test(k)).length : 0;
-    if (led && others && gs[i] != null) { e -= LEADW.agree * Math.min(others, 2); why.push("agree"); }
-    if (d > 0) { e -= LEADW.pref; why.push("pref"); } else if (d < 0) { e += LEADW.pref; why.push("low"); }
-    if (listed) { e += LEADW.seo; why.push("seo"); }
-    const isNav = navSite && h === navSite[0] && !listed && d >= 0;
-    if (isNav) { e -= LEADW.nav; why.push("nav"); }
-    else if (LEAD_SOCIAL.test(h) && !named(h)) { e += LEADW.social; why.push("social"); }
-    if (!isNav && STALE.test(`${r.title || ""} ${r.description || ""}`)) { e += LEADW.stale; why.push("stale"); }
-    const forum = q && fw && !r.visual && !named(h) && isForum(r);
-    if (forum) { e += fw; why.push(fw > 0 ? "forum-" : "forum+"); }
-    return { r, i, e, g: gs[i], listed, why, nav: isNav, intent, forum };
-  });
+  // The named site: some engine (any) has it in its own top 3, so a look-alike deep in the list never jumps (v211)
+  let navSite = "", navP = 3;
+  if (nav) rs.forEach((r) => { const h = leadHost(r); if (h && !r.visual && named(h)) for (const p of engPos(r)) if (p < navP) { navP = p; navSite = h; } });
+  // Not ranked by Google: degoog's merge order without your stored site rules (ctBase), then the merge order itself
+  const base = (r) => (typeof r.ctBase === "number" ? r.ctBase : typeof r.score === "number" ? r.score : 0);
+  const rest = rs.map((r, i) => i).filter((i) => gs[i] == null);
+  if (rest.some((i) => typeof rs[i].ctBase === "number" && typeof rs[i].score === "number" && rs[i].ctBase !== rs[i].score)) rest.sort((a, b) => base(rs[b]) - base(rs[a]) || a - b);
+  const fill = new Map(rest.map((i, k) => [i, maxG + 1 + k]));
+  const intent = queryIntent(q, !!navSite);
+  const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent }));
+  // Only the named site's best-placed result moves up; the rest of the order is unchanged
+  const nx = navSite ? ks.filter((x) => !x.r.visual && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
+  if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
+  return ks;
 };
 export const googleLead = (result, q = "") => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
   const ks = leadScore(rs, q);
-  const led = ks.some((x) => x.g != null), listed = ks.filter((x) => x.listed).length;
-  if (!led && !listed && !ks.some((x) => x.nav || x.forum)) return false;
-  result.ctIntent = ks[0].intent; // v305: per-search intent (rk per intent reads it; never the words)
-  // Google didn't answer: degoog's order (its own index) is the base position (leadScore)
+  result.ctIntent = ks[0].intent; // per-search intent (rk per intent reads it; never the words)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; x.r.ctPref = x.why.includes("pref") ? "prefer" : x.why.includes("low") ? "lower" : undefined; return x.r; });
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; return x.r; });
   if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
-  if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
-  return led;
-};
-// v301 (NEXT task 86 slice 2c, GATE v301): the reranker enters the one score as a per-search RELATIVE term. Raw ctRel sat at
-// 0.97-1.0 on 30/30 'desmos' results, so the odds scale (logit) is used and each result is judged against the median of
-// its own search: +-RELW positions at most (full at 2 logits from the median); a search whose scores span < 1 logit
-// (saturated, nothing to tell apart) or with < 4 scored results is left alone. Runs after ctResults, on leadScore's e.
-export const RELW = 5;
-export const RELD = { n: 0, moved: 0 };
-const logit = (p) => { const c = Math.min(0.9999, Math.max(0.0001, p)); return Math.log(c / (1 - c)); };
-export const relLead = (result, query = "") => {
-  const rs = result && result.results;
-  if (!Array.isArray(rs) || rs.length < 4) return false;
-  const sc = rs.filter((r) => r && !r.visual && typeof r.ctRel === "number" && typeof r.ctE === "number");
-  if (sc.length < 4) return false;
-  const ls = sc.map((r) => logit(r.ctRel)).sort((a, b) => a - b);
-  if (ls[ls.length - 1] - ls[0] < 1) return false;
-  const med = ls[Math.floor(ls.length / 2)];
-  RELD.n++;
-  const d = (r) => Math.max(-1, Math.min(1, (logit(r.ctRel) - med) / 2));
-  const ix = new Map(rs.map((r, i) => [r, i]));
-  const set = new Set(sc);
-  const e = (r) => (set.has(r) ? r.ctE - RELW * d(r) : typeof r.ctE === "number" ? r.ctE : ix.get(r));
-  const before = rs.map((r) => r.url).join("\n");
-  const out = rs.slice().sort((a, b) => Number(!!b.visual) - Number(!!a.visual) || e(a) - e(b) || ix.get(a) - ix.get(b));
-  for (const r of sc) if (Math.abs(d(r)) >= 0.5) r.ctWhy = `${r.ctWhy ? r.ctWhy + "," : ""}${d(r) > 0 ? "rel+" : "rel-"}`;
-  result.results = out;
-  const moved = out.map((r) => r.url).join("\n") !== before;
-  if (moved) { RELD.moved++; try { answerFirst(result, query); } catch {} }
-  return moved;
+  return ks.some((x) => x.g != null);
 };
 export const NAVL = { n: 0 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");

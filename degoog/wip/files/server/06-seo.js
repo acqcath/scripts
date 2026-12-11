@@ -7,7 +7,8 @@
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
 // M1 (user 2026-12-03): counting across searches is kept only with Personalized results on (Settings). Off, the page
 // judges each result from its own page alone and lowers it within that page (page/02 listPass); nothing is kept.
-let SEO_ON = true;
+// Task 88 (Alex 2026-12-11): Lower is no longer applied, so auto-Lower writes nothing (stays off; code left for task 89)
+let SEO_ON = false;
 const autoFile = () => `${DIR}/sites-auto.json`;
 let AUTO = null;
 const readAuto = () => { if (AUTO) return AUTO; try { const j = JSON.parse(fs.readFileSync(autoFile(), "utf8")); AUTO = j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch { AUTO = {}; } return AUTO; };
@@ -87,7 +88,7 @@ export const seoDrain = () => {
   SEO_RUN = (async () => { while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break; })().catch(() => {}).finally(() => { SEO_RUN = null; });
   return SEO_RUN;
 };
-export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)], lists: seoListStatus() }; };
+export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)] }; };
 // ===== M6: page understanding, beside the hand lists (shadow: the lists still decide) =====
 // Each result (title, site, snippet: what degoog has) is read by the reranker once per address at idle, the same way
 // as the SEO judgment: is it a research paper, a news report, a forum discussion, a shop or buying page, puzzle
@@ -155,101 +156,3 @@ export const seoGiveBack = () => queueSites(async () => {
   AUTO = {};
   try { fs.rmSync(autoFile(), { force: true }); } catch {}
 });
-// ===== v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04) =====
-// Three curated public lists, in uBlacklist format: popcar2's BadWebsiteBlocklist (spam, misleading and copycat sites),
-// agsimmons' AI Content Blocklist and laylavish's HUGE AI Blocklist. A result whose site (or a parent domain) is on any
-// of them goes below the unlisted results of its page, in Google's order otherwise (server/11 googleLead, the same tier
-// as a site you Lowered); never hidden, no badge, nothing personal (works with Personalized results off). A site you
-// Prefer stays preferred. Checked once a day at idle; downloaded again only when changed (ETag); a list that suddenly
-// parses to under half its last size is kept as it was. Kept in seo-lists.json.
-// Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
-// 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
-// normal sites can show more than ~1,500. The PC re-checks that arithmetic on the current lists (`seoListBase`).
-export const SEO_LIST_URLS = [
-  "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
-  "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
-  "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/main/list_uBlacklist.txt",
-];
-const seoListFile = () => `${DIR}/seo-lists.json`;
-// uBlacklist rules -> [host, subdomains too (1/0), path prefix ("" = the whole site)]: "*://*.x.com/*" = x.com and its
-// subdomains, "*://x.com/*" = that host only, "*://*.x.com/blog/*" = only addresses under /blog/ (a list that names one
-// part of a big site never lowers the rest of it). Regular-expression and title rules are skipped.
-export const seoRules = (text) => {
-  const out = [], seen = new Set();
-  for (const raw of String(text || "").split("\n")) {
-    const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/[^*]*)?/i.exec(raw.trim());
-    if (!m) continue;
-    const h = m[2].toLowerCase().replace(/^www\./, ""), p = !m[3] || m[3] === "/" ? "" : m[3], k = `${h}|${p}|${m[1] ? 1 : 0}`;
-    if (plainHost(h) && !seen.has(k)) { seen.add(k); out.push([h, m[1] ? 1 : 0, p]); }
-  }
-  return out;
-};
-export const SEOL = { by: null, map: new Map(), n: 0, at: 0, moved: 0, base: null };
-const seoListBuild = () => {
-  SEOL.map = new Map(); let n = 0;
-  for (const u of SEO_LIST_URLS) for (const r of (SEOL.by[u] && SEOL.by[u].list) || []) if (Array.isArray(r)) { (SEOL.map.get(r[0]) || SEOL.map.set(r[0], []).get(r[0])).push(r); n++; }
-  SEOL.n = SEOL.map.size; SEOL.rules = n; return n;
-};
-const seoListRead = () => {
-  if (SEOL.by) return;
-  SEOL.by = {};
-  try { const j = JSON.parse(fs.readFileSync(seoListFile(), "utf8")); if (j && j.by && typeof j.by === "object") { SEOL.by = j.by; SEOL.at = +j.at || 0; } } catch {}
-  seoListBuild();
-};
-// an address (or a bare host: whole-site rules only) -> on a list
-export const seoListed = (u) => {
-  seoListRead();
-  if (!SEOL.map.size) return false;
-  let h = String(u || "").toLowerCase(), path = "", whole = true;
-  if (/^https?:\/\//.test(h)) { try { const x = new URL(u); h = x.hostname.toLowerCase(); path = x.pathname; whole = false; } catch { return false; } }
-  h = h.replace(/^www\./, "");
-  for (let d = h; d.includes("."); d = d.slice(d.indexOf(".") + 1)) for (const [, sub, p] of SEOL.map.get(d) || []) if ((d === h || sub) && (p ? !whole && path.startsWith(p) : true)) return true;
-  return false;
-};
-export const seoListRefresh = async () => {
-  seoListRead();
-  let changed = false;
-  for (const u of SEO_LIST_URLS) {
-    const cur = SEOL.by[u] || {};
-    const r = await net(u, { etag: cur.etag || "", timeout: 30000 });
-    if (r.status !== 200) continue;
-    const list = seoRules(r.text);
-    if (!list.length || (cur.list && list.length < cur.list.length / 2)) continue;
-    SEOL.by[u] = { etag: r.etag || "", list }; changed = true;
-  }
-  SEOL.at = Date.now();
-  if (changed) seoListBuild();
-  try { fs.writeFileSync(seoListFile(), JSON.stringify({ by: SEOL.by, at: SEOL.at })); } catch {}
-  seoListBase();
-  return changed;
-};
-// The arithmetic behind not building a learned score, on data: the sites the v178-v182 benchmark saw in 300 public
-// searches (eval-data/seo-bench-v*.json rows [host, ...], kept on the PC), how many are on the lists now, the
-// likelihood ratio 95% precision needs at that base rate, and the most a held-out half of the other sites could
-// certify with no false positive (rule of three).
-export const seoListBase = () => {
-  let hosts = null;
-  try {
-    const dd = `${DIR}/eval-data`, f = fs.readdirSync(dd).filter((x) => /^seo-bench-v\d+\.json$/.test(x)).sort().pop();
-    if (f) { const j = JSON.parse(fs.readFileSync(`${dd}/${f}`, "utf8")); hosts = new Set((Array.isArray(j.rows) ? j.rows : []).map((r) => String(r[0] || "")).filter(Boolean)); }
-  } catch {}
-  if (!hosts || !hosts.size) { SEOL.base = null; return null; }
-  const k = [...hosts].filter((h) => seoListed(h)).length, n = hosts.size, half = Math.floor((n - k) / 2);
-  SEOL.base = { sites: `${k}/${n}`, needLR: k ? Math.round((19 * (n - k)) / k) : null, maxLR: Math.floor(half / 3) };
-  return SEOL.base;
-};
-let _seolT = null;
-const seoSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
-export const seoListSchedule = () => {
-  seoListRead(); seoListBase();
-  const run = async () => {
-    _seolT = null;
-    while (SEO_BUSY || Date.now() - LAST_SEARCH < 15000) await seoSleep(15000); // at idle: never while a search runs
-    try { await seoListRefresh(); } catch {}
-    try { statusSoon(); } catch {}
-    _seolT = setTimeout(run, 86400000); if (_seolT.unref) _seolT.unref();
-  };
-  const due = SEOL.at ? Math.max(60000, SEOL.at + 86400000 - Date.now()) : 60000;
-  _seolT = setTimeout(run, Math.min(due, 86400000)); if (_seolT.unref) _seolT.unref();
-};
-export const seoListStatus = () => { seoListRead(); return { n: SEOL.n, rules: SEOL.rules || 0, per: SEO_LIST_URLS.map((u) => ((SEOL.by[u] && SEOL.by[u].list) || []).length), at: SEOL.at ? new Date(SEOL.at).toISOString() : "", moved: SEOL.moved, ...(SEOL.base ? { base: SEOL.base } : {}) }; };

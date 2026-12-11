@@ -196,7 +196,8 @@ export const capSites = (items, q, psl, cap = 2) => {
 
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
-// reuse it): listCtx(q, psl, prefs) with prefs = {site: "prefer" | "lower" | "hide"} (missing = normal).
+// reuse it): listCtx(q, psl, prefs) with prefs = {site: "hide"} (missing = shown). Task 88: the page never reorders;
+// order is the server's alone (server/11 googleLead), the plan only hides, folds and caps.
 export const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named: namedSites(q, psl), count: new Map(), prefs, cap: 2, nav: navName(q), navDone: false });
 // ===== Site searches ("asura scans", "asurascaxs") =====
 // A search of 1-3 words whose letters, joined, are a site's name (its domain's first label), allowing 1-2 typos
@@ -248,10 +249,9 @@ export const onlyLine = (q, sites) => { const d = filterSite(q); return d && sit
 // The site: search the line runs when tapped: the named word is replaced by the operator
 export const onlyQuery = (q, d) => { const w = Object.keys(FILTER_SITE).find((k) => FILTER_SITE[k] === d && new RegExp(`\\b${k}\\b`, "i").test(q)); return `${String(q).replace(w ? new RegExp(`\\s*\\b${w}\\b\\s*`, "i") : /$^/, " ").trim()} site:${d}`; };
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ""; } };
-const WEIGHT = { prefer: 0, lower: 2 };
 // items: [{url, title, ...}] in page order. Returns {shown, dups, hidden (Hide pref), capped (past the cap with no
 // result of that site on this page), folds: Map(site -> {after, items})}.
-// Order: dedupe -> site prefs (Hide drops, Prefer up, Lower down, within this page) -> 2 per site, rest folded
+// Order: as given (the server's). dedupe -> Hide drops -> 2 per site, rest folded
 // The first path part of an address when it is the searched-for name (an account or company page on a shared site:
 // github.com/tailscale/... -> "tailscale"), else ""
 export const acctOf = (u, nav) => {
@@ -263,22 +263,12 @@ export const planPage = (items, ctx) => {
   for (const it of items) { const r = ctx.add(it); if (r.rec) recs.push(r.rec); else dups.push(it); }
   for (const r of recs) r.alts = altLabels(r);
   const kept = recs.filter((r) => (ctx.prefs[r.site] === "hide" ? (hidden.push(r), false) : true));
-  // ⚑ "desmos" (2026-12-10): a site search's own site is ranked with the Preferred sites, never under them (two reddit
-  // threads you Prefer sat above desmos.com, the site searched for; the server's navLead had put it first). Only its
-  // first result, only the first page, and only a site whose name matches as the plan below picks it.
-  // Task 86 slice e: a rule the server already counted in its score (item.scored = ctPref, the same prefer/lower as now)
-  // is not applied again here as a hard group, so relevance can beat it. A tap since the search, a rule the server did
-  // not count, or the page-only SEO lowering still groups.
-  const tier = (r) => (r.scored === ctx.prefs[r.site] ? 1 : WEIGHT[ctx.prefs[r.site]] ?? 1);
-  const navFirst = ctx.nav && !ctx.navDone && kept.some((r) => ctx.prefs[r.site] === "prefer" && tier(r) === 0) ? kept.find((r) => navDist(ctx.nav, r.site) <= 2 && ctx.prefs[r.site] !== "lower") : null;
-  const w = (r) => (r === navFirst ? 0 : tier(r));
-  kept.sort((a, b) => w(a) - w(b)); // stable: rank order kept inside each group
   // Site search (first page only): one result of the site meant shown, its look-alikes folded under it
   let navSite = "", alike = new Set();
   if (ctx.nav && !ctx.navDone) {
     ctx.navDone = true;
     const m = new Map();
-    kept.forEach((r, i) => { const d = navDist(ctx.nav, r.site); if (d <= 2 && ctx.prefs[r.site] !== "lower") { const x = m.get(r.site) || { d, n: 0, i }; x.n++; m.set(r.site, x); } });
+    kept.forEach((r, i) => { const d = navDist(ctx.nav, r.site); if (d <= 2) { const x = m.get(r.site) || { d, n: 0, i }; x.n++; m.set(r.site, x); } });
     // The site meant = the matching site ranked highest (Google's order leads, v156): nothing moves; its look-alikes
     // fold under it and only its first page shows
     const best = [...m].sort((a, b) => a[1].i - b[1].i)[0];
@@ -324,7 +314,7 @@ export const planPage = (items, ctx) => {
     const g = r.ch ? `${r.site}\u0000${r.ch}` : r.site, gOf = (x) => (x.ch ? `${x.site}\u0000${x.ch}` : x.site);
     const c = ctx.count.get(g) || 0;
     ctx.count.set(g, c + 1);
-    if ((r.site === navSite ? c < 1 : c < ctx.cap || ctx.prefs[r.site] === "prefer" || siteNamed(r.site, ctx.named))) { shown.push(r); continue; }
+    if ((r.site === navSite ? c < 1 : c < ctx.cap || siteNamed(r.site, ctx.named))) { shown.push(r); continue; }
     // Folds only under a result of the same page: one placed on an earlier page would push down what's on screen
     const lastHere = [...shown].reverse().find((x) => gOf(x) === g);
     if (!lastHere) { capped.push(r); continue; }

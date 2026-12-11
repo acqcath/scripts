@@ -3,7 +3,7 @@
 Every section, function and route in degoog/wip/files with its line. Read the lines you need (`sed -n A,Bp file`), not whole files.
 Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-*.js (built into files/ct-page.js after core.js + answers.js): edit the modules.
 
-## server/01-base.js (176 lines)
+## server/01-base.js (178 lines)
   - `braveOriginal` :15
   - `upgrade` :35
 - **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :59
@@ -21,10 +21,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mirrorFile` :144
   - `readMirror` :145
   - `queueSites` :147
-  - `showSites` :148
-  - `mirrorTo` :150
-  - `sitesFromSettings` :157
-  - `_sitesIdle` :174
+  - `hideOnly` :149
+  - `showSites` :150
+  - `mirrorTo` :152
+  - `sitesFromSettings` :159
+  - `_sitesIdle` :176
 
 ## server/02-net.js (23 lines)
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
@@ -216,38 +217,27 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wxShape` :114
   - `wxFor` :123
 
-## server/06-seo.js (256 lines)
+## server/06-seo.js (159 lines)
 - **Anti-SEO auto-Lower** :2
-  - `autoFile` :11
-  - `readAuto` :13
-  - `autoList` :14
-  - `seoRate` :22
-  - `seoStep` :23
-  - `seoIs` :29
-  - `seoReport` :30
-  - `seoDoc` :81
-  - `seoQueue` :82
-  - `seoBusy` :83
-  - `seoDrain` :85
-  - `seoStatus` :90
-- **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :91
-  - `kindQueue` :110
-  - `kindStep` :117
-  - `kindOf` :135
-  - `kindStatus` :136
-  - `_seoReset` :137
-  - `seoGiveBack` :140
-- **v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04)** :158
-  - `seoListFile` :173
-  - `seoRules` :177
-  - `seoListBuild` :188
-  - `seoListRead` :193
-  - `seoListed` :200
-  - `seoListRefresh` :209
-  - `seoListBase` :230
-  - `seoSleep` :242
-  - `seoListSchedule` :243
-  - `seoListStatus` :255
+  - `autoFile` :12
+  - `readAuto` :14
+  - `autoList` :15
+  - `seoRate` :23
+  - `seoStep` :24
+  - `seoIs` :30
+  - `seoReport` :31
+  - `seoDoc` :82
+  - `seoQueue` :83
+  - `seoBusy` :84
+  - `seoDrain` :86
+  - `seoStatus` :91
+- **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :92
+  - `kindQueue` :111
+  - `kindStep` :118
+  - `kindOf` :136
+  - `kindStatus` :137
+  - `_seoReset` :138
+  - `seoGiveBack` :141
 
 ## server/07-typo.js (793 lines)
 - **Typo fixing and related searches, without Google** :2
@@ -513,7 +503,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :146
   - `aiwStatus` :153
 
-## server/11-rank.js (879 lines)
+## server/11-rank.js (830 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -559,40 +549,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiOnTopic` :490
   - `widen` :491
 - **Google's order leads (v153)** :521
-  - `queryIntent` :553
-  - `isForum` :562
-  - `leadHost` :565
-  - `leadScore` :566
-  - `googleLead` :595
-  - `logit` :616
-  - `relLead` :617
-  - `leadStatus` :639
-- **Engine health from your own searches (v152)** :641
-  - `engFailing` :647
-  - `engAdd` :648
-  - `engStatus` :662
-  - `ctResults` :668
-  - `ctResults0` :673
-  - `kpMake` :729
-  - `kpbPut` :739
-  - `kpbPend` :743
-  - `kpbOpen` :744
-  - `kpBundle` :747
-  - `capM` :758
-  - `meanSeed` :759
-  - `meanKey` :760
-  - `meanFor` :761
-  - `meanQual` :776
-  - `globalThis.__ctQ` :790
-  - `globalThis.__ctPre` :793
-  - `fixWith` :809
-  - `prbPut` :821
-  - `prodBundle` :822
-  - `prodWith` :827
-  - `relBundle` :841
-  - `rankPart` :847
+  - `queryIntent` :548
+  - `leadHost` :557
+  - `engPos` :558
+  - `leadScore` :559
+  - `googleLead` :578
+  - `leadStatus` :590
+- **Engine health from your own searches (v152)** :592
+  - `engFailing` :598
+  - `engAdd` :599
+  - `engStatus` :613
+  - `ctResults` :619
+  - `ctResults0` :624
+  - `kpMake` :680
+  - `kpbPut` :690
+  - `kpbPend` :694
+  - `kpbOpen` :695
+  - `kpBundle` :698
+  - `capM` :709
+  - `meanSeed` :710
+  - `meanKey` :711
+  - `meanFor` :712
+  - `meanQual` :727
+  - `globalThis.__ctQ` :741
+  - `globalThis.__ctPre` :744
+  - `fixWith` :760
+  - `prbPut` :772
+  - `prodBundle` :773
+  - `prodWith` :778
+  - `relBundle` :792
+  - `rankPart` :798
 
-## server/12-routes.js (829 lines)
+## server/12-routes.js (827 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -872,7 +860,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :249
   - `junk` :260
 
-## page/02-list.js (632 lines)
+## page/02-list.js (612 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -891,17 +879,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `forumPass` :223
   - `forumLab` :252
   - `listPass` :258
-  - `siteBox` :319
-  - `foldPass` :342
-  - `canHD` :417
-  - `sizeHint` :429
-  - `lowres` :437
-  - `hdImg` :438
-  - `newsPic` :486
-  - `picKey` :505
-  - `hang` :517
-  - `row` :528
-  - `aiImg` :631
+  - `siteBox` :299
+  - `foldPass` :322
+  - `canHD` :397
+  - `sizeHint` :409
+  - `lowres` :417
+  - `hdImg` :418
+  - `newsPic` :466
+  - `picKey` :485
+  - `hang` :497
+  - `row` :508
+  - `aiImg` :611
 
 ## page/03-images.js (483 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -957,22 +945,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wordsOf` :328
   - `extras` :332
 
-## page/05-sites-tools.js (376 lines)
+## page/05-sites-tools.js (373 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `goTo` :3
   - `rowHost` :9
-- **Sites: Prefer / Normal / Lower / Hide, one rounded group in each result's menu (replaces Rank / Block)** :10
-  - `siteOf` :15
-  - `siteItems` :16
+- **Sites: Show / Hide, one rounded group in each result's menu** :10
+  - `siteOf` :16
+  - `siteItems` :17
   - `settingsFetch` :68
   - `saveSite` :76
-  - `qaGet` :138
-  - `paaAnchor` :152
-  - `paaPut` :154
-  - `paa` :156
-  - `advParse` :301
-  - `tabSee` :315
-  - `tools` :322
+  - `qaGet` :135
+  - `paaAnchor` :149
+  - `paaPut` :151
+  - `paa` :153
+  - `advParse` :298
+  - `tabSee` :312
+  - `tools` :319
 
 ## page/06-flag.js (688 lines)
   - `flagPage` :8
@@ -1210,7 +1198,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :94
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :149
 
-## core.js (842 lines)
+## core.js (832 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1230,101 +1218,101 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `siteNamed` :184
   - `capSites` :185
 - **One page of results, planned before paint** :197
-  - `listCtx` :200
-- **Site searches ("asura scans", "asurascaxs")** :201
-  - `navName` :206
-  - `lev` :214
-  - `navDist` :224
-- **Same-shape results (spec 8)** :231
-  - `shapeOf` :234
-  - `filterSite` :238
-  - `onlyLine` :247
-  - `onlyQuery` :249
-  - `hostOf` :250
+  - `listCtx` :201
+- **Site searches ("asura scans", "asurascaxs")** :202
+  - `navName` :207
+  - `lev` :215
+  - `navDist` :225
+- **Same-shape results (spec 8)** :232
+  - `shapeOf` :235
+  - `filterSite` :239
+  - `onlyLine` :248
+  - `onlyQuery` :250
+  - `hostOf` :251
   - `acctOf` :257
   - `planPage` :261
-  - `plainWords` :340
-  - `copyKey` :341
-  - `within` :342
-  - `sameCopy` :343
-  - `bag` :347
-  - `jaccard` :348
-  - `vidWords` :354
-  - `contentAsk` :359
-  - `vidSimilar` :360
-  - `varietyOrder` :361
-- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :375
-  - `unblockText` :380
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :385
-  - `staleBest` :390
-  - `snipWords` :398
-  - `overlap` :405
-  - `seoSigns` :409
-  - `seoSure` :432
-  - `seoVerdict` :433
-  - `betaAbove` :435
-- **Paywall tag** :437
-  - `paywalled` :442
-- **Snippet cleanup** :444
-  - `cleanSnippet` :448
-  - `doiPublisher` :458
-  - `joinBroken` :469
-  - `tidyText` :481
-  - `dateLabel` :509
-- **Round 3 source lines (task 44)** :515
-  - `shortCount` :517
-  - `ageShort` :525
-  - `commentCut` :539
-  - `commentLabel` :545
-  - `sciBits` :547
-  - `relDate` :549
-- **Patterns ("paste anything")** :560
-  - `upsValid` :562
-  - `isbnValid` :569
-  - `cmuCourse` :576
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :588
-  - `tabLow` :598
-  - `kindHost` :611
-  - `kindSet` :612
-  - `listKinds` :613
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :618
-- **Dictionary pages: dropped unless the search asks about the word** :623
-  - `dictAsk` :638
-  - `dictOff` :640
-  - `relToks` :647
-  - `qToks` :655
-  - `relWords` :657
-  - `relIdent` :662
-  - `relHit` :663
-  - `matchShare` :664
-  - `qOnly` :671
-  - `answerAsk` :682
-  - `answers` :683
-  - `namesIt` :692
-  - `relJudgeable` :699
-  - `relCore` :703
-  - `related` :710
-  - `mediaWeak` :716
-  - `mediaWeakFold` :721
-  - `topicToks` :727
-  - `topicOf` :728
-  - `tidyTitle` :740
-  - `fmtShares` :750
-  - `boxWorth` :751
-  - `blockPick` :760
-  - `boxSpot` :774
-  - `boxAt` :775
-  - `cutMedian` :781
-  - `blockGo` :782
-  - `blockShare` :785
-- **M4: answer shape and contested check, from the needs call** :786
-  - `shapePick` :788
-  - `questionStyle` :795
-  - `prodShow` :799
-  - `resultsSubject` :804
-  - `cardOff` :819
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :825
-  - `aiSize` :835
+  - `plainWords` :330
+  - `copyKey` :331
+  - `within` :332
+  - `sameCopy` :333
+  - `bag` :337
+  - `jaccard` :338
+  - `vidWords` :344
+  - `contentAsk` :349
+  - `vidSimilar` :350
+  - `varietyOrder` :351
+- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :365
+  - `unblockText` :370
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :375
+  - `staleBest` :380
+  - `snipWords` :388
+  - `overlap` :395
+  - `seoSigns` :399
+  - `seoSure` :422
+  - `seoVerdict` :423
+  - `betaAbove` :425
+- **Paywall tag** :427
+  - `paywalled` :432
+- **Snippet cleanup** :434
+  - `cleanSnippet` :438
+  - `doiPublisher` :448
+  - `joinBroken` :459
+  - `tidyText` :471
+  - `dateLabel` :499
+- **Round 3 source lines (task 44)** :505
+  - `shortCount` :507
+  - `ageShort` :515
+  - `commentCut` :529
+  - `commentLabel` :535
+  - `sciBits` :537
+  - `relDate` :539
+- **Patterns ("paste anything")** :550
+  - `upsValid` :552
+  - `isbnValid` :559
+  - `cmuCourse` :566
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :578
+  - `tabLow` :588
+  - `kindHost` :601
+  - `kindSet` :602
+  - `listKinds` :603
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :608
+- **Dictionary pages: dropped unless the search asks about the word** :613
+  - `dictAsk` :628
+  - `dictOff` :630
+  - `relToks` :637
+  - `qToks` :645
+  - `relWords` :647
+  - `relIdent` :652
+  - `relHit` :653
+  - `matchShare` :654
+  - `qOnly` :661
+  - `answerAsk` :672
+  - `answers` :673
+  - `namesIt` :682
+  - `relJudgeable` :689
+  - `relCore` :693
+  - `related` :700
+  - `mediaWeak` :706
+  - `mediaWeakFold` :711
+  - `topicToks` :717
+  - `topicOf` :718
+  - `tidyTitle` :730
+  - `fmtShares` :740
+  - `boxWorth` :741
+  - `blockPick` :750
+  - `boxSpot` :764
+  - `boxAt` :765
+  - `cutMedian` :771
+  - `blockGo` :772
+  - `blockShare` :775
+- **M4: answer shape and contested check, from the needs call** :776
+  - `shapePick` :778
+  - `questionStyle` :785
+  - `prodShow` :789
+  - `resultsSubject` :794
+  - `cardOff` :809
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :815
+  - `aiSize` :825
 
 ## answers.js (1722 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1

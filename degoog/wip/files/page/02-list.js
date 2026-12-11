@@ -6,9 +6,9 @@ let PSL0;
 const PSL = () => (PSL0 !== undefined ? PSL0 : (PSL0 = typeof window.CT_PSL === "string" && window.CT_PSL ? CT.pslParse(window.CT_PSL) : null));
 // Parsed while the page waits for degoog's first results (idle time), not in the first results pass (~5-13 ms there)
 (window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50))(() => { try { PSL(); } catch {} });
-// Prefer / Lower / Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}),
-// refreshed from the server on each page load. degoog already applied them on the server; the page uses them for
-// the 2-per-site limit (Prefer skips it) and keeps them within each endless-scroll page.
+// Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}), refreshed from the server on
+// each page load. degoog already applied them on the server; the page hides those sites on later endless-scroll pages
+// too. Task 88: stored Prefer/Lower entries are ignored (order is the server's alone).
 const SITES_KEY = "ct-sites";
 let SITES = {};
 try { const c = JSON.parse(localStorage.getItem(SITES_KEY) || "null"); if (c && typeof c === "object") SITES = c; } catch {}
@@ -28,7 +28,7 @@ const takeSites = (j) => {
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
-const sitePrefs = () => { const o = {}; for (const [d, v] of Object.entries(SITES)) if (siteOf(d) === d) o[d] = v; return o; };
+const sitePrefs = () => { const o = {}; for (const [d, v] of Object.entries(SITES)) if (v === "hide" && siteOf(d) === d) o[d] = v; return o; };
 const planned = new WeakSet();
 let LP = null;
 // News / Science / Forums: off-kind results (core tabLow) move to the end of the batch degoog just inserted, before
@@ -274,19 +274,7 @@ const listPass = () => {
   for (const el of fresh) {
     if (junk(el)) continue;
     const a = el.querySelector("a.result-title");
-    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, scored: globalThis.__ctPREFW?.get(aiKey(el.dataset.resultUrl || a.href)), ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
-  }
-  // Anti-SEO. Personalized results on: the first page's results (as degoog ranked them) go to the server, which adds
-  // the signs up per site (worked out after this pass, so it never holds up drawing). Off (M1): nothing is sent or
-  // kept; each result with a sign on this page moves down within this page, like Lower (never a site you set).
-  if (SEO_ON && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
-    LP.seo = true;
-    const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
-    const seoItems = items.map((x) => ({ url: x.url, title: x.title, mass: x.mass, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
-    if (q && !q.startsWith("!") && seoItems.length >= 5) {
-      if (PERS) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
-      else try { const r = CT.seoSigns(seoItems, PSL()); for (const [d, why] of Object.entries(r.hit)) if (why.length && !LP.ctx.prefs[d]) LP.ctx.prefs[d] = "lower"; } catch {}
-    }
+    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
@@ -295,14 +283,6 @@ const listPass = () => {
   p.hidden.forEach((r) => hide(r, "ctHide"));
   p.capped.forEach((r) => hide(r, "ctCap")); // still usable as sitelinks, like v49
   for (const f of p.folds.values()) f.items.forEach((r) => hide(r, f.sim ? "ctSim" : "ctCap")); // copies never become sitelinks
-  // Prefer / Lower changed the order: put this page's shown results in the planned order (hidden ones stay put)
-  const dom = items.map((x) => x.el).filter((el) => el.style.display !== "none");
-  if (p.shown.some((r, i) => r.el !== dom[i])) {
-    const mark = document.createComment("");
-    dom[0].before(mark);
-    for (const r of p.shown) mark.before(r.el);
-    mark.remove();
-  }
   // Other versions of the one shown copy (papers): "PDF · HTML · v7 latest", drawn with the result
   for (const r of p.shown) if (r.alts.length) {
     const box = mk("div", "ct-alts");

@@ -145,11 +145,13 @@ const mirrorFile = () => `${DIR}/sites-mirror.json`;
 const readMirror = () => { try { const j = JSON.parse(fs.readFileSync(mirrorFile(), "utf8")); return j && typeof j === "object" && !Array.isArray(j) ? j : null; } catch { return null; } };
 let _sitesQ = Promise.resolve();
 const queueSites = (fn) => (_sitesQ = _sitesQ.then(fn).catch(() => {}));
-const showSites = async (dg, sites) => { await dg.setSettings(SID, { sites: rowsOfSites(sites) }); fs.writeFileSync(mirrorFile(), JSON.stringify(sites)); };
+// Task 88: the Settings list shows Hide only; stored Prefer/Lower rows stay in degoog's score list untouched (unapplied)
+export const hideOnly = (sites) => Object.fromEntries(Object.entries(sites || {}).filter(([, c]) => c === "hide"));
+const showSites = async (dg, sites) => { const h = hideOnly(sites); await dg.setSettings(SID, { sites: rowsOfSites(h) }); fs.writeFileSync(mirrorFile(), JSON.stringify(h)); };
 // The Settings list shows these sites from now on (after a page load read the lists)
 export const mirrorTo = (sites) => queueSites(async () => {
   const m = readMirror();
-  if (m && sameSites(m, sites)) return;
+  if (m && sameSites(m, hideOnly(sites))) return;
   const dg = await degoog();
   if (dg) await showSites(dg, sites);
 });
@@ -157,7 +159,7 @@ export const mirrorTo = (sites) => queueSites(async () => {
 export const sitesFromSettings = (raw) => queueSites(async () => {
   const dg = await degoog();
   if (!dg) return;
-  const rows = sitesOfRows(raw), m = readMirror();
+  const rows0 = sitesOfRows(raw), m0 = readMirror(), rows = rows0 && hideOnly(rows0), m = m0 && hideOnly(m0);
   if (rows && m && !sameSites(rows, m)) {
     const delta = {};
     for (const d of new Set([...Object.keys(rows), ...Object.keys(m)])) if ((rows[d] || "normal") !== (m[d] || "normal")) delta[d] = rows[d] || "normal";
@@ -167,7 +169,7 @@ export const sitesFromSettings = (raw) => queueSites(async () => {
     if (next.score !== (lists.domainScoreList || "")) await dg.writeDomainList("domainScoreList", next.score);
   }
   const now = await dg.readDomainLists();
-  const sites = sitesFromLists(now.domainBlockList, now.domainScoreList);
+  const sites = hideOnly(sitesFromLists(now.domainBlockList, now.domainScoreList));
   // Shown back as the lists now stand (also tidies a typed "https://www.x.com/page" to "x.com")
   if (!m || !rows || !sameSites(m, sites) || !sameSites(rows, sites)) await showSites(dg, sites);
 });
