@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 03:00 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 03:01 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,12 +8,12 @@ Updated Fri 03:00 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
+- Task 97: CHEAP CONTROL START (Alex 2026-12-11: typing 'degoog control' should do it all fast, with as few tokens as…. Started Fri 03:01 ET, done by about Fri 04:01 ET.
 - Task 92: SPEED PASS part 2 (task 79 slices left, opus, gated in GATE v330): v330 shipped the minified page script…. Started Fri 02:32 ET, done by about Fri 03:32 ET.
 
 ## Queued next
 
 - **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
-- **control** · task 97 (ready): CHEAP CONTROL START (Alex 2026-12-11: typing 'degoog control' should do it all fast, with as few tokens as…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **page** · task 96 (ready): Images tab throws "TypeError: can't access property 'style', this.closest(...) is null" (4x per search,…
 - **pcjob** · task 32 (waiting): Leftover of
@@ -38,7 +38,7 @@ Updated Fri 03:00 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Fri 02:48 ET, version v333.
+Last status post Fri 03:00 ET, version v334.
 
 ## Measurements
 
