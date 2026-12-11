@@ -1328,6 +1328,48 @@ const tzConvert = (q, now = Date.now()) => {
     cv: { head: `${A} to ${B}`, n: hm(h, mi).replace(/ (AM|PM)$/, (x) => x.toLowerCase().replace(" ", "")), lead: A, value, rule, from: m[4], to: m[5], set: "tz", src: "" } };
 };
 
+// ----- Task 122: the cards degoog's Time, UUID, IP Lookup and Speed Test plugins gave, now ours (they are switched off) -----
+// Time in a place: Intl's own zone list (a city = the last part of "Asia/Tokyo": ~400 cities) + the names above; 0 ms, local.
+// A place Intl has no zone for (a small town) gets no card and the results answer it, like Google does.
+const CITY = (() => {
+  const m = new Map();
+  try { for (const z of Intl.supportedValuesOf("timeZone")) { const c = z.split("/").pop().replace(/_/g, " "); const k = c.toLowerCase(); if (!m.has(k)) m.set(k, [z, c]); } } catch {}
+  const al = { mumbai: "Asia/Kolkata", delhi: "Asia/Kolkata", "new delhi": "Asia/Kolkata", bangalore: "Asia/Kolkata", bengaluru: "Asia/Kolkata", beijing: "Asia/Shanghai", shanghai: "Asia/Shanghai", "san francisco": "America/Los_Angeles", seattle: "America/Los_Angeles", boston: "America/New_York", miami: "America/New_York", washington: "America/New_York", dc: "America/New_York", austin: "America/Chicago", dallas: "America/Chicago", houston: "America/Chicago", "las vegas": "America/Los_Angeles", "mexico city": "America/Mexico_City", "rio de janeiro": "America/Sao_Paulo", "ho chi minh city": "Asia/Ho_Chi_Minh", saigon: "Asia/Ho_Chi_Minh", kyiv: "Europe/Kyiv", rome: "Europe/Rome", madrid: "Europe/Madrid", amsterdam: "Europe/Amsterdam", dublin: "Europe/Dublin", istanbul: "Europe/Istanbul", cairo: "Africa/Cairo", johannesburg: "Africa/Johannesburg", lagos: "Africa/Lagos", nairobi: "Africa/Nairobi" };
+  for (const [k, z] of Object.entries(al)) if (!m.has(k)) m.set(k, [z, k.replace(/\b\w/g, (c) => c.toUpperCase())]);
+  for (const [k, z] of Object.entries(TZ)) if (!m.has(k)) m.set(k, [z, k.length <= 4 ? k.toUpperCase() : k.replace(/\b\w/g, (c) => c.toUpperCase())]);
+  return m;
+})();
+const CLOCK_RE = /^(?:what(?:'s| is)\s+)?(?:the\s+)?(?:current\s+|local\s+)?time(?:\s+is\s+it)?(?:\s+(?:in|at|for)\s+(.+?))?\s*\??$|^what\s+time\s+is\s+it(?:\s+(?:in|at)\s+(.+?))?\s*\??$|^(.+?)\s+(?:current\s+|local\s+)?time$/i;
+const clockAnswer = (q, now = Date.now()) => {
+  const m = CLOCK_RE.exec(String(q).trim().replace(/\s+/g, " "));
+  if (!m) return null;
+  const place = (m[1] || m[2] || m[3] || "").toLowerCase().replace(/^the\s+/, "").trim();
+  let zone, name;
+  if (place) { const c = CITY.get(place); if (!c) return null; [zone, name] = c; }
+  else if (m[3] === undefined) { try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {} name = "your device"; if (!zone) return null; }
+  else return null;
+  const p = tzParts(zone, now), here = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return zone; } })();
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "long", month: "long", day: "numeric" }).format(now);
+  const abbr = tzAbbr(zone, now), diff = (tzOff(zone, now) - tzOff(here, now)) / 36e5, dh = Math.abs(diff);
+  const rel = place && diff !== 0 ? ` · ${dh % 1 ? dh.toFixed(1).replace(/\.0$/, "") : dh} hour${dh === 1 ? "" : "s"} ${diff > 0 ? "ahead of" : "behind"} you` : "";
+  const value = `${hm(p.hour, p.minute)} ${abbr}`;
+  return { kind: "pattern", label: place ? `Time in ${name}` : "Time now", value, detail: `${day}${rel}`, copy: value };
+};
+// UUID: "uuid", "generate uuid", "guid" -> one fresh version-4 UUID (a new search = a new one)
+const uuidAnswer = (q) => {
+  if (!/^(?:(?:generate|create|new|random)\s+)?(?:a\s+)?(?:random\s+)?(?:uuid|guid)(?:\s*(?:v|version\s*)?4)?\s*(?:generator)?$/i.test(String(q).trim())) return null;
+  const u = globalThis.crypto && globalThis.crypto.randomUUID ? globalThis.crypto.randomUUID() : null;
+  return u && { kind: "pattern", label: "UUID (version 4)", value: u, detail: "Random · search again for a new one", copy: u };
+};
+// "my ip" and "speed test": the page can't know your public address and a speed test needs a far server, so a link to
+// one that does (Cloudflare's test and ipify, both without sign-in)
+const toolLink = (q) => {
+  const s = String(q).trim().replace(/\s+/g, " ");
+  if (/^(?:what(?:'s| is)\s+)?my\s+(?:public\s+|external\s+)?ip(?:\s+address)?\s*\??$|^ip\s+address$|^what(?:'s| is)\s+my\s+ip\s+address\s*\??$/i.test(s)) return res("Your IP address", "Show my public IP address", "https://api.ipify.org/", "Opens a page with only your address (ipify.org)", "https://api.ipify.org/");
+  if (/^(?:internet\s+|wi-?fi\s+|network\s+)?speed\s?test$|^(?:run\s+a\s+|do\s+a\s+)?(?:internet\s+)?speed\s?test$|^test\s+my\s+(?:internet\s+)?(?:speed|connection)$|^how\s+fast\s+is\s+my\s+(?:internet|wi-?fi)\s*\??$/i.test(s)) return res("Speed test", "Test your internet speed", "https://speed.cloudflare.com/", "Download, upload and latency (Cloudflare)", "https://speed.cloudflare.com/");
+  return null;
+};
+
 // ----- Versions and support (endoflife.date): the page asks the server for one product's release cycles at page
 // load (only the product name leaves the page), and draws the answer with the results if it's in hand by then.
 const EOL = [
@@ -2166,7 +2208,7 @@ const answer = (q, now = Date.now(), data = {}) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return null;
   if (/^\d{2}-\d{3}\b/.test(s)) return null;
-  return pattern(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || percent(s) || dateMath(s, now) || calc(s);
+  return pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
 };
 
 // ===== Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet =====
@@ -2564,7 +2606,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
