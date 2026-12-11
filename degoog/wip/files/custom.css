@@ -921,6 +921,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sp-when { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); font-size: 13px; text-align: right; }
 .ct-sp-stand { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ct-sp-st { display: inline-flex; align-items: center; }
+/* Task 69 iv: every sports card is at least the team view's height (two rows + standing), so the held spot and the
+   card that fills it are the same size (a live game with a play line is taller) */
+.ct-sp-body { display: flow-root; min-height: 106px; }
 @media (max-width: 767px) {
   .ct-sp { gap: 8px; height: 44px; }
   .ct-sp-team { gap: 8px; }

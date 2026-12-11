@@ -75,7 +75,7 @@ const page = (q) => {
   const vis = REC.searches.some((x) => x.type === "images" && x.q === q) ? `localStorage.setItem("ct-visual", ${JSON.stringify(JSON.stringify({ [qh(q)]: Date.now() }))});` : "";
   // v160 ⚑: the card's data with the results (inline.js __ctKPW), so the card goes in on top in the pass that draws them
   const kd = KPD(q).kp, kpw = kd && kd.title && /^(golden gate bridge|taylor swift|bohemian rhapsody)$/.test(q) ? `window.__ctKPW=new Map([[${JSON.stringify(q.toLowerCase())},${JSON.stringify(kd)}]]);` : "";
-  const boot = `<script>window.CT_PSL=${JSON.stringify(PSL)};window.__cls=0;${ai}${vis}${kpw}</script>`;
+  const boot = `<script>window.CT_PSL=${JSON.stringify(PSL)};window.__cls=0;window.__ctTEAMW=new Map([[${JSON.stringify(q.toLowerCase())},"NFL · Steelers"]]);${ai}${vis}${kpw}</script>`;
   const mod = `<script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script>`;
   return h.replace("</body>", () => `${boot}${mod}</body>`);
 };
@@ -187,8 +187,7 @@ async function sameness(p, load, width, slow, page2, oneWay) {
       let lag = 0, nth = 0;
       await p.route("**/*", async (r) => {
         const u = new URL(r.request().url());
-        // not the sports card: it has no reserved slot, so one that loses to the results is not drawn (NEXT task 69 iv)
-        if (lag && u.pathname !== "/search" && !/bridge sports/.test(r.request().postData() || "")) await new Promise((res) => setTimeout(res, [900, 50, 600, 0, 300][nth++ % 5]));
+        if (lag && u.pathname !== "/search") await new Promise((res) => setTimeout(res, [900, 50, 600, 0, 300][nth++ % 5]));
         if (u.pathname === "/search") return r.fulfill({ status: 200, contentType: "text/html", body: page(q) });
         if (r.request().resourceType() === "image") return r.fulfill({ status: 200, contentType: "image/png", body: PNG });
         if (u.pathname === "/api/search" && u.searchParams.get("type") === "images") { const ir = REC.searches.find((x) => x.type === "images" && x.q === u.searchParams.get("q")); return r.fulfill({ status: ir ? 200 : 404, contentType: "application/json", body: JSON.stringify(ir ? { results: ir.results } : {}) }); }
