@@ -54,6 +54,7 @@
 103. [area: audit-server-a] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'server-a': files/server/05-sports.js through 09-flags.js (01-04, 05-dict, 05-flt, 05-pkg are done: append to audit/server-a.md, keep its numbering).
 104. [area: audit-server-b] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'server-b': every files/server/1*.js and files/vision/.
 105. [area: audit-shared] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'shared': files/core.js, answers.js, custom.css, names.js, aittl.js, safeoff.js, setcss.js, ctcheck.js.
+106. [area: audit-machinery] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'machinery': degoog/autoupdate-job.ps1, to-podman.ps1, live-test.ps1, setup-autoupdate.ps1, install.ps1 (its own script lines, not the embedded file bodies): the whole PC side (watcher, install, reports, lane starts). Build/release/lane scripts are done: append to audit/machinery.md, keep its numbering.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 
