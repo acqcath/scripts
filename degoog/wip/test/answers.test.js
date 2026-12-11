@@ -65,7 +65,7 @@ test("answers: patterns with checksums; look-alikes get nothing", () => {
   expect(A.answer("npm lodash", now).href).toBe("https://www.npmjs.com/package/lodash");
   expect(A.answer("facebook/react", now).href).toBe("https://github.com/facebook/react");
   for (const q of ["km/h", "and/or", "24/7", "rx 7800", "gt 710", "ps 5", "fedex", "123456789012"]) expect([q, v(q)]).toEqual([q, null]);
-  expect(A.answer("UA 123", now).href).toBe("https://www.flightaware.com/live/flight/UA123");
+  expect(A.answer("UA 123", now).href).toBe("https://www.flightaware.com/live/flight/UAL123");
   expect(A.answer("fedex 123456789012", now).label).toBe("FedEx tracking number");
   expect(A.answer("TBA123456789012", now).label).toBe("Amazon tracking number");
   expect(A.answer("9400111899223197428490", now).label).toBe("USPS tracking number");
