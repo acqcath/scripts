@@ -238,3 +238,19 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
   (still waiting after the sent mark = logged). Status `job` = when the job last asked/marked; live-test shows it when
   reports wait. A report whose id is in fixed.json never counts as waiting.
 - Reports session: degoog/reports-session.txt in the repo always wins over the PC's copy (v108). New chat when the reports chat gets long (v124, the user's ~30-message rule): the PC retires it once carrying on costs more than starting fresh (2026-12-04: each send's total_cost_usd; a session's last report cost above the median first-report cost of fresh sessions = retire; 3 sends until costs are known, 30 sends cap; `CostRetire`) and starts a fresh one (retired ids are never taken again, not even from the repo); Claude can force it sooner by writing `rotate <tag>` (a new tag each time) into reports-session.txt and merging, and should do that unasked once a reports chat is long (heavy tool output counts). If a new session can't start yet (sign-in window open), reports keep going to the old one; no daily limit (v130), so rotate as often as useful. Writing a plain session id there (e.g. the user asks reports to go to the chat they're in) switches at the next report, same as rotate. A session that answers "not found/archived" is remembered as dead (reports-session-dead.txt).
+
+## Built-in plugins (task 122, v361, Alex 2026-12-11)
+Off = degoog's own "disabled" setting (plugin-settings.json, set by files/safeoff.js at every install, like the engine rules). Verdicts:
+- Define (command): OFF. dictQuery card ("define x", "meaning of x", "x definition") covers it; degoog's `!define` fallback card is gone with it.
+- Weather (command): OFF. Our /wx card (server 05-wx, Open-Meteo, any place). Same fallback note.
+- Math (slot, at-a-glance): OFF. calc + units + percent + currency in answers.js cover it.
+- Time (command): REPLACED. New card `clockAnswer` ("time in tokyo", "what time is it in london", "new york time", "what time is it"): Intl's ~400 zone cities + aliases, 0 ms. Gap vs the plugin (it geocoded any town): a town Intl lacks gets no card, the results answer it.
+- UUID (command): REPLACED. `uuidAnswer`, a fresh v4 UUID on "uuid" / "generate uuid" / "guid".
+- IP Lookup (command): REPLACED by a link card ("what's my ip" -> api.ipify.org); the plugin also called ipify from the browser. Typed IPs keep the existing IPv4 card (no geolocation any more).
+- Speed Test (command): REPLACED by a link card to speed.cloudflare.com (the plugin tested against degoog's own server).
+- Wikipedia (slot, knowledge panel): OFF. Our knowledge panel / top box carries the facts; the sidebar's Wikipedia paragraph broke the no-Wikipedia-paragraph rule. The Wikipedia ENGINE is a different plugin and stays.
+- Help (command): OFF (lists degoog's bang commands; nothing of ours uses it).
+- At a Glance (built-in slot): KEEP until probed (task 128): #at-a-glance is the layout container our cards sit in.
+- AI Summary (store slot): KEEP until task 123 moves its model/provider settings (server/09-flags aiAsk and 05-sports read them).
+Not in Alex's list, untouched: No-JS page.
+

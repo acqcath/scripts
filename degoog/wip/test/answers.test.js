@@ -672,3 +672,19 @@ test("audit B5: impossible day rejected, Volaris/Icelandair flight URLs use ICAO
   expect(A.fltUrl("Y4", "123")).toContain("VOI123");
   expect(A.fltUrl("FI", "450")).toContain("ICE450");
 });
+
+test("answers: task 122 time in a place, uuid, my ip, speed test (the built-in plugins they replace are off)", () => {
+  const t = (q) => A.answer(q, Date.parse("2026-12-11T12:00:00Z"));
+  expect(t("time in tokyo").label).toBe("Time in Tokyo");
+  expect(t("time in tokyo").value).toMatch(/^9:00 PM/);
+  expect(t("what time is it in london").value).toMatch(/^12:00 PM/);
+  expect(t("new york time").label).toBe("Time in New York");
+  expect(t("what time is it").label).toBe("Time now");
+  expect(t("time in zzzzville")).toBe(null);
+  for (const q of ["time management", "time travel movies", "tokyo", "uuid library python", "my ip camera"]) expect([q, t(q)]).toEqual([q, null]);
+  expect(t("generate uuid").value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(t("guid").label).toBe("UUID (version 4)");
+  expect(t("what's my ip").href).toBe("https://api.ipify.org/");
+  expect(t("speed test").href).toBe("https://speed.cloudflare.com/");
+  expect(t("how fast is my internet?").label).toBe("Speed test");
+});

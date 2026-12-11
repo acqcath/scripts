@@ -108,6 +108,31 @@ if (AK && store[AK] && typeof store[AK] === "object" && (store[AK].questionMarkO
   store[AK] = { ...store[AK], questionMarkOnly: false };
   tuned.push("ai-summary (questions only -> every search)");
 }
+// Task 122 (Alex 2026-12-11: "can ours do better, so I can drop them?"): degoog's built-in and store plugins that our own
+// cards now cover are switched off here, like the engine rules above (degoog's "disabled" setting; the Settings list then
+// shows only what is used). Per-plugin reasons: NOTES.md "Built-in plugins". Kept on purpose: At a Glance and AI Summary
+// (the AI's model/provider settings are read by server/09-flags and 05-sports), No-JS page (not asked).
+// [folder name in data/plugins or built-in id, kind]: store plugins are found by folder (any prefix), built-ins by fixed id
+const OFF = [["define", "command"], ["time", "command"], ["weather", "command"], ["math-slot", "slot"]];
+const OFF_BUILTIN = ["uuid-command", "ip-command", "speedtest-command", "help-command", "wikipedia-slot"];
+const offIds = [...OFF_BUILTIN];
+let pdirs = [];
+try { pdirs = fs.readdirSync(`${DATA}/plugins`, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch {}
+for (const [name, kind] of OFF) {
+  const d = pdirs.find((x) => new RegExp(`(?:^|-)${name}(?:-${kind})?$`, "i").test(x));
+  if (!d) continue;
+  const low = d.toLowerCase();
+  offIds.push(low.endsWith(`-${kind}`) ? low : `${low}-${kind}`);
+}
+const dropped = [];
+for (const id of offIds) {
+  const key = Object.keys(store).find((k) => k.toLowerCase() === id) || id;
+  const cur = store[key] && typeof store[key] === "object" ? store[key] : {};
+  if (cur.disabled === true || cur.disabled === "true") continue;
+  store[key] = { ...cur, disabled: "true" };
+  dropped.push(id);
+}
+if (dropped.length) { tuned.push(`switched off (our cards cover them): ${dropped.join(", ")}`); }
 if (tuned.length) changed.push("");
 if (changed.length) {
   fs.writeFileSync(SF + ".ct-tmp", JSON.stringify(store, null, 2));
