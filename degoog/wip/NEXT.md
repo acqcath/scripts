@@ -50,6 +50,7 @@
 109. [claimed 2026-12-11 08:31:47] [small] [area: control] ctl.sh / STATUS.md done-by times are far too late (v339 run showed median 408 min; real recent runs 1-45 min): status.py lane_log keeps 'UTC ' in who, so median_run's re.match('task N') skips every '... UTC task N:' Lane log line and uses only old ones. Fix: '(?:UTC )?' in the lane_log regex (then drop ctl.py's UTC strip), take the claim time from the last 'claim task N (' commit before the release, and add a test/ctl_check.py case that fails on today's code.
 110. [area: audit] AUDIT FIX 1/11, small bugs, a test each: B1 (/relay lets '..' reach any local route incl. Settings: security, first), B3, B8, B9, B11. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 111. [area: audit] AUDIT FIX 2/11, feed trust (B2). Decided by control: the PC signs its posts with a private key that stays on the PC, the public key is in the repo, ctl.py/status.py ignore unsigned or stale posts; no shared secret, nothing manual for Alex. Cover the screenshot feed and the control->PC 'signin' messages too. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
+112. [area: audit] AUDIT FIX 3/11, wrong answers and silent failures: B4, B5, B7, B12. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 
