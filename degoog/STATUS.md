@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:47 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -12,7 +12,7 @@ Updated Fri 02:45 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Queued next
 
-- **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v332 shipped the minified custom CSS (148k ->…
+- **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **page** · task 96 (ready): Images tab throws "TypeError: can't access property 'style', this.closest(...) is null" (4x per search,…
 - **pcjob** · task 32 (waiting): Leftover of
@@ -28,17 +28,17 @@ Updated Fri 02:45 ET (made by GitHub on every push to main, no Claude, zero toke
 ## Shipped (newest first)
 
 - Fri 03:05 ET · v332 · UTC task 87: v331 feed: first p50 4.1 s but piece 0.56 s; aiwCheck not the cause, d1 3/70; retry on 31/70 answers via 10 s no-first-words aborts; v332 counts why asks fail (spd.aiw.rw), splits first0/fp, fixes…
+- Fri 02:42 ET · v333 · UTC task 92: custom CSS minified copy: 147,893 -> 100,998 chars, -32%, same rules checked by test; slices 2-3 left as task 93
 - Fri 02:21 ET · v330 · UTC task 90: FlightAware link now ICAO e.g. AAL100, not live-verified: host blocked in sandbox; soft flight number with a saved key shows key/limit/no-reply card instead of nothing, Not found stays hidden
 - Fri 01:50 ET · v329 · UTC task 88: ranking rework: order = Google's own + named-site lift + anti-SEO applied once on the server (lists, auto-Lowered, page signs; Alex's 06:55 addendum) + relLead; agree/social/stale/Prefer/Lower/forum…
 - Fri 01:40 ET · v327 · UTC task 85: Round 5 slice 11: song Listen / film Watch icons from the results, svcLinks; headless look not checked in sandbox
 - Fri 01:09 ET · v326 · UTC task 69: CLOSED. Web video channels waited for while rank runs, no added wait. Speed not worse after the v283 hedge: feed v325 web box p50 phone 1.6 s / PC 3.3 s (v281: 2.4 / 3.7). Dropped: widen past WIDE_MS…
 - Fri 00:49 ET · v325 · UTC task 69: no code: late featured snippet rejected, page draws no quoted snippet since v187; widen + Web video re-plan routes written in task 69
 - Fri 00:40 ET · v325 · UTC task 85: Round 5 slice 10: currency card gets its 30D/1Y/5Y chart from the ECB history kept on the PC (server /fxh, fxh.json), crosshair shows that day's rate in the rule line, change % beside the chips;…
-- Thu 23:29 ET · v324 · UTC task 69: slice 11: flaky test/determinism named cause = property order only, test sorts keys; open: late featured snippet, widen past WIDE_MS, Web video stacking
 
 ## PC
 
-Last status post Fri 02:43 ET, version v332.
+Last status post Fri 02:48 ET, version v333.
 
 ## Measurements
 
