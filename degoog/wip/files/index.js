@@ -5098,10 +5098,10 @@ export const aiwPoll = async (b, ms = 8000) => {
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size };
 };
 export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [pct(z.w, 0.5), pct(z.w, 0.9)] }])) }; };
-// ----- server/11-rank.js: answer shape + contested check (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
-// ===== M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk) =====
+// ----- server/11-rank.js: answer shape (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
+// ===== M4: the answer card's shape, written by ai-summary's model (aiAsk) =====
 // The needs call picks the shape (s: steps / compare / timeline / chart / plain); /shape asks the model to answer
-// in that shape from the top results only (JSON, checked here); /sides asks whether credible results disagree.
+// in that shape from the top results only (JSON, checked here). (/sides, the contested check, was removed in v350.)
 const SHAPE_SYS = {
   steps: 'Answer with the steps to do it, in order, each one short imperative sentence, at most 8. JSON only: {"steps": ["...", "..."], "src": [result numbers used]}',
   compare: 'Answer with a comparison table of the options the search names (2 to 4 columns), at most 6 rows of aspects, each cell a few words. JSON only: {"cols": ["Option A", "Option B"], "rows": [["aspect", "A value", "B value"]], "src": [result numbers used]}',
