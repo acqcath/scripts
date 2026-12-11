@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 06:09 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 06:14 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,14 +8,13 @@ Nothing.
 
 ## Running now
 
+- Task 115: AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 06:14 ET, done by about Fri 06:24 ET.
 - Task 125: Headless stub check (test/headless/run.cjs, CT_TABS=web) fails on main v352 itself: 'top box: 58px blank (box…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 124: Image card titles (Alex 2026-12-11, after v352): 'just get rid of those fallbacks. only reasonable fallback…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:14 ET.
-- Task 114: AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 06:03 ET, done by about Fri 06:13 ET.
 
 ## Queued next
 
-- **audit** · task 115 (ready): AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 116 (ready): AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…
 - **audit** · task 117 (ready): AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 118 (ready): AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their…
@@ -36,6 +35,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 06:10 ET · v355 · task 114: R4 page dead code D1-D3,D5-D7,D10,D11; R8 debris: pycache, renders, sweep.patch, ROUND3-BUILD, rerank_equiv; R5/R6/R7/R9/R10-rest in task 127
 - Fri 06:05 ET · v354 · task 121: cost $0.39 sonnet-5-5, 30 req, 44% before first edit
 - Fri 05:49 ET · v353 · task 93: real-degoog jank trace: topGap forced 5-6 whole-page style recalcs per endless-scroll page; now once per frame: worst phone scroll long task ~416 -> ~244 ms, desktop scroll long tasks -> 0; skel…
 - Fri 05:29 ET · v352 · chat image titles: every Images card has a title line
@@ -43,7 +43,6 @@ Nothing.
 - Fri 04:35 ET · v350 · task 113: R1 glance pipeline, R2 ladder, R3 actw + fixed probes + m54/m65 + etrial runner removed; persSplit false claim gone (B6); m75, m95, probeKind, etrDegoog kept; answers.js glance helpers all still have…
 - Fri 04:22 ET · v348 · task 112: audit B4, B5, B7, B12
 - Fri 04:22 ET · v349 · task 93: engine slice: e p90 825 < 1500, no hedge change; hedge counter now survives installs
-- Fri 04:13 ET · v347 · task 111: B2 feed trust: status/stats posts Ed25519-signed on the PC, ctl.py/status.py verify via feedverify.py against FEED-PUB.md and drop unsigned/stale; shot topic now derived from the PC key (SA17);…
 
 ## PC
 
