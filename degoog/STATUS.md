@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 03:49 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 03:54 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 110: AUDIT FIX 1/11, small bugs, a test each: B1 (/relay lets '..' reach any local route incl. Settings: security,…. Started Fri 03:43 ET, done by about Fri 04:43 ET.
-- Task 109: ctl.sh / STATUS.md done-by times are far too late (v339 run showed median 408 min; real recent runs 1-45…. Started Fri 03:31 ET, done by about Fri 04:31 ET.
+- Task 110: AUDIT FIX 1/11, small bugs, a test each: B1 (/relay lets '..' reach any local route incl. Settings: security,…. Started Fri 03:43 ET, done by about Fri 03:54 ET.
 
 ## Queued next
 
@@ -36,18 +35,18 @@ Nothing.
 
 ## Shipped (newest first)
 
-- Fri 03:44 ET · v342 · UTC task 99: drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test
-- Fri 03:24 ET · v339 · UTC task 97: 'degoog control' now starts from one command, ctl.sh: 10-13k characters loaded at start, was 56.5k+ (before: CLAUDE.md 5.6k, CONTROL.md 9.4k, NEXT.md 36.9k, git log + feed 4.6k; after: CLAUDE.md 4k,…
-- Fri 03:18 ET · v338 · UTC task 100: report box: Brainstorm / Fix now toggles replace the 4 chips, none = fix now; each report carries `glance` full box text, `unshown` fetched-not-shown fields, `srvWhy` server WHY log, ctx.why now kept
-- Fri 03:14 ET · v337 · UTC task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
-- Fri 03:14 ET · v341 · UTC task 95: GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built
-- Fri 03:10 ET · v336 · UTC task 96: a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test
-- Fri 03:02 ET · v335 · UTC task 79: slice 2: page loads stop re-downloading 2.4 MB: degoog's /public/*.js cache rule missed files in folders (page script, psl, theme CSS, 534 KB font sent with no cache header), inline.js adds a…
-- Fri 02:52 ET · v334 · UTC task 91: anti-SEO: path rules no longer widened to whole sites, AI picture list on Images only, named site never list-lowered, signs lower one result not the site, +4 copycat/unsafe lists
+- Fri 03:51 ET · v343 · task 109: done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added
+- Fri 03:44 ET · v342 · task 99: drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test
+- Fri 03:24 ET · v339 · task 97: 'degoog control' now starts from one command, ctl.sh: 10-13k characters loaded at start, was 56.5k+ (before: CLAUDE.md 5.6k, CONTROL.md 9.4k, NEXT.md 36.9k, git log + feed 4.6k; after: CLAUDE.md 4k,…
+- Fri 03:18 ET · v338 · task 100: report box: Brainstorm / Fix now toggles replace the 4 chips, none = fix now; each report carries `glance` full box text, `unshown` fetched-not-shown fields, `srvWhy` server WHY log, ctx.why now kept
+- Fri 03:14 ET · v337 · task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
+- Fri 03:14 ET · v341 · task 95: GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built
+- Fri 03:10 ET · v336 · task 96: a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test
+- Fri 03:02 ET · v335 · task 79: slice 2: page loads stop re-downloading 2.4 MB: degoog's /public/*.js cache rule missed files in folders (page script, psl, theme CSS, 534 KB font sent with no cache header), inline.js adds a…
 
 ## PC
 
-Last status post Fri 03:43 ET, version v340.
+Last status post Fri 03:51 ET, version v342.
 
 ## Measurements
 
