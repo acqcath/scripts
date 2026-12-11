@@ -33,6 +33,7 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
+- 2026-12-11 07:16 the Arrow Up fix for claude.ai is installed on your PC but untested: try Arrow Up in claude.ai and say if it works
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
