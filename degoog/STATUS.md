@@ -1,10 +1,10 @@
 # degoog status
 
-Updated Fri 01:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 01:47 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-- 2026-12-10 23:32 The flight card is built but needs a free key from you (AeroDataBox, 400 units a month; its pricing page does not say whether RapidAPI asks for a card). 1) Go to https://rapid.aerodatabox.com/ and sign up for RapidAPI. 2) On the AeroDataBox pricing page pick Basic ("Start Free Plan"). 3) In RapidAPI open Developer Dashboard (Apps), your app, Authorization, and copy the key. 4)…
+Nothing.
 
 ## Running now
 
