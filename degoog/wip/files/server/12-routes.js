@@ -779,11 +779,16 @@ export default {
     { key: "showArchive", label: "Archived copy", type: "toggle", default: true, description: "In each result's menu: open a saved copy (archive.today, Wayback Machine, Ghostarchive), looked up when you tap." },
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Hide: never shown. Same list as Show / Hide in each result's menu, kept in degoog's own block list. Results come in Google's order (task 88): sites you once set to Prefer or Lower stay saved in degoog's score list but no longer move anything.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["hide", "normal"], optionLabels: ["Hide", "Show"], default: "hide" }] },
     { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, or stale \"best 20XX\" lists move down, and so do sites on public anti-SEO lists. With Personalized results on, a site that shows these signs on most of its recent appearances is lowered on every search, and goes back by itself when it stops. Never hidden; Hide in a result's menu always wins." },
+    { key: "aiBase", label: "AI base URL", type: "text", default: "http://host.docker.internal:11435/v1", description: "Any OpenAI-compatible server (Ollama: its address plus /v1). Used for the snippet's ✦ AI and answers when the ct-vision model is not enough." },
+    { key: "aiModel", label: "AI model", type: "text", default: "qwen3:8b", description: "Model name on that server. Thinking is always off here." },
+    { key: "aiKey", label: "AI key", type: "password", secret: true, default: "", description: "Only if the server wants one; empty for Ollama." },
+    { key: "aiTimeout", label: "AI timeout (seconds)", type: "text", default: "60", description: "How long to wait for that model before giving up." },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
     { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],
   configure(s) {
     sitesFromSettings(s ? s.sites : undefined);
+    aiClSet(s);
     SEO_ON = !(s && (s.autoLower === false || s.autoLower === "false"));
     const off = (k) => !!s && (s[k] === false || s[k] === "false");
     // Personalized results (M1): one switch for everything that keeps data from your searches, default off

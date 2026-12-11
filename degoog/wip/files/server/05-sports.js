@@ -126,8 +126,8 @@ export const aiStatus = (data) => {
     const yes = (v) => v === true || v === "true";
     // model: a model is set, so this plugin's own AI answers (/sumai: the snippet's ✦ AI, a search with no snippet)
     // even with ai-summary's panel switched off (v165 ⚑)
-    const model = !!(a && String(a.model || "").trim());
-    if (!model || yes(a.disabled)) return { on: false, model };
+    const model = !!(AICL.base && AICL.model) || !!(a && String(a.model || "").trim());
+    if (!a || !String(a.model || "").trim() || yes(a.disabled)) return { on: false, model };
     return { on: true, qmark: yes(a.questionMarkOnly), model };
   } catch { return { on: false, model: false }; }
 };
