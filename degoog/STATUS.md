@@ -8,13 +8,13 @@ Nothing.
 
 ## Running now
 
+- Task 115: AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 06:14 ET, done by about Fri 06:24 ET.
 - Task 125: Headless stub check (test/headless/run.cjs, CT_TABS=web) fails on main v352 itself: 'top box: 58px blank (box…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 124: Image card titles (Alex 2026-12-11, after v352): 'just get rid of those fallbacks. only reasonable fallback…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:14 ET.
 
 ## Queued next
 
-- **audit** · task 115 (ready): AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 116 (ready): AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…
 - **audit** · task 117 (ready): AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 118 (ready): AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their…
