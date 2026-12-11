@@ -6,15 +6,10 @@
 - `[small]` on a task's first line = small fix or check: started on Sonnet (Opus if that chat doesn't finish).
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-11 07:16 the Arrow Up fix for claude.ai is installed on your PC but untested: try Arrow Up in claude.ai and say if it works
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
-- 2026-12-11 08:11 characters loaded, before -> after: notes every message 8,718 -> 6,553; project rules every chat 5,635 -> 3,874; quickstart 46,986 -> 22,820; task rules per read 16,114 -> 400-3,700; degoog note 11,571 -> 4,619
 
 ## Brainstorm for Alex (⚑ notes Alex marked brainstorm; the control chat brings up EVERY line on Alex's next message there, talks it through, then turns the outcome into a task or deletes the line)
-- 2026-12-11 ⚑ 1796974961948 (recipe box on a cocktail search): "this recipe thing is totally not helpful right now. lets brainstorm more." Why it misses: it shows Total time 2 min / Serves 1 / Rating 4.5, which nobody searching a cocktail wants; the useful bit is what goes in and in what ratio (IBA: equal parts orange juice and sparkling wine, OJ first). Options: (1) lead = ingredients with amounts, one line of method, from the top recipe page's schema.org Recipe data (recipeIngredient / recipeInstructions, which most recipe sites publish); (2) same, but for drinks prefer the IBA page; (3) no box when it can't get ingredients (time/serves/rating alone never earns a box). Lean: 1 + 3.
-- 2026-12-11 ⚑ 1796974961948 (the ⚑ box): replace the 4 chips nobody clicks (Missing result, Wrong order, Outdated, Slow) with two toggles, "Brainstorm" and "Fix now", either or both (none ticked = fix now). Fix now goes to the reports chat as today; Brainstorm lands here for the control chat; both = fixed now AND brought up here. Open question: keep the chips anywhere (e.g. as auto-detected tags) or drop them outright? Lean: drop.
-- 2026-12-11 ⚑ 1796974961948 (more page data in reports): today a report sends top-10 URLs, 50-character snippets, visible boxes and layout. Candidates to add: the full text of each top box as drawn, why the server picked that box/kind and which fields it fetched but didn't show, full snippets, which engines returned each result, and the result page's structured data (schema.org) for the top 3. Lean: box text + the box's why-log first (they'd have explained this report on their own), then the rest if reports stay small.
 
 ## Open (2026-12-06)
    (a) Looks follow content, not kind: the box is drawn from a few content pieces, the same everywhere: name line (name · what it is, action + ✦ at the right), lead (the direct answer, one line, bold), facts (aligned label/value; 2 columns on PC when values are short), ordered list (light grey numbers; only for sequences: steps), plain list (picks, events), compare table (X vs Y), for/against (contested), picture (right side). No per-kind templates: answer/steps/vs/best/news/contested stop being "formats" and become pieces any box can hold.
