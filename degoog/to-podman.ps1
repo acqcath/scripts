@@ -121,7 +121,7 @@ try {
   Remove-Item -Force -ErrorAction SilentlyContinue $marker
   Resume
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $mv
-  'to-podman: FAIL (rolled back) - ' + $_.Exception.Message | Set-Clipboard
+  try { 'to-podman: FAIL (rolled back) - ' + $_.Exception.Message | Set-Clipboard -ErrorAction Stop } catch {}
   Say 'the error is on your clipboard: paste it to Claude'
   return
 }
@@ -147,6 +147,6 @@ try {
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $jf | Out-Null
 } catch { Say ('watcher update failed: ' + $_.Exception.Message) }
 Resume
-("to-podman: moved " + ($moved -join ', ') + "`n" + $o) | Set-Clipboard
+try { ("to-podman: moved " + ($moved -join ', ') + "`n" + $o) | Set-Clipboard -ErrorAction Stop } catch {}
 Say 'done. the installer output is on your clipboard: paste it to Claude'
 }
