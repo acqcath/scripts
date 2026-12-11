@@ -1864,3 +1864,18 @@ test("page v336 (task 96 ⚑ 1796974961948): a picture taken out of its image ca
   expect(card).toBeTruthy();
   expect(errors).toEqual([]);
 });
+
+test("page: Images: every picture gets a title line, even when the engine gave none", async () => {
+  const res = [
+    { title: "", url: "https://pixabay.com/photos/wooden-letter-cubes-123456/", thumbnail: "https://t.example/1.jpg", snippet: "" },
+    { title: "", url: "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", thumbnail: "https://t.example/2.jpg", snippet: "" },
+  ];
+  const { document, errors } = await run("dfjkdsfd", { type: "images", res });
+  expect(errors).toEqual([]);
+  expect([...document.querySelectorAll(".image-title")].map((x) => x.textContent)).toEqual(["Wooden letter cubes", "Album"]);
+});
+test("inline: picture page addresses are kept for streamed and POSTed searches too (titles from the address)", () => {
+  const s = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
+  expect(s.indexOf("I.set(x.thumbnail,x.url)")).toBeGreaterThan(0);
+  expect(s.indexOf("I.set(x.thumbnail,x.url)")).toBeLessThan(s.indexOf("if(m){if(j&&"));
+});

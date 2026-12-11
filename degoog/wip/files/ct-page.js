@@ -1,5 +1,5 @@
-// clean-titles v351
-const CT_VER = "v351";
+// clean-titles v352
+const CT_VER = "v352";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3848,7 +3848,7 @@ const card = (el, isImage) => {
   const raw0 = text.replace(/\s+/g, " ").trim();
   if (t && !text.trim()) {
     const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
-    const st = pg ? slugTitle(pg) : "";
+    const st = (pg && slugTitle(pg)) || bareTitle(pg, host);
     if (st) { t.textContent = text = st; if (im && !im.alt) im.alt = st; }
   }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
@@ -3899,10 +3899,18 @@ const slugTitle = (u) => {
   try { p = decodeURIComponent(new URL(u).pathname); } catch { return ""; }
   const segs = p.split("/").map((x) => x.replace(/\.[a-z0-9]{2,5}$/i, "")).filter((x) => /[a-z]{3,}/i.test(x));
   for (const seg of segs.reverse()) {
-    const ws = seg.split(/[-_+.\s]+/).filter((w) => w && !(/\d/.test(w) && /[a-z]/i.test(w) && w.length > 8) && !/^[0-9a-f]{8,}$/i.test(w));
+    const ws = seg.split(/[-_+.\s]+/).filter((w) => w && !(/\d/.test(w) && /[a-z]/i.test(w) && w.length > 8) && !/^[0-9a-f]{8,}$/i.test(w) && !/^\d{5,}$/.test(w));
     if (ws.filter((w) => /^[\p{L}]{2,}$/u.test(w)).length >= 2) { const t = ws.join(" ").toLowerCase(); return t[0].toUpperCase() + t.slice(1); }
   }
   return "";
+};
+// No title and no words in the address (open.spotify.com/album/<id>): what the page is ("Album"), else the site's
+// name, so no card is ever left without its title line
+const bareTitle = (u, host) => {
+  let seg = "";
+  try { seg = new URL(u).pathname.split("/").find((x) => /^[a-z]{4,12}$/i.test(x)) || ""; } catch {}
+  const w = seg || String(host || "").split(".").slice(-2)[0] || "";
+  return w && w[0].toUpperCase() + w.slice(1).toLowerCase();
 };
 const SEL = ".result-item, .image-card, .video-card";
 const done = new WeakSet();
