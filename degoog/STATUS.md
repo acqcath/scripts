@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 23:18 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 23:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -24,6 +24,7 @@ Updated Thu 23:18 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 23:29 ET · v324 · UTC task 69: slice 11: flaky test/determinism named cause = property order only, test sorts keys; open: late featured snippet, widen past WIDE_MS, Web video stacking
 - Thu 23:13 ET · v323 · UTC task 19: feed read, ntfy.sh works now: (a) lookup runs on the PC, look 1142/1162; (b) it doesn't pay at p50, mpt 23 vs mptOff 24 ms/token (p90 68 vs 105): static cache + torch.compile weighed in GATE v323,…
 - Thu 21:35 ET · v322 · UTC task 69: slice 10: late reranker scores fold like a reload via /rel
 - Thu 21:24 ET · v321 · UTC task 83: feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2
@@ -31,11 +32,10 @@ Updated Thu 23:18 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 19:09 ET · v319 · UTC task 69: slice 9 not built: channel re-stack unverifiable headless, route written in task 69
 - Thu 18:59 ET · v319 · UTC task 69: slice 8: a team's score slower than the results holds the sports card's spot instead of dropping the card until a reload
 - Thu 18:32 ET · v318 · UTC task 85: Round 5 slice 9: flight card + Settings 'Flight status key' (AeroDataBox/RapidAPI, flight number only; no key = no card); 152 px in every state at 390/1280; reply shape unprobed: watch feed WHY.flt…
-- Thu 17:54 ET · v317 · UTC task 85: Round 5 slice 8: package card for npm / PyPI / crates: latest version in value size + release age, license, install command with Copy, weekly downloads (crates: 90 days), repo; one size 144 px in…
 
 ## PC
 
-Last status post Thu 23:18 ET, version v323.
+Last status post Thu 23:33 ET, version v324.
 
 ## Measurements
 
