@@ -8,7 +8,6 @@ Nothing.
 
 ## Running now
 
-- Task 116: AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…. Started Fri 13:33 ET, done by about Fri 13:44 ET.
 - Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 13:33 ET, done by about Fri 13:43 ET.
 - Task 131: FEATURES.md: how every degoog feature works NOW, in plain language for Alex (Alex 2026-12-11: 'tell me how…. Started Fri 13:33 ET, done by about Fri 13:43 ET.
 
