@@ -14,6 +14,15 @@ page = cat('page')
 out = f'// clean-titles {VERSION}\n' + f'const CT_VER = "{VERSION}";\n' + 'const CT = (() => {\n' + body + '\nreturn { ' + ', '.join(names) + ' };\n})();\n' + page
 open('files/ct-page.js', 'w', encoding='utf-8').write(out)
 print('ct-page.js', len(out), 'chars;', len(names), 'core exports')
+# v330 (task 79): the page script degoog serves is a minified copy (whitespace + syntax only, no renaming, so stack traces
+# and CT.* names stay readable): degoog doesn't compress, and every release is a new file name, so a phone re-downloads it
+# in full after each release. ct-page.js stays the source the tests and lanes read; patch_installer embeds this copy.
+import subprocess, tempfile
+with tempfile.TemporaryDirectory() as _d:
+    subprocess.run(['bun', 'build', 'files/ct-page.js', '--minify-whitespace', '--minify-syntax', '--target=browser', '--outfile', _d + '/m.js'], check=True, capture_output=True)
+    _m = open(_d + '/m.js', encoding='utf-8').read()
+open('files/ct-page.min.js', 'w', encoding='utf-8', newline='\n').write(f'// clean-titles {VERSION}\n' + _m.rstrip('\n') + '\n')
+print('ct-page.min.js', len(_m), 'chars')
 # files/fixed.json: {report id: version} for the reports releases fixed (written by the Report session), built in as
 # CT_FIXED so the installed version can tell you once that your report's fix is in
 import json

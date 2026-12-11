@@ -20,8 +20,9 @@ out = open(path, encoding='utf-8').read()
 old_ver = re.search(r'^// clean-titles (v\d+\S*)', out, re.M).group(1)
 page = open('files/ct-page.js', encoding='utf-8').read()
 assert page.startswith(f'// clean-titles {ver}\n'), 'run build.py with CT_VERSION first'
+assert open('files/ct-page.min.js', encoding='utf-8').read().startswith(f'// clean-titles {ver}\n'), 'ct-page.min.js is stale: run build.py with CT_VERSION first'
 embeds = {  # target in installer -> source file
-    '$t\\index.js': 'files/index.js', '$t\\script.js': 'files/ct-page.js', '$t\\names.js': 'files/names.js', '$t\\inline.js': 'files/inline.js',
+    '$t\\index.js': 'files/index.js', '$t\\script.js': 'files/ct-page.min.js', '$t\\names.js': 'files/names.js', '$t\\inline.js': 'files/inline.js',
     '$t\\custom.css': 'files/custom.css', '$t\\setcss.js': 'files/setcss.js', '$t\\aittl.js': 'files/aittl.js', '$t\\safeoff.js': 'files/safeoff.js',
     '$env:TEMP\\ct-check.js': 'files/ctcheck.js',
 }

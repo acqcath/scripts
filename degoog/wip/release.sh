@@ -32,7 +32,7 @@ grep -q "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" 
 # conflicts only in generated files are settled by rebuilding them, any other conflict stops the release (exit 4).
 git fetch -q --depth=50 origin main:refs/remotes/origin/main 2>/dev/null || git fetch -q --depth=50 origin main
 if ! git merge-base --is-ancestor origin/main HEAD; then
-  GEN=" degoog/wip/MAP.md degoog/wip/files/index.js degoog/wip/files/ct-page.js degoog/install.ps1 "
+  GEN=" degoog/wip/MAP.md degoog/wip/files/index.js degoog/wip/files/ct-page.js degoog/wip/files/ct-page.min.js degoog/install.ps1 "
   if ! git rebase -q origin/main >/dev/null 2>&1; then
     while :; do
       u=$(git diff --name-only --diff-filter=U)
