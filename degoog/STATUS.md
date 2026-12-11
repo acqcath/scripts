@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:25 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,11 +8,11 @@ Updated Fri 02:25 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 79: SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…. Started Fri 02:17 ET, done by about Fri 03:17 ET.
+- Task 87: Task 83 part 2 (GATE v285/v321): v320 feed at aiw n 31: first p50 7.1 s / p90 13 s, done p50 10 s, wait p50…. Started Fri 02:33 ET, done by about Fri 03:33 ET.
+- Task 92: SPEED PASS part 2 (task 79 slices left, opus, gated in GATE v330): v330 shipped the minified page script…. Started Fri 02:32 ET, done by about Fri 03:32 ET.
 
 ## Queued next
 
-- **all** · task 92 (ready): SPEED PASS part 2 (task 79 slices left, opus, gated in GATE v330): v330 shipped the minified page script…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
@@ -20,7 +20,6 @@ Updated Fri 02:25 ET (made by GitHub on every push to main, no Claude, zero toke
 - **rank** · task 91 (waiting): MAKE ANTI-SEO WORK BETTER (Alex 2026-12-11: if something is ineffective, explore improving it, not just keep…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
-- **topbox** · task 87 (waiting): Task 83 part 2 (GATE v285/v321): v320 feed at aiw n 31: first p50 7.1 s / p90 13 s, done p50 10 s, wait p50…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
@@ -36,7 +35,7 @@ Updated Fri 02:25 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Fri 02:26 ET, version v330.
+Last status post Fri 02:32 ET, version v331.
 
 ## Measurements
 
