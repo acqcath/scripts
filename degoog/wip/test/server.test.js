@@ -344,6 +344,10 @@ test("server: sports: team names from ESPN's lists (search stays here), live > r
   expect(srv.teamFor("steelers", list).abbr).toBe("PIT");
   expect(srv.teamFor("pittsburgh steelers score", list).abbr).toBe("PIT");
   expect(srv.teamFor("giants", list)).toBe(null); // NFL and MLB: ambiguous
+  // task 69 iv: the team the results name (ctTeam), from the lists in RAM only
+  expect(srv.teamNow("Steelers score", list)).toEqual({ q: "steelers score", label: expect.stringMatching(/^NFL · /) });
+  expect(srv.teamNow("giants", list)).toBe(null);
+  expect(srv.teamNow("steelers", [])).toBe(null);
   expect(srv.teamFor("giants mlb", list).abbr).toBe("SF");
   expect(srv.teamFor("python", list)).toBe(null);
   const ev = (date, state, ps, os, detail) => ({ date, competitions: [{ status: { type: { state, shortDetail: detail } }, competitors: [{ homeAway: "home", winner: ps > os, score: { value: ps, displayValue: String(ps) }, team: { abbreviation: "PIT", shortDisplayName: "Steelers", logos: [{ href: "https://a.espncdn.com/i/teamlogos/nfl/500/pit.png" }] }, record: [{ displayValue: "7-3" }] }, { homeAway: "away", winner: os > ps, score: { value: os, displayValue: String(os) }, team: { abbreviation: "CLE", shortDisplayName: "Browns", logo: "https://a.espncdn.com/i/teamlogos/nfl/500/cle.png" } }] }] });

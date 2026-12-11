@@ -1815,6 +1815,12 @@ export const teamFor = (q, list) => {
   const hits = list.filter((t) => (!lg || t.tag.toLowerCase() === lg[1]) && [t.name, t.nick, `${t.place} ${t.nick}`].map(normT).includes(s));
   return hits.length === 1 ? hits[0] : null;
 };
+// Task 69 iv: which team a search names, from the lists already in RAM (no wait, no request): it goes on the results
+// (server/11 ctTeam), so the page holds the sports card's spot when ESPN's answer is slower than the engines
+export const teamNow = (q, list = _teams.list) => {
+  const w = normT(q), t = w && w.split(" ").length <= 6 && list.length ? teamFor(w, list) : null;
+  return t ? { q: String(q).trim().toLowerCase(), label: `${t.tag} · ${t.nick || t.name}` } : null;
+};
 const scoreOf = (c) => (c && c.score != null ? (typeof c.score === "object" ? String(c.score.displayValue ?? c.score.value ?? "") : String(c.score)) : "");
 // One schedule event -> the card's data
 export const espnGame = (ev, sign) => {
@@ -5259,6 +5265,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     }
   } catch {}
   try { thWarm(result, params); } catch {} // v243 (task 40): Images thumbnails start downloading to the PC now (server/17)
+  if (mtType(params) === "web" && Number((params && params.page) || 1) <= 1) { const tm = teamNow(query); if (tm) result.ctTeam = tm; }
   const fxP = fixWith(result, query, params, t0).catch(() => {}); // v262: alongside everything below, awaited before the end
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
@@ -7901,8 +7908,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v318
-const CT_VER = "v318";
+// clean-titles v319
+const CT_VER = "v319";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -11940,7 +11947,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -14664,6 +14671,17 @@ const spFill = (box, a) => {
   if (a.play) body.append(mk("div", "ct-sp-play", a.play));
   box.append(body);
 };
+// The score came after the results were drawn: the held card is filled in place; none = the box a reload would draw
+const spLate = (key) => {
+  if (searchId() !== key) return;
+  const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=sports].ct-sp-wait");
+  if (!box) return;
+  const e = early.get("sports"), a = e && e.key === key && e.data && e.data.g ? CT.sportsAnswer(e.data.g) : null;
+  if (!a) { box.remove(); ansVal = null; drawnFor = ""; try { ansPass(); } finally { drawnFor = key; } return; }
+  ansVal = a; box.replaceWith(ansCard(a));
+  if (a.live) livePoll(key, JSON.parse(e.sig).q);
+  spdMark("box");
+};
 const spBody = (box, a) => {
   box._sp = a;
   const label = box.querySelector(".ct-ans-label");
@@ -14671,8 +14689,9 @@ const spBody = (box, a) => {
   label.querySelector(".ct-ans-l").textContent = a.label;
   const st = mk("span", "ct-wx-src ct-sp-st");
   if (a.live) st.append(mk("span", "ct-live-dot"));
-  st.append(mk("span", "ct-sp-status", a.status));
+  st.append(mk("span", "ct-sp-status", a.wait ? "ESPN" : a.status));
   label.append(st);
+  if (a.wait) { box.classList.add("ct-sp-wait"); box.append(mk("div", "ct-sp-body")); return; }
   spFill(box, a);
 };
 const stkBody = (box, label, a) => {
@@ -15394,7 +15413,12 @@ const ansPass = () => {
       const sk = early.get("stk");
       if (!ansVal && sk && sk.key === key && sk.data === undefined) ansVal = { kind: "stk", wait: true, label: (() => { try { return JSON.parse(sk.sig).p.replace(/^\$/, ""); } catch { return ""; } })(), src: "" };
       else if (!ansVal && sk && sk.key === key && sk.data && sk.data.s) ansVal = stkVal(sk.data.s, sk);
-      if (!ansVal) { const sp = ready("sports", key); if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); } }
+      // Task 69 iv: in hand -> the card; still coming and the results name a team (ctTeam) -> its spot, filled by spLate
+      if (!ansVal) {
+        const sp = ready("sports", key), e = early.get("sports"), tm = globalThis.__ctTEAMW?.get(q.trim().toLowerCase());
+        if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); }
+        else if (tm && e && e.key === key && e.data === undefined) ansVal = { kind: "sports", wait: true, label: tm };
+      }
     }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
@@ -16285,7 +16309,7 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window),NL=String.fromCharCode(10);
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
 var C=new Map(),CQ=null;var newQ=function(q){q=String(q==null?"":q).trim().toLowerCase();if(q===CQ)return;CQ=q;C.clear();A.clear();globalThis.__ctMEANT=null;if(globalThis.__ctPERW)globalThis.__ctPERW.clear()};
-var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&(x.ctUp||x.ctSci)){var MW=globalThis.__ctMETAW||(globalThis.__ctMETAW=new Map()),mv={u:x.ctUp||0,s:x.ctSci||null};if(x.url)MW.set(k(x.url),mv);if(x.thumbnail&&x.ctUp)MW.set(x.thumbnail,mv);if(MW.size>3000)Array.from(MW.keys()).slice(0,1000).forEach(function(z){MW.delete(z)})}if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.url){var R=globalThis.__ctPREFW||(globalThis.__ctPREFW=new Map());if(x.ctPref){R.set(k(x.url),x.ctPref);if(R.size>3000)R.delete(R.keys().next().value)}else R.delete(k(x.url))}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url);if(x&&x.url&&typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:null})});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctFix&&j.ctFix.q&&j.ctFix.j){var X=globalThis.__ctFIXW||(globalThis.__ctFIXW=new Map());X.set(j.ctFix.q,j.ctFix.j);if(X.size>50)X.delete(X.keys().next().value)}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
+var read=function(j,m){if(j&&Array.isArray(j.results)){var H=globalThis.__ctCHW||(globalThis.__ctCHW=new Map());j.results.forEach(function(x){if(x&&(x.ctUp||x.ctSci)){var MW=globalThis.__ctMETAW||(globalThis.__ctMETAW=new Map()),mv={u:x.ctUp||0,s:x.ctSci||null};if(x.url)MW.set(k(x.url),mv);if(x.thumbnail&&x.ctUp)MW.set(x.thumbnail,mv);if(MW.size>3000)Array.from(MW.keys()).slice(0,1000).forEach(function(z){MW.delete(z)})}if(x&&x.ctCh){if(x.url)H.set(k(x.url),x.ctCh);if(x.thumbnail)H.set(x.thumbnail,x.ctCh)}if(x&&x.ctPers&&x.url&&!GO()){var Q=globalThis.__ctPERW||(globalThis.__ctPERW=new Map());Q.set(k(x.url),x.ctPers)}if(x&&x.url){var R=globalThis.__ctPREFW||(globalThis.__ctPREFW=new Map());if(x.ctPref){R.set(k(x.url),x.ctPref);if(R.size>3000)R.delete(R.keys().next().value)}else R.delete(k(x.url))}if(x&&x.ctSeo&&x.url){var S=globalThis.__ctSEOW||(globalThis.__ctSEOW=new Set());S.add(k(x.url));if(S.size>3000)S.delete(S.values().next().value)}});if(H.size>3000)Array.from(H.keys()).slice(0,1000).forEach(function(z){H.delete(z)})}if(m){var I=globalThis.__ctIMGU||(globalThis.__ctIMGU=new Map());if(j&&Array.isArray(j.results))j.results.forEach(function(x){if(x&&x.url&&x.thumbnail)I.set(x.thumbnail,x.url);if(x&&x.url&&typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:null})});if(I.size>3000)Array.from(I.keys()).slice(0,1000).forEach(function(z){I.delete(z)});return}if(j&&j.ctMeant&&j.ctMeant.q){globalThis.__ctMEANT=j.ctMeant}if(j&&j.ctFix&&j.ctFix.q&&j.ctFix.j){var X=globalThis.__ctFIXW||(globalThis.__ctFIXW=new Map());X.set(j.ctFix.q,j.ctFix.j);if(X.size>50)X.delete(X.keys().next().value)}if(j&&j.ctTeam&&j.ctTeam.q){var TM=globalThis.__ctTEAMW||(globalThis.__ctTEAMW=new Map());TM.set(j.ctTeam.q,j.ctTeam.label);if(TM.size>50)TM.delete(TM.keys().next().value)}if(j&&j.ctKp&&j.ctKp.n){var K=globalThis.__ctKPW||(globalThis.__ctKPW=new Map());K.set(j.ctKp.n,j.ctKp.kp);if(K.size>50)K.delete(K.keys().next().value)}if(j&&j.ctProd&&j.ctProd.n){var W=globalThis.__ctPRW||(globalThis.__ctPRW=new Map());W.set(j.ctProd.n,j.ctProd);if(W.size>50)W.delete(W.keys().next().value)}if(j&&(j.ctAi||j.ctPub)&&Array.isArray(j.results))j.results.forEach(function(x){if(!x||!x.url)return;if(typeof x.ctRel==="number")A.set(k(x.url),{p:x.ctRel,best:x.ctBest||null});if(x.ctPub)P.set(k(x.url),String(x.ctPub)+(x.ctFav?NL+String(x.ctFav):""))});if(A.size>3000)Array.from(A.keys()).slice(0,1000).forEach(function(z){A.delete(z)})};
 var ev=function(n,d){return "event: "+n+NL+"data: "+JSON.stringify(d)+NL+NL};
 var sse=function(t){var j=JSON.parse(t);globalThis.__ctFALL=j.ctFall||"";var rs=Array.isArray(j.results)?j.results:[];var tm=Array.isArray(j.engineTimings)?j.engineTimings:[],s="";tm.forEach(function(x){s+=ev("engine-result",{engine:x.name,timing:x,results:rs,retry:false,attempt:0})});s+=ev("results-settled",{});s+=ev("done",{totalTime:j.totalTime||0,engineTimings:tm,relatedSearches:j.relatedSearches||[],totalPages:j.totalPages,imageQuery:j.imageQuery,imageQueryError:j.imageQueryError});return new Response(s,{status:200,headers:{"Content-Type":"text/event-stream"}})};
 var go=function(q,t){q=String(q||"").trim();if(/^(images|videos)$/.test(t||"")||!/^https?:\\/\\/\\S+$/i.test(q))return false;try{var x=new URL(q);if(x.host===location.host)return false;location.replace(x.href);return true}catch(e){return false}};try{var L=new URL(location.href);go(L.searchParams.get("q"),L.searchParams.get("type"))}catch(e){}
@@ -17411,6 +17435,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sp-when { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); font-size: 13px; text-align: right; }
 .ct-sp-stand { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ct-sp-st { display: inline-flex; align-items: center; }
+/* Task 69 iv: every sports card is at least the team view's height (two rows + standing), so the held spot and the
+   card that fills it are the same size (a live game with a play line is taller) */
+.ct-sp-body { display: flow-root; min-height: 106px; }
 @media (max-width: 767px) {
   .ct-sp { gap: 8px; height: 44px; }
   .ct-sp-team { gap: 8px; }
@@ -18734,7 +18761,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v318): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v319): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

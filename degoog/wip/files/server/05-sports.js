@@ -27,6 +27,12 @@ export const teamFor = (q, list) => {
   const hits = list.filter((t) => (!lg || t.tag.toLowerCase() === lg[1]) && [t.name, t.nick, `${t.place} ${t.nick}`].map(normT).includes(s));
   return hits.length === 1 ? hits[0] : null;
 };
+// Task 69 iv: which team a search names, from the lists already in RAM (no wait, no request): it goes on the results
+// (server/11 ctTeam), so the page holds the sports card's spot when ESPN's answer is slower than the engines
+export const teamNow = (q, list = _teams.list) => {
+  const w = normT(q), t = w && w.split(" ").length <= 6 && list.length ? teamFor(w, list) : null;
+  return t ? { q: String(q).trim().toLowerCase(), label: `${t.tag} · ${t.nick || t.name}` } : null;
+};
 const scoreOf = (c) => (c && c.score != null ? (typeof c.score === "object" ? String(c.score.displayValue ?? c.score.value ?? "") : String(c.score)) : "");
 // One schedule event -> the card's data
 export const espnGame = (ev, sign) => {

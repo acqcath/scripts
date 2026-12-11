@@ -542,6 +542,17 @@ const spFill = (box, a) => {
   if (a.play) body.append(mk("div", "ct-sp-play", a.play));
   box.append(body);
 };
+// The score came after the results were drawn: the held card is filled in place; none = the box a reload would draw
+const spLate = (key) => {
+  if (searchId() !== key) return;
+  const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=sports].ct-sp-wait");
+  if (!box) return;
+  const e = early.get("sports"), a = e && e.key === key && e.data && e.data.g ? CT.sportsAnswer(e.data.g) : null;
+  if (!a) { box.remove(); ansVal = null; drawnFor = ""; try { ansPass(); } finally { drawnFor = key; } return; }
+  ansVal = a; box.replaceWith(ansCard(a));
+  if (a.live) livePoll(key, JSON.parse(e.sig).q);
+  spdMark("box");
+};
 const spBody = (box, a) => {
   box._sp = a;
   const label = box.querySelector(".ct-ans-label");
@@ -549,8 +560,9 @@ const spBody = (box, a) => {
   label.querySelector(".ct-ans-l").textContent = a.label;
   const st = mk("span", "ct-wx-src ct-sp-st");
   if (a.live) st.append(mk("span", "ct-live-dot"));
-  st.append(mk("span", "ct-sp-status", a.status));
+  st.append(mk("span", "ct-sp-status", a.wait ? "ESPN" : a.status));
   label.append(st);
+  if (a.wait) { box.classList.add("ct-sp-wait"); box.append(mk("div", "ct-sp-body")); return; }
   spFill(box, a);
 };
 const stkBody = (box, label, a) => {
@@ -1272,7 +1284,12 @@ const ansPass = () => {
       const sk = early.get("stk");
       if (!ansVal && sk && sk.key === key && sk.data === undefined) ansVal = { kind: "stk", wait: true, label: (() => { try { return JSON.parse(sk.sig).p.replace(/^\$/, ""); } catch { return ""; } })(), src: "" };
       else if (!ansVal && sk && sk.key === key && sk.data && sk.data.s) ansVal = stkVal(sk.data.s, sk);
-      if (!ansVal) { const sp = ready("sports", key); if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); } }
+      // Task 69 iv: in hand -> the card; still coming and the results name a team (ctTeam) -> its spot, filled by spLate
+      if (!ansVal) {
+        const sp = ready("sports", key), e = early.get("sports"), tm = globalThis.__ctTEAMW?.get(q.trim().toLowerCase());
+        if (sp && sp.g) { ansVal = CT.sportsAnswer(sp.g); if (ansVal && ansVal.live) livePoll(key, q); }
+        else if (tm && e && e.key === key && e.data === undefined) ansVal = { kind: "sports", wait: true, label: tm };
+      }
     }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
