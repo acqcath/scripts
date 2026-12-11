@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:38 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:41 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,6 @@ Updated Fri 02:38 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 87: Task 83 part 2 (GATE v285/v321): v320 feed at aiw n 31: first p50 7.1 s / p90 13 s, done p50 10 s, wait p50…. Started Fri 02:33 ET, done by about Fri 03:33 ET.
 - Task 92: SPEED PASS part 2 (task 79 slices left, opus, gated in GATE v330): v330 shipped the minified page script…. Started Fri 02:32 ET, done by about Fri 03:32 ET.
 
 ## Queued next
@@ -27,6 +26,7 @@ Updated Fri 02:38 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Fri 03:05 ET · v332 · UTC task 87: v331 feed: first p50 4.1 s but piece 0.56 s; aiwCheck not the cause, d1 3/70; retry on 31/70 answers via 10 s no-first-words aborts; v332 counts why asks fail (spd.aiw.rw), splits first0/fp, fixes…
 - Fri 02:21 ET · v330 · UTC task 90: FlightAware link now ICAO e.g. AAL100, not live-verified: host blocked in sandbox; soft flight number with a saved key shows key/limit/no-reply card instead of nothing, Not found stays hidden
 - Fri 01:50 ET · v329 · UTC task 88: ranking rework: order = Google's own + named-site lift + anti-SEO applied once on the server (lists, auto-Lowered, page signs; Alex's 06:55 addendum) + relLead; agree/social/stale/Prefer/Lower/forum…
 - Fri 01:40 ET · v327 · UTC task 85: Round 5 slice 11: song Listen / film Watch icons from the results, svcLinks; headless look not checked in sandbox
@@ -34,11 +34,10 @@ Updated Fri 02:38 ET (made by GitHub on every push to main, no Claude, zero toke
 - Fri 00:49 ET · v325 · UTC task 69: no code: late featured snippet rejected, page draws no quoted snippet since v187; widen + Web video re-plan routes written in task 69
 - Fri 00:40 ET · v325 · UTC task 85: Round 5 slice 10: currency card gets its 30D/1Y/5Y chart from the ECB history kept on the PC (server /fxh, fxh.json), crosshair shows that day's rate in the rule line, change % beside the chips;…
 - Thu 23:29 ET · v324 · UTC task 69: slice 11: flaky test/determinism named cause = property order only, test sorts keys; open: late featured snippet, widen past WIDE_MS, Web video stacking
-- Thu 23:13 ET · v323 · UTC task 19: feed read, ntfy.sh works now: (a) lookup runs on the PC, look 1142/1162; (b) it doesn't pay at p50, mpt 23 vs mptOff 24 ms/token (p90 68 vs 105): static cache + torch.compile weighed in GATE v323,…
 
 ## PC
 
-Last status post Fri 02:32 ET, version v331.
+Last status post Fri 02:42 ET, version v332.
 
 ## Measurements
 
