@@ -1,26 +1,19 @@
 # degoog status
 
-Updated Fri 03:25 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 03:39 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-11 audit done: ~270 findings (about 60 bugs, 45 dead or closed features, 70 same-job-twice, 25 speed, 60 stale docs); full plan in degoog/wip/audit/PLAN.md. Top 3: (1) the /relay route lets any caller reach any local degoog route including Settings (verified), and the status/screenshot feeds use open public ntfy topics the control chat trusts; (2) the old glance, ladder, actw, probe and…
 
 ## Running now
 
-- Task 95: Task 83 (a) from task 87 (GATE v332): the AI answer writes 18 words/s (v331 feed ai.aiw wps p50 18 / p90 32,…. Started Fri 03:03 ET, done by about Fri 04:03 ET.
-- Task 97: CHEAP CONTROL START (Alex 2026-12-11: typing 'degoog control' should do it all fast, with as few tokens as…. Started Fri 03:01 ET, done by about Fri 04:01 ET.
+- Task 95: Task 83 (a) from task 87 (GATE v332): the AI answer writes 18 words/s (v331 feed ai.aiw wps p50 18 / p90 32,…. Started Fri 03:38 ET, done by about Fri 04:38 ET.
+- Task 109: ctl.sh / STATUS.md done-by times are far too late (v339 run showed median 408 min; real recent runs 1-45…. Started Fri 03:31 ET, done by about Fri 04:31 ET.
 
 ## Queued next
 
 - **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
-- **audit-machinery** · task 106 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
-- **audit-notes** · task 108 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
-- **audit-page** · task 102 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
-- **audit-server-a** · task 103 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
-- **audit-server-b** · task 104 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
-- **audit-shared** · task 105 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
-- **audit-tests** · task 107 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
@@ -34,6 +27,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 03:24 ET · v339 · UTC task 97: 'degoog control' now starts from one command, ctl.sh: 10-13k characters loaded at start, was 56.5k+ (before: CLAUDE.md 5.6k, CONTROL.md 9.4k, NEXT.md 36.9k, git log + feed 4.6k; after: CLAUDE.md 4k,…
 - Fri 03:18 ET · v338 · UTC task 100: report box: Brainstorm / Fix now toggles replace the 4 chips, none = fix now; each report carries `glance` full box text, `unshown` fetched-not-shown fields, `srvWhy` server WHY log, ctx.why now kept
 - Fri 03:14 ET · v337 · UTC task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
 - Fri 03:10 ET · v336 · UTC task 96: a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test
@@ -41,11 +35,10 @@ Nothing.
 - Fri 03:02 ET · v335 · UTC task 79: slice 2: page loads stop re-downloading 2.4 MB: degoog's /public/*.js cache rule missed files in folders (page script, psl, theme CSS, 534 KB font sent with no cache header), inline.js adds a…
 - Fri 02:52 ET · v334 · UTC task 91: anti-SEO: path rules no longer widened to whole sites, AI picture list on Images only, named site never list-lowered, signs lower one result not the site, +4 copycat/unsafe lists
 - Fri 02:42 ET · v333 · UTC task 92: custom CSS minified copy: 147,893 -> 100,998 chars, -32%, same rules checked by test; slices 2-3 left as task 93
-- Fri 02:21 ET · v330 · UTC task 90: FlightAware link now ICAO e.g. AAL100, not live-verified: host blocked in sandbox; soft flight number with a saved key shows key/limit/no-reply card instead of nothing, Not found stays hidden
 
 ## PC
 
-Last status post Fri 03:24 ET, version v338.
+Last status post Fri 03:30 ET, version v339.
 
 ## Measurements
 
