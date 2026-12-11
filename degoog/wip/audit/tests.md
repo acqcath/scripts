@@ -21,7 +21,7 @@ A later pass should read those bodies; claims below about them rest on names and
    server (blocked, thumbs, speed, dict, cv, determinism, server.test all call it with their own fake fetch). thumbs.test.js:14 admits it ("an earlier
    file's typo-suggestion lookups (meta.test ...) can land here late") and filters those URLs by regex. Also CT_NO_TIMERS is read at import
    (index.js:2151, 2312 arm symLoad/geoLoad 25 s / 20 s timers) so whichever file imports index.js first decides: actw/etrial/ladder/blocked/thumbs/
-   probe/rk/speed/aiw/typo/determinism import without setting it, and `actw.test.js` sorts first. A >20 s run then really starts the GeoNames/Nasdaq
+   probe/rk/speed/aiw/typo/determinism import without setting it, and `actw.test.js` would load first if Bun goes alphabetically (not verified). A >20 s run then really starts the GeoNames/Nasdaq
    downloads. determinism.test.js:147 sets the env var after import, which does nothing for module-level reads. Fix: one preload (bunfig `preload`) that
    sets CT_NO_TIMERS and resets/guards globals; each test restores what it changes. M
 5. Real network from tests: during my run the proxy refused connections to duckduckgo.com, api.bing.com, www.youtube.com, www.wikidata.org
