@@ -31,6 +31,9 @@ Usage limits (2026-12-10: a scheduled control run at the reset had to create lan
    Every NEXT.md "## Answers for Alex" line is given too (Alex 2026-12-10 ⚑: "all questions i ask here should always be
    answered in the main degoog control whenever i next reply there"): the answer in plain words, then delete the line in
    the same turn's note PR (`lane.sh note`).
+   Every NEXT.md "## Brainstorm for Alex" line is brought up too (Alex 2026-12-11 ⚑: "everything thats brainstorm should be
+   brought up in the claude control chat every time"): restate it with its options and lean, discuss; once Alex decides,
+   make it a task (`lane.sh add`) or drop it, and delete the line in that turn's note PR. Never built before Alex weighs in.
    Every running or queued task gets a done-by time in ET (Alex, 2026-12-07: "u should always tell me when those tasks are
    gonna be done"), from the MEDIAN claim->release time of the last ~6 releases, recomputed from `git log` each time
    (never a written round figure or the slow end: Alex says estimates run high), +~2 min to start; a queued task starts
