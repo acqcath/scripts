@@ -2,13 +2,16 @@
 """Zero-token status page (NEXT task 66): writes degoog/STATUS.md from NEXT.md, git and the status feed.
 Run by .github/workflows/degoog-status.yml on every push to main (no Claude involved). Stdlib only.
   python3 degoog/wip/status.py [--out FILE] [--no-net]   (from the repo root; needs git history for the ETA)"""
-import json, re, subprocess, sys, time, urllib.request
+import json, os, re, subprocess, sys, time, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feedverify as FV
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or "."
 NEXT = f"{ROOT}/degoog/wip/NEXT.md"
-FEED = "https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h"
+TOPIC = "degoog-ct-status-8ad2948359f5"
+FEED = f"https://ntfy.sh/{TOPIC}/json?poll=1&since=12h"
 # task 65: lane chats get 403 on ntfy.sh, so the PC's probe measurements (probe.m54/m65/m75, on the main topic or the
 # -stats parts) are copied here; a lane reads them in STATUS.md "## Measurements" after its claim PR regenerates it.
 STATS = "https://ntfy.sh/degoog-ct-status-8ad2948359f5-stats/json?poll=1&since=12h"
@@ -91,15 +94,22 @@ def live_claims(tlist):
             res.setdefault(n, int(msg[0]))
     return res
 
-def msgs(url):
+def raw_msgs(url):
     raw = urllib.request.urlopen(url, timeout=20).read().decode().strip().splitlines()
-    evs = [json.loads(x) for x in raw if x.strip()]
+    return [e for e in (json.loads(x) for x in raw if x.strip()) if e.get("event") == "message"]
+
+def msgs(url, topic):
+    """(signed time, body) of the posts the PC signed (task 111, audit B2: the topics are public, anyone can post).
+    Unsigned, wrong-key, stale or no pinned key at all = dropped; the body is never read from them."""
+    pub = FV.pinned()
+    if not pub: return []
     out = []
-    for e in evs:
-        if e.get("event") != "message": continue
-        try: out.append((e["time"], json.loads(e.get("message", ""))))
-        except Exception: out.append((e["time"], {}))
-    return out
+    for e in raw_msgs(url):
+        r = FV.check(topic, e.get("message", ""), pub)
+        if not r: continue
+        try: out.append((r[2], json.loads(r[0])))
+        except Exception: out.append((r[2], {}))
+    return sorted(out, key=lambda x: x[0])
 
 def meas(bodies):
     """probe.m* from feed bodies, oldest first; later posts win, a part's entries merge (statusSplit splits big values)."""
@@ -114,11 +124,11 @@ def meas(bodies):
 def feed(no_net):
     if no_net: return None
     try:
-        evs = msgs(FEED)
+        evs = msgs(FEED, TOPIC)
         if not evs: return {}
         t, body = evs[-1]
         f = {"time": t, "ver": body.get("ver"), "needsPc": body.get("needsPc")}
-        try: st = msgs(STATS)
+        try: st = msgs(STATS, TOPIC + "-stats")
         except Exception: st = []
         f["meas"] = meas([b for _, b in sorted(evs + st, key=lambda x: x[0])])
         return f

@@ -103,7 +103,10 @@ export const shotPrune = (list, now = Date.now()) => {
 // (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted to ntfy.sh as an
 // attachment (kept 3 h); the prompt carries its link and key, and `sh degoog/wip/shot.sh <url> <key> <out.png>` in the
 // reports chat gets it back. ntfy only ever holds random bytes; the key travels only in the prompt (to Anthropic).
-export const SHOT_TOPIC = "degoog-ct-shots-5b1e7d93c04a";
+// Task 111 (audit SA17): the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
+// Now it is derived from the PC's private feed key (12-routes feedKey, never leaves the PC): nobody else can name it.
+// Links reach the reports chat only inside the server's own signed-off report prompt (url + key), never from the topic.
+export const shotTopic = () => `degoog-ct-shots-${createHash("sha256").update("shots\n").update(feedKey().priv.export({ type: "pkcs8", format: "der" })).digest("hex").slice(0, 32)}`;
 export const shotSeal = (buf, key = randomBytes(32)) => {
   const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
   return { blob: Buffer.concat([iv, c.update(buf), c.final(), c.getAuthTag()]), key: key.toString("base64url") };
@@ -137,7 +140,7 @@ export const FEED_DAY = 90;
 export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
 export const shotPut = async (blob) => {
   NTFY.log.push(Date.now());
-  const r = await fetch(`https://ntfy.sh/${SHOT_TOPIC}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
+  const r = await fetch(`https://ntfy.sh/${shotTopic()}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
   if (r.status === 429) NTFY.hit = Date.now();
   if (!r.ok) throw new Error(`ntfy http ${r.status}`);
   const j = await r.json(), url = j && j.attachment && j.attachment.url;

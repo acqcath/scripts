@@ -317,7 +317,7 @@ export const aiSize = (q) => {
 };
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
 import * as fs from "node:fs";
-import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createHash, createCipheriv, createDecipheriv, randomBytes, generateKeyPairSync, createPrivateKey, createPublicKey, sign as edSign, verify as edVerify } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
@@ -3754,7 +3754,10 @@ export const shotPrune = (list, now = Date.now()) => {
 // (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted to ntfy.sh as an
 // attachment (kept 3 h); the prompt carries its link and key, and `sh degoog/wip/shot.sh <url> <key> <out.png>` in the
 // reports chat gets it back. ntfy only ever holds random bytes; the key travels only in the prompt (to Anthropic).
-export const SHOT_TOPIC = "degoog-ct-shots-5b1e7d93c04a";
+// Task 111 (audit SA17): the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
+// Now it is derived from the PC's private feed key (12-routes feedKey, never leaves the PC): nobody else can name it.
+// Links reach the reports chat only inside the server's own signed-off report prompt (url + key), never from the topic.
+export const shotTopic = () => `degoog-ct-shots-${createHash("sha256").update("shots\n").update(feedKey().priv.export({ type: "pkcs8", format: "der" })).digest("hex").slice(0, 32)}`;
 export const shotSeal = (buf, key = randomBytes(32)) => {
   const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
   return { blob: Buffer.concat([iv, c.update(buf), c.final(), c.getAuthTag()]), key: key.toString("base64url") };
@@ -3788,7 +3791,7 @@ export const FEED_DAY = 90;
 export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
 export const shotPut = async (blob) => {
   NTFY.log.push(Date.now());
-  const r = await fetch(`https://ntfy.sh/${SHOT_TOPIC}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
+  const r = await fetch(`https://ntfy.sh/${shotTopic()}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
   if (r.status === 429) NTFY.hit = Date.now();
   if (!r.ok) throw new Error(`ntfy http ${r.status}`);
   const j = await r.json(), url = j && j.attachment && j.attachment.url;
@@ -6004,7 +6007,7 @@ const STATUS_ERR = { why: "", at: 0 };
 // NEXT task 28: ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
 // one message under that (health first, then whatever still fits); the rest goes to <topic>-stats in parts, each also
 // under it (`more` names the keys there), at most every 30 min.
-const STATUS_MAX = 3900; // the PC adds "via" when it posts for the server
+const STATUS_MAX = 3700; // + the "#sig" line (task 111: ~170 bytes) stays under ntfy's 4096
 const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
 const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "issue", "post", "needsPc", "job", "timing"];
 export const statusSplit = (st) => {
@@ -6037,8 +6040,40 @@ const statusText = async () => {
 };
 // only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
 const statusReal = () => process.env.NODE_ENV !== "test" && !process.env.CT_NO_TIMERS && fs.existsSync(`${DIR}/needs.json`);
-const ntfy = async (topic, body) => {
+// Feed trust (task 111, audit B2): the ntfy topics are public (anyone can read and post), so every post on them is
+// signed. Ed25519, private key only on this machine (DIR/feed-key.pem, made on first use, mode 600); the public key is
+// pinned in the repo (degoog/wip/FEED-PUB.md) and ctl.py/status.py drop any post that is unsigned, signed by another
+// key or older than 12 h (a replayed old post). The signed bytes name the topic, so a post can't move to another one.
+// Body = payload + "\n#sig v1 <ms> <public key b64url> <signature b64url>" (feedverify.py checks the same bytes).
+const FEED_KEY = () => `${DIR}/feed-key.pem`;
+let _feedKey = null;
+const feedKey = () => {
+  if (_feedKey) return _feedKey;
+  let priv;
+  try { priv = createPrivateKey(fs.readFileSync(FEED_KEY(), "utf8")); }
+  catch {
+    priv = generateKeyPairSync("ed25519").privateKey;
+    try { fs.writeFileSync(FEED_KEY(), priv.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 }); } catch {}
+  }
+  const pub = createPublicKey(priv).export({ format: "jwk" }).x;
+  return (_feedKey = { priv, pub });
+};
+export const feedSign = (topic, payload, now = Date.now()) => {
+  const k = feedKey();
+  const sig = edSign(null, Buffer.from(`degoog-feed-v1\n${topic}\n${now}\n${payload}`), k.priv).toString("base64url");
+  return `${payload}\n#sig v1 ${now} ${k.pub} ${sig}`;
+};
+export const feedCheck = (topic, body, pub) => {
+  const m = /^([\s\S]*)\n#sig v1 (\d+) ([\w-]{43}) ([\w-]{86})$/.exec(String(body));
+  if (!m || (pub && m[3] !== pub)) return null;
+  try {
+    const key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: m[3] }, format: "jwk" });
+    return edVerify(null, Buffer.from(`degoog-feed-v1\n${topic}\n${m[2]}\n${m[1]}`), key, Buffer.from(m[4], "base64url")) ? { payload: m[1], ts: +m[2], pub: m[3] } : null;
+  } catch { return null; }
+};
+const ntfy = async (topic, payload) => {
   NTFY.log.push(Date.now());
+  const body = feedSign(topic, payload);
   const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
   if (r.status === 429) NTFY.hit = Date.now();
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
@@ -6089,7 +6124,7 @@ const statusPush = async (force) => {
     if (/ntfy http 429/.test(STATUS_ERR.why)) { statusPush.quiet = now + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; }
     // one more try in a minute (a restart's first seconds can lack a network); later changes post again anyway
     if (!statusPush.retry) { statusPush.retry = setTimeout(() => { statusPush.retry = 0; statusPush(); }, 60000); statusPush.retry.unref && statusPush.retry.unref(); }
-    return { ok: false, txt, why: STATUS_ERR.why };
+    return { ok: false, txt, signed: txt ? feedSign(STATUS_TOPIC, txt) : "", why: STATUS_ERR.why };
   }
 };
 statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;

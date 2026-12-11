@@ -21,7 +21,7 @@ const STATUS_ERR = { why: "", at: 0 };
 // NEXT task 28: ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
 // one message under that (health first, then whatever still fits); the rest goes to <topic>-stats in parts, each also
 // under it (`more` names the keys there), at most every 30 min.
-const STATUS_MAX = 3900; // the PC adds "via" when it posts for the server
+const STATUS_MAX = 3700; // + the "#sig" line (task 111: ~170 bytes) stays under ntfy's 4096
 const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
 const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "issue", "post", "needsPc", "job", "timing"];
 export const statusSplit = (st) => {
@@ -54,8 +54,40 @@ const statusText = async () => {
 };
 // only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
 const statusReal = () => process.env.NODE_ENV !== "test" && !process.env.CT_NO_TIMERS && fs.existsSync(`${DIR}/needs.json`);
-const ntfy = async (topic, body) => {
+// Feed trust (task 111, audit B2): the ntfy topics are public (anyone can read and post), so every post on them is
+// signed. Ed25519, private key only on this machine (DIR/feed-key.pem, made on first use, mode 600); the public key is
+// pinned in the repo (degoog/wip/FEED-PUB.md) and ctl.py/status.py drop any post that is unsigned, signed by another
+// key or older than 12 h (a replayed old post). The signed bytes name the topic, so a post can't move to another one.
+// Body = payload + "\n#sig v1 <ms> <public key b64url> <signature b64url>" (feedverify.py checks the same bytes).
+const FEED_KEY = () => `${DIR}/feed-key.pem`;
+let _feedKey = null;
+const feedKey = () => {
+  if (_feedKey) return _feedKey;
+  let priv;
+  try { priv = createPrivateKey(fs.readFileSync(FEED_KEY(), "utf8")); }
+  catch {
+    priv = generateKeyPairSync("ed25519").privateKey;
+    try { fs.writeFileSync(FEED_KEY(), priv.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 }); } catch {}
+  }
+  const pub = createPublicKey(priv).export({ format: "jwk" }).x;
+  return (_feedKey = { priv, pub });
+};
+export const feedSign = (topic, payload, now = Date.now()) => {
+  const k = feedKey();
+  const sig = edSign(null, Buffer.from(`degoog-feed-v1\n${topic}\n${now}\n${payload}`), k.priv).toString("base64url");
+  return `${payload}\n#sig v1 ${now} ${k.pub} ${sig}`;
+};
+export const feedCheck = (topic, body, pub) => {
+  const m = /^([\s\S]*)\n#sig v1 (\d+) ([\w-]{43}) ([\w-]{86})$/.exec(String(body));
+  if (!m || (pub && m[3] !== pub)) return null;
+  try {
+    const key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: m[3] }, format: "jwk" });
+    return edVerify(null, Buffer.from(`degoog-feed-v1\n${topic}\n${m[2]}\n${m[1]}`), key, Buffer.from(m[4], "base64url")) ? { payload: m[1], ts: +m[2], pub: m[3] } : null;
+  } catch { return null; }
+};
+const ntfy = async (topic, payload) => {
   NTFY.log.push(Date.now());
+  const body = feedSign(topic, payload);
   const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
   if (r.status === 429) NTFY.hit = Date.now();
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
@@ -106,7 +138,7 @@ const statusPush = async (force) => {
     if (/ntfy http 429/.test(STATUS_ERR.why)) { statusPush.quiet = now + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; }
     // one more try in a minute (a restart's first seconds can lack a network); later changes post again anyway
     if (!statusPush.retry) { statusPush.retry = setTimeout(() => { statusPush.retry = 0; statusPush(); }, 60000); statusPush.retry.unref && statusPush.retry.unref(); }
-    return { ok: false, txt, why: STATUS_ERR.why };
+    return { ok: false, txt, signed: txt ? feedSign(STATUS_TOPIC, txt) : "", why: STATUS_ERR.why };
   }
 };
 statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;

@@ -61,14 +61,26 @@ def plan(opens, live, med, recent, now):
     return running, start, queued, waiting
 
 def pc():
+    # task 111 (audit B2): the feed is public, so only posts signed by the PC's pinned key (FEED-PUB.md) are believed
     try:
-        raw = urllib.request.urlopen(S.FEED, timeout=20).read().decode().splitlines()
-        ev = [e for e in map(json.loads, filter(str.strip, raw)) if e.get("event") == "message"]
-        if not ev: return ["no status post in 12 h"]
-        b = json.loads(ev[-1]["message"])
+        evs = S.raw_msgs(S.FEED)
     except Exception as e:
         return [f"feed unreadable here ({type(e).__name__}): WebFetch {S.FEED}"]
-    out = [f"last post {S.et(ev[-1]['time'])}, ver {b.get('ver')}, flags {b.get('flags')}",
+    pub = S.FV.pinned()
+    if not pub:
+        keys = S.FV.signers(S.TOPIC, [e.get("message", "") for e in evs])
+        if len(keys) == 1:
+            return [f"feed key not pinned yet: run `sh lane.sh note \"pin the feed key\"` after writing the line `feed-pub: {keys[0]}` "
+                    "into degoog/wip/FEED-PUB.md (one PR); until then the PC's feed is NOT trusted and not shown"]
+        return [f"feed key not pinned and {len(keys)} different signers seen: not trusted, nothing shown. Needs Alex line in NEXT.md ('feed has several keys')"
+                if keys else "no signed status post in 12 h (the PC has not posted since the signing update, or the feed is down)"]
+    posts = sorted(((r[2], r[0]) for r in (S.FV.check(S.TOPIC, e.get("message", ""), pub) for e in evs) if r))
+    junk = len(evs) - len(posts)
+    if not posts:
+        return [f"no signed status post in 12 h ({junk} unsigned/forged/stale post(s) ignored)" if junk else "no status post in 12 h"]
+    try: b = json.loads(posts[-1][1])
+    except Exception: return ["last signed post unreadable"]
+    out = [f"last post {S.et(posts[-1][0])}, ver {b.get('ver')}, flags {b.get('flags')}" + (f" ({junk} unsigned/forged post(s) ignored)" if junk else ""),
            "needsPc: " + (json.dumps(b["needsPc"])[:1500] if b.get("needsPc") else "none"),   # whole: holds the sign-in URL
            "updateIssue: " + (cut(str(b.get("issue")), 300) if b.get("issue") else "none")]
     if b.get("post"): out.append("post: " + cut(str(b["post"]), 200))
