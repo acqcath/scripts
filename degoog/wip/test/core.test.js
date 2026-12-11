@@ -122,16 +122,12 @@ const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === 
   expect(p2.dups.map((x) => x.url)).toContain("https://m.youtube.com/watch?v=D0LZz3Zxk00");
   for (const f of p2.folds.values()) expect(p2.shown).toContain(f.after);
 });
-test("page plan: a site search's own site stays first over Preferred sites (⚑ 2026-12-10)", () => {
-  // the server's order (navLead put the named site first); the page's Prefer move used to put it under the forum
+test("page plan: task 88: the server's order is kept whatever Prefer/Lower is stored (⚑ desmos 2026-12-10)", () => {
   const items = [R("https://acmegraph.com/", "Acmegraph home"), R("https://www.example-forum.com/t/1", "thread one"), R("https://www.example-forum.com/t/2", "thread two"),
     R("https://acmegraph.com/calc", "Acmegraph calc"), R("https://other.org/x", "other")];
-  const p = C.planPage(items, C.listCtx("acmegraph", psl, { "example-forum.com": "prefer" }));
-  expect(p.shown[0].url).toBe("https://acmegraph.com/");
-  expect(p.shown.slice(1, 3).map((r) => r.site)).toEqual(["example-forum.com", "example-forum.com"]);
-  // a Lowered named site is not lifted; a plain search keeps Prefer first
-  expect(C.planPage(items, C.listCtx("acmegraph", psl, { "example-forum.com": "prefer", "acmegraph.com": "lower" })).shown[0].site).toBe("example-forum.com");
-  expect(C.planPage(items, C.listCtx("graph tools online today", psl, { "example-forum.com": "prefer" })).shown[0].site).toBe("example-forum.com");
+  expect(C.planPage(items, C.listCtx("acmegraph", psl, { "example-forum.com": "prefer" })).shown[0].url).toBe("https://acmegraph.com/");
+  expect(C.planPage(items, C.listCtx("acmegraph", psl, { "example-forum.com": "prefer", "acmegraph.com": "lower" })).shown[0].url).toBe("https://acmegraph.com/");
+  expect(C.planPage(items, C.listCtx("graph tools online today", psl, { "example-forum.com": "prefer" })).shown.map((r) => r.site)).toEqual(["acmegraph.com", "example-forum.com", "example-forum.com", "acmegraph.com", "other.org"]);
 });
 test("no public suffix list: host minus www, never a bare suffix", () => {
   expect(C.regDomain("www.bbc.co.uk", null)).toBe("bbc.co.uk");
@@ -544,11 +540,4 @@ test("aiSize: Steps for how-tos, Short for facts, Medium for explanations, overv
   expect(k("best mechanical keyboard")).toBe("medium");
   expect(k("cardamom")).toBe("medium");
   expect(k("ecoflow river3")).toBe("medium");
-});
-test("page plan: a Prefer/Lower the server already scored is not grouped again (task 86 e)", () => {
-  const items = () => [R("https://one.org/a", "first page here"), { ...R("https://low.com/a", "lowered but fits"), scored: "lower" }, { ...R("https://pref.com/a", "preferred weak fit"), scored: "prefer" }];
-  const urls = (prefs) => C.planPage(items(), C.listCtx("zzz qqq www eee", psl, prefs)).shown.map((r) => r.site);
-  expect(urls({ "low.com": "lower", "pref.com": "prefer" })).toEqual(["one.org", "low.com", "pref.com"]); // server's order stays
-  expect(urls({ "low.com": "prefer" })).toEqual(["low.com", "one.org", "pref.com"]); // tapped since: groups again
-  expect(urls({ "one.org": "lower" })).toEqual(["low.com", "pref.com", "one.org"]); // a rule the server did not count
 });

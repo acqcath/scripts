@@ -24,7 +24,7 @@
 
 const PERS_GATE = () => `${persDir()}/gate.json`;
 // A Prefer/Lower site rule or a picture puts a result in its own tier (googleLead): the logged order keeps it
-export const persTier = (r) => { if (r && r.visual) return -1; const d = r && typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
+export const persTier = (r) => (r && r.visual ? -1 : 1); // task 88: site rules no longer make tiers, pictures still do
 const persHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const WIKI = /(^|\.)wikipedia\.org$/;
 

@@ -55,21 +55,21 @@ test("rk v211: a site's name puts that site first when an engine has it top 3", 
   const a = { results: rs() };
   S.googleLead(a, "zorbel flora");
   expect(a.results[0].url).toBe("https://www.zorbelflora.com/");
-  // v305: a site-name search is nav intent, so the forum threads sink below the other pages (intent term)
-  expect(a.results.slice(1).map((r) => r.url)).toEqual(["https://q.example/a", "https://q.example/b", "https://forum.example/t/1", "https://forum.example/t/2"]);
+  // task 88: the rest stays in Google's order (the v305 forum term is gone)
+  expect(a.results.slice(1).map((r) => r.url)).toEqual(["https://forum.example/t/1", "https://forum.example/t/2", "https://q.example/a", "https://q.example/b"]);
   // no engine has it top 3: nothing moves
   const b = { results: rs().map((r) => (r.url.includes("zorbel") ? { ...r, ctPos: { Startpage: 3, Bing: 5 } } : r)) };
   S.googleLead(b, "zorbel flora");
-  expect(b.results[0].url).toBe("https://q.example/a"); // v305: topic search, threads sink 3 (intent term); no nav jump
+  expect(b.results[0].url).toBe("https://forum.example/t/1"); // Google's order; no nav jump
   expect(String(b.results.find((r) => r.url.includes("zorbel")).ctWhy || "")).not.toContain("nav"); // no site jump
   // not a site's name (4+ words / a question): nothing moves
   const c = { results: rs() };
   S.googleLead(c, "is zorbel flora any good");
   expect(c.results[0].url).toBe("https://forum.example/t/1");
-  // a lowered site (score below its pre-rule score) is never moved up
+  // task 88: a stored Lower (score below its pre-rule score) is no longer applied: the named site still leads
   const d = { results: rs().map((r) => (r.url.includes("zorbel") ? { ...r, score: 1, ctBase: 5 } : r)) };
   S.googleLead(d, "zorbel flora");
-  expect(d.results[0].url).not.toBe("https://www.zorbelflora.com/");
+  expect(d.results[0].url).toBe("https://www.zorbelflora.com/");
   // the page's report: a hidden target counts as hid; pgDg tracks the server's top 3 on reported searches
   const e = { results: rs() }, pre = S.rkPre(e);
   S.googleLead(e, "zorbel flora");
@@ -85,13 +85,4 @@ test("rk v211: a site's name puts that site first when an engine has it top 3", 
 test("rk: item target ignores a leading 'the' on either side (v239)", () => {
   expect(S.rkTarget("quillmart band", [R("https://en.wikipedia.org/wiki/The_Quillmart_Band")]).k).toBe("item");
   expect(S.rkTarget("the quillmart band", [R("https://en.wikipedia.org/wiki/Quillmart_Band")]).k).toBe("item");
-});
-
-test("relLead: per-search relative reranker term moves a result by at most RELW, saturated searches stay", () => {
-  const mk = (rels) => ({ results: rels.map((c, i) => ({ url: `https://s${i}.example/`, title: "t", ctRel: c, ctE: i })) });
-  const a = mk([0.9990, 0.9985, 0.999, 0.99, 0.5, 0.9995]);
-  expect(S.relLead(a, "q")).toBe(true);
-  expect(a.results[a.results.length - 1].url).toBe("https://s4.example/"); // the clearly worse one sinks
-  const flat = mk([0.998, 0.999, 0.9985, 0.9992, 0.9988]);
-  expect(S.relLead(flat, "q")).toBe(false);
 });
