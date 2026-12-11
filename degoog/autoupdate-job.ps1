@@ -625,8 +625,16 @@ while ($true) {
     # job then checks the sign-in (Check-Signin) and refreshes the note (a fresh URL) or clears it
     if ($ev.kind -eq 'signin') {
       $since = [string]$ev.id; Set-Content -Path $sinceF -Value $since
-      if ($ev.code) { Set-Content -Path (Join-Path $d 'signin-code.txt') -Value ([string]$ev.code) }
-      Set-Content -Path (Join-Path $d 'signin-wake.txt') -Value (Get-Date -Format o)
+      # task 111 (audit B2): the topic is public and the control chat holds no secret to sign with, so a 'signin' is
+      # only believed while it makes sense: a code only in the shape the sign-in page shows (xxxx#yyyy), only while the
+      # helper's URL (signin-url.txt) exists (it waits up to 24 h), one code per URL (the helper deletes the URL file when it
+      # takes the code); a bare 'signin' (fresh URL) at most once in 5 min. What's left (a stranger who read the URL from
+      # the feed and signs in as themselves) meets the account guard in Check-Signin: another account is signed out again.
+      $swF = Join-Path $d 'signin-wake.txt'; $suF = Join-Path $d 'signin-url.txt'
+      $codeOk = $ev.code -and ([string]$ev.code -match '^[\w-]{6,200}#[\w-]{6,200}$') -and (Test-Path $suF)
+      $bareOk = -not $ev.code -and (-not (Test-Path $swF) -or (((Get-Date) - (Get-Item $swF).LastWriteTime).TotalMinutes -gt 5))
+      if ($codeOk) { Set-Content -Path (Join-Path $d 'signin-code.txt') -Value ([string]$ev.code) }
+      if ($codeOk -or $bareOk) { Set-Content -Path $swF -Value (Get-Date -Format o) } else { WLog 'signin message ignored (no waiting sign-in URL, a malformed code or too soon)' }
     }
     # NEXT task 45: an unreadable main commit is '' (main by name), never the last one seen (that froze installs)
     if ($ev.kind -notin 'reports', 'signin') { $sha = Main-Sha; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
@@ -806,7 +814,9 @@ process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g
     if (-not $s) { Log "$(Get-Date -Format s) status post: unreadable reply: $(Short $raw)"; return }
     if ($s.ok -or -not $s.txt) { return }
     Log "$(Get-Date -Format s) status post from degoog failed: $($s.why); posting it from Windows"
-    $body = '{"via":"pc",' + ([string]$s.txt).Substring(1)
+    # task 111: the server signs the text (its private key never leaves the container); the PC only carries it
+    $body = [string]$s.signed
+    if (-not $body) { Log "$(Get-Date -Format s) status post: the server sent no signed text, nothing posted (an unsigned post would be dropped)"; return }
     try { Invoke-RestMethod -Method Post -Uri 'https://ntfy.sh/degoog-ct-status-8ad2948359f5' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 15 | Out-Null }
     catch { Log "$(Get-Date -Format s) status post from Windows failed too: $($_.Exception.Message)" }
   } catch { Log "$(Get-Date -Format s) status post: $($_.Exception.Message)" }
