@@ -997,30 +997,31 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctLog` :716
   - `globalThis.__ctRecBugs` :717
 
-## page/07-layout.js (358 lines)
+## page/07-layout.js (368 lines)
   - `topGap` :5
-  - `gapSkip` :98
-- **Loading skeletons in the shape of what comes** :113
-  - `skelGet` :120
-  - `skelPut` :121
-  - `skelKey` :122
-  - `restRect` :128
-  - `textTop` :134
-  - `skelBlock` :138
-  - `skelShape` :140
-  - `skelLearn` :169
-  - `skelDefRows` :201
-  - `skel` :206
-- **Right expectations before anything loads (task 76; GATE.md v284)** :266
-  - `predGet` :272
-  - `predK` :273
-  - `predNote` :275
-  - `predTop` :276
-  - `predFinal` :285
-  - `frameAR` :311
-  - `picLoad` :316
-  - `thumbLoad` :338
-  - `noUsage` :350
+  - `gapSoon` :99
+  - `gapSkip` :108
+- **Loading skeletons in the shape of what comes** :123
+  - `skelGet` :130
+  - `skelPut` :131
+  - `skelKey` :132
+  - `restRect` :138
+  - `textTop` :144
+  - `skelBlock` :148
+  - `skelShape` :150
+  - `skelLearn` :179
+  - `skelDefRows` :211
+  - `skel` :216
+- **Right expectations before anything loads (task 76; GATE.md v284)** :276
+  - `predGet` :282
+  - `predK` :283
+  - `predNote` :285
+  - `predTop` :286
+  - `predFinal` :295
+  - `frameAR` :321
+  - `picLoad` :326
+  - `thumbLoad` :348
+  - `noUsage` :360
 
 ## page/08-blocks.js (499 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
