@@ -87,14 +87,15 @@ const aiwRun = async (job) => {
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
   const n = job.f ? 160 : sz.n;
   let meta = null;
-  for (let k = 0; k < 2 && !meta; k++) {
+  // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
+  for (let k = 0, p = 0; k < 2 && !meta; k++) {
     let a = "";
     if (k) job.retry = true;
     if (!job.sent) job.sent = Date.now() - job.t0;
     // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2 }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0 }); // v321: probe searches never queue ahead of a person's answer
     if (r.ok) meta = r.meta;
-    else job.why = r.why;
+    else { job.why = r.why; if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; } }
   }
   if (!meta && !job.raw) {
     // last route: ai-summary's own model, when it has one (not streamed)
@@ -110,6 +111,10 @@ const aiwRun = async (job) => {
   if (!job.f) { const z = S.sizes[job.size] || (S.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
   const o = SPDS.ai.aiw || (SPDS.ai.aiw = { n: 0, look: 0 });
   o.n++; if (meta && meta.lookup) o.look++;
+  // v323: held = what the answer waited behind on the GPU (-1 nothing, 0 another person's answer, 1 facts, 2 probes);
+  // pre = answers stopped for a newer search's (they finish after it: Alex had left them, so no timings from them)
+  if (meta && meta.held != null) { const h = o.held || (o.held = {}); h[meta.held] = (h[meta.held] || 0) + 1; }
+  if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
   if (job.first) spdPush(o, "first", job.first);
   // v321 (task 83 d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
   if (job.sent != null) spdPush(o, "sent", job.sent);

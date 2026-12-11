@@ -114,6 +114,12 @@ once (the page's /sumai joins it). New `spd.ai.<gl|sum>`: gen (model ms), wait (
 lookup) vs mptOff (every 5th answer decoded plain, 20 per ct-vision start: the A/B). Tag spd v217 (v213 numbers above).
 v284 (task 76): `spd.pred.<tab>|<dev>` = skeleton vs final page: skt [p50,p90] ms request -> skeleton on screen (compare
 with spd.srv e = engine wait), sh = first result shift px, cls.<class> mRate/tPred/shMean. Before/after numbers: task 82.
+v323 (task 19; feed 2026-12-11 02:xx): lookup works on the PC (spd.ai.gl look 1142/1162) but doesn't pay at p50 (mpt 23 vs
+mptOff 24 ms/token; p90 68 vs 105). The glance ask no longer runs (v282 aiw replaced it): the box is spd.ai.aiw, first
+p50 4.8 s / p90 11.4 s, wait 1.85 / 7.8 s, gen 2.2 / 7.1 s (n 63); pg web|pc box 3.3 / 22 s, phone 1.6 / 16 s; engines e
+547 / 2010 ms (Startpage timeouts). v323: ct-vision's chat lock stops a running streamed answer (probe pri 2, or an
+older search's pri 0) when the newest box asks (err Preempted, it re-asks; `since` = its search's start). New
+spd.ai.aiw held {pri that held the GPU: count} and pre (stopped answers, no timings). After: read aiw wait/held at n 50.
 
 ## Card fields (v220, NEXT task 21)
 Top-box cards: fixed fields per kind in files/answers.js `CARD_KINDS` (+ `CARD_ALIAS`, `kindFacts`; build.py copies them into

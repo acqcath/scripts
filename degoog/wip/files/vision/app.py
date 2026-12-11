@@ -174,21 +174,33 @@ elock = asyncio.Lock()  # embedding model
 # probes). Within one priority the NEWEST goes first: after a few quick searches the one on screen is the last asked,
 # the older ones still finish (kept for back/reload) but never ahead of it. Was FIFO: the feed's ai.gl wait p50 4.0 s /
 # p90 13.3 s and ai.sum 4.9 / 19.5 s (v281) was the biggest part of the box's 3.7 s.
+# v323 (NEXT task 19): ...and it takes the GPU back. The feed (v321, aiw n 63): first p50 4.8 s, of it wait p50 1.85 s /
+# p90 7.8 s = the box waited for a whole answer already running (a probe at pri 2, or the search Alex just left), since
+# a model run was never stopped. Now a streamed run (it has a stop event) is stopped at its next token when an ask comes
+# that it would have let go first: a lower pri number, or a pri-0 ask for a NEWER search (t = when its search started,
+# so a stopped answer asking again never stops the newer one). The stopped stream ends with {"err": "Preempted"} and
+# the caller asks again (greedy: the same words; only the part past what it showed is new). acquire -> the pri of the
+# run holding the GPU when this ask came (-1 free): the feed's spd.ai.aiw held says what the box waits behind.
 class PLock:
-    def __init__(self): self.busy, self.q, self.n = False, [], 0
-    async def acquire(self, pri=1):
-        if not self.busy and not self.q: self.busy = True; return
-        f = asyncio.get_running_loop().create_future(); self.n += 1
-        heapq.heappush(self.q, (pri, -self.n, f))
+    def __init__(self): self.busy, self.q, self.cur = False, [], None
+    async def acquire(self, pri=1, job=None, t=None):
+        me = (pri, -(t if t is not None else time.time() * 1000), job)
+        if not self.busy and not self.q: self.busy = True; self.cur = me; return -1
+        c = self.cur
+        held = c[0] if c else -1
+        if c and c[2] is not None and not c[2].get("fin") and (pri < c[0] or (pri == 0 == c[0] and me[1] < c[1])): c[2]["pre"] = True; c[2]["stop"].set()
+        f = asyncio.get_running_loop().create_future()
+        heapq.heappush(self.q, (me[0], me[1], id(f), f, me))
         try: await f
         except asyncio.CancelledError:
             if f.done() and not f.cancelled(): self.release()  # handed the GPU just as the caller left: pass it on
             raise
+        return held
     def release(self):
         while self.q:
-            f = heapq.heappop(self.q)[2]
-            if not f.done(): f.set_result(True); return
-        self.busy = False
+            e = heapq.heappop(self.q)
+            if not e[3].done(): self.cur = e[4]; e[3].set_result(True); return
+        self.busy, self.cur = False, None
 clock = PLock()
 lock = asyncio.Lock()   # image model
 rlock = asyncio.Lock()  # reranker
@@ -332,7 +344,9 @@ async def chat_route(body: dict):
     n = max(16, min(800, int(body.get("max_tokens") or 300)))
     try: pri = max(0, min(2, int(body.get("pri", 1))))
     except Exception: pri = 1
-    if body.get("stream"): return StreamingResponse(chat_stream(msgs, n, pri, t0), media_type="application/x-ndjson")
+    try: tj = float(body["t"]) if body.get("t") is not None else None
+    except Exception: tj = None
+    if body.get("stream"): return StreamingResponse(chat_stream(msgs, n, pri, t0, tj), media_type="application/x-ndjson")
     await clock.acquire(pri)
     try:
         t1 = time.perf_counter()
@@ -344,13 +358,14 @@ async def chat_route(body: dict):
     # lookup decoding in use (the feed's spd.ai shows ms per token before/after)
     return {"text": text, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "toks": toks, "lookup": used}
 
-async def chat_stream(msgs, n, pri, t0):
+async def chat_stream(msgs, n, pri, t0, tj=None):
     loop = asyncio.get_running_loop()
     q, stop, st = asyncio.Queue(), threading.Event(), {}
-    await clock.acquire(pri)
+    job = {"stop": stop, "pre": False}
+    held = await clock.acquire(pri, job, tj)
     t1 = time.perf_counter()
     def run():
-        try: chat(msgs, n, emit=lambda d: loop.call_soon_threadsafe(q.put_nowait, d), stop=stop); st.update(toks=CH_STAT["toks"], used=CH_STAT["used"])
+        try: chat(msgs, n, emit=lambda d: loop.call_soon_threadsafe(q.put_nowait, d), stop=stop); job["fin"] = True; st.update(toks=CH_STAT["toks"], used=CH_STAT["used"])
         except Exception as e: loop.call_soon_threadsafe(q.put_nowait, e)
         finally: loop.call_soon_threadsafe(q.put_nowait, None)
     fut = loop.run_in_executor(None, run)
@@ -363,8 +378,9 @@ async def chat_stream(msgs, n, pri, t0):
             if isinstance(d, Exception): yield json.dumps({"err": type(d).__name__}) + "\n"; return
             if first is None: first = round((time.perf_counter() - t1) * 1000)
             yield json.dumps({"d": d}) + "\n"
+        if job["pre"]: yield json.dumps({"err": "Preempted"}) + "\n"; return
         t2 = time.perf_counter()
-        yield json.dumps({"end": 1, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "first": first, "toks": st.get("toks", 0), "lookup": st.get("used", False)}) + "\n"
+        yield json.dumps({"end": 1, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "first": first, "toks": st.get("toks", 0), "lookup": st.get("used", False), "held": held}) + "\n"
     finally:
         stop.set()  # the reader left (or the answer is done): the model stops writing
 

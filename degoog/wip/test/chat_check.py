@@ -69,8 +69,8 @@ assert g2["CH_STAT"]["toks"] <= 2, g2["CH_STAT"]
 print("chat stop ok")
 # v282: the chat lock serves the box first: with the GPU busy, a later pri-0 ask goes before earlier pri-1/2 asks, and
 # among equals the newest goes first; a waiter that gives up never blocks the rest (fails on v281: a FIFO asyncio.Lock)
-import asyncio, heapq
-g3 = {"asyncio": asyncio, "heapq": heapq}
+import asyncio, heapq, time
+g3 = {"asyncio": asyncio, "heapq": heapq, "time": time}
 exec(re.search(r"(class PLock:\n(?:    .*\n)+)", src).group(1), g3)
 async def order():
     L, got = g3["PLock"](), []
@@ -88,3 +88,27 @@ async def order():
 got = asyncio.run(order())
 assert got == ["box-new", "box-old", "facts", "bg"], got
 print("chat lock ok:", got)
+# v323: a streamed run is stopped when an ask comes that it would have let go first (a lower pri, or pri 0 for a newer
+# search), never by an older search's ask, never once it finished; held = the pri that held the GPU (fails on v322)
+async def preempt():
+    L = g3["PLock"]()
+    probe = {"stop": threading.Event(), "pre": False}
+    assert await L.acquire(2, probe, 1000) == -1
+    old = asyncio.create_task(L.acquire(0, None, 2000)); await asyncio.sleep(0)
+    assert probe["pre"] and probe["stop"].is_set(), probe
+    L.release(); assert await old == 2
+    a = {"stop": threading.Event(), "pre": False}; L.release()
+    assert await L.acquire(0, a, 2000) == -1
+    older = asyncio.create_task(L.acquire(0, None, 1500)); await asyncio.sleep(0)
+    assert not a["pre"], "an older search's ask stopped a newer answer"
+    newer = asyncio.create_task(L.acquire(0, None, 3000)); await asyncio.sleep(0)
+    assert a["pre"], "a newer search's ask did not stop the older answer"
+    L.release(); assert await newer == 0
+    assert not older.done(); L.release(); await older
+    L.release()
+    b = {"stop": threading.Event(), "pre": False, "fin": True}
+    await L.acquire(2, b, 1); w = asyncio.create_task(L.acquire(0, None, 5)); await asyncio.sleep(0)
+    assert not b["pre"], "a finished run was marked stopped"
+    L.release(); await w; L.release()
+asyncio.run(preempt())
+print("chat preempt ok")

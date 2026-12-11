@@ -3328,13 +3328,15 @@ export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null
 // v282 (NEXT task 42): the same chat, streamed (ct-vision /chat stream:true, NDJSON). onText(piece) for each piece as
 // the model writes it. pri: 0 = someone is looking at it (jumps ahead of facts and background asks on the GPU).
 // firstMs = no first words by then (queued behind a long answer, stuck) -> given up; ms = a stall between pieces.
+// since (v323) = when the search started (epoch ms): among pri-0 asks the newest search goes first and stops an older one
+// already writing (why "Preempted": ask again, it waits behind the newer answer)
 // -> {ok: true, meta} at the end, or {ok: false, why, got} (got = some text already came: the caller keeps it)
-export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000 } = {}) => {
+export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000, since = null } = {}) => {
   if (Date.now() < visDownUntil) return { ok: false, why: "down", got: false };
   const ac = new AbortController();
   let t = setTimeout(() => ac.abort(), firstMs), got = false;
   try {
-    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true }), signal: ac.signal });
+    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true, ...(since != null ? { t: since } : {}) }), signal: ac.signal });
     if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -4850,14 +4852,15 @@ const aiwRun = async (job) => {
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
   const n = job.f ? 160 : sz.n;
   let meta = null;
-  for (let k = 0; k < 2 && !meta; k++) {
+  // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
+  for (let k = 0, p = 0; k < 2 && !meta; k++) {
     let a = "";
     if (k) job.retry = true;
     if (!job.sent) job.sent = Date.now() - job.t0;
     // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2 }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0 }); // v321: probe searches never queue ahead of a person's answer
     if (r.ok) meta = r.meta;
-    else job.why = r.why;
+    else { job.why = r.why; if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; } }
   }
   if (!meta && !job.raw) {
     // last route: ai-summary's own model, when it has one (not streamed)
@@ -4873,6 +4876,10 @@ const aiwRun = async (job) => {
   if (!job.f) { const z = S.sizes[job.size] || (S.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
   const o = SPDS.ai.aiw || (SPDS.ai.aiw = { n: 0, look: 0 });
   o.n++; if (meta && meta.lookup) o.look++;
+  // v323: held = what the answer waited behind on the GPU (-1 nothing, 0 another person's answer, 1 facts, 2 probes);
+  // pre = answers stopped for a newer search's (they finish after it: Alex had left them, so no timings from them)
+  if (meta && meta.held != null) { const h = o.held || (o.held = {}); h[meta.held] = (h[meta.held] || 0) + 1; }
+  if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
   if (job.first) spdPush(o, "first", job.first);
   // v321 (task 83 d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
   if (job.sent != null) spdPush(o, "sent", job.sent);
@@ -5621,7 +5628,7 @@ const ctResults0 = async (result, query, params) => {
   // answer lands in their caches, the page's own ask gets it and fills the top box in place (page/10 kpPass late,
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
-  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type); } finally {
+  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? String(q || "").trim().toLowerCase() : ""); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
     const side = [kpw, pw].filter(Boolean);
@@ -5741,7 +5748,17 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
   const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
-const rankPart = async (result, q, rs, type) => {
+// Task 69 slice 10 (i): the web page 1 search's own rank run, kept per search (RELB, at most 300). A first load whose
+// reranker missed rankWait has no ctRel/ctAi on the results; the page's /rel ask gets the same run's scores (waited for
+// fully, RANK_RUN_MS) and folds like a reload (which reads AIC) would. Only the hook's call records one (pub).
+const RELB = new Map();
+export const relBundle = async (q) => {
+  const p = RELB.get(String(q || "").trim().toLowerCase());
+  if (!p) return null;
+  const g = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(null), RANK_RUN_MS); if (t.unref) t.unref(); })]);
+  return g || null;
+};
+const rankPart = async (result, q, rs, type, pub = "") => {
   const key = `${type}|${q}|${rs.map((r) => r.url).join("|")}`;
   let got = AIC.get(key);
   if (!got) {
@@ -5764,6 +5781,7 @@ const rankPart = async (result, q, rs, type) => {
       })().finally(() => INFL.delete(key));
       INFL.set(key, run);
     }
+    if (pub) { RELB.delete(pub); RELB.set(pub, run.then((g) => (g ? { u: rs.map((r) => r.url), rel: g.rel } : null))); capM(RELB, 300); }
     const wait = rankWait(SPEED.rank);
     got = !wait ? null : await Promise.race([run, new Promise((r) => { const t = setTimeout(() => r(null), wait); if (t.unref) t.unref(); })]);
     if (!got) return;
@@ -6241,6 +6259,15 @@ export const routes = [
     async handler(req) {
       const p = new URL(req.url).searchParams;
       return new Response(JSON.stringify({ a: await archFind((p.get("u") || "").slice(0, 2000), p.get("pw") === "1") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
+    // task 69 slice 10 (i): the scores of this search's own rank run, for a first load that missed rankWait (page/02 relLate)
+    method: "get",
+    path: "/rel",
+    async handler(req) {
+      const g = await relBundle((new URL(req.url).searchParams.get("q") || "").slice(0, 300));
+      return jsonOut({ r: g ? g.u.map((u, i) => [u, g.rel[i]]).filter((x) => typeof x[1] === "number") : null });
     },
   },
   {
@@ -7938,8 +7965,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v321
-const CT_VER = "v321";
+// clean-titles v323
+const CT_VER = "v323";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -10884,12 +10911,32 @@ const aiAbout = (p) => FOLD == null || p > FOLD;
 // picture's short title may score lower overall): those keep the word rule only.
 const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
+// Task 69 slice 10 (i; Alex 2026-12-10: same input -> same page): a first load whose reranker missed rankWait has no
+// verdicts on the results (a reload reads them from the server's cache and folds). The page asks /rel once per search
+// (the same run's scores, waited for fully); when they arrive the results are judged again with them, so the first
+// load ends the way a reload draws it. Folds only more, never shows a folded result again.
+const RL = { key: "" };
+const relLate = (fresh) => {
+  const key = searchId();
+  if (RL.key === key || curType() !== "web" || fresh.some((el) => AIW.has(aiKey(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || "")))) return;
+  RL.key = key;
+  let q = ""; try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
+  if (!q || new URL(location.href).searchParams.get("page") > 1) return;
+  bridge("rel", { q }).then((j) => {
+    if (searchId() !== key || !j || !Array.isArray(j.r)) return;
+    for (const [u, p] of j.r) if (typeof p === "number") AIW.set(aiKey(u), { p, best: null });
+    RP = { key: "", n: 0, rel: [], core: null, txt: [] };
+    for (const el of document.querySelectorAll("#results-list > .result-item")) relPlanned.delete(el);
+    safe("rel", relPass);
+  }, () => {});
+};
 const relPass = () => {
   const list = document.getElementById("results-list");
   if (!list) return;
   const fresh = [...list.children].filter((el) => el.classList.contains("result-item") && !relPlanned.has(el));
   if (!fresh.length) return;
   const key = searchId();
+  if (RP.key !== key) relLate(fresh);
   if (RP.key !== key) RP = { key, n: 0, rel: [], core: null, txt: [] };
   // Forums: every thread stays (the user, v142); its own fold is per community (forumPass)
   if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
@@ -18507,21 +18554,33 @@ elock = asyncio.Lock()  # embedding model
 # probes). Within one priority the NEWEST goes first: after a few quick searches the one on screen is the last asked,
 # the older ones still finish (kept for back/reload) but never ahead of it. Was FIFO: the feed's ai.gl wait p50 4.0 s /
 # p90 13.3 s and ai.sum 4.9 / 19.5 s (v281) was the biggest part of the box's 3.7 s.
+# v323 (NEXT task 19): ...and it takes the GPU back. The feed (v321, aiw n 63): first p50 4.8 s, of it wait p50 1.85 s /
+# p90 7.8 s = the box waited for a whole answer already running (a probe at pri 2, or the search Alex just left), since
+# a model run was never stopped. Now a streamed run (it has a stop event) is stopped at its next token when an ask comes
+# that it would have let go first: a lower pri number, or a pri-0 ask for a NEWER search (t = when its search started,
+# so a stopped answer asking again never stops the newer one). The stopped stream ends with {"err": "Preempted"} and
+# the caller asks again (greedy: the same words; only the part past what it showed is new). acquire -> the pri of the
+# run holding the GPU when this ask came (-1 free): the feed's spd.ai.aiw held says what the box waits behind.
 class PLock:
-    def __init__(self): self.busy, self.q, self.n = False, [], 0
-    async def acquire(self, pri=1):
-        if not self.busy and not self.q: self.busy = True; return
-        f = asyncio.get_running_loop().create_future(); self.n += 1
-        heapq.heappush(self.q, (pri, -self.n, f))
+    def __init__(self): self.busy, self.q, self.cur = False, [], None
+    async def acquire(self, pri=1, job=None, t=None):
+        me = (pri, -(t if t is not None else time.time() * 1000), job)
+        if not self.busy and not self.q: self.busy = True; self.cur = me; return -1
+        c = self.cur
+        held = c[0] if c else -1
+        if c and c[2] is not None and not c[2].get("fin") and (pri < c[0] or (pri == 0 == c[0] and me[1] < c[1])): c[2]["pre"] = True; c[2]["stop"].set()
+        f = asyncio.get_running_loop().create_future()
+        heapq.heappush(self.q, (me[0], me[1], id(f), f, me))
         try: await f
         except asyncio.CancelledError:
             if f.done() and not f.cancelled(): self.release()  # handed the GPU just as the caller left: pass it on
             raise
+        return held
     def release(self):
         while self.q:
-            f = heapq.heappop(self.q)[2]
-            if not f.done(): f.set_result(True); return
-        self.busy = False
+            e = heapq.heappop(self.q)
+            if not e[3].done(): self.cur = e[4]; e[3].set_result(True); return
+        self.busy, self.cur = False, None
 clock = PLock()
 lock = asyncio.Lock()   # image model
 rlock = asyncio.Lock()  # reranker
@@ -18665,7 +18724,9 @@ async def chat_route(body: dict):
     n = max(16, min(800, int(body.get("max_tokens") or 300)))
     try: pri = max(0, min(2, int(body.get("pri", 1))))
     except Exception: pri = 1
-    if body.get("stream"): return StreamingResponse(chat_stream(msgs, n, pri, t0), media_type="application/x-ndjson")
+    try: tj = float(body["t"]) if body.get("t") is not None else None
+    except Exception: tj = None
+    if body.get("stream"): return StreamingResponse(chat_stream(msgs, n, pri, t0, tj), media_type="application/x-ndjson")
     await clock.acquire(pri)
     try:
         t1 = time.perf_counter()
@@ -18677,13 +18738,14 @@ async def chat_route(body: dict):
     # lookup decoding in use (the feed's spd.ai shows ms per token before/after)
     return {"text": text, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "toks": toks, "lookup": used}
 
-async def chat_stream(msgs, n, pri, t0):
+async def chat_stream(msgs, n, pri, t0, tj=None):
     loop = asyncio.get_running_loop()
     q, stop, st = asyncio.Queue(), threading.Event(), {}
-    await clock.acquire(pri)
+    job = {"stop": stop, "pre": False}
+    held = await clock.acquire(pri, job, tj)
     t1 = time.perf_counter()
     def run():
-        try: chat(msgs, n, emit=lambda d: loop.call_soon_threadsafe(q.put_nowait, d), stop=stop); st.update(toks=CH_STAT["toks"], used=CH_STAT["used"])
+        try: chat(msgs, n, emit=lambda d: loop.call_soon_threadsafe(q.put_nowait, d), stop=stop); job["fin"] = True; st.update(toks=CH_STAT["toks"], used=CH_STAT["used"])
         except Exception as e: loop.call_soon_threadsafe(q.put_nowait, e)
         finally: loop.call_soon_threadsafe(q.put_nowait, None)
     fut = loop.run_in_executor(None, run)
@@ -18696,8 +18758,9 @@ async def chat_stream(msgs, n, pri, t0):
             if isinstance(d, Exception): yield json.dumps({"err": type(d).__name__}) + "\n"; return
             if first is None: first = round((time.perf_counter() - t1) * 1000)
             yield json.dumps({"d": d}) + "\n"
+        if job["pre"]: yield json.dumps({"err": "Preempted"}) + "\n"; return
         t2 = time.perf_counter()
-        yield json.dumps({"end": 1, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "first": first, "toks": st.get("toks", 0), "lookup": st.get("used", False)}) + "\n"
+        yield json.dumps({"end": 1, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "first": first, "toks": st.get("toks", 0), "lookup": st.get("used", False), "held": held}) + "\n"
     finally:
         stop.set()  # the reader left (or the answer is done): the model stops writing
 
@@ -18726,7 +18789,7 @@ for i in $(docker images ct-vision --format '{{.Repository}}:{{.Tag}}'); do [ "$
 echo "ct-vision ready: $TAG"
 
 '@).Replace("`r", ""))
-[IO.File]::WriteAllText("$vd\tag", "668232de352f")
+[IO.File]::WriteAllText("$vd\tag", "f772a9dcc58a")
 if ($ctPodman) {
 # Faster start after a restart: at sign-in the podman machine starts, the GPU list for containers is refreshed (driver
 # updates), and every container with a restart policy starts again (podman has no always-on daemon to do it)
@@ -18839,7 +18902,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v321): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v323): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -3321,13 +3321,15 @@ export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null
 // v282 (NEXT task 42): the same chat, streamed (ct-vision /chat stream:true, NDJSON). onText(piece) for each piece as
 // the model writes it. pri: 0 = someone is looking at it (jumps ahead of facts and background asks on the GPU).
 // firstMs = no first words by then (queued behind a long answer, stuck) -> given up; ms = a stall between pieces.
+// since (v323) = when the search started (epoch ms): among pri-0 asks the newest search goes first and stops an older one
+// already writing (why "Preempted": ask again, it waits behind the newer answer)
 // -> {ok: true, meta} at the end, or {ok: false, why, got} (got = some text already came: the caller keeps it)
-export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000 } = {}) => {
+export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000, since = null } = {}) => {
   if (Date.now() < visDownUntil) return { ok: false, why: "down", got: false };
   const ac = new AbortController();
   let t = setTimeout(() => ac.abort(), firstMs), got = false;
   try {
-    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true }), signal: ac.signal });
+    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true, ...(since != null ? { t: since } : {}) }), signal: ac.signal });
     if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -4843,14 +4845,15 @@ const aiwRun = async (job) => {
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
   const n = job.f ? 160 : sz.n;
   let meta = null;
-  for (let k = 0; k < 2 && !meta; k++) {
+  // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
+  for (let k = 0, p = 0; k < 2 && !meta; k++) {
     let a = "";
     if (k) job.retry = true;
     if (!job.sent) job.sent = Date.now() - job.t0;
     // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2 }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0 }); // v321: probe searches never queue ahead of a person's answer
     if (r.ok) meta = r.meta;
-    else job.why = r.why;
+    else { job.why = r.why; if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; } }
   }
   if (!meta && !job.raw) {
     // last route: ai-summary's own model, when it has one (not streamed)
@@ -4866,6 +4869,10 @@ const aiwRun = async (job) => {
   if (!job.f) { const z = S.sizes[job.size] || (S.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
   const o = SPDS.ai.aiw || (SPDS.ai.aiw = { n: 0, look: 0 });
   o.n++; if (meta && meta.lookup) o.look++;
+  // v323: held = what the answer waited behind on the GPU (-1 nothing, 0 another person's answer, 1 facts, 2 probes);
+  // pre = answers stopped for a newer search's (they finish after it: Alex had left them, so no timings from them)
+  if (meta && meta.held != null) { const h = o.held || (o.held = {}); h[meta.held] = (h[meta.held] || 0) + 1; }
+  if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
   if (job.first) spdPush(o, "first", job.first);
   // v321 (task 83 d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
   if (job.sent != null) spdPush(o, "sent", job.sent);

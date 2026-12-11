@@ -43,13 +43,15 @@ export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null
 // v282 (NEXT task 42): the same chat, streamed (ct-vision /chat stream:true, NDJSON). onText(piece) for each piece as
 // the model writes it. pri: 0 = someone is looking at it (jumps ahead of facts and background asks on the GPU).
 // firstMs = no first words by then (queued behind a long answer, stuck) -> given up; ms = a stall between pieces.
+// since (v323) = when the search started (epoch ms): among pri-0 asks the newest search goes first and stops an older one
+// already writing (why "Preempted": ask again, it waits behind the newer answer)
 // -> {ok: true, meta} at the end, or {ok: false, why, got} (got = some text already came: the caller keeps it)
-export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000 } = {}) => {
+export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000, since = null } = {}) => {
   if (Date.now() < visDownUntil) return { ok: false, why: "down", got: false };
   const ac = new AbortController();
   let t = setTimeout(() => ac.abort(), firstMs), got = false;
   try {
-    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true }), signal: ac.signal });
+    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true, ...(since != null ? { t: since } : {}) }), signal: ac.signal });
     if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
