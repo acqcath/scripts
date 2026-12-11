@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 01:58 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:09 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 88: RANKING REWORK, big work (gate first). Alex 2026-12-11 "i want u to rework this thing entirely" ... "can it…. Started Fri 01:33 ET, done by about Fri 02:33 ET.
+- Task 88: RANKING REWORK, big work (gate first). Alex 2026-12-11 "i want u to rework this thing entirely" ... "can it…. Started Fri 02:09 ET, done by about Fri 03:09 ET.
 
 ## Queued next
 
@@ -18,6 +18,7 @@ Nothing.
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **rank** · task 86 (waiting): [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…
 - **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs v327 numbers in…
+- **rank** · task 91 (waiting): MAKE ANTI-SEO WORK BETTER (Alex 2026-12-11: if something is ineffective, explore improving it, not just keep…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 87 (waiting): Task 83 part 2 (GATE v285/v321): v320 feed at aiw n 31: first p50 7.1 s / p90 13 s, done p50 10 s, wait p50…
