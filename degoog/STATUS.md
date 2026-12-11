@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:16 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:22 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,25 +8,25 @@ Updated Fri 02:16 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 88: RANKING REWORK, big work (gate first). Alex 2026-12-11 "i want u to rework this thing entirely" ... "can it…. Started Fri 02:14 ET, done by about Fri 03:14 ET.
+- Task 90: Flight card, from a live try 2026-12-11: (a) the FlightAware link (answers.js, both the pattern answer and…. Started Fri 02:19 ET, done by about Fri 03:19 ET.
+- Task 79: SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…. Started Fri 02:17 ET, done by about Fri 03:17 ET.
 
 ## Queued next
 
-- **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
+- **all** · task 92 (ready): SPEED PASS part 2 (task 79 slices left, opus, gated in GATE v330): v330 shipped the minified page script…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
-- **rank** · task 86 (waiting): [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…
-- **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs v327 numbers in…
+- **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs the v327…
 - **rank** · task 91 (waiting): MAKE ANTI-SEO WORK BETTER (Alex 2026-12-11: if something is ineffective, explore improving it, not just keep…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 87 (waiting): Task 83 part 2 (GATE v285/v321): v320 feed at aiw n 31: first p50 7.1 s / p90 13 s, done p50 10 s, wait p50…
-- **topbox** · task 90 (ready): Flight card, from a live try 2026-12-11: (a) the FlightAware link (answers.js, both the pattern answer and…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
 
+- Fri 01:50 ET · v329 · UTC task 88: ranking rework: order = Google's own + named-site lift + anti-SEO applied once on the server (lists, auto-Lowered, page signs; Alex's 06:55 addendum) + relLead; agree/social/stale/Prefer/Lower/forum…
 - Fri 01:40 ET · v327 · UTC task 85: Round 5 slice 11: song Listen / film Watch icons from the results, svcLinks; headless look not checked in sandbox
 - Fri 01:09 ET · v326 · UTC task 69: CLOSED. Web video channels waited for while rank runs, no added wait. Speed not worse after the v283 hedge: feed v325 web box p50 phone 1.6 s / PC 3.3 s (v281: 2.4 / 3.7). Dropped: widen past WIDE_MS…
 - Fri 00:49 ET · v325 · UTC task 69: no code: late featured snippet rejected, page draws no quoted snippet since v187; widen + Web video re-plan routes written in task 69
@@ -34,11 +34,10 @@ Updated Fri 02:16 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 23:29 ET · v324 · UTC task 69: slice 11: flaky test/determinism named cause = property order only, test sorts keys; open: late featured snippet, widen past WIDE_MS, Web video stacking
 - Thu 23:13 ET · v323 · UTC task 19: feed read, ntfy.sh works now: (a) lookup runs on the PC, look 1142/1162; (b) it doesn't pay at p50, mpt 23 vs mptOff 24 ms/token (p90 68 vs 105): static cache + torch.compile weighed in GATE v323,…
 - Thu 21:35 ET · v322 · UTC task 69: slice 10: late reranker scores fold like a reload via /rel
-- Thu 21:24 ET · v321 · UTC task 83: feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2
 
 ## PC
 
-Last status post Fri 01:21 ET, version v327.
+Last status post Fri 02:18 ET, version v329.
 
 ## Measurements
 
