@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 04:10 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 04:18 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,12 +8,11 @@ Nothing.
 
 ## Running now
 
+- Task 112: AUDIT FIX 3/11, wrong answers and silent failures: B4, B5, B7, B12. Details: degoog/wip/audit/PLAN.md ids +…. Started Fri 04:17 ET, done by about Fri 04:27 ET.
 - Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 04:09 ET, done by about Fri 04:20 ET.
-- Task 111: AUDIT FIX 2/11, feed trust (B2). Decided by control: the PC signs its posts with a private key that stays on…. Started Fri 04:08 ET, done by about Fri 04:18 ET.
 
 ## Queued next
 
-- **audit** · task 112 (ready): AUDIT FIX 3/11, wrong answers and silent failures: B4, B5, B7, B12. Details: degoog/wip/audit/PLAN.md ids +…
 - **audit** · task 113 (ready): AUDIT FIX 4/11, one dead-code release: R1, R2, R3 and their tests; fixes B6's false claim. Keep what open…
 - **audit** · task 114 (ready): AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 115 (ready): AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…
@@ -33,24 +32,15 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 04:13 ET · v347 · task 111: B2 feed trust: status/stats posts Ed25519-signed on the PC, ctl.py/status.py verify via feedverify.py against FEED-PUB.md and drop unsigned/stale; shot topic now derived from the PC key (SA17);…
 - Fri 04:04 ET · v346 · reports: updateIssue "Requested Clipboard operation did not succeed", sent twice: the install finished but its last Set-Clipboard threw in the background job; every Set-Clipboard in degoog/*.ps1 is now…
 - Fri 03:51 ET · v343 · task 109: done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added
 - Fri 03:49 ET · v344 · task 110: B1 relay `..`, B3 import dedupe, B8 rankWait+hedge, B9 retire Lane-Log, B11 SB20 learn.json; SB21 not a bug: persShadow body is synchronous, persDrop can't interleave
 - Fri 03:44 ET · v342 · task 99: drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test
 - Fri 03:24 ET · v339 · task 97: 'degoog control' now starts from one command, ctl.sh: 10-13k characters loaded at start, was 56.5k+ (before: CLAUDE.md 5.6k, CONTROL.md 9.4k, NEXT.md 36.9k, git log + feed 4.6k; after: CLAUDE.md 4k,…
 - Fri 03:18 ET · v338 · task 100: report box: Brainstorm / Fix now toggles replace the 4 chips, none = fix now; each report carries `glance` full box text, `unshown` fetched-not-shown fields, `srvWhy` server WHY log, ctx.why now kept
-- Fri 03:14 ET · v337 · task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
 - Fri 03:14 ET · v341 · task 95: GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built
 
 ## PC
 
-Last status post Fri 04:08 ET, version v346.
-
-## Measurements
-
-The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
-
-- probe.m54: `{"v":"v1","n":3,"something":"music.apple.com 98|thebeatles.com 97|open.spotify.com 97|beatlesebooks.com 97|youtube.com 94|paulinoposada.github.io 94|musixmatch.com 94|youtube.com 90","zen password manager":"reddit.com 100|zenproducts.ai 100|zenyourden.com 100|facebook.com 100|zenpasswords.com 100|fosstodon.org 100|1password.community 99|github.com 99","how to play blu ray movies":"pcmag.com 100|acrok.com 100|discussion.fedoraproject.org 100|ign.com 100|popsci.com 100|youtube.com 100|dvdcreator.wondershare.com 100|youtube.com 100"}`
-- probe.m65: `{"v":"v1","n":32,"img":768,"pct":"off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0","mx":0.019}`
-- probe.m75: `{"v":"v2","n":38,"ok":30,"g":6,"gb":{"recieve pakage":"t3c6:recieve","restraunt near":"t0c1:restraunt","dyabeetus diet":"t8c0:dyabeetus","loose weight f":"common:loose","where to by sh":"short:by"},"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking b:t3c6:recieve","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album","seperate bank acount":"ok g:- d:separate bank account","restraunt near times square":"x g:restaurant near times square d:restraunt near times square b:t0c1:restraunt","begginer guitar chords":"ok g:- d:beginner guitar chords","neccessary vitamins":"ok g:- d:necessary vitamins","fonetic alphabet":"ok g:- d:phonetic alphabet","sikology degree":"x g:sociology degree d:skiology degree","fizzics formulas":"x g:- d:fizzics formulas","newmonia symptoms":"ok g:- d:pneumonia symptoms","dyabeetus diet":"x g:diabeetus diet d:dyabeetus diet b:t8c0:dyabeetus","facebok login":"ok g:- d:facebook login","youtbue music":"ok g:- d:youtube music","amazom prime video":"ok g:- d:amazon prime video","spotfiy premium":"ok g:- d:spotify premium","wikipeida einstein":"ok g:- d:wikipedia einstein","how tomake pancakes":"ok g:- d:how to make pancakes","airpodspro case":"ok g:- d:airpods pro case","play station 5 price":"ok g:- d:playstation 5 price","loose weight fast":"x g:lose weight fast d:loose weight fast b:common:loose","peace of cake meaning":"x g:- d:peace of cake meaning","where to by shoes":"x `
-- probe.m95: `{"v":1,"st":"rec 0/20","rec":0,"runs":0,"hf":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null}}`
+No post on the status feed in the last 12 hours.
