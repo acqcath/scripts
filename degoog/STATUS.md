@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 01:14 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 01:20 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Updated Fri 01:14 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; converter…. Started Fri 01:14 ET, done by about Fri 02:14 ET.
+Nothing running.
 
 ## Queued next
 
@@ -24,6 +24,7 @@ Updated Fri 01:14 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Fri 01:40 ET · v327 · UTC task 85: Round 5 slice 11: song Listen / film Watch icons from the results, svcLinks; headless look not checked in sandbox
 - Fri 01:09 ET · v326 · UTC task 69: CLOSED. Web video channels waited for while rank runs, no added wait. Speed not worse after the v283 hedge: feed v325 web box p50 phone 1.6 s / PC 3.3 s (v281: 2.4 / 3.7). Dropped: widen past WIDE_MS…
 - Fri 00:49 ET · v325 · UTC task 69: no code: late featured snippet rejected, page draws no quoted snippet since v187; widen + Web video re-plan routes written in task 69
 - Fri 00:40 ET · v325 · UTC task 85: Round 5 slice 10: currency card gets its 30D/1Y/5Y chart from the ECB history kept on the PC (server /fxh, fxh.json), crosshair shows that day's rate in the rule line, change % beside the chips;…
@@ -31,7 +32,6 @@ Updated Fri 01:14 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 23:13 ET · v323 · UTC task 19: feed read, ntfy.sh works now: (a) lookup runs on the PC, look 1142/1162; (b) it doesn't pay at p50, mpt 23 vs mptOff 24 ms/token (p90 68 vs 105): static cache + torch.compile weighed in GATE v323,…
 - Thu 21:35 ET · v322 · UTC task 69: slice 10: late reranker scores fold like a reload via /rel
 - Thu 21:24 ET · v321 · UTC task 83: feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2
-- Thu 20:45 ET · v320 · UTC task 69: slice 9: late video channels restack the Videos grid like a reload; lane.sh stamp_of read the last of doubled claim stamps
 
 ## PC
 
