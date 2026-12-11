@@ -455,7 +455,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persHas` :284
   - `persSet` :285
 
-## server/10-pers.js (524 lines)
+## server/10-pers.js (520 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
   - `PERS_GATE` :25
   - `persTier` :27
@@ -489,21 +489,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `persGate` :386
   - `persProve` :388
   - `_persGateReset` :389
-  - `splitSeen` :392
-  - `persSplit` :393
-- **M4: live, behind the replay gate, proven again by team-draft interleaving** :395
-  - `ilWins` :408
-  - `persLiveModel` :419
-  - `losing` :437
-  - `sittingCtx` :439
-  - `teamDraft` :446
-  - `persLive` :460
-  - `persRefind` :486
-  - `persLiveReady` :494
-  - `_persLiveSet` :495
-  - `persLiveFrom` :496
-- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :498
-  - `proveFrom` :510
+- **M4: live, behind the replay gate, proven again by team-draft interleaving** :391
+  - `ilWins` :404
+  - `persLiveModel` :415
+  - `losing` :433
+  - `sittingCtx` :435
+  - `teamDraft` :442
+  - `persLive` :456
+  - `persRefind` :482
+  - `persLiveReady` :490
+  - `_persLiveSet` :491
+  - `persLiveFrom` :492
+- **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :494
+  - `proveFrom` :506
 
 ## server/11-aiw.js (171 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
@@ -521,88 +519,78 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :163
   - `aiwStatus` :170
 
-## server/11-rank.js (889 lines)
+## server/11-rank.js (709 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
-  - `sidesParse` :32
-  - `resText` :41
-  - `resIn` :42
-  - `cached` :44
-  - `shapeFor` :45
-  - `askFor` :53
-  - `sumFor` :70
-  - `glNums` :108
-  - `glFold` :110
-  - `glanceParse` :111
-  - `glAsks` :180
-  - `glAsk` :186
-  - `glanceFor` :196
-  - `sidesFor` :217
-  - `sideWait` :233
-  - `speedAdd` :238
-  - `median` :239
-- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :240
-  - `spdAi` :252
-  - `spdPush` :260
-  - `pct` :261
-  - `spdHook` :262
-  - `spdPage` :271
-  - `spdPred` :290
-  - `predSum` :305
-  - `spdSum` :311
-  - `spdStatus` :312
-  - `rankSample` :318
-  - `rankWait` :319
-  - `dictDrop` :323
-  - `qOnlyDrop` :337
-  - `answerFirst` :343
-  - `globalThis.__ctResults` :355
-- **Video channels (v164)** :427
-  - `ytId` :435
-  - `chOf` :445
-  - `chWith` :459
-  - `chFor` :470
-- **Thin Web results look wider (v160)** :476
-  - `relaxQ` :485
-  - `aiOnTopic` :493
-  - `widen` :494
-- **Google's order leads (v153)** :524
-  - `queryIntent` :554
-  - `leadHost` :563
-  - `engPos` :564
-  - `siteName` :566
-  - `leadScore` :567
-  - `googleLead` :605
-  - `logit` :624
-  - `relLead` :625
-  - `leadStatus` :647
-- **Engine health from your own searches (v152)** :649
-  - `engFailing` :655
-  - `engAdd` :656
-  - `engStatus` :670
-  - `ctResults` :676
-  - `ctResults0` :681
-  - `kpMake` :737
-  - `kpbPut` :747
-  - `kpbPend` :751
-  - `kpbOpen` :752
-  - `kpBundle` :755
-  - `capM` :766
-  - `meanSeed` :767
-  - `meanKey` :768
-  - `meanFor` :769
-  - `meanQual` :784
-  - `globalThis.__ctQ` :798
-  - `globalThis.__ctPre` :801
-  - `fixWith` :817
-  - `prbPut` :829
-  - `prodBundle` :830
-  - `prodWith` :835
-  - `relBundle` :849
-  - `rankPart` :855
+  - `resText` :28
+  - `resIn` :29
+  - `cached` :31
+  - `shapeFor` :32
+  - `askFor` :40
+  - `sideWait` :62
+  - `speedAdd` :67
+  - `median` :68
+- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :69
+  - `spdPush` :80
+  - `pct` :81
+  - `spdHook` :82
+  - `spdPage` :91
+  - `spdPred` :110
+  - `predSum` :125
+  - `spdSum` :131
+  - `spdStatus` :132
+  - `rankSample` :138
+  - `rankWait` :139
+  - `dictDrop` :143
+  - `qOnlyDrop` :157
+  - `answerFirst` :163
+  - `globalThis.__ctResults` :175
+- **Video channels (v164)** :247
+  - `ytId` :255
+  - `chOf` :265
+  - `chWith` :279
+  - `chFor` :290
+- **Thin Web results look wider (v160)** :296
+  - `relaxQ` :305
+  - `aiOnTopic` :313
+  - `widen` :314
+- **Google's order leads (v153)** :344
+  - `queryIntent` :374
+  - `leadHost` :383
+  - `engPos` :384
+  - `siteName` :386
+  - `leadScore` :387
+  - `googleLead` :425
+  - `logit` :444
+  - `relLead` :445
+  - `leadStatus` :467
+- **Engine health from your own searches (v152)** :469
+  - `engFailing` :475
+  - `engAdd` :476
+  - `engStatus` :490
+  - `ctResults` :496
+  - `ctResults0` :501
+  - `kpMake` :557
+  - `kpbPut` :567
+  - `kpbPend` :571
+  - `kpbOpen` :572
+  - `kpBundle` :575
+  - `capM` :586
+  - `meanSeed` :587
+  - `meanKey` :588
+  - `meanFor` :589
+  - `meanQual` :604
+  - `globalThis.__ctQ` :618
+  - `globalThis.__ctPre` :621
+  - `fixWith` :637
+  - `prbPut` :649
+  - `prodBundle` :650
+  - `prodWith` :655
+  - `relBundle` :669
+  - `rankPart` :675
 
-## server/12-routes.js (868 lines)
+## server/12-routes.js (842 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -631,53 +619,50 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/seen` :300
   - route `/shape` :306
   - route `/askai` :312
-  - route `/glance` :318
-  - route `/sumai` :332
-  - route `/aiw` :340
-  - route `/sides` :346
-  - route `/speed` :352
-  - route `/cut` :358
-  - route `/rank` :364
-  - route `/near` :375
-  - route `/fix` :385
-  - route `/qs` :406
-  - route `/relay` :420
-  - route `/sites` :440
-  - route `/why` :458
-  - route `/wd` :463
-  - route `/product` :472
-  - route `/qv` :488
-  - route `/qvs` :496
-  - route `/arch` :505
-  - route `/rel` :514
-  - route `/ch` :523
-  - route `/kp` :530
-  - route `/kpvs` :540
-  - route `/ctx` :551
-  - route `/sports` :562
-  - route `/wx` :571
-  - route `/pkg` :580
-  - route `/flt` :589
-  - route `/dict` :598
-  - route `/dicta` :607
-  - route `/fxh` :616
-  - route `/stk` :629
-  - route `/cmu` :637
-  - route `/eol` :645
-  - route `/aiimg` :655
-  - route `/seo` :665
-  - route `/history` :676
-  - route `/import` :686
-  - route `/delete` :692
-  - route `/refind` :698
-  - route `/rec` :704
-  - route `/prefs` :709
-  - route `/spd` :715
-  - route `/rkp` :721
-  - route `/perf` :727
-  - route `/learn` :743
-  - route `/yt` :756
-  - route `/hd` :766
+  - route `/aiw` :320
+  - route `/speed` :326
+  - route `/cut` :332
+  - route `/rank` :338
+  - route `/near` :349
+  - route `/fix` :359
+  - route `/qs` :380
+  - route `/relay` :394
+  - route `/sites` :414
+  - route `/why` :432
+  - route `/wd` :437
+  - route `/product` :446
+  - route `/qv` :462
+  - route `/qvs` :470
+  - route `/arch` :479
+  - route `/rel` :488
+  - route `/ch` :497
+  - route `/kp` :504
+  - route `/kpvs` :514
+  - route `/ctx` :525
+  - route `/sports` :536
+  - route `/wx` :545
+  - route `/pkg` :554
+  - route `/flt` :563
+  - route `/dict` :572
+  - route `/dicta` :581
+  - route `/fxh` :590
+  - route `/stk` :603
+  - route `/cmu` :611
+  - route `/eol` :619
+  - route `/aiimg` :629
+  - route `/seo` :639
+  - route `/history` :650
+  - route `/import` :660
+  - route `/delete` :666
+  - route `/refind` :672
+  - route `/rec` :678
+  - route `/prefs` :683
+  - route `/spd` :689
+  - route `/rkp` :695
+  - route `/perf` :701
+  - route `/learn` :717
+  - route `/yt` :730
+  - route `/hd` :740
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -708,36 +693,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kindCut` :211
   - `kindYes` :214
 
-## server/14-etrial.js (235 lines)
-  - `etrFile` :24
-  - `etrGroupOf` :57
-  - `etrKey` :59
-  - `etrKeep` :63
-  - `etrMetrics` :65
-  - `_setEtrDegoog` :82
-  - `etrDegoog` :83
-  - `etrDefaults` :110
-  - `etrSleep` :115
-  - `etrInstall` :118
-  - `etrSettings` :132
-  - `etrialRun` :134
-  - `normalizeRepo` :231
-  - `etrialAfterEval` :233
-  - `etrialStatus` :234
-
-## server/15-ladder.js (69 lines)
-  - `ladNew` :13
-  - `ladPush` :16
-  - `ladWords` :17
-  - `ladText` :18
-  - `ladBlocked` :25
-  - `ladSign` :27
-  - `ladPage` :28
-  - `ladStep` :40
-  - `ladderKick` :58
-  - `ladderQueue` :66
-  - `ladSum` :67
-  - `ladderStatus` :68
+## server/14-etrial.js (34 lines)
+  - `_setEtrDegoog` :6
+  - `etrDegoog` :7
 
 ## server/15-rk.js (99 lines)
   - `rkNew` :23
@@ -756,43 +714,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkSum` :97
   - `rkStatus` :98
 
-## server/16-actw.js (74 lines)
-  - `_actwSet` :32
-  - `actWords` :34
-  - `actwAdd` :44
-  - `actwLoop` :51
-  - `actwKick` :68
-  - `actwStatus` :69
-
-## server/16-probe.js (236 lines)
-  - `prNorm` :38
-  - `_probeSet` :43
-  - `probeKind` :46
-  - `probeMark` :53
-  - `ctrFile` :58
-  - `ctrSnap` :59
-  - `ctrPut` :60
-  - `ctrApply` :61
-  - `ctrWrite` :75
-  - `ctrSave` :77
-  - `ctrLoad` :78
-  - `prSleep` :81
-  - `prIdle` :82
-  - `probeSearch` :83
-  - `probeRun` :88
-  - `measTypo` :151
-  - `measNew` :159
-  - `_measReset` :161
-  - `measPut` :162
-  - `measHost` :163
-  - `measSearch` :164
-  - `measScore` :169
-  - `measTop` :171
-  - `measImg` :177
-  - `measRun` :192
-  - `measStatus` :222
-  - `probeKick` :230
-  - `probeStatus` :235
+## server/16-probe.js (125 lines)
+  - `prNorm` :13
+  - `_probeSet` :16
+  - `probeKind` :19
+  - `probeMark` :26
+  - `ctrFile` :31
+  - `ctrSnap` :32
+  - `ctrPut` :33
+  - `ctrApply` :34
+  - `ctrWrite` :45
+  - `ctrSave` :47
+  - `ctrLoad` :48
+  - `prSleep` :51
+  - `prIdle` :52
+  - `measTypo` :81
+  - `measNew` :87
+  - `_measReset` :89
+  - `measPut` :90
+  - `measSearch` :91
+  - `measRun` :96
+  - `measStatus` :113
+  - `probeKick` :119
+  - `probeStatus` :124
 
 ## server/17-thumbs.js (103 lines)
   - `thDir` :15
@@ -1109,7 +1053,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :253
   - `groups` :266
 
-## page/09-answers.js (1494 lines)
+## page/09-answers.js (1462 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -1202,12 +1146,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwFollow` :1289
   - `endOf` :1334
   - `ansPass` :1339
-  - `glLabel` :1426
-  - `within` :1431
-  - `snipWait` :1432
-  - `glanceAsk` :1440
-  - `ansCopy` :1457
-  - `onlyPass` :1471
+  - `within` :1423
+  - `ansCopy` :1425
+  - `onlyPass` :1439
 
 ## page/10-panels.js (487 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2

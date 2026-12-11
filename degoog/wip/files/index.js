@@ -1357,7 +1357,7 @@ const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWe
 // ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
 // A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
 // with a robot check: an anti-bot challenge (Cloudflare, Akamai, PerimeterX, DataDome, Imperva: their page title or
-// challenge script) or, when the result's title is known, a page title sharing no word with it (ladder v195 rule).
+// challenge script) or, when the result's title is known, a page title sharing no word with it.
 // Blocked hosts are remembered in memory only and not fetched again until the median gap between their blocks has
 // passed (one block so far: 30 min); any real answer from the host forgets it. Their results still show as usual,
 // cards keep using the engines' snippets, and the product panel reads the next result pages in their place.
@@ -4428,7 +4428,7 @@ export const persSet = (on) => {
 // - a sitting ends at a gap read the same way from your own gaps between searches (no clear split: each search
 //   stands alone); the same search repeated within a sitting counts once.
 // Never: adds or removes results, moves across Google-lead tiers (pictures, Prefer, Normal, Lower stay in their tier),
-// boosts Wikipedia, boosts on a search whose results disagree (sidesFor split), learns from a reordered impression.
+// boosts Wikipedia, learns from a reordered impression.
 // Proof (Dou, Song, Wen, WWW 2007 log replay): every finished search with a kept result is re-ranked using only the
 // history before it; win = the kept result ranks higher than in Google's order, loss = lower. On when the share of wins
 // is above one half with 95% posterior probability (the same rule anti-SEO uses). Status: counts only.
@@ -4798,10 +4798,6 @@ export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/$
 // pers.prove: per-rule wins/losses from the recorder (proveFrom) + layout learning and the cutoff's A/B (F6)
 const persProve = () => { const lp = layoutProve(); return { ...(PROVE || {}), layout: lp.layout, cut: lp.cut, flag: [...((PROVE && PROVE.flag) || []), ...lp.flag] }; };
 export const _persGateReset = () => { PGATE = null; };
-// sidesFor answers, remembered per search (no boost where credible sources disagree)
-const SPLIT = new Map();
-export const splitSeen = (q, v) => { const k = String(q || "").toLowerCase(); SPLIT.delete(k); SPLIT.set(k, !!(v && v.split)); while (SPLIT.size > 500) SPLIT.delete(SPLIT.keys().next().value); };
-export const persSplit = (q) => !!SPLIT.get(String(q || "").toLowerCase());
 
 // ===== M4: live, behind the replay gate, proven again by team-draft interleaving =====
 // Once the replay gate is on (persGate live), a page-1 Web search whose personalized order differs from Google's is
@@ -4872,7 +4868,7 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   if (!PERSONAL || !PM || !gateRead().on || !result || !Array.isArray(result.results)) return null;
   if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return null;
   const q = normQ(query);
-  if (!q || String(query).trim().startsWith("!") || persSplit(query) || !persIntent(query)) return null;
+  if (!q || String(query).trim().startsWith("!") || !persIntent(query)) return null;
   if (result.ctMeant || result.ctFix || result.ctMeanings || result.ctPills) return null; // a meaning pill / correction is on: Google's order stands
   const { M, H } = PM;
   if (!M.K) return null;
@@ -5129,19 +5125,6 @@ export const shapeParse = (k, txt, nres) => {
   if (k === "chart") { const b = (Array.isArray(j.bars) ? j.bars : []).filter((r) => Array.isArray(r) && r.length >= 2 && Number.isFinite(+r[1]) && +r[1] >= 0).map((r) => [cell(r[0], 40), +r[1]]).filter((r) => r[0]).slice(0, 8); return b.length >= 2 && b.some((r) => r[1] > 0) ? { k, unit: cell(j.unit, 20), bars: b, src } : null; }
   return null;
 };
-const SIDES_SYS = "You check whether credible sources disagree about the answer to a search question. Use ONLY the numbered search results given. " +
-  "Say split only when at least one credible result (an expert, official, scientific or established news source) on EACH side clearly states a conflicting answer; " +
-  "different emphasis, extra detail or one fringe page is not a split. JSON only: {\"split\": false} or " +
-  '{"split": true, "a": {"claim": "one short sentence", "src": [result numbers]}, "b": {"claim": "one short sentence", "src": [result numbers]}}';
-export const sidesParse = (txt, nres) => {
-  const m = /\{[\s\S]*\}/.exec(String(txt || ""));
-  if (!m) return null;
-  let j; try { j = JSON.parse(m[0]); } catch { return null; }
-  if (j.split !== true) return { split: false };
-  const side = (x) => { const src = [...new Set((x && Array.isArray(x.src) ? x.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < nres))].slice(0, 3); const claim = cell(x && x.claim, 200); return claim && src.length ? { claim, src } : null; };
-  const a = side(j.a), b = side(j.b);
-  return a && b && !a.src.some((i) => b.src.includes(i)) ? { split: true, a, b } : { split: false };
-};
 const resText = (rs) => rs.map((r, i) => `${i + 1}. ${cell(r.t, 200)} (${(() => { try { return new URL(r.u).hostname.replace(/^www\./, ""); } catch { return ""; } })()}): ${cell(r.s, 400)}`).join("\n");
 const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t: String((r && r.t) || ""), s: String((r && r.s) || ""), u: /^https?:\/\//.test(String((r && r.u) || "")) ? String(r.u) : "" })).filter((r) => r.t && r.u);
 const SHC = new Map();
@@ -5166,164 +5149,6 @@ export const askFor = async (b) => {
   const t = await aiAsk(msgs, 300);
   return t == null ? null : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 1200) || null;
 };
-// The snippet's ✦ AI switch (v161 ⚑: "there should always be an option to switch snippet to ai"): the search answered
-// by ai-summary's model from the top results, in the snippet's own three lines. No gibberish check (v180 ⚑: "can the
-// card just show real results no gibberish check ... its just ruining results"): the model always answers from the
-// results. b = {q, r: results} -> text or null (no model); cached per search words (task 49).
-const SUM_SYS = "You write the answer box at the top of a search results page. Using the search results below first (and what you know when they don't settle it), answer or explain the search in at most 3 short sentences of plain text: no markdown, no lists, no preamble, no mention of 'the results'.";
-export const sumFor = (b) => {
-  const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
-  if (!q) return Promise.resolve(null);
-  // Task 49 (speed): one summary per search words, like glanceFor: the page's /sumai always joins the run its /glance
-  // miss started, even when its top results moved in between (by URLs it started a second model run, queued behind
-  // the first: ~2x the wait on exactly the searches that already waited for a glance miss)
-  return cached(`sum|${q.toLowerCase()}`, async () => {
-    const t0 = Date.now(), meta = {};
-    const t = await aiAsk([{ role: "system", content: SUM_SYS }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220, meta);
-    if (t != null && !probeKind(q)) { speedAdd(SPEED.sum, Date.now() - t0); spdAi("sum", meta); } // v213: the top box's AI summary time (after a glance miss)
-    return t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
-  }).then((v) => v || null);
-};
-// ===== At a glance (v186; formats v188): the model reads the top results and fills the top box in the format that fits
-// the search (the design canvas "degoog snippet formats": direct answer, entity, steps/fix, X vs Y, recipe, place,
-// word, software, best-X, news, contested, other), each with its own fields. Grounded: only what the results state;
-// every number in every field must be in the results' text (glanceParse drops the field otherwise), a command must
-// appear in the results word for word, and "N of M results" counts are computed here from the results, never taken
-// from the model.
-// v220 (NEXT task 21, Alex: "i want the same info for every search"): the model never picks its own keys: it names
-// the kind and fills that kind's fixed fields (answers.js CARD_KINDS, the same rows every card of the kind shows); glanceParse
-// keeps only those keys, in the kind's order. Product: the first 9 fields (the rest are Wikipedia-only).
-const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 8) : f).join(", ")}\n`).join("");
-const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
-  'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "sum": one plain sentence under 25 words in your own words.\n' +
-  'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context.\n' +
-  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, software (apps, programs and programming languages), medication): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
-  GL_KINDS + 
-  'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
-  'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
-  'word (only when the search asks what a word means): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
-  'For software also "cmd": the install command if the results give one (copied exactly); for a recipe "ctx": key ingredients in one line.\n' +
-  'best ("best X", recommendations): "items": [["pick name", "what it is best for"]] at most 5, the picks the results recommend most.\n' +
-  'news (recent events): "items": [["what happened, a few words", "date as the results give it"]] at most 3, newest first.\n' +
-  'contested (a question the results answer differently): "lead": the verdict in 1-3 words (e.g. "Mostly no"), "for": ["the claim backing the verdict", [result numbers]], "against": ["the opposite claim", [result numbers]].\n' +
-  'other: "lead": the direct answer in one line.\n' +
-  "Nothing useful in the results: {}";
-// The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
-const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
-export const GL_FORMATS = ["answer", "entity", "steps", "vs", "recipe", "place", "word", "software", "best", "news", "contested", "other"];
-const glFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const glanceParse = (txt, rs, q) => {
-  const m = /\{[\s\S]*\}/.exec(String(txt || ""));
-  if (!m) return null;
-  let j; try { j = JSON.parse(m[0]); } catch { return null; }
-  if (!j || typeof j !== "object") return null;
-  const hay = rs.map((r) => `${r.t} ${r.s}`).join(" ").replace(/(\d)[, ](?=\d{3}\b)/g, "$1");
-  const ok = (s) => !!s && glNums(s).every((n) => hay.includes(n));
-  const txt1 = (x, n) => { const s = cell(x, n); return ok(s) && !/^(?:n\/a|unknown|none|not (?:stated|mentioned|given)|-)$/i.test(s) ? s : ""; };
-  // v220: a text value must be the results' own words too (at least half its words of 4+ letters), not only its numbers
-  const hayW = new Set(glFold(hay).split(" "));
-  const said = (v) => { const ws = glFold(v).split(" ").filter((w) => w.length >= 4 && !/^\d+$/.test(w)); return ws.filter((w) => hayW.has(w)).length * 2 >= ws.length; };
-  const seen = new Set(), raw = [];
-  for (const f of Array.isArray(j.facts) ? j.facts : []) {
-    if (!Array.isArray(f) || f.length < 2) continue;
-    const k = cell(f[0], 24).replace(/:$/, ""), v = txt1(f[1], 80);
-    if (!k || !v || !said(v) || seen.has(k.toLowerCase())) continue;
-    seen.add(k.toLowerCase()); raw.push({ k, v });
-    if (raw.length >= 12) break;
-  }
-  let format = GL_FORMATS.includes(String(j.format || "").toLowerCase()) ? String(j.format).toLowerCase() : "other";
-  // v220: the kind decides the rows (CARD_KINDS): named by the model, or implied by the old recipe/place/software formats;
-  // no kind = no fact rows (a word keeps its one Origin row)
-  const kn = cardKind(j.kind), kind = kn || { recipe: "recipe", place: "business", software: "software" }[format] || "";
-  const facts = kind ? kindFacts(kind, raw) : format === "word" ? raw.filter((f) => /^origin$/i.test(f.k)).map((f) => ({ k: "Origin", v: f.v })).slice(0, 1) : [];
-  if (kind && !["entity", "recipe", "place", "software"].includes(format)) format = "entity";
-  const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240), ...(kind ? { kind } : {}) };
-  const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
-  if (src.length) out.src = src;
-  // a command is shown to copy and run: it must be in the results exactly (spacing aside), never written by the model
-  const cmd = cell(j.cmd, 120).replace(/^\$\s*/, "");
-  if (cmd && glFold(hay).includes(glFold(cmd)) && hay.replace(/\s+/g, " ").includes(cmd)) out.cmd = cmd;
-  const steps = (Array.isArray(j.steps) ? j.steps : []).map((s) => txt1(s, 140)).filter(Boolean).slice(0, 6);
-  if (steps.length >= 2) out.steps = steps;
-  const cols = Array.isArray(j.cols) ? j.cols.map((c) => cell(c, 28)).filter(Boolean).slice(0, 2) : [];
-  const rows = (Array.isArray(j.rows) ? j.rows : []).filter((r) => Array.isArray(r) && r.length >= 3).map((r) => [cell(r[0], 20), txt1(r[1], 40), txt1(r[2], 40)]).filter((r) => r[0] && (r[1] || r[2])).slice(0, 5);
-  if (cols.length === 2 && rows.length) { out.cols = cols; out.rows = rows; }
-  // best: each pick's "N of M results" = how many of the results name it (counted here); news: dated lines
-  const docs = rs.map((r) => ` ${glFold(`${r.t} ${r.s}`)} `);
-  const items = (Array.isArray(j.items) ? j.items : []).map((x) => (Array.isArray(x) ? x : [x, ""])).map((x) => [txt1(x[0], 70), txt1(x[1], 50)]).filter((x) => x[0]);
-  if (format === "best") {
-    const picks = items.map(([t, note], i) => ({ t, note, i, n: docs.filter((d) => d.includes(` ${glFold(t)} `)).length })).filter((x) => x.n >= 1);
-    picks.sort((a, b) => b.n - a.n || a.i - b.i);
-    if (picks.length >= 2) out.items = picks.slice(0, 5).map((x) => ({ t: x.t, note: x.note, n: x.n })), out.of = rs.length;
-  } else if (format === "news") {
-    const dated = items.filter((x) => x[1]).slice(0, 3);
-    if (dated.length >= 2) out.items = dated.map(([t, d]) => ({ t, note: d }));
-  } else if (format === "contested") {
-    const side = (x) => { if (!Array.isArray(x)) return null; const c = txt1(x[0], 160), s = [...new Set((Array.isArray(x[1]) ? x[1] : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))]; return c && s.length ? { c, s } : null; };
-    const a = side(j.for), b = side(j.against);
-    if (out.lead && a && b && !a.s.some((i) => b.s.includes(i)) && a.s.length >= b.s.length) Object.assign(out, { pro: a.c, con: b.c, n: a.s.length, of: a.s.length + b.s.length });
-  }
-  // each format needs its own core; without it, the facts (2+) still make an "other" card, else nothing
-  const core = { answer: !!out.lead, steps: !!(out.steps || out.cmd), vs: !!out.cols, word: !!out.lead, best: !!out.items, news: !!out.items, contested: out.of != null };
-  // v229 (DESIGN.md: a "Concept" card titled with the search itself, "Origin: Reddit"): the word format is the
-  // dictionary-like card, so it shows only when the search asks what a word means (the same rule as dictionary pages)
-  if (format === "word" && q !== undefined && !dictAsk(q)) return null;
-  // v272 (⚑ 1796889660859/1796890730049: a one-word song title got "· Question / Mostly yes", and that split put
-  // Personalized order off on the next load, so a forum thread jumped to the top): a verdict ("contested", or a lead that is
-  // just yes/no) answers a question, so it needs a search that asks one
-  if (q !== undefined && !glAsks(q) && (format === "contested" || /^(?:mostly |partly |probably )?(?:yes|no)\b/i.test(out.lead))) return null;
-  if (format in core && !core[format]) return null; // v220: a format without its core is nothing (no picked facts to fall back on)
-  if (["entity", "recipe", "place", "software"].includes(format) && facts.length < 2 && !(format === "software" && out.cmd && facts.length >= 1)) {
-    if (!out.lead) return null;
-    format = out.format = "other"; out.facts = []; delete out.kind;
-  }
-  if (format === "other" && !out.lead) return null; // v220: "other" is a one-line answer, never a list of picked facts
-  return out;
-};
-// v272: the search asks something a yes/no or either/or verdict can answer: a question word first, a "?", or a choice
-export const glAsks = (q) => { const s = String(q || "").trim(); return /\?$/.test(s) || /^(?:is|are|was|were|can|could|does|do|did|should|will|would|has|have|am|why|how|what|which|who)\s/i.test(s) || /\s(?:vs\.?|versus|or)\s/i.test(s) || /\b(?:worth it|safe|true|real|legit|good idea|bad for|good for)\b/i.test(s); };
-// Counted for the status feed: asked, answered with a grounded card, and the model's time (ms, last 50) per backend
-export const GLANCE = { asked: 0, ok: 0, by: "" };
-// v188 (GATE.md: feed median 15.1 s on v187, after moving the ask to the moment the engines answer, when ai-summary's
-// own summary of the same search starts on the same model: they queue): /glance asks ct-vision's own chat model first
-// (its own lock on the GPU, nothing else queued on it), ai-summary's model only when that one is down or loading
-const glAsk = async (msgs, n, mine = true) => {
-  msgs = enMsgs(msgs); // v237: always English
-  const t0 = Date.now(), meta = {};
-  const v = await visChat(msgs, n, 20000, meta);
-  if (v != null) { speedAdd(SPEED.glChat, Date.now() - t0); GLANCE.by = "chat"; if (mine) spdAi("gl", meta); return v; }
-  const t1 = Date.now();
-  const s = await aiSummaryAsk(msgs, n);
-  if (s != null) { speedAdd(SPEED.glSum, Date.now() - t1); GLANCE.by = "sum"; }
-  return s;
-};
-export const glanceFor = (b) => {
-  const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
-  if (!q || rs.length < 2) return Promise.resolve(null);
-  // v187: cached per search words (not per exact result list), so the results hook's early ask (below) is the one the
-  // page gets: the facts start when the results are ready, not after the page paints
-  return cached(`g|${q.toLowerCase()}`, async () => {
-    const mine = !probeKind(q); // v205: probe/self-check searches stay out of the speed/ok numbers (no queueing on them)
-    if (mine) GLANCE.asked++;
-    const t0 = Date.now();
-    const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300, mine);
-    if (t == null) return undefined; // no model answer: not cached
-    if (mine) speedAdd(SPEED.glance, Date.now() - t0);
-    const v = glanceParse(t, rs, q);
-    if (v && mine) GLANCE.ok++;
-    if (v && mine && v.kind) try { fillAdd("a", v.kind, v.facts); } catch {}
-    try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
-    // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
-    try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
-    return v;
-  }).then((v) => v || null);
-};
-export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cached(`b|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
-  const t = await aiAsk([{ role: "system", content: SIDES_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 400);
-  const v = t == null ? undefined : sidesParse(t, rs.length);
-  if (v !== undefined) splitSeen(q, v);
-  return v;
-}));
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
 // the very next request for the same results (a tab switch, a reload) already has it. Same request twice at once
@@ -5338,7 +5163,7 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
-const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [], glance: [], glChat: [], glSum: [], sum: [] };
+const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 // ===== Speed where Alex waits (v213, NEXT task 19; GATE.md v213) =====
@@ -5348,19 +5173,10 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // spdMark -> /spd): first results drawn, top box filled, request time, answer size, page load. Last 100 each, saved
 // across restarts (server/16 ctrSave, tag spd); status `spd` = [p50, p90] and n. late = page-1 Web searches whose
 // card/product data came after the results (v213: they no longer wait for it).
-// ai (v217): the top box's model answers on ct-vision's chat model, per kind (gl = at-a-glance facts, sum = the AI
-// summary after a glance miss): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
+// ai (v217): the top box's model answers on ct-vision's chat model, per kind (aiw = the streamed answer): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
 export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
-const spdAi = (kind, m) => {
-  if (!m || typeof m.gen !== "number") return;
-  const o = SPDS.ai[kind] || (SPDS.ai[kind] = { n: 0, look: 0 });
-  o.n++; if (m.lookup) o.look++;
-  spdPush(o, "gen", m.gen); spdPush(o, "wait", m.wait); spdPush(o, "toks", m.toks);
-  if (m.toks > 0) spdPush(o, m.lookup ? "mpt" : "mptOff", m.gen / m.toks); // mptOff: ct-vision's plain-decoded samples (A/B)
-  try { ctrSave(); } catch {}
-};
 const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
 export const pct = (a, p) => { if (!Array.isArray(a) || !a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 export const spdHook = (result, params, pk, h, ph) => {
@@ -5415,7 +5231,7 @@ const predSum = (o) => ({
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late };
 };
 // One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
@@ -6003,7 +5819,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), etrial: etrialStatus(), ladder: ladderStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), actw: actwStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, glance: median(SPEED.glance), gl: `${GLANCE.ok}/${GLANCE.asked}`, glBy: { chat: median(SPEED.glChat), chatN: SPEED.glChat.length, sum: median(SPEED.glSum), sumN: SPEED.glSum.length, model: visChatName() || "" } }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -6305,38 +6121,12 @@ export const routes = [
     async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await askFor(b)) || null }); },
   },
   {
-    // At a glance (v186): body {q, r} -> {a: {name, type, facts: [{k, v}], src: [result indexes]} or null}
-    method: "post",
-    path: "/glance",
-    // v217 (NEXT task 19): a miss here means the page shows the AI summary next (09-answers glanceAsk -> snipAI), so
-    // the summary starts now, for the same search and results the page's own /sumai sends (that ask then joins this
-    // run, cached per search + results) instead of after the page got the miss and asked again
-    async handler(req) {
-      let b = {}; try { b = await req.json(); } catch {}
-      const a = (await glanceFor(b)) || null;
-      if (!a) sumFor(b).catch(() => {});
-      return jsonOut({ a });
-    },
-  },
-  {
-    // The snippet's ✦ AI switch (v161): body {q, r} -> {a: the search answered in up to 3 sentences, or null}
-    method: "post",
-    path: "/sumai",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await sumFor(b)) || null }); },
-  },
-  {
     // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
     // base?} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
     // more than n characters
     method: "post",
     path: "/aiw",
     async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut(await aiwPoll(b)); },
-  },
-  {
-    // Contested check (M4): body {q, r: [{t, s, u}]} -> {d: {split, a: {claim, src}, b: {claim, src}} or null}
-    method: "post",
-    path: "/sides",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ d: q ? (await sidesFor(q, resIn(b))) || null : null }); },
   },
   {
     // Search time (self-check): median ms the hook added per search, the reranker's median run, the wait in use
@@ -6829,7 +6619,7 @@ export default {
     if (ctx && typeof ctx.signProxyUrl === "function") _sign = ctx.signProxyUrl;
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
     try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {} // task 44
-    try { ctrLoad(); } catch {} // v205: ladder/blocked-site counts survive restarts (server/16-probe.js)
+    try { ctrLoad(); } catch {} // v205: blocked-site and ranking counts survive restarts (server/16-probe.js)
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
@@ -7054,7 +6844,7 @@ export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
   try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
-  const go = () => { etrialAfterEval(); try { probeKick(); } catch {} try { llpKick(); } catch {} try { actwKick(); } catch {} }; // v205: probe searches ride the same wakes (server/16-probe.js) // v189: the engine trial runs after the eval (needs its cut), no-op once done
+  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} try { llpKick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); v189: the engine trial runs after the eval (needs its cut), no-op once done
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
@@ -7072,86 +6862,10 @@ export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.
 // rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.
 export const kindYes = (k, s) => s >= kindCut(k);
 
-// ----- server/14-etrial.js: engine trial: every engine worth trying, measured on PUBLIC searches, winners kept -----
-// The user (2026-12-04): "test everything worth testing": new engines that could add results the current ones miss,
-// and replacements that could make search faster. Candidates were picked from every store degoog lists, SearXNG's
-// catalog (degoog's searx layer) and 4get's (degoog's 4get layer): engines with their OWN index (Bing resellers like
-// Yahoo/Ecosia/DDG/Qwant add nothing new), specialists for Forums and Science, and Wolfram Alpha for answers.
-// How (idle only, like the eval; nothing from your searches is read or written):
-// 1. install every candidate that isn't installed, switched OFF for real searches (default-engines.json false), with
-//    the engine rule's settings (timeout 2000 ms, Safe Search off, score by role);
-// 2. run the 43 TREC DL 2019 searches (the eval's public set) on every engine of a group, current ones included,
-//    one engine at a time per search, ETR_GAP ms apart per engine (no bursts that a site would rate-limit);
-// 3. the reranker scores every result (title + snippet) against its search; on topic = at or above the eval's
-//    calibrated P(on topic) >= 1/2 cut (EVAL.res.rel.cut, from NIST's labels);
-// 4. per engine: p10 = on-topic results in its top 10, per search; new10 = on-topic results no CURRENT engine of its
-//    group found, per 10 searches (a current engine: none of the others found, leave-one-out); err = share of searches
-//    that failed (blocked, captcha, rate limit, timeout); empty = no results; ms = median time.
-// Keep rule (set before the run, GATE.md v189): a candidate stays when new10 >= 1 (one new on-topic result every 10
-// searches), err <= 30% and median ms <= 2000; general web engines also need empty <= 30% (a specialist is empty off its
-// topic by design). Two versions of one engine (Mojeek from SearXNG and from a store) -> the one with more new10, then
-// faster. Losers are uninstalled. A CURRENT general web engine that fails the same rule is switched off (speed: every
-// search waits for the slowest engine), except Startpage (Google's order leads, the user's choice) and Bing.
-const ETR_V = 1; // bump to re-run (new candidates or rule)
-const ETR_GAP = 1500;
-const ETR = { state: "idle", at: 0, err: "", res: null, run: null };
-const etrFile = () => `${DIR}/etrial.json`;
-// [group, layer or store repo, code or item path, label]
-const ETR_OFFICIAL = "https://github.com/degoog-org/official-extensions";
-export const ETR_CANDIDATES = [
-  ["web", "searx", "mojeek", "Mojeek (SearXNG)"],
-  ["web", "searx", "google", "Google (SearXNG)"],
-  ["web", "searx", "chatnoir", "ChatNoir"],
-  ["web", "fourget", "yandex", "Yandex (4get)"],
-  ["web", "fourget", "yep", "Yep (4get)"],
-  ["web", "fourget", "mojeek", "Mojeek (4get)"],
-  ["web", "fourget", "marginalia", "Marginalia (4get)"],
-  ["web", ETR_OFFICIAL, "engines/google", "Google"],
-  ["web", "https://github.com/keenableai/degoog-store", "engines/keenable", "Keenable"],
-  ["web", "https://github.com/sjclayton/degoog-store", "engines/mojeek", "Mojeek (store)"],
-  ["web", "https://github.com/sjclayton/degoog-store", "engines/yandex", "Yandex (store)"],
-  ["web", "https://github.com/redue-wq/macrogem-web-suite", "engines/marginalia", "Marginalia (store)"],
-  ["answer", "searx", "wolframalpha_noapi", "Wolfram Alpha"],
-  ["forum", "searx", "stackexchange", "Stack Exchange (SearXNG)"],
-  ["forum", "https://github.com/Pross/degoog-stackexchange-engine", "engines/stackexchange", "Stack Exchange (store)"],
-  ["forum", ETR_OFFICIAL, "engines/reddit", "Reddit"],
-  ["forum", ETR_OFFICIAL, "engines/lemmy", "Lemmy"],
-  ["forum", ETR_OFFICIAL, "engines/hacker-news", "Hacker News"],
-  ["science", "searx", "europepmc", "Europe PMC"],
-  ["science", "searx", "arxiv", "arXiv"],
-  ["science", "searx", "core", "CORE"],
-];
-// Current engines by group, from their ids/names (images/news/videos variants are other tabs)
-const ETR_GROUP = [
-  ["science", /crossref|openalex|pubmed|semantic|arxiv|europepmc|(?:^|-)core(?:-|$)/i],
-  ["forum", /forum|reddit|lemmy|hacker|stackexchange|stack-exchange/i],
-  ["web", /startpage|bing|brave|duckduckgo|google|mojeek|yandex|yep|keenable|marginalia|chatnoir|qwant/i],
-];
-const ETR_PROTECT = /startpage|(?:^|-)bing(?:-|$)|wikipedia/i;
-const etrGroupOf = (id, name) => { if (/(?:images|news|videos|visual)/i.test(`${id} ${name}`)) return null; for (const [g, re] of ETR_GROUP) if (re.test(id) || re.test(name || "")) return g; return null; };
-// Same page = same address without scheme, www., trailing slash, fragment or tracking parameters
-export const etrKey = (u) => {
-  try { const x = new URL(u); for (const k of [...x.searchParams.keys()]) if (/^(?:utm_|ref$|fbclid|gclid)/i.test(k)) x.searchParams.delete(k); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/+$/, "") + (x.search || "")).toLowerCase(); } catch { return String(u || "").toLowerCase(); }
-};
-// The keep rule (pure, tested)
-export const etrKeep = (m, g) => m.new10 >= 1 && m.err <= 0.3 && m.ms != null && m.ms <= 2000 && (g !== "web" || m.empty <= 0.3);
-// Metrics from runs (pure, tested): runs[engine] = [{ok, n, ms, keys:[on-topic keys of its top 10], all:n10}] per search
-export const etrMetrics = (runs, current, nq) => {
-  const out = {};
-  for (const [e, rs] of Object.entries(runs)) {
-    const others = current.filter((c) => c !== e);
-    let fresh = 0, on = 0;
-    rs.forEach((r, qi) => {
-      on += r.keys.length;
-      const seen = new Set(others.flatMap((c) => (runs[c] && runs[c][qi] ? runs[c][qi].keys : [])));
-      fresh += r.keys.filter((k) => !seen.has(k)).length;
-    });
-    const ms = rs.filter((r) => r.ok).map((r) => r.ms);
-    out[e] = { p10: +(on / nq).toFixed(2), new10: +((fresh / nq) * 10).toFixed(1), err: +(rs.filter((r) => !r.ok).length / nq).toFixed(2), empty: +(rs.filter((r) => r.ok && !r.n).length / nq).toFixed(2), ms: ms.length ? Math.round(median(ms)) : null };
-  }
-  return out;
-};
-
+// ----- server/14-etrial.js: degoog's own engine modules (etrDegoog), for server/18-meta -----
+// v349 (task 113): the engine trial runner (every engine worth trying, measured on the eval's public searches; ran once at
+// v189, GATE.md v189) is gone with its candidates list, keep rule and metrics; only the handle on degoog's engine
+// modules stays: the engine list for 18-meta.
 let _etrDg = null;
 export const _setEtrDegoog = (x) => { _etrDg = Promise.resolve(x); }; // tests
 const etrDegoog = () => (_etrDg ||= (async () => {
@@ -7181,199 +6895,6 @@ const etrDegoog = () => (_etrDg ||= (async () => {
   }
   throw new Error("degoog's engine modules not found");
 })());
-const etrDefaults = (dg, patch) => {
-  let d = {}; try { d = JSON.parse(fs.readFileSync(dg.defaultsFile, "utf8")) || {}; } catch {}
-  Object.assign(d, patch);
-  fs.writeFileSync(dg.defaultsFile + ".ct-tmp", JSON.stringify(d, null, 2)); fs.renameSync(dg.defaultsFile + ".ct-tmp", dg.defaultsFile);
-};
-const etrSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
-
-// Install one candidate (off for real searches); returns its engine id, or {err}
-const etrInstall = async (dg, c) => {
-  const [g, src, code] = c, before = new Set(dg.entries().map((e) => e.id));
-  try {
-    if (src === "searx" || src === "fourget") {
-      const L = await dg.layer(src); if (!L) return { err: `${src} layer off` };
-      await L.install(code);
-    } else { await dg.addRepo(src); await dg.installItem(src, code); }
-    await dg.reload();
-  } catch (e) { return { err: String((e && e.message) || e).slice(0, 80) }; }
-  const fresh = dg.entries().filter((e) => !before.has(e.id) && !/(?:images|news|videos|visual)/i.test(e.id));
-  if (!fresh.length) { const m = dg.entries().find((e) => e.id.toLowerCase().includes(code.split("/").pop().replace(/_noapi$/, ""))); return m ? { id: m.id, had: true } : { err: "installed, engine not found" }; }
-  etrDefaults(dg, Object.fromEntries(fresh.map((e) => [e.id, false])));
-  return { id: fresh[0].id, ids: fresh.map((e) => e.id) };
-};
-const etrSettings = async (dg, sid, g) => { try { await dg.setSettings(sid, { score: g === "web" ? "1" : "0.25", timeoutMs: "2000", safeSearch: "off", outgoingTransport: /brave/i.test(sid) ? "curl-impersonate" : "curl-fallback" }); } catch {} };
-
-export const etrialRun = async () => {
-  if (ETR.run) return ETR.run;
-  ETR.run = (async () => {
-    const cut = EVAL.res && EVAL.res.rel && typeof EVAL.res.rel.cut === "number" ? EVAL.res.rel.cut : null;
-    if (cut == null) { ETR.state = "waiting for the eval"; return; }
-    const sig = JSON.stringify([ETR_V, EVAL.res.model, ETR_CANDIDATES.map((c) => c[2] + c[1])]);
-    let saved = null; try { saved = JSON.parse(fs.readFileSync(etrFile(), "utf8")); } catch {}
-    if (saved && saved.sig === sig && saved.res) { Object.assign(ETR, { state: "done", res: saved.res, at: saved.at }); return; }
-    const t0 = Date.now(), dg = await etrDegoog();
-    await evalWaitIdle();
-    ETR.state = "installing";
-    const cand = {}, failed = {};
-    for (const c of ETR_CANDIDATES) {
-      const r = await etrInstall(dg, c);
-      if (r.err) failed[c[3]] = r.err; else cand[r.id] = { c, had: !!r.had, ids: r.ids || [r.id] };
-    }
-    // engines in each group: current (installed before, on) + candidates
-    const groups = { web: [], forum: [], science: [], answer: [] }, label = {};
-    for (const e of dg.entries()) {
-      if (cand[e.id]) { groups[cand[e.id].c[0]].push(e.id); label[e.id] = cand[e.id].c[3]; continue; }
-      const g = etrGroupOf(e.id, e.name); if (g) { groups[g].push(e.id); label[e.id] = e.name || e.id; }
-    }
-    const current = Object.fromEntries(Object.entries(groups).map(([g, ids]) => [g, ids.filter((id) => !cand[id] || cand[id].had)]));
-    const sets = await evalData();
-    const qs = [...new Set(sets.rel.map((x) => x.q))];
-    // run: every engine, every search, ETR_GAP apart per engine, engines side by side; idle before each search
-    const raw = {}, sid = {};
-    const all = Object.values(groups).flat();
-    let done = 0;
-    await Promise.all(all.map(async (id) => {
-      raw[id] = [];
-      for (const q of qs) {
-        await evalWaitIdle();
-        let r = null; try { r = await dg.one(id, q); } catch (e) { r = { results: [], timing: { status: "error", time: 0 } }; }
-        const t = r.timing || {};
-        if (t.id && !sid[id]) { sid[id] = t.id; if (cand[id] && !cand[id].had) await etrSettings(dg, t.id, cand[id].c[0]); }
-        raw[id].push({ ok: String(t.status || "ok") === "ok" && !t.errorReason, n: (r.results || []).length, ms: t.time || 0, top: (r.results || []).slice(0, 10).map((x) => ({ k: etrKey(x.url), d: `${x.title || ""}\n${String(x.snippet || x.content || "").slice(0, 400)}` })) });
-        done++; ETR.state = `searching ${done}/${all.length * qs.length}`;
-        await etrSleep(ETR_GAP);
-      }
-    }));
-    // score: one reranker pass per search over every distinct result of every engine
-    const onTopic = new Set();
-    for (let qi = 0; qi < qs.length; qi++) {
-      const docs = new Map();
-      for (const id of all) for (const x of raw[id][qi].top) if (!docs.has(x.k)) docs.set(x.k, x.d);
-      if (!docs.size) continue;
-      const keys = [...docs.keys()], s = await evalScore(keys.map(() => qs[qi]), keys.map((k) => docs.get(k)), null, `engines ${qi + 1}/${qs.length}`);
-      keys.forEach((k, i) => { if (s[i] >= cut) onTopic.add(`${qi}|${k}`); });
-    }
-    const runs = Object.fromEntries(all.map((id) => [id, raw[id].map((r, qi) => ({ ok: r.ok, n: r.n, ms: r.ms, keys: r.top.map((x) => x.k).filter((k) => onTopic.has(`${qi}|${k}`)) }))]));
-    // decide per group
-    const res = { n: qs.length, cut, eng: {}, failed, kept: [], dropped: [], off: [] };
-    for (const [g, ids] of Object.entries(groups)) {
-      if (!ids.length) continue;
-      const sub = Object.fromEntries(ids.map((id) => [id, runs[id]]));
-      const m = etrMetrics(sub, current[g], qs.length);
-      // a candidate's new results are counted against the CURRENT engines only (candidates don't hide each other)
-      const win = ids.filter((id) => cand[id] && !cand[id].had && etrKeep(m[id], g));
-      // two versions of one engine: keep the better one
-      const base = (id) => label[id].replace(/\s*\(.*\)$/, "").toLowerCase();
-      const best = {};
-      for (const id of win) { const b = best[base(id)]; if (!b || m[id].new10 > m[b].new10 || (m[id].new10 === m[b].new10 && (m[id].ms || 9e9) < (m[b].ms || 9e9))) best[base(id)] = id; }
-      const keep = new Set(Object.values(best));
-      for (const id of ids) {
-        const isCand = cand[id] && !cand[id].had;
-        const k = isCand ? keep.has(id) : !(g === "web" && !ETR_PROTECT.test(id) && !etrKeep(m[id], g));
-        res.eng[label[id]] = { g, ...m[id], ...(isCand ? { new: 1 } : {}), keep: k ? 1 : 0 };
-        if (isCand && k) res.kept.push(label[id]);
-        else if (isCand) res.dropped.push(label[id]);
-        else if (!k) res.off.push(label[id]);
-      }
-    }
-    // apply: winners on, losers uninstalled, failing current web engines off
-    const on = {};
-    for (const [id, x] of Object.entries(cand)) {
-      if (x.had) continue;
-      if (res.kept.includes(x.c[3])) { for (const i of x.ids) on[i] = true; continue; }
-      try {
-        if (x.c[1] === "searx" || x.c[1] === "fourget") { const L = await dg.layer(x.c[1]); if (L) await L.uninstall(x.c[2]); }
-        else await dg.uninstallItem(x.c[1], x.c[2]);
-      } catch {}
-    }
-    for (const id of Object.keys(label)) if (res.off.includes(label[id])) on[id] = false;
-    etrDefaults(dg, on);
-    // store repos added only for the trial and left with nothing installed: removed again
-    try {
-      const inst = await dg.installed(), used = new Set(inst.map((i) => normalizeRepo(i.repoUrl)));
-      for (const u of new Set(ETR_CANDIDATES.map((c) => c[1]).filter((s) => /^https:/.test(s) && s !== ETR_OFFICIAL))) if (!used.has(normalizeRepo(u))) await dg.removeRepo(u).catch(() => {});
-    } catch {}
-    await dg.reload();
-    res.min = +((Date.now() - t0) / 60000).toFixed(1);
-    Object.assign(ETR, { state: "done", res, at: Date.now(), err: "" });
-    try { fs.writeFileSync(etrFile(), JSON.stringify({ sig, res, at: ETR.at })); } catch {}
-  })().catch((e) => { ETR.state = "error"; ETR.err = String((e && e.message) || e).slice(0, 160); }).finally(() => { ETR.run = null; try { statusSoon(); } catch {} });
-  return ETR.run;
-};
-const normalizeRepo = (u) => String(u || "").toLowerCase().replace(/\.git$/, "").replace(/\/+$/, "");
-// Runs after the eval (it needs the eval's cut and data), at idle; a no-op once etrial.json matches
-export const etrialAfterEval = async () => { try { await evalRun(); } catch {} if (EVAL.res) etrialRun(); };
-export const etrialStatus = () => (ETR.res ? { ...ETR.res, at: new Date(ETR.at).toISOString() } : { state: ETR.state, ...(ETR.err ? { err: ETR.err } : {}) });
-// ----- server/15-ladder.js: shadow probe for the top box's "always a snippet" lookup ladder (SNIPPETS.md 2026-12-06) -----
-// GATE v195: does reading the top pages' own text give the card facts where the result snippets don't, and how slow is
-// it? SHADOW: nothing shown changes. At idle (never while a search runs, same wait as the SEO drain) each Web search
-// that asked /glance is replayed once on the text of its top 3 result pages (fetched like quick view, browser
-// fingerprint retry), with the same model, prompt and grounding check (glanceParse against the pages' text).
-// Status `ladder`: n searches, snip = cards from snippets, page = cards from page text, gain = page only, lost =
-// snippets only, p = one-sided sign test of gain vs lost, fetch/model ms medians, median fact counts, blocked/fetched
-// pages (blocked = HTTP refusal, or a page whose title shares no word with its result's title: a robot check).
-// Memory only: searches are never stored.
-// v205 (NEXT task 11): counts persist across restarts (server/16-probe.js ctrSave/ctrLoad: counts only, never a
-// search); the fixed probe searches (16-probe.js) count in their own bucket LADP (status `ladder.pr`), the installer's
-// self-check searches nowhere
-const ladNew = () => ({ n: 0, snip: 0, page: 0, gain: 0, lost: 0, fetched: 0, blocked: 0, fMs: [], mMs: [], facts: [] });
-const LADQ = [], LAD = ladNew(), LADP = ladNew();
-let LAD_RUN = null;
-const ladPush = (a, v) => { a.push(v); if (a.length > 100) a.shift(); };
-export const ladWords = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
-export const ladText = (html) => {
-  const m = /<(article|main)\b[\s\S]*?<\/\1>/i.exec(html);
-  const b = (m ? m[0] : (/<body\b[\s\S]*<\/body>/i.exec(html) || [html])[0]).replace(/<(script|style|noscript|svg|nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, " ");
-  return ldStrip(b).replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim().slice(0, 3500);
-};
-// v196: the robot-check rule is shared with every page fetch (pageBlocked, server/04-pages.js); here any non-page
-// answer counts too (the v195 probe's meaning of blocked)
-export const ladBlocked = (status, html, resTitle) => status !== 200 || !html || pageBlocked(status, html, resTitle);
-// one-sided sign test: P(at least `g` of the g+l disagreements go the page's way | both ways equally likely)
-export const ladSign = (g, l) => { const n = g + l; if (!n) return null; let p = 0, c = 1; for (let k = 0; k <= n; k++) { if (k >= g) p += c; c = (c * (n - k)) / (k + 1); } return +(p / 2 ** n).toFixed(4); };
-const ladPage = async (r, L = LAD) => {
-  if (!r.u || !(await publicUrl(r.u).catch(() => false))) return null;
-  const h = hostOf(r.u);
-  if (hostBlocked(h)) { L.fetched++; L.blocked++; return null; } // a host skipped for blocking (v196) counts as blocked, unfetched
-  const t0 = Date.now();
-  const x = await net(r.u, { timeout: 6000, max: 3_000_000, accept: "text/html,application/xhtml+xml", headers: QV_UA, imp: true });
-  ladPush(L.fMs, Date.now() - t0); L.fetched++;
-  hostMark(h, pageBlocked(x.status, x.text, r.t));
-  if (ladBlocked(x.status, x.text, r.t)) { L.blocked++; return null; }
-  const s = ladText(x.text);
-  return s.length >= 200 ? { t: r.t, u: r.u, s } : null;
-};
-const ladStep = async () => {
-  const j = LADQ.shift();
-  if (!j) return false;
-  const L = j.p ? LADP : LAD;
-  const pages = (await Promise.all(j.rs.map((r) => ladPage(r, L)))).filter(Boolean);
-  let v = null;
-  if (pages.length) {
-    const t0 = Date.now();
-    const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${j.q}\n\nResults:\n${pages.map((p, i) => `${i + 1}. ${p.t}: ${p.s}`).join("\n\n")}` }], 300);
-    if (t == null) return true; // no model right now: this search isn't counted
-    ladPush(L.mMs, Date.now() - t0);
-    v = glanceParse(t, pages);
-  }
-  L.n++; if (j.snip) L.snip++; if (v) L.page++; if (v && !j.snip) L.gain++; if (!v && j.snip) L.lost++;
-  ladPush(L.facts, [j.sf, v && v.facts ? v.facts.length : 0]);
-  ctrSave();
-  return true;
-};
-const ladderKick = () => {
-  if (LAD_RUN) return;
-  LAD_RUN = (async () => { while (LADQ.length) { while (SEO_BUSY || Date.now() - LAST_SEARCH < 15000) await seoSleep(15000); if (!(await ladStep())) break; } })().catch(() => {}).finally(() => { LAD_RUN = null; });
-};
-// v212 (NEXT task 1, GATE v195's kill signal met on 2026-12-07: n 67, gain 5 vs lost 36, blocked 127/200 > half of
-// fetched): page reading is not built, so the shadow stops fetching pages and running the model at idle (PC GPU time
-// for a decided question). The counts stay on the feed as they were (CUTS.md: set LAD_OFF false to measure again).
-const LAD_OFF = true;
-export const ladderQueue = (q, rs, v) => { if (LAD_OFF) return; const k = probeKind(q); if (LADQ.length >= 50 || k === "self") return; LADQ.push({ q, rs: rs.slice(0, 3), snip: !!v, sf: v && v.facts ? v.facts.length : 0, p: k === "probe" }); ladderKick(); };
-const ladSum = (L) => ({ n: L.n, snip: L.snip, page: L.page, gain: L.gain, lost: L.lost, p: ladSign(L.gain, L.lost), blocked: `${L.blocked}/${L.fetched}` });
-export const ladderStatus = () => ({ pr: ladSum(LADP), n: LAD.n, snip: LAD.snip, page: LAD.page, gain: LAD.gain, lost: LAD.lost, p: ladSign(LAD.gain, LAD.lost), fetchMs: median(LAD.fMs), modelMs: median(LAD.mMs), snipFacts: median(LAD.facts.map((f) => f[0])), pageFacts: median(LAD.facts.map((f) => f[1])), blocked: `${LAD.blocked}/${LAD.fetched}`, q: LADQ.length });
 // ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207, GATE.md v207) -----
 // Alex (2026-12-07): "can u review that the rankings for shit are actually helpful". For every page-1 Web search the
 // result that best serves the search's intent is picked WITHOUT looking at any order (rkTarget):
@@ -7472,122 +6993,22 @@ export const rkPage = (q, slots, hid) => {
 };
 const rkSum = (R) => Object.fromEntries(Object.entries(R).filter(([, c]) => c[0]).map(([k, c]) => [k, { n: c[0], sp: `${c[2]}/${c[1]}`, dg: `${c[3]}/${c[0]}`, dgSp: `${c[4]}/${c[1]}`, vote: `${c[5]}/${c[0]}`, bing: `${c[7]}/${c[6]}`, ...(c[8] ? { pg: `${c[9]}/${c[8]}`, pgDg: `${c[11] || 0}/${c[8]}`, box: c[10], hid: c[12] || 0 } : {}) }]));
 export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP), navLed: NAVL.n }); // navLed: searches navLead moved (v211)
-// ----- server/16-actw.js: which word autocomplete adds after a name, per card kind (task 24, step 1: counts only) -----
-// SNIPPETS "Claude's picks" (Actions): one fixed action per kind, picked from data: the word autocomplete most often
-// adds after names of that kind. This collects that data (GATE v223) from a FIXED PUBLIC list of well-known names, 24
-// per kind: never anything Alex searched, and no wait on their searches. Nothing is shown yet. Each name is asked once
-// (Bing/DuckDuckGo suggestions, server/07), ACTW_GAP apart, only while degoog is idle, from evalSchedule's existing
-// wakes; the place and the counts are saved (server/16-probe ctrSave). Status `actw` per kind:
-// "n<names with an added word> word=<names where it is the first one added>/<names where it is added at all>".
-export const ACTW_NAMES = {
-  person: "marie curie,albert einstein,taylor swift,abraham lincoln,serena williams,leonardo da vinci,tom hanks,ada lovelace,lionel messi,frida kahlo,isaac newton,beyonce,keanu reeves,nelson mandela,agatha christie,elon musk,david bowie,cleopatra,michael jordan,jane goodall,hayao miyazaki,rosa parks,stephen hawking,dolly parton",
-  place: "kyoto,iceland,paris,mount everest,banff,great barrier reef,santorini,machu picchu,tokyo,yellowstone,venice,bali,grand canyon,reykjavik,lisbon,sahara desert,niagara falls,amsterdam,patagonia region,hawaii,prague,lake como,new orleans,petra jordan",
-  company: "nintendo,spacex,ikea,patagonia,costco,spotify,toyota,lego,netflix,nvidia,aldi,adobe,sony,starbucks,airbnb,boeing,duolingo,valve,dyson,rolex,pixar,shopify,samsung,trader joe's",
-  structure: "eiffel tower,burj khalifa,colosseum,golden gate bridge,sydney opera house,taj mahal,big ben,empire state building,hoover dam,statue of liberty,sagrada familia,leaning tower of pisa,brooklyn bridge,buckingham palace,louvre,space needle,tower bridge,cn tower,parthenon,stonehenge,notre dame cathedral,gateway arch,millau viaduct,neuschwanstein castle",
-  film: "inception,oppenheimer,parasite,the godfather,interstellar,spirited away,barbie,titanic,pulp fiction,the dark knight,la la land,jaws,coco,dune part two,the matrix,alien,whiplash,forrest gump,get out,toy story,casablanca,mad max fury road,everything everywhere all at once,the shawshank redemption",
-  show: "breaking bad,the office,stranger things,succession,the bear,game of thrones,severance,friends,the wire,ted lasso,black mirror,seinfeld,the sopranos,arcane,andor,better call saul,fleabag,the last of us,shogun,peaky blinders,parks and recreation,the crown,dark netflix,avatar the last airbender",
-  song: "bohemian rhapsody,blinding lights,mr brightside,hotel california,bad guy,imagine john lennon,rolling in the deep,smells like teen spirit,shape of you,dancing queen,hey jude,anti hero,creep radiohead,take on me,wonderwall,as it was,billie jean,sweet caroline,africa toto,flowers miley cyrus,zombie cranberries,levitating,yellow coldplay,numb linkin park",
-  album: "abbey road,thriller michael jackson,the dark side of the moon,nevermind nirvana,ok computer,rumours fleetwood mac,to pimp a butterfly,21 adele,folklore taylor swift,born to die,pet sounds,back to black,the miseducation of lauryn hill,discovery daft punk,in rainbows,kid a,blonde frank ocean,sour olivia rodrigo,random access memories,illmatic,jagged little pill,london calling,igor tyler the creator,the college dropout",
-  book: "the great gatsby,pride and prejudice,dune frank herbert,1984 orwell,to kill a mockingbird,the hobbit,atomic habits,project hail mary,the catcher in the rye,beloved toni morrison,frankenstein,sapiens,the alchemist,fahrenheit 451,jane eyre,brave new world,moby dick,the name of the wind,crime and punishment,normal people,educated tara westover,the midnight library,lord of the flies,fourth wing",
-  game: "hollow knight,elden ring,stardew valley,minecraft,hades,the witcher 3,celeste,portal 2,baldur's gate 3,terraria,breath of the wild,disco elysium,cyberpunk 2077,among us,factorio,outer wilds,red dead redemption 2,balatro,skyrim,undertale,cuphead,silksong,satisfactory,animal crossing new horizons",
-  band: "radiohead,the beatles,queen band,arctic monkeys,fleetwood mac,daft punk,nirvana,coldplay,pink floyd,the strokes,paramore,gorillaz,metallica,abba,linkin park,the killers,oasis,tame impala,the cure,green day,u2,twenty one pilots,the rolling stones,muse",
-  language: "python,rust programming,javascript,golang,kotlin,swift programming,typescript,ruby,haskell,elixir,zig language,lua,julia language,scala,php,clojure,c++,c#,java,dart language,erlang,ocaml,fortran,nim language",
-  animal: "axolotl,red panda,capybara,blue whale,octopus,snow leopard,platypus,sea otter,giant panda,narwhal,okapi,komodo dragon,pangolin,quokka,emperor penguin,honey badger,fennec fox,manta ray,tardigrade,sloth,orca,praying mantis,peregrine falcon,wombat",
-  medication: "ibuprofen,metformin,sertraline,amoxicillin,lisinopril,atorvastatin,omeprazole,levothyroxine,gabapentin,prednisone,acetaminophen,cetirizine,fluoxetine,amlodipine,losartan,melatonin,azithromycin,tramadol,trazodone,pantoprazole,montelukast,bupropion,naproxen,loratadine",
-  product: "sony wh-1000xm5,kindle paperwhite,dyson v15,nintendo switch oled,airpods pro,iphone 15,logitech mx master 3s,instant pot duo,garmin forerunner 265,steam deck,roomba j7,gopro hero 12,macbook air m3,anker 737,canon eos r50,breville barista express,ninja air fryer,samsung t7 shield,apple watch se,pixel 9,meta quest 3,lodge cast iron skillet,rode nt-usb mini,fitbit charge 6",
-  recipe: "chicken tikka masala,banana bread,pad thai,beef stew,carbonara,french toast,guacamole,tiramisu,pancakes,butter chicken,hummus,ratatouille,pho,chocolate chip cookies,risotto,shakshuka,pulled pork,miso soup,focaccia,chili con carne,apple crumble,falafel,ramen,key lime pie",
-  business: "trader joe's,home depot,olive garden,planet fitness,chipotle,walgreens,ikea store,cheesecake factory,whole foods,in-n-out burger,sephora,autozone,texas roadhouse,costco warehouse,petsmart,waffle house,ups store,best buy,shake shack,tractor supply,wingstop,rei store,jiffy lube,panera bread",
-  app: "duolingo,spotify app,whatsapp,notion,discord,obsidian,signal app,instagram,capcut,strava,shazam,telegram,zoom,slack,tiktok,canva,anki,headspace,google maps,snapchat,pinterest,cash app,libby,procreate",
-  software: "obs studio,vlc,blender,gimp,audacity,7-zip,docker,git,ffmpeg,notepad++,handbrake,libreoffice,visual studio code,nodejs,postgresql,tailscale,home assistant,jellyfin,krita,inkscape,rufus,qbittorrent,powertoys,wireshark",
-};
-const ACTW_ALL = Object.entries(ACTW_NAMES).flatMap(([k, v]) => v.split(",").map((n) => [k, n]));
-export const ACTW = { i: 0, k: {} };
-let ACTW_GAP = 5000, ACTW_RUN = null;
-export const _actwSet = (o) => { ACTW_GAP = o.gap; };
-// the words each suggestion adds right after the name, in suggestion order, once each
-export const actWords = (name, list) => {
-  const head = `${norm(name)} `, own = new Set(head.split(" ")), out = [];
-  for (const s of list || []) {
-    const x = norm(s);
-    if (!x.startsWith(head)) continue;
-    const w = x.slice(head.length).split(" ")[0];
-    if (w.length > 1 && !/^\d+$/.test(w) && !/^(the|an|of|in|on|and|or|to|for|is|by|at|vs|with|from)$/.test(w) && !own.has(w) && !out.includes(w)) out.push(w);
-  }
-  return out;
-};
-export const actwAdd = (kind, words) => {
-  if (!words.length) return;
-  const e = ACTW.k[kind] || (ACTW.k[kind] = { n: 0, top: {}, any: {} });
-  e.n++;
-  e.top[words[0]] = (e.top[words[0]] || 0) + 1;
-  for (const w of words) e.any[w] = (e.any[w] || 0) + 1;
-};
-const actwLoop = async (ask) => {
-  let empty = 0;
-  while (ACTW.i < ACTW_ALL.length) {
-    while (!prIdle()) await prSleep(15000);
-    const [kind, name] = ACTW_ALL[ACTW.i];
-    let list = [];
-    try { list = await ask(name); } catch {}
-    // 3 empty answers in a row = the suggestion services are unreachable: ask those names again at the next wake
-    if (!list.length && ++empty >= 3) { ACTW.i -= 2; break; }
-    if (list.length) empty = 0;
-    actwAdd(kind, actWords(name, list));
-    ACTW.i++;
-    ctrSave();
-    await prSleep(ACTW_GAP);
-  }
-  ctrSave();
-};
-export const actwKick = (ask = suggestions) => ACTW_RUN || (ACTW_RUN = actwLoop(ask).catch(() => {}).finally(() => { ACTW_RUN = null; }));
-export const actwStatus = () => {
-  const out = { at: `${ACTW.i}/${ACTW_ALL.length}` };
-  for (const [k, e] of Object.entries(ACTW.k)) out[k] = `n${e.n} ${Object.entries(e.any).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w, c]) => `${w}=${e.top[w] || 0}/${c}`).join(" ")}`;
-  return out;
-};
-// ----- server/16-probe.js: probe searches + saved counters, so data waits don't hang on Alex's own searching -----
-// NEXT task 11 (v205, GATE.md v205). Why: tasks 1, 2 and 5 waited hours for counts (ladder n >= 30, blk.altP >= 20)
-// that (a) lived in memory only, so every release's restart set them back to 0 (feed 2026-12-07: blk 0/0 at each new
-// version, ~10 releases a day), and (b) grew only when Alex searched. So:
-// 1. ctrSave/ctrLoad: the ladder and blocked-site counts (counts only, never a search or an address) are kept in
-//    counters.json in the plugin folder and read back at start. Each group carries the version its meaning was last
-//    changed in (CTR_TAGS); a different tag on disk = that group starts from 0 (a count with a new meaning).
-// 2. Probe searches: a fixed public list (PROBE_Q: products, questions, names, how-tos; never anything Alex searched)
-//    run through degoog's own /api/search, PROBE_BATCH at a time, from evalSchedule's existing wakes (2 min after a
-//    start, then every 6 h: no new timer), PROBE_DAY a day at most. Each waits until degoog has been idle PROBE_IDLE
-//    (no search, nothing being answered) and leaves PROBE_GAP after itself, so it can't slow Alex's searches.
-//    A probe search is tagged (probeKind) while it runs and its slow parts finish: it never moves the last-search
-//    time, is never recorded or personalized, stays out of typo/glance-speed numbers, and counts in its own buckets
-//    (status `ladder.pr`, `blk.pr`), so probe numbers can be checked against real-search numbers (GATE v205 kill
-//    signal: they disagree = real searches decide).
-// 3. The installer's self-check searches (ctcheck.js, CT_SELF) are tagged "self": counted nowhere, never recorded
-//    (before v205 they were ~16 of every release's blk panels, and recorded when Personalized was on).
-// Status `probe`: ran (since start), today, day, i (place in the list), at (last probe), err (why probes stopped).
-export const PROBE_Q = [
-  "sony wh-1000xm5", "dyson v15 detect", "kindle paperwhite signature edition", "lodge cast iron skillet 12 inch",
-  "anker 737 power bank", "logitech mx master 3s", "instant pot duo 7-in-1", "garmin forerunner 265",
-  "bose quietcomfort ultra earbuds", "ninja af101 air fryer", "samsung t7 shield 2tb", "rode nt-usb mini",
-  "how tall is mount kilimanjaro", "when did the berlin wall fall", "how many bones are in the human body",
-  "who wrote pride and prejudice", "how long to boil an egg", "what causes the northern lights",
-  "how far is the moon from earth", "population of canada", "what is a roth ira", "how does a heat pump work",
-  "speed of sound in air", "marie curie", "kyoto", "python asyncio tutorial", "how to change a bike tire",
-  "sourdough starter recipe", "jupiter", "tesla model 3 range", "git rebase vs merge", "how to remove a stripped screw",
-  "great barrier reef", "beethoven symphony 9", "rust ownership explained", "canon eos r50", "breville barista express",
-  "apple watch se battery life", "lego millennium falcon 75192", "philips hue starter kit", "nintendo switch oled specs",
-  "how to unclog a drain", "what is inflation", "mitochondria function", "best time to visit iceland",
-  "how to make cold brew coffee", "photosynthesis equation", "dewalt dcd791 drill",
-  // v207 (task 14): site names and known items, so the ranking check (server/15-rk) has nav/item searches too
-  "tailscale", "duolingo", "allrecipes", "the verge", "home depot", "patagonia", "warby parker", "proton mail",
-  "the beatles", "radiohead", "the great gatsby", "mount everest", "photosynthesis", "black hole",
-];
+// ----- server/16-probe.js: probe tagging, saved counters, the m75 measurement set -----
+// 1. ctrSave/ctrLoad: counts only (never a search or an address) are kept in counters.json in the plugin folder and read
+//    back at start. Each group carries the version its meaning was last changed in (CTR_TAGS); a different tag on disk =
+//    that group starts from 0 (a count with a new meaning).
+// 2. probeKind: a search that is run by degoog itself (the m75 measurement, below) is tagged "probe" while it runs and its
+//    slow parts finish: it never moves the last-search time, is never recorded or personalized, stays out of the typo
+//    numbers, and counts in its own buckets (`blk.pr`). The installer's self-check searches (ctcheck.js, CT_SELF) are
+//    tagged "self": counted nowhere, never recorded.
+// v349 (task 113): the fixed PROBE_Q searches (PROBE_DAY 0 since v220), the m54/m65 sets (tasks 54/65 closed) and the
+// ladder/actw counters are gone.
 // the installer's self-check searches (files/ctcheck.js; test/probe.test.js checks each is still there)
 export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
 const prNorm = (q) => String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
 const SELF_S = new Set(CT_SELF.map(prNorm)), PROBE_LIVE = new Map();
-// v220: PROBE_DAY 0 = no probe searches. GATE v205's kill signal fired (probe vs real `blk.altP` 6/13 vs 5/33, 31
-// points apart): real searches decide. Tagging, self-check handling and saved counters stay.
-let PROBE_BATCH = 12, PROBE_DAY = 0, PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
-export const _probeSet = (o) => { ({ batch: PROBE_BATCH = PROBE_BATCH, day: PROBE_DAY = PROBE_DAY, idle: PROBE_IDLE = PROBE_IDLE, gap: PROBE_GAP = PROBE_GAP } = o || {}); }; // tests
+let PROBE_IDLE = 120000, PROBE_GAP = 90000, PROBE_HOLD = 10 * 60000;
+export const _probeSet = (o) => { ({ idle: PROBE_IDLE = PROBE_IDLE, gap: PROBE_GAP = PROBE_GAP } = o || {}); }; // tests
 // "probe" for a probe search (until PROBE_HOLD after it started: the ladder/product work runs after the hook),
 // "self" for the installer's self-check, "" for a real search
 export const probeKind = (q, now = Date.now()) => {
@@ -7600,23 +7021,20 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { lad: "v195", pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220", actw: "v223" }; // spd: change the tag to start the speed numbers afresh (a before/after)
-const PRB = { ran: 0, today: 0, day: "", i: 0, at: 0, err: "" };
+const CTR_TAGS = { pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
+const PRB = { at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, lad: LAD, ladp: LADP, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, actw: ACTW, probe: { i: PRB.i, day: PRB.day, today: PRB.today }, meas: MEAS_R });
+export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, meas: MEAS_R });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
   const t = j.tags || {};
-  if (t.lad === CTR_TAGS.lad) { ctrPut(LAD, j.lad); ctrPut(LADP, j.ladp); }
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
   if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
   if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
-  if (t.actw === CTR_TAGS.actw) ctrPut(ACTW, j.actw); // task 24: next-word counts per card kind
   measPut(j.meas); // task 70
-  if (j.probe) { PRB.i = Number(j.probe.i) || 0; PRB.day = String(j.probe.day || ""); PRB.today = Number(j.probe.today) || 0; }
 };
 let _ctrT = null, CTR_LOADED = false;
 export const ctrWrite = () => { try { fs.writeFileSync(`${ctrFile()}.tmp`, JSON.stringify(ctrSnap())); fs.renameSync(`${ctrFile()}.tmp`, ctrFile()); } catch {} };
@@ -7627,51 +7045,11 @@ export const ctrLoad = () => { try { ctrApply(JSON.parse(fs.readFileSync(ctrFile
 // ----- the probe runs -----
 const prSleep = (ms) => new Promise((r) => { if (!ms) return r(); const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 const prIdle = () => !SEO_BUSY && Date.now() - LAST_SEARCH >= PROBE_IDLE;
-const probeSearch = async (q) => {
-  const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/search?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(30000) });
-  try { await r.arrayBuffer(); } catch {}
-  return r.status;
-};
-export const probeRun = async (search = probeSearch) => {
-  for (let k = 0; k < PROBE_BATCH; k++) {
-    const day = new Date().toISOString().slice(0, 10);
-    if (PRB.day !== day) { PRB.day = day; PRB.today = 0; }
-    if (PRB.today >= PROBE_DAY) return;
-    while (!prIdle()) await prSleep(15000);
-    const q = PROBE_Q[PRB.i % PROBE_Q.length];
-    PRB.i = (PRB.i + 1) % PROBE_Q.length;
-    probeMark(q);
-    let st = 0;
-    try { st = await search(q); } catch (e) { st = 0; PRB.err = String((e && e.message) || e).slice(0, 80); }
-    if (st === 401 || st === 403) { PRB.err = `search API answered ${st} (needs a key?): probes stopped`; ctrSave(); return; }
-    if (st === 200) PRB.err = "";
-    PRB.ran++; PRB.today++; PRB.at = Date.now();
-    ctrSave();
-    await prSleep(PROBE_GAP);
-  }
-};
-// ----- measurement sets (NEXT task 70) -----
-// Why: tasks 54 and 65 waited `when: manual` for a PC-side probe nobody would run, so their reports never resolved.
-// Each set is a fixed public list run once per version (bump `v` to measure again, e.g. an after) through degoog's own
-// /api/search on the probe wakes, idle-gated and tagged like the probes above (never recorded or personalized),
-// progress saved in counters.json. Results on the status feed as `probe.m54` / `probe.m65`; the tasks wait on `.n`.
-// m54: the three searches of task 54's reports; each keeps its top 8 as "host rel" (rel = reranker score, x100;
-//   order = by score when scored, as the page ranks) so the lane judges song sway, app-store rows and game sites.
-// m65: Images first screen (24, TH_WARM) scored by the image AI: off = below the page's own AI fold line (already
-//   folded), weak = under a fifth of the page's median score (on screen, likely off-topic), nul = picture didn't load
-//   (broken / low quality), lq = looks blurry or low quality, exp = looks explicit (zero-shot, MEAS_EXP), expOn = explicit
-//   and not folded by the AI. Shares are per 100 first-screen images. Zero-shot prompts are a first cut: mx keeps the
-//   highest explicit score so the line can be checked against a sample by eye.
-export const MEAS = {
-  m54: { v: "v1", type: "web", q: ["something", "zen password manager", "how to play blu ray movies"] },
-  m65: { v: "v1", type: "images", q: [
-    "golden retriever puppy", "eiffel tower at night", "red panda", "northern lights iceland", "vintage typewriter",
-    "mountain cabin interior", "sushi platter", "monstera plant", "tokyo street", "sailboat sunset", "wooden desk setup",
-    "hummingbird", "lighthouse", "latte art", "snow leopard", "mechanical keyboard", "japanese garden",
-    "hot air balloons", "vintage car", "tulip field", "beach volleyball", "yoga pose", "massage", "bodybuilder",
-    "swimsuit fashion", "tattoo designs", "cat meme", "abstract painting", "cherry blossom", "desert dunes",
-    "bunk bed", "wedding dress"] },
-};
+// ----- measurement set m75 (NEXT task 70, 75) -----
+// A fixed public list run once per version (bump `v` to measure again) through degoog's own /api/search on the eval's
+// wakes, idle-gated and tagged like the probes above (never recorded or personalized), progress saved in counters.json.
+// Result on the status feed as `probe.m75`; task 84 waits on `.v` and `.n`.
+export const MEAS = {};
 // m75 (task 75): misspellings and right searches (v277's kinds: slips, sound-spelled, spacing, real-word, niche names;
 //   right searches that must stay), each with the search meant. Per search "ok|x g:<Google's correction or -> d:<what
 //   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
@@ -7701,42 +7079,16 @@ export const measTypo = (q, j, want) => {
   const b = g ? gspWhy(pre || qn) : ""; // task 78: why Google's correction was or wasn't used
   return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}${b ? ` b:${b}` : ""}`;
 };
-export const MEAS_EXP = 0.05, MEAS_LQ = 0.1;
-const MEAS_Z = { exp: "explicit nude pornographic image", lq: "blurry pixelated low quality image" };
-const measNew = (id) => (id === "m54" || id === "m75" ? { v: MEAS[id].v, n: 0, s: {} } : { v: MEAS[id].v, n: 0, img: 0, nul: 0, off: 0, weak: 0, lq: 0, exp: 0, expOn: 0, mx: 0 });
+const measNew = (id) => ({ v: MEAS[id].v, n: 0, s: {} });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
 export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
 const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
-const measHost = (u) => { try { return new URL(u).hostname.replace(/^(www|m)\./, "").toLowerCase(); } catch { return ""; } };
 const measSearch = async (q, type) => {
   const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/search?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) return { status: r.status };
   return { status: 200, j: await r.json() };
 };
-const measScore = (q, urls) => vis("/score", { q, urls, budget: 4 }, 9000).then((j) => (j && Array.isArray(j.p) ? j.p : null));
-// one web search -> "host rel|host rel|..." (top 8)
-export const measTop = (rs) => {
-  const xs = (Array.isArray(rs) ? rs : []).map((r, i) => ({ h: measHost(r && r.url), s: typeof (r && r.ctRel) === "number" ? r.ctRel : null, i }));
-  if (xs.some((x) => x.s !== null)) xs.sort((a, b) => (b.s ?? -1) - (a.s ?? -1) || a.i - b.i);
-  return xs.slice(0, 8).map((x) => (x.s === null ? x.h : `${x.h} ${Math.round(x.s * 100)}`)).join("|");
-};
-// one Images search's first screen: p = AI score per picture vs the search, e/l = vs the explicit / low-quality prompts
-export const measImg = (p, e, l) => {
-  const v = p.filter((x) => typeof x === "number").sort((a, b) => a - b), med = v.length ? v[Math.floor(v.length / 2)] : 0;
-  const low = v.length >= 6 ? Math.min(0.02, med * 0.05) : -1; // the page's fold line (page/03-images.js visThr)
-  const o = { img: p.length, nul: 0, off: 0, weak: 0, lq: 0, exp: 0, expOn: 0, mx: 0 };
-  p.forEach((x, i) => {
-    if (typeof x !== "number") { o.nul++; return; }
-    const folded = x < low;
-    if (folded) o.off++; else if (x < med * 0.2) o.weak++;
-    if ((l && l[i]) > MEAS_LQ) o.lq++;
-    const ex = (e && e[i]) || 0;
-    if (ex > o.mx) o.mx = ex;
-    if (ex > MEAS_EXP) { o.exp++; if (!folded) o.expOn++; }
-  });
-  return o;
-};
-export const measRun = async (search = measSearch, score = measScore) => {
+export const measRun = async (search = measSearch) => {
   for (const id of Object.keys(MEAS)) {
     const M = MEAS[id], R = MEAS_R[id];
     while (R.n < M.q.length) {
@@ -7746,21 +7098,8 @@ export const measRun = async (search = measSearch, score = measScore) => {
       let got = null;
       try { got = await search(q, M.type); } catch (e) { PRB.err = `meas ${String((e && e.message) || e).slice(0, 70)}`; return; }
       if (!got || got.status !== 200 || !got.j) { PRB.err = `meas ${id}: search answered ${got ? got.status : 0}`; return; }
-      const rs = Array.isArray(got.j.results) ? got.j.results : [];
-      if (id === "m54") R.s[q] = measTop(rs);
-      else if (id === "m75") R.s[q] = measTypo(q, got.j, M.e[q]);
-      else {
-        const urls = rs.slice(0, TH_WARM).map((r) => thInner(r && r.thumbnail) || String((r && r.url) || "")).filter(Boolean);
-        if (urls.length) {
-          const p = await score(meanQual(q, "images", 1), urls);
-          if (!p) { PRB.err = `meas ${id}: image AI not answering`; return; }
-          const [e, l] = await Promise.all([score(MEAS_Z.exp, urls), score(MEAS_Z.lq, urls)]);
-          const o = measImg(p, e, l);
-          for (const k of ["img", "nul", "off", "weak", "lq", "exp", "expOn"]) R[k] += o[k];
-          R.mx = Math.max(R.mx, Math.round(o.mx * 1000) / 1000);
-        }
-      }
-      R.n++; PRB.err = "";
+      R.s[q] = measTypo(q, got.j, M.e[q]);
+      R.n++; PRB.err = ""; PRB.at = Date.now();
       ctrSave();
       await prSleep(PROBE_GAP);
     }
@@ -7768,18 +7107,16 @@ export const measRun = async (search = measSearch, score = measScore) => {
 };
 export const measStatus = (id) => {
   const R = MEAS_R[id];
-  if (id === "m54") return { v: R.v, n: R.n, ...R.s };
-  if (id === "m75") { const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]])); return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s }; }
-  const sh = (k) => (R.img ? Math.round((R[k] / R.img) * 1000) / 10 : 0);
-  return { v: R.v, n: R.n, img: R.img, ...(R.img ? { pct: `off ${sh("off")} weak ${sh("weak")} nul ${sh("nul")} lq ${sh("lq")} exp ${sh("exp")} expOn ${sh("expOn")}` } : {}), mx: R.mx };
+  const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]]));
+  return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
 };
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = measRun().then(() => probeRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
-export const probeStatus = () => ({ ran: PRB.ran, today: PRB.today, day: PRB.day, i: PRB.i, ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m54: measStatus("m54"), m65: measStatus("m65"), m75: measStatus("m75"), m95: llpStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m95: llpStatus() });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,

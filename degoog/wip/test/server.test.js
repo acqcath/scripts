@@ -753,7 +753,7 @@ test("M2: first-screen cutoff store keeps a running median", async () => {
   srv2.default.configure({});
 });
 
-test("M4: shaped answers and the contested check are parsed strictly", async () => {
+test("M4: shaped answers are parsed strictly", async () => {
   const S = await import("../files/index.js");
   expect(S.shapeParse("steps", 'ok {"steps": ["Cross the wide end", "Loop it", "Pull tight"], "src": [1, 9]}', 3)).toEqual({ k: "steps", steps: ["Cross the wide end", "Loop it", "Pull tight"], src: [0] });
   expect(S.shapeParse("steps", "{}", 3)).toBe(null);
@@ -761,10 +761,6 @@ test("M4: shaped answers and the contested check are parsed strictly", async () 
   expect(S.shapeParse("chart", '{"unit": "%", "bars": [["a", 10], ["b", "x"], ["c", 5]]}', 3).bars).toEqual([["a", 10], ["c", 5]]);
   expect(S.shapeParse("timeline", '{"events": [["1933", "Construction starts"], ["1937", "Opens"]]}', 3).events.length).toBe(2);
   expect(S.shapeParse("nope", '{"steps": ["a", "b"]}', 3)).toBe(null);
-  expect(S.sidesParse('{"split": true, "a": {"claim": "Yes", "src": [1]}, "b": {"claim": "No", "src": [2]}}', 3)).toEqual({ split: true, a: { claim: "Yes", src: [0] }, b: { claim: "No", src: [1] } });
-  expect(S.sidesParse('{"split": true, "a": {"claim": "Yes", "src": [1]}, "b": {"claim": "No", "src": [1]}}', 3)).toEqual({ split: false }); // same source both sides
-  expect(S.sidesParse('{"split": false}', 3)).toEqual({ split: false });
-  expect(S.sidesParse("no json", 3)).toBe(null);
   const n = S.needsParse(Array.from({ length: Object.values(S.NEEDS).reduce((a, [, o]) => a + Object.keys(o).length, 0) }, () => 0.5));
   expect(Object.values(n.s).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
 });
@@ -833,7 +829,7 @@ test("product: JSON-LD read and merged across pages", () => {
 });
 
 // v104 glance card sources: a top result that is a repo/package/paper
-import { srcKind, srcCard } from "../files/index.js";
+import { srcKind, srcCard, aiWith as srvAiWith } from "../files/index.js";
 test("glance: repo/package/paper kinds and cards from their APIs", () => {
   expect(srcKind("https://github.com/oven-sh/bun")).toEqual({ kind: "github", id: "oven-sh/bun" });
   expect(srcKind("https://github.com/topics/search")).toBeNull();
@@ -1407,51 +1403,9 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
 });
 
 // v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model -> ct-vision's own chat model answers the AI box
-test("server: the AI falls back to ct-vision's chat model; status counts it as a model", async () => {
-  const srv = await import("../files/index.js");
-  let asked = null;
-  const fake = Bun.serve({ port: 0, async fetch(req) {
-    const u = new URL(req.url);
-    if (u.pathname === "/health") return Response.json({ ok: true, chat: "Qwen/Qwen3-4B-Instruct-2507" });
-    if (u.pathname === "/chat") { asked = await req.json(); return Response.json({ text: "Zorbel is a made-up word.", model: "Qwen/Qwen3-4B-Instruct-2507", ms: 5 }); }
-    return Response.json({});
-  } });
-  srv._setVis(`http://localhost:${fake.port}`);
-  const old = process.env.DEGOOG_PLUGIN_SETTINGS_FILE;
-  process.env.DEGOOG_PLUGIN_SETTINGS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ct-noai-")), "plugin-settings.json");
-  try {
-    const a = await srv.sumFor({ q: "zorbel chat fallback", r: [{ t: "Zorbel", s: "A word.", u: "https://a.example.com/z" }] });
-    expect(a).toBe("Zorbel is a made-up word.");
-    expect(asked.messages[0].role).toBe("system");
-    expect(srv.aiWith({ on: false, model: false }, () => "Qwen/Qwen3-4B-Instruct-2507")).toEqual({ on: false, model: true });
-    expect(srv.aiWith({ on: false, model: false }, () => "")).toEqual({ on: false, model: false });
-  } finally {
-    if (old === undefined) delete process.env.DEGOOG_PLUGIN_SETTINGS_FILE; else process.env.DEGOOG_PLUGIN_SETTINGS_FILE = old;
-    fake.stop(true); srv._setVis("http://ct-vision:8077");
-  }
-});
-
-// v180 ⚑ ("no gibberish check"): the AI's prompt never asks about gibberish; whatever it answers is shown
-test("server: /sumai has no gibberish check (v180)", async () => {
-  const srv = await import("../files/index.js");
-  const asked = [];
-  const fake = Bun.serve({ port: 0, async fetch(req) {
-    const u = new URL(req.url);
-    if (u.pathname === "/health") return Response.json({ ok: true, chat: "Qwen/Qwen3-1.7B" });
-    if (u.pathname === "/chat") { asked.push(await req.json()); return Response.json({ text: "Quorble is a word in the dictionary.", model: "Qwen/Qwen3-1.7B", ms: 5 }); }
-    return Response.json({});
-  } });
-  srv._setVis(`http://localhost:${fake.port}`);
-  const old = process.env.DEGOOG_PLUGIN_SETTINGS_FILE;
-  process.env.DEGOOG_PLUGIN_SETTINGS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ct-gib-")), "plugin-settings.json");
-  const r = [{ t: "Quorble - definition", s: "Quorble: a word.", u: "https://dict.example.com/quorble" }];
-  try {
-    expect(await srv.sumFor({ q: "quorble v180", r })).toBe("Quorble is a word in the dictionary.");
-    expect(asked[0].messages[0].content).not.toMatch(/gibberish/i);
-  } finally {
-    if (old === undefined) delete process.env.DEGOOG_PLUGIN_SETTINGS_FILE; else process.env.DEGOOG_PLUGIN_SETTINGS_FILE = old;
-    fake.stop(true); srv._setVis("http://ct-vision:8077");
-  }
+test("server: the AI falls back to ct-vision's chat model; status counts it as a model", () => {
+  expect(srvAiWith({ on: false, model: false }, () => "Qwen/Qwen3-4B-Instruct-2507")).toEqual({ on: false, model: true });
+  expect(srvAiWith({ on: false, model: false }, () => "")).toEqual({ on: false, model: false });
 });
 
 // F6: layout learning and the cutoff prove themselves (Thompson A/B on solved rate) and turn themselves off when losing
@@ -1580,51 +1534,6 @@ test("v185: listed sites move down 8 places (task 88: once, on the server); no G
   ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
 });
 
-test("v186: at-a-glance facts keep only what the results state", async () => {
-  const S = await import("../files/index.js");
-  const rs = [{ t: "Eiffel Tower - Wikipedia", s: "The tower is 330 metres (1,083 ft) tall and was completed in 1889. It welcomes about 6.1 million visitors a year.", u: "https://en.wikipedia.org/wiki/Eiffel_Tower" }, { t: "Eiffel Tower tickets", s: "Open daily 9:30 to 23:45. Adult summit ticket: €35.30.", u: "https://www.toureiffel.paris/en" }];
-  const out = S.glanceParse('sure: {"format": "entity", "kind": "structure", "name": "Eiffel Tower", "type": "tower", "facts": [["Height", "330 m (1,083 ft)"], ["Built", "1889"], ["Visitors", "6.1 million a year"], ["Hours", "9:30–23:45 daily"], ["Weight", "10,100 tonnes"], ["Architect", "unknown"], ["height", "324 m"]], "src": [1, 2, 7]}', rs);
-  expect(out.name).toBe("Eiffel Tower");
-  expect(out.kind).toBe("structure");
-  // v220: only the structure kind's fields, in its order; the weight (not in the results), "unknown", a second Height
-  // and keys outside the kind (Visitors, Hours) are dropped
-  expect(out.facts.map((f) => f.k)).toEqual(["Height", "Opened"]); // v230: Built = Opened (one label per meaning)
-  // no kind: the model's own picks never show (v220); a lead alone stays a one-line answer
-  expect(S.glanceParse('{"format": "entity", "facts": [["Height", "330 m"], ["Built", "1889"]]}', rs)).toBe(null);
-  expect(S.glanceParse('{"format": "other", "lead": "330 m tall", "facts": [["Height", "330 m"], ["Built", "1889"]]}', rs).facts).toEqual([]);
-  // a text value the results don't say is dropped (names, not only numbers, must be theirs)
-  expect(S.glanceParse('{"format": "entity", "kind": "structure", "facts": [["Height", "330 m"], ["Built", "1889"], ["Architect", "Maurice Koechlin"]]}', rs).facts.map((f) => f.k)).toEqual(["Height", "Opened"]);
-  expect(out.src).toEqual([0, 1]);
-  expect(S.glanceParse("{}", rs)).toBe(null);
-  expect(S.glanceParse('{"facts": [["Height", "330 m"]]}', rs)).toBe(null); // one fact is not a glance
-  expect(S.glanceParse("no json", rs)).toBe(null);
-});
-
-test("v188: glance formats: every field grounded, commands only as the results write them, counts computed here", async () => {
-  const S = await import("../files/index.js");
-  const rs = [
-    { t: "Undo the last commit - Stack Overflow", s: "Run git reset --soft HEAD~1 to undo the commit and keep your changes. Already pushed? Use git revert HEAD.", u: "https://stackoverflow.com/q/1" },
-    { t: "Best mechanical keyboards 2026", s: "Our picks: Keychron Q1 Max, Wooting 80HE and the NuPhy Air75.", u: "https://a.example.com/best" },
-    { t: "The 5 best keyboards", s: "Keychron Q1 Max is the best overall; Logitech MX Mechanical for office work.", u: "https://b.example.com/kb" },
-    { t: "Is coffee bad for you?", s: "Studies link 3 cups a day to lower heart risk. Others say it raises blood pressure.", u: "https://c.example.com/coffee" },
-  ];
-  const st = S.glanceParse(JSON.stringify({ format: "steps", name: "git", cmd: "git reset --soft HEAD~1", ctx: "Keeps your changes" }), rs);
-  expect(st.format).toBe("steps");
-  expect(st.cmd).toBe("git reset --soft HEAD~1");
-  // a command the results don't contain is never shown; with nothing else the steps card has no core: null
-  expect(S.glanceParse(JSON.stringify({ format: "steps", cmd: "git reset --hard HEAD~2" }), rs)).toBe(null);
-  const be = S.glanceParse(JSON.stringify({ format: "best", name: "keyboards", items: [["Wooting 80HE", "gaming"], ["Keychron Q1 Max", "overall"], ["Made Up KB", ""]] }), rs);
-  expect(be.items.map((x) => [x.t, x.n])).toEqual([["Keychron Q1 Max", 2], ["Wooting 80HE", 1]]); // counted, sorted, the unnamed one dropped
-  expect(be.of).toBe(4);
-  const co = S.glanceParse(JSON.stringify({ format: "contested", lead: "Mostly no", for: ["3 cups a day lowers heart risk", [4, 2]], against: ["It raises blood pressure", [1]] }), rs);
-  expect([co.format, co.lead, co.n, co.of]).toEqual(["contested", "Mostly no", 2, 3]);
-  // a contested answer with a made-up number falls back (no core -> other -> needs 2 facts -> null)
-  expect(S.glanceParse(JSON.stringify({ format: "contested", lead: "Mostly no", for: ["9 cups is fine", [1]], against: ["no", [2]] }), rs)).toBe(null);
-  const an = S.glanceParse(JSON.stringify({ format: "answer", name: "Coffee", lead: "3 cups a day", ctx: "linked to lower heart risk" }), rs);
-  expect([an.format, an.lead]).toEqual(["answer", "3 cups a day"]);
-  expect(S.glanceParse(JSON.stringify({ format: "answer", lead: "4 cups a day" }), rs)).toBe(null); // made-up number
-});
-
 test("v189: what you meant is read from the results; niche words the results use stay; Search instead keeps it", async () => {
   const srv = await import("../files/index.js");
   const R = (t, s, u) => ({ title: t, snippet: s, url: u });
@@ -1696,15 +1605,6 @@ test("server v216: dictionary pages dropped from results unless the search asks"
     expect(b.results.some((r) => r.url.includes("merriam-webster"))).toBe(true);
   } finally { globalThis.fetch = real; }
 }, 30000);
-
-// v229 (DESIGN.md: a "Concept" card titled with the search, "Origin: Reddit"): the word card only on a definition search
-test("v229: the glance word format shows only when the search asks what a word means", async () => {
-  const S = await import("../files/index.js");
-  const rs = [{ t: "Sports goggles feel uncomfortable - Reddit", s: "Sports goggles press on the nose bridge, users on Reddit say.", u: "https://www.reddit.com/r/x/1" }, { t: "Goggles fit guide", s: "Fit matters: the frame presses on the nose.", u: "https://example.com/fit" }];
-  const j = '{"format": "word", "name": "wearing sports goggles uncomfy", "type": "concept", "lead": "Sports goggles press on the nose bridge", "facts": [["Origin", "Reddit"]]}';
-  expect(S.glanceParse(j, rs, "wearing sports goggles uncomfy")).toBe(null);
-  expect(S.glanceParse(j, rs, "define goggles")).not.toBe(null);
-});
 
 test("v237: every AI text call asks for English", async () => {
   const { enMsgs, EN_RULE } = await import("../files/index.js");
@@ -1793,14 +1693,6 @@ test("server v272: keyboard slips the web knows are fixed; a name the web knows 
   expect((await srv.webSlip("glimopad", sug)).c).toBe("glimpad");
   expect((await srv.webSlip("amperfy", sug)).c).toBe(null); // known as typed: untouched
   expect((await srv.webSlip("zqxjvbnmw", sug)).c).toBe(null); // nothing known either way: untouched
-  // v272 ⚑ 1796889660859/1796890730049: a yes/no verdict only for a search that asks something
-  expect(srv.glAsks("lantern")).toBe(false);
-  expect(srv.glAsks("is coffee bad for you")).toBe(true);
-  expect(srv.glAsks("mac or pc for coding")).toBe(true);
-  const rs = [{ t: "Lantern by the Band", s: "Mostly a love song, some say about Jo" }, { t: "Lantern song meaning", s: "Not about Jo, the singer said" }];
-  const con = '{"format": "contested", "lead": "Mostly yes", "for": ["Mostly a love song", [1]], "against": ["Not about Jo", [2]]}';
-  expect(srv.glanceParse(con, rs, "lantern")).toBe(null);
-  expect(srv.glanceParse('{"format": "answer", "lead": "Mostly yes"}', rs, "lantern")).toBe(null);
 });
 
 test("task 76: spd.pred on the feed = the skeleton's match rate per word class and the mean shift in px", async () => {

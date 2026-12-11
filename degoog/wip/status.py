@@ -12,7 +12,7 @@ ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=Tr
 NEXT = f"{ROOT}/degoog/wip/NEXT.md"
 TOPIC = "degoog-ct-status-8ad2948359f5"
 FEED = f"https://ntfy.sh/{TOPIC}/json?poll=1&since=12h"
-# task 65: lane chats get 403 on ntfy.sh, so the PC's probe measurements (probe.m54/m65/m75, on the main topic or the
+# task 65: lane chats get 403 on ntfy.sh, so the PC's probe measurements (probe.m75, m95, on the main topic or the
 # -stats parts) are copied here; a lane reads them in STATUS.md "## Measurements" after its claim PR regenerates it.
 STATS = "https://ntfy.sh/degoog-ct-status-8ad2948359f5-stats/json?poll=1&since=12h"
 ET = ZoneInfo("America/New_York")

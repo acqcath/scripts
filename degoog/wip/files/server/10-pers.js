@@ -17,7 +17,7 @@
 // - a sitting ends at a gap read the same way from your own gaps between searches (no clear split: each search
 //   stands alone); the same search repeated within a sitting counts once.
 // Never: adds or removes results, moves across Google-lead tiers (pictures, Prefer, Normal, Lower stay in their tier),
-// boosts Wikipedia, boosts on a search whose results disagree (sidesFor split), learns from a reordered impression.
+// boosts Wikipedia, learns from a reordered impression.
 // Proof (Dou, Song, Wen, WWW 2007 log replay): every finished search with a kept result is re-ranked using only the
 // history before it; win = the kept result ranks higher than in Google's order, loss = lower. On when the share of wins
 // is above one half with 95% posterior probability (the same rule anti-SEO uses). Status: counts only.
@@ -387,10 +387,6 @@ export const persGate = () => { const g = gateRead(); return { replay: `${g.w}/$
 // pers.prove: per-rule wins/losses from the recorder (proveFrom) + layout learning and the cutoff's A/B (F6)
 const persProve = () => { const lp = layoutProve(); return { ...(PROVE || {}), layout: lp.layout, cut: lp.cut, flag: [...((PROVE && PROVE.flag) || []), ...lp.flag] }; };
 export const _persGateReset = () => { PGATE = null; };
-// sidesFor answers, remembered per search (no boost where credible sources disagree)
-const SPLIT = new Map();
-export const splitSeen = (q, v) => { const k = String(q || "").toLowerCase(); SPLIT.delete(k); SPLIT.set(k, !!(v && v.split)); while (SPLIT.size > 500) SPLIT.delete(SPLIT.keys().next().value); };
-export const persSplit = (q) => !!SPLIT.get(String(q || "").toLowerCase());
 
 // ===== M4: live, behind the replay gate, proven again by team-draft interleaving =====
 // Once the replay gate is on (persGate live), a page-1 Web search whose personalized order differs from Google's is
@@ -461,7 +457,7 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   if (!PERSONAL || !PM || !gateRead().on || !result || !Array.isArray(result.results)) return null;
   if (mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return null;
   const q = normQ(query);
-  if (!q || String(query).trim().startsWith("!") || persSplit(query) || !persIntent(query)) return null;
+  if (!q || String(query).trim().startsWith("!") || !persIntent(query)) return null;
   if (result.ctMeant || result.ctFix || result.ctMeanings || result.ctPills) return null; // a meaning pill / correction is on: Google's order stands
   const { M, H } = PM;
   if (!M.K) return null;

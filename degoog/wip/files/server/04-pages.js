@@ -175,7 +175,7 @@ const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWe
 // ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
 // A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
 // with a robot check: an anti-bot challenge (Cloudflare, Akamai, PerimeterX, DataDome, Imperva: their page title or
-// challenge script) or, when the result's title is known, a page title sharing no word with it (ladder v195 rule).
+// challenge script) or, when the result's title is known, a page title sharing no word with it.
 // Blocked hosts are remembered in memory only and not fetched again until the median gap between their blocks has
 // passed (one block so far: 30 min); any real answer from the host forgets it. Their results still show as usual,
 // cards keep using the engines' snippets, and the product panel reads the next result pages in their place.
