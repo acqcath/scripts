@@ -126,6 +126,13 @@ export const qsNames = (t, q) => {
   const n = qw.filter((w) => tw.has(w) || tw.has(`${w}s`) || tw.has(`${w}es`)).length;
   return qw.length <= 3 ? n === qw.length : n * 2 >= qw.length;
 };
+// /relay only reaches plugin routes: the path is checked as fetch will resolve it, so `..` / `.` segments can't step
+// out to Settings or any other degoog route (audit B1/SB12: `/api/plugin/x/../../api/...` passed the old regex)
+export const relayPathOk = (path) => {
+  const p = String(path || "").split("?")[0];
+  if (!/^\/api\/plugin\/[\w.-]+\/[\w./-]*$/.test(p) || p.split("/").some((x) => x === "." || x === "..")) return false;
+  try { return new URL(p, "http://127.0.0.1").pathname === p; } catch { return false; }
+};
 export const routes = [
   {
     // ⚑ Save: {q, type, cats, note, ctx, top: [{title, url, snippet}]} is kept until you send -> {n: how many wait}
@@ -383,7 +390,7 @@ export const routes = [
       let j = {};
       try { j = await req.json(); } catch {}
       const path = String(j.path || "");
-      if (!/^\/api\/plugin\/[\w.-]+\/[\w./-]*$/.test(path.split("?")[0])) return new Response("bad path", { status: 400 });
+      if (!relayPathOk(path)) return new Response("bad path", { status: 400 });
       const post = j.method === "POST";
       try {
         const r = await fetch(`http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`, { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });

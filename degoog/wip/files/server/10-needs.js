@@ -77,7 +77,7 @@ const learnFile = () => `${DIR}/learn.json`;
 let UNS = null;
 const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; } return UNS; };
 let _lsT = 0;
-const learnSave = () => { clearTimeout(_lsT); _lsT = setTimeout(() => { try { fs.writeFileSync(`${learnFile()}.tmp`, JSON.stringify(UNS)); fs.renameSync(`${learnFile()}.tmp`, learnFile()); } catch {} }, 1000); if (_lsT.unref) _lsT.unref(); };
+const learnSave = () => { clearTimeout(_lsT); _lsT = setTimeout(() => { if (UNS == null) return; try { fs.writeFileSync(`${learnFile()}.tmp`, JSON.stringify(UNS)); fs.renameSync(`${learnFile()}.tmp`, learnFile()); } catch {} }, 1000); if (_lsT.unref) _lsT.unref(); };
 // "Within minutes" = shorter than the median gap between your searches (measured from the log; 5+ gaps needed)
 export const learnWindow = (log) => { const g = []; for (let i = 1; i < log.length; i++) g.push(log[i].t - log[i - 1].t); return g.length >= 5 ? median(g) : null; };
 const SAME_SYS = "Two searches by one person, a few minutes apart. Answer with one word: SAME if the second search " +
@@ -276,7 +276,7 @@ const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } cat
 export const persDrop = async () => {
   rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PROVE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
-  rmf(learnFile()); UNS = null;
+  clearTimeout(_lsT); rmf(learnFile()); UNS = null; // a pending save would write learn.json = null back (audit SB20)
   rmf(cutFile()); CUTS = null;
   rmf(`${DIR}/qv-domains.json`);
   await seoGiveBack();

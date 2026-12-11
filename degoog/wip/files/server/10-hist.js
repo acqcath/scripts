@@ -85,8 +85,11 @@ export const histImport = async (buf) => {
   try { r = await histRead(buf); } catch { r = null; }
   if (!r) return { ok: false, why: "format" };
   const ps = histPairs(r.v);
-  const old = histLines(), seen = new Set(old.map((p) => `${p.t}|${p.q}|${p.u}`));
-  const all = old.concat(ps.filter((p) => !seen.has(`${p.t}|${p.q}|${p.u}`)).map((p) => ({ k: "i", t: Math.round(p.t), q: p.q, u: String(p.u).slice(0, 500) }))).sort((a, b) => a.t - b.t);
+  // Dedupe on the stored form (rounded time, cut url): the raw pair's fractional ms never matched (audit SB13)
+  const key = (p) => `${p.t}|${p.q}|${p.u}`;
+  const old = histLines(), seen = new Set(old.map(key)), add = [];
+  for (const p of ps) { const n = { k: "i", t: Math.round(p.t), q: p.q, u: String(p.u).slice(0, 500) }; if (!seen.has(key(n))) { seen.add(key(n)); add.push(n); } }
+  const all = old.concat(add).sort((a, b) => a.t - b.t);
   const ls = all.map((p) => JSON.stringify(p));
   let size = 0, from = ls.length;
   while (from > 0 && size + ls[from - 1].length + 1 <= HIST_MAX) size += ls[--from].length + 1;

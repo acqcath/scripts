@@ -394,7 +394,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `pcListen` :325
   - `searchSeen` :335
 
-## server/10-hist.js (119 lines)
+## server/10-hist.js (122 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
   - `HIST_IMP` :14
   - `histSearchQ` :17
@@ -402,10 +402,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `histPairs` :28
   - `histRead` :46
   - `histImport` :82
-  - `histLines` :99
-  - `histCount` :100
-  - `histPage` :105
-  - `load` :116
+  - `histLines` :102
+  - `histCount` :103
+  - `histPage` :108
+  - `load` :119
 
 ## server/10-needs.js (292 lines)
   - `needsParse` :24
@@ -520,7 +520,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :163
   - `aiwStatus` :170
 
-## server/11-rank.js (884 lines)
+## server/11-rank.js (889 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -551,56 +551,57 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `predSum` :305
   - `spdSum` :311
   - `spdStatus` :312
-  - `rankWait` :316
-  - `dictDrop` :320
-  - `qOnlyDrop` :334
-  - `answerFirst` :340
-  - `globalThis.__ctResults` :352
-- **Video channels (v164)** :424
-  - `ytId` :432
-  - `chOf` :442
-  - `chWith` :456
-  - `chFor` :467
-- **Thin Web results look wider (v160)** :473
-  - `relaxQ` :482
-  - `aiOnTopic` :490
-  - `widen` :491
-- **Google's order leads (v153)** :521
-  - `queryIntent` :551
-  - `leadHost` :560
-  - `engPos` :561
-  - `siteName` :563
-  - `leadScore` :564
-  - `googleLead` :602
-  - `logit` :621
-  - `relLead` :622
-  - `leadStatus` :644
-- **Engine health from your own searches (v152)** :646
-  - `engFailing` :652
-  - `engAdd` :653
-  - `engStatus` :667
-  - `ctResults` :673
-  - `ctResults0` :678
-  - `kpMake` :734
-  - `kpbPut` :744
-  - `kpbPend` :748
-  - `kpbOpen` :749
-  - `kpBundle` :752
-  - `capM` :763
-  - `meanSeed` :764
-  - `meanKey` :765
-  - `meanFor` :766
-  - `meanQual` :781
-  - `globalThis.__ctQ` :795
-  - `globalThis.__ctPre` :798
-  - `fixWith` :814
-  - `prbPut` :826
-  - `prodBundle` :827
-  - `prodWith` :832
-  - `relBundle` :846
-  - `rankPart` :852
+  - `rankSample` :318
+  - `rankWait` :319
+  - `dictDrop` :323
+  - `qOnlyDrop` :337
+  - `answerFirst` :343
+  - `globalThis.__ctResults` :355
+- **Video channels (v164)** :427
+  - `ytId` :435
+  - `chOf` :445
+  - `chWith` :459
+  - `chFor` :470
+- **Thin Web results look wider (v160)** :476
+  - `relaxQ` :485
+  - `aiOnTopic` :493
+  - `widen` :494
+- **Google's order leads (v153)** :524
+  - `queryIntent` :554
+  - `leadHost` :563
+  - `engPos` :564
+  - `siteName` :566
+  - `leadScore` :567
+  - `googleLead` :605
+  - `logit` :624
+  - `relLead` :625
+  - `leadStatus` :647
+- **Engine health from your own searches (v152)** :649
+  - `engFailing` :655
+  - `engAdd` :656
+  - `engStatus` :670
+  - `ctResults` :676
+  - `ctResults0` :681
+  - `kpMake` :737
+  - `kpbPut` :747
+  - `kpbPend` :751
+  - `kpbOpen` :752
+  - `kpBundle` :755
+  - `capM` :766
+  - `meanSeed` :767
+  - `meanKey` :768
+  - `meanFor` :769
+  - `meanQual` :784
+  - `globalThis.__ctQ` :798
+  - `globalThis.__ctPre` :801
+  - `fixWith` :817
+  - `prbPut` :829
+  - `prodBundle` :830
+  - `prodWith` :835
+  - `relBundle` :849
+  - `rankPart` :855
 
-## server/12-routes.js (829 lines)
+## server/12-routes.js (836 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -614,63 +615,64 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `globalThis.__ctStatusSoon` :115
   - `qsWords` :122
   - `qsNames` :123
-  - route `/flag` :133
-  - route `/flagshot` :165
-  - route `/flags` :178
-  - route `/fixednews` :213
-  - route `/vis` :224
-  - route `/status` :237
-  - route `/needs` :248
-  - route `/seen` :261
-  - route `/shape` :267
-  - route `/askai` :273
-  - route `/glance` :279
-  - route `/sumai` :293
-  - route `/aiw` :301
-  - route `/sides` :307
-  - route `/speed` :313
-  - route `/cut` :319
-  - route `/rank` :325
-  - route `/near` :336
-  - route `/fix` :346
-  - route `/qs` :367
-  - route `/relay` :381
-  - route `/sites` :401
-  - route `/why` :419
-  - route `/wd` :424
-  - route `/product` :433
-  - route `/qv` :449
-  - route `/qvs` :457
-  - route `/arch` :466
-  - route `/rel` :475
-  - route `/ch` :484
-  - route `/kp` :491
-  - route `/kpvs` :501
-  - route `/ctx` :512
-  - route `/sports` :523
-  - route `/wx` :532
-  - route `/pkg` :541
-  - route `/flt` :550
-  - route `/dict` :559
-  - route `/dicta` :568
-  - route `/fxh` :577
-  - route `/stk` :590
-  - route `/cmu` :598
-  - route `/eol` :606
-  - route `/aiimg` :616
-  - route `/seo` :626
-  - route `/history` :637
-  - route `/import` :647
-  - route `/delete` :653
-  - route `/refind` :659
-  - route `/rec` :665
-  - route `/prefs` :670
-  - route `/spd` :676
-  - route `/rkp` :682
-  - route `/perf` :688
-  - route `/learn` :704
-  - route `/yt` :717
-  - route `/hd` :727
+  - `relayPathOk` :131
+  - route `/flag` :140
+  - route `/flagshot` :172
+  - route `/flags` :185
+  - route `/fixednews` :220
+  - route `/vis` :231
+  - route `/status` :244
+  - route `/needs` :255
+  - route `/seen` :268
+  - route `/shape` :274
+  - route `/askai` :280
+  - route `/glance` :286
+  - route `/sumai` :300
+  - route `/aiw` :308
+  - route `/sides` :314
+  - route `/speed` :320
+  - route `/cut` :326
+  - route `/rank` :332
+  - route `/near` :343
+  - route `/fix` :353
+  - route `/qs` :374
+  - route `/relay` :388
+  - route `/sites` :408
+  - route `/why` :426
+  - route `/wd` :431
+  - route `/product` :440
+  - route `/qv` :456
+  - route `/qvs` :464
+  - route `/arch` :473
+  - route `/rel` :482
+  - route `/ch` :491
+  - route `/kp` :498
+  - route `/kpvs` :508
+  - route `/ctx` :519
+  - route `/sports` :530
+  - route `/wx` :539
+  - route `/pkg` :548
+  - route `/flt` :557
+  - route `/dict` :566
+  - route `/dicta` :575
+  - route `/fxh` :584
+  - route `/stk` :597
+  - route `/cmu` :605
+  - route `/eol` :613
+  - route `/aiimg` :623
+  - route `/seo` :633
+  - route `/history` :644
+  - route `/import` :654
+  - route `/delete` :660
+  - route `/refind` :666
+  - route `/rec` :672
+  - route `/prefs` :677
+  - route `/spd` :683
+  - route `/rkp` :689
+  - route `/perf` :695
+  - route `/learn` :711
+  - route `/yt` :724
+  - route `/hd` :734
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -840,7 +842,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mtVideosOnly` :245
   - `mtFill` :263
 
-## server/19-same.js (47 lines)
+## server/19-same.js (50 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
   - `fnv` :11
   - `seedRnd` :12
@@ -848,8 +850,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `transient` :19
   - `sleep` :23
   - `hedge` :24
-  - `globalThis.__ctHedge` :45
-  - `hedgeStatus` :46
+  - `globalThis.__ctHedge` :48
+  - `hedgeStatus` :49
 
 ## server/20-llmp.js (181 lines)
 - **llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335)** :2

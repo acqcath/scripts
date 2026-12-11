@@ -1904,3 +1904,50 @@ test("task 91: a path rule never widens, a named listed site is not lowered, a s
   expect(urls(y)[0]).toBe("https://t.com/old");
   ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.pic = new Map(); ix.SEOL.n = 0;
 });
+
+// Audit task 110 (PLAN B1, B3, B8, B11)
+test("B1: /relay refuses paths that step out of /api/plugin (.. / . segments), keeps plugin paths", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.relayPathOk("/api/plugin/x/../../api/settings/admin")).toBe(false);
+  expect(srv.relayPathOk("/api/plugin/x/../../../admin")).toBe(false);
+  expect(srv.relayPathOk("/api/plugin/x/./y")).toBe(false);
+  expect(srv.relayPathOk("/api/plugin/../settings")).toBe(false);
+  expect(srv.relayPathOk("/api/plugin/x/%2e%2e/y")).toBe(false);
+  expect(srv.relayPathOk("/api/plugin/ai-summary/run?q=a/../b")).toBe(true);
+  expect(srv.relayPathOk("/api/plugin/clean-titles/v1.2/x.json")).toBe(true);
+  const r = srv.routes.find((x) => x.path === "/relay");
+  const res = await r.handler(new Request("http://l/relay", { method: "POST", body: JSON.stringify({ path: "/api/plugin/x/../../api/settings/admin", method: "POST", body: "{}" }) }));
+  expect(res.status).toBe(400);
+});
+
+test("B8: rankWait learns a hung reranker (timeouts are samples, quick failures are not)", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.rankSample(true, 300)).toBe(300);
+  expect(srv.rankSample(false, 6000)).toBe(6000);
+  expect(srv.rankSample(false, 40)).toBe(null);
+  expect(srv.rankWait([6000, 6000, 6000, 6000, 6000].map((x) => srv.rankSample(false, x)))).toBe(0);
+});
+
+test("B3 + B11: history re-import with fractional times adds nothing; Delete all leaves no learn.json behind", async () => {
+  const srv = await import("../files/index.js");
+  const { Database } = await import("bun:sqlite");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-b3-"));
+  srv._setDegoog({ readDomainLists: async () => ({ domainBlockList: "", domainScoreList: "", domainReplaceList: "" }), writeDomainList: async () => {}, setSettings: async () => {} }, dir);
+  srv.default.init({ id: "clean-titles", dir });
+  srv.default.configure({ personal: true });
+  const T0 = Date.UTC(2026, 5, 1) + 0.123; // Chrome keeps microseconds: times come out with fractional ms
+  const cu = (ms) => Math.round((ms + 11644473600000) * 1000);
+  const f = path.join(dir, "History"); const db = new Database(f);
+  db.exec(`create table urls(id integer primary key, url text); create table visits(id integer primary key, url integer, visit_time integer, from_visit integer);
+    insert into urls values (1, 'https://www.google.com/search?q=Rust+Book'), (2, 'https://doc.rust-lang.org/book/${"p".repeat(600)}');
+    insert into visits values (1, 1, ${cu(T0)}, 0), (2, 2, ${cu(T0 + 4000.456)}, 1);`);
+  db.close(); const chrome = new Uint8Array(fs.readFileSync(f)); fs.rmSync(f);
+  expect(await srv.histImport(chrome)).toMatchObject({ ok: true, pairs: 1, kept: 1 });
+  expect(await srv.histImport(chrome)).toMatchObject({ ok: true, pairs: 1, kept: 1 });
+  expect(srv.histCount()).toBe(1);
+  // SB20: a learn save still pending when Delete all runs must not write learn.json back
+  await srv.learnSearch("rust book", null, Date.now(), async () => null);
+  await srv.persSet(false);
+  await new Promise((r) => setTimeout(r, 1300));
+  expect(fs.existsSync(path.join(dir, "learn.json"))).toBe(false);
+});

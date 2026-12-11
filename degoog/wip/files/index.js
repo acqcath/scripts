@@ -4075,8 +4075,11 @@ export const histImport = async (buf) => {
   try { r = await histRead(buf); } catch { r = null; }
   if (!r) return { ok: false, why: "format" };
   const ps = histPairs(r.v);
-  const old = histLines(), seen = new Set(old.map((p) => `${p.t}|${p.q}|${p.u}`));
-  const all = old.concat(ps.filter((p) => !seen.has(`${p.t}|${p.q}|${p.u}`)).map((p) => ({ k: "i", t: Math.round(p.t), q: p.q, u: String(p.u).slice(0, 500) }))).sort((a, b) => a.t - b.t);
+  // Dedupe on the stored form (rounded time, cut url): the raw pair's fractional ms never matched (audit SB13)
+  const key = (p) => `${p.t}|${p.q}|${p.u}`;
+  const old = histLines(), seen = new Set(old.map(key)), add = [];
+  for (const p of ps) { const n = { k: "i", t: Math.round(p.t), q: p.q, u: String(p.u).slice(0, 500) }; if (!seen.has(key(n))) { seen.add(key(n)); add.push(n); } }
+  const all = old.concat(add).sort((a, b) => a.t - b.t);
   const ls = all.map((p) => JSON.stringify(p));
   let size = 0, from = ls.length;
   while (from > 0 && size + ls[from - 1].length + 1 <= HIST_MAX) size += ls[--from].length + 1;
@@ -4185,7 +4188,7 @@ const learnFile = () => `${DIR}/learn.json`;
 let UNS = null;
 const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; } return UNS; };
 let _lsT = 0;
-const learnSave = () => { clearTimeout(_lsT); _lsT = setTimeout(() => { try { fs.writeFileSync(`${learnFile()}.tmp`, JSON.stringify(UNS)); fs.renameSync(`${learnFile()}.tmp`, learnFile()); } catch {} }, 1000); if (_lsT.unref) _lsT.unref(); };
+const learnSave = () => { clearTimeout(_lsT); _lsT = setTimeout(() => { if (UNS == null) return; try { fs.writeFileSync(`${learnFile()}.tmp`, JSON.stringify(UNS)); fs.renameSync(`${learnFile()}.tmp`, learnFile()); } catch {} }, 1000); if (_lsT.unref) _lsT.unref(); };
 // "Within minutes" = shorter than the median gap between your searches (measured from the log; 5+ gaps needed)
 export const learnWindow = (log) => { const g = []; for (let i = 1; i < log.length; i++) g.push(log[i].t - log[i - 1].t); return g.length >= 5 ? median(g) : null; };
 const SAME_SYS = "Two searches by one person, a few minutes apart. Answer with one word: SAME if the second search " +
@@ -4384,7 +4387,7 @@ const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } cat
 export const persDrop = async () => {
   rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PROVE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
   rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
-  rmf(learnFile()); UNS = null;
+  clearTimeout(_lsT); rmf(learnFile()); UNS = null; // a pending save would write learn.json = null back (audit SB20)
   rmf(cutFile()); CUTS = null;
   rmf(`${DIR}/qv-domains.json`);
   await seoGiveBack();
@@ -5405,6 +5408,9 @@ export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
   return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
 };
+// One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
+// waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
+export const rankSample = (ok, ms) => (ok || ms >= RANK_RUN_MS - 100 ? ms : null);
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
 // v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
 // unless the search asks about the word; never folded. Status `dict`: searches that lost one, pages dropped
@@ -5954,7 +5960,9 @@ const rankPart = async (result, q, rs, type, pub = "") => {
       run = (async () => {
         const r0 = Date.now();
         const j = await vis("/rank", { q, docs: docs.concat(sents.map(([, x]) => x)) }, RANK_RUN_MS);
-        if (j) { speedAdd(SPEED.rank, Date.now() - r0); if (typeof j.gpu === "number") { speedAdd(SPEED.gpu, j.gpu); speedAdd(SPEED.queue, j.wait); } }
+        const ms = rankSample(!!j, Date.now() - r0);
+        if (ms != null) speedAdd(SPEED.rank, ms);
+        if (j) { if (typeof j.gpu === "number") { speedAdd(SPEED.gpu, j.gpu); speedAdd(SPEED.queue, j.wait); } }
         if (!j || !Array.isArray(j.s)) return null;
         const g = { rel: j.s.slice(0, docs.length), best: {} };
         sents.forEach(([i, x], k) => { const v = j.s[docs.length + k]; if (typeof v === "number" && (!g.best[i] || v > g.best[i].p)) g.best[i] = { s: x, p: v }; });
@@ -6100,6 +6108,13 @@ export const qsNames = (t, q) => {
   if (!qw.length) return true;
   const n = qw.filter((w) => tw.has(w) || tw.has(`${w}s`) || tw.has(`${w}es`)).length;
   return qw.length <= 3 ? n === qw.length : n * 2 >= qw.length;
+};
+// /relay only reaches plugin routes: the path is checked as fetch will resolve it, so `..` / `.` segments can't step
+// out to Settings or any other degoog route (audit B1/SB12: `/api/plugin/x/../../api/...` passed the old regex)
+export const relayPathOk = (path) => {
+  const p = String(path || "").split("?")[0];
+  if (!/^\/api\/plugin\/[\w.-]+\/[\w./-]*$/.test(p) || p.split("/").some((x) => x === "." || x === "..")) return false;
+  try { return new URL(p, "http://127.0.0.1").pathname === p; } catch { return false; }
 };
 export const routes = [
   {
@@ -6358,7 +6373,7 @@ export const routes = [
       let j = {};
       try { j = await req.json(); } catch {}
       const path = String(j.path || "");
-      if (!/^\/api\/plugin\/[\w.-]+\/[\w./-]*$/.test(path.split("?")[0])) return new Response("bad path", { status: 400 });
+      if (!relayPathOk(path)) return new Response("bad path", { status: 400 });
       const post = j.method === "POST";
       try {
         const r = await fetch(`http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`, { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
@@ -8151,9 +8166,12 @@ export const hedge = async (run, tP, frac = 0.6) => {
   HEDGE.hedged++; // still out at 60%: a second try in parallel, the first good answer wins
   const b = Promise.resolve().then(() => run(true)).then((r) => r, () => null);
   return new Promise((res) => {
-    let done = false;
-    a.then((r) => { if (!done) { done = true; res(r); } }); // the first try's answer, good or bad, ends the wait
-    b.then((r) => { if (!done && runOk(r)) { done = true; HEDGE.saved++; res(r); } });
+    // The first good answer wins. The first try's real failure (block, captcha) ends the wait; its transient failure
+    // waits for the second try up to the engine's own timeout (audit SB19), then the first try's failure is the answer.
+    let done = false, aR, aIn = false, bIn = false;
+    const end = (r) => { if (!done) { done = true; res(r); } };
+    a.then((r) => { aR = r; aIn = true; if (runOk(r) || !transient(r)) end(r); else if (bIn) end(r); else sleep(ms - (Date.now() - t0)).then(() => end(r)); });
+    b.then((r) => { bIn = true; if (runOk(r)) { if (!done) HEDGE.saved++; end(r); } else if (aIn) end(aR); });
   });
 };
 globalThis.__ctHedge = hedge;
