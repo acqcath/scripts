@@ -513,7 +513,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :146
   - `aiwStatus` :153
 
-## server/11-rank.js (875 lines)
+## server/11-rank.js (879 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -549,48 +549,48 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `qOnlyDrop` :334
   - `answerFirst` :340
   - `globalThis.__ctResults` :352
-- **Video channels (v164)** :423
-  - `ytId` :431
-  - `chOf` :441
-  - `chWith` :453
-  - `chFor` :463
-- **Thin Web results look wider (v160)** :469
-  - `relaxQ` :478
-  - `aiOnTopic` :486
-  - `widen` :487
-- **Google's order leads (v153)** :517
-  - `queryIntent` :549
-  - `isForum` :558
-  - `leadHost` :561
-  - `leadScore` :562
-  - `googleLead` :591
-  - `logit` :612
-  - `relLead` :613
-  - `leadStatus` :635
-- **Engine health from your own searches (v152)** :637
-  - `engFailing` :643
-  - `engAdd` :644
-  - `engStatus` :658
-  - `ctResults` :664
-  - `ctResults0` :669
-  - `kpMake` :725
-  - `kpbPut` :735
-  - `kpbPend` :739
-  - `kpbOpen` :740
-  - `kpBundle` :743
-  - `capM` :754
-  - `meanSeed` :755
-  - `meanKey` :756
-  - `meanFor` :757
-  - `meanQual` :772
-  - `globalThis.__ctQ` :786
-  - `globalThis.__ctPre` :789
-  - `fixWith` :805
-  - `prbPut` :817
-  - `prodBundle` :818
-  - `prodWith` :823
-  - `relBundle` :837
-  - `rankPart` :843
+- **Video channels (v164)** :424
+  - `ytId` :432
+  - `chOf` :442
+  - `chWith` :456
+  - `chFor` :467
+- **Thin Web results look wider (v160)** :473
+  - `relaxQ` :482
+  - `aiOnTopic` :490
+  - `widen` :491
+- **Google's order leads (v153)** :521
+  - `queryIntent` :553
+  - `isForum` :562
+  - `leadHost` :565
+  - `leadScore` :566
+  - `googleLead` :595
+  - `logit` :616
+  - `relLead` :617
+  - `leadStatus` :639
+- **Engine health from your own searches (v152)** :641
+  - `engFailing` :647
+  - `engAdd` :648
+  - `engStatus` :662
+  - `ctResults` :668
+  - `ctResults0` :673
+  - `kpMake` :729
+  - `kpbPut` :739
+  - `kpbPend` :743
+  - `kpbOpen` :744
+  - `kpBundle` :747
+  - `capM` :758
+  - `meanSeed` :759
+  - `meanKey` :760
+  - `meanFor` :761
+  - `meanQual` :776
+  - `globalThis.__ctQ` :790
+  - `globalThis.__ctPre` :793
+  - `fixWith` :809
+  - `prbPut` :821
+  - `prodBundle` :822
+  - `prodWith` :827
+  - `relBundle` :841
+  - `rankPart` :847
 
 ## server/12-routes.js (829 lines)
   - `statusNow` :7

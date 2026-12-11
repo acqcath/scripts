@@ -399,7 +399,8 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    await Promise.all([(async () => { const a = Date.now(); await ctResults(result, query, params); try { relLead(result, query); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })(), chWith(result)]);
+    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); try { relLead(result, query); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
+    await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
     try { dictDrop(result, query); } catch {} // widen can bring more
@@ -450,11 +451,14 @@ const chOf = (id, get) => {
   if (CHC.size > 5000) CHC.delete(CHC.keys().next().value);
   return p;
 };
-export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
+// Task 69: `also` = the rest of the results hook (rank + widen). While it still runs, waiting costs nothing, so channels
+// are waited for until it ends (never less than `wait`): the Web list's per-channel stacks match a reload's far more often.
+export const chWith = async (result, get = net, wait = CH_WAIT_MS, also = null) => {
   const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && !r.ctCh && ytId(r.url));
   if (!rs.length) return;
   const run = Promise.all(rs.map((r) => chOf(ytId(r.url), get).then((n) => { if (n) r.ctCh = n; }, () => {})));
-  await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
+  const cap = new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); });
+  await Promise.race([run, Promise.all([cap, Promise.resolve(also).catch(() => {})])]);
 };
 
 // Task 69 slice 9: the page's own ask for the channels its Videos lacked (chWith's wait ran out; page/03 vidLate):
