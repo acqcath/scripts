@@ -1849,3 +1849,18 @@ test("page: late reranker scores (/rel) fold the same results a reload that had 
   expect(hiddenOf(reload.items).length).toBe(1);
   expect(hiddenOf(first.items)).toEqual(hiddenOf(reload.items));
 });
+
+test("page v336 (task 96 ⚑ 1796974961948): a picture taken out of its image card loses degoog's closest() error handler (no TypeError)", async () => {
+  const res = [1, 2, 3].map((i) => ({ title: `Mimosa ${i}`, url: `https://site${i}.example.com/mimosa-${i}`, snippet: "", thumbnail: `https://img${i}.example.com/m${i}.jpg`, sources: ["bing"] }));
+  const { document, errors } = await run("mimosas", { type: "images", res });
+  const im = document.querySelector("#results-list .image-card img");
+  expect(im.getAttribute("onerror")).toContain("closest");
+  const card = im.closest(".image-card");
+  document.body.append(im); // page code moved the picture out of its card
+  im.dispatchEvent(new document.defaultView.Event("error"));
+  expect(im.hasAttribute("onerror")).toBe(false);
+  const other = document.querySelectorAll("#results-list .image-card img")[1];
+  expect(other.hasAttribute("onerror")).toBe(true); // a picture still in its card keeps degoog's step
+  expect(card).toBeTruthy();
+  expect(errors).toEqual([]);
+});

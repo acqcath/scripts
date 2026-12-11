@@ -1,5 +1,5 @@
-// clean-titles v335
-const CT_VER = "v335";
+// clean-titles v336
+const CT_VER = "v336";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3876,6 +3876,7 @@ const card = (el, isImage) => {
 // Runs in the capture phase, before the picture's own onerror, on every tab (results' thumbnails and icons too).
 document.addEventListener("error", (e) => {
   const im = e.target;
+  if (im instanceof HTMLImageElement && im.hasAttribute("onerror") && !im.closest(".image-card, .video-card") && /closest\(/.test(im.getAttribute("onerror"))) { im.removeAttribute("onerror"); im.onerror = null; } // v336: degoog's inline handler hides this.closest('.image-card'): on a picture taken out of its card that is null and throws
   if (!(im instanceof HTMLImageElement) || !im.closest("#results-list, #at-a-glance, #media-preview-panel, .image-grid, .video-grid")) return;
   const src = im.getAttribute("src") || "";
   if (!/\/proxy\//.test(src)) return;
