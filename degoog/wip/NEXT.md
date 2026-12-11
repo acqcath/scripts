@@ -33,7 +33,6 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
-- 2026-12-10 23:32 The flight card is built but needs a free key from you (AeroDataBox, 400 units a month; its pricing page does not say whether RapidAPI asks for a card). 1) Go to https://rapid.aerodatabox.com/ and sign up for RapidAPI. 2) On the AeroDataBox pricing page pick Basic ("Start Free Plan"). 3) In RapidAPI open Developer Dashboard (Apps), your app, Authorization, and copy the key. 4) Paste it into degoog Settings, "Clean Titles & HD Thumbnails", "Flight status key", save, reload degoog and search "UA 123 flight".
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 
