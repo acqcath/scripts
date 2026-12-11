@@ -246,6 +246,7 @@ test("server: ai-summary status mirrors its trigger (model set, not off, questio
   const srv = await import("../files/index.js");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-aist-"));
   const put = (v) => fs.writeFileSync(path.join(dir, "plugin-settings.json"), JSON.stringify(v));
+  srv.aiClSet({ aiModel: "" }); // our own AI model unset: only ai-summary's counts (task 123)
   expect(srv.aiStatus(dir)).toEqual({ on: false, model: false });
   put({ "ai-summary-slot": { model: "llama3", questionMarkOnly: "false" } });
   expect(srv.aiStatus(dir)).toEqual({ on: true, qmark: false, model: true });
@@ -255,6 +256,8 @@ test("server: ai-summary status mirrors its trigger (model set, not off, questio
   expect(srv.aiStatus(dir)).toEqual({ on: false, model: true }); // panel off, the model still answers /sumai
   put({ "ai-summary-slot": { model: " " } });
   expect(srv.aiStatus(dir)).toEqual({ on: false, model: false });
+  srv.aiClSet({}); // our own default model (qwen3:8b) answers /sumai with ai-summary's panel absent
+  expect(srv.aiStatus(dir)).toEqual({ on: false, model: true });
 });
 
 test("server: ECB rates: parsed with a shape check, fetched only when a newer publication is due, kept on failure", async () => {

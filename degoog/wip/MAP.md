@@ -347,7 +347,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :206
   - `doiNames` :210
 
-## server/09-flags.js (349 lines)
+## server/09-flags.js (351 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -385,16 +385,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagPrompt` :256
   - `enMsgs` :263
   - `aiAsk` :264
-  - `aiSummaryAsk` :265
-  - `flagCount` :292
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :293
-  - `flagDue` :295
-  - `fixedNews` :298
-  - `flagPrune` :311
-  - `waitsCheck` :317
-  - `pcWrite` :321
-  - `pcListen` :334
-  - `searchSeen` :344
+  - `aiClSet` :269
+  - `aiSummaryAsk` :277
+  - `flagCount` :294
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :295
+  - `flagDue` :297
+  - `fixedNews` :300
+  - `flagPrune` :313
+  - `waitsCheck` :319
+  - `pcWrite` :323
+  - `pcListen` :336
+  - `searchSeen` :346
 
 ## server/10-hist.js (122 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -594,7 +595,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `relBundle` :669
   - `rankPart` :675
 
-## server/12-routes.js (837 lines)
+## server/12-routes.js (842 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
