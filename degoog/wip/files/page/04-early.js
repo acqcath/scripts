@@ -1,4 +1,4 @@
-// ----- page/04-early.js: weather/bang glance, early answers fetched before results, typo line + related searches -----
+// ----- page/04-early.js: weather/bang glance, early answers fetched before results, typo line -----
 // Weather words anywhere ("weather in nyc tomorrow"): the leftover words are the place; no place = no card
 const WX = /\b(weather|wether|forecast|temperature|temp)\b/i;
 const WX_DROP = /\b(weather|wether|forecast|temperature|temp|today|tonight|tomorrow|tommorow|tmrw|now|current|currently|this|next|week|weekend|hourly|daily|10|day|radar|what'?s|whats|what|is|the|teh|how'?s|in|for|at|of|like|will|it|be)\b/gi;
@@ -312,7 +312,7 @@ const earlyStart = () => {
   else if (Number(u.searchParams.get("page") || 1) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
 };
 
-// Typo fix line above the results, related searches below them (Web tab), and learning from your results
+// Typo fix line above the results (Web tab), and learning from your results
 const nearWord = (a, b) => {
   const lim = Math.max(1, Math.round(a.length / 3));
   if (Math.abs(a.length - b.length) > lim || a === b) return false;
@@ -327,14 +327,12 @@ const nearWord = (a, b) => {
 const lower = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const wordsOf = (s) => lower(s).replace(/[^\p{L}\p{N}']+/gu, " ").trim().split(" ").filter(Boolean);
 let extrasFor = "";
-// v194: the Related searches box waiting for its place (page/08 blocks)
-const RELBOX = { key: "", el: null, done: false };
 const extras = () => {
   if (extrasFor === searchId()) return;
   const list = document.getElementById("results-list");
   if (!list || !list.querySelector(".result-item, .image-card, .video-card")) return;
   const key = (extrasFor = searchId());
-  document.querySelectorAll("#ct-fix, #ct-related").forEach((e) => e.remove());
+  document.querySelectorAll("#ct-fix").forEach((e) => e.remove());
   let q = "", from = "";
   try {
     const u = keyURL(key);

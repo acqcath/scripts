@@ -1,5 +1,9 @@
 // ----- page/11-init.js: tab row repair, init (the one observer pass), load timing, DuckDuckGo once -----
 const tabKind = (t) => { const d = t.dataset.type || ""; return d.startsWith("tab:engine:") ? d.slice(11) : d.startsWith("tab:") ? d.slice(4) : d; };
+// Tab row: degoog redraws its tabs when the page comes back into view (and when extensions are saved) and can leave a
+// copy of a tab, no active tab or the wrong one. One tab per kind, exactly one underlined (the one you're on), and
+// Tools then ⚑ last, after every redraw.
+let tabNow = "";
 const tabKeep = () => {
   const row = document.getElementById("results-tabs");
   if (!row) return;

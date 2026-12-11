@@ -1,5 +1,5 @@
-// clean-titles v354
-const CT_VER = "v354";
+// clean-titles v355
+const CT_VER = "v355";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3172,7 +3172,7 @@ const foldPass = () => {
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
     // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
     // signals, not a fixed rule (siteBox)
-    const boxed = f.sim || f.step ? null : siteBox(f, els);
+    const boxed = f.sim ? null : siteBox(f, els);
     if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
     const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
@@ -3187,22 +3187,6 @@ const foldPass = () => {
     row.append(b);
     f.after.after(row);
     row.after(...els);
-    // Forums (v123): a scroll you keep unrolling. Each tap shows the next 10 (set in under the community's threads, one
-    // level down) and the line moves under them ("10+ more from r/ProtonMail", then the last few); no folding back
-    if (f.step) {
-      let shown = 0;
-      const lab = () => { const left = els.length - shown; return left > f.step ? `${f.step}+ more from ${f.label || f.site}` : `${left} more from ${f.label || f.site}`; };
-      b.firstChild.textContent = lab();
-      b.addEventListener("click", () => {
-        const next = els.slice(shown, shown + f.step);
-        next.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctCap; el.classList.add("ct-sub"); fadeIn(el, n); });
-        shown += next.length;
-        if (shown >= els.length) { row.remove(); return; }
-        next[next.length - 1].after(row);
-        b.firstChild.textContent = lab();
-      });
-      continue;
-    }
     // Tap: the folded results open in place under the line, smaller and set in under their site's first result (a
     // level below it, like sitelinks), folded away again from the top line (v120: once open they could only be scrolled
     // past), or from "Show less" after the last one when the top line would be off screen there
@@ -3465,7 +3449,7 @@ const aiImg = (host) => { if (!AIIMG || !host) return false; for (let h = host; 
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
 // Off for this page when the AI doesn't answer, and for 10 min in this browser (no waiting on a missing AI)
 let VISON = (() => { try { return Date.now() - Number(localStorage.getItem("ct-visoff") || 0) > 600000; } catch { return true; } })();
-const VS = { key: "", p: new Map(), w: new Map(), q: [], t: 0 }; // w: scores asked for and not back yet (url -> promise)
+const VS = { key: "", p: new Map(), w: new Map(), q: [] }; // w: scores asked for and not back yet (url -> promise)
 const visThr = () => {
   const v = [...VS.p.values()].filter((x) => typeof x === "number").sort((a, b) => a - b);
   if (v.length < 6) return null;
@@ -3483,14 +3467,14 @@ const visAsk = (q, urls) => {
   urls.forEach((u) => VS.w.set(u, pr));
   return pr;
 };
-const visQueue = (el, kind) => {
+const visQueue = (el) => {
   if (!VISON) return;
   visKey();
   const u = origOf(el.querySelector("img")?.getAttribute("src") || "");
   if (!u) return;
   el.dataset.ctV = u;
   el.classList.add("ct-vpend");
-  VS.q.push([el, kind]);
+  VS.q.push([el]);
   if (VS.q.length === 1) queueMicrotask(visFlush);
 };
 const visFlush = () => {
@@ -3537,7 +3521,7 @@ const mediaRel = (el, kind, text, title) => {
   readQuery();
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], out: [] }; }
   let q0 = "";
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
   if (!CT.relJudgeable(q0)) return;
@@ -3580,7 +3564,7 @@ const mediaFold = (kind) => {
 const mediaFoldAdd = (kind, out, why = "u") => {
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], out: [] }; }
   if (!R.uf || R.uf.key !== key) R.uf = ufNew(key);
   if (why === "u") R.out.push(...out);
   ufAdd(R.uf, out, why);
@@ -3811,7 +3795,7 @@ const vidRestack = () => {
   for (const c of cards) {
     if (c.dataset.ctDup) continue;
     const a = vidArgs(c);
-    if (was.get(c) && !c.dataset.ctCopy) { mediaRel(c, "video", `https://${a.host}/ ${a.text}`, a.text); visQueue(c, "video"); }
+    if (was.get(c) && !c.dataset.ctCopy) { mediaRel(c, "video", `https://${a.host}/ ${a.text}`, a.text); visQueue(c); }
     else if (!was.get(c) && c.dataset.ctCopy) {
       // a head that now stacks: out of the off-topic row and the picture check, it waits under its stack's "+N"
       c.classList.remove("ct-vpend"); delete c.dataset.ctV;
@@ -3859,7 +3843,7 @@ const card = (el, isImage) => {
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
-  visQueue(el, "image");
+  visQueue(el);
   if (src && host !== raw) src.textContent = host;
   if (t && host) {
     const out = cleanTitle(text, `https://${host}/`);
@@ -3944,7 +3928,7 @@ fetch("/api/commands", { cache: "no-store" })
     glance();
   })
   .catch(() => {});
-// ----- page/04-early.js: weather/bang glance, early answers fetched before results, typo line + related searches -----
+// ----- page/04-early.js: weather/bang glance, early answers fetched before results, typo line -----
 // Weather words anywhere ("weather in nyc tomorrow"): the leftover words are the place; no place = no card
 const WX = /\b(weather|wether|forecast|temperature|temp)\b/i;
 const WX_DROP = /\b(weather|wether|forecast|temperature|temp|today|tonight|tomorrow|tommorow|tmrw|now|current|currently|this|next|week|weekend|hourly|daily|10|day|radar|what'?s|whats|what|is|the|teh|how'?s|in|for|at|of|like|will|it|be)\b/gi;
@@ -4258,7 +4242,7 @@ const earlyStart = () => {
   else if (Number(u.searchParams.get("page") || 1) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
 };
 
-// Typo fix line above the results, related searches below them (Web tab), and learning from your results
+// Typo fix line above the results (Web tab), and learning from your results
 const nearWord = (a, b) => {
   const lim = Math.max(1, Math.round(a.length / 3));
   if (Math.abs(a.length - b.length) > lim || a === b) return false;
@@ -4273,14 +4257,12 @@ const nearWord = (a, b) => {
 const lower = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const wordsOf = (s) => lower(s).replace(/[^\p{L}\p{N}']+/gu, " ").trim().split(" ").filter(Boolean);
 let extrasFor = "";
-// v194: the Related searches box waiting for its place (page/08 blocks)
-const RELBOX = { key: "", el: null, done: false };
 const extras = () => {
   if (extrasFor === searchId()) return;
   const list = document.getElementById("results-list");
   if (!list || !list.querySelector(".result-item, .image-card, .video-card")) return;
   const key = (extrasFor = searchId());
-  document.querySelectorAll("#ct-fix, #ct-related").forEach((e) => e.remove());
+  document.querySelectorAll("#ct-fix").forEach((e) => e.remove());
   let q = "", from = "";
   try {
     const u = keyURL(key);
@@ -5281,7 +5263,7 @@ const flagBox = (btn) => {
   t.placeholder = "Anything else? (optional)"; t.setAttribute("aria-label", "Anything else? (optional)");
   // Enter sends (a report note is one thought, no new lines); the phone keyboard's key says "send"
   t.setAttribute("enterkeyhint", "send");
-  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); } });
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit(); } });
   l.append(t);
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
@@ -5307,7 +5289,7 @@ const flagBox = (btn) => {
     }
     if (!typing() || e.target === t) return;
     e.preventDefault();
-    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); }
+    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit(); }
     else t.blur();
     flagEat = performance.now();
   });
@@ -5397,7 +5379,7 @@ const post = (route, body) => bridgeReq(route, {}, body).then(async (r) => {
   const j = bridgeOut(await r.json());
   return !j ? null : j.status >= 400 ? "refused" : "";
 });
-const OUT_SEND = { flag: (d) => post("flag", d), shot: (d) => post("flagshot", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
+const OUT_SEND = { flag: (d) => post("flag", d), shot: (d) => post("flagshot", d), site: (d) => saveSite(d.site, d.pref, d.was) };
 let outRun = null, outTimer = 0, outWait = 2000;
 const outFlush = () => outRun || (outRun = (async () => {
   clearTimeout(outTimer);
@@ -5565,7 +5547,7 @@ const topGap = () => {
   // below zero, so the most any measurement can legitimately ask for is `want`; everything above that came from a
   // moment the measurement was wrong (results regrouping or hidden, the keyboard, iOS's bounce at the top, a box out
   // of the flow, a layout box with no box of its own) and then stayed. Pulling up stays free.
-  const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
+  const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.round(cur + want - (top - above))));
   if (Math.abs(next - cur) >= 1) {
     lay.style.setProperty("--ct-top", `${next}px`);
     // The push must move the page by what was set; when it didn't (a margin collapsing through, a min-height...) the
@@ -6071,7 +6053,7 @@ const shown = (el) => el.style.display !== "none" && !used(el);
 // shown result worth less than the box (CT.boxAt / boxSpot), with the worth of the result it pushes down (nw) and its
 // share, for CT.blockPick. null = no AI scores (caller keeps its old place). fmt defaults to this search's needs.
 const fmtNow = () => CT.fmtShares(ready("needs", searchId())?.f);
-const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
+const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.classList.contains("ct-kp"));
 const placeAt = (worth, share, fmt = fmtNow()) => {
   const list = document.getElementById("results-list");
   if (!list) return null;
@@ -6298,15 +6280,6 @@ const groups = () => {
       wrap.upd();
     }
   }
-  // Related searches (v210, NEXT task 13; Alex: "not sure if i really need this or whether its in a helpful place"):
-  // one compact sideways row at the end of page 1 (inside the list, so endless scroll's pages go below it), where
-  // people look once the results failed them; never mid-results (v194's worth placement put it 2nd and pushed results
-  // down). Whether it stays at all is decided from status `rel` (shown vs tapped; GATE v210).
-  if (RELBOX.key === key && RELBOX.el && !RELBOX.done) {
-    RELBOX.done = true;
-    list.append(fadeIn(RELBOX.el));
-    edgeRow(RELBOX.el.querySelector(".ct-rel-grid"));
-  }
   // Top stories: only when the results look like news (hot). Drawn in this same pass, before paint, and only if the
   // News answer started at page load is already in hand; otherwise nothing is added and the search is remembered,
   // so the next visit starts the News search early. Fresh stories only, one per outlet, none already shown.
@@ -6354,9 +6327,6 @@ const groups = () => {
 let ansFor = null, ansVal = null, aiVal = false;
 // A course number, bare digits allowed here (the server knows whether that course exists)
 const cmuQ = (q) => { const m = /^(\d{2})-?(\d{3})\b/.exec(String(q || "").trim()); return m ? CT.cmuCourse(q, new Set([`${m[1]}-${m[2]}`])) : null; };
-// AI summary only where the wording asks for judgement or explanation (spec: best / vs / why / explain / compare);
-// facts and how-tos get results (a snippet later). A search that names a site or a type gets a plain list, no AI.
-const AI_WORDS = /^(?:why|how (?:does|do|did|is|are|can|come)|explain|what(?:'s| is| are) the (?:difference|best|point)|difference between|should i|is it worth)\b|\b(?:vs\.?|versus|compared? to|comparison|best|pros and cons|worth it|better than|or)\b/i;
 const TYPE_WORDS = /\b(?:pdf|paper|reddit|docs|documentation|recipe|github|lab|lecture|slides|video|videos|youtube|wiki|wikipedia)\b/i;
 const aiWanted = (q) => {
   if (!AI_ON.on || !q || q.startsWith("!")) return false;
@@ -6373,7 +6343,7 @@ const aiWanted = (q) => {
 // v222 (task 29, Alex: "why does the snippet format allow blank space"; SNIPPETS "No blank space"): the top box is as
 // tall as what it holds and no taller. Only while an answer is still coming does it keep a slot, of the lines that
 // answer is cut to (4, phone and PC), so a late answer never grows it; a shorter one closes the rest at once.
-const slotLines = () => 4;
+const SLOT_LINES = 4;
 const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style.setProperty("--ct-lines", String(n)); } else { delete box.dataset.lines; box.style.removeProperty("--ct-lines"); } };
 const waitLines = (n) => Array.from({ length: n }, () => mk("span", "ct-ai-line"));
 // "painted" = on the screen at least one frame: from then on nothing but your tap may make it taller
@@ -6384,7 +6354,7 @@ const aiBox = () => {
   const label = mk("div", "ct-ai-label");
   label.append(mk("span", "ct-ai-star", "✦"), " AI summary");
   const text = mk("div", "ct-ai-text");
-  text.append(...waitLines(slotLines()));
+  text.append(...waitLines(SLOT_LINES));
   text.append(mk("div", "ct-ai-err", "AI summary unavailable"));
   const more = mk("button", "ct-ai-more", "⌄");
   more.type = "button";
@@ -6416,7 +6386,6 @@ const aiPass = (g, key) => {
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));
   if (!box) { g.style.display = ""; box = aiBox(); g.prepend(box); }
   box.classList.toggle("ct-ai-fail", AIS.fail);
-  if (AIS.fail) aiFb(box);
   box.classList.toggle("ct-ai-open", AIS.open && !AIS.fail);
   box.classList.toggle("ct-shape", !!AIS.shape);
   g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
@@ -6433,7 +6402,7 @@ const aiHug = (box, g) => {
     if (!box.isConnected) return;
     if (st.textContent !== was) return aiHug(box, g);
     box._hugged = was;
-    const tx = box.querySelector(".ct-ai-text"), max = slotLines() * 24, h = st.scrollHeight;
+    const tx = box.querySelector(".ct-ai-text"), max = SLOT_LINES * 24, h = st.scrollHeight;
     if (!h) return;
     tx.replaceChildren(...[...tx.children].filter((c) => !c.classList.contains("ct-ai-line")));
     tx.style.height = `${Math.min(h, max)}px`;
@@ -6442,8 +6411,6 @@ const aiHug = (box, g) => {
     box.classList.toggle("ct-ai-clip", h > max + 1);
   }, 1500);
 };
-// No AI summary (failed or never came): the spot's own "unavailable" line (v187: never a quoted sentence)
-const aiFb = () => {};
 // The top results as the model sees them (title, snippet, address)
 const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)
   .map((r) => ({ t: r.title, s: r.snippet, u: r.href, h: r.h }));
@@ -7318,7 +7285,7 @@ const infoTop = (g, kind, tapped) => {
   const spot = cur || kids.find((x) => x.classList.contains("ct-ai") && !x.classList.contains("ct-ai-fail"));
   if (!spot && !tapped && drawnFor === searchId()) return false;
   let lines = 0;
-  if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || slotLines(); }
+  if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || SLOT_LINES; }
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   const card = ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
@@ -7741,7 +7708,7 @@ const ansPass = () => {
     // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
-    if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
+    if (!ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
       && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }
@@ -7969,8 +7936,10 @@ const meanPass = () => {
 // (no side column). Data: Wikidata/Wikipedia (kp, asked at page load), the top pages' JSON-LD (product) and, for a
 // repo/package/paper among the top results, GitHub/npm/PyPI/OpenAlex (product route's src). People: only those with
 // an English Wikipedia article (public figures). Glance-level only: deeper reading is the source's job.
+// No knowledge card for judgement or explanation questions (the AI spot answers those)
+const KP_SKIP = /^(?:why|how (?:does|do|did|is|are|can|come)|explain|what(?:'s| is| are) the (?:difference|best|point)|difference between|should i|is it worth)\b|\b(?:vs\.?|versus|compared? to|comparison|best|pros and cons|worth it|better than|or)\b/i;
 const kpWanted = (q, anyTab) => {
-  if ((!webTab && !anyTab) || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || AI_WORDS.test(q)) return false;
+  if ((!webTab && !anyTab) || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || KP_SKIP.test(q)) return false;
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
@@ -8248,10 +8217,6 @@ const productPass = () => {
 };
 addEventListener("scroll", () => { if (PD.d && !PD.done) safe("prod", productPass); }, { passive: true });
 
-// Tab row: degoog redraws its tabs when the page comes back into view (and when extensions are saved) and can leave a
-// copy of a tab, no active tab or the wrong one. One tab per kind, exactly one underlined (the one you're on), and
-// Tools then ⚑ last, after every redraw.
-let tabNow = "";
 
 // Sideways rows on a mouse (v139): the meanings row and every other row that scrolls sideways (overflow-x auto, no
 // vertical scroll) scrolls with a plain wheel and with a click-drag, like a trackpad swipe does on the Mac. Found by
@@ -8295,6 +8260,10 @@ addEventListener("click", (ev) => { if (sideDrag && sideDrag.moved) { ev.prevent
 addEventListener("dragstart", (ev) => { if (sideDrag && sideRow(ev.target)) ev.preventDefault(); }, true); // links would start a native drag
 // ----- page/11-init.js: tab row repair, init (the one observer pass), load timing, DuckDuckGo once -----
 const tabKind = (t) => { const d = t.dataset.type || ""; return d.startsWith("tab:engine:") ? d.slice(11) : d.startsWith("tab:") ? d.slice(4) : d; };
+// Tab row: degoog redraws its tabs when the page comes back into view (and when extensions are saved) and can leave a
+// copy of a tab, no active tab or the wrong one. One tab per kind, exactly one underlined (the one you're on), and
+// Tools then ⚑ last, after every redraw.
+let tabNow = "";
 const tabKeep = () => {
   const row = document.getElementById("results-tabs");
   if (!row) return;
