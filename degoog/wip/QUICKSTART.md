@@ -75,7 +75,8 @@ starts. Unverified until Alex creates it: a release then starts a chat; if it ne
   here. A retire now shows on the feed (`job.lanes`, "reports session ... retired").
 
 ## Ranking check (v207, NEXT task 14)
-- v328 (task 88, GATE v328): the server's order is Google's own + ONE push (named-site lift, LEADW.nav 12); results Google
+- v328 (task 88, GATE v328): the server's order is Google's own + the named-site lift (LEADW.nav 12) + anti-SEO (LEADW.seo 8:
+  public lists, auto-Lowered sites, this page's seoSigns; kept per Alex 2026-12-11 06:55) + relLead after the reranker; results Google
   didn't rank follow in degoog's merge order without stored site rules (ctBase). Prefer/Lower: gone from menu, Settings
   and scoring (entries stay in degoog's score list, unapplied). The page never reorders (core planPage: hide/fold/cap only).
   Any new push must win on test/replay.js (one row per ranking complaint; run by bun test) AND not lower feed rk dgSp vs sp.

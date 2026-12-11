@@ -11,14 +11,15 @@ test("replay: every row's wanted result leads in the server's order", () => {
   const miss = [];
   for (const row of REPLAY) { const r = fresh(row); S.googleLead(r, row.q); if (!hits(row, r.results)) miss.push(`${row.id}: ${r.results.map((x) => x.url).join(" ")}`); }
   expect(miss).toEqual([]);
-  expect(REPLAY.length).toBeGreaterThanOrEqual(14);
+  expect(REPLAY.length).toBeGreaterThanOrEqual(17);
 });
 
-test("replay: the only push left is the named site; nothing else moves Google's order", () => {
-  expect(Object.keys(S.LEADW)).toEqual(["nav"]);
-  for (const k of ["relLead", "FORUMW", "RELW", "seoListed"]) expect(S[k]).toBeUndefined();
+test("replay: pushes left = named site + anti-SEO (+ relLead after the reranker); nothing else moves Google's order", () => {
+  expect(Object.keys(S.LEADW)).toEqual(["nav", "seo"]);
+  for (const k of ["FORUMW"]) expect(S[k]).toBeUndefined();
+  for (const k of ["relLead", "seoListed", "seoSigns"]) expect(typeof S[k]).toBe("function");
   // Google's order in, Google's order out, whatever the other engines, stored rules or snippets say
-  for (const row of REPLAY.filter((x) => !/site|brand|desmos|tailscale|pictures|silent/i.test(x.id))) {
+  for (const row of REPLAY.filter((x) => !/site|brand|desmos|tailscale|pictures|silent|anti-SEO/i.test(x.id))) {
     const r = fresh(row); S.googleLead(r, row.q);
     const g = r.results.filter((x) => typeof x.ctPos.startpage === "number").map((x) => x.ctPos.startpage);
     expect(g).toEqual([...g].sort((a, b) => a - b));

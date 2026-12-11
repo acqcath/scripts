@@ -37,6 +37,10 @@ export const REPLAY = [
     rs: [R("https://oldtool.example/", { startpage: 1, bing: 0 }, { snippet: "This page is no longer updated" }), R("https://github.com/yt-dlp/yt-dlp", sp(0)), R("https://pypi.org/project/yt-dlp/", sp(2))] },
   { id: "nav false positive: a 2-word dish is not the brand's name", q: "apple pie", want: "allrecipes.com", top: 1,
     rs: [R("https://www.allrecipes.com/recipe/12682/apple-pie/", sp(0)), R("https://www.apple.com/", { bing: 0 }), R("https://www.bbcgoodfood.com/recipes/apple-pie", sp(1))] },
+  { id: "anti-SEO fires: a stale 'best 2021' list Google put first moves under the current review", q: "best air fryer", want: "rtings.com", top: 1,
+    rs: [R("https://listicle.example/best-air-fryers", sp(0), { title: "The 10 Best Air Fryers of 2021 ranked" }), R("https://www.rtings.com/air-fryer/reviews/best", sp(1)), R("https://www.seriouseats.com/best-air-fryers", sp(2))] },
+  { id: "anti-SEO fires: a copy of an earlier result from another site moves down", q: "sourdough hydration explained", want: "theperfectloaf.com", top: 2,
+    rs: [R("https://www.theperfectloaf.com/hydration/", sp(1), { title: "Sourdough hydration explained for home bakers today", snippet: "Hydration is the ratio of water to flour in your dough and it changes how the crumb and crust turn out in the oven" }), R("https://copyfarm.example/hydration", sp(0), { title: "Sourdough hydration explained for home bakers today", snippet: "Hydration is the ratio of water to flour in your dough and it changes how the crumb and crust turn out in the oven" }), R("https://www.kingarthurbaking.com/hydration", sp(2))] },
 ];
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 export const hits = (row, ordered) => ordered.slice(0, row.top).some((r) => { const h = hostOf(r.url); return h === row.want || h.endsWith(`.${row.want}`); });

@@ -217,27 +217,38 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wxShape` :114
   - `wxFor` :123
 
-## server/06-seo.js (159 lines)
+## server/06-seo.js (256 lines)
 - **Anti-SEO auto-Lower** :2
-  - `autoFile` :12
-  - `readAuto` :14
-  - `autoList` :15
-  - `seoRate` :23
-  - `seoStep` :24
-  - `seoIs` :30
-  - `seoReport` :31
-  - `seoDoc` :82
-  - `seoQueue` :83
-  - `seoBusy` :84
-  - `seoDrain` :86
-  - `seoStatus` :91
-- **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :92
-  - `kindQueue` :111
-  - `kindStep` :118
-  - `kindOf` :136
-  - `kindStatus` :137
-  - `_seoReset` :138
-  - `seoGiveBack` :141
+  - `autoFile` :11
+  - `readAuto` :13
+  - `autoList` :14
+  - `seoRate` :22
+  - `seoStep` :23
+  - `seoIs` :29
+  - `seoReport` :30
+  - `seoDoc` :81
+  - `seoQueue` :82
+  - `seoBusy` :83
+  - `seoDrain` :85
+  - `seoStatus` :90
+- **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :91
+  - `kindQueue` :110
+  - `kindStep` :117
+  - `kindOf` :135
+  - `kindStatus` :136
+  - `_seoReset` :137
+  - `seoGiveBack` :140
+- **v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04)** :158
+  - `seoListFile` :173
+  - `seoRules` :177
+  - `seoListBuild` :188
+  - `seoListRead` :193
+  - `seoListed` :200
+  - `seoListRefresh` :209
+  - `seoListBase` :230
+  - `seoSleep` :242
+  - `seoListSchedule` :243
+  - `seoListStatus` :255
 
 ## server/07-typo.js (793 lines)
 - **Typo fixing and related searches, without Google** :2
@@ -503,7 +514,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :146
   - `aiwStatus` :153
 
-## server/11-rank.js (830 lines)
+## server/11-rank.js (872 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -549,38 +560,40 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiOnTopic` :490
   - `widen` :491
 - **Google's order leads (v153)** :521
-  - `queryIntent` :548
-  - `leadHost` :557
-  - `engPos` :558
-  - `leadScore` :559
-  - `googleLead` :578
-  - `leadStatus` :590
-- **Engine health from your own searches (v152)** :592
-  - `engFailing` :598
-  - `engAdd` :599
-  - `engStatus` :613
-  - `ctResults` :619
-  - `ctResults0` :624
-  - `kpMake` :680
-  - `kpbPut` :690
-  - `kpbPend` :694
-  - `kpbOpen` :695
-  - `kpBundle` :698
-  - `capM` :709
-  - `meanSeed` :710
-  - `meanKey` :711
-  - `meanFor` :712
-  - `meanQual` :727
-  - `globalThis.__ctQ` :741
-  - `globalThis.__ctPre` :744
-  - `fixWith` :760
-  - `prbPut` :772
-  - `prodBundle` :773
-  - `prodWith` :778
-  - `relBundle` :792
-  - `rankPart` :798
+  - `queryIntent` :551
+  - `leadHost` :560
+  - `engPos` :561
+  - `leadScore` :562
+  - `googleLead` :590
+  - `logit` :609
+  - `relLead` :610
+  - `leadStatus` :632
+- **Engine health from your own searches (v152)** :634
+  - `engFailing` :640
+  - `engAdd` :641
+  - `engStatus` :655
+  - `ctResults` :661
+  - `ctResults0` :666
+  - `kpMake` :722
+  - `kpbPut` :732
+  - `kpbPend` :736
+  - `kpbOpen` :737
+  - `kpBundle` :740
+  - `capM` :751
+  - `meanSeed` :752
+  - `meanKey` :753
+  - `meanFor` :754
+  - `meanQual` :769
+  - `globalThis.__ctQ` :783
+  - `globalThis.__ctPre` :786
+  - `fixWith` :802
+  - `prbPut` :814
+  - `prodBundle` :815
+  - `prodWith` :820
+  - `relBundle` :834
+  - `rankPart` :840
 
-## server/12-routes.js (827 lines)
+## server/12-routes.js (829 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -860,7 +873,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :249
   - `junk` :260
 
-## page/02-list.js (612 lines)
+## page/02-list.js (621 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -879,17 +892,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `forumPass` :223
   - `forumLab` :252
   - `listPass` :258
-  - `siteBox` :299
-  - `foldPass` :322
-  - `canHD` :397
-  - `sizeHint` :409
-  - `lowres` :417
-  - `hdImg` :418
-  - `newsPic` :466
-  - `picKey` :485
-  - `hang` :497
-  - `row` :508
-  - `aiImg` :611
+  - `siteBox` :308
+  - `foldPass` :331
+  - `canHD` :406
+  - `sizeHint` :418
+  - `lowres` :426
+  - `hdImg` :427
+  - `newsPic` :475
+  - `picKey` :494
+  - `hang` :506
+  - `row` :517
+  - `aiImg` :620
 
 ## page/03-images.js (483 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5

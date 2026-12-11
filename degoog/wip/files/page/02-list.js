@@ -276,6 +276,15 @@ const listPass = () => {
     const a = el.querySelector("a.result-title");
     if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
+  // Anti-SEO. Personalized results on: the first page's results go to the server, which adds the signs up per site
+  // (worked out after this pass, so it never holds up drawing). Task 88: the order itself is the server's (server/11
+  // leadScore applies the lists, auto-Lowered sites and these same signs once); the page never moves a result.
+  if (SEO_ON && PERS && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
+    LP.seo = true;
+    const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
+    const seoItems = items.map((x) => ({ url: x.url, title: x.title, mass: x.mass, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
+    if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
+  }
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
   p.dups.forEach((r) => hide(r, "ctDup"));

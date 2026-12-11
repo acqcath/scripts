@@ -909,7 +909,7 @@ test("page M5: opening a result sends only its block kind (no address) for the l
   expect(off.win.localStorage.getItem("ct-qvs")).toBe(null);
 });
 
-test("page: task 88: the page never moves a result (a stale list stays where the server put it, nothing sent)", async () => {
+test("page: task 88: the page never moves a result (a stale list stays where the server put it; signs sent only with Personalized on)", async () => {
   const res = Array.from({ length: 6 }, (_, i) => ({ title: i === 1 ? "The 10 Best Rust Books of 2019 ranked" : `Rust book chapter on ownership ${i + 1}`, url: `https://rustsite${i}.org/rust-${i}`, snippet: "Learn Rust ownership with examples and exercises." }));
   for (const show of [{}, { pers: true }]) {
     const calls = [];
@@ -918,7 +918,7 @@ test("page: task 88: the page never moves a result (a stale list stays where the
     expect(a.errors).toEqual([]);
     const order = [...a.document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
     expect(order).toEqual(res.map((r) => r.url));
-    expect(calls.some((c) => c.route === "seo")).toBe(false);
+    expect(calls.filter((c) => c.route === "seo").length).toBe(show.pers ? 1 : 0); // Personalized on: signs sent for the server to count
   }
 });
 

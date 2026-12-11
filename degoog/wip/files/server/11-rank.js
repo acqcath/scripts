@@ -399,7 +399,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); try { relLead(result, query); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -534,12 +534,15 @@ const LEAD = { n: 0, led: 0 };
 // v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
 // task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v328) replayed each alone on test/replay.js (14 searches
 // incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
-// 62/84 vs 56/84 = gain). Only the named-site lift clearly helped (12/14 vs Google's 8/14; agreement 4/14, forum 9/14
-// but wrong on opinion searches, the rest 8/14 = no-op), so it is the ONLY push left; the others' code is deleted.
+// 62/84 vs 56/84 = gain). The named-site lift clearly helped (12/14 vs Google's 8/14); agreement (4/14), forum (9/14,
+// wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
+// deleted. Kept although the replay can't judge them (Alex 06:55 UTC: anti-SEO "never be dropped"; a push the replay
+// never exercises is no proof): anti-SEO (public lists, sites auto-Lowered from your searches, this page's own signs:
+// copies, stale "best 20XX" lists, the model's mass-produced verdict), applied ONCE here, and the reranker term (relLead).
 // Order = Google's own positions; results Google didn't rank follow in degoog's merge order WITHOUT site rules
 // (ctBase, the score before your stored Prefer/Lower: those are kept in degoog's list but no longer applied).
 // Hide is degoog's own filter. Pictures stay first. ONE place decides order: here; the page never reorders.
-export const LEADW = { nav: 12 };
+export const LEADW = { nav: 12, seo: 8 };
 // Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
 const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
 const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
@@ -569,9 +572,18 @@ export const leadScore = (rs, q = "") => {
   if (rest.some((i) => typeof rs[i].ctBase === "number" && typeof rs[i].score === "number" && rs[i].ctBase !== rs[i].score)) rest.sort((a, b) => base(rs[b]) - base(rs[a]) || a - b);
   const fill = new Map(rest.map((i, k) => [i, maxG + 1 + k]));
   const intent = queryIntent(q, !!navSite);
-  const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent }));
+  // Anti-SEO, once, here (the page no longer moves anything): a listed site always; with "Lower SEO junk automatically"
+  // on, a site auto-Lowered from your searches and this page's own signs (core seoSigns, as the page used to judge them)
+  let sig = {}, auto = new Set();
+  if (SEO_ON) {
+    try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).hit; } catch {}
+    try { auto = new Set(autoList()); } catch {}
+  }
+  const seoOf = (r) => { const h = leadHost(r), d = regDomain(h, null); return !r.visual && (seoListed(r.url) || auto.has(d) || auto.has(h) || !!(sig[d] && sig[d].length)); };
+  const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent, listed: false }));
+  for (const x of ks) if (seoOf(x.r)) { x.e += LEADW.seo; x.listed = true; x.why.push("seo"); }
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
-  const nx = navSite ? ks.filter((x) => !x.r.visual && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
+  const nx = navSite ? ks.filter((x) => !x.r.visual && !x.listed && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
   return ks;
 };
@@ -582,9 +594,39 @@ export const googleLead = (result, q = "") => {
   result.ctIntent = ks[0].intent; // per-search intent (rk per intent reads it; never the words)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; return x.r; });
-  if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; return x.r; });
+  const after = result.results.map((r) => r.url).join("\n");
+  if (ks.some((x) => x.nav) && after !== before) NAVL.n++;
+  if (after !== before) SEOL.moved += ks.filter((x) => x.listed).length;
   return ks.some((x) => x.g != null);
+};
+// v301 (NEXT task 86 slice 2c, GATE v301): the reranker enters the one score as a per-search RELATIVE term. Raw ctRel sat at
+// 0.97-1.0 on 30/30 'desmos' results, so the odds scale (logit) is used and each result is judged against the median of
+// its own search: +-RELW positions at most (full at 2 logits from the median); a search whose scores span < 1 logit
+// (saturated, nothing to tell apart) or with < 4 scored results is left alone. Runs after ctResults, on leadScore's e.
+export const RELW = 5;
+export const RELD = { n: 0, moved: 0 };
+const logit = (p) => { const c = Math.min(0.9999, Math.max(0.0001, p)); return Math.log(c / (1 - c)); };
+export const relLead = (result, query = "") => {
+  const rs = result && result.results;
+  if (!Array.isArray(rs) || rs.length < 4) return false;
+  const sc = rs.filter((r) => r && !r.visual && typeof r.ctRel === "number" && typeof r.ctE === "number");
+  if (sc.length < 4) return false;
+  const ls = sc.map((r) => logit(r.ctRel)).sort((a, b) => a - b);
+  if (ls[ls.length - 1] - ls[0] < 1) return false;
+  const med = ls[Math.floor(ls.length / 2)];
+  RELD.n++;
+  const d = (r) => Math.max(-1, Math.min(1, (logit(r.ctRel) - med) / 2));
+  const ix = new Map(rs.map((r, i) => [r, i]));
+  const set = new Set(sc);
+  const e = (r) => (set.has(r) ? r.ctE - RELW * d(r) : typeof r.ctE === "number" ? r.ctE : ix.get(r));
+  const before = rs.map((r) => r.url).join("\n");
+  const out = rs.slice().sort((a, b) => Number(!!b.visual) - Number(!!a.visual) || e(a) - e(b) || ix.get(a) - ix.get(b));
+  for (const r of sc) if (Math.abs(d(r)) >= 0.5) r.ctWhy = `${r.ctWhy ? r.ctWhy + "," : ""}${d(r) > 0 ? "rel+" : "rel-"}`;
+  result.results = out;
+  const moved = out.map((r) => r.url).join("\n") !== before;
+  if (moved) { RELD.moved++; try { answerFirst(result, query); } catch {} }
+  return moved;
 };
 export const NAVL = { n: 0 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");

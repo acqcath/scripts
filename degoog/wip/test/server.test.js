@@ -75,16 +75,52 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   expect(srv.applySites("a.com\n", "b.com|5\n", { "b.com": "normal", "c.com": "lower" })).toEqual({ block: "a.com", score: "c.com|-40" });
 });
 
-test("server: task 88: anti-SEO auto-Lower writes nothing (Lower is no longer applied)", async () => {
+test("server: anti-SEO lowers a site with signs on most of 5+ searches; your choice wins and stops it", async () => {
   const srv = await import("../files/index.js");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-seo-"));
   const lists = { domainBlockList: "", domainScoreList: "mine.com|40", domainReplaceList: "" };
-  srv._setDegoog({ readDomainLists: async () => ({ ...lists }), writeDomainList: async (k, v) => { lists[k] = v; }, setSettings: async () => {} }, dir);
+  const stored = {};
+  srv._setDegoog({ readDomainLists: async () => ({ ...lists }), writeDomainList: async (k, v) => { lists[k] = v; }, setSettings: async (id, v) => { stored[id] = v; } }, dir);
   srv.default.init({ id: "clean-titles", dir });
-  srv.default.configure({ personal: true });
-  for (let i = 0; i < 4; i++) { await srv.routes.find((x) => x.path === "/seo").handler(new Request("http://l/seo", { method: "POST", body: JSON.stringify({ seen: ["junk.com"], hit: { "junk.com": ["copy"] } }) })); await srv._sitesIdle(); }
+  srv.default.configure({ personal: true }); // M1: counting across searches needs Personalized results
+  const send = async (seen, hit) => { await srv.routes.find((x) => x.path === "/seo").handler(new Request("http://l/seo", { method: "POST", body: JSON.stringify({ seen, hit }) })); await srv._sitesIdle(); };
+  // junk.com: signs on 4 of 4 searches -> Lower (P(rate > 1/2) = 0.97); ok.com: none -> nothing; mine.com (yours) never counted
+  for (let i = 0; i < 4; i++) await send(["junk.com", "ok.com", "mine.com"], { "junk.com": ["copy"], "mine.com": ["copy"] });
+  expect(lists.domainScoreList).toBe("mine.com|40\njunk.com|-40");
+  const auto = JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"));
+  expect(auto["junk.com"]).toMatchObject({ seen: 4, hits: 4, auto: true });
+  expect(auto["mine.com"]).toEqual({ seen: 0, hits: 0 });
+  expect(auto._ll.length).toBe(srv.SEO_RATES.length);
+  // Self-reversing (v166): clean appearances bring it back to Normal; signs again bring Lower back
+  for (let i = 0; i < 2; i++) await send(["junk.com"], {});
   expect(lists.domainScoreList).toBe("mine.com|40");
+  expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["junk.com"].auto).toBeUndefined();
+  for (let i = 0; i < 6; i++) await send(["junk.com"], { "junk.com": ["mass"] });
+  expect(lists.domainScoreList).toBe("mine.com|40\njunk.com|-40");
+  expect(JSON.parse(stored["clean-titles-command"].sites)).not.toContainEqual({ site: "junk.com", choice: "lower" }); // task 88: Settings shows Hide only
+  // task 88: the auto-Lowered site moves down in the server's order (Lower in degoog's list is no longer applied)
+  const ord = { results: [{ url: "https://junk.com/a", ctPos: { Startpage: 0 } }, ...Array.from({ length: 10 }, (_, i) => ({ url: `https://ok${i}.org/`, ctPos: { Startpage: i + 1 } }))] };
+  srv.googleLead(ord, "zz qq");
+  expect(ord.results.findIndex((x) => x.url === "https://junk.com/a")).toBe(7);
+  // You set junk.com to Normal: auto stops for it for good, even with more signs
+  lists.domainScoreList = "mine.com|40";
+  for (let i = 0; i < 6; i++) await send(["junk.com"], { "junk.com": ["copy"] });
+  expect(lists.domainScoreList).toBe("mine.com|40");
+  expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["junk.com"].off).toBe(true);
+  // Switched off in Settings: nothing counted
+  srv.default.configure({ autoLower: "false", personal: true });
+  await send(["new.com"], { "new.com": ["copy"] });
+  expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["new.com"]).toBeUndefined();
+  // Personalized results off (M1): nothing counted, sites it lowered go back to Normal, the counts are deleted
+  srv.default.configure({ personal: true });
+  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["mass"] });
+  expect(lists.domainScoreList).toBe("mine.com|40\nbait.com|-40");
   srv.default.configure({});
+  await srv._sitesIdle(); await srv._sitesIdle();
+  expect(lists.domainScoreList).toBe("mine.com|40");
+  expect(fs.existsSync(path.join(dir, "sites-auto.json"))).toBe(false);
+  for (let i = 0; i < 5; i++) await send(["bait.com"], { "bait.com": ["mass"] });
+  expect(fs.existsSync(path.join(dir, "sites-auto.json"))).toBe(false);
 });
 
 test("M1: Personalized results recorder keeps searches and opens only when on; off deletes everything it fed", async () => {
@@ -1501,6 +1537,47 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
 });
 
 
+
+// v185: the public anti-SEO lists Lower listed sites (and their subdomains) below the rest, Google's order otherwise
+test("v185: listed sites move down 8 places (task 88: once, on the server); no Google = degoog's order with listed last", async () => {
+  const fs4 = require("fs"), os4 = require("os"), path4 = require("path");
+  const ix = await import("../files/index.js");
+  const dir = fs4.mkdtempSync(path4.join(os4.tmpdir(), "ct-seol-"));
+  ix._setDegoog({}, dir);
+  const L = ix.SEO_LIST_URLS;
+  fs4.writeFileSync(`${dir}/seo-lists.json`, JSON.stringify({ at: 1, by: { [L[0]]: { list: ix.seoRules("*://*.spam.com/*\n*://*.big.com/blog/*") }, [L[2]]: { list: ix.seoRules("*://aiart.net/*\n# c\n/regex/") } } }));
+  ix.SEOL.by = null; ix.SEOL.moved = 0;
+  expect(ix.seoListed("https://www.spam.com/x")).toBe(true);
+  expect(ix.seoListed("aiart.net")).toBe(true);
+  expect(ix.seoListed("blog.aiart.net")).toBe(false); // "*://aiart.net/*" = that host only
+  expect(ix.seoListed("notspam.com")).toBe(false);
+  expect(ix.seoListed("https://big.com/blog/x")).toBe(true);
+  expect(ix.seoListed("https://big.com/docs")).toBe(false); // a path rule never lowers the rest of the site
+  expect(ix.seoListed("big.com")).toBe(false);
+  const r = (u, g, extra = {}) => ({ url: `https://${u}/`, ctPos: g == null ? {} : { Startpage: g }, ...extra });
+  const res = { results: [r("spam.com", 1), r("a.org", 2), r("aiart.net", 3), r("b.org", 4), r("c.org", null)] };
+  res.results.forEach((x) => { x.score = 1; x.ctBase = 1; });
+  ix.googleLead(res);
+  // task 88: a listed result moves LEADW.seo (8) places down (no longer a hard tier)
+  expect(res.results.map((x) => x.url)).toEqual(["https://a.org/", "https://b.org/", "https://c.org/", "https://spam.com/", "https://aiart.net/"]);
+  const many = { results: [r("spam.com", 0), ...Array.from({ length: 12 }, (_, i) => r(`n${i}.org`, i + 1))] };
+  ix.googleLead(many);
+  expect(many.results.findIndex((x) => x.url === "https://spam.com/")).toBe(7); // e 0+8 ties n7 (e 8); the merge order breaks the tie
+  expect(ix.SEOL.moved).toBe(3);
+  // task 88: a stored Prefer no longer applies, so a listed site stays lowered
+  const p = { results: [r("a.org", 1), r("spam.com", 2, { score: 2, ctBase: 1 })] };
+  ix.googleLead(p);
+  expect(p.results[0].url).toBe("https://a.org/");
+  // no Google positions: degoog's order, only the listed site moves down
+  const n = { results: [r("spam.com", null), r("x.org", null), r("y.org", null)] };
+  expect(ix.googleLead(n)).toBe(false);
+  expect(n.results.map((x) => x.url)).toEqual(["https://x.org/", "https://y.org/", "https://spam.com/"]);
+  // the base-rate arithmetic from the saved benchmark sites
+  fs4.mkdirSync(`${dir}/eval-data`); fs4.writeFileSync(`${dir}/eval-data/seo-bench-v2.json`, JSON.stringify({ i: 300, rows: [["spam.com", 1], ...Array.from({ length: 60 }, (_, i) => [`s${i}.org`, 0])] }));
+  expect(ix.seoListBase()).toEqual({ sites: "1/61", needLR: 1140, maxLR: 10 });
+  expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1], moved: 4 });
+  ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
+});
 
 test("v186: at-a-glance facts keep only what the results state", async () => {
   const S = await import("../files/index.js");

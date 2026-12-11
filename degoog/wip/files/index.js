@@ -92,6 +92,74 @@ export const navDist = (name, site) => {
   if (l === name) return 0;
   return name.length >= 6 ? lev(name, l) : 9;
 };
+export const regDomain = (host, psl) => {
+  host = String(host || "").toLowerCase().replace(/\.$/, "");
+  if (!host || /^[\d.]+$/.test(host) || host.includes(":")) return host;
+  // No list (the static file failed to load): the host itself, minus www./m. - never guess a suffix, since the bare
+  // default rule would make "co.uk" one site
+  if (!psl) return host.replace(/^(?:www\d?|m)\./, "");
+  const L = host.split(".");
+  let n = psl, sfx = 1; // number of labels in the longest matching suffix
+  for (let i = L.length - 1, d = 1; i >= 0 && n; i--, d++) {
+    const lab = L[i];
+    if (n["!" + lab]) { sfx = d - 1; break; }
+    const next = n[lab] || n["*"];
+    if (!next) break;
+    if (next.$) sfx = d;
+    n = next;
+  }
+  return sfx >= L.length ? host : L.slice(L.length - sfx - 1).join(".");
+};
+const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
+const DATE_RE = new RegExp(`^\\s*(${MON} \\d{1,2},? \\d{4}|\\d{1,2} ${MON},? \\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4}|\\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today)\\s*(?:\\.\\.\\.|…|—|–|-|·|:)\\s*`, "i");
+export const cleanSnippet = (s) => {
+  let t = String(s || "").replace(/\s+/g, " ").trim();
+  let date = "";
+  const m = DATE_RE.exec(t);
+  if (m && t.length > m[0].length + 8) { date = m[1]; t = t.slice(m[0].length); }
+  t = t.replace(/^(?:\.\.\.|…)\s*/, "").replace(/\s*(?:\.\.\.|…)\s*(?:\.\.\.|…)+/g, " … ").replace(/\s+(?:\.\.\.|…)$/, "…").replace(/\.\.\./g, "…").trim();
+  return { date, text: t };
+};
+export const titleKey = (t) => String(t || "").toLowerCase()
+  .replace(/\s*[|–—·:-]\s*(?:page|part)\s*\d+(?:\s*of\s*\d+)?\s*$/, "").replace(/\((?:page|part)\s*\d+\)/g, "")
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const staleBest = (title, now) => {
+  if (!/\b(?:best|top \d+)\b/i.test(title)) return false;
+  const d = new Date(now), y = d.getFullYear();
+  const years = (title.match(/\b20\d\d\b/g) || []).map(Number);
+  return years.length > 0 && Math.max(...years) < (d.getMonth() >= 2 ? y : y - 1);
+};
+const PAPER_HOST = /(?:^|\.)(?:arxiv\.org|openreview\.net|acm\.org|ieee\.org|springer\.com|doi\.org|semanticscholar\.org|researchgate\.net|aclanthology\.org)$|^(?:papers|proceedings)\.|\.edu$|\.ac\.[a-z]{2}$/;
+const snipWords = (t) => {
+  const w = cleanSnippet(t).text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 2).slice(0, 30);
+  w.pop();
+  const out = new Set();
+  for (let i = 0; i + 2 < w.length; i++) out.add(`${w[i]} ${w[i + 1]} ${w[i + 2]}`);
+  return out;
+};
+const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / Math.min(a.size, b.size); };
+export const seoSigns = (items, psl, now = Date.now()) => {
+  const seen = new Set(), hit = {}, firstTitle = new Map();
+  const add = (d, why) => { (hit[d] ||= []).includes(why) || hit[d].push(why); };
+  for (const it of items) {
+    let h = "";
+    try { h = new URL(it.url).hostname.toLowerCase(); } catch { continue; }
+    const d = regDomain(h, psl), title = String(it.title || "");
+    seen.add(d);
+    if (it.mass) add(d, "mass");
+    if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
+    // Same long title and mostly the same snippet as a result already shown from another site: a copy (the first
+    // is taken as the original). Paper hosts are left out: the same paper is often on several of them, all genuine.
+    const k = titleKey(title), w = snipWords(it.snippet);
+    if (k.split(" ").length >= 5 && !PAPER_HOST.test(h)) {
+      const o = firstTitle.get(k);
+      if (!o) firstTitle.set(k, { d, w });
+      else if (o.d !== d && overlap(o.w, w) >= 0.4) add(d, "copy");
+    }
+  }
+  return { seen: [...seen], hit };
+};
 export const DICT_SITE = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com|dictionary\.reverso\.net|powerthesaurus\.org|thesaurus\.plus|etymonline\.com|abbreviations\.com|acronymfinder\.com|allacronyms\.com|rhymezone\.com|forvo\.com|learnersdictionary\.com|ahdictionary\.com|dictionary\.apa\.org|spellcheck\.net|wordsmyth\.net|wordnik\.com|lexilogos\.com)$/i;
 // Titles that are a dictionary entry whatever the site ("Useing or Using - Which Spelling Is Correct?", "Under meaning in
 // Hindi"). Narrow on purpose (a drop can't be undone by a tap): not bare "definition", "spelling" or "meaning of" (High
@@ -2297,8 +2365,7 @@ export const wxFor = async (place, now = Date.now()) => {
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
 // M1 (user 2026-12-03): counting across searches is kept only with Personalized results on (Settings). Off, the page
 // judges each result from its own page alone and lowers it within that page (page/02 listPass); nothing is kept.
-// Task 88 (Alex 2026-12-11): Lower is no longer applied, so auto-Lower writes nothing (stays off; code left for task 89)
-let SEO_ON = false;
+let SEO_ON = true;
 const autoFile = () => `${DIR}/sites-auto.json`;
 let AUTO = null;
 const readAuto = () => { if (AUTO) return AUTO; try { const j = JSON.parse(fs.readFileSync(autoFile(), "utf8")); AUTO = j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch { AUTO = {}; } return AUTO; };
@@ -2378,7 +2445,7 @@ export const seoDrain = () => {
   SEO_RUN = (async () => { while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break; })().catch(() => {}).finally(() => { SEO_RUN = null; });
   return SEO_RUN;
 };
-export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)] }; };
+export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)], lists: seoListStatus() }; };
 // ===== M6: page understanding, beside the hand lists (shadow: the lists still decide) =====
 // Each result (title, site, snippet: what degoog has) is read by the reranker once per address at idle, the same way
 // as the SEO judgment: is it a research paper, a news report, a forum discussion, a shop or buying page, puzzle
@@ -2446,6 +2513,104 @@ export const seoGiveBack = () => queueSites(async () => {
   AUTO = {};
   try { fs.rmSync(autoFile(), { force: true }); } catch {}
 });
+// ===== v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04) =====
+// Three curated public lists, in uBlacklist format: popcar2's BadWebsiteBlocklist (spam, misleading and copycat sites),
+// agsimmons' AI Content Blocklist and laylavish's HUGE AI Blocklist. A result whose site (or a parent domain) is on any
+// of them goes below the unlisted results of its page, in Google's order otherwise (server/11 googleLead, the same tier
+// as a site you Lowered); never hidden, no badge, nothing personal (works with Personalized results off). A site you
+// Prefer stays preferred. Checked once a day at idle; downloaded again only when changed (ETag); a list that suddenly
+// parses to under half its last size is kept as it was. Kept in seo-lists.json.
+// Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
+// 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
+// normal sites can show more than ~1,500. The PC re-checks that arithmetic on the current lists (`seoListBase`).
+export const SEO_LIST_URLS = [
+  "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
+  "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
+  "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/main/list_uBlacklist.txt",
+];
+const seoListFile = () => `${DIR}/seo-lists.json`;
+// uBlacklist rules -> [host, subdomains too (1/0), path prefix ("" = the whole site)]: "*://*.x.com/*" = x.com and its
+// subdomains, "*://x.com/*" = that host only, "*://*.x.com/blog/*" = only addresses under /blog/ (a list that names one
+// part of a big site never lowers the rest of it). Regular-expression and title rules are skipped.
+export const seoRules = (text) => {
+  const out = [], seen = new Set();
+  for (const raw of String(text || "").split("\n")) {
+    const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/[^*]*)?/i.exec(raw.trim());
+    if (!m) continue;
+    const h = m[2].toLowerCase().replace(/^www\./, ""), p = !m[3] || m[3] === "/" ? "" : m[3], k = `${h}|${p}|${m[1] ? 1 : 0}`;
+    if (plainHost(h) && !seen.has(k)) { seen.add(k); out.push([h, m[1] ? 1 : 0, p]); }
+  }
+  return out;
+};
+export const SEOL = { by: null, map: new Map(), n: 0, at: 0, moved: 0, base: null };
+const seoListBuild = () => {
+  SEOL.map = new Map(); let n = 0;
+  for (const u of SEO_LIST_URLS) for (const r of (SEOL.by[u] && SEOL.by[u].list) || []) if (Array.isArray(r)) { (SEOL.map.get(r[0]) || SEOL.map.set(r[0], []).get(r[0])).push(r); n++; }
+  SEOL.n = SEOL.map.size; SEOL.rules = n; return n;
+};
+const seoListRead = () => {
+  if (SEOL.by) return;
+  SEOL.by = {};
+  try { const j = JSON.parse(fs.readFileSync(seoListFile(), "utf8")); if (j && j.by && typeof j.by === "object") { SEOL.by = j.by; SEOL.at = +j.at || 0; } } catch {}
+  seoListBuild();
+};
+// an address (or a bare host: whole-site rules only) -> on a list
+export const seoListed = (u) => {
+  seoListRead();
+  if (!SEOL.map.size) return false;
+  let h = String(u || "").toLowerCase(), path = "", whole = true;
+  if (/^https?:\/\//.test(h)) { try { const x = new URL(u); h = x.hostname.toLowerCase(); path = x.pathname; whole = false; } catch { return false; } }
+  h = h.replace(/^www\./, "");
+  for (let d = h; d.includes("."); d = d.slice(d.indexOf(".") + 1)) for (const [, sub, p] of SEOL.map.get(d) || []) if ((d === h || sub) && (p ? !whole && path.startsWith(p) : true)) return true;
+  return false;
+};
+export const seoListRefresh = async () => {
+  seoListRead();
+  let changed = false;
+  for (const u of SEO_LIST_URLS) {
+    const cur = SEOL.by[u] || {};
+    const r = await net(u, { etag: cur.etag || "", timeout: 30000 });
+    if (r.status !== 200) continue;
+    const list = seoRules(r.text);
+    if (!list.length || (cur.list && list.length < cur.list.length / 2)) continue;
+    SEOL.by[u] = { etag: r.etag || "", list }; changed = true;
+  }
+  SEOL.at = Date.now();
+  if (changed) seoListBuild();
+  try { fs.writeFileSync(seoListFile(), JSON.stringify({ by: SEOL.by, at: SEOL.at })); } catch {}
+  seoListBase();
+  return changed;
+};
+// The arithmetic behind not building a learned score, on data: the sites the v178-v182 benchmark saw in 300 public
+// searches (eval-data/seo-bench-v*.json rows [host, ...], kept on the PC), how many are on the lists now, the
+// likelihood ratio 95% precision needs at that base rate, and the most a held-out half of the other sites could
+// certify with no false positive (rule of three).
+export const seoListBase = () => {
+  let hosts = null;
+  try {
+    const dd = `${DIR}/eval-data`, f = fs.readdirSync(dd).filter((x) => /^seo-bench-v\d+\.json$/.test(x)).sort().pop();
+    if (f) { const j = JSON.parse(fs.readFileSync(`${dd}/${f}`, "utf8")); hosts = new Set((Array.isArray(j.rows) ? j.rows : []).map((r) => String(r[0] || "")).filter(Boolean)); }
+  } catch {}
+  if (!hosts || !hosts.size) { SEOL.base = null; return null; }
+  const k = [...hosts].filter((h) => seoListed(h)).length, n = hosts.size, half = Math.floor((n - k) / 2);
+  SEOL.base = { sites: `${k}/${n}`, needLR: k ? Math.round((19 * (n - k)) / k) : null, maxLR: Math.floor(half / 3) };
+  return SEOL.base;
+};
+let _seolT = null;
+const seoSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
+export const seoListSchedule = () => {
+  seoListRead(); seoListBase();
+  const run = async () => {
+    _seolT = null;
+    while (SEO_BUSY || Date.now() - LAST_SEARCH < 15000) await seoSleep(15000); // at idle: never while a search runs
+    try { await seoListRefresh(); } catch {}
+    try { statusSoon(); } catch {}
+    _seolT = setTimeout(run, 86400000); if (_seolT.unref) _seolT.unref();
+  };
+  const due = SEOL.at ? Math.max(60000, SEOL.at + 86400000 - Date.now()) : 60000;
+  _seolT = setTimeout(run, Math.min(due, 86400000)); if (_seolT.unref) _seolT.unref();
+};
+export const seoListStatus = () => { seoListRead(); return { n: SEOL.n, rules: SEOL.rules || 0, per: SEO_LIST_URLS.map((u) => ((SEOL.by[u] && SEOL.by[u].list) || []).length), at: SEOL.at ? new Date(SEOL.at).toISOString() : "", moved: SEOL.moved, ...(SEOL.base ? { base: SEOL.base } : {}) }; };
 // ----- server/07-typo.js: typo fixer and related searches (word list, trends, learned names, Bing) -----
 // ===== Typo fixing and related searches, without Google =====
 // Typo fixes are worked out on your PC: an English word list (82,765 words with how common each is) plus words
@@ -5272,7 +5437,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); try { relLead(result, query); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -5407,12 +5572,15 @@ const LEAD = { n: 0, led: 0 };
 // v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
 // task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v328) replayed each alone on test/replay.js (14 searches
 // incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
-// 62/84 vs 56/84 = gain). Only the named-site lift clearly helped (12/14 vs Google's 8/14; agreement 4/14, forum 9/14
-// but wrong on opinion searches, the rest 8/14 = no-op), so it is the ONLY push left; the others' code is deleted.
+// 62/84 vs 56/84 = gain). The named-site lift clearly helped (12/14 vs Google's 8/14); agreement (4/14), forum (9/14,
+// wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
+// deleted. Kept although the replay can't judge them (Alex 06:55 UTC: anti-SEO "never be dropped"; a push the replay
+// never exercises is no proof): anti-SEO (public lists, sites auto-Lowered from your searches, this page's own signs:
+// copies, stale "best 20XX" lists, the model's mass-produced verdict), applied ONCE here, and the reranker term (relLead).
 // Order = Google's own positions; results Google didn't rank follow in degoog's merge order WITHOUT site rules
 // (ctBase, the score before your stored Prefer/Lower: those are kept in degoog's list but no longer applied).
 // Hide is degoog's own filter. Pictures stay first. ONE place decides order: here; the page never reorders.
-export const LEADW = { nav: 12 };
+export const LEADW = { nav: 12, seo: 8 };
 // Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
 const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
 const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
@@ -5442,9 +5610,18 @@ export const leadScore = (rs, q = "") => {
   if (rest.some((i) => typeof rs[i].ctBase === "number" && typeof rs[i].score === "number" && rs[i].ctBase !== rs[i].score)) rest.sort((a, b) => base(rs[b]) - base(rs[a]) || a - b);
   const fill = new Map(rest.map((i, k) => [i, maxG + 1 + k]));
   const intent = queryIntent(q, !!navSite);
-  const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent }));
+  // Anti-SEO, once, here (the page no longer moves anything): a listed site always; with "Lower SEO junk automatically"
+  // on, a site auto-Lowered from your searches and this page's own signs (core seoSigns, as the page used to judge them)
+  let sig = {}, auto = new Set();
+  if (SEO_ON) {
+    try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).hit; } catch {}
+    try { auto = new Set(autoList()); } catch {}
+  }
+  const seoOf = (r) => { const h = leadHost(r), d = regDomain(h, null); return !r.visual && (seoListed(r.url) || auto.has(d) || auto.has(h) || !!(sig[d] && sig[d].length)); };
+  const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent, listed: false }));
+  for (const x of ks) if (seoOf(x.r)) { x.e += LEADW.seo; x.listed = true; x.why.push("seo"); }
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
-  const nx = navSite ? ks.filter((x) => !x.r.visual && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
+  const nx = navSite ? ks.filter((x) => !x.r.visual && !x.listed && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
   return ks;
 };
@@ -5455,9 +5632,39 @@ export const googleLead = (result, q = "") => {
   result.ctIntent = ks[0].intent; // per-search intent (rk per intent reads it; never the words)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; return x.r; });
-  if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; return x.r; });
+  const after = result.results.map((r) => r.url).join("\n");
+  if (ks.some((x) => x.nav) && after !== before) NAVL.n++;
+  if (after !== before) SEOL.moved += ks.filter((x) => x.listed).length;
   return ks.some((x) => x.g != null);
+};
+// v301 (NEXT task 86 slice 2c, GATE v301): the reranker enters the one score as a per-search RELATIVE term. Raw ctRel sat at
+// 0.97-1.0 on 30/30 'desmos' results, so the odds scale (logit) is used and each result is judged against the median of
+// its own search: +-RELW positions at most (full at 2 logits from the median); a search whose scores span < 1 logit
+// (saturated, nothing to tell apart) or with < 4 scored results is left alone. Runs after ctResults, on leadScore's e.
+export const RELW = 5;
+export const RELD = { n: 0, moved: 0 };
+const logit = (p) => { const c = Math.min(0.9999, Math.max(0.0001, p)); return Math.log(c / (1 - c)); };
+export const relLead = (result, query = "") => {
+  const rs = result && result.results;
+  if (!Array.isArray(rs) || rs.length < 4) return false;
+  const sc = rs.filter((r) => r && !r.visual && typeof r.ctRel === "number" && typeof r.ctE === "number");
+  if (sc.length < 4) return false;
+  const ls = sc.map((r) => logit(r.ctRel)).sort((a, b) => a - b);
+  if (ls[ls.length - 1] - ls[0] < 1) return false;
+  const med = ls[Math.floor(ls.length / 2)];
+  RELD.n++;
+  const d = (r) => Math.max(-1, Math.min(1, (logit(r.ctRel) - med) / 2));
+  const ix = new Map(rs.map((r, i) => [r, i]));
+  const set = new Set(sc);
+  const e = (r) => (set.has(r) ? r.ctE - RELW * d(r) : typeof r.ctE === "number" ? r.ctE : ix.get(r));
+  const before = rs.map((r) => r.url).join("\n");
+  const out = rs.slice().sort((a, b) => Number(!!b.visual) - Number(!!a.visual) || e(a) - e(b) || ix.get(a) - ix.get(b));
+  for (const r of sc) if (Math.abs(d(r)) >= 0.5) r.ctWhy = `${r.ctWhy ? r.ctWhy + "," : ""}${d(r) > 0 ? "rel+" : "rel-"}`;
+  result.results = out;
+  const moved = out.map((r) => r.url).join("\n") !== before;
+  if (moved) { RELD.moved++; try { answerFirst(result, query); } catch {} }
+  return moved;
 };
 export const NAVL = { n: 0 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
@@ -6472,11 +6679,13 @@ export default {
     { key: "showStars", label: "Ratings on recipe and review results", type: "toggle", default: true, description: "Rating and time on the first results' source line (your server reads those pages after the results are drawn)." },
     { key: "showArchive", label: "Archived copy", type: "toggle", default: true, description: "In each result's menu: open a saved copy (archive.today, Wayback Machine, Ghostarchive), looked up when you tap." },
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Hide: never shown. Same list as Show / Hide in each result's menu, kept in degoog's own block list. Results come in Google's order (task 88): sites you once set to Prefer or Lower stay saved in degoog's score list but no longer move anything.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["hide", "normal"], optionLabels: ["Hide", "Show"], default: "hide" }] },
+    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, stale \"best 20XX\" lists, or that the AI model judged mass-produced SEO content move down, and so do sites on public anti-SEO lists. With Personalized results on, a site that shows these signs on most of its recent appearances is lowered on every search, and goes back by itself when it stops. Never hidden; Hide in a result's menu always wins." },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
     { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],
   configure(s) {
     sitesFromSettings(s ? s.sites : undefined);
+    SEO_ON = !(s && (s.autoLower === false || s.autoLower === "false"));
     const off = (k) => !!s && (s[k] === false || s[k] === "false");
     // Personalized results (M1): one switch for everything that keeps data from your searches, default off
     const on = !!s && (s.personal === true || s.personal === "true");
@@ -6499,7 +6708,7 @@ export default {
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
     try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {} // task 44
     try { ctrLoad(); } catch {} // v205: ladder/blocked-site counts survive restarts (server/16-probe.js)
-    if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
+    if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
       // pc.json at start, so reports waiting from before a restart are sent
