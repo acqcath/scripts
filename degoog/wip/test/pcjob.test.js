@@ -174,3 +174,11 @@ test("Tail keeps the self-check's FAIL rows when it cuts the installer output", 
   // the old one-liner (last 2800 characters only) is gone
   expect(src).not.toMatch(/function Tail\(\$t\) \{ if \(\$t\.Length -gt 2800\) \{ \$t\.Substring\(\$t\.Length - 2800\) \} else \{ \$t \} \}/);
 });
+
+// Audit B9 (M13): `$retired += $id;  # ... Lane-Log "..."` put the retire event's Lane-Log inside the comment, so it
+// never ran. No line may hide a Lane-Log call after a `#` comment.
+test("no Lane-Log call sits inside a trailing comment (reports retire is logged)", () => {
+  const bad = src.split(/\r?\n/).filter((l) => /#[^"'\n]*\bLane-Log "/.test(l));
+  expect(bad).toEqual([]);
+  expect(src).toMatch(/\n\s*Lane-Log "reports session \$id retired/);
+});

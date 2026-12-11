@@ -37,9 +37,12 @@ export const hedge = async (run, tP, frac = 0.6) => {
   HEDGE.hedged++; // still out at 60%: a second try in parallel, the first good answer wins
   const b = Promise.resolve().then(() => run(true)).then((r) => r, () => null);
   return new Promise((res) => {
-    let done = false;
-    a.then((r) => { if (!done) { done = true; res(r); } }); // the first try's answer, good or bad, ends the wait
-    b.then((r) => { if (!done && runOk(r)) { done = true; HEDGE.saved++; res(r); } });
+    // The first good answer wins. The first try's real failure (block, captcha) ends the wait; its transient failure
+    // waits for the second try up to the engine's own timeout (audit SB19), then the first try's failure is the answer.
+    let done = false, aR, aIn = false, bIn = false;
+    const end = (r) => { if (!done) { done = true; res(r); } };
+    a.then((r) => { aR = r; aIn = true; if (runOk(r) || !transient(r)) end(r); else if (bIn) end(r); else sleep(ms - (Date.now() - t0)).then(() => end(r)); });
+    b.then((r) => { bIn = true; if (runOk(r)) { if (!done) HEDGE.saved++; end(r); } else if (aIn) end(aR); });
   });
 };
 globalThis.__ctHedge = hedge;

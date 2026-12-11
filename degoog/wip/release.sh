@@ -37,7 +37,7 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
     while :; do
       u=$(git diff --name-only --diff-filter=U)
       [ -n "$u" ] || { echo "release: rebase stuck without conflicts"; git rebase --abort; exit 4; }
-      for f in $u; do case "$GEN" in *" $f "*) git checkout -q --ours -- "$f"; git add -- "$f";; *) echo "release: conflict in $f (not generated): rebase by hand"; git rebase --abort; exit 4;; esac; done
+      for f in $u; do case "$GEN" in *" $f "*) git checkout -q --ours -- ":(top)$f"; git add -- ":(top)$f";; *) echo "release: conflict in $f (not generated): rebase by hand"; git rebase --abort; exit 4;; esac; done
       GIT_EDITOR=true git rebase --continue >/dev/null 2>&1 && break
     done
   fi
