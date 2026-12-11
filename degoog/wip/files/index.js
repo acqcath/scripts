@@ -4910,7 +4910,7 @@ export const AIW = new Map();
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
-const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!Array.isArray(o.dk)) o.dk = []; return o; };
+const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; return o; };
 const aiwFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
 // Numbers: every number of 2+ digits (and any decimal) in a sentence must be in the results or the search (digits only,
 // "1,280 m" = "1280"); single digits pass (step counts, "2 times"). Names: a capitalized word that doesn't start the
@@ -4973,14 +4973,23 @@ const aiwRun = async (job) => {
   const n = job.f ? 160 : sz.n;
   let meta = null;
   // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
+  // v332 (task 87): a re-ask after Preempted waits behind the newer answer by design, so it gets 60 s for its first
+  // words (10 s gave it up while queued: it then counted as a retry and could end as "Couldn't write an answer yet")
   for (let k = 0, p = 0; k < 2 && !meta; k++) {
     let a = "";
     if (k) job.retry = true;
-    if (!job.sent) job.sent = Date.now() - job.t0;
+    if (job.sent == null) job.sent = Date.now() - job.t0; // v332: was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
     // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0 }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
     if (r.ok) meta = r.meta;
-    else { job.why = r.why; if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; } }
+    else {
+      job.why = r.why;
+      if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
+      else if (job.mine) { // v332 (task 87): why asks fail (v331 feed: retry on 31 of 70 answers, reasons unknown)
+        const w = r.why === "AbortError" ? (r.got ? "stall" : "nofirst") : String(r.why || "?").slice(0, 24), rw = aiwS().rw;
+        rw[w] = (rw[w] || 0) + 1;
+      }
+    }
   }
   if (!meta && !job.raw) {
     // last route: ai-summary's own model, when it has one (not streamed)
@@ -5001,6 +5010,9 @@ const aiwRun = async (job) => {
   if (meta && meta.held != null) { const h = o.held || (o.held = {}); h[meta.held] = (h[meta.held] || 0) + 1; }
   if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
   if (job.first) spdPush(o, "first", job.first);
+  // v332 (task 87): first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
+  if (job.first && !job.retry) spdPush(o, "first0", job.first);
+  if (job.first && job.piece && !job.retry) spdPush(o, "fp", job.first - job.piece);
   // v321 (task 83 d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
   if (job.sent != null) spdPush(o, "sent", job.sent);
   if (job.piece) spdPush(o, "piece", job.piece);
@@ -5035,7 +5047,7 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [pct(z.w, 0.5), pct(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [pct(z.w, 0.5), pct(z.w, 0.9)] }])) }; };
 // ----- server/11-rank.js: answer shape + contested check (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk) =====
 // The needs call picks the shape (s: steps / compare / timeline / chart / plain); /shape asks the model to answer
