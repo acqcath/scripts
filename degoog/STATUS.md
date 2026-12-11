@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 00:48 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 00:50 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,10 +8,11 @@ Updated Fri 00:48 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Fri 00:47 ET, done by about Fri 01:47 ET.
+Nothing running.
 
 ## Queued next
 
+- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
@@ -25,6 +26,7 @@ Updated Fri 00:48 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Fri 00:49 ET · v325 · UTC task 69: no code: late featured snippet rejected, page draws no quoted snippet since v187; widen + Web video re-plan routes written in task 69
 - Fri 00:40 ET · v325 · UTC task 85: Round 5 slice 10: currency card gets its 30D/1Y/5Y chart from the ECB history kept on the PC (server /fxh, fxh.json), crosshair shows that day's rate in the rule line, change % beside the chips;…
 - Thu 23:29 ET · v324 · UTC task 69: slice 11: flaky test/determinism named cause = property order only, test sorts keys; open: late featured snippet, widen past WIDE_MS, Web video stacking
 - Thu 23:13 ET · v323 · UTC task 19: feed read, ntfy.sh works now: (a) lookup runs on the PC, look 1142/1162; (b) it doesn't pay at p50, mpt 23 vs mptOff 24 ms/token (p90 68 vs 105): static cache + torch.compile weighed in GATE v323,…
@@ -32,7 +34,6 @@ Updated Fri 00:48 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 21:24 ET · v321 · UTC task 83: feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2
 - Thu 20:45 ET · v320 · UTC task 69: slice 9: late video channels restack the Videos grid like a reload; lane.sh stamp_of read the last of doubled claim stamps
 - Thu 19:09 ET · v319 · UTC task 69: slice 9 not built: channel re-stack unverifiable headless, route written in task 69
-- Thu 18:59 ET · v319 · UTC task 69: slice 8: a team's score slower than the results holds the sports card's spot instead of dropping the card until a reload
 
 ## PC
 
