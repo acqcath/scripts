@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 03:54 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 04:01 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,11 +8,11 @@ Nothing.
 
 ## Running now
 
-- Task 110: AUDIT FIX 1/11, small bugs, a test each: B1 (/relay lets '..' reach any local route incl. Settings: security,…. Started Fri 03:43 ET, done by about Fri 03:54 ET.
+Nothing running.
 
 ## Queued next
 
-- **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
+- **all** · task 93 (waiting): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
 - **audit** · task 111 (ready): AUDIT FIX 2/11, feed trust (B2). Decided by control: the PC signs its posts with a private key that stays on…
 - **audit** · task 112 (ready): AUDIT FIX 3/11, wrong answers and silent failures: B4, B5, B7, B12. Details: degoog/wip/audit/PLAN.md ids +…
 - **audit** · task 113 (ready): AUDIT FIX 4/11, one dead-code release: R1, R2, R3 and their tests; fixes B6's false claim. Keep what open…
@@ -29,24 +29,23 @@ Nothing.
 - **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs the v327…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
-- **topbox** · task 94 (waiting): Task 87 part 2 (GATE v332): v331 feed at ai.aiw n 133: first p50 4.1 s / p90 12.7 s, piece p50 0.56 s, wait…
 - **topbox** · task 101 (waiting): Task 95 step 2 (GATE v341): read probe.m95 (STATUS.md Measurements or the feed): hf vs ll tps/first/wps, s/d…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
 
 - Fri 03:51 ET · v343 · task 109: done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added
+- Fri 03:49 ET · v344 · task 110: B1 relay `..`, B3 import dedupe, B8 rankWait+hedge, B9 retire Lane-Log, B11 SB20 learn.json; SB21 not a bug: persShadow body is synchronous, persDrop can't interleave
 - Fri 03:44 ET · v342 · task 99: drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test
 - Fri 03:24 ET · v339 · task 97: 'degoog control' now starts from one command, ctl.sh: 10-13k characters loaded at start, was 56.5k+ (before: CLAUDE.md 5.6k, CONTROL.md 9.4k, NEXT.md 36.9k, git log + feed 4.6k; after: CLAUDE.md 4k,…
 - Fri 03:18 ET · v338 · task 100: report box: Brainstorm / Fix now toggles replace the 4 chips, none = fix now; each report carries `glance` full box text, `unshown` fetched-not-shown fields, `srvWhy` server WHY log, ctx.why now kept
 - Fri 03:14 ET · v337 · task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
 - Fri 03:14 ET · v341 · task 95: GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built
 - Fri 03:10 ET · v336 · task 96: a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test
-- Fri 03:02 ET · v335 · task 79: slice 2: page loads stop re-downloading 2.4 MB: degoog's /public/*.js cache rule missed files in folders (page script, psl, theme CSS, 534 KB font sent with no cache header), inline.js adds a…
 
 ## PC
 
-Last status post Fri 03:51 ET, version v342.
+Last status post Fri 04:00 ET, version v344.
 
 ## Measurements
 
