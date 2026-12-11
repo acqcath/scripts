@@ -572,6 +572,19 @@ export const routes = [
     },
   },
   {
+    // The currency card's chart (task 85): one pair and range out of the ECB history kept here (no search words)
+    method: "get",
+    path: "/fxh",
+    async handler(req) {
+      const u = new URL(req.url).searchParams;
+      let t;
+      await Promise.race([fxHist(), new Promise((ok) => { t = setTimeout(ok, 8000); })]);
+      clearTimeout(t);
+      const pts = fxSeries((u.get("f") || "").toUpperCase(), (u.get("t") || "").toUpperCase(), u.get("r") || "30d");
+      return new Response(JSON.stringify({ pts }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     // Round 5 stock card (task 85): the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
     method: "get",
     path: "/stk",

@@ -37,3 +37,28 @@ test("tz: local time zone conversion with the day and the gap", () => {
   // the page redoes an edit with the same words
   expect(A.tzConvert("9:30am est to london", now).value).toBe("2:30 PM GMT");
 });
+
+test("fx history: both quote styles, one pair over a range, one download until newer rates are due", async () => {
+  const srv = await import("../files/index.js");
+  const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const iso = (i) => new Date(Date.UTC(2026, 10, 20) - i * 86400000).toISOString().slice(0, 10);
+  const xml = Array.from({ length: 800 }, (_, i) => `<Cube time="${iso(i)}"><Cube currency="USD" rate="${(1 + i / 1000).toFixed(4)}"/><Cube currency='GBP' rate='0.8'/></Cube>`).join("");
+  expect(Object.keys(srv.parseEcbHist(xml, iso(9))).length).toBe(10);
+  expect(srv.parseEcbHist("<html>busy</html>")).toEqual({});
+  const urls = [];
+  srv.default.init({ id: "clean-titles", dir: fs.mkdtempSync(path.join(os.tmpdir(), "ct-fxh-")), fetch: async (u) => { urls.push(u); return new Response(xml); } });
+  const now = Date.parse("2026-11-20T16:00:00Z");
+  await srv.fxHist(now);
+  await srv.fxHist(now + 3600000);
+  expect(urls.length).toBe(1);
+  expect(urls[0]).toEndWith("eurofxref-hist.xml");
+  const m = srv.fxSeries("USD", "EUR", "30d");
+  expect(m.length).toBe(31);
+  expect(m.at(-1)).toEqual([Date.parse("2026-11-20T12:00:00Z"), 1]);
+  expect(m[0][1]).toBeCloseTo(1 / 1.03, 5);
+  const y5 = srv.fxSeries("EUR", "GBP", "5y");
+  expect(y5.length).toBeLessThanOrEqual(260);
+  expect(y5.at(-1)[0]).toBe(Date.parse("2026-11-20T12:00:00Z"));
+  expect(srv.fxSeries("USD", "XXX", "30d")).toBe(null);
+  expect(srv.fxSeries("USD", "EUR", "10y")).toBe(null);
+});
