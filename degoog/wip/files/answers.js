@@ -1126,6 +1126,33 @@ export const songAct = (name, res, artist) => {
   }
   return null;
 };
+// Round 5 (task 85, SNIPPETS rule 5: "where to listen / watch = the services' icons from the results, one tap each"):
+// a song card's Listen icons and a film card's Watch icons are results that are on a known service AND name the thing
+// (every word of its name, and of the song's artist when the card knows it); one icon per service, at most 4, in the
+// results' order. A service with no such result is simply not shown (every optional piece drops alone).
+const SVC = {
+  song: [[/(?:^|\.)spotify\.com$/, "Spotify"], [/^music\.apple\.com$/, "Apple Music"], [/^music\.youtube\.com$/, "YouTube Music"], [/(?:^|\.)(?:youtube\.com|youtu\.be)$/, "YouTube"], [/(?:^|\.)soundcloud\.com$/, "SoundCloud"], [/(?:^|\.)deezer\.com$/, "Deezer"], [/(?:^|\.)tidal\.com$/, "Tidal"], [/(?:^|\.)bandcamp\.com$/, "Bandcamp"], [/^music\.amazon\./, "Amazon Music"]],
+  film: [[/(?:^|\.)netflix\.com$/, "Netflix"], [/(?:^|\.)(?:primevideo\.com)$/, "Prime Video"], [/(?:^|\.)disneyplus\.com$/, "Disney+"], [/(?:^|\.)(?:max\.com|hbomax\.com)$/, "Max"], [/(?:^|\.)hulu\.com$/, "Hulu"], [/^tv\.apple\.com$/, "Apple TV"], [/(?:^|\.)peacocktv\.com$/, "Peacock"], [/(?:^|\.)paramountplus\.com$/, "Paramount+"]],
+};
+export const svcLinks = (kind, name, res, artist) => {
+  const list = SVC[kind];
+  if (!list) return [];
+  const nw = [...new Set(lyWords(String(name || "").replace(/\s*\([^)]*\)\s*$/, "")))], aw = lyWords(artist);
+  if (!nw.length) return [];
+  const out = [];
+  for (const r of res || []) {
+    let u; try { u = new URL(r.url); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    const host = u.hostname.toLowerCase().replace(/^www\./, ""), sv = list.find(([re]) => re.test(host));
+    if (!sv || out.some((o) => o.t === sv[1])) continue;
+    let path = u.pathname.toLowerCase(); try { path = decodeURIComponent(path); } catch {}
+    if (path.length < 2) continue;
+    const have = new Set(lyWords(`${r.title || ""} ${path}`));
+    if (nw.every((w) => have.has(w)) && aw.every((w) => have.has(w))) out.push({ t: sv[1], u: u.href, h: host, f: r.fav || "" });
+    if (out.length >= 4) break;
+  }
+  return out;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 // (a song: Lyrics, songAct above)
 // task 86 (f) (⚑ 1796924592223 'desmos': the card's only row was "Runs on Android"): Wikidata's platform list is
@@ -1137,7 +1164,7 @@ export const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices

@@ -171,6 +171,13 @@ const ansCard = (a) => {
     // v288 (task 24): a kind's fixed action (song: Lyrics, CT.songAct) sits left of the switch, same pill; the first
     // line's float widens to match (ct-ans-act), so no line moves and the card keeps its rows and height
     if (a.kind === "info" && a.g && a.g.act && a.g.act.fix && /^https?:\/\//.test(a.g.act.u)) { const l = mk("a", "ct-ans-act", `${a.g.act.t} ↗`); l.href = a.g.act.u; l.rel = "noopener"; label.append(l); box.classList.add("ct-has-act"); }
+    // task 85 (Round 5): Listen (song) / Watch (film) service icons from the results sit left of the pill and switch;
+    // --ct-xw adds their width to the first line's float, so no line moves
+    if (a.kind === "info" && a.g && a.g.svc && a.g.svc.length) {
+      const verb = a.g.kind === "film" ? "Watch" : "Listen";
+      for (const v of a.g.svc) { const l = mk("a", "ct-ans-svc"); l.href = v.u; l.rel = "noopener"; l.title = `${verb} on ${v.t}`; l.setAttribute("aria-label", `${verb} on ${v.t}`); const im = mk("img"); im.alt = ""; im.src = v.f; im.onerror = () => { im.remove(); l.textContent = v.t[0]; }; if (v.f) l.append(im); else l.textContent = v.t[0]; label.append(l); }
+      box.style.setProperty("--ct-xw", `${a.g.svc.length * 30}px`);
+    }
     { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
@@ -944,6 +951,12 @@ const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
   g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
+  // task 85 (Round 5): song Listen / film Watch icons from the page's results (CT.svcLinks)
+  if (g.kind === "song" || g.kind === "film") {
+    const res = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").slice(0, 20).map((el) => { const t = el.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "", fav: (el.querySelector("img.result-favicon") || {}).src || "" }; });
+    const svc = CT.svcLinks(g.kind, g.name, res, ((g.facts || []).find((f) => f.k === "Artist") || {}).v);
+    if (svc.length) g = { ...g, svc };
+  }
   if (!tapped && cmdShown(top)) return false; // task 49: a command card on screen keeps the box
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;

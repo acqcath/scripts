@@ -1363,14 +1363,18 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ans .ct-snip-ai { height: 24px; line-height: 24px; min-width: 72px; padding: 0 10px; border-radius: 12px; font-size: 12px; color: var(--text-secondary); }
 #at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; min-height: 24px; }
-#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: 84px; height: 24px; }
+#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: calc(84px + var(--ct-xw, 0px)); height: 24px; }
 /* v288 (task 24): a kind's action pill (song: Lyrics ↗) left of the switch; the first line's float makes room for both */
 #at-a-glance > .ct-ans .ct-ans-act { position: relative; box-sizing: border-box; flex: none; display: inline-block; height: 24px; line-height: 24px; margin: 0 6px 0 0; padding: 0 10px; border-radius: 12px; background: var(--bg-light); font-size: var(--ct-m, 12px); white-space: nowrap; text-decoration: none !important; color: var(--text-secondary) !important; }
 #at-a-glance > .ct-ans .ct-ans-act::after { content: ""; position: absolute; inset: -8px -3px; }
+/* task 85: Listen / Watch service icons (favicons from the results), 24 px, 6 px apart */
+#at-a-glance > .ct-ans .ct-ans-svc { position: relative; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 6px 0 0; border-radius: 12px; background: var(--bg-light); font-size: var(--ct-m, 12px); text-decoration: none !important; color: var(--text-secondary) !important; overflow: hidden; }
+#at-a-glance > .ct-ans .ct-ans-svc img { width: 14px; height: 14px; }
+#at-a-glance > .ct-ans .ct-ans-svc::after { content: ""; position: absolute; inset: -8px -3px; }
 #at-a-glance > .ct-ans .ct-ans-act:hover { color: var(--text-primary) !important; }
-#at-a-glance > .ct-ans.ct-has-act:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { width: 168px; }
-#at-a-glance > .ct-ans.ct-has-act.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 180px; }
-#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 96px; }
+#at-a-glance > .ct-ans.ct-has-act:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { width: calc(168px + var(--ct-xw, 0px)); }
+#at-a-glance > .ct-ans.ct-has-act.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: calc(180px + var(--ct-xw, 0px)); }
+#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: calc(96px + var(--ct-xw, 0px)); }
 .ct-tb-pic { clear: right; margin-top: 0; }
 .ct-snip .ct-ai-star { color: var(--text-secondary); }
 /* the name reads as the box's title (plain text, a link only on hover), the what-it-is line quieter */

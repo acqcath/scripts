@@ -8039,8 +8039,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v326
-const CT_VER = "v326";
+// clean-titles v327
+const CT_VER = "v327";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -10012,6 +10012,33 @@ const songAct = (name, res, artist) => {
   }
   return null;
 };
+// Round 5 (task 85, SNIPPETS rule 5: "where to listen / watch = the services' icons from the results, one tap each"):
+// a song card's Listen icons and a film card's Watch icons are results that are on a known service AND name the thing
+// (every word of its name, and of the song's artist when the card knows it); one icon per service, at most 4, in the
+// results' order. A service with no such result is simply not shown (every optional piece drops alone).
+const SVC = {
+  song: [[/(?:^|\.)spotify\.com$/, "Spotify"], [/^music\.apple\.com$/, "Apple Music"], [/^music\.youtube\.com$/, "YouTube Music"], [/(?:^|\.)(?:youtube\.com|youtu\.be)$/, "YouTube"], [/(?:^|\.)soundcloud\.com$/, "SoundCloud"], [/(?:^|\.)deezer\.com$/, "Deezer"], [/(?:^|\.)tidal\.com$/, "Tidal"], [/(?:^|\.)bandcamp\.com$/, "Bandcamp"], [/^music\.amazon\./, "Amazon Music"]],
+  film: [[/(?:^|\.)netflix\.com$/, "Netflix"], [/(?:^|\.)(?:primevideo\.com)$/, "Prime Video"], [/(?:^|\.)disneyplus\.com$/, "Disney+"], [/(?:^|\.)(?:max\.com|hbomax\.com)$/, "Max"], [/(?:^|\.)hulu\.com$/, "Hulu"], [/^tv\.apple\.com$/, "Apple TV"], [/(?:^|\.)peacocktv\.com$/, "Peacock"], [/(?:^|\.)paramountplus\.com$/, "Paramount+"]],
+};
+const svcLinks = (kind, name, res, artist) => {
+  const list = SVC[kind];
+  if (!list) return [];
+  const nw = [...new Set(lyWords(String(name || "").replace(/\s*\([^)]*\)\s*$/, "")))], aw = lyWords(artist);
+  if (!nw.length) return [];
+  const out = [];
+  for (const r of res || []) {
+    let u; try { u = new URL(r.url); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    const host = u.hostname.toLowerCase().replace(/^www\./, ""), sv = list.find(([re]) => re.test(host));
+    if (!sv || out.some((o) => o.t === sv[1])) continue;
+    let path = u.pathname.toLowerCase(); try { path = decodeURIComponent(path); } catch {}
+    if (path.length < 2) continue;
+    const have = new Set(lyWords(`${r.title || ""} ${path}`));
+    if (nw.every((w) => have.has(w)) && aw.every((w) => have.has(w))) out.push({ t: sv[1], u: u.href, h: host, f: r.fav || "" });
+    if (out.length >= 4) break;
+  }
+  return out;
+};
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
 // (a song: Lyrics, songAct above)
 // task 86 (f) (⚑ 1796924592223 'desmos': the card's only row was "Runs on Android"): Wikidata's platform list is
@@ -10023,7 +10050,7 @@ const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -10579,7 +10606,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -14499,6 +14526,13 @@ const ansCard = (a) => {
     // v288 (task 24): a kind's fixed action (song: Lyrics, CT.songAct) sits left of the switch, same pill; the first
     // line's float widens to match (ct-ans-act), so no line moves and the card keeps its rows and height
     if (a.kind === "info" && a.g && a.g.act && a.g.act.fix && /^https?:\/\//.test(a.g.act.u)) { const l = mk("a", "ct-ans-act", `${a.g.act.t} ↗`); l.href = a.g.act.u; l.rel = "noopener"; label.append(l); box.classList.add("ct-has-act"); }
+    // task 85 (Round 5): Listen (song) / Watch (film) service icons from the results sit left of the pill and switch;
+    // --ct-xw adds their width to the first line's float, so no line moves
+    if (a.kind === "info" && a.g && a.g.svc && a.g.svc.length) {
+      const verb = a.g.kind === "film" ? "Watch" : "Listen";
+      for (const v of a.g.svc) { const l = mk("a", "ct-ans-svc"); l.href = v.u; l.rel = "noopener"; l.title = `${verb} on ${v.t}`; l.setAttribute("aria-label", `${verb} on ${v.t}`); const im = mk("img"); im.alt = ""; im.src = v.f; im.onerror = () => { im.remove(); l.textContent = v.t[0]; }; if (v.f) l.append(im); else l.textContent = v.t[0]; label.append(l); }
+      box.style.setProperty("--ct-xw", `${a.g.svc.length * 30}px`);
+    }
     { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
@@ -15272,6 +15306,12 @@ const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
   g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
+  // task 85 (Round 5): song Listen / film Watch icons from the page's results (CT.svcLinks)
+  if (g.kind === "song" || g.kind === "film") {
+    const res = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").slice(0, 20).map((el) => { const t = el.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "", fav: (el.querySelector("img.result-favicon") || {}).src || "" }; });
+    const svc = CT.svcLinks(g.kind, g.name, res, ((g.facts || []).find((f) => f.k === "Artist") || {}).v);
+    if (svc.length) g = { ...g, svc };
+  }
   if (!tapped && cmdShown(top)) return false; // task 49: a command card on screen keeps the box
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
@@ -18153,14 +18193,18 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ans .ct-snip-ai { height: 24px; line-height: 24px; min-width: 72px; padding: 0 10px; border-radius: 12px; font-size: 12px; color: var(--text-secondary); }
 #at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; min-height: 24px; }
-#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: 84px; height: 24px; }
+#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: calc(84px + var(--ct-xw, 0px)); height: 24px; }
 /* v288 (task 24): a kind's action pill (song: Lyrics ↗) left of the switch; the first line's float makes room for both */
 #at-a-glance > .ct-ans .ct-ans-act { position: relative; box-sizing: border-box; flex: none; display: inline-block; height: 24px; line-height: 24px; margin: 0 6px 0 0; padding: 0 10px; border-radius: 12px; background: var(--bg-light); font-size: var(--ct-m, 12px); white-space: nowrap; text-decoration: none !important; color: var(--text-secondary) !important; }
 #at-a-glance > .ct-ans .ct-ans-act::after { content: ""; position: absolute; inset: -8px -3px; }
+/* task 85: Listen / Watch service icons (favicons from the results), 24 px, 6 px apart */
+#at-a-glance > .ct-ans .ct-ans-svc { position: relative; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 6px 0 0; border-radius: 12px; background: var(--bg-light); font-size: var(--ct-m, 12px); text-decoration: none !important; color: var(--text-secondary) !important; overflow: hidden; }
+#at-a-glance > .ct-ans .ct-ans-svc img { width: 14px; height: 14px; }
+#at-a-glance > .ct-ans .ct-ans-svc::after { content: ""; position: absolute; inset: -8px -3px; }
 #at-a-glance > .ct-ans .ct-ans-act:hover { color: var(--text-primary) !important; }
-#at-a-glance > .ct-ans.ct-has-act:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { width: 168px; }
-#at-a-glance > .ct-ans.ct-has-act.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 180px; }
-#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: 96px; }
+#at-a-glance > .ct-ans.ct-has-act:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { width: calc(168px + var(--ct-xw, 0px)); }
+#at-a-glance > .ct-ans.ct-has-act.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: calc(180px + var(--ct-xw, 0px)); }
+#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: calc(96px + var(--ct-xw, 0px)); }
 .ct-tb-pic { clear: right; margin-top: 0; }
 .ct-snip .ct-ai-star { color: var(--text-secondary); }
 /* the name reads as the box's title (plain text, a link only on hover), the what-it-is line quieter */
@@ -19060,7 +19104,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v326): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v327): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

@@ -650,3 +650,18 @@ test("task 72: kpGlance carries the item's spare facts (server KP_SPARE), never 
   expect(g.facts.map((f) => f.k)).toEqual(["Artist"]);
   expect(g.more).toEqual([{ k: "Written by", v: "Paul McCartney" }]);
 });
+
+test("svcLinks task 85: Listen / Watch icons only from results on a service that name the thing, one per service", () => {
+  const res = [
+    { url: "https://open.spotify.com/track/1", title: "Bohemian Rhapsody - Queen | Spotify", fav: "f1" },
+    { url: "https://open.spotify.com/track/2", title: "Bohemian Rhapsody - Queen (live) | Spotify" },
+    { url: "https://music.apple.com/us/album/bohemian-rhapsody/1", title: "Bohemian Rhapsody by Queen on Apple Music" },
+    { url: "https://www.youtube.com/watch?v=x", title: "Queen - Another One Bites the Dust" },
+    { url: "https://www.netflix.com/title/1", title: "Bohemian Rhapsody | Netflix" },
+  ];
+  expect(A.svcLinks("song", "Bohemian Rhapsody", res, "Queen").map((x) => x.t)).toEqual(["Spotify", "Apple Music"]);
+  expect(A.svcLinks("song", "Bohemian Rhapsody", res, "Queen")[0].f).toBe("f1");
+  expect(A.svcLinks("film", "Bohemian Rhapsody", res).map((x) => x.t)).toEqual(["Netflix"]);
+  expect(A.svcLinks("song", "Bohemian Rhapsody", res, "Adele")).toEqual([]);
+  expect(A.svcLinks("book", "x", res)).toEqual([]);
+});
