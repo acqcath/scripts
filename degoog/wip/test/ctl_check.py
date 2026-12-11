@@ -22,5 +22,13 @@ assert len(got) == 1 and "task 2" in got[0] and "UTC" not in got[0] and len(got[
 many = [f"- 2026-12-11 06:{i:02d} UTC task {i}: done v{i} (x) ; next: none" for i in range(40)]
 assert len(ctl.shipped(many, None)) == ctl.NO_MARK and len(ctl.shipped(many, [])) == ctl.SHOWN + 1
 
+import status as S
+lg = S.lane_log(["- 2026-12-11 07:00 UTC task 5: done v9 (a) ; next: none"])
+assert lg and lg[0][1] == "task 5", lg   # 'UTC ' must not stay in who (median_run skipped every such line)
+_sh = S.sh
+S.sh = lambda *a: str(int(lg[0][0]) - 600) + "\n" if any("--grep=claim task 5" in x for x in a) else ""
+assert S.median_run(lg) == 600, S.median_run(lg)
+S.sh = _sh
+
 assert os.path.getsize(os.path.join(here, "..", "CONTROL.md")) < 3500, "CONTROL.md grew: move detail to CONTROL-MORE.md"
 print("ctl ok")
