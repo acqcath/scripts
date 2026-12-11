@@ -159,7 +159,8 @@ test("determinism: the whole results hook gives the same results + side data on 
     S._setVis("http://ct-vision:8077");
     S.default.init({ id: "clean-titles", dir: fs.mkdtempSync(path.join(os.tmpdir(), "ct-det-")), fetch: fake });
     const drop = new Set(["ctT", "engineTimings"]);
-    const view = (r) => JSON.stringify(r, (k, v) => (drop.has(k) ? undefined : v));
+    // key order is when a field was set (the hook, or the page's own /fix ask after it), never what the page reads: sorted
+    const view = (r) => JSON.stringify(r, (k, v) => (drop.has(k) ? undefined : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
     const diffs = [];
     for (const s of recorded) {
       const pages = [];
@@ -173,7 +174,7 @@ test("determinism: the whole results hook gives the same results + side data on 
         if (!result.ctFix && !result.ctMeant) await S.fixWith(result, s.q, params, Date.now() + 60000);
         pages.push(view(result));
       }
-      if (new Set(pages).size !== 1) { diffs.push(s.q); if (process.env.DET_DBG) { const a = JSON.parse(pages[0]); for (const p of pages.slice(1)) { const b = JSON.parse(p); for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) console.log(s.q, k, String(JSON.stringify(a[k])).slice(0, 600), "\n  VS", String(JSON.stringify(b[k])).slice(0, 600)); } } }
+      if (new Set(pages).size !== 1) { diffs.push(s.q); if (process.env.DET_DBG) { const ks = (p) => Object.keys(JSON.parse(p)).join(); const a = pages[0]; for (const b of pages.slice(1)) if (a !== b) { let n = 0; while (a[n] === b[n]) n++; process.stderr.write(`DIFF ${s.q} keys ${ks(a) === ks(b)} at ${n}: ${a.slice(Math.max(0, n - 200), n + 300)}\n  VS ${b.slice(Math.max(0, n - 200), n + 300)}\n`); } } }
     }
     expect(diffs).toEqual([]);
   } finally { globalThis.fetch = real; }
