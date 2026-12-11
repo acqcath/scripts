@@ -1,10 +1,11 @@
 # degoog status
 
-Updated Fri 03:09 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 03:11 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
 - 2026-12-11 07:16 the Arrow Up fix for claude.ai is installed on your PC but untested: try Arrow Up in claude.ai and say if it works
+- 2026-12-11 08:11 characters loaded, before -> after: notes every message 8,718 -> 6,553; project rules every chat 5,635 -> 3,874; quickstart 46,986 -> 22,820; task rules per read 16,114 -> 400-3,700; degoog note 11,571 -> 4,619
 
 ## Running now
 
@@ -19,6 +20,7 @@ Updated Fri 03:09 ET (made by GitHub on every push to main, no Claude, zero toke
 - **pcjob** · task 32 (waiting): Leftover of
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs the v327…
+- **tooling** · task 98 (ready): release.sh push fails from a detached checkout: line ~78 'git push ... origin HEAD:$v' needs…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 94 (waiting): Task 87 part 2 (GATE v332): v331 feed at ai.aiw n 133: first p50 4.1 s / p90 12.7 s, piece p50 0.56 s, wait…
