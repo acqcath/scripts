@@ -1319,6 +1319,19 @@ test("server: video channels ride with the results (oEmbed, cached, never the se
   expect(asked.length).toBe(2); // cached, including "no channel" for a gone video
 });
 
+// Task 69: while the rest of the hook runs, a channel slower than the short wait is still waited for (costs nothing)
+test("server: video channels are waited for while the rank still runs", async () => {
+  const srv = await import("../files/index.js");
+  const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
+  const get = () => later(40, { status: 200, text: JSON.stringify({ author_name: "Slow Channel" }) });
+  const a = { results: [{ url: "https://www.youtube.com/watch?v=SLOWSLOWSL1" }] };
+  await srv.chWith(a, get, 5, later(200));
+  expect(a.results[0].ctCh).toBe("Slow Channel");
+  const b = { results: [{ url: "https://www.youtube.com/watch?v=SLOWSLOWSL2" }] };
+  await srv.chWith(b, get, 5, later(1));
+  expect(b.results[0].ctCh).toBeUndefined();
+});
+
 test("M3b: forgetting rate learned from your own signs; model judgments at idle, memory only; quick backs count with Personalized results on", async () => {
   const srv = await import("../files/index.js");
   // A site that changed: 20 clean, then 6 with signs. Never forgetting can't call it.
