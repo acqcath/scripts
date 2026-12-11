@@ -143,4 +143,4 @@
 - 2026-12-11 09:46 UTC reports (updateIssue 04:43 UTC, no ⚑): done v351 (self-check FAIL 'Contested check' = stale row: v350 removed the /sides route but ctcheck still asked it; row dropped, /shape row now says when the route itself gave no reply, test/ctcheck.test.js checks every self-check bridge route exists; Marginalia 429 / Mojeek 403 / Yandex timeout are NONE rows, not FAILs) (cost $1.76 opus-5-5, 31 req, 76% before first edit) ; next: none
 - 2026-12-11 10:29 UTC chat image titles: done v352 (every Images card has a title line) ; next: none
 - 2026-12-11 10:49 UTC task 93: done v353 (real-degoog jank trace: topGap forced 5-6 whole-page style recalcs per endless-scroll page; now once per frame: worst phone scroll long task ~416 -> ~244 ms, desktop scroll long tasks -> 0; skel width idea dropped as a no-op; task 79 speed pass has no slices left) (cost $4.72 opus-5-5, 85 req, 33% before first edit) ; next: 125
-- 2026-12-11 11:05 UTC task 121: done v354 ; next: none
+- 2026-12-11 11:05 UTC task 121: done v354 (cost $0.39 sonnet-5-5, 30 req, 44% before first edit) ; next: none
