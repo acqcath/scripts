@@ -520,7 +520,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwStatus` :170
 
 ## server/11-rank.js (709 lines)
-- **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
+- **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
   - `resText` :28
@@ -1462,7 +1462,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recipesAnswer` :1707
   - `dictAnswer` :1717
 
-## ctcheck.js (247 lines)
+## ctcheck.js (245 lines)
   - `row` :8
   - `parse` :9
   - `bridge` :10
