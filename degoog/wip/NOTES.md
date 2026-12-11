@@ -239,7 +239,7 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
   reports wait. A report whose id is in fixed.json never counts as waiting.
 - Reports session: degoog/reports-session.txt in the repo always wins over the PC's copy (v108). New chat when the reports chat gets long (v124, the user's ~30-message rule): the PC retires it once carrying on costs more than starting fresh (2026-12-04: each send's total_cost_usd; a session's last report cost above the median first-report cost of fresh sessions = retire; 3 sends until costs are known, 30 sends cap; `CostRetire`) and starts a fresh one (retired ids are never taken again, not even from the repo); Claude can force it sooner by writing `rotate <tag>` (a new tag each time) into reports-session.txt and merging, and should do that unasked once a reports chat is long (heavy tool output counts). If a new session can't start yet (sign-in window open), reports keep going to the old one; no daily limit (v130), so rotate as often as useful. Writing a plain session id there (e.g. the user asks reports to go to the chat they're in) switches at the next report, same as rotate. A session that answers "not found/archived" is remembered as dead (reports-session-dead.txt).
 
-## Built-in plugins (task 122, v355, Alex 2026-12-11)
+## Built-in plugins (task 122, v356, Alex 2026-12-11)
 Off = degoog's own "disabled" setting (plugin-settings.json, set by files/safeoff.js at every install, like the engine rules). Verdicts:
 - Define (command): OFF. dictQuery card ("define x", "meaning of x", "x definition") covers it; degoog's `!define` fallback card is gone with it.
 - Weather (command): OFF. Our /wx card (server 05-wx, Open-Meteo, any place). Same fallback note.

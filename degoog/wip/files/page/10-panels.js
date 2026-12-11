@@ -160,8 +160,10 @@ const meanPass = () => {
 // (no side column). Data: Wikidata/Wikipedia (kp, asked at page load), the top pages' JSON-LD (product) and, for a
 // repo/package/paper among the top results, GitHub/npm/PyPI/OpenAlex (product route's src). People: only those with
 // an English Wikipedia article (public figures). Glance-level only: deeper reading is the source's job.
+// No knowledge card for judgement or explanation questions (the AI spot answers those)
+const KP_SKIP = /^(?:why|how (?:does|do|did|is|are|can|come)|explain|what(?:'s| is| are) the (?:difference|best|point)|difference between|should i|is it worth)\b|\b(?:vs\.?|versus|compared? to|comparison|best|pros and cons|worth it|better than|or)\b/i;
 const kpWanted = (q, anyTab) => {
-  if ((!webTab && !anyTab) || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || AI_WORDS.test(q)) return false;
+  if ((!webTab && !anyTab) || !CT.kpQuery(q) || shaped(q) || bangFor(q) || TYPE_WORDS.test(q) || CT.answer(q, Date.now(), { fx: FX }) || KP_SKIP.test(q)) return false;
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
@@ -439,10 +441,6 @@ const productPass = () => {
 };
 addEventListener("scroll", () => { if (PD.d && !PD.done) safe("prod", productPass); }, { passive: true });
 
-// Tab row: degoog redraws its tabs when the page comes back into view (and when extensions are saved) and can leave a
-// copy of a tab, no active tab or the wrong one. One tab per kind, exactly one underlined (the one you're on), and
-// Tools then ⚑ last, after every redraw.
-let tabNow = "";
 
 // Sideways rows on a mouse (v139): the meanings row and every other row that scrolls sideways (overflow-x auto, no
 // vertical scroll) scrolls with a plain wheel and with a click-drag, like a trackpad swipe does on the Mac. Found by

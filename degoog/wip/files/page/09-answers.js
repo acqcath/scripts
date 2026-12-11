@@ -6,9 +6,6 @@
 let ansFor = null, ansVal = null, aiVal = false;
 // A course number, bare digits allowed here (the server knows whether that course exists)
 const cmuQ = (q) => { const m = /^(\d{2})-?(\d{3})\b/.exec(String(q || "").trim()); return m ? CT.cmuCourse(q, new Set([`${m[1]}-${m[2]}`])) : null; };
-// AI summary only where the wording asks for judgement or explanation (spec: best / vs / why / explain / compare);
-// facts and how-tos get results (a snippet later). A search that names a site or a type gets a plain list, no AI.
-const AI_WORDS = /^(?:why|how (?:does|do|did|is|are|can|come)|explain|what(?:'s| is| are) the (?:difference|best|point)|difference between|should i|is it worth)\b|\b(?:vs\.?|versus|compared? to|comparison|best|pros and cons|worth it|better than|or)\b/i;
 const TYPE_WORDS = /\b(?:pdf|paper|reddit|docs|documentation|recipe|github|lab|lecture|slides|video|videos|youtube|wiki|wikipedia)\b/i;
 const aiWanted = (q) => {
   if (!AI_ON.on || !q || q.startsWith("!")) return false;
@@ -25,7 +22,7 @@ const aiWanted = (q) => {
 // v222 (task 29, Alex: "why does the snippet format allow blank space"; SNIPPETS "No blank space"): the top box is as
 // tall as what it holds and no taller. Only while an answer is still coming does it keep a slot, of the lines that
 // answer is cut to (4, phone and PC), so a late answer never grows it; a shorter one closes the rest at once.
-const slotLines = () => 4;
+const SLOT_LINES = 4;
 const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style.setProperty("--ct-lines", String(n)); } else { delete box.dataset.lines; box.style.removeProperty("--ct-lines"); } };
 const waitLines = (n) => Array.from({ length: n }, () => mk("span", "ct-ai-line"));
 // "painted" = on the screen at least one frame: from then on nothing but your tap may make it taller
@@ -36,7 +33,7 @@ const aiBox = () => {
   const label = mk("div", "ct-ai-label");
   label.append(mk("span", "ct-ai-star", "✦"), " AI summary");
   const text = mk("div", "ct-ai-text");
-  text.append(...waitLines(slotLines()));
+  text.append(...waitLines(SLOT_LINES));
   text.append(mk("div", "ct-ai-err", "AI summary unavailable"));
   const more = mk("button", "ct-ai-more", "⌄");
   more.type = "button";
@@ -68,7 +65,6 @@ const aiPass = (g, key) => {
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));
   if (!box) { g.style.display = ""; box = aiBox(); g.prepend(box); }
   box.classList.toggle("ct-ai-fail", AIS.fail);
-  if (AIS.fail) aiFb(box);
   box.classList.toggle("ct-ai-open", AIS.open && !AIS.fail);
   box.classList.toggle("ct-shape", !!AIS.shape);
   g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
@@ -85,7 +81,7 @@ const aiHug = (box, g) => {
     if (!box.isConnected) return;
     if (st.textContent !== was) return aiHug(box, g);
     box._hugged = was;
-    const tx = box.querySelector(".ct-ai-text"), max = slotLines() * 24, h = st.scrollHeight;
+    const tx = box.querySelector(".ct-ai-text"), max = SLOT_LINES * 24, h = st.scrollHeight;
     if (!h) return;
     tx.replaceChildren(...[...tx.children].filter((c) => !c.classList.contains("ct-ai-line")));
     tx.style.height = `${Math.min(h, max)}px`;
@@ -94,8 +90,6 @@ const aiHug = (box, g) => {
     box.classList.toggle("ct-ai-clip", h > max + 1);
   }, 1500);
 };
-// No AI summary (failed or never came): the spot's own "unavailable" line (v187: never a quoted sentence)
-const aiFb = () => {};
 // The top results as the model sees them (title, snippet, address)
 const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)
   .map((r) => ({ t: r.title, s: r.snippet, u: r.href, h: r.h }));
@@ -970,7 +964,7 @@ const infoTop = (g, kind, tapped) => {
   const spot = cur || kids.find((x) => x.classList.contains("ct-ai") && !x.classList.contains("ct-ai-fail"));
   if (!spot && !tapped && drawnFor === searchId()) return false;
   let lines = 0;
-  if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || slotLines(); }
+  if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || SLOT_LINES; }
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   const card = ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
@@ -1393,7 +1387,7 @@ const ansPass = () => {
     // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
-    if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
+    if (!ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
       && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }

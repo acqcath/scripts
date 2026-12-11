@@ -82,7 +82,7 @@ const topGap = () => {
   // below zero, so the most any measurement can legitimately ask for is `want`; everything above that came from a
   // moment the measurement was wrong (results regrouping or hidden, the keyboard, iOS's bounce at the top, a box out
   // of the flow, a layout box with no box of its own) and then stayed. Pulling up stays free.
-  const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.min(want, Math.round(cur + want - (top - above)))));
+  const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.round(cur + want - (top - above))));
   if (Math.abs(next - cur) >= 1) {
     lay.style.setProperty("--ct-top", `${next}px`);
     // The push must move the page by what was set; when it didn't (a margin collapsing through, a min-height...) the

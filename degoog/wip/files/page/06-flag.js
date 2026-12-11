@@ -515,7 +515,7 @@ const flagBox = (btn) => {
   t.placeholder = "Anything else? (optional)"; t.setAttribute("aria-label", "Anything else? (optional)");
   // Enter sends (a report note is one thought, no new lines); the phone keyboard's key says "send"
   t.setAttribute("enterkeyhint", "send");
-  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); } });
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit(); } });
   l.append(t);
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
@@ -541,7 +541,7 @@ const flagBox = (btn) => {
     }
     if (!typing() || e.target === t) return;
     e.preventDefault();
-    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(new Event("submit", { cancelable: true })); }
+    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit(); }
     else t.blur();
     flagEat = performance.now();
   });
@@ -631,7 +631,7 @@ const post = (route, body) => bridgeReq(route, {}, body).then(async (r) => {
   const j = bridgeOut(await r.json());
   return !j ? null : j.status >= 400 ? "refused" : "";
 });
-const OUT_SEND = { flag: (d) => post("flag", d), shot: (d) => post("flagshot", d), rec: (d) => post("rec", d), site: (d) => saveSite(d.site, d.pref, d.was) };
+const OUT_SEND = { flag: (d) => post("flag", d), shot: (d) => post("flagshot", d), site: (d) => saveSite(d.site, d.pref, d.was) };
 let outRun = null, outTimer = 0, outWait = 2000;
 const outFlush = () => outRun || (outRun = (async () => {
   clearTimeout(outTimer);
