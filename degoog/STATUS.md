@@ -1,10 +1,10 @@
 # degoog status
 
-Updated Fri 02:14 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:16 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
-Nothing.
+- 2026-12-11 07:16 the Arrow Up fix for claude.ai is installed on your PC but untested: try Arrow Up in claude.ai and say if it works
 
 ## Running now
 
