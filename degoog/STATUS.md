@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 14:50 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 15:15 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 130: [priority: before the other audit fixes] ONE pre-release check (Alex 2026-12-11: 'prioritize preventing bugs…. Started Fri 14:40 ET, done by about Fri 14:54 ET.
-- Task 117: AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 14:40 ET, done by about Fri 14:54 ET.
+- Task 117: AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 14:49 ET, done by about Fri 15:06 ET.
 
 ## Queued next
 
@@ -33,8 +32,8 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 14:58 ET · v364 · task 130: cost $0.78 sonnet-5-5, 39 req, 26% before first edit
 - Fri 14:42 ET · v363 · task 123: own OpenAI-compatible AI client as Settings fields aiBase/aiModel/aiKey/aiTimeout, no thinking, replaces reading ai-summary's provider code; panel/prompt/installer-off split to task 132
-- Fri 13:50 ET · v361 · task 122: Time/UUID/IP/Speed Test cards built; Define, Time, Weather, Math, Wikipedia slot, UUID, IP, Speed Test, Help switched off by the installer; verdicts in NOTES 'Built-in plugins'; At a Glance probe =…
 - Fri 13:50 ET · v362 · task 131: FEATURES.md: 26 features, each with does / always true / where / guard, Gap none; test/features.test.js fails on a missing file, name, guard test or an unlisted module
 - Fri 06:40 ET · v358 · task 115: U5 jsonOut/bodyOf, U2 number boundary; U1 + selfUrl split to task 129
 - Fri 06:35 ET · v360 · task 116: P1: kernelWidth memo per vec Map, log parsed incrementally: 20 persModel 507 -> 29 ms; the width still uses the whole history, the 'future' fix left as is. P2 dropped: productFor's page reads also…
