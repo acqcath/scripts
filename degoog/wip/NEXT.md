@@ -113,4 +113,4 @@
 - 2026-12-11 07:52 UTC task 91: done v334 (anti-SEO: path rules no longer widened to whole sites, AI picture list on Images only, named site never list-lowered, signs lower one result not the site, +4 copycat/unsafe lists) (cost $1.60 sonnet-5-5, 36 req, 45% before first edit) ; next: none
 - 2026-12-11 08:02 UTC task 79: done v335 (slice 2: page loads stop re-downloading 2.4 MB: degoog's /public/*.js cache rule missed files in folders (page script, psl, theme CSS, 534 KB font sent with no cache header), inline.js adds a /public/* rule + custom.css as a cached file at degoog's own <style> spot; real degoog 390 px 4x CPU: DCL 341 -> 186 ms, no-SW 929 -> 206 ms; watch feed spd.pg load p50 at n 30; no cuts) (cost $6.84 sonnet-5-5, 157 req, 3% before first edit) ; next: 93
 - 2026-12-11 08:10 UTC task 96: done v336 (a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test) (cost $0.38 sonnet-5-5, 22 req, 59% before first edit) ; next: none
-- 2026-12-11 08:14 UTC task 98: done v337 ; next: none
+- 2026-12-11 08:14 UTC task 98: done v337 (cost $0.19 sonnet-5-5, 14 req, 40% before first edit) ; next: none
