@@ -5,15 +5,42 @@ let h = fs.readFileSync(f, "utf8");
 const code = fs.readFileSync("/tmp/ct.js", "utf8");
 const dir = "/app/src/public/ct";
 fs.mkdirSync(dir, { recursive: true });
-// Static files degoog serves with a 1-year immutable cache (/public/*.js), named by their content so a new version
-// gets a new name. degoog doesn't compress pages, so these used to cost ~280 KB on every page load (the page script
-// was inlined, 208 KB): as files the browser downloads them once and keeps them (and their compiled code).
-const put = (name, body) => {
+// Static files named by their content so a new version gets a new name. degoog doesn't compress pages, so these used
+// to cost ~280 KB on every page load (the page script was inlined, 208 KB): as files the browser downloads them once
+// and keeps them (and their compiled code). v335 (task 79): only once the cache rule below is in degoog's server:
+// its own `/public/*.js` rule matches top-level files only, so before v335 these were sent with no cache header.
+const put = (name, body, ext = "js") => {
   const hash = crypto.createHash("sha256").update(body).digest("hex").slice(0, 12);
-  for (const old of fs.readdirSync(dir)) if (new RegExp(`^${name}\\.[0-9a-f]+\\.js$`).test(old) && old !== `${name}.${hash}.js`) fs.rmSync(`${dir}/${old}`);
-  fs.writeFileSync(`${dir}/${name}.${hash}.js`, body);
-  return `/public/ct/${name}.${hash}.js`;
+  for (const old of fs.readdirSync(dir)) if (new RegExp(`^${name}\\.[0-9a-f]+\\.${ext}$`).test(old) && old !== `${name}.${hash}.${ext}`) fs.rmSync(`${dir}/${old}`);
+  fs.writeFileSync(`${dir}/${name}.${hash}.${ext}`, body);
+  return `/public/ct/${name}.${hash}.${ext}`;
 };
+// v335 (task 79, speed): degoog's static cache rule `${BASE_PATH}/public/*.js` (Hono) matches /public/app.js but no
+// file in a folder, so every page load (each address-bar search) downloaded again, with no cache header and no
+// validator: this page script (369 KB since v331), the public suffix list (78 KB), the early listener, the theme's style.css and
+// its preloaded 534 KB font. One more rule for everything under /public, after degoog's own (a header already set
+// wins): content-named files here (/public/ct/<name>.<12 hex>.<ext>) and degoog's own versioned links (?v=) for a
+// year, fonts and pictures for a day; pages (.html) and anything else as before. Idempotent; degoog's code changed =
+// not patched (then the custom CSS also stays inline, below).
+const CACHE_MARK = "// clean-titles: public cache (v335)";
+const CACHE_MW = `app.use(\`\${BASE_PATH}/public/*\`, async (c, next) => {
+  await next();
+  if (c.res.status !== 200 || c.res.headers.has("Cache-Control")) return;
+  const p = c.req.path, v = new URL(c.req.url).searchParams.has("v");
+  if (/\\/public\\/ct\\/[\\w-]+\\.[0-9a-f]{12}\\.(js|css)$/.test(p) || (v && /\\.(js|css|woff2?|ico|png|svg)$/.test(p))) c.res.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  else if (/\\.(woff2?|ttf|otf|png|svg|ico|webp|jpe?g|gif)$/.test(p)) c.res.headers.set("Cache-Control", "public, max-age=86400");
+});`;
+let pubCache = false;
+try {
+  const xf = "/app/src/server/index.ts";
+  let s = fs.readFileSync(xf, "utf8");
+  const a = "app.use(`${BASE_PATH}/public/*.js`, async (c, next) => {";
+  if (s.includes(CACHE_MARK)) { pubCache = true; console.log("public cache: in place"); }
+  else if (s.split(a).length === 2) {
+    fs.writeFileSync(xf, s.replace(a, () => `${CACHE_MARK}\n${CACHE_MW}\n${a}`));
+    pubCache = true; console.log("public cache: patched");
+  } else console.log("public cache: degoog's static rule changed, not patched");
+} catch (e) { console.log(`public cache: not patched (${e.message})`); }
 // Public suffix list (which part of a host is the site: bbc.co.uk, user.github.io), then the page script; defer and
 // module scripts run in page order, before results arrive. modulepreload starts the page script's download with the
 // page's head instead of at its end.
@@ -75,6 +102,20 @@ h = eRe.test(h) ? h.replace(eRe, () => eTag) : h.replace(/<head[^>]*>/, (m) => `
 const pre = `<link rel="modulepreload" href="${ctUrl}" id="ct-pre">`;
 const preRe = /<link rel="modulepreload" href="\/public\/ct\/ct\.[0-9a-f]+\.js" id="ct-pre">/;
 h = preRe.test(h) ? h.replace(preRe, () => pre) : h.replace("</head>", () => `${pre}\n</head>`);
+// v335 (task 79, speed): degoog put the whole custom.css (148 KB) inline into every page it sends, uncompressed. It is
+// now a content-named file linked at the very place degoog's <style> went (__CUSTOM_CSS__: same order among the
+// stylesheets, so the same cascade; a stylesheet link in <head> holds the first paint like the <style> did), cached
+// by the browser. Same text (degoog's own tag only escapes "</", which custom.css never has). The no-JS and Settings
+// pages keep degoog's inline copy (setcss.js still saves it). No cache rule (degoog changed): stays inline.
+const cssTag = (u) => `<link rel="stylesheet" href="${u}" id="ct-css">`;
+const cssRe = /<link rel="stylesheet" href="\/public\/ct\/css\.[0-9a-f]+\.css" id="ct-css">/;
+let css = null; try { css = fs.readFileSync("/tmp/ct.css", "utf8").trim(); } catch {}
+if (pubCache && css && !css.includes("</") && (cssRe.test(h) || h.split("__CUSTOM_CSS__").length === 2)) {
+  const cssUrl = put("css", css, "css");
+  h = cssRe.test(h) ? h.replace(cssRe, () => cssTag(cssUrl)) : h.replace("__CUSTOM_CSS__", () => cssTag(cssUrl));
+  console.log(`custom CSS: ${cssUrl} (${css.length} chars, cached by the browser)`);
+} else if (cssRe.test(h)) { h = h.replace(cssRe, "__CUSTOM_CSS__"); console.log("custom CSS: inline (degoog's own tag)"); }
+else console.log("custom CSS: inline (degoog's own tag)");
 fs.writeFileSync(f, h);
 console.log(`public suffix list: ${pslUrl} (${psl.length} chars)`);
 console.log(`page script: ${ctUrl} (${code.length} chars, cached by the browser)`);

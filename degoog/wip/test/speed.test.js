@@ -145,3 +145,59 @@ test("speed: ct-vision's chat uses prompt lookup decoding with a plain fallback 
   // v282 (task 42): streamed answers match the whole answer, the stop event ends one, the box's asks go first
   for (const ok of ["chat stream ok, lookup", "chat stream ok, plain", "chat stop ok", "chat lock ok"]) expect(r.stdout.toString()).toContain(ok);
 }, 180000);
+
+// v335 (task 79 slice 1): a page load no longer downloads the page script, suffix list, theme CSS and font again
+// (degoog's `/public/*.js` cache rule misses files in folders) nor 148 KB of inline custom CSS: inline.js adds one
+// cache rule to degoog's server and links custom.css as a content-named file where degoog's <style> went.
+test("v335 page assets cached: public cache rule + custom.css as a cached file at degoog's own spot", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ct-inl-"));
+  const src = `${root}/app/src`, tmp = `${root}/tmp/`;
+  fs.mkdirSync(`${src}/public/themes/degoog-theme`, { recursive: true }); fs.mkdirSync(`${src}/server`, { recursive: true }); fs.mkdirSync(tmp, { recursive: true });
+  const layout = `<html><head>\n<link rel="stylesheet" href="/public/themes/degoog-theme/style.css?v=1" />\n    __THEME_CSS__ __PLUGIN_ASSETS__ __CUSTOM_CSS__\n  </head><body>__PAGE_CONTENT__</body></html>`;
+  const idx = "app.use(trimSlash());\napp.use(`${BASE_PATH}/public/*.js`, async (c, next) => {\n  await next();\n  c.res.headers.set(\"Cache-Control\", \"public, max-age=31536000, immutable\");\n});\n";
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  const code = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8").replaceAll('"/tmp/', `"${tmp}`).replaceAll("/app/src", src).replaceAll("cp $d", "x");
+  fs.writeFileSync(`${tmp}inline.js`, code);
+  const run = (lay, ix) => {
+    fs.writeFileSync(`${src}/public/themes/degoog-theme/layout.html`, lay); fs.writeFileSync(`${src}/server/index.ts`, ix);
+    fs.writeFileSync(`${tmp}ct.js`, "// page\n"); fs.writeFileSync(`${tmp}psl.enc`, "x"); fs.writeFileSync(`${tmp}ct.css`, css);
+    const r = Bun.spawnSync(["bun", `${tmp}inline.js`], { stdout: "pipe", stderr: "pipe" }); if (process.env.DBG) console.log(r.stderr.toString().slice(0, 800));
+    return { out: r.stdout.toString(), h: fs.readFileSync(`${src}/public/themes/degoog-theme/layout.html`, "utf8"), ix: fs.readFileSync(`${src}/server/index.ts`, "utf8") };
+  };
+  const a = run(layout, idx);
+  expect(a.out).toContain("public cache: patched");
+  const m = /<link rel="stylesheet" href="\/public\/ct\/(css\.[0-9a-f]{12}\.css)" id="ct-css">/.exec(a.h);
+  expect(m).not.toBeNull();
+  expect(a.h).not.toContain("__CUSTOM_CSS__"); // degoog's inline <style> has no spot left
+  expect(a.h.indexOf(m[0])).toBeGreaterThan(a.h.indexOf("__PLUGIN_ASSETS__")); // same place among the stylesheets
+  expect(fs.readFileSync(`${src}/public/ct/${m[1]}`, "utf8")).toBe(css.trim()); // the very text degoog inlined
+  expect(S.pagePartMissing(a.h.replace("<body>", '<body><script defer src="/public/ct/psl.0123456789ab.js" id="ct-psl"></script>\n<script type="module" src="/public/ct/ct.aaaaaaaaaaaa.js" id="ct-inline"></script>'), (p) => !p.includes("/css."))).toBe(true); // css file gone = reported
+  // again (every install): idempotent, one rule, the link replaced in place
+  const b = run(a.h, a.ix);
+  expect(b.out).toContain("public cache: in place");
+  expect(b.ix.split("public cache (v335)").length).toBe(2);
+  expect(b.h).toBe(a.h);
+  // degoog changed its static rule: nothing patched, custom CSS stays inline (degoog's own tag)
+  const c = run(layout, "app.use(serveStatic());\n");
+  expect(c.out).toContain("not patched");
+  expect(c.h).toContain("__CUSTOM_CSS__");
+  expect(c.h).not.toContain("ct-css");
+  // the rule itself: content-named and ?v= files a year, fonts a day, pages and degoog's own header untouched
+  const mw = /\/\/ clean-titles: public cache \(v335\)\n([\s\S]*?\n\}\);)\n/.exec(a.ix)[1];
+  let fn = null;
+  new Function("app", "BASE_PATH", mw)({ use: (pat, f) => { expect(pat).toBe("/public/*"); fn = f; } }, "");
+  const cc = async (p, st = 200, pre = null) => {
+    const c = { req: { path: p.split("?")[0], url: "http://x" + p }, res: new Response("x", { status: st, headers: pre ? { "Cache-Control": pre } : {} }) };
+    await fn(c, async () => {}); return c.res.headers.get("Cache-Control");
+  };
+  return (async () => {
+    expect(await cc("/public/ct/ct.0123456789ab.js")).toBe("public, max-age=31536000, immutable");
+    expect(await cc(`/public/ct/${m[1]}`)).toBe("public, max-age=31536000, immutable");
+    expect(await cc("/public/themes/degoog-theme/style.css?v=0.20.1")).toBe("public, max-age=31536000, immutable");
+    expect(await cc("/public/themes/degoog-theme/fonts/google-sans/static/GoogleSans-Medium.woff2")).toBe("public, max-age=86400");
+    expect(await cc("/public/themes/degoog-theme/style.css")).toBeNull(); // unversioned: as before
+    expect(await cc("/public/settings.html?v=1")).toBeNull();
+    expect(await cc("/public/ct/ct.0123456789ab.js", 404)).toBeNull();
+    expect(await cc("/public/app.js?v=1", 200, "x-degoog")).toBe("x-degoog");
+  })();
+});

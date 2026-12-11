@@ -3,29 +3,29 @@
 Every section, function and route in degoog/wip/files with its line. Read the lines you need (`sed -n A,Bp file`), not whole files.
 Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-*.js (built into files/ct-page.js after core.js + answers.js): edit the modules.
 
-## server/01-base.js (178 lines)
+## server/01-base.js (180 lines)
   - `braveOriginal` :15
   - `upgrade` :35
 - **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :59
   - `plainHost` :61
   - `sitesFromLists` :62
   - `pagePartMissing` :78
-- **Sites in Settings: the same Prefer / Normal / Lower / Hide list as each result's menu** :91
-  - `cleanSite` :100
-  - `sitesOfRows` :102
-  - `rowsOfSites` :113
-  - `sameSites` :114
-  - `applySites` :116
-  - `_setDegoog` :134
-  - `degoog` :135
-  - `mirrorFile` :144
-  - `readMirror` :145
-  - `queueSites` :147
-  - `hideOnly` :149
-  - `showSites` :150
-  - `mirrorTo` :152
-  - `sitesFromSettings` :159
-  - `_sitesIdle` :176
+- **Sites in Settings: the same Prefer / Normal / Lower / Hide list as each result's menu** :93
+  - `cleanSite` :102
+  - `sitesOfRows` :104
+  - `rowsOfSites` :115
+  - `sameSites` :116
+  - `applySites` :118
+  - `_setDegoog` :136
+  - `degoog` :137
+  - `mirrorFile` :146
+  - `readMirror` :147
+  - `queueSites` :149
+  - `hideOnly` :151
+  - `showSites` :152
+  - `mirrorTo` :154
+  - `sitesFromSettings` :161
+  - `_sitesIdle` :178
 
 ## server/02-net.js (23 lines)
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
@@ -1494,8 +1494,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `each` :14
   - `cand` :24
 
-## inline.js (249 lines)
-  - `put` :11
+## inline.js (290 lines)
+  - `put` :12
+  - `cssTag` :110
 
 ## safeoff.js (119 lines)
   - `wikiHits` :43

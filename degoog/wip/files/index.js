@@ -398,7 +398,9 @@ export const pagePartMissing = (html, exists = (p) => fs.existsSync(p)) => {
   if (!m || !exists(`/app/src/public/ct/${m[1]}`)) return true;
   if (html.includes('<script type="module" id="ct-inline">')) return false; // older installs: page script inline
   const c = /<script type="module" src="\/public\/ct\/(ct\.[0-9a-f]+\.js)" id="ct-inline"><\/script>/.exec(html);
-  return !c || !exists(`/app/src/public/ct/${c[1]}`);
+  if (!c || !exists(`/app/src/public/ct/${c[1]}`)) return true;
+  const s = /<link rel="stylesheet" href="\/public\/ct\/(css\.[0-9a-f]+\.css)" id="ct-css">/.exec(html); // v335: custom.css as a file
+  return !!s && !exists(`/app/src/public/ct/${s[1]}`);
 };
 let _pageHtml; try { _pageHtml = fs.readFileSync(PAGE_FILE, "utf8"); } catch {}
 export const PAGE_MISSING = pagePartMissing(_pageHtml);

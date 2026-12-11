@@ -126,6 +126,9 @@ p50 4.8 s / p90 11.4 s, wait 1.85 / 7.8 s, gen 2.2 / 7.1 s (n 63); pg web|pc box
 547 / 2010 ms (Startpage timeouts). v323: ct-vision's chat lock stops a running streamed answer (probe pri 2, or an
 older search's pri 0) when the newest box asks (err Preempted, it re-asks; `since` = its search's start). New
 spd.ai.aiw held {pri that held the GPU: count} and pre (stopped answers, no timings). After: read aiw wait/held at n 50.
+v335 (task 79): degoog's static cache rule `/public/*.js` (Hono) matches top-level files only: anything in a folder under
+/public got no cache header and no validator (re-downloaded every page load) until inline.js's /public/* rule; custom.css is
+/public/ct/css.<hash>.css (layout.html's __CUSTOM_CSS__ spot). Real-degoog page-load bench: GATE v335. Read spd.pg `load` p50.
 
 ## Card fields (v220, NEXT task 21)
 Top-box cards: fixed fields per kind in files/answers.js `CARD_KINDS` (+ `CARD_ALIAS`, `kindFacts`; build.py copies them into
