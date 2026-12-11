@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 01:06 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 01:14 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Updated Fri 01:06 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Fri 01:05 ET, done by about Fri 02:05 ET.
+- Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; converter…. Started Fri 01:14 ET, done by about Fri 02:14 ET.
 
 ## Queued next
 
@@ -19,12 +19,12 @@ Updated Fri 01:06 ET (made by GitHub on every push to main, no Claude, zero toke
 - **rank** · task 86 (waiting): [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
-- **topbox** · task 85 (ready): BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; converter…
 - **topbox** · task 87 (waiting): Task 83 part 2 (GATE v285/v321): v320 feed at aiw n 31: first p50 7.1 s / p90 13 s, done p50 10 s, wait p50…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
 
+- Fri 01:09 ET · v326 · UTC task 69: CLOSED. Web video channels waited for while rank runs, no added wait. Speed not worse after the v283 hedge: feed v325 web box p50 phone 1.6 s / PC 3.3 s (v281: 2.4 / 3.7). Dropped: widen past WIDE_MS…
 - Fri 00:49 ET · v325 · UTC task 69: no code: late featured snippet rejected, page draws no quoted snippet since v187; widen + Web video re-plan routes written in task 69
 - Fri 00:40 ET · v325 · UTC task 85: Round 5 slice 10: currency card gets its 30D/1Y/5Y chart from the ECB history kept on the PC (server /fxh, fxh.json), crosshair shows that day's rate in the rule line, change % beside the chips;…
 - Thu 23:29 ET · v324 · UTC task 69: slice 11: flaky test/determinism named cause = property order only, test sorts keys; open: late featured snippet, widen past WIDE_MS, Web video stacking
@@ -32,11 +32,10 @@ Updated Fri 01:06 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 21:35 ET · v322 · UTC task 69: slice 10: late reranker scores fold like a reload via /rel
 - Thu 21:24 ET · v321 · UTC task 83: feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2
 - Thu 20:45 ET · v320 · UTC task 69: slice 9: late video channels restack the Videos grid like a reload; lane.sh stamp_of read the last of doubled claim stamps
-- Thu 19:09 ET · v319 · UTC task 69: slice 9 not built: channel re-stack unverifiable headless, route written in task 69
 
 ## PC
 
-Last status post Fri 00:48 ET, version v325.
+Last status post Fri 01:14 ET, version v326.
 
 ## Measurements
 
