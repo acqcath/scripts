@@ -9,6 +9,7 @@
 - 2026-12-11 07:16 the Arrow Up fix for claude.ai is installed on your PC but untested: try Arrow Up in claude.ai and say if it works
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
+- 2026-12-11 08:11 characters loaded, before -> after: notes every message 8,718 -> 6,553; project rules every chat 5,635 -> 3,874; quickstart 46,986 -> 22,820; task rules per read 16,114 -> 400-3,700; degoog note 11,571 -> 4,619
 
 ## Brainstorm for Alex (⚑ notes Alex marked brainstorm; the control chat brings up EVERY line on Alex's next message there, talks it through, then turns the outcome into a task or deletes the line)
 - 2026-12-11 ⚑ 1796974961948 (recipe box on a cocktail search): "this recipe thing is totally not helpful right now. lets brainstorm more." Why it misses: it shows Total time 2 min / Serves 1 / Rating 4.5, which nobody searching a cocktail wants; the useful bit is what goes in and in what ratio (IBA: equal parts orange juice and sparkling wine, OJ first). Options: (1) lead = ingredients with amounts, one line of method, from the top recipe page's schema.org Recipe data (recipeIngredient / recipeInstructions, which most recipe sites publish); (2) same, but for drinks prefer the IBA page; (3) no box when it can't get ingredients (time/serves/rating alone never earns a box). Lean: 1 + 3.
