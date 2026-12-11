@@ -1068,7 +1068,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :253
   - `groups` :266
 
-## page/09-answers.js (1478 lines)
+## page/09-answers.js (1491 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :13
@@ -1084,89 +1084,89 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shapeAsk` :103
   - `shapeBody` :119
   - `ansCard` :149
-- **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :212
-  - `cvOpts` :218
-  - `cvPick` :219
-  - `cvBody` :227
-  - `fxBody` :248
-  - `fxDraw` :257
-  - `fxLoad` :269
-  - `fxHold` :292
-  - `fxLet` :307
-  - `cvRedo` :319
-  - `cvSet` :324
-  - `cvEdit` :336
-- **Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word)** :356
-  - `dictLink` :363
-  - `dictBody` :364
-  - `recipeSearch` :396
-  - `rcpBody` :397
-  - `rcpFirst` :424
-- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :467
-  - `wxIco` :483
-  - `wxF` :484
-  - `wxVal` :485
-  - `wxBody` :486
-  - `wxFill` :528
-- **Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart)** :537
-  - `stkVal` :545
-  - `stkSvg` :547
-  - `stkChart` :550
-  - `spLogo` :573
-  - `spFill` :578
-  - `spLate` :623
-  - `spBody` :633
-  - `stkBody` :645
-  - `stkHold` :704
-  - `stkLet` :724
-  - `stkFill` :740
-  - `pkgBody` :751
-  - `pkgVal` :764
-  - `pkgFill` :766
-  - `fltBody` :775
-  - `fltVal` :798
-  - `fltFill` :800
-  - `livePoll` :810
-  - `fitLine` :829
-  - `glHead` :841
-  - `glVal` :852
-  - `glKV` :853
-  - `glList` :861
-  - `glCmd` :862
-  - `glSumNew` :873
-  - `glSum` :881
-  - `snipBody` :882
-  - `infoTop` :943
-  - `snipFit` :971
-  - `moreLines` :1011
-  - `moreWords` :1028
-  - `snipMore` :1029
-  - `litNorm` :1052
-  - `litFind` :1053
-  - `litKey` :1063
-  - `litUrls` :1064
-  - `litUp` :1069
-  - `snipAIKeep` :1112
-  - `snipAIWas` :1113
-  - `snipAI` :1114
-- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :1132
-  - `aiwBlocks` :1144
-  - `aiwDraw` :1157
-  - `aiwWords` :1178
-  - `aiwFit` :1179
-  - `aiwBox` :1187
-  - `aiwAsk` :1211
-  - `aiwFail` :1229
-  - `aiwOn` :1240
-  - `aiwFollow` :1273
-  - `endOf` :1318
-  - `ansPass` :1323
-  - `glLabel` :1410
-  - `within` :1415
-  - `snipWait` :1416
-  - `glanceAsk` :1424
-  - `ansCopy` :1441
-  - `onlyPass` :1455
+- **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :219
+  - `cvOpts` :225
+  - `cvPick` :226
+  - `cvBody` :234
+  - `fxBody` :255
+  - `fxDraw` :264
+  - `fxLoad` :276
+  - `fxHold` :299
+  - `fxLet` :314
+  - `cvRedo` :326
+  - `cvSet` :331
+  - `cvEdit` :343
+- **Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word)** :363
+  - `dictLink` :370
+  - `dictBody` :371
+  - `recipeSearch` :403
+  - `rcpBody` :404
+  - `rcpFirst` :431
+- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :474
+  - `wxIco` :490
+  - `wxF` :491
+  - `wxVal` :492
+  - `wxBody` :493
+  - `wxFill` :535
+- **Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart)** :544
+  - `stkVal` :552
+  - `stkSvg` :554
+  - `stkChart` :557
+  - `spLogo` :580
+  - `spFill` :585
+  - `spLate` :630
+  - `spBody` :640
+  - `stkBody` :652
+  - `stkHold` :711
+  - `stkLet` :731
+  - `stkFill` :747
+  - `pkgBody` :758
+  - `pkgVal` :771
+  - `pkgFill` :773
+  - `fltBody` :782
+  - `fltVal` :805
+  - `fltFill` :807
+  - `livePoll` :817
+  - `fitLine` :836
+  - `glHead` :848
+  - `glVal` :859
+  - `glKV` :860
+  - `glList` :868
+  - `glCmd` :869
+  - `glSumNew` :880
+  - `glSum` :888
+  - `snipBody` :889
+  - `infoTop` :950
+  - `snipFit` :984
+  - `moreLines` :1024
+  - `moreWords` :1041
+  - `snipMore` :1042
+  - `litNorm` :1065
+  - `litFind` :1066
+  - `litKey` :1076
+  - `litUrls` :1077
+  - `litUp` :1082
+  - `snipAIKeep` :1125
+  - `snipAIWas` :1126
+  - `snipAI` :1127
+- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :1145
+  - `aiwBlocks` :1157
+  - `aiwDraw` :1170
+  - `aiwWords` :1191
+  - `aiwFit` :1192
+  - `aiwBox` :1200
+  - `aiwAsk` :1224
+  - `aiwFail` :1242
+  - `aiwOn` :1253
+  - `aiwFollow` :1286
+  - `endOf` :1331
+  - `ansPass` :1336
+  - `glLabel` :1423
+  - `within` :1428
+  - `snipWait` :1429
+  - `glanceAsk` :1437
+  - `ansCopy` :1454
+  - `onlyPass` :1468
 
 ## page/10-panels.js (487 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1326,7 +1326,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :825
   - `aiSize` :835
 
-## answers.js (1695 lines)
+## answers.js (1722 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1425,57 +1425,58 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prodCompare` :1102
   - `lyWords` :1113
   - `songAct` :1114
-  - `kpTrust` :1135
-  - `kpGlance` :1136
-  - `glMoney` :1142
-  - `prodGlance` :1144
-  - `srcGlance` :1161
-  - `ldGlance` :1166
-  - `meanFold` :1183
-  - `meanWords` :1184
-  - `prim` :1187
-  - `chipText` :1192
-  - `meaningSwitch` :1207
-  - `meaningPick` :1238
-  - `sameMeaning` :1250
-  - `meaningOrder` :1257
-  - `meaningTyped` :1263
-  - `meaningRow` :1267
-  - `visualQ` :1282
-  - `deeplUrl` :1287
-  - `answer` :1297
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1304
-  - `snipStem` :1315
-  - `snipQuery` :1316
-  - `snipMarks` :1326
-  - `snipSentences` :1351
-  - `wholeSentence` :1376
-  - `HAS_NUM` :1384
-  - `HAS_DATE` :1385
-  - `mentions` :1386
-  - `snipBlocked` :1388
-  - `snipMore` :1405
-  - `featuredSnippetAI` :1417
-  - `featuredSnippet` :1432
-  - `snipOk` :1470
-  - `storePage` :1477
-  - `leadSnippet` :1484
-  - `qaStem` :1505
-  - `qaAbout` :1506
-- **Right expectations before anything loads (task 76)** :1513
-  - `predClass` :1521
-  - `predPick` :1531
-  - `dictQuery` :1565
-  - `pkgQuery` :1589
-  - `pkgAgo` :1603
-  - `pkgAnswer` :1605
-  - `fltQuery` :1623
-  - `fltMs` :1639
-  - `fltClock` :1641
-  - `fltLate` :1642
-  - `fltAnswer` :1644
-  - `recipesAnswer` :1676
-  - `dictAnswer` :1683
+  - `svcLinks` :1137
+  - `kpTrust` :1162
+  - `kpGlance` :1163
+  - `glMoney` :1169
+  - `prodGlance` :1171
+  - `srcGlance` :1188
+  - `ldGlance` :1193
+  - `meanFold` :1210
+  - `meanWords` :1211
+  - `prim` :1214
+  - `chipText` :1219
+  - `meaningSwitch` :1234
+  - `meaningPick` :1265
+  - `sameMeaning` :1277
+  - `meaningOrder` :1284
+  - `meaningTyped` :1290
+  - `meaningRow` :1294
+  - `visualQ` :1309
+  - `deeplUrl` :1314
+  - `answer` :1324
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1331
+  - `snipStem` :1342
+  - `snipQuery` :1343
+  - `snipMarks` :1353
+  - `snipSentences` :1378
+  - `wholeSentence` :1403
+  - `HAS_NUM` :1411
+  - `HAS_DATE` :1412
+  - `mentions` :1413
+  - `snipBlocked` :1415
+  - `snipMore` :1432
+  - `featuredSnippetAI` :1444
+  - `featuredSnippet` :1459
+  - `snipOk` :1497
+  - `storePage` :1504
+  - `leadSnippet` :1511
+  - `qaStem` :1532
+  - `qaAbout` :1533
+- **Right expectations before anything loads (task 76)** :1540
+  - `predClass` :1548
+  - `predPick` :1558
+  - `dictQuery` :1592
+  - `pkgQuery` :1616
+  - `pkgAgo` :1630
+  - `pkgAnswer` :1632
+  - `fltQuery` :1650
+  - `fltMs` :1666
+  - `fltClock` :1668
+  - `fltLate` :1669
+  - `fltAnswer` :1671
+  - `recipesAnswer` :1703
+  - `dictAnswer` :1710
 
 ## ctcheck.js (247 lines)
   - `row` :8
@@ -1506,7 +1507,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1547 lines)
+## custom.css (1551 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :22
 - Lines a description may use (every tab, results and answer blocks) :23
@@ -1639,24 +1640,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - ===== v210 (NEXT task 13, Alex 2026-12-07 :1354
 - Top box :1357
 - v288 (task 24) :1367
-- Facts :1379
-- AI spot :1388
-- Meaning chips :1392
-- Related searches :1399
-- Box headings ("More from <site>", Discussions, Videos :1408
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1414
-- v212 (SNIPPETS 2026-12-06 picks) :1422
-- v222 :1427
-- ===== v229 (DESIGN :1434
-- headings :1443
-- titles :1445
-- the name line :1448
-- body :1451
-- meta :1455
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1458
-- v282 (task 42, SNIPPETS 4 :1506
-- Round 5 package card (task 85) :1509
-- Round 5 flight card (task 85) :1526
+- task 85 :1370
+- Facts :1383
+- AI spot :1392
+- Meaning chips :1396
+- Related searches :1403
+- Box headings ("More from <site>", Discussions, Videos :1412
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1418
+- v212 (SNIPPETS 2026-12-06 picks) :1426
+- v222 :1431
+- ===== v229 (DESIGN :1438
+- headings :1447
+- titles :1449
+- the name line :1452
+- body :1455
+- meta :1459
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1462
+- v282 (task 42, SNIPPETS 4 :1510
+- Round 5 package card (task 85) :1513
+- Round 5 flight card (task 85) :1530
 
 ## vision/app.py (390 lines)
   - `load` :21
