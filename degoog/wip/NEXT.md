@@ -51,7 +51,6 @@
 102. [claimed 2026-12-11 08:30:01] [area: audit-page] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'page': every files/page/*.js, files/inline.js, files/ct-wait.js.
 104. [claimed 2026-12-11 08:30:31] [area: audit-server-b] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'server-b': every files/server/1*.js and files/vision/.
 105. [claimed 2026-12-11 08:30:47] [area: audit-shared] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'shared': files/core.js, answers.js, custom.css, names.js, aittl.js, safeoff.js, setcss.js, ctcheck.js.
-107. [claimed 2026-12-11 08:31:17] [area: audit-tests] Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow degoog/wip/audit/PROTOCOL.md (read it first). Slice 'tests': every file under wip/test/ (tests that test nothing, flaky, slow, always skipped; behavior with no test).
 109. [claimed 2026-12-11 08:31:47] [small] [area: control] ctl.sh / STATUS.md done-by times are far too late (v339 run showed median 408 min; real recent runs 1-45 min): status.py lane_log keeps 'UTC ' in who, so median_run's re.match('task N') skips every '... UTC task N:' Lane log line and uses only old ones. Fix: '(?:UTC )?' in the lane_log regex (then drop ctl.py's UTC strip), take the claim time from the last 'claim task N (' commit before the release, and add a test/ctl_check.py case that fails on today's code.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
@@ -121,3 +120,4 @@
 - 2026-12-11 08:45 UTC task 106: done audit-machinery (PC side: 18 findings M13-M30, machinery.md ends COMPLETE) ; next: none
 - 2026-12-11 08:34 UTC task 103: done audit-server-a (28 findings: 14 bugs/risks incl. stkClean drops every "New ..." company, aiAsk never falls back on an empty ai-summary answer; 3 dead-code, 6 unify; audit/server-a.md) ; next: none
 - 2026-12-11 08:34 UTC task 108: done audit-notes ; next: none
+- 2026-12-11 08:34 UTC task 107: done audit-tests ; next: none
