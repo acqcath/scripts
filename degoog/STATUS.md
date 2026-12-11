@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 06:16 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 06:21 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,10 +8,9 @@ Nothing.
 
 ## Running now
 
-- Task 115: AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 06:14 ET, done by about Fri 06:24 ET.
-- Task 125: Headless stub check (test/headless/run.cjs, CT_TABS=web) fails on main v352 itself: 'top box: 58px blank (box…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
-- Task 124: Image card titles (Alex 2026-12-11, after v352): 'just get rid of those fallbacks. only reasonable fallback…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
-- Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:14 ET.
+- Task 115: AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 06:14 ET, done by about Fri 06:26 ET.
+- Task 125: Headless stub check (test/headless/run.cjs, CT_TABS=web) fails on main v352 itself: 'top box: 58px blank (box…. Started Fri 06:04 ET, done by about Fri 06:16 ET.
+- Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:16 ET.
 
 ## Queued next
 
@@ -36,13 +35,13 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 06:18 ET · v357 · task 124: bareTitle path-word guess gone; fallback is the site name only; title order: engine title, img alt, same page's title in another result, address words, site name; before/after share not measurable…
 - Fri 06:10 ET · v355 · task 114: R4 page dead code D1-D3,D5-D7,D10,D11; R8 debris: pycache, renders, sweep.patch, ROUND3-BUILD, rerank_equiv; R5/R6/R7/R9/R10-rest in task 127
 - Fri 06:05 ET · v354 · task 121: cost $0.39 sonnet-5-5, 30 req, 44% before first edit
 - Fri 05:49 ET · v353 · task 93: real-degoog jank trace: topGap forced 5-6 whole-page style recalcs per endless-scroll page; now once per frame: worst phone scroll long task ~416 -> ~244 ms, desktop scroll long tasks -> 0; skel…
 - Fri 05:29 ET · v352 · chat image titles: every Images card has a title line
 - Fri 04:46 ET · v351 · reports (updateIssue 04:43 UTC, no ⚑): self-check FAIL 'Contested check' = stale row: v350 removed the /sides route but ctcheck still asked it; row dropped, /shape row now says when the route itself gave no reply, test/ctcheck.test.js…
 - Fri 04:35 ET · v350 · task 113: R1 glance pipeline, R2 ladder, R3 actw + fixed probes + m54/m65 + etrial runner removed; persSplit false claim gone (B6); m75, m95, probeKind, etrDegoog kept; answers.js glance helpers all still have…
-- Fri 04:22 ET · v348 · task 112: audit B4, B5, B7, B12
 - Fri 04:22 ET · v349 · task 93: engine slice: e p90 825 < 1500, no hedge change; hedge counter now survives installs
 
 ## PC
