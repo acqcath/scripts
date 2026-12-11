@@ -499,7 +499,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :498
   - `proveFrom` :510
 
-## server/11-aiw.js (154 lines)
+## server/11-aiw.js (166 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `aiwFold` :29
@@ -510,9 +510,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwFeed` :68
   - `aiwWake` :81
   - `aiwRun` :82
-  - `aiwJob` :130
-  - `aiwPoll` :146
-  - `aiwStatus` :153
+  - `aiwJob` :142
+  - `aiwPoll` :158
+  - `aiwStatus` :165
 
 ## server/11-rank.js (872 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2

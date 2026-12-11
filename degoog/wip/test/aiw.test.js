@@ -86,6 +86,10 @@ test("aiw: a stream cut mid-answer is asked again and continues after the words 
   while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
   expect(p.t).toBe("The main span is 1,280 m long. The towers are 227 m tall.");
   expect(asks.length).toBe(2);
+  // v332 (task 87): the failed ask's reason is counted, and sent is the first ask's (a 0 ms send was overwritten before)
+  const st = S.spdStatus();
+  expect(st.aiw.rw.RuntimeError).toBeGreaterThan(0);
+  expect(st.ai.aiw.sent[st.ai.aiw.sent.length - 1]).toBeLessThan(80);
   srv.stop(true);
 });
 
@@ -122,5 +126,7 @@ test("aiw: an answer stopped for a newer search's (Preempted) asks again without
   expect(asks.every((a) => typeof a.t === "number" && a.t === asks[0].t)).toBe(true); // the same search start each time
   const st = S.spdStatus().ai.aiw;
   expect(st.pre).toBe(pre0 + 1); // counted apart; no timings from a run Alex had left
+  expect(S.spdStatus().aiw.rw.boom).toBeGreaterThan(0); // v332: why the retry happened (Preempted is not one)
+  expect(S.spdStatus().aiw.rw.Preempted).toBeUndefined();
   srv.stop(true);
 });
