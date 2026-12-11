@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 06:03 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 06:04 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:14 ET.
 - Task 121: Reports never need a chat-side hand-off: the PC job sends reports (marks them sent at send time,…. Started Fri 06:03 ET, done by about Fri 06:13 ET.
 - Task 114: AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 06:03 ET, done by about Fri 06:13 ET.
 
@@ -22,7 +23,6 @@ Nothing.
 - **images** · task 124 (ready): Image card titles (Alex 2026-12-11, after v352): 'just get rid of those fallbacks. only reasonable fallback…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
-- **plugins** · task 122 (ready): Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…
 - **plugins** · task 123 (ready): Migrate AI Summary into our own plugin (Alex 2026-12-11; its settings: Ollama provider, base…
 - **plugins** · task 126 (ready): Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we really explored…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
