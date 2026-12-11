@@ -127,4 +127,4 @@ Why: memory, chat text and scheduled-task prompts belong to one Claude account a
 - 2026-12-11 00:09 UTC task 69: done v319 (slice 9 not built: channel re-stack unverifiable headless, route written in task 69) ; next: 69
 - 2026-12-11 01:45 UTC task 69: done v320 (slice 9: late video channels restack the Videos grid like a reload; lane.sh stamp_of read the last of doubled claim stamps) (cost $2.17 opus-5-5, 35 req, 47% before first edit) ; next: 69
 - 2026-12-11 02:24 UTC task 83: done v321 (feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2) (cost $2.01 opus-5-5, 31 req, 71% before first edit) ; next: none (87 waits on v321 feed)
-- 2026-12-11 02:35 UTC task 69: done v322 (slice 10: late reranker scores fold like a reload via /rel) ; next: 69
+- 2026-12-11 02:35 UTC task 69: done v322 (slice 10: late reranker scores fold like a reload via /rel) (cost $0.65 sonnet-5-5, 36 req, 42% before first edit) ; next: 69
