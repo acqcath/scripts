@@ -1837,3 +1837,22 @@ test("Top recipes: in hand with the results; late rows fill the opened slot; not
   const d = await run(`${q} reddit`, { res, engines: 20 });
   expect(card(d.document)).toBeNull();
 });
+
+// Task 69 slice 10 (i): a first load whose reranker missed rankWait has no verdicts; the page's /rel ask folds like a reload would
+test("page: late reranker scores (/rel) fold the same results a reload that had them folds", async () => {
+  const mk = (h, p, t) => ({ title: t, url: `https://${h}/${p}`, snippet: `${t} about qorvan pottery wheels and kilns.`, sources: ["bing", "startpage"] });
+  const res = [mk("a.example", "one", "Qorvan pottery wheel guide"), mk("b.example", "two", "Qorvan pottery kiln guide"), mk("c.example", "three", "Qorvan pottery glaze guide"),
+    { title: "Qorvan weather", url: "https://d.example/four", snippet: "Qorvan weather today, sunny.", sources: ["bing"] }, mk("e.example", "five", "Qorvan pottery tools guide"), mk("f.example", "six", "Qorvan pottery history guide")];
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true }, fold: 0.05 }) };
+  const sc = (u) => (u.includes("d.example") ? 0.001 : 0.6);
+  const hiddenOf = (items) => items.filter((el) => el.dataset.ctUnrel).map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
+  const reload = await run("qorvan pottery", { res, store, aiw: res.map((r) => [aiKeyT(r.url), { p: sc(r.url), best: null }]) });
+  const calls = [];
+  const first = await run("qorvan pottery", { res, store, calls, bridge: { rel: { data: { r: res.map((r) => [r.url, sc(r.url)]) }, delay: 5 } } });
+  expect(hiddenOf(first.items)).toEqual([]); // before the scores: nothing folded by the AI
+  await new Promise((r) => setTimeout(r, 80));
+  expect(calls.filter((c) => c.route === "rel").length).toBe(1);
+  expect(first.errors).toEqual([]);
+  expect(hiddenOf(reload.items).length).toBe(1);
+  expect(hiddenOf(first.items)).toEqual(hiddenOf(reload.items));
+});

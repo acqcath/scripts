@@ -1848,3 +1848,8 @@ test("server: chFor waits for late channels, retries a failed answer once, ignor
   expect(await srv.chFor(["SSSSSSSSSS1", "FFFFFFFFFF1", "GGGGGGGGGG1", "not an id", "../x"], get)).toEqual({ SSSSSSSSSS1: "Slow Chan", FFFFFFFFFF1: "Flaky Chan" });
   expect(await srv.chFor("x", get)).toEqual({});
 });
+
+test("server: relBundle (task 69 slice 10 i) has nothing for a search that never ranked", async () => {
+  const srv = await import("../files/index.js");
+  expect(await srv.relBundle("never-ranked-search")).toBe(null);
+});

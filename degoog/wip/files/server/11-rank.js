@@ -710,7 +710,7 @@ const ctResults0 = async (result, query, params) => {
   // answer lands in their caches, the page's own ask gets it and fills the top box in place (page/10 kpPass late,
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
-  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type); } finally {
+  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? String(q || "").trim().toLowerCase() : ""); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
     const side = [kpw, pw].filter(Boolean);
@@ -830,7 +830,17 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
   const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
-const rankPart = async (result, q, rs, type) => {
+// Task 69 slice 10 (i): the web page 1 search's own rank run, kept per search (RELB, at most 300). A first load whose
+// reranker missed rankWait has no ctRel/ctAi on the results; the page's /rel ask gets the same run's scores (waited for
+// fully, RANK_RUN_MS) and folds like a reload (which reads AIC) would. Only the hook's call records one (pub).
+const RELB = new Map();
+export const relBundle = async (q) => {
+  const p = RELB.get(String(q || "").trim().toLowerCase());
+  if (!p) return null;
+  const g = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(null), RANK_RUN_MS); if (t.unref) t.unref(); })]);
+  return g || null;
+};
+const rankPart = async (result, q, rs, type, pub = "") => {
   const key = `${type}|${q}|${rs.map((r) => r.url).join("|")}`;
   let got = AIC.get(key);
   if (!got) {
@@ -853,6 +863,7 @@ const rankPart = async (result, q, rs, type) => {
       })().finally(() => INFL.delete(key));
       INFL.set(key, run);
     }
+    if (pub) { RELB.delete(pub); RELB.set(pub, run.then((g) => (g ? { u: rs.map((r) => r.url), rel: g.rel } : null))); capM(RELB, 300); }
     const wait = rankWait(SPEED.rank);
     got = !wait ? null : await Promise.race([run, new Promise((r) => { const t = setTimeout(() => r(null), wait); if (t.unref) t.unref(); })]);
     if (!got) return;

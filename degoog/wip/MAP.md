@@ -508,7 +508,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :141
   - `aiwStatus` :148
 
-## server/11-rank.js (864 lines)
+## server/11-rank.js (875 lines)
 - **M4: the answer card's shape and the contested check, both written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -584,9 +584,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prbPut` :817
   - `prodBundle` :818
   - `prodWith` :823
-  - `rankPart` :833
+  - `relBundle` :837
+  - `rankPart` :843
 
-## server/12-routes.js (807 lines)
+## server/12-routes.js (816 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -628,33 +629,34 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/qv` :449
   - route `/qvs` :457
   - route `/arch` :466
-  - route `/ch` :475
-  - route `/kp` :482
-  - route `/kpvs` :492
-  - route `/ctx` :503
-  - route `/sports` :514
-  - route `/wx` :523
-  - route `/pkg` :532
-  - route `/flt` :541
-  - route `/dict` :550
-  - route `/dicta` :559
-  - route `/stk` :568
-  - route `/cmu` :576
-  - route `/eol` :584
-  - route `/aiimg` :594
-  - route `/seo` :604
-  - route `/history` :615
-  - route `/import` :625
-  - route `/delete` :631
-  - route `/refind` :637
-  - route `/rec` :643
-  - route `/prefs` :648
-  - route `/spd` :654
-  - route `/rkp` :660
-  - route `/perf` :666
-  - route `/learn` :682
-  - route `/yt` :695
-  - route `/hd` :705
+  - route `/rel` :475
+  - route `/ch` :484
+  - route `/kp` :491
+  - route `/kpvs` :501
+  - route `/ctx` :512
+  - route `/sports` :523
+  - route `/wx` :532
+  - route `/pkg` :541
+  - route `/flt` :550
+  - route `/dict` :559
+  - route `/dicta` :568
+  - route `/stk` :577
+  - route `/cmu` :585
+  - route `/eol` :593
+  - route `/aiimg` :603
+  - route `/seo` :613
+  - route `/history` :624
+  - route `/import` :634
+  - route `/delete` :640
+  - route `/refind` :646
+  - route `/rec` :652
+  - route `/prefs` :657
+  - route `/spd` :663
+  - route `/rkp` :669
+  - route `/perf` :675
+  - route `/learn` :691
+  - route `/yt` :704
+  - route `/hd` :714
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23
@@ -864,7 +866,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :249
   - `junk` :260
 
-## page/02-list.js (612 lines)
+## page/02-list.js (632 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -878,21 +880,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ufCheck` :109
   - `aiAbout` :131
   - `aiKeep` :136
-  - `relPass` :138
-  - `forumPass` :203
-  - `forumLab` :232
-  - `listPass` :238
-  - `siteBox` :299
-  - `foldPass` :322
-  - `canHD` :397
-  - `sizeHint` :409
-  - `lowres` :417
-  - `hdImg` :418
-  - `newsPic` :466
-  - `picKey` :485
-  - `hang` :497
-  - `row` :508
-  - `aiImg` :611
+  - `relLate` :143
+  - `relPass` :157
+  - `forumPass` :223
+  - `forumLab` :252
+  - `listPass` :258
+  - `siteBox` :319
+  - `foldPass` :342
+  - `canHD` :417
+  - `sizeHint` :429
+  - `lowres` :437
+  - `hdImg` :438
+  - `newsPic` :486
+  - `picKey` :505
+  - `hang` :517
+  - `row` :528
+  - `aiImg` :631
 
 ## page/03-images.js (483 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
