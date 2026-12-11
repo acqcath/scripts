@@ -1,5 +1,5 @@
-// clean-titles v340
-const CT_VER = "v340";
+// clean-titles v342
+const CT_VER = "v342";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2542,7 +2542,10 @@ const fltAnswer = (fq, d, now = Date.now()) => {
 // Round 5 recipes (task 85): the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
 const recipesAnswer = (list) => {
   const short = (s) => String(s || "").replace(/\(([\d,]+)\)/, (m, d) => { const n = Number(d.replace(/,/g, "")); return n < 1000 ? m : `(${n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`})`; });
-  const rows = (Array.isArray(list) ? list : []).filter((x) => x && x.n && /^https?:\/\//.test(x.u || "")).slice(0, 3)
+  const ok = (Array.isArray(list) ? list : []).filter((x) => x && x.n && /^https?:\/\//.test(x.u || ""));
+  const dr = ok.filter((x) => x.drink && Array.isArray(x.i) && x.i.length >= 2).slice(0, 2); // task 99: drinks lead with ingredients + method
+  if (dr.length) return { kind: "recipes", label: "Recipe", rows: dr.map((x) => ({ n: String(x.n), u: x.u, facts: "", ing: x.i.map(String).join(" · "), how: String(x.m || "") })) };
+  const rows = ok.slice(0, 3)
     .map((x) => ({ n: String(x.n), u: x.u, facts: [short(x.r), x.t, x.c].filter(Boolean).join(" · ") }));
   return rows.length >= 2 ? { kind: "recipes", label: "Top recipes", rows } : null;
 };
@@ -6741,6 +6744,7 @@ const rcpBody = (box, a) => {
       if (src) { const im = mk("img"); im.src = src; im.alt = ""; ic.append(im); }
       ic.setAttribute("aria-label", h);
     }
+    if (x && x.ing) { row.classList.add("ct-rcp-d"); row.append(ic, mk("span", "ct-rcp-n", x.n), mk("span", "ct-rcp-g", x.ing), mk("span", "ct-rcp-h", x.how)); list.append(row); continue; }
     row.append(ic, mk("span", "ct-rcp-n", x ? x.n : ""), mk("span", "ct-rcp-f", x ? x.facts : ""));
     list.append(row);
   }

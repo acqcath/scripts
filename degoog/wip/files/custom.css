@@ -964,6 +964,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-rcp-i, .ct-rcp-i img { display: block; width: 16px; height: 16px; border-radius: 3px; }
 .ct-rcp-n, .ct-rcp-f { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ct-rcp-n { font-size: 15px; line-height: 20px; }
+.ct-rcp-r.ct-rcp-d { grid-template-columns: 16px minmax(0, 1fr); height: auto; align-items: start; row-gap: 2px; padding: 6px 0; }
+.ct-rcp-d .ct-rcp-g, .ct-rcp-d .ct-rcp-h { grid-column: 2; font-size: 13px; line-height: 18px; color: var(--text-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ct-rcp-d .ct-rcp-g { color: var(--text-primary); }
 .ct-rcp-f { font-size: 13px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 @media (hover: hover) { a.ct-rcp-r:hover .ct-rcp-n { text-decoration: underline; } }
 .ct-rcp-ph .ct-rcp-i, .ct-rcp-ph .ct-rcp-n, .ct-rcp-ph .ct-rcp-f { background: var(--bg-hover); border-radius: 4px; }

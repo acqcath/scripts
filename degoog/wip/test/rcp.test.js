@@ -19,3 +19,15 @@ test("recipe rows: rating, time, calories off the page; a list needs 2, shows 3"
   expect(card.rows.map((x) => x.facts)).toEqual(["4.8 ★ (12k) · 1 hr 10 min · 229 cal", "4.0 ★ (87)"]);
   expect(A.recipesAnswer([a])).toBe(null);
 });
+
+test("drink recipes (task 99): ingredients with amounts + one line of method; no time/serves/rating; food unchanged", () => {
+  const d = rec("Classic Margarita", { recipeCategory: "Cocktail", totalTime: "PT5M", recipeYield: "1", aggregateRating: { ratingValue: 4.9, ratingCount: 900 }, recipeIngredient: ["2 oz tequila", "1 oz lime juice", "0.5 oz triple sec"], recipeInstructions: [{ "@type": "HowToStep", text: "Shake with ice. Strain into a glass." }] });
+  const r = S.recipeRow(d, "https://a.ex/m");
+  expect(r).toEqual({ n: "Classic Margarita", u: "https://a.ex/m", drink: 1, i: ["2 oz tequila", "1 oz lime juice", "0.5 oz triple sec"], m: "Shake with ice." });
+  expect(S.recipeList([r]).list.length).toBe(1);
+  expect(S.recipeRow(rec("Mystery Cocktail", { recipeCategory: "Drink" }), "https://a.ex/n")).toBe(null); // no ingredients: no row
+  const card = A.recipesAnswer([r]);
+  expect(card.rows[0].ing).toBe("2 oz tequila · 1 oz lime juice · 0.5 oz triple sec");
+  expect(card.rows[0].how).toBe("Shake with ice.");
+  expect(S.recipeRow(rec("Banana Bread", { totalTime: "PT1H", recipeIngredient: ["2 eggs", "flour"] }), "https://a.ex/b").drink).toBe(undefined);
+});
