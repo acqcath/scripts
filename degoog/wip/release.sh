@@ -11,6 +11,9 @@ printf '%s' "$v" | grep -qE '^v[0-9]+$' || { echo "release: the version must be 
 # task 61 (control 2026-12-10: v241, v249, v254, v256 merged with only NEXT.md; the code sat uncommitted, then in
 # follow-up PRs): release.sh commits the lane's work itself, then refuses anything left uncommitted
 top=$(git rev-parse --show-toplevel)
+# task 121: stamp this chat as shipped (one file per chat id, no merge conflicts); the PC job never sends reports to a shipped chat
+sid=${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}; sid=${sid#session_}; sid=${sid#cse_}
+[ -z "$sid" ] || { mkdir -p "$top/degoog/shipped" && : > "$top/degoog/shipped/$sid"; ls -t "$top/degoog/shipped" | tail -n +61 | while read -r o; do rm -f "$top/degoog/shipped/$o"; done; }
 git add -A -- "$top/degoog" && { git diff --cached --quiet || git commit -q -m "$v: the lane's work (release.sh commits it)"; }
 dirty() { d=$(git status --porcelain | head -20); [ -z "$d" ] || { echo "release: uncommitted changes outside degoog/ (commit them into this release or drop them, rerun):"; echo "$d"; exit 11; }; }
 dirty
