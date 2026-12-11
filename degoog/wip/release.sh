@@ -75,7 +75,7 @@ if git ls-remote --exit-code origin "refs/heads/$v" >/dev/null 2>&1; then
   for p in $(gh api "repos/acqcath/scripts/pulls?state=open&head=acqcath:$v" --jq '.[].number' 2>/dev/null); do gh api -X PATCH "repos/acqcath/scripts/pulls/$p" -f state=closed >/dev/null && echo "release: closed dead lane's PR #$p ($v)"; done
   force=-f
 fi
-git -c push.negotiate=true push $force -u origin HEAD:$v
+git -c push.negotiate=true push $force -u origin HEAD:refs/heads/$v
 pr=$(gh api repos/acqcath/scripts/pulls -f title="$2" -f head="$v" -f base=main -f body="$3" --jq .number)
 echo "PR #$pr"
 [ -n "$pr" ] || { echo "release: opening the PR failed"; exit 12; }
