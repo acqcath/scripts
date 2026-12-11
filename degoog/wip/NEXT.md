@@ -144,4 +144,4 @@
 - 2026-12-11 10:29 UTC chat image titles: done v352 (every Images card has a title line) ; next: none
 - 2026-12-11 10:49 UTC task 93: done v353 (real-degoog jank trace: topGap forced 5-6 whole-page style recalcs per endless-scroll page; now once per frame: worst phone scroll long task ~416 -> ~244 ms, desktop scroll long tasks -> 0; skel width idea dropped as a no-op; task 79 speed pass has no slices left) (cost $4.72 opus-5-5, 85 req, 33% before first edit) ; next: 125
 - 2026-12-11 11:05 UTC task 121: done v354 (cost $0.39 sonnet-5-5, 30 req, 44% before first edit) ; next: none
-- 2026-12-11 11:10 UTC task 114: done v355 (R4 page dead code D1-D3,D5-D7,D10,D11; R8 debris: pycache, renders, sweep.patch, ROUND3-BUILD, rerank_equiv; R5/R6/R7/R9/R10-rest in task 127) ; next: none
+- 2026-12-11 11:10 UTC task 114: done v355 (R4 page dead code D1-D3,D5-D7,D10,D11; R8 debris: pycache, renders, sweep.patch, ROUND3-BUILD, rerank_equiv; R5/R6/R7/R9/R10-rest in task 127) (cost $0.61 sonnet-5-5, 41 req, 24% before first edit) ; next: none
