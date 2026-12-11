@@ -1,6 +1,6 @@
 # audit: page (files/page/01-11, inline.js, ct-wait.js)
-Read so far (every line): ct-wait.js, page/01-base.js, 02-list.js, 03-images.js, 04-early.js, 05-sites-tools.js. Last read: 05-sites-tools.js:372 (end).
-Not yet: 06-flag, 07-layout, 08-blocks, 09-answers, 10-panels, 11-init, inline.js.
+Read so far (every line): ct-wait.js, page/01-base.js .. 09-answers.js (all). Last read: 09-answers.js:1491 (end).
+Not yet: 10-panels, 11-init, inline.js.
 
 ## Dead code / closed experiments
 - D1 (proved) Forums "step" fold: 02-list.js:340,357-370 (`f.step` branch in foldPass, ~14 lines). foldPass is Web-only (listPass returns on !webTab,
@@ -22,8 +22,8 @@ Not yet: 06-flag, 07-layout, 08-blocks, 09-answers, 10-panels, 11-init, inline.j
 - B2 (proved) unbounded growth in a long tab: `QA_ANS` (05:132, one entry per People-also-ask question, a promise holding 8 search results each, never
   evicted); `newsPics` (02:493, cleared only by earlyStart 04:212, fine) ; IntersectionObserver `near` (02:464) keeps every observed result that never
   came near. Cap QA_ANS like FIXMEM (04:182 deletes the oldest at 50). S
-- B3 (proved, low) 04-early.js:308 `SHOW.news && ...` while every sibling is `SHOW.x !== false` (04:229,258,290; 303 `!== false`). If SHOW.news is
-  undefined the early "Top stories" start is skipped though the block itself (08/303) is on: either a missed speed-up or a deliberate default; no comment says which. S
+- B3 (downgraded: style only) three spellings of the same switch test: `SHOW.news &&` (04:308), `SHOW.x !== false` (04:229,258,290,303), `SHOW.x` (08:379,403,463). 08:215
+  gives every key a default `true` and merges the saved answer over it, so they behave the same unless the server sends null. Pick one (`SHOW.x`). S
 - B4 (proved, cosmetic) 03-images.js:157-162 SEEN_KIND click handler is registered (capture, runs `closest` x9 per click) for everyone and only then
   checks `PERS`; the other PERS-only handlers sit inside `if (PERS)` (03:173). Move inside. S
 
@@ -56,3 +56,73 @@ Not yet: 06-flag, 07-layout, 08-blocks, 09-answers, 10-panels, 11-init, inline.j
 - S4 02-list.js:256 forumLab does `[...FP.groups].find(...)` per call (O(groups) per result); store the name on the group. S
 - S5 02-list.js:136 aiKeep uses `low.includes` in a filter (O(n^2), n = batch, tiny). Ignore.
 - S6 ct-wait.js: clean (the abort timer `dog` isn't cleared on a non-ok answer, harmless: the process exits on any result). No finding.
+
+## Added by files 06-08
+- D5 (proved) outbox sender `rec` (06-flag.js:634 `OUT_SEND.rec`) has no producer: the only `outAdd` calls are "site" (05:108), "shot" (06:423,425), "flag" (06:571); the
+  recorder (03:170,183) calls `bridge("rec")` directly, so a failed record is lost instead of queued. Either delete the entry or (better, small) route 03's two
+  `bridge("rec")` through outAdd so personalized-results records survive a restart like reports do. S
+- D6 (proved) 06-flag.js:518 and :544 `box.requestSubmit ? box.requestSubmit() : box.dispatchEvent(...)`: requestSubmit exists in every browser the page
+  supports (Safari 16+, Firefox 75+); the fallback is dead. S
+- D7 07-layout.js:85 `Math.min(want, Math.max(A, Math.min(want, B)))`: the inner `Math.min(want, B)` is redundant (equals `Math.min(want, Math.max(A, B))`; checked by case: B>want
+  -> both give want). S
+- D8 stale comment vs code, 07-layout.js:214-216: says "a phone is always the 3 columns" and code gives 2 up to 520 px (v249). S
+- D9 07-layout.js:123-124 orphan comment ("Where a box's text starts...") above restRect; it belongs to textTop (:134). 06-flag.js header (:1-4) says "Nothing else shows" fine.
+
+## Bugs / risks (06-08)
+- B5 (proved by reading, timing unproven) 06-flag.js:250-263 overlap check: for every pair of text elements `seenRect(a, ra0)` and `seenRect(b, rb0)` run BEFORE the cheap
+  rectangle test, and seenRect walks every ancestor with getComputedStyle. `shown` entries already went through seenRect at :235 (result thrown away). n text boxes
+  -> n^2/2 pairs x 2 x depth style reads. A results page has ~800-1500 text boxes: ~500k-1M pair visits at each ⚑ tap and each Send (twice per report, on a phone).
+  Fix: store seenRect in `shown` at :235 (once per element), and test the raw rects first. M. Worth a timing run on a phone-size page before/after.
+- B6 06-flag.js:118-119 + :176 two `error` listeners and :121 + :179 two layout-shift PerformanceObservers feed two stores (SNAP_ERR/SNAP_SHIFT, REC log). One listener each, two
+  consumers. S
+- B7 06-flag.js:577: the outside-click listeners are added in a setTimeout; if the box closes first (Escape fast, the outbox bounce) they're added after close() and never removed
+  (harmless: both bail when #ct-flagbox is gone) -> leak of 2 listeners per open/close race. S
+- B8 06-flag.js:587-588 two `blur` listeners on the note; merge. S
+
+## Same job in more than one place (06-08)
+- U13 three spellings of the SHOW test (see B3). S
+- U14 host of a result address: `new URL(x).hostname.replace(/^www\./,"")` at 02:59,531, 03:?, 05:269, 08 (several) with THREE different strip rules: `(www)` (02), `(www|m|old)` (08:84,374), `(www|m)` (08:476),
+  `(www|m|music)` (08:10 ytId). The same site gets different `h` in different boxes (m.youtube.com is "youtube.com" in Videos, "m.youtube.com" in a row's cite).
+  One `hostOf(url)` in 01. S-M
+- U15 relative-time formatting x3: page/08 `ago` (:40, "3 hours ago", Today/Yesterday/date), core `ageShort` (:517, "3 hr ago"), core `dateLabel` (:501). Same screen can show
+  "3 hours ago" in a Discussions box and "3 hr ago" in a result row. One formatter (core). S
+- U16 stacking of same-channel / similar videos twice: 03-images.js:297-320 `vidStack` (Videos tab) and 08-blocks.js:191-208 `vidBoxStack` (Web Videos box): same head finding
+  (`ch` then CT.vidSimilar), same ".ct-vstack" "+N" badge, same title / aria-label text (" from ch" / " like this"), same click handler. Share `stackBadge(head)`. M
+- U17 `mk()` (08:102) is the page's DOM helper but lives in the blocks file and is used from 02 on; `fadeIn`, `edgeRow` in 01. Move `mk` to 01-base. S
+- U18 `box()` in groups() (08:335) takes 11 positional arguments (kind, test, max, build, title, tab, label, isRow, at, extra, stack), called with `undefined` holes (:403). An options object. S
+- U19 `curType()` is defined in 06-flag.js:433 (used by 02, 03, 07, 09?...) and `tabNow` in 10-panels.js:445; `webTab` (01) derives from the same `type` parameter. Three ways to know
+  "which tab": webTab, curType(), tabNow, plus ad-hoc `searchParams.get("type")` (03:181, 04:69). One `tab()` in 01. M
+- U20 `q` read via `new URLSearchParams(location.search).get("q")` in 08:259,260,285,467 in addition to the 11 `new URL(location.href)` forms (U2 count is now 15+); `location.search` vs `location.href` give the same value. S
+
+## Speed
+- S7 06-flag.js:228 snapTake walks `document.body.querySelectorAll("*")` with getBoundingClientRect + getComputedStyle for every element, twice per report; only on a tap (not a hot path), fine apart from B5.
+- S8 07-layout.js topGap runs `getComputedStyle` per top box and `first()` rect reads each pass; already "reads first, writes later" and gapSkip guards the endless-scroll case. No finding.
+
+## Added by 09-answers
+- B9 (BUG, proved) 09-answers.js:777 pkgFill: `if (a.nf && CT.fltQuery(curQ()).soft) { box.remove(); return; }` is fltFill's line pasted into the package card. For a
+  package search `CT.fltQuery` returns null (answers.js:1653-1666 returns null unless the words are a flight number), so `.soft` throws TypeError (caught by `safe("pkg")`,
+  console error each time) and a not-found package card is never removed; for the intended case the test must be `CT.pkgQuery(curQ()).soft` (pkgQuery returns {eco,n,cmd,soft},
+  answers.js:1628). Effect: a "soft" package search ("lodash install"-style wording) whose registry says not-found keeps a "not found" card instead of vanishing. S, one word.
+  (tests: page.test.js has no case for pkgFill with nf; add one.)
+- D10 (proved) dead: `AI_WORDS` (09:11, defined, never referenced; its comment :9-10 describes the pre-v140 rule that the next function overrides), `aiFb` (:98 `() => {}`,
+  called at :71), `slotLines()` (:28, a function returning the constant 4, used 4x), `globalThis.CT_NOSNIP` (:1395, set nowhere in repo incl. tests; CT_SLOT_MS is set by
+  page.test.js:1356, keep). S
+- U21 the crosshair of the FX chart and the stock chart is the same code twice: fxHold/fxLet (09:299-324) and stkHold/stkLet (:711-745), each with its own 5 document
+  pointer listeners (pointermove/down/leave/up/cancel), so every pointer move runs two closest() lookups. Only the label rewrite differs. One `chartHold(e)` with a per-kind
+  `onPoint`. M
+- U22 five "the answer came after the results were drawn: fill the reserved card in place" functions with one shape: wxFill (09:535), spLate (:630), stkFill (:747), pkgFill (:773),
+  fltFill (:808): find the waiting box -> read early[route] -> build answer -> none = remove box and null ansVal, else replace + spdMark("box"). B9 above is the copy-paste
+  risk of this. One `lateFill(route, boxSel, build)`; also removes the per-route lines in 04-early.js:186 `ask`. M
+- U23 address normalizers: aiKey (01:46) and litKey (09:1078) differ only by trailing-slash regex (`\/$` vs `\/+$`) and where lowercase is applied. Use aiKey. S
+- U24 text normalizers with NFKD + strip marks: glSumNew `ws` (09:883), moreWords (:1043), litNorm (:1067), plus 04's lower/wordsOf (:327-328) and core relWords. One `fold(t)`. S
+- U25 page number parsed from the address 4x in 09 alone (`page`:1345, `rpg`:1368, `pg`:1389, onlyPass:1478) and in 02, 04, 05, 08 (see B1): 10+ copies of
+  `Number(...searchParams.get("page") || 1)`. `pageNo()` once. S
+- U26 18 `document.addEventListener("click", ...)` registrations (03 x3, 05 x2, 06 x2, 09 x9, 10, 11) each starting with its own `closest()` filter; every click runs all of them. One
+  delegated table keyed by selector (also removes ordering bugs between capture/bubble copies). M
+- S9 09-answers.js:1328 `fitRO` observes every card (:981, :1411) and never unobserves; cards are removed/replaced on each search (:975, :1352), so a long tab keeps removed cards
+  alive through the observer's target list. (unproven; check in devtools heap after 30 searches.) `unobserve` where the card is removed. S
+- S10 FXMEM (09:253), DICTAU (:451, object URLs never revoked), GLC (:1422), SUMC (:1125), AWC (:1158): five per-tab Maps with no cap (QA_ANS in B2 is the sixth); each holds one entry per
+  search/word. FIXMEM (04:182) is the only one capped. One `lru(n)` helper. S
+- U27 09-answers.js is 1,492 lines = 15 features (AI spot, shaped answers, answer card, converter, FX chart, dictionary, recipes, weather, stocks, sports, package, flight, snippet
+  formats, AI answer box, ansPass, only-line). It is one file only because the build concatenates in numeric order. Split by card (09a-ai, 09b-card, 09c-cv, 09d-wx ... ) when U22 is done;
+  nothing else needs it. L (mechanical)
