@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 05:06 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 05:14 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 04:42 ET, done by about Fri 04:52 ET.
+- Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 05:13 ET, done by about Fri 05:23 ET.
 
 ## Queued next
 
@@ -22,6 +22,7 @@ Nothing.
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 121 (ready): Reports never need a chat-side hand-off: the PC job sends reports (marks them sent at send time,…
+- **plugins** · task 122 (ready): Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs the v327…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
