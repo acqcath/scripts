@@ -54,6 +54,7 @@
 113. [area: audit] AUDIT FIX 4/11, one dead-code release: R1, R2, R3 and their tests; fixes B6's false claim. Keep what open NEXT.md tasks still read (e.g. probe.m95). Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 114. [area: audit] AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 115. [area: audit] AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
+116. [area: audit] AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 
