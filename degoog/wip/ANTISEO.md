@@ -47,3 +47,7 @@ density would also hit tomsguide/rtings).
    user set no rule; drop the page's non-Personalized site grouping. Personalized-on counting stays as is.
 6. Fix the `autoLower` setting text (it still names the AI judgment cut in v183).
 Tests: the 16 widened hosts, openai.com web vs picture, a named listed site, a stale result beside a fresh one of the same site.
+
+## Built: v334
+1-4 and 6 as above. 5: v328 had already moved the signs to the server; v334 made them per result (kept the weight 8).
+After, with the live lists: replay 14/351 listed, 0.9 us a result. Check on the feed: `seo.lists.rules` about 3,100.

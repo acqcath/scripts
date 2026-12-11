@@ -379,7 +379,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
-  try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
+  try { if (googleLead(result, query, tab)) LEAD.led++; LEAD.n++; } catch {}
   try { answerFirst(result, query); } catch {} // v256 (task 58): a "why ..." question's answer pages first
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores).
   // Task 69 (rule 4: personal order from the stored profile + the words only, never timing): the personalized order
@@ -559,7 +559,9 @@ export const queryIntent = (q, nav = false) => {
 };
 const leadHost = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
 const engPos = (r) => (r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v) : []);
-export const leadScore = (rs, q = "") => {
+// "www.easeus.com" -> "easeus", "bbc.co.uk" -> "bbc"
+const siteName = (h) => { const L = h.split("."); return String(L[L.length > 2 && L[L.length - 2].length <= 3 ? L.length - 3 : L.length - 2] || "").replace(/-/g, ""); };
+export const leadScore = (rs, q = "", tab = "web") => {
   const nav = q ? navName(q) : "";
   const named = (h) => !!nav && h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
   const gs = rs.map(gPos), maxG = Math.max(-1, ...gs.filter((g) => g != null));
@@ -576,10 +578,20 @@ export const leadScore = (rs, q = "") => {
   // on, a site auto-Lowered from your searches and this page's own signs (core seoSigns, as the page used to judge them)
   let sig = {}, auto = new Set();
   if (SEO_ON) {
-    try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).hit; } catch {}
+    try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).urls; } catch {}
     try { auto = new Set(autoList()); } catch {}
   }
-  const seoOf = (r) => { const h = leadHost(r), d = regDomain(h, null); return !r.visual && (seoListed(r.url) || auto.has(d) || auto.has(h) || !!(sig[d] && sig[d].length)); };
+  // Task 91: a sign lowers that result only, never its site's other results; a list never lowers the site the search
+  // names ("easeus", "wondershare filmora"); a year the search asks for is not a stale list
+  const words = new Set([...String(q || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4), nav]);
+  const years = String(q || "").match(/\b20\d\d\b/g) || [];
+  const seoOf = (r) => {
+    if (r.visual) return false;
+    const h = leadHost(r), d = regDomain(h, null);
+    const listed = !words.has(siteName(h)) && seoListed(r.url, tab === "images");
+    const signs = (sig[r.url] || []).filter((w) => !(w === "stale" && years.some((y) => String(r.title).includes(y))));
+    return listed || auto.has(d) || auto.has(h) || signs.length > 0;
+  };
   const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent, listed: false }));
   for (const x of ks) if (seoOf(x.r)) { x.e += LEADW.seo; x.listed = true; x.why.push("seo"); }
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
@@ -587,10 +599,10 @@ export const leadScore = (rs, q = "") => {
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
   return ks;
 };
-export const googleLead = (result, q = "") => {
+export const googleLead = (result, q = "", tab = "web") => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
-  const ks = leadScore(rs, q);
+  const ks = leadScore(rs, q, tab);
   result.ctIntent = ks[0].intent; // per-search intent (rk per intent reads it; never the words)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
