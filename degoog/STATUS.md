@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 04:01 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 04:10 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,12 +8,11 @@ Nothing.
 
 ## Running now
 
-Nothing running.
+- Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 04:09 ET, done by about Fri 04:20 ET.
+- Task 111: AUDIT FIX 2/11, feed trust (B2). Decided by control: the PC signs its posts with a private key that stays on…. Started Fri 04:08 ET, done by about Fri 04:18 ET.
 
 ## Queued next
 
-- **all** · task 93 (waiting): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
-- **audit** · task 111 (ready): AUDIT FIX 2/11, feed trust (B2). Decided by control: the PC signs its posts with a private key that stays on…
 - **audit** · task 112 (ready): AUDIT FIX 3/11, wrong answers and silent failures: B4, B5, B7, B12. Details: degoog/wip/audit/PLAN.md ids +…
 - **audit** · task 113 (ready): AUDIT FIX 4/11, one dead-code release: R1, R2, R3 and their tests; fixes B6's false claim. Keep what open…
 - **audit** · task 114 (ready): AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their…
@@ -34,6 +33,7 @@ Nothing running.
 
 ## Shipped (newest first)
 
+- Fri 04:04 ET · v346 · reports: updateIssue "Requested Clipboard operation did not succeed", sent twice: the install finished but its last Set-Clipboard threw in the background job; every Set-Clipboard in degoog/*.ps1 is now…
 - Fri 03:51 ET · v343 · task 109: done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added
 - Fri 03:49 ET · v344 · task 110: B1 relay `..`, B3 import dedupe, B8 rankWait+hedge, B9 retire Lane-Log, B11 SB20 learn.json; SB21 not a bug: persShadow body is synchronous, persDrop can't interleave
 - Fri 03:44 ET · v342 · task 99: drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test
@@ -41,11 +41,10 @@ Nothing running.
 - Fri 03:18 ET · v338 · task 100: report box: Brainstorm / Fix now toggles replace the 4 chips, none = fix now; each report carries `glance` full box text, `unshown` fetched-not-shown fields, `srvWhy` server WHY log, ctx.why now kept
 - Fri 03:14 ET · v337 · task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
 - Fri 03:14 ET · v341 · task 95: GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built
-- Fri 03:10 ET · v336 · task 96: a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test
 
 ## PC
 
-Last status post Fri 04:00 ET, version v344.
+Last status post Fri 04:08 ET, version v346.
 
 ## Measurements
 
