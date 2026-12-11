@@ -23,8 +23,8 @@ test("speed: the hook's parts and the page's timings become p50/p90 per tab and 
   expect(st.srv["images+"].n).toBe(1); // page 2+ apart from first pages
   expect(st.pg["web|phone"]).toMatchObject({ n: 2, hit: 1, kpLate: 1, first: [1400, 1400], box: [7000, 7000], load: [2600, 2600] });
   expect(st.pg["weirdx|pc"].n).toBe(1);
-  expect(S.pct([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.9)).toBe(10);
-  expect(S.pct([], 0.5)).toBe(null);
+  expect(S.quantile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.9)).toBe(10);
+  expect(S.quantile([], 0.5)).toBe(null);
 });
 
 test("speed: the page's product ask joins the results hook's run for the same search instead of reading its pages again", async () => {

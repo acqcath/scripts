@@ -5,7 +5,7 @@
 // Replies cached 60 s while the market trades, 15 min otherwise; the last one stays as the answer (its own time) when
 // Yahoo doesn't answer. Every lookup's outcome is counted in WHY.stk (the kill signal: Yahoo failing > 5%).
 const SYMDIR = ["https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt", "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"];
-const stkNorm = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/\.com\b/g, "").replace(/[.'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const stkNorm = (s) => txtFold(s).replace(/&/g, " and ").replace(/\.com\b/g, "").replace(/[.'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 // "Apple Inc. - Common Stock", "Ford Motor Company Common Stock", "Coca-Cola Company (The) Common Stock" -> "apple",
 // "ford motor", "coca cola"; null for warrants, rights, units, preferreds and notes (never what a search means)
 const STK_SKIP = /\b(warrants?|rights?|units?|preferred|depositary shares? representing|notes? due|debentures?|%|subordinated|trust preferred|when issued)\b/i;

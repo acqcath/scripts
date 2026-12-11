@@ -7,7 +7,7 @@ import re, os, glob
 def cat(d): return ''.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(f'files/{d}/[0-9][0-9]-*.js')))
 VERSION = os.environ.get('CT_VERSION', 'v50-preview')
 # answers.js (local answer card) shares core's scope: both become CT.*
-core = open('files/core.js', encoding='utf-8').read() + '\n' + open('files/answers.js', encoding='utf-8').read()
+core = open('files/core.js', encoding='utf-8').read() + '\n' + re.sub(r'^import .*\n', '', open('files/answers.js', encoding='utf-8').read(), flags=re.M)
 names = re.findall(r'^export const (\w+)', core, re.M)
 body = re.sub(r'^export const ', 'const ', core, flags=re.M)
 page = cat('page')
@@ -40,9 +40,12 @@ assert _m, 'kpQuery not found in answers.js'
 kpq = _m.group(0)
 # Anti-SEO verdict (v156): core.js's own seoSure/seoVerdict, copied in so the page tests and the server share one rule
 _c = open('files/core.js', encoding='utf-8').read()
-_v = re.search(r'^export const seoSure = .*?\n^export const seoVerdict = .*?\n^export const betaAbove = .*?\n', _c, re.M | re.S)
+_v = re.search(r'^export const seoSure = .*?\n^export const seoVerdict = .*?\n^export const betaGrid = .*?\n^export const betaAbove = .*?\n^export const betaGreater = .*?\n^export const betaDraw = .*?\n^export const median = .*?\n^export const quantile = .*?\n', _c, re.M | re.S)
 assert _v, 'seoVerdict not found in core.js'
 kpq += _v.group(0)
+_tf = re.search(r'^export const txtFold = .*?\n^export const txtWords = .*?\n', _c, re.M | re.S)
+assert _tf, 'txtFold not found in core.js'
+kpq = _tf.group(0) + kpq
 # Personalized order (M3): answers.js's "same meaning" word rule (a re-search in other words), copied in
 _w = re.search(r'^const MEAN_STOP = .*?\n^const meanFold = .*?\n^const meanWords = .*?\n', _a, re.M | re.S)
 _s = re.search(r'^export const sameMeaning = .*?^};\n', _a, re.M | re.S)

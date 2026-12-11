@@ -636,7 +636,7 @@ const kpRun = async (name, key) => {
     // Meanings of the same words (meaning switcher, spec 9), from the same answer: items whose label or matched alias
     // IS the search (not just starts with it), that have an English Wikipedia article (one batched sitelinks ask),
     // in Wikidata's order. No count: the request's page (50, the API's max) is the only bound.
-    const nf = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, "")).join(" ");
+    const nf = (t) => txtWords(t).map((w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, "")).join(" ");
     const want = nf(name);
     const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
     const [sl, e] = await Promise.all([

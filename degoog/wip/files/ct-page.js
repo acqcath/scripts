@@ -1,5 +1,5 @@
-// clean-titles v362
-const CT_VER = "v362";
+// clean-titles v363
+const CT_VER = "v363";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -330,6 +330,8 @@ const planPage = (items, ctx) => {
 // Copy test (M3): title (titleKey) and snippet as plain lowercase words, a trailing "..." dropped; two results are
 // copies when each part of one contains the same part of the other. Parts shorter than the same-title rule's 12
 // characters can't tell pages apart, so they never match.
+const txtFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, ""); // lowercase, accents off
+const txtWords = (t) => txtFold(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean); // the words of a text, folded
 const plainWords = (t) => String(t || "").replace(/(?:\.\.\.|…)\s*$/, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const copyKey = (r) => { const t = titleKey(r && r.title), n = plainWords(r && r.snippet); return t.length >= 12 && n.length >= 12 ? { t, n } : null; };
 const within = (a, b) => (a.length <= b.length ? b.includes(a) : a.includes(b));
@@ -427,7 +429,13 @@ const seoSigns = (items, psl, now = Date.now()) => {
 const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
 const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
 // Same rule for weighted (non-whole) counts: P(rate > 1/2) under Beta(h+1, n-h+1), by midpoint sums in log space
-const betaAbove = (n, h) => { if (!(n > 0)) return 0; const a = h + 1, b = n - h + 1, K = 4000; let lo = 0, hi = 0, mx = -Infinity; const lp = []; for (let i = 0; i < K; i++) { const x = (i + 0.5) / K, v = (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x); lp.push(v); if (v > mx) mx = v; } for (let i = 0; i < K; i++) { const w = Math.exp(lp[i] - mx); if (i >= K / 2) hi += w; else lo += w; } return hi / (lo + hi); };
+const betaGrid = (a, b, K = 4000) => { const l = Array.from({ length: K }, (_, i) => { const x = (i + 0.5) / K; return (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x); }), m = Math.max(...l), e = l.map((v) => Math.exp(v - m)), t = e.reduce((p, v) => p + v, 0); return e.map((v) => v / t); }; // Beta(a, b) as K midpoint weights summing to 1
+const betaAbove = (n, h) => { if (!(n > 0)) return 0; const w = betaGrid(h + 1, n - h + 1); return w.slice(w.length / 2).reduce((p, v) => p + v, 0); };
+const betaGreater = (a1, b1, a0, b0) => { const p1 = betaGrid(a1, b1, 2000), p0 = betaGrid(a0, b0, 2000); let c0 = 0, r = 0; for (let i = 0; i < p1.length; i++) { r += p1[i] * (c0 + p0[i] / 2); c0 += p0[i]; } return r; }; // P(X1 > X0)
+const betaDraw = (a, b, rnd = Math.random) => { const u = Array.from({ length: a + b - 1 }, rnd).sort((x, y) => x - y); return u[a - 1]; }; // a-th of a+b-1 uniforms ~ Beta(a, b)
+// One median and one percentile for the page and the server (non-numbers dropped; empty = null)
+const median = (a) => { const v = (a || []).filter((x) => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+const quantile = (a, p) => { if (!Array.isArray(a) || !a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 
 // ===== Paywall tag =====
 // Sites where most articles need a subscription (hard or tight metered paywalls). Hand-kept, well-known names only;
@@ -771,9 +779,8 @@ const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; i < res
 
 // ===== M2: every block on the same scale. A block (forums, top stories, papers) is fetched only when its share for
 // this search x the best possible fit (1.0) could beat the worth of the last result on the first screen; that cutoff
-// is the running median the server keeps from recent searches (cutMedian). No samples yet = fetch (that's how the
+// is the running median the server keeps from recent searches (median). No samples yet = fetch (that's how the
 // first samples are measured). Info panel and answer card use boxAt from 0: they may go first, or further down.
-const cutMedian = (a) => { const v = (a || []).filter((x) => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 const blockGo = (share, cut) => typeof share === "number" && (cut == null || share > cut);
 // A block's share on the results' scale: the text share x how much better the block fits this search than a plain
 // list of web pages (both rated in the same needs pass: needs b.web). null without the AI.
@@ -1397,15 +1404,7 @@ const eolQuery = (q) => {
   const p = eolOf(w);
   return p ? { slug: p[0], name: p[1], cycle, ask } : null;
 };
-const dayText = (d, now) => {
-  const t = Date.parse(`${d}T12:00:00Z`);
-  if (!Number.isFinite(t)) return "";
-  const days = Math.round((Date.UTC(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate()) - Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), new Date(t).getUTCDate())) / 864e5);
-  if (days === 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days > 1 && days <= 6) return `${days} days ago`;
-  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-};
+const dayText = (d, now) => relDate(`${d}T12:00:00`, now); // core's one day formatter (U6)
 const isDate = (x) => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
 // cycles: [{cycle, releaseDate, eol, latest, latestReleaseDate}] newest first (endoflife.date's order)
 const eolAnswer = (e, cycles, now = Date.now()) => {
@@ -1804,7 +1803,7 @@ const kpAgree = (kp, items, q = "") => {
 // carry in their title or address -> {wiki: its title}; (2) else the longest run of 2-4 words most of the top 6 titles carry -> {name}.
 // The page still shows a card only when kpMatch passes. items: [{url, title}] in the engines' order.
 const KP_SITE = /\s[-|·–—:]\s/;
-const kpWords0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const kpWords0 = txtWords;
 const kpEnc = (h) => {
   let u; try { u = new URL(h); } catch { return ""; }
   let p; try { p = decodeURIComponent(u.pathname); } catch { p = u.pathname; }
@@ -1933,7 +1932,7 @@ const shortWhat = (d) => {
 // only the first GLANCE_ROWS show. Same kind = same height either way.
 // v231 (Round 2 rule 2: "no Made by Yamaha on a Yamaha card"): a fact whose value the name line already says (the
 // name or the what-it-is line, whole words) is not a row; every card passes through here before it is drawn
-const glWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const glWords = (t) => txtWords(t).join(" ");
 const GLANCE_SHORT = 22; // a value this long or shorter fits half the PC card next to its label
 const glanceTwo = (facts) => Array.isArray(facts) && facts.length > GLANCE_ROWS && facts.every((f) => String(f.v).length <= GLANCE_SHORT && String(f.k).length <= 16);
 const glanceClean = (g) => {
@@ -1993,7 +1992,7 @@ const prodCompare = (a, b) => {
 // its artist when the card knows it; fresh-eyes review: a half match can be another song's or a cover's lyrics);
 // none = the card keeps its usual action (no Lyrics).
 const LYRIC_HOST = /(?:^|\.)(?:genius\.com|azlyrics\.com|musixmatch\.com|lyrics\.com|songlyrics\.com|lyricsfreak\.com|metrolyrics\.com|lyricstranslate\.com|letras\.com|letras\.mus\.br|lyrics\.az|lyricsondemand\.com|lyricsmode\.com|lyrics\.lyricfind\.com|elyrics\.net|songtexte\.com|paroles\.net)$/;
-const lyWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/['’]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const lyWords = (t) => txtWords(String(t || "").replace(/['’]/g, ""));
 const songAct = (name, res, artist) => {
   const nw = [...new Set(lyWords(String(name || "").replace(/\s*\([^)]*\)\s*$/, "")))], aw = lyWords(artist);
   if (!nw.length) return null;
@@ -2091,7 +2090,7 @@ const ldGlance = (d, q) => {
 // No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
-const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+const meanWords = (t) => new Set(txtWords(t).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
 // Wikipedia's primary topic for the name: its article is titled with the name alone, no "(qualifier)" (editors give
 // that title to the meaning most readers want, from page views and links)
 const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
@@ -2606,7 +2605,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaAbove, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, cutMedian, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, tabLow, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -7239,7 +7238,7 @@ const glCmd = (cmd) => {
 // (SNIPPETS: no quote, the card's facts are the answer; snipBody passes no text for kind "kp").
 const SUM_STOP = new Set("the and for with from that this are was were has have its it's into than then their there also which who what when where about over more most very can will been being such other".split(" "));
 const glSumNew = (t, facts, name) => {
-  const ws = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) || [];
+  const ws = CT.txtWords;
   const have = new Set(ws(`${name || ""} ${(facts || []).map((f) => `${f.k} ${f.v}`).join(" ")}`));
   const own = ws(t).filter((w) => w.length >= 3 && !SUM_STOP.has(w));
   if (!own.length) return false;
@@ -7399,7 +7398,7 @@ const moreLines = (box) => {
   const rank = (x) => (x.asked ? 0 : x.paa ? 1 : 2);
   return out.map((x, i) => [x, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
 };
-const moreWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const moreWords = (t) => CT.txtWords(t).join(" ");
 const snipMore = (tx, box) => {
   if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.kind !== "info") return;
   const rows = moreLines(box);
@@ -7423,7 +7422,7 @@ const snipMore = (tx, box) => {
 // v212 (SNIPPETS 2026-12-06: taps): tap a fact = the result it came from (the first shown result whose title or text
 // carries the value, else all its words) scrolls into view and lights up; a "best" row lights up every result naming
 // it. Nothing found = the tap does what it did (opens the card).
-const litNorm = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}.%$€£]+/gu, " ").trim();
+const litNorm = (t) => CT.txtFold(t).replace(/[^\p{L}\p{N}.%$€£]+/gu, " ").trim();
 const litFind = (v, all) => {
   const n = litNorm(v), ws = n.split(" ").filter((w) => w.length > 1 || /\d/.test(w));
   if (!n) return [];

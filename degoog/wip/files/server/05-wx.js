@@ -6,7 +6,7 @@
 import zlib from "node:zlib";
 const GEO_ZIP = "https://download.geonames.org/export/dump/cities15000.zip";
 const GEO_A1 = "https://download.geonames.org/export/dump/admin1CodesASCII.txt";
-const wxNorm = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[.'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const wxNorm = (s) => txtFold(s).replace(/[.'’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 // The one file of a GeoNames zip (stored or deflated), or "" -> text
 export const unzipOne = (buf) => {
   try {

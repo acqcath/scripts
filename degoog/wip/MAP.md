@@ -3,7 +3,7 @@
 Every section, function and route in degoog/wip/files with its line. Read the lines you need (`sed -n A,Bp file`), not whole files.
 Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-*.js (built into files/ct-page.js after core.js + answers.js): edit the modules.
 
-## server/01-base.js (180 lines)
+## server/01-base.js (183 lines)
   - `braveOriginal` :15
   - `upgrade` :35
 - **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :59
@@ -26,6 +26,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mirrorTo` :154
   - `sitesFromSettings` :161
   - `_sitesIdle` :178
+  - `mulberry` :182
 
 ## server/02-net.js (23 lines)
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
@@ -409,7 +410,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `histPage` :108
   - `load` :119
 
-## server/10-needs.js (292 lines)
+## server/10-needs.js (284 lines)
   - `needsParse` :24
   - `cutFile` :36
   - `readCuts` :38
@@ -433,28 +434,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `learnNudge` :115
   - `_learnReset` :116
 - **F6: layout learning (N) and the first-screen cutoff (C) prove themselves on your own searches** :118
-  - `betaDraw` :125
-  - `betaGreater` :126
-  - `armCounts` :133
-  - `armPick` :134
-  - `layoutArms` :137
-  - `layoutProve` :146
-  - `needsFor` :155
-- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :174
-  - `persDir` :182
-  - `persLog` :183
-  - `normQ` :188
-  - `gPos` :190
-  - `persCount` :191
-  - `persAppend` :207
-  - `recSearch` :223
-  - `persVec` :250
-  - `recEvent` :260
-  - `persStatus` :272
-  - `rmf` :275
-  - `persDrop` :276
-  - `persHas` :284
-  - `persSet` :285
+  - `armCounts` :125
+  - `armPick` :126
+  - `layoutArms` :129
+  - `layoutProve` :138
+  - `needsFor` :147
+- **Personalized results (M1, user 2026-12-03): one Settings switch, default OFF** :166
+  - `persDir` :174
+  - `persLog` :175
+  - `normQ` :180
+  - `gPos` :182
+  - `persCount` :183
+  - `persAppend` :199
+  - `recSearch` :215
+  - `persVec` :242
+  - `recEvent` :252
+  - `persStatus` :264
+  - `rmf` :267
+  - `persDrop` :268
+  - `persHas` :276
+  - `persSet` :277
 
 ## server/10-pers.js (543 lines)
 - **Personalized order (M3): estimated chance you keep each result, learned from your own recorded searches** :3
@@ -509,7 +508,6 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 ## server/11-aiw.js (173 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
-  - `aiwFold` :29
   - `numIn` :35
   - `aiwWhy` :37
   - `aiwCheck` :52
@@ -523,7 +521,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :165
   - `aiwStatus` :172
 
-## server/11-rank.js (709 lines)
+## server/11-rank.js (707 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -534,65 +532,63 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `askFor` :40
   - `sideWait` :62
   - `speedAdd` :67
-  - `median` :68
-- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :69
-  - `spdPush` :80
-  - `pct` :81
-  - `spdHook` :82
-  - `spdPage` :91
-  - `spdPred` :110
-  - `predSum` :125
-  - `spdSum` :131
-  - `spdStatus` :132
-  - `rankSample` :138
-  - `rankWait` :139
-  - `dictDrop` :143
-  - `qOnlyDrop` :157
-  - `answerFirst` :163
-  - `globalThis.__ctResults` :175
-- **Video channels (v164)** :247
-  - `ytId` :255
-  - `chOf` :265
-  - `chWith` :279
-  - `chFor` :290
-- **Thin Web results look wider (v160)** :296
-  - `relaxQ` :305
-  - `aiOnTopic` :313
-  - `widen` :314
-- **Google's order leads (v153)** :344
-  - `queryIntent` :374
-  - `leadHost` :383
-  - `engPos` :384
-  - `siteName` :386
-  - `leadScore` :387
-  - `googleLead` :425
-  - `logit` :444
-  - `relLead` :445
-  - `leadStatus` :467
-- **Engine health from your own searches (v152)** :469
-  - `engFailing` :475
-  - `engAdd` :476
-  - `engStatus` :490
-  - `ctResults` :496
-  - `ctResults0` :501
-  - `kpMake` :557
-  - `kpbPut` :567
-  - `kpbPend` :571
-  - `kpbOpen` :572
-  - `kpBundle` :575
-  - `capM` :586
-  - `meanSeed` :587
-  - `meanKey` :588
-  - `meanFor` :589
-  - `meanQual` :604
-  - `globalThis.__ctQ` :618
-  - `globalThis.__ctPre` :621
-  - `fixWith` :637
-  - `prbPut` :649
-  - `prodBundle` :650
-  - `prodWith` :655
-  - `relBundle` :669
-  - `rankPart` :675
+- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :68
+  - `spdPush` :79
+  - `spdHook` :80
+  - `spdPage` :89
+  - `spdPred` :108
+  - `predSum` :123
+  - `spdSum` :129
+  - `spdStatus` :130
+  - `rankSample` :136
+  - `rankWait` :137
+  - `dictDrop` :141
+  - `qOnlyDrop` :155
+  - `answerFirst` :161
+  - `globalThis.__ctResults` :173
+- **Video channels (v164)** :245
+  - `ytId` :253
+  - `chOf` :263
+  - `chWith` :277
+  - `chFor` :288
+- **Thin Web results look wider (v160)** :294
+  - `relaxQ` :303
+  - `aiOnTopic` :311
+  - `widen` :312
+- **Google's order leads (v153)** :342
+  - `queryIntent` :372
+  - `leadHost` :381
+  - `engPos` :382
+  - `siteName` :384
+  - `leadScore` :385
+  - `googleLead` :423
+  - `logit` :442
+  - `relLead` :443
+  - `leadStatus` :465
+- **Engine health from your own searches (v152)** :467
+  - `engFailing` :473
+  - `engAdd` :474
+  - `engStatus` :488
+  - `ctResults` :494
+  - `ctResults0` :499
+  - `kpMake` :555
+  - `kpbPut` :565
+  - `kpbPend` :569
+  - `kpbOpen` :570
+  - `kpBundle` :573
+  - `capM` :584
+  - `meanSeed` :585
+  - `meanKey` :586
+  - `meanFor` :587
+  - `meanQual` :602
+  - `globalThis.__ctQ` :616
+  - `globalThis.__ctPre` :619
+  - `fixWith` :635
+  - `prbPut` :647
+  - `prodBundle` :648
+  - `prodWith` :653
+  - `relBundle` :667
+  - `rankPart` :673
 
 ## server/12-routes.js (837 lines)
   - `statusNow` :7
@@ -668,7 +664,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - route `/yt` :725
   - route `/hd` :735
 
-## server/13-eval.js (216 lines)
+## server/13-eval.js (215 lines)
   - `_evalUrls` :23
   - `evalFile` :27
   - `evalAuc` :32
@@ -679,23 +675,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `evalSummary` :61
   - `evalNdcg` :70
   - `evalLines` :79
-  - `rng` :87
-  - `shuffle` :88
-  - `evalDoc` :90
-  - `evalKindSample` :91
-  - `evalData` :101
-  - `_evalIdleMs` :117
-  - `evalIdle` :118
-  - `evalWaitIdle` :119
-  - `evalScore` :122
-  - `evalProbe` :142
-  - `evalRun` :152
-  - `evalSchedule` :194
-  - `evalStatus` :203
-- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :205
-  - `foldLine` :210
-  - `kindCut` :211
-  - `kindYes` :214
+  - `shuffle` :87
+  - `evalDoc` :89
+  - `evalKindSample` :90
+  - `evalData` :100
+  - `_evalIdleMs` :116
+  - `evalIdle` :117
+  - `evalWaitIdle` :118
+  - `evalScore` :121
+  - `evalProbe` :141
+  - `evalRun` :151
+  - `evalSchedule` :193
+  - `evalStatus` :202
+- **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :204
+  - `foldLine` :209
+  - `kindCut` :210
+  - `kindYes` :213
 
 ## server/14-etrial.js (34 lines)
   - `_setEtrDegoog` :6
@@ -795,17 +790,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mtVideosOnly` :245
   - `mtFill` :263
 
-## server/19-same.js (54 lines)
+## server/19-same.js (51 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
   - `fnv` :11
   - `seedRnd` :12
-  - `hedgeC` :20
-  - `runOk` :21
-  - `transient` :22
-  - `sleep` :26
-  - `hedge` :27
-  - `globalThis.__ctHedge` :52
-  - `hedgeStatus` :53
+  - `hedgeC` :17
+  - `runOk` :18
+  - `transient` :19
+  - `sleep` :23
+  - `hedge` :24
+  - `globalThis.__ctHedge` :49
+  - `hedgeStatus` :50
 
 ## server/20-llmp.js (181 lines)
 - **llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335)** :2
@@ -1196,7 +1191,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :98
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :153
 
-## core.js (834 lines)
+## core.js (841 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1229,246 +1224,251 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `hostOf` :251
   - `acctOf` :257
   - `planPage` :261
-  - `plainWords` :330
-  - `copyKey` :331
-  - `within` :332
-  - `sameCopy` :333
-  - `bag` :337
-  - `jaccard` :338
-  - `vidWords` :344
-  - `contentAsk` :349
-  - `vidSimilar` :350
-  - `varietyOrder` :351
-- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :365
-  - `unblockText` :370
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :375
-  - `staleBest` :380
-  - `snipWords` :388
-  - `overlap` :395
-  - `seoSigns` :399
-  - `seoSure` :424
-  - `seoVerdict` :425
-  - `betaAbove` :427
-- **Paywall tag** :429
-  - `paywalled` :434
-- **Snippet cleanup** :436
-  - `cleanSnippet` :440
-  - `doiPublisher` :450
-  - `joinBroken` :461
-  - `tidyText` :473
-  - `dateLabel` :501
-- **Round 3 source lines (task 44)** :507
-  - `shortCount` :509
-  - `ageShort` :517
-  - `commentCut` :531
-  - `commentLabel` :537
-  - `sciBits` :539
-  - `relDate` :541
-- **Patterns ("paste anything")** :552
-  - `upsValid` :554
-  - `isbnValid` :561
-  - `cmuCourse` :568
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :580
-  - `tabLow` :590
-  - `kindHost` :603
-  - `kindSet` :604
-  - `listKinds` :605
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :610
-- **Dictionary pages: dropped unless the search asks about the word** :615
-  - `dictAsk` :630
-  - `dictOff` :632
-  - `relToks` :639
-  - `qToks` :647
-  - `relWords` :649
-  - `relIdent` :654
-  - `relHit` :655
-  - `matchShare` :656
-  - `qOnly` :663
-  - `answerAsk` :674
-  - `answers` :675
-  - `namesIt` :684
-  - `relJudgeable` :691
-  - `relCore` :695
-  - `related` :702
-  - `mediaWeak` :708
-  - `mediaWeakFold` :713
-  - `topicToks` :719
-  - `topicOf` :720
-  - `tidyTitle` :732
-  - `fmtShares` :742
-  - `boxWorth` :743
-  - `blockPick` :752
-  - `boxSpot` :766
-  - `boxAt` :767
-  - `cutMedian` :773
-  - `blockGo` :774
-  - `blockShare` :777
-- **M4: answer shape and contested check, from the needs call** :778
-  - `shapePick` :780
-  - `questionStyle` :787
-  - `prodShow` :791
-  - `resultsSubject` :796
-  - `cardOff` :811
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :817
-  - `aiSize` :827
+  - `txtFold` :330
+  - `txtWords` :331
+  - `plainWords` :332
+  - `copyKey` :333
+  - `within` :334
+  - `sameCopy` :335
+  - `bag` :339
+  - `jaccard` :340
+  - `vidWords` :346
+  - `contentAsk` :351
+  - `vidSimilar` :352
+  - `varietyOrder` :353
+- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :367
+  - `unblockText` :372
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :377
+  - `staleBest` :382
+  - `snipWords` :390
+  - `overlap` :397
+  - `seoSigns` :401
+  - `seoSure` :426
+  - `seoVerdict` :427
+  - `betaGrid` :429
+  - `betaAbove` :430
+  - `betaGreater` :431
+  - `betaDraw` :432
+  - `median` :434
+  - `quantile` :435
+- **Paywall tag** :437
+  - `paywalled` :442
+- **Snippet cleanup** :444
+  - `cleanSnippet` :448
+  - `doiPublisher` :458
+  - `joinBroken` :469
+  - `tidyText` :481
+  - `dateLabel` :509
+- **Round 3 source lines (task 44)** :515
+  - `shortCount` :517
+  - `ageShort` :525
+  - `commentCut` :539
+  - `commentLabel` :545
+  - `sciBits` :547
+  - `relDate` :549
+- **Patterns ("paste anything")** :560
+  - `upsValid` :562
+  - `isbnValid` :569
+  - `cmuCourse` :576
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :588
+  - `tabLow` :598
+  - `kindHost` :611
+  - `kindSet` :612
+  - `listKinds` :613
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :618
+- **Dictionary pages: dropped unless the search asks about the word** :623
+  - `dictAsk` :638
+  - `dictOff` :640
+  - `relToks` :647
+  - `qToks` :655
+  - `relWords` :657
+  - `relIdent` :662
+  - `relHit` :663
+  - `matchShare` :664
+  - `qOnly` :671
+  - `answerAsk` :682
+  - `answers` :683
+  - `namesIt` :692
+  - `relJudgeable` :699
+  - `relCore` :703
+  - `related` :710
+  - `mediaWeak` :716
+  - `mediaWeakFold` :721
+  - `topicToks` :727
+  - `topicOf` :728
+  - `tidyTitle` :740
+  - `fmtShares` :750
+  - `boxWorth` :751
+  - `blockPick` :760
+  - `boxSpot` :774
+  - `boxAt` :775
+  - `blockGo` :781
+  - `blockShare` :784
+- **M4: answer shape and contested check, from the needs call** :785
+  - `shapePick` :787
+  - `questionStyle` :794
+  - `prodShow` :798
+  - `resultsSubject` :803
+  - `cardOff` :818
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :824
+  - `aiSize` :834
 
-## answers.js (1771 lines)
-- **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
-  - `fmtNum` :10
-  - `exact` :23
-  - `plain` :24
-  - `num` :25
-  - `tokenize` :31
-  - `parse` :49
-  - `calc` :80
-  - `longest` :103
-  - `unit` :104
-  - `toK` :170
-  - `fromK` :171
-  - `unitShow` :174
-  - `cap1` :183
-  - `cvRule` :188
-  - `cvUnits` :190
-  - `convert` :196
-  - `percent` :232
-  - `monIdx` :266
-  - `day0` :267
-  - `nthWeekday` :268
-  - `easter` :269
-  - `longDate` :287
-  - `dayDiff` :288
-  - `realDay` :289
-  - `parseDay` :290
-  - `dateMath` :300
-  - `ups1Z` :340
-  - `isbn` :347
-  - `res` :352
-  - `hexColor` :353
-  - `ipv4` :362
-  - `ipKind` :363
-  - `fltUrl` :368
-  - `pattern` :370
-  - `money` :420
-  - `curName` :428
-  - `cvCurrencies` :429
-  - `currency` :430
-  - `tzParts` :461
-  - `tzOff` :462
-  - `tzAbbr` :468
-  - `hm` :473
-  - `tzConvert` :474
-  - `CITY` :497
-  - `clockAnswer` :506
-  - `uuidAnswer` :522
-  - `toolLink` :529
-  - `eolOf` :548
-  - `eolQuery` :551
-  - `dayText` :563
-  - `isDate` :572
-  - `eolAnswer` :574
-  - `wdQuery` :609
-  - `wdDay` :617
-  - `ageAt` :625
-  - `hav` :632
-  - `wdAnswer` :634
-  - `pct` :681
-  - `prettyName` :682
-  - `cmuAgg` :683
-  - `one` :713
-  - `cmuAnswer` :715
-  - `spDay` :734
-  - `spDash` :741
-  - `sportsAnswer` :742
-  - `wxCond` :768
-  - `wxFahr` :786
-  - `wxHour` :787
-  - `wxDay` :788
-  - `SNOWY` :789
-  - `wxAnswer` :790
-  - `stkQuery` :834
-  - `stkNum` :850
-  - `stkVol` :857
-  - `stkChg` :859
-  - `stkWhen` :865
-  - `stkAnswer` :867
-  - `kpSongAsk` :896
-  - `kpQuery` :899
-  - `kpNorm` :908
-  - `kpMatch` :917
-  - `kpAgree` :944
-  - `kpWords0` :970
-  - `kpEnc` :971
-  - `kpFromResults` :977
-  - `kpLine` :995
-  - `cardKind` :1031
-  - `kindKey` :1050
-  - `askedField` :1057
-  - `kindFacts` :1064
-  - `glanceFacts` :1082
-  - `capFirst` :1083
-  - `shortWhat` :1087
-  - `glWords` :1099
-  - `glanceTwo` :1101
-  - `glanceClean` :1102
-  - `vsQuery` :1111
-  - `cmpNum` :1121
-  - `kpCompare` :1131
-  - `cmpRows` :1137
-  - `prodCompare` :1148
-  - `lyWords` :1159
-  - `songAct` :1160
-  - `svcLinks` :1183
-  - `kpTrust` :1208
-  - `kpGlance` :1209
-  - `glMoney` :1215
-  - `prodGlance` :1217
-  - `srcGlance` :1234
-  - `ldGlance` :1239
-  - `meanFold` :1256
-  - `meanWords` :1257
-  - `prim` :1260
-  - `chipText` :1265
-  - `meaningSwitch` :1280
-  - `meaningPick` :1311
-  - `sameMeaning` :1323
-  - `meaningOrder` :1330
-  - `meaningTyped` :1336
-  - `meaningRow` :1340
-  - `visualQ` :1355
-  - `deeplUrl` :1360
-  - `answer` :1370
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1377
-  - `snipStem` :1388
-  - `snipQuery` :1389
-  - `snipMarks` :1399
-  - `snipSentences` :1424
-  - `wholeSentence` :1449
-  - `HAS_NUM` :1457
-  - `HAS_DATE` :1458
-  - `mentions` :1459
-  - `snipBlocked` :1461
-  - `snipMore` :1478
-  - `featuredSnippetAI` :1490
-  - `featuredSnippet` :1505
-  - `snipOk` :1543
-  - `storePage` :1550
-  - `leadSnippet` :1557
-  - `qaStem` :1578
-  - `qaAbout` :1579
-- **Right expectations before anything loads (task 76)** :1586
-  - `predClass` :1594
-  - `predPick` :1604
-  - `dictQuery` :1638
-  - `pkgQuery` :1662
-  - `pkgAgo` :1676
-  - `pkgAnswer` :1678
-  - `fltQuery` :1696
-  - `fltMs` :1712
-  - `fltClock` :1714
-  - `fltLate` :1715
-  - `fltAnswer` :1717
-  - `recipesAnswer` :1749
-  - `dictAnswer` :1759
+## answers.js (1764 lines)
+- **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :2
+  - `fmtNum` :11
+  - `exact` :24
+  - `plain` :25
+  - `num` :26
+  - `tokenize` :32
+  - `parse` :50
+  - `calc` :81
+  - `longest` :104
+  - `unit` :105
+  - `toK` :171
+  - `fromK` :172
+  - `unitShow` :175
+  - `cap1` :184
+  - `cvRule` :189
+  - `cvUnits` :191
+  - `convert` :197
+  - `percent` :233
+  - `monIdx` :267
+  - `day0` :268
+  - `nthWeekday` :269
+  - `easter` :270
+  - `longDate` :288
+  - `dayDiff` :289
+  - `realDay` :290
+  - `parseDay` :291
+  - `dateMath` :301
+  - `ups1Z` :341
+  - `isbn` :348
+  - `res` :353
+  - `hexColor` :354
+  - `ipv4` :363
+  - `ipKind` :364
+  - `fltUrl` :369
+  - `pattern` :371
+  - `money` :421
+  - `curName` :429
+  - `cvCurrencies` :430
+  - `currency` :431
+  - `tzParts` :462
+  - `tzOff` :463
+  - `tzAbbr` :469
+  - `hm` :474
+  - `tzConvert` :475
+  - `CITY` :498
+  - `clockAnswer` :507
+  - `uuidAnswer` :523
+  - `toolLink` :530
+  - `eolOf` :549
+  - `eolQuery` :552
+  - `dayText` :564
+  - `isDate` :565
+  - `eolAnswer` :567
+  - `wdQuery` :602
+  - `wdDay` :610
+  - `ageAt` :618
+  - `hav` :625
+  - `wdAnswer` :627
+  - `pct` :674
+  - `prettyName` :675
+  - `cmuAgg` :676
+  - `one` :706
+  - `cmuAnswer` :708
+  - `spDay` :727
+  - `spDash` :734
+  - `sportsAnswer` :735
+  - `wxCond` :761
+  - `wxFahr` :779
+  - `wxHour` :780
+  - `wxDay` :781
+  - `SNOWY` :782
+  - `wxAnswer` :783
+  - `stkQuery` :827
+  - `stkNum` :843
+  - `stkVol` :850
+  - `stkChg` :852
+  - `stkWhen` :858
+  - `stkAnswer` :860
+  - `kpSongAsk` :889
+  - `kpQuery` :892
+  - `kpNorm` :901
+  - `kpMatch` :910
+  - `kpAgree` :937
+  - `kpEnc` :964
+  - `kpFromResults` :970
+  - `kpLine` :988
+  - `cardKind` :1024
+  - `kindKey` :1043
+  - `askedField` :1050
+  - `kindFacts` :1057
+  - `glanceFacts` :1075
+  - `capFirst` :1076
+  - `shortWhat` :1080
+  - `glWords` :1092
+  - `glanceTwo` :1094
+  - `glanceClean` :1095
+  - `vsQuery` :1104
+  - `cmpNum` :1114
+  - `kpCompare` :1124
+  - `cmpRows` :1130
+  - `prodCompare` :1141
+  - `lyWords` :1152
+  - `songAct` :1153
+  - `svcLinks` :1176
+  - `kpTrust` :1201
+  - `kpGlance` :1202
+  - `glMoney` :1208
+  - `prodGlance` :1210
+  - `srcGlance` :1227
+  - `ldGlance` :1232
+  - `meanFold` :1249
+  - `meanWords` :1250
+  - `prim` :1253
+  - `chipText` :1258
+  - `meaningSwitch` :1273
+  - `meaningPick` :1304
+  - `sameMeaning` :1316
+  - `meaningOrder` :1323
+  - `meaningTyped` :1329
+  - `meaningRow` :1333
+  - `visualQ` :1348
+  - `deeplUrl` :1353
+  - `answer` :1363
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1370
+  - `snipStem` :1381
+  - `snipQuery` :1382
+  - `snipMarks` :1392
+  - `snipSentences` :1417
+  - `wholeSentence` :1442
+  - `HAS_NUM` :1450
+  - `HAS_DATE` :1451
+  - `mentions` :1452
+  - `snipBlocked` :1454
+  - `snipMore` :1471
+  - `featuredSnippetAI` :1483
+  - `featuredSnippet` :1498
+  - `snipOk` :1536
+  - `storePage` :1543
+  - `leadSnippet` :1550
+  - `qaStem` :1571
+  - `qaAbout` :1572
+- **Right expectations before anything loads (task 76)** :1579
+  - `predClass` :1587
+  - `predPick` :1597
+  - `dictQuery` :1631
+  - `pkgQuery` :1655
+  - `pkgAgo` :1669
+  - `pkgAnswer` :1671
+  - `fltQuery` :1689
+  - `fltMs` :1705
+  - `fltClock` :1707
+  - `fltLate` :1708
+  - `fltAnswer` :1710
+  - `recipesAnswer` :1742
+  - `dictAnswer` :1752
 
 ## ctcheck.js (245 lines)
   - `row` :8
