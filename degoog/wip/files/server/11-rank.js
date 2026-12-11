@@ -248,7 +248,7 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // summary after a glance miss): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
-export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, th: { hit: 0, miss: 0, wait: 0, fail: 0 } }; // th: server/17 thumbnails kept on the PC
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
 const spdAi = (kind, m) => {
   if (!m || typeof m.gen !== "number") return;
   const o = SPDS.ai[kind] || (SPDS.ai[kind] = { n: 0, look: 0 });
