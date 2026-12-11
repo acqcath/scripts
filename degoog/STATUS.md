@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 04:43 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 04:52 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -30,6 +30,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 04:46 ET · v351 · reports (updateIssue 04:43 UTC, no ⚑): self-check FAIL 'Contested check' = stale row: v350 removed the /sides route but ctcheck still asked it; row dropped, /shape row now says when the route itself gave no reply, test/ctcheck.test.js…
 - Fri 04:35 ET · v350 · task 113: R1 glance pipeline, R2 ladder, R3 actw + fixed probes + m54/m65 + etrial runner removed; persSplit false claim gone (B6); m75, m95, probeKind, etrDegoog kept; answers.js glance helpers all still have…
 - Fri 04:22 ET · v348 · task 112: audit B4, B5, B7, B12
 - Fri 04:22 ET · v349 · task 93: engine slice: e p90 825 < 1500, no hedge change; hedge counter now survives installs
@@ -37,7 +38,6 @@ Nothing.
 - Fri 04:04 ET · v346 · reports: updateIssue "Requested Clipboard operation did not succeed", sent twice: the install finished but its last Set-Clipboard threw in the background job; every Set-Clipboard in degoog/*.ps1 is now…
 - Fri 03:51 ET · v343 · task 109: done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added
 - Fri 03:49 ET · v344 · task 110: B1 relay `..`, B3 import dedupe, B8 rankWait+hedge, B9 retire Lane-Log, B11 SB20 learn.json; SB21 not a bug: persShadow body is synchronous, persDrop can't interleave
-- Fri 03:44 ET · v342 · task 99: drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test
 
 ## PC
 
