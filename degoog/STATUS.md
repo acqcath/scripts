@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 03:01 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 03:03 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,8 @@ Updated Fri 03:01 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
+- Task 95: Task 83 (a) from task 87 (GATE v332): the AI answer writes 18 words/s (v331 feed ai.aiw wps p50 18 / p90 32,…. Started Fri 03:03 ET, done by about Fri 04:03 ET.
 - Task 97: CHEAP CONTROL START (Alex 2026-12-11: typing 'degoog control' should do it all fast, with as few tokens as…. Started Fri 03:01 ET, done by about Fri 04:01 ET.
-- Task 92: SPEED PASS part 2 (task 79 slices left, opus, gated in GATE v330): v330 shipped the minified page script…. Started Fri 02:32 ET, done by about Fri 03:32 ET.
 
 ## Queued next
 
@@ -22,7 +22,6 @@ Updated Fri 03:01 ET (made by GitHub on every push to main, no Claude, zero toke
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 94 (waiting): Task 87 part 2 (GATE v332): v331 feed at ai.aiw n 133: first p50 4.1 s / p90 12.7 s, piece p50 0.56 s, wait…
-- **topbox** · task 95 (ready): Task 83 (a) from task 87 (GATE v332): the AI answer writes 18 words/s (v331 feed ai.aiw wps p50 18 / p90 32,…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
