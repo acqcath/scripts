@@ -1,36 +1,9 @@
 # NEXT.md: open degoog tasks (the ONLY place hand-offs live)
-
-Why: memory, chat text and scheduled-task prompts belong to one Claude account and don't move to another; the repo does
-(2026-12-06: the v194 task list and old design talk existed only on the old account). So:
-- Any chat that leaves work open writes it here, self-contained, in its last PR (done tasks deleted, not ticked).
-- Parallel lanes (the user, 2026-12-06: liked several chats at once): the degoog control chat (CONTROL.md) starts ONE chat per independent
-  open task, at most 2 at a time (2026-12-06 cons check: lanes save wall time, not tokens; more = usage-limit
-  bursts (99% hit 2026-12-04), clashing implicit decisions, and two releases at once make a ⚑ harder to pin on one), each prompt ONE line: "degoog: read
-  degoog/wip/NEXT.md and QUICKSTART.md, then do task N." (the PC's own prompt points at `lane.sh claim N`, task 22). Tasks that touch the same module or depend on each other
-  are one lane. Releases stay safe in parallel: release.sh refuses a number main already used (exit 3 = rebranch
-  from origin/main as the next number) and each chat still releases once.
-- Claim first (v208, task 15): a chat's FIRST command after reading is `cd degoog/wip && sh lane.sh claim N` (stamps
-  `[claimed <UTC>]` here through its own merged PR). Exit 9 = task N is live in another chat (or gone): stop, change
-  nothing, final reply `done`. A claim is live while its stamp or the lane's last push to branch `lane-tN` is < 30 min
-  old; builds push that heartbeat by themselves (build.py -> `lane.sh beat`), a step with no build for 20+ min runs
-  `sh lane.sh beat` itself. A lane cut off anywhere (usage limit, refused tool, crash) goes quiet, and 30 min later its
-  claim is free: the next start's `lane.sh claim` takes it over and resumes (v209: applies the dead lane's work from `lane-tN`, prints its `lane.sh save` note;
-  a dead lane's open release PR is closed by the next release.sh). main changes only on a merged claim or release, so a
-  lane dying between steps never touches degoog. No task given = the first unclaimed one.
-- Edits reach running lanes (v215, task 23): edit a task here anytime; its lane sees the new text (`lane.sh save`, builds) and
-  can't release until it covers it (`lane.sh ack covered`) or splits it into a new task (`lane.sh ack split M`, Lane log `next:` M).
-- Who starts lanes (v200, v208): the PC job (../autoupdate-job.ps1 `Start-Lanes`) on every wake it already has (release,
-  ⚑, its own retry time; never a timer) starts one chat per startable task, top of "## Open" first (order = priority:
-  put urgent tasks on top), no count cap, never two with the same `[area: x]` (task 25). Startable = no
-  `[wait: <signal>]`, not live (above), no start from the PC in the last 20 min, fewer than 4 starts in 24 h. A task that
-  died is simply started again; usage/rate limits are silent (lanes wait for the reset, never a note); only a start still
-  failing after 6 h becomes a note on degoog's page. v219: a failed start no longer stops the other tasks and gets its own retry wake 31 min later;
-  every wake's decisions (started / why not) are on the status feed as `job.lanes`. 'go' in the degoog control chat is the fallback (PC off). A task that
-  waits on data or a ⚑ carries `[wait: <signal>]` on its FIRST line; whoever sees the signal met (control on 'go', a
-  reports chat, a lane) removes the mark in a small-edit PR, and the next wake starts it.
-- Size (task 22, tokens): put `[small]` on a task's FIRST line when it is a small fix or check (not "big work: gate it");
-  the PC starts it on Sonnet (half Opus's price), and on Opus if that chat doesn't finish it.
-- Decisions go to their spec file (top box: SNIPPETS.md), commands/facts to QUICKSTART.md; this file only lists work.
+- Any chat leaving work open writes it here, self-contained, in its last PR (done tasks deleted, not ticked). Order = priority. Tasks touching the same module or depending on each other are one lane. Decisions go to their spec file (top box: SNIPPETS.md), facts to QUICKSTART.md; this file only lists work.
+- Claim first: `cd degoog/wip && sh lane.sh claim N` (exit 9 = live in another chat or gone: stop, change nothing, reply `done`; no task given = the first unclaimed one). A claim is live while its stamp or the last push to `lane-tN` is < 30 min old; builds beat by themselves, a 20+ min step with no build runs `sh lane.sh beat`. A dead claim is taken over and resumed.
+- Task edits reach running lanes: no release until `lane.sh ack covered` or `ack split M` (Lane log `next:` M).
+- The PC job starts one chat per startable task on each wake (release, ⚑, retry time; never a timer): no `[wait: ..]`, not live, none from the PC in 20 min, < 4 starts in 24 h, never two with one `[area: x]`, no count cap. Usage limits are silent; only a start failing for 6 h becomes a PC note. 'go' in the control chat is the fallback. Whoever sees a `[wait:]` signal met removes the mark.
+- `[small]` on a task's first line = small fix or check: started on Sonnet (Opus if that chat doesn't finish).
 
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 - 2026-12-11 07:16 the Arrow Up fix for claude.ai is installed on your PC but untested: try Arrow Up in claude.ai and say if it works
