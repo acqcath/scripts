@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 00:50 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 01:06 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,11 +8,10 @@ Updated Fri 00:50 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-Nothing running.
+- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Fri 01:05 ET, done by about Fri 02:05 ET.
 
 ## Queued next
 
-- **all** · task 69 (ready): Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…
 - **all** · task 79 (waiting): SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
