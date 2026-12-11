@@ -142,7 +142,17 @@ export const persHistory = (lines) => {
 };
 
 // ----- Model: counts over a set of finished units -----
+// v360 (audit P1): one width per history (persModel runs once per sitting in a replay and per shadow run; the vectors
+// are the same each time), recomputed only when that Map's size changed
+const KW = new WeakMap();
 const kernelWidth = (vec) => {
+  const c = KW.get(vec);
+  if (c && c.n === vec.size) return c.h;
+  const h = kernelWidth0(vec);
+  KW.set(vec, { n: vec.size, h });
+  return h;
+};
+const kernelWidth0 = (vec) => {
   const vs = [...vec.values()].slice(-300); // cost bound: the newest 300 searches
   if (vs.length < 3) return null;
   const nn = vs.map((a, i) => { let b = Infinity; vs.forEach((c, j) => { if (j !== i) b = Math.min(b, 1 - dot(a, c)); }); return b; }).filter((d) => d > 1e-6).sort((a, b) => a - b);
@@ -355,7 +365,20 @@ export const persQuick = () => (PERSONAL && PQUICK.size ? { has: (d) => quickHas
 export const _persQuickSet = (a) => { PQUICK = new Set(a || []); };
 const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
 const persLines = () => persLogLines().concat(histLines());
-const persLogLines = () => { try { return fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }); } catch { return []; } };
+// v360 (audit P1): the log is append-only between caps, so only the text after the last parsed newline is parsed again;
+// a log that no longer starts with the cached text (cap rewrite, new file) is parsed whole
+let PLT = "", PLP = [];
+const parseLine = (l) => { try { return JSON.parse(l); } catch { return null; } };
+const persLogLines = () => {
+  try {
+    const t = fs.readFileSync(persLog(), "utf8");
+    if (!(PLT && t.startsWith(PLT))) { PLT = ""; PLP = []; }
+    const end = t.lastIndexOf("\n") + 1, add = t.slice(PLT.length, end);
+    if (add) { for (const l of add.split("\n")) if (l) PLP.push(parseLine(l)); PLT = t.slice(0, end); }
+    const tail = t.slice(end);
+    return tail ? PLP.concat([parseLine(tail)]) : PLP.slice();
+  } catch { PLT = ""; PLP = []; return []; }
+};
 let PRUN = null;
 export const persShadow = () => {
   if (!PERSONAL) return Promise.resolve(null);
