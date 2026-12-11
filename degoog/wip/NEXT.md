@@ -56,6 +56,7 @@
 115. [area: audit] AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 116. [area: audit] AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 117. [area: audit] AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
+118. [area: audit] AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 
