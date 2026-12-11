@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 23:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 00:37 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Updated Thu 23:33 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 23:17 ET, done by about Fri 00:17 ET.
+- Task 85: BUILD Top box round 5, category cards (weather done v299; stocks done v303; sports done v306; converter…. Started Fri 00:36 ET, done by about Fri 01:36 ET.
 
 ## Queued next
 
@@ -35,7 +35,7 @@ Updated Thu 23:33 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Thu 23:33 ET, version v324.
+Last status post Fri 00:33 ET, version v324.
 
 ## Measurements
 
