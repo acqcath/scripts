@@ -470,6 +470,15 @@ export const routes = [
     },
   },
   {
+    // task 69 slice 10 (i): the scores of this search's own rank run, for a first load that missed rankWait (page/02 relLate)
+    method: "get",
+    path: "/rel",
+    async handler(req) {
+      const g = await relBundle((new URL(req.url).searchParams.get("q") || "").slice(0, 300));
+      return jsonOut({ r: g ? g.u.map((u, i) => [u, g.rel[i]]).filter((x) => typeof x[1] === "number") : null });
+    },
+  },
+  {
     // task 69 slice 9: a search's video channels the results didn't carry, waited for (server/11 chFor, page/03 vidLate)
     method: "get",
     path: "/ch",

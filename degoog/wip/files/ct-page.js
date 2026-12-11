@@ -1,5 +1,5 @@
-// clean-titles v321
-const CT_VER = "v321";
+// clean-titles v322
+const CT_VER = "v322";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2944,12 +2944,32 @@ const aiAbout = (p) => FOLD == null || p > FOLD;
 // picture's short title may score lower overall): those keep the word rule only.
 const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
 let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
+// Task 69 slice 10 (i; Alex 2026-12-10: same input -> same page): a first load whose reranker missed rankWait has no
+// verdicts on the results (a reload reads them from the server's cache and folds). The page asks /rel once per search
+// (the same run's scores, waited for fully); when they arrive the results are judged again with them, so the first
+// load ends the way a reload draws it. Folds only more, never shows a folded result again.
+const RL = { key: "" };
+const relLate = (fresh) => {
+  const key = searchId();
+  if (RL.key === key || curType() !== "web" || fresh.some((el) => AIW.has(aiKey(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || "")))) return;
+  RL.key = key;
+  let q = ""; try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
+  if (!q || new URL(location.href).searchParams.get("page") > 1) return;
+  bridge("rel", { q }).then((j) => {
+    if (searchId() !== key || !j || !Array.isArray(j.r)) return;
+    for (const [u, p] of j.r) if (typeof p === "number") AIW.set(aiKey(u), { p, best: null });
+    RP = { key: "", n: 0, rel: [], core: null, txt: [] };
+    for (const el of document.querySelectorAll("#results-list > .result-item")) relPlanned.delete(el);
+    safe("rel", relPass);
+  }, () => {});
+};
 const relPass = () => {
   const list = document.getElementById("results-list");
   if (!list) return;
   const fresh = [...list.children].filter((el) => el.classList.contains("result-item") && !relPlanned.has(el));
   if (!fresh.length) return;
   const key = searchId();
+  if (RP.key !== key) relLate(fresh);
   if (RP.key !== key) RP = { key, n: 0, rel: [], core: null, txt: [] };
   // Forums: every thread stays (the user, v142); its own fold is per community (forumPass)
   if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
