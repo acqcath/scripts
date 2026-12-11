@@ -180,3 +180,4 @@ answered in the GATE line before release. Same hook: one merged release per sess
 | v337 | Task 98: release.sh push from a detached checkout | small: one-token fix | push refspec HEAD:refs/heads/$v | none | next release from a detached checkout pushes |
 | v338 | Task 100: report box toggles (Brainstorm / Fix now) replace the 4 chips; each report also carries glance-box text, unshown fields, server WHY log; success = tests pass | small: one box's controls + extra report fields | none | none |
 | v339 | Task 97: control start loads fewer characters (56.5k+ -> 10-13k) | small: one print command reusing status.py; CONTROL.md split into start + rest | none | Alex says the control reply misses something |
+| v340 | Task 109: done-by times in ctl.sh/STATUS.md use real run lengths (lane_log regex + claim commit time) | small: two regex/lookup fixes in status.py, one test | none | none |
