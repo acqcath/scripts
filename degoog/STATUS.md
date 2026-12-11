@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 18:50 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 19:10 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Updated Thu 18:50 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 18:50 ET, done by about Thu 19:50 ET.
+Nothing running.
 
 ## Queued next
 
@@ -24,14 +24,14 @@ Updated Thu 18:50 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 19:09 ET · v319 · UTC task 69: slice 9 not built: channel re-stack unverifiable headless, route written in task 69
+- Thu 18:59 ET · v319 · UTC task 69: slice 8: a team's score slower than the results holds the sports card's spot instead of dropping the card until a reload
 - Thu 18:32 ET · v318 · UTC task 85: Round 5 slice 9: flight card + Settings 'Flight status key' (AeroDataBox/RapidAPI, flight number only; no key = no card); 152 px in every state at 390/1280; reply shape unprobed: watch feed WHY.flt…
 - Thu 17:54 ET · v317 · UTC task 85: Round 5 slice 8: package card for npm / PyPI / crates: latest version in value size + release age, license, install command with Copy, weekly downloads (crates: 90 days), repo; one size 144 px in…
 - Thu 17:27 ET · v231 · UTC task 18: release 4: the live-data part (top box + AI answers with AI on, product panels) is the same work tasks 21/41/69/82/83/85 own and each waits on its own feed numbers; sandbox can't reach engines (403)…
 - Thu 17:20 ET · v314 · UTC task 85: Round 5 slice 7: film card Ratings line off IMDb/RT/Metacritic result pages' own data; feed WHY.flm; where-to-watch icons open
 - Thu 17:16 ET · v316 · UTC reports (updateIssue 22:12 UTC, no ⚑): the 1 FAIL row was cut on the PC by autoupdate-job.ps1 Tail before v298's server-side issueCut; Tail now keeps FAIL rows; which row failed is unknown, the next self-check shows it; ntfy 429 = known…
 - Thu 17:09 ET · v315 · task 69: slice 7: sameness check for reload / slow network / resize / background / tap twice at 390/1280/1920, run by release.sh; found late sports card
-- Thu 16:56 ET · v313 · UTC task 85: Round 5 slice 6: "Top recipes" card: 3 recipes from the top pages' own Recipe data (site icon, name, rating, time, calories), tap opens + lights the result; shows on recipe searches instead of the AI…
-- Thu 16:37 ET · v312 · UTC task 86: slice e: the page no longer re-groups a Preferred/Lowered site the server already scored, so the bounded +-8 decides; taps since the search and SEO lowering still group; open: (c) cross-encoder…
 
 ## PC
 
