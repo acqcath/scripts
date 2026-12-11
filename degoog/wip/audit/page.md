@@ -1,6 +1,5 @@
 # audit: page (files/page/01-11, inline.js, ct-wait.js)
-Read so far (every line): ct-wait.js, page/01-base.js .. 09-answers.js (all). Last read: 09-answers.js:1491 (end).
-Not yet: 10-panels, 11-init, inline.js.
+Read: every line of ct-wait.js, page/01-base.js .. 11-init.js and inline.js (6,297 lines). Not verified by running: timings (B5), wheel speed (B10), heap growth (B2, S9).
 
 ## Dead code / closed experiments
 - D1 (proved) Forums "step" fold: 02-list.js:340,357-370 (`f.step` branch in foldPass, ~14 lines). foldPass is Web-only (listPass returns on !webTab,
@@ -104,9 +103,9 @@ Not yet: 10-panels, 11-init, inline.js.
   console error each time) and a not-found package card is never removed; for the intended case the test must be `CT.pkgQuery(curQ()).soft` (pkgQuery returns {eco,n,cmd,soft},
   answers.js:1628). Effect: a "soft" package search ("lodash install"-style wording) whose registry says not-found keeps a "not found" card instead of vanishing. S, one word.
   (tests: page.test.js has no case for pkgFill with nf; add one.)
-- D10 (proved) dead: `AI_WORDS` (09:11, defined, never referenced; its comment :9-10 describes the pre-v140 rule that the next function overrides), `aiFb` (:98 `() => {}`,
-  called at :71), `slotLines()` (:28, a function returning the constant 4, used 4x), `globalThis.CT_NOSNIP` (:1395, set nowhere in repo incl. tests; CT_SLOT_MS is set by
-  page.test.js:1356, keep). S
+- D10 (proved) dead: `aiFb` (09:98 `() => {}`, called at :71), `slotLines()` (:28, a function returning the constant 4, used 4x), `globalThis.CT_NOSNIP` (:1395, set nowhere in repo incl.
+  tests; CT_SLOT_MS is set by page.test.js:1356, keep). Stale: the comment at :9-10 (the "AI only where wording asks" rule) is overridden by aiWanted (:13-18, v140); AI_WORDS (:11) is NOT dead:
+  its only user is kpWanted (10-panels.js:164), so it now means "don't build a knowledge card for judgement questions": rename it and move it next to kpWanted. S
 - U21 the crosshair of the FX chart and the stock chart is the same code twice: fxHold/fxLet (09:299-324) and stkHold/stkLet (:711-745), each with its own 5 document
   pointer listeners (pointermove/down/leave/up/cancel), so every pointer move runs two closest() lookups. Only the label rewrite differs. One `chartHold(e)` with a per-kind
   `onPoint`. M
@@ -126,3 +125,49 @@ Not yet: 10-panels, 11-init, inline.js.
 - U27 09-answers.js is 1,492 lines = 15 features (AI spot, shaped answers, answer card, converter, FX chart, dictionary, recipes, weather, stocks, sports, package, flight, snippet
   formats, AI answer box, ansPass, only-line). It is one file only because the build concatenates in numeric order. Split by card (09a-ai, 09b-card, 09c-cv, 09d-wx ... ) when U22 is done;
   nothing else needs it. L (mechanical)
+
+## Added by 10-panels, 11-init, inline.js
+- B10 (unproven, needs one headless check) wheel over a sideways row can scroll at double speed: `edgeRow` (01-base.js:121-126, on the row, scrollLeft += deltaY + preventDefault, no stopPropagation) AND the
+  window-level handler 10-panels.js:462-471 (sideRow(ev.target) = the same row; scrollLeft += d; it never checks `ev.defaultPrevented`). Both run for the meanings row (meanRow -> edgeRow, 10:120).
+  Check: test/headless/run.cjs:326 wheels over the meanings row; assert `scrollLeft` moved by exactly deltaY. Two implementations of one behaviour (U29): keep the window one (finds any row by computed style),
+  drop edgeRow's wheel part. S
+- B11 (BUG in dead code, proved) inline.js:81 (the early listener's `read`): `if(x&&x.ctPers&&x.url&&!GO())`: `GO` is defined nowhere (the early script's helper is lowercase `go`; grep `\bGO\b` finds only this use). If
+  a result ever carried ctPers this throws ReferenceError and aborts reading the whole answer (AI verdicts, channels...). It never fires because the server emits no `ctPers` (grep -w ctPers files/server: 0 files):
+  the Personalized-order feature (v167, page-side order) went in task 88. So: dead, and wrong if revived. Remove `__ctPERW` (inline.js:71 comment, :80 clear, :81 branch). S
+- D11 (proved) 10-panels.js:442-445: the comment "Tab row: degoog redraws its tabs..." sits above `let tabNow = ""`; the code it describes is tabKeep in 11-init.js:3-26 (which writes tabNow at :15). Declare `tabNow` in 11 with tabKeep. S
+- D12 inline.js (the name): it no longer holds any inline script; since v335 it is the installer's patch script (runs in the container, patches ten places of degoog's source, writes content-named files). Its first
+  comment (:8-10) says so. Rename (`patch-degoog.js`) and the build/installer references. S
+- U28 "who owns the top box / is this search another card's": decided in 6 places with six different conditions: kpWanted (10:163-167), kpAny (10:170), 04-early.js:232 (`!CT.answer` for Wikidata) and :254 (sports guard,
+  a 9-term chain), aiWanted (09:13-18, `!bangFor`), the nosnip gate (09:1395, 8 terms) and vsPass. Each new card (weather, stock, dict, pkg, flight, recipes; Round 5) added one more term to each. One `ownerOf(q)` that
+  returns the card kind (or none), computed once per search (CT side, testable), and the six call sites read it. M, and the biggest correctness lever on this slice (a card that shows when another one should have won).
+- U29 wheel-to-sideways twice (B10); `edgeRow`'s scroll mask and `sideRow`'s drag are separate features. S
+- U30 11-init.js:101-117 (`init`) and :120-132 (the MutationObserver) are two hand-typed pass lists that have drifted: init runs `glance` BEFORE `ansPass` (:106), the observer runs it LAST (:129); init lacks
+  previewPass, aiPass, skelLearn; the observer lacks tabrescue/fixed (fine) and runs thumbs/skeleton/usage only on added nodes (init: whole body). Order inside a pass matters (cards "in the same pass"). One list
+  `PASSES = [[name, fn, when], ...]` used by both, with the intentional differences written as data. M (risk: ordering; the existing page tests + headless cover it).
+- U31 inline.js: the page-side copy of the early listener's answer reader (01-base.js:67-80, the `!globalThis.__ctEarly` branch) cannot run in the browser (the early script always sets __ctEarly=1 first, inline.js:85);
+  it exists for page.test.js, which loads page/ without the early script. Two readers of the same fields (AIW, PUBW, caps at 3000/1000); the early one has 14 `globalThis.__ct*W` maps, each with its own
+  `||(globalThis.X=new Map())` and its own cap loop (6 copies of `if(m.size>3000)Array.from(m.keys()).slice(0,1000)...`). Either make the page tests load the real early script, or make the page script the only reader. M
+- U32 the ten degoog source patches in inline.js (:26-43 public cache, :133-153 settings, :154-166 shortcuts, :170-186 results hook, :190-200 pre hook, :204-214 query hook, :218-227 image proxy, :232-245 google order,
+  :252-266 hedge, :272-278 anubis, :282-289 columns) repeat one shape: read file, if marker present say "in place", else regex/str match exactly once, write, log, else log "degoog's code changed, not patched". Eleven
+  copies of the boilerplate. One `patch(file, marker, find, repl)`; also gives one place to report "N patches not applied" to the status feed, which today nothing does (grep `not patched` finds only the install log text).
+  A degoog update that moves a line silently turns a feature off (results hook off = no AI scores, no shaped answers) and only the installer log says so. M, and valuable: a missing patch is invisible today.
+- S11 11-init.js:141 a second whole-body subtree MutationObserver (`watch`) only to find five ids for a ResizeObserver, next to the main one (:119). Fold into the main pass (one `getElementById` x5). S
+- S12 11-init.js:143-144 `scrollend` and a 150 ms debounced `scroll` both call atTop; on browsers with scrollend the second is redundant (keep for Safari<17). Feature-detect `"onscrollend" in window`. S
+- S13 each mutation batch runs ~38 `safe()` passes (11:120-132); PASS_MS (per search, in every ⚑) already measures them. Nothing here is proven slow; the first thing to read in a ⚑ `passes` field. No change proposed
+  without a measured top-3.
+- X1 one-time DuckDuckGo switch (11-init.js:172-192): writes degoog's IndexedDB once per browser. Comment says "measured on this server". Could instead be the server-side default of the engine (degoog settings seed);
+  unproven whether degoog exposes one. Low value, S.
+
+## Verified and found fine (so nobody re-checks)
+- ct-wait.js (76 lines): idle/update/timer/signin/reports logic is consistent with its header; the unclearable `dog` timeout on a non-ok answer is harmless (process exits on result).
+- 01-base.js bridge/relay path (`post`, `bridgeReq` keepalive limit 60000 vs 64 KB) is right; `urlId`/`searchId` fix v105 holds; `cleanTitle0` has tests (page.test.js).
+- 02-list.js relPass/relLate/ufCheck (the v221 "write only when changed" rule is followed everywhere checked: ufRow.lab, forumLab, meanBox).
+- 04-early.js typo-fix pipeline (`extras`): `dkey`, ct-dym cache (50), `nearWord` bound: logic consistent. 05 saveSite/outbox contract (""/null/string) consistent with OUT_SEND.
+- 07-layout.js topGap: reads before writes, one re-measure guard (`gapAgain`), gapSkip conservative.
+
+## Counts
+bugs/risks 11 (B1-B11; B9, B11 proved; B5, B10 need a run), dead code 12 (D1-D12), duplicates/unity 32 (U1-U32), speed/structure 13 (S1-S13, X1).
+Top 3 for Alex: (1) pkgFill uses the flight check (B9: not-found package cards stay, console error each time); (2) six places decide which card owns the top box (U28) and 11 hand-copied patch blocks whose silent failure turns features off (U32);
+(3) the ⚑ layout snapshot's overlap check is quadratic with style reads (B5): measure on a phone before ⚑ gets slower as pages grow.
+
+COMPLETE
