@@ -92,6 +92,74 @@ export const navDist = (name, site) => {
   if (l === name) return 0;
   return name.length >= 6 ? lev(name, l) : 9;
 };
+export const regDomain = (host, psl) => {
+  host = String(host || "").toLowerCase().replace(/\.$/, "");
+  if (!host || /^[\d.]+$/.test(host) || host.includes(":")) return host;
+  // No list (the static file failed to load): the host itself, minus www./m. - never guess a suffix, since the bare
+  // default rule would make "co.uk" one site
+  if (!psl) return host.replace(/^(?:www\d?|m)\./, "");
+  const L = host.split(".");
+  let n = psl, sfx = 1; // number of labels in the longest matching suffix
+  for (let i = L.length - 1, d = 1; i >= 0 && n; i--, d++) {
+    const lab = L[i];
+    if (n["!" + lab]) { sfx = d - 1; break; }
+    const next = n[lab] || n["*"];
+    if (!next) break;
+    if (next.$) sfx = d;
+    n = next;
+  }
+  return sfx >= L.length ? host : L.slice(L.length - sfx - 1).join(".");
+};
+const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
+const DATE_RE = new RegExp(`^\\s*(${MON} \\d{1,2},? \\d{4}|\\d{1,2} ${MON},? \\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4}|\\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today)\\s*(?:\\.\\.\\.|…|—|–|-|·|:)\\s*`, "i");
+export const cleanSnippet = (s) => {
+  let t = String(s || "").replace(/\s+/g, " ").trim();
+  let date = "";
+  const m = DATE_RE.exec(t);
+  if (m && t.length > m[0].length + 8) { date = m[1]; t = t.slice(m[0].length); }
+  t = t.replace(/^(?:\.\.\.|…)\s*/, "").replace(/\s*(?:\.\.\.|…)\s*(?:\.\.\.|…)+/g, " … ").replace(/\s+(?:\.\.\.|…)$/, "…").replace(/\.\.\./g, "…").trim();
+  return { date, text: t };
+};
+export const titleKey = (t) => String(t || "").toLowerCase()
+  .replace(/\s*[|–—·:-]\s*(?:page|part)\s*\d+(?:\s*of\s*\d+)?\s*$/, "").replace(/\((?:page|part)\s*\d+\)/g, "")
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const staleBest = (title, now) => {
+  if (!/\b(?:best|top \d+)\b/i.test(title)) return false;
+  const d = new Date(now), y = d.getFullYear();
+  const years = (title.match(/\b20\d\d\b/g) || []).map(Number);
+  return years.length > 0 && Math.max(...years) < (d.getMonth() >= 2 ? y : y - 1);
+};
+const PAPER_HOST = /(?:^|\.)(?:arxiv\.org|openreview\.net|acm\.org|ieee\.org|springer\.com|doi\.org|semanticscholar\.org|researchgate\.net|aclanthology\.org)$|^(?:papers|proceedings)\.|\.edu$|\.ac\.[a-z]{2}$/;
+const snipWords = (t) => {
+  const w = cleanSnippet(t).text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 2).slice(0, 30);
+  w.pop();
+  const out = new Set();
+  for (let i = 0; i + 2 < w.length; i++) out.add(`${w[i]} ${w[i + 1]} ${w[i + 2]}`);
+  return out;
+};
+const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / Math.min(a.size, b.size); };
+export const seoSigns = (items, psl, now = Date.now()) => {
+  const seen = new Set(), hit = {}, firstTitle = new Map();
+  const add = (d, why) => { (hit[d] ||= []).includes(why) || hit[d].push(why); };
+  for (const it of items) {
+    let h = "";
+    try { h = new URL(it.url).hostname.toLowerCase(); } catch { continue; }
+    const d = regDomain(h, psl), title = String(it.title || "");
+    seen.add(d);
+    if (it.mass) add(d, "mass");
+    if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
+    // Same long title and mostly the same snippet as a result already shown from another site: a copy (the first
+    // is taken as the original). Paper hosts are left out: the same paper is often on several of them, all genuine.
+    const k = titleKey(title), w = snipWords(it.snippet);
+    if (k.split(" ").length >= 5 && !PAPER_HOST.test(h)) {
+      const o = firstTitle.get(k);
+      if (!o) firstTitle.set(k, { d, w });
+      else if (o.d !== d && overlap(o.w, w) >= 0.4) add(d, "copy");
+    }
+  }
+  return { seen: [...seen], hit };
+};
 export const DICT_SITE = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com|dictionary\.reverso\.net|powerthesaurus\.org|thesaurus\.plus|etymonline\.com|abbreviations\.com|acronymfinder\.com|allacronyms\.com|rhymezone\.com|forvo\.com|learnersdictionary\.com|ahdictionary\.com|dictionary\.apa\.org|spellcheck\.net|wordsmyth\.net|wordnik\.com|lexilogos\.com)$/i;
 // Titles that are a dictionary entry whatever the site ("Useing or Using - Which Spelling Is Correct?", "Under meaning in
 // Hindi"). Narrow on purpose (a drop can't be undone by a tap): not bare "definition", "spelling" or "meaning of" (High
@@ -392,11 +460,13 @@ const mirrorFile = () => `${DIR}/sites-mirror.json`;
 const readMirror = () => { try { const j = JSON.parse(fs.readFileSync(mirrorFile(), "utf8")); return j && typeof j === "object" && !Array.isArray(j) ? j : null; } catch { return null; } };
 let _sitesQ = Promise.resolve();
 const queueSites = (fn) => (_sitesQ = _sitesQ.then(fn).catch(() => {}));
-const showSites = async (dg, sites) => { await dg.setSettings(SID, { sites: rowsOfSites(sites) }); fs.writeFileSync(mirrorFile(), JSON.stringify(sites)); };
+// Task 88: the Settings list shows Hide only; stored Prefer/Lower rows stay in degoog's score list untouched (unapplied)
+export const hideOnly = (sites) => Object.fromEntries(Object.entries(sites || {}).filter(([, c]) => c === "hide"));
+const showSites = async (dg, sites) => { const h = hideOnly(sites); await dg.setSettings(SID, { sites: rowsOfSites(h) }); fs.writeFileSync(mirrorFile(), JSON.stringify(h)); };
 // The Settings list shows these sites from now on (after a page load read the lists)
 export const mirrorTo = (sites) => queueSites(async () => {
   const m = readMirror();
-  if (m && sameSites(m, sites)) return;
+  if (m && sameSites(m, hideOnly(sites))) return;
   const dg = await degoog();
   if (dg) await showSites(dg, sites);
 });
@@ -404,7 +474,7 @@ export const mirrorTo = (sites) => queueSites(async () => {
 export const sitesFromSettings = (raw) => queueSites(async () => {
   const dg = await degoog();
   if (!dg) return;
-  const rows = sitesOfRows(raw), m = readMirror();
+  const rows0 = sitesOfRows(raw), m0 = readMirror(), rows = rows0 && hideOnly(rows0), m = m0 && hideOnly(m0);
   if (rows && m && !sameSites(rows, m)) {
     const delta = {};
     for (const d of new Set([...Object.keys(rows), ...Object.keys(m)])) if ((rows[d] || "normal") !== (m[d] || "normal")) delta[d] = rows[d] || "normal";
@@ -414,7 +484,7 @@ export const sitesFromSettings = (raw) => queueSites(async () => {
     if (next.score !== (lists.domainScoreList || "")) await dg.writeDomainList("domainScoreList", next.score);
   }
   const now = await dg.readDomainLists();
-  const sites = sitesFromLists(now.domainBlockList, now.domainScoreList);
+  const sites = hideOnly(sitesFromLists(now.domainBlockList, now.domainScoreList));
   // Shown back as the lists now stand (also tidies a typed "https://www.x.com/page" to "x.com")
   if (!m || !rows || !sameSites(m, sites) || !sameSites(rows, sites)) await showSites(dg, sites);
 });
@@ -4316,7 +4386,7 @@ export const persSet = (on) => {
 
 const PERS_GATE = () => `${persDir()}/gate.json`;
 // A Prefer/Lower site rule or a picture puts a result in its own tier (googleLead): the logged order keeps it
-export const persTier = (r) => { if (r && r.visual) return -1; const d = r && typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0; return d > 0 ? 0 : d < 0 ? 2 : 1; };
+export const persTier = (r) => (r && r.visual ? -1 : 1); // task 88: site rules no longer make tiers, pictures still do
 const persHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const WIKI = /(^|\.)wikipedia\.org$/;
 
@@ -5490,30 +5560,28 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // The user wants Google's big-data ranking, not degoog's vote count: Google (Startpage) found the right explainer
 // first while degoog's merge (+5 for each extra engine that has a result) let pages two engines agreed on outrank it.
 // With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
-// Google's order; the other engines' results only fill in after them, in degoog's order. Site rules still win (a
-// preferred site above, a lowered one below: ctBase = score before them), pictures stay first as degoog has them, and
-// a search Google didn't answer keeps degoog's order. The answer AI only folds off-topic results (page relPass),
+// Google's order; the other engines' results only fill in after them, in degoog's order. Pictures stay first as degoog
+// has them, and a search Google didn't answer keeps degoog's order (both without site rules since task 88). The answer AI only folds off-topic results (page relPass),
 // it never reorders.
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
 // v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
 // "something borrowed blooms" had 2 reddit threads above the brand's own site, and the ranking check (rk.nav, 2026-12-07)
 // had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
-// has that site in its own top 3, so a look-alike name deep in the list never jumps up; not a site you Lowered or an
-// anti-SEO-listed one; pictures stay first. Its first result moves; the rest of the order is unchanged.
-// v300 (NEXT task 86, GATE v300): ONE score per result replaces the tier + navLead layers. Lower = better, in "positions":
-// engine position (Google's own; results Google did not rank follow in degoog's order after the last Google one), minus a
-// small agreement term (1 per other engine that has it in its top 10, never the old +5 votes), minus the site-name bonus
-// when the search IS that site (an engine had it top 3), plus quality priors (anti-SEO listed, social profile, page says
-// it is no longer updated), and Alex's Prefer/Lower as bounded terms (PREF positions): they move a result that far, so
-// relevance can still beat a rule. Pictures stay first. ctWhy (kept on the result) says which terms moved it.
-export const LEADW = { pref: 8, nav: 12, agree: 1, seo: 8, social: 5, stale: 4 };
-// v305 (NEXT task 86 slice a, GATE v305): the search's INTENT is a score term. Alex's 'desmos' flag: forum threads sat
-// above the site and the answer. Forums only when asked: a forum thread (MT_KIND.forums: reddit, Stack Exchange, Quora,
-// forum.* hosts, thread paths) moves FORUMW[intent] positions: down on nav/fact/buy/topic searches, not at all on
-// how-to (Q&A threads answer those), up a little on opinion searches ('best', 'vs', 'worth it', 'reddit'). The site the
-// search names is never moved by it. queryIntent is pure words (nav also needs leadScore's engine top-3 check).
-export const FORUMW = { nav: 8, fact: 5, product: 3, other: 3, howto: 0, opinion: -2 };
+// has that site in its own top 3, so a look-alike name deep in the list never jumps up; pictures stay first. Its first result moves; the rest of the order is unchanged.
+// v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
+// task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v329) replayed each alone on test/replay.js (14 searches
+// incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
+// 62/84 vs 56/84 = gain). The named-site lift clearly helped (12/14 vs Google's 8/14); agreement (4/14), forum (9/14,
+// wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
+// deleted. Kept although the replay can't judge them (Alex 06:55 UTC: anti-SEO "never be dropped"; a push the replay
+// never exercises is no proof): anti-SEO (public lists, sites auto-Lowered from your searches, this page's own signs:
+// copies, stale "best 20XX" lists, the model's mass-produced verdict), applied ONCE here, and the reranker term (relLead).
+// Order = Google's own positions; results Google didn't rank follow in degoog's merge order WITHOUT site rules
+// (ctBase, the score before your stored Prefer/Lower: those are kept in degoog's list but no longer applied).
+// Hide is degoog's own filter. Pictures stay first. ONE place decides order: here; the page never reorders.
+export const LEADW = { nav: 12, seo: 8 };
+// Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
 const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
 const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
 const I_BUY = /\b(buy|price|prices|cheap|cheapest|deals?|discount|coupon|for sale|shop|order online)\b/;
@@ -5527,53 +5595,48 @@ export const queryIntent = (q, nav = false) => {
   if (I_FACT.test(s)) return "fact";
   return "other";
 };
-const isForum = (r) => { try { return MT_KIND.forums(r); } catch { return false; } };
-const LEAD_SOCIAL = /(^|\.)(facebook|instagram|linkedin|x|twitter|tiktok|pinterest)\.com$/i;
-const STALE = /\b(no longer (updated|maintained|supported|active)|has been discontinued|is discontinued|archived page|this page is outdated)\b/i;
 const leadHost = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
+const engPos = (r) => (r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v) : []);
 export const leadScore = (rs, q = "") => {
   const nav = q ? navName(q) : "";
   const named = (h) => !!nav && h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
   const gs = rs.map(gPos), maxG = Math.max(-1, ...gs.filter((g) => g != null));
-  const pos = (r) => (r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v) : []);
-  const navBest = new Map();
-  if (nav) rs.forEach((r) => { const h = leadHost(r), p = pos(r); if (h && named(h) && !r.visual && p.length) navBest.set(h, Math.min(navBest.get(h) ?? Infinity, ...p)); });
-  const navSite = [...navBest].filter(([, p]) => p <= 2).sort((a, b) => a[1] - b[1])[0];
-  let ng = 0;
-  const led = maxG >= 0;
-  const intent = queryIntent(q, !!navSite), fw = FORUMW[intent] || 0;
-  return rs.map((r, i) => {
-    const h = leadHost(r), why = [];
-    const d = typeof r.ctBase === "number" && typeof r.score === "number" ? r.score - r.ctBase : 0;
-    const listed = seoListed(r.url) && d <= 0;
-    let e = !led ? i : gs[i] != null ? gs[i] : maxG + 1 + ng++;
-    const others = r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => !GOOGLE.test(k) && typeof v === "number" && v < 10 && !/image|news|video/i.test(k)).length : 0;
-    if (led && others && gs[i] != null) { e -= LEADW.agree * Math.min(others, 2); why.push("agree"); }
-    if (d > 0) { e -= LEADW.pref; why.push("pref"); } else if (d < 0) { e += LEADW.pref; why.push("low"); }
-    if (listed) { e += LEADW.seo; why.push("seo"); }
-    const isNav = navSite && h === navSite[0] && !listed && d >= 0;
-    if (isNav) { e -= LEADW.nav; why.push("nav"); }
-    else if (LEAD_SOCIAL.test(h) && !named(h)) { e += LEADW.social; why.push("social"); }
-    if (!isNav && STALE.test(`${r.title || ""} ${r.description || ""}`)) { e += LEADW.stale; why.push("stale"); }
-    const forum = q && fw && !r.visual && !named(h) && isForum(r);
-    if (forum) { e += fw; why.push(fw > 0 ? "forum-" : "forum+"); }
-    return { r, i, e, g: gs[i], listed, why, nav: isNav, intent, forum };
-  });
+  // The named site: some engine (any) has it in its own top 3, so a look-alike deep in the list never jumps (v211)
+  let navSite = "", navP = 3;
+  if (nav) rs.forEach((r) => { const h = leadHost(r); if (h && !r.visual && named(h)) for (const p of engPos(r)) if (p < navP) { navP = p; navSite = h; } });
+  // Not ranked by Google: degoog's merge order without your stored site rules (ctBase), then the merge order itself
+  const base = (r) => (typeof r.ctBase === "number" ? r.ctBase : typeof r.score === "number" ? r.score : 0);
+  const rest = rs.map((r, i) => i).filter((i) => gs[i] == null);
+  if (rest.some((i) => typeof rs[i].ctBase === "number" && typeof rs[i].score === "number" && rs[i].ctBase !== rs[i].score)) rest.sort((a, b) => base(rs[b]) - base(rs[a]) || a - b);
+  const fill = new Map(rest.map((i, k) => [i, maxG + 1 + k]));
+  const intent = queryIntent(q, !!navSite);
+  // Anti-SEO, once, here (the page no longer moves anything): a listed site always; with "Lower SEO junk automatically"
+  // on, a site auto-Lowered from your searches and this page's own signs (core seoSigns, as the page used to judge them)
+  let sig = {}, auto = new Set();
+  if (SEO_ON) {
+    try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).hit; } catch {}
+    try { auto = new Set(autoList()); } catch {}
+  }
+  const seoOf = (r) => { const h = leadHost(r), d = regDomain(h, null); return !r.visual && (seoListed(r.url) || auto.has(d) || auto.has(h) || !!(sig[d] && sig[d].length)); };
+  const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent, listed: false }));
+  for (const x of ks) if (seoOf(x.r)) { x.e += LEADW.seo; x.listed = true; x.why.push("seo"); }
+  // Only the named site's best-placed result moves up; the rest of the order is unchanged
+  const nx = navSite ? ks.filter((x) => !x.r.visual && !x.listed && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
+  if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
+  return ks;
 };
 export const googleLead = (result, q = "") => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
   const ks = leadScore(rs, q);
-  const led = ks.some((x) => x.g != null), listed = ks.filter((x) => x.listed).length;
-  if (!led && !listed && !ks.some((x) => x.nav || x.forum)) return false;
-  result.ctIntent = ks[0].intent; // v305: per-search intent (rk per intent reads it; never the words)
-  // Google didn't answer: degoog's order (its own index) is the base position (leadScore)
+  result.ctIntent = ks[0].intent; // per-search intent (rk per intent reads it; never the words)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
-  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; x.r.ctPref = x.why.includes("pref") ? "prefer" : x.why.includes("low") ? "lower" : undefined; return x.r; });
-  if (ks.some((x) => x.nav) && result.results.map((r) => r.url).join("\n") !== before) NAVL.n++;
-  if (listed && result.results.map((r) => r.url).join("\n") !== before) SEOL.moved += listed;
-  return led;
+  result.results = ks.map((x) => { x.r.ctWhy = x.why.length ? x.why.join(",") : undefined; x.r.ctE = x.e; return x.r; });
+  const after = result.results.map((r) => r.url).join("\n");
+  if (ks.some((x) => x.nav) && after !== before) NAVL.n++;
+  if (after !== before) SEOL.moved += ks.filter((x) => x.listed).length;
+  return ks.some((x) => x.g != null);
 };
 // v301 (NEXT task 86 slice 2c, GATE v301): the reranker enters the one score as a per-search RELATIVE term. Raw ctRel sat at
 // 0.97-1.0 on 30/30 'desmos' results, so the odds scale (logit) is used and each result is judged against the median of
@@ -6615,8 +6678,8 @@ export default {
     { key: "showQuickView", label: "Quick view", type: "toggle", default: true, description: "In each result's menu: the page's recipe, steps, facts or first paragraphs, read by your server when you tap." },
     { key: "showStars", label: "Ratings on recipe and review results", type: "toggle", default: true, description: "Rating and time on the first results' source line (your server reads those pages after the results are drawn)." },
     { key: "showArchive", label: "Archived copy", type: "toggle", default: true, description: "In each result's menu: open a saved copy (archive.today, Wayback Machine, Ghostarchive), looked up when you tap." },
-    { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Prefer: moved up, no 2-per-site limit. Lower: moved down. Hide: never shown. Same list as Prefer / Normal / Lower / Hide in each result's menu, kept in degoog's own block and score lists.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["prefer", "normal", "lower", "hide"], optionLabels: ["Prefer", "Normal", "Lower", "Hide"], default: "prefer" }] },
-    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, stale \"best 20XX\" lists, or that the AI model judged mass-produced SEO content (checked after the search, so it never slows one) move down on that page. With Personalized results on, a site that shows these signs on most of its recent appearances is also set to Lower, marked auto in the result menu, and goes back to Normal by itself when it stops. Only Lower, never Hide, and your own choice for a site always wins." },
+    { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Hide: never shown. Same list as Show / Hide in each result's menu, kept in degoog's own block list. Results come in Google's order (task 88): sites you once set to Prefer or Lower stay saved in degoog's score list but no longer move anything.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["hide", "normal"], optionLabels: ["Hide", "Show"], default: "hide" }] },
+    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, stale \"best 20XX\" lists, or that the AI model judged mass-produced SEO content move down, and so do sites on public anti-SEO lists. With Personalized results on, a site that shows these signs on most of its recent appearances is lowered on every search, and goes back by itself when it stops. Never hidden; Hide in a result's menu always wins." },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
     { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],

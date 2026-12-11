@@ -909,24 +909,17 @@ test("page M5: opening a result sends only its block kind (no address) for the l
   expect(off.win.localStorage.getItem("ct-qvs")).toBe(null);
 });
 
-test("page M1: anti-SEO with Personalized results off judges this page alone: a stale list moves down here, nothing sent", async () => {
-  const res = Array.from({ length: 6 }, (_, i) => ({ title: i === 1 ? "The 10 Best Rust Books of 2019 ranked" : `Rust book chapter on ownership ${i + 1}`, url: `https://rb${i}.example.com/rust-${i}`, snippet: "Learn Rust ownership with examples and exercises." }));
-  const calls = [];
-  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: true }) };
-  const a = await run("rust books", { res, calls, store, engines: 40 });
-  await new Promise((r) => setTimeout(r, 10));
-  expect(a.errors).toEqual([]);
-  const order = [...a.document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
-  expect(order[order.length - 1]).toBe("https://rb1.example.com/rust-1");
-  expect(order[0]).toBe("https://rb0.example.com/rust-0");
-  expect(calls.some((c) => c.route === "seo")).toBe(false);
-  // On: the server counts it (sent after the pass), the page leaves the order to the server's lists
-  const c2 = [];
-  const b = await run("rust books", { res, calls: c2, store: { ...store, "ct-show": JSON.stringify({ pers: true }) }, engines: 40 });
-  await new Promise((r) => setTimeout(r, 10));
-  expect(c2.filter((c) => c.route === "seo").length).toBe(1);
-  const o2 = [...b.document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
-  expect(o2[1]).toBe("https://rb1.example.com/rust-1");
+test("page: task 88: the page never moves a result (a stale list stays where the server put it; signs sent only with Personalized on)", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: i === 1 ? "The 10 Best Rust Books of 2019 ranked" : `Rust book chapter on ownership ${i + 1}`, url: `https://rustsite${i}.org/rust-${i}`, snippet: "Learn Rust ownership with examples and exercises." }));
+  for (const show of [{}, { pers: true }]) {
+    const calls = [];
+    const a = await run("rust books", { res, calls, store: { "ct-sites-auto": JSON.stringify({ auto: [], seo: true }), "ct-show": JSON.stringify(show), "ct-sites": JSON.stringify({ "rustsite0.org": "lower", "rustsite5.org": "prefer" }) }, engines: 40 });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(a.errors).toEqual([]);
+    const order = [...a.document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
+    expect(order).toEqual(res.map((r) => r.url));
+    expect(calls.filter((c) => c.route === "seo").length).toBe(show.pers ? 1 : 0); // Personalized on: signs sent for the server to count
+  }
 });
 
 test("page: News -> Web -> News again shows News's results (switching tabs fast left the list empty)", async () => {

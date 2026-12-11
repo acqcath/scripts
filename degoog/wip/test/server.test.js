@@ -40,21 +40,22 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   await srv._sitesIdle();
   expect(writes).toEqual([]);
   const shown = JSON.parse(stored["clean-titles-command"].sites);
-  expect(shown).toEqual([{ site: "pinterest.com", choice: "hide" }, { site: "w3schools.com", choice: "lower" }, { site: "wikipedia.org", choice: "prefer" }, { site: "www.example.org", choice: "hide" }]);
+  // task 88: Hide only; stored Prefer/Lower rows stay in the score list, unshown and unapplied
+  expect(shown).toEqual([{ site: "pinterest.com", choice: "hide" }, { site: "www.example.org", choice: "hide" }]);
   // Start-up / unrelated save with the same rows: lists untouched
   cmd.configure({ sites: stored["clean-titles-command"].sites, showVideos: "false" });
   await srv._sitesIdle();
   expect(writes).toEqual([]);
-  // You edit in Settings: pinterest -> Normal (row deleted), w3schools -> Hide, add a typed address as Prefer
-  const edited = JSON.stringify([{ site: "w3schools.com", choice: "hide" }, { site: "wikipedia.org", choice: "prefer" }, { site: "www.example.org", choice: "hide" }, { site: "https://developer.mozilla.org/en-US/", choice: "prefer" }]);
+  // You edit in Settings: pinterest -> Show (row deleted), w3schools -> Hide; an old-style Prefer row is ignored
+  const edited = JSON.stringify([{ site: "w3schools.com", choice: "hide" }, { site: "www.example.org", choice: "hide" }, { site: "https://developer.mozilla.org/en-US/", choice: "prefer" }]);
   cmd.configure({ sites: edited });
   await srv._sitesIdle();
   expect(lists.domainBlockList).toBe("/.*\\.spam\\..*/\nwww.example.org\nw3schools.com");
-  expect(lists.domainScoreList).toBe("wikipedia.org|40\ndeveloper.mozilla.org|40");
-  expect(JSON.parse(stored["clean-titles-command"].sites).map((r) => r.site)).toEqual(["developer.mozilla.org", "w3schools.com", "wikipedia.org", "www.example.org"]);
+  expect(lists.domainScoreList).toBe("wikipedia.org|40");
+  expect(JSON.parse(stored["clean-titles-command"].sites).map((r) => r.site)).toEqual(["w3schools.com", "www.example.org"]);
   // A change made from a result's menu (lists changed elsewhere) reaches Settings through /sites, and a start-up
   // afterwards with the old stored rows would be stale -- but rows were refreshed, so nothing is undone
-  lists.domainScoreList += "\nreddit.com|40";
+  lists.domainBlockList += "\nreddit.com";
   fs.mkdirSync(path.join(dir, "search"), { recursive: true });
   fs.writeFileSync(path.join(dir, "search", "search-lists.json"), JSON.stringify(lists));
   process.env.DEGOOG_DATA_DIR = dir;
@@ -66,7 +67,7 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   cmd.configure({ sites: stored["clean-titles-command"].sites });
   await srv._sitesIdle();
   expect(writes.length).toBe(n);
-  expect(lists.domainScoreList).toContain("reddit.com|40");
+  expect(lists.domainBlockList).toContain("reddit.com");
   // Bad value: lists untouched, the setting is shown again from the lists
   cmd.configure({ sites: "{not json" });
   await srv._sitesIdle();
@@ -96,7 +97,11 @@ test("server: anti-SEO lowers a site with signs on most of 5+ searches; your cho
   expect(JSON.parse(fs.readFileSync(path.join(dir, "sites-auto.json"), "utf8"))["junk.com"].auto).toBeUndefined();
   for (let i = 0; i < 6; i++) await send(["junk.com"], { "junk.com": ["mass"] });
   expect(lists.domainScoreList).toBe("mine.com|40\njunk.com|-40");
-  expect(JSON.parse(stored["clean-titles-command"].sites)).toContainEqual({ site: "junk.com", choice: "lower" });
+  expect(JSON.parse(stored["clean-titles-command"].sites)).not.toContainEqual({ site: "junk.com", choice: "lower" }); // task 88: Settings shows Hide only
+  // task 88: the auto-Lowered site moves down in the server's order (Lower in degoog's list is no longer applied)
+  const ord = { results: [{ url: "https://junk.com/a", ctPos: { Startpage: 0 } }, ...Array.from({ length: 10 }, (_, i) => ({ url: `https://ok${i}.org/`, ctPos: { Startpage: i + 1 } }))] };
+  srv.googleLead(ord, "zz qq");
+  expect(ord.results.findIndex((x) => x.url === "https://junk.com/a")).toBe(7);
   // You set junk.com to Normal: auto stops for it for good, even with more signs
   lists.domainScoreList = "mine.com|40";
   for (let i = 0; i < 6; i++) await send(["junk.com"], { "junk.com": ["copy"] });
@@ -930,7 +935,8 @@ test("server: Google's order leads the merge, other engines only fill in", async
     R("p", 1, { "Startpage Images": 0 }, { visual: true }),
   ] };
   expect(srv.googleLead(res)).toBe(true);
-  expect(res.results.map((r) => r.url)).toEqual(["p", "e", "c", "d", "a", "b", "f"]);
+  // task 88: stored Prefer/Lower no longer apply: Google's order, then the rest by degoog's score before rules
+  expect(res.results.map((r) => r.url)).toEqual(["p", "c", "d", "f", "a", "b", "e"]);
   const none = { results: [R("x", 5, { Bing: 1 }), R("y", 9, { Bing: 0 })] };
   expect(srv.googleLead(none)).toBe(false); // Google didn't answer: degoog's order stays
   expect(none.results.map((r) => r.url)).toEqual(["x", "y"]);
@@ -1533,7 +1539,7 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
 
 
 // v185: the public anti-SEO lists Lower listed sites (and their subdomains) below the rest, Google's order otherwise
-test("v185: listed sites go to the Lowered tier; a preferred one stays; no Google = degoog's order with listed last", async () => {
+test("v185: listed sites move down 8 places (task 88: once, on the server); no Google = degoog's order with listed last", async () => {
   const fs4 = require("fs"), os4 = require("os"), path4 = require("path");
   const ix = await import("../files/index.js");
   const dir = fs4.mkdtempSync(path4.join(os4.tmpdir(), "ct-seol-"));
@@ -1552,12 +1558,16 @@ test("v185: listed sites go to the Lowered tier; a preferred one stays; no Googl
   const res = { results: [r("spam.com", 1), r("a.org", 2), r("aiart.net", 3), r("b.org", 4), r("c.org", null)] };
   res.results.forEach((x) => { x.score = 1; x.ctBase = 1; });
   ix.googleLead(res);
+  // task 88: a listed result moves LEADW.seo (8) places down (no longer a hard tier)
   expect(res.results.map((x) => x.url)).toEqual(["https://a.org/", "https://b.org/", "https://c.org/", "https://spam.com/", "https://aiart.net/"]);
-  expect(ix.SEOL.moved).toBe(2);
-  // you Prefer a listed site: it stays preferred
+  const many = { results: [r("spam.com", 0), ...Array.from({ length: 12 }, (_, i) => r(`n${i}.org`, i + 1))] };
+  ix.googleLead(many);
+  expect(many.results.findIndex((x) => x.url === "https://spam.com/")).toBe(7); // e 0+8 ties n7 (e 8); the merge order breaks the tie
+  expect(ix.SEOL.moved).toBe(3);
+  // task 88: a stored Prefer no longer applies, so a listed site stays lowered
   const p = { results: [r("a.org", 1), r("spam.com", 2, { score: 2, ctBase: 1 })] };
   ix.googleLead(p);
-  expect(p.results[0].url).toBe("https://spam.com/");
+  expect(p.results[0].url).toBe("https://a.org/");
   // no Google positions: degoog's order, only the listed site moves down
   const n = { results: [r("spam.com", null), r("x.org", null), r("y.org", null)] };
   expect(ix.googleLead(n)).toBe(false);
@@ -1565,7 +1575,7 @@ test("v185: listed sites go to the Lowered tier; a preferred one stays; no Googl
   // the base-rate arithmetic from the saved benchmark sites
   fs4.mkdirSync(`${dir}/eval-data`); fs4.writeFileSync(`${dir}/eval-data/seo-bench-v2.json`, JSON.stringify({ i: 300, rows: [["spam.com", 1], ...Array.from({ length: 60 }, (_, i) => [`s${i}.org`, 0])] }));
   expect(ix.seoListBase()).toEqual({ sites: "1/61", needLR: 1140, maxLR: 10 });
-  expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1], moved: 3 });
+  expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1], moved: 4 });
   ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
 });
 
@@ -1826,7 +1836,7 @@ test("server v300: leadScore bounds Prefer, nav site beats a Prefer, social prof
 
 // v305 (task 86 slice a): the search's intent is a score term: forum threads sink on fact/nav/topic searches, stay on
 // how-to, rise a little when the search asks for opinions; the named site is never moved by it
-test("server v305: intent term, forums only when asked", async () => {
+test("server: intent from the words; task 88: forum threads keep Google's place on every intent", async () => {
   const srv = await import("../files/index.js");
   expect(srv.queryIntent("what is desmos")).toBe("fact");
   expect(srv.queryIntent("best graphing calculator")).toBe("opinion");
@@ -1837,9 +1847,9 @@ test("server v305: intent term, forums only when asked", async () => {
   const R = (url, g) => ({ url, score: 1, ctBase: 1, ctPos: { Startpage: g } });
   const mk = () => ({ results: [R("https://www.reddit.com/r/math/comments/1", 0), R("https://forum.example.org/t/x/12", 1), R("https://en.wikipedia.org/wiki/Parabola", 2), R("https://mathsite.org/parabola", 3), R("https://b.org/", 4), R("https://c.org/", 5), R("https://d.org/", 6), R("https://e.org/", 7)] });
   const a = mk(); srv.googleLead(a, "what is a parabola");
-  expect(a.results[0].url).toBe("https://en.wikipedia.org/wiki/Parabola");
+  expect(a.results[0].url).toBe("https://www.reddit.com/r/math/comments/1");
   expect(a.ctIntent).toBe("fact");
-  expect(a.results.find((r) => /reddit/.test(r.url)).ctWhy).toContain("forum-");
+  expect(a.results.find((r) => /reddit/.test(r.url)).ctWhy).toBeUndefined();
   const b = mk(); srv.googleLead(b, "how to graph a parabola");
   expect(b.results[0].url).toBe("https://www.reddit.com/r/math/comments/1"); // how-to: Q&A threads keep Google's place
   const c = mk(); srv.googleLead(c, "parabola reddit");

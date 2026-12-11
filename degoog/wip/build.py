@@ -48,6 +48,11 @@ kpq += ''.join(x.group(0) for x in _k) + _l.group(0)
 _n = re.search(r'^export const navName = .*?^};\n^const lev = .*?^};\n^export const navDist = .*?^};\n', _c, re.M | re.S)
 assert _n, 'navName not found in core.js'
 kpq += _n.group(0)
+# task 88: the page's anti-SEO signs (core seoSigns: copies, stale "best 20XX" lists, the model's mass-produced verdict)
+# copied in, so the server applies anti-SEO once in its order (server/11 leadScore) and the page never reorders
+_g = [re.search(p, _c, re.M | re.S) for p in (r'^export const regDomain = .*?^};\n', r'^const MON = .*?\n', r'^const DATE_RE = .*?\n', r'^export const cleanSnippet = .*?^};\n', r'^export const titleKey = .*?\n\n', r'^const staleBest = .*?^};\n', r'^const PAPER_HOST = .*?\n', r'^const snipWords = .*?^};\n', r'^const overlap = .*?\n', r'^export const seoSigns = .*?^};\n')]
+assert all(_g), 'seoSigns parts not found in core.js'
+kpq += ''.join(x.group(0) for x in _g)
 # v216 (task 17): the dictionary rule (dictAsk/dictOff), copied in: server/11 drops dictionary pages for every tab
 _d = re.search(r'^export const DICT_SITE = .*?^export const dictOff = .*?^};\n', _c, re.M | re.S)
 assert _d, 'dictOff not found in core.js'

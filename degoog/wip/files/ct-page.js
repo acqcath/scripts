@@ -1,5 +1,5 @@
-// clean-titles v327
-const CT_VER = "v327";
+// clean-titles v329
+const CT_VER = "v329";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -199,7 +199,8 @@ const capSites = (items, q, psl, cap = 2) => {
 
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
-// reuse it): listCtx(q, psl, prefs) with prefs = {site: "prefer" | "lower" | "hide"} (missing = normal).
+// reuse it): listCtx(q, psl, prefs) with prefs = {site: "hide"} (missing = shown). Task 88: the page never reorders;
+// order is the server's alone (server/11 googleLead), the plan only hides, folds and caps.
 const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named: namedSites(q, psl), count: new Map(), prefs, cap: 2, nav: navName(q), navDone: false });
 // ===== Site searches ("asura scans", "asurascaxs") =====
 // A search of 1-3 words whose letters, joined, are a site's name (its domain's first label), allowing 1-2 typos
@@ -251,10 +252,9 @@ const onlyLine = (q, sites) => { const d = filterSite(q); return d && sites.slic
 // The site: search the line runs when tapped: the named word is replaced by the operator
 const onlyQuery = (q, d) => { const w = Object.keys(FILTER_SITE).find((k) => FILTER_SITE[k] === d && new RegExp(`\\b${k}\\b`, "i").test(q)); return `${String(q).replace(w ? new RegExp(`\\s*\\b${w}\\b\\s*`, "i") : /$^/, " ").trim()} site:${d}`; };
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ""; } };
-const WEIGHT = { prefer: 0, lower: 2 };
 // items: [{url, title, ...}] in page order. Returns {shown, dups, hidden (Hide pref), capped (past the cap with no
 // result of that site on this page), folds: Map(site -> {after, items})}.
-// Order: dedupe -> site prefs (Hide drops, Prefer up, Lower down, within this page) -> 2 per site, rest folded
+// Order: as given (the server's). dedupe -> Hide drops -> 2 per site, rest folded
 // The first path part of an address when it is the searched-for name (an account or company page on a shared site:
 // github.com/tailscale/... -> "tailscale"), else ""
 const acctOf = (u, nav) => {
@@ -266,22 +266,12 @@ const planPage = (items, ctx) => {
   for (const it of items) { const r = ctx.add(it); if (r.rec) recs.push(r.rec); else dups.push(it); }
   for (const r of recs) r.alts = altLabels(r);
   const kept = recs.filter((r) => (ctx.prefs[r.site] === "hide" ? (hidden.push(r), false) : true));
-  // ⚑ "desmos" (2026-12-10): a site search's own site is ranked with the Preferred sites, never under them (two reddit
-  // threads you Prefer sat above desmos.com, the site searched for; the server's navLead had put it first). Only its
-  // first result, only the first page, and only a site whose name matches as the plan below picks it.
-  // Task 86 slice e: a rule the server already counted in its score (item.scored = ctPref, the same prefer/lower as now)
-  // is not applied again here as a hard group, so relevance can beat it. A tap since the search, a rule the server did
-  // not count, or the page-only SEO lowering still groups.
-  const tier = (r) => (r.scored === ctx.prefs[r.site] ? 1 : WEIGHT[ctx.prefs[r.site]] ?? 1);
-  const navFirst = ctx.nav && !ctx.navDone && kept.some((r) => ctx.prefs[r.site] === "prefer" && tier(r) === 0) ? kept.find((r) => navDist(ctx.nav, r.site) <= 2 && ctx.prefs[r.site] !== "lower") : null;
-  const w = (r) => (r === navFirst ? 0 : tier(r));
-  kept.sort((a, b) => w(a) - w(b)); // stable: rank order kept inside each group
   // Site search (first page only): one result of the site meant shown, its look-alikes folded under it
   let navSite = "", alike = new Set();
   if (ctx.nav && !ctx.navDone) {
     ctx.navDone = true;
     const m = new Map();
-    kept.forEach((r, i) => { const d = navDist(ctx.nav, r.site); if (d <= 2 && ctx.prefs[r.site] !== "lower") { const x = m.get(r.site) || { d, n: 0, i }; x.n++; m.set(r.site, x); } });
+    kept.forEach((r, i) => { const d = navDist(ctx.nav, r.site); if (d <= 2) { const x = m.get(r.site) || { d, n: 0, i }; x.n++; m.set(r.site, x); } });
     // The site meant = the matching site ranked highest (Google's order leads, v156): nothing moves; its look-alikes
     // fold under it and only its first page shows
     const best = [...m].sort((a, b) => a[1].i - b[1].i)[0];
@@ -327,7 +317,7 @@ const planPage = (items, ctx) => {
     const g = r.ch ? `${r.site}\u0000${r.ch}` : r.site, gOf = (x) => (x.ch ? `${x.site}\u0000${x.ch}` : x.site);
     const c = ctx.count.get(g) || 0;
     ctx.count.set(g, c + 1);
-    if ((r.site === navSite ? c < 1 : c < ctx.cap || ctx.prefs[r.site] === "prefer" || siteNamed(r.site, ctx.named))) { shown.push(r); continue; }
+    if ((r.site === navSite ? c < 1 : c < ctx.cap || siteNamed(r.site, ctx.named))) { shown.push(r); continue; }
     // Folds only under a result of the same page: one placed on an earlier page would push down what's on screen
     const lastHere = [...shown].reverse().find((x) => gOf(x) === g);
     if (!lastHere) { capped.push(r); continue; }
@@ -2842,9 +2832,9 @@ let PSL0;
 const PSL = () => (PSL0 !== undefined ? PSL0 : (PSL0 = typeof window.CT_PSL === "string" && window.CT_PSL ? CT.pslParse(window.CT_PSL) : null));
 // Parsed while the page waits for degoog's first results (idle time), not in the first results pass (~5-13 ms there)
 (window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50))(() => { try { PSL(); } catch {} });
-// Prefer / Lower / Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}),
-// refreshed from the server on each page load. degoog already applied them on the server; the page uses them for
-// the 2-per-site limit (Prefer skips it) and keeps them within each endless-scroll page.
+// Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}), refreshed from the server on
+// each page load. degoog already applied them on the server; the page hides those sites on later endless-scroll pages
+// too. Task 88: stored Prefer/Lower entries are ignored (order is the server's alone).
 const SITES_KEY = "ct-sites";
 let SITES = {};
 try { const c = JSON.parse(localStorage.getItem(SITES_KEY) || "null"); if (c && typeof c === "object") SITES = c; } catch {}
@@ -2864,7 +2854,7 @@ const takeSites = (j) => {
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
-const sitePrefs = () => { const o = {}; for (const [d, v] of Object.entries(SITES)) if (siteOf(d) === d) o[d] = v; return o; };
+const sitePrefs = () => { const o = {}; for (const [d, v] of Object.entries(SITES)) if (v === "hide" && siteOf(d) === d) o[d] = v; return o; };
 const planned = new WeakSet();
 let LP = null;
 // News / Science / Forums: off-kind results (core tabLow) move to the end of the batch degoog just inserted, before
@@ -3110,19 +3100,16 @@ const listPass = () => {
   for (const el of fresh) {
     if (junk(el)) continue;
     const a = el.querySelector("a.result-title");
-    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, scored: globalThis.__ctPREFW?.get(aiKey(el.dataset.resultUrl || a.href)), ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
+    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
-  // Anti-SEO. Personalized results on: the first page's results (as degoog ranked them) go to the server, which adds
-  // the signs up per site (worked out after this pass, so it never holds up drawing). Off (M1): nothing is sent or
-  // kept; each result with a sign on this page moves down within this page, like Lower (never a site you set).
-  if (SEO_ON && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
+  // Anti-SEO. Personalized results on: the first page's results go to the server, which adds the signs up per site
+  // (worked out after this pass, so it never holds up drawing). Task 88: the order itself is the server's (server/11
+  // leadScore applies the lists, auto-Lowered sites and these same signs once); the page never moves a result.
+  if (SEO_ON && PERS && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
     LP.seo = true;
     const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
     const seoItems = items.map((x) => ({ url: x.url, title: x.title, mass: x.mass, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
-    if (q && !q.startsWith("!") && seoItems.length >= 5) {
-      if (PERS) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
-      else try { const r = CT.seoSigns(seoItems, PSL()); for (const [d, why] of Object.entries(r.hit)) if (why.length && !LP.ctx.prefs[d]) LP.ctx.prefs[d] = "lower"; } catch {}
-    }
+    if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
   }
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
@@ -3131,14 +3118,6 @@ const listPass = () => {
   p.hidden.forEach((r) => hide(r, "ctHide"));
   p.capped.forEach((r) => hide(r, "ctCap")); // still usable as sitelinks, like v49
   for (const f of p.folds.values()) f.items.forEach((r) => hide(r, f.sim ? "ctSim" : "ctCap")); // copies never become sitelinks
-  // Prefer / Lower changed the order: put this page's shown results in the planned order (hidden ones stay put)
-  const dom = items.map((x) => x.el).filter((el) => el.style.display !== "none");
-  if (p.shown.some((r, i) => r.el !== dom[i])) {
-    const mark = document.createComment("");
-    dom[0].before(mark);
-    for (const r of p.shown) mark.before(r.el);
-    mark.remove();
-  }
   // Other versions of the one shown copy (papers): "PDF · HTML · v7 latest", drawn with the result
   for (const r of p.shown) if (r.alts.length) {
     const box = mk("div", "ct-alts");
@@ -4404,17 +4383,18 @@ const goTo = (text) => {
   return u.toString();
 };
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
-// ===== Sites: Prefer / Normal / Lower / Hide, one rounded group in each result's menu (replaces Rank / Block) =====
-// Stored in degoog's own block and score lists (core SITE_SCORE), through degoog's Settings routes with your
-// Settings sign-in, so degoog applies them on the server on every tab. This browser keeps a read-only copy
-// (ct-sites, refreshed from the server each page load) for the parts the page does: Prefer skips the 2-per-site limit.
-const SITE_CHOICES = [["prefer", "Prefer"], ["normal", "Normal"], ["lower", "Lower"], ["hide", "Hide"]];
+// ===== Sites: Show / Hide, one rounded group in each result's menu =====
+// Stored in degoog's own block list (core SITE_SCORE), through degoog's Settings routes with your Settings sign-in, so
+// degoog applies it on the server on every tab. Task 88 (Alex 2026-12-11, ranking rework): your side is Hide only.
+// Prefer and Lower left the menu and the order; entries saved before stay in degoog's score list, unapplied
+// (reversible), and show here as Show.
+const SITE_CHOICES = [["normal", "Show"], ["hide", "Hide"]];
 const siteOf = (host) => { const h = String(host || "").toLowerCase().replace(/^www\./, ""); return (h && CT.regDomain(h, PSL())) || h; };
 const siteItems = (el) => {
   const menu = el.querySelector(".result-actions-menu");
   const host = rowHost(el);
   if (!menu || !host || menu.querySelector(".ct-seg")) return;
-  const cur = SITES[siteOf(host)] || "normal";
+  const cur = SITES[siteOf(host)] === "hide" ? "hide" : "normal";
   const seg = mk("div", "ct-seg");
   seg.setAttribute("role", "group");
   seg.setAttribute("aria-label", `Results from ${siteOf(host)}`);
@@ -4426,7 +4406,6 @@ const siteItems = (el) => {
     seg.append(b);
   }
   menu.prepend(seg);
-  if (cur === "lower" && SITES_AUTO.includes(siteOf(host))) seg.after(mk("div", "ct-seg-note", "Lowered automatically (SEO signs). Your choice here wins."));
   // Quick view (spec 11) and archived copy (spec 10): nothing is asked until you tap them
   if (SHOW.qv !== false) {
     const qv = mk("button", "degoog-menu-item ct-arch ct-qv-b", "Quick view");
@@ -4515,13 +4494,10 @@ document.addEventListener("click", async (e) => {
   const tg = wrap && wrap.querySelector(".result-actions-toggle");
   if (tg) tg.setAttribute("aria-expanded", "false");
   document.querySelectorAll(".ct-seg").forEach((g) => { const h = g.closest(".result-actions"); if (h && siteOf(h.dataset.host) === site) g.querySelectorAll(".ct-seg-b").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ctSite === pref))); });
-  // Your tap, so this page follows at once: Hide takes that site's results away, Prefer moves them up, Lower down
+  // Your tap, so this page follows at once: Hide takes that site's results away (nothing else moves)
   const list = document.getElementById("results-list");
-  if (!list || pref === "normal") return;
-  const rows = [...list.querySelectorAll(".result-item")].filter((x) => siteOf(rowHost(x)) === site);
-  if (pref === "hide") rows.forEach((x) => { x.style.display = "none"; x.dataset.ctHide = "1"; });
-  else if (pref === "prefer") { const kpEl = [...list.children].find((x) => x.classList.contains("ct-kp")); if (kpEl) kpEl.after(...rows); else rows.reverse().forEach((r) => meanTop(list, r)); }
-  else list.append(...rows);
+  if (!list || pref !== "hide") return;
+  [...list.querySelectorAll(".result-item")].filter((x) => siteOf(rowHost(x)) === site).forEach((x) => { x.style.display = "none"; x.dataset.ctHide = "1"; });
 }, true);
 
 // People also ask: tap a question to see the best answer degoog finds for it. Placed like every box (v199, page/08

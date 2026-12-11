@@ -7,17 +7,18 @@ const goTo = (text) => {
   return u.toString();
 };
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
-// ===== Sites: Prefer / Normal / Lower / Hide, one rounded group in each result's menu (replaces Rank / Block) =====
-// Stored in degoog's own block and score lists (core SITE_SCORE), through degoog's Settings routes with your
-// Settings sign-in, so degoog applies them on the server on every tab. This browser keeps a read-only copy
-// (ct-sites, refreshed from the server each page load) for the parts the page does: Prefer skips the 2-per-site limit.
-const SITE_CHOICES = [["prefer", "Prefer"], ["normal", "Normal"], ["lower", "Lower"], ["hide", "Hide"]];
+// ===== Sites: Show / Hide, one rounded group in each result's menu =====
+// Stored in degoog's own block list (core SITE_SCORE), through degoog's Settings routes with your Settings sign-in, so
+// degoog applies it on the server on every tab. Task 88 (Alex 2026-12-11, ranking rework): your side is Hide only.
+// Prefer and Lower left the menu and the order; entries saved before stay in degoog's score list, unapplied
+// (reversible), and show here as Show.
+const SITE_CHOICES = [["normal", "Show"], ["hide", "Hide"]];
 const siteOf = (host) => { const h = String(host || "").toLowerCase().replace(/^www\./, ""); return (h && CT.regDomain(h, PSL())) || h; };
 const siteItems = (el) => {
   const menu = el.querySelector(".result-actions-menu");
   const host = rowHost(el);
   if (!menu || !host || menu.querySelector(".ct-seg")) return;
-  const cur = SITES[siteOf(host)] || "normal";
+  const cur = SITES[siteOf(host)] === "hide" ? "hide" : "normal";
   const seg = mk("div", "ct-seg");
   seg.setAttribute("role", "group");
   seg.setAttribute("aria-label", `Results from ${siteOf(host)}`);
@@ -29,7 +30,6 @@ const siteItems = (el) => {
     seg.append(b);
   }
   menu.prepend(seg);
-  if (cur === "lower" && SITES_AUTO.includes(siteOf(host))) seg.after(mk("div", "ct-seg-note", "Lowered automatically (SEO signs). Your choice here wins."));
   // Quick view (spec 11) and archived copy (spec 10): nothing is asked until you tap them
   if (SHOW.qv !== false) {
     const qv = mk("button", "degoog-menu-item ct-arch ct-qv-b", "Quick view");
@@ -118,13 +118,10 @@ document.addEventListener("click", async (e) => {
   const tg = wrap && wrap.querySelector(".result-actions-toggle");
   if (tg) tg.setAttribute("aria-expanded", "false");
   document.querySelectorAll(".ct-seg").forEach((g) => { const h = g.closest(".result-actions"); if (h && siteOf(h.dataset.host) === site) g.querySelectorAll(".ct-seg-b").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ctSite === pref))); });
-  // Your tap, so this page follows at once: Hide takes that site's results away, Prefer moves them up, Lower down
+  // Your tap, so this page follows at once: Hide takes that site's results away (nothing else moves)
   const list = document.getElementById("results-list");
-  if (!list || pref === "normal") return;
-  const rows = [...list.querySelectorAll(".result-item")].filter((x) => siteOf(rowHost(x)) === site);
-  if (pref === "hide") rows.forEach((x) => { x.style.display = "none"; x.dataset.ctHide = "1"; });
-  else if (pref === "prefer") { const kpEl = [...list.children].find((x) => x.classList.contains("ct-kp")); if (kpEl) kpEl.after(...rows); else rows.reverse().forEach((r) => meanTop(list, r)); }
-  else list.append(...rows);
+  if (!list || pref !== "hide") return;
+  [...list.querySelectorAll(".result-item")].filter((x) => siteOf(rowHost(x)) === site).forEach((x) => { x.style.display = "none"; x.dataset.ctHide = "1"; });
 }, true);
 
 // People also ask: tap a question to see the best answer degoog finds for it. Placed like every box (v199, page/08
