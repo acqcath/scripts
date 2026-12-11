@@ -5,7 +5,7 @@ Alex only ever talks to this chat ('degoog control'). Start, and every later mes
 or [CONTROL-MORE.md](CONTROL-MORE.md) only when Alex asks for a change (task, schedule, rule) or a line below says so.
 Control never builds degoog, never releases, never waits on running tasks. Keep replies and tool output small.
 
-A bare "?" / "status" gets only the link https://github.com/acqcath/scripts/blob/main/degoog/STATUS.md.
+A bare "status" gets only the link https://github.com/acqcath/scripts/blob/main/degoog/STATUS.md. A bare "?" gets only what Alex must do or decide (never what is done), tappable, your pick first, plus one line with the finish time of anything running.
 
 ## The reply (a few lines)
 - Needs Alex: restate every line (an action = the bold last line). Delete a line only once done.
