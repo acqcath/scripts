@@ -5355,6 +5355,15 @@ export const chWith = async (result, get = net, wait = CH_WAIT_MS) => {
   await Promise.race([run, new Promise((r) => { const t = setTimeout(r, wait); if (t.unref) t.unref(); })]);
 };
 
+// Task 69 slice 9: the page's own ask for the channels its Videos lacked (chWith's wait ran out; page/03 vidLate):
+// waited for fully (chOf's own 4 s, one more try after a failed answer), so the page restacks the way a reload
+// draws it. Only video ids come in (never the search); answers fill the same cache chWith reads.
+export const chFor = async (ids, get = net) => {
+  const ok = [...new Set(Array.isArray(ids) ? ids : [])].filter((x) => /^[\w-]{11}$/.test(x)).slice(0, 60), out = {};
+  await Promise.all(ok.map((id) => chOf(id, get).catch(() => { CHC.delete(id); return ""; }).then((n) => (n || CHC.has(id) ? n : chOf(id, get).catch(() => { CHC.delete(id); return ""; }))).then((n) => { if (n) out[id] = n; })));
+  return out;
+};
+
 // ===== Thin Web results look wider (v160) =====
 // A niche subtopic (a game feature asked as a question) got two off-topic Web results while the same search's Top
 // stories had the right pages: the engines' web index matched the question words, not the topic. When the reranker
@@ -6219,6 +6228,14 @@ export const routes = [
     async handler(req) {
       const p = new URL(req.url).searchParams;
       return new Response(JSON.stringify({ a: await archFind((p.get("u") || "").slice(0, 2000), p.get("pw") === "1") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
+    // task 69 slice 9: a search's video channels the results didn't carry, waited for (server/11 chFor, page/03 vidLate)
+    method: "get",
+    path: "/ch",
+    async handler(req) {
+      return jsonOut({ ch: await chFor((new URL(req.url).searchParams.get("ids") || "").split(",").slice(0, 60)) });
     },
   },
   {
@@ -7908,8 +7925,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v319
-const CT_VER = "v319";
+// clean-titles v320
+const CT_VER = "v320";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -11627,6 +11644,7 @@ const vidInfo = (el) => {
 const vidStack = (el, text, host) => {
   const key = searchId();
   if (VST.key !== key) Object.assign(VST, { key, seen: new Map(), heads: [], ch: new Map() });
+  el.dataset.ctVs = "1";
   const { id, ch } = vidInfo(el), t = CT.titleKey(text), w = CT.vidWords(text);
   const ck = [id && `id:${id}`, t.split(" ").length >= 3 && `t:${host}|${t}`].filter(Boolean);
   if (ck.some((k) => VST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
@@ -11646,6 +11664,53 @@ const vidStack = (el, text, host) => {
   st.badge.title = `${n} more${from}`;
   st.badge.setAttribute("aria-label", `${n} more video${n > 1 ? "s" : ""}${from}`);
   return true;
+};
+// Task 69 slice 9 ((iii) late channels; Alex 2026-12-10: same input -> same page, never on which answer was quicker):
+// a YouTube video whose channel the results didn't carry (server/11 chWith waits only 250 ms) is asked once more
+// (/ch, waited for fully, server/11 chFor); when a channel comes back the grid's stacks are rebuilt in page order, so
+// the first load ends the way a reload (whose server cache has the channel) draws it. Copies (same video) never change.
+const VCH = { key: "", asked: new Set(), q: [] };
+const vidArgs = (el) => ({ text: el.querySelector(".video-title")?.textContent || "", host: (el.querySelector(".video-source")?.textContent || "").trim().toLowerCase().replace(/^www\./, "") });
+const vidLate = (el) => {
+  const key = searchId();
+  if (VCH.key !== key) Object.assign(VCH, { key, asked: new Set(), q: [] });
+  const { id, ch } = vidInfo(el);
+  if (!id || ch || VCH.asked.has(id)) return;
+  VCH.asked.add(id); VCH.q.push(id);
+  if (VCH.q.length > 1) return;
+  setTimeout(() => {
+    if (VCH.key !== key) return;
+    const ids = VCH.q.splice(0);
+    bridge("ch", { ids: ids.join(",") }).then((j) => {
+      if (searchId() !== key || !j || !j.ch) return;
+      const W = globalThis.__ctCHW || (globalThis.__ctCHW = new Map());
+      let n = 0;
+      for (const c of document.querySelectorAll(".video-card[data-ct-vs]")) {
+        const v = vidInfo(c), raw = c.querySelector("img")?.getAttribute("src") || "", name = !v.ch && v.id && j.ch[v.id];
+        if (name && raw) { W.set(raw, String(name).slice(0, 80)); n++; }
+      }
+      if (n) safe("vidlate", vidRestack);
+    }, () => {});
+  }, 0);
+};
+const vidRestack = () => {
+  const cards = [...document.querySelectorAll(".video-card[data-ct-vs]")];
+  const was = new Map(cards.map((c) => [c, !!c.dataset.ctCopy]));
+  for (const c of cards) { c.querySelector(".ct-vstack")?.remove(); if (c.dataset.ctCopy) { delete c.dataset.ctCopy; c.style.display = ""; } }
+  VST.key = "";
+  for (const c of cards) { const a = vidArgs(c); vidStack(c, a.text, a.host); }
+  const R = MR.video;
+  for (const c of cards) {
+    if (c.dataset.ctDup) continue;
+    const a = vidArgs(c);
+    if (was.get(c) && !c.dataset.ctCopy) { mediaRel(c, "video", `https://${a.host}/ ${a.text}`, a.text); visQueue(c, "video"); }
+    else if (!was.get(c) && c.dataset.ctCopy) {
+      // a head that now stacks: out of the off-topic row and the picture check, it waits under its stack's "+N"
+      c.classList.remove("ct-vpend"); delete c.dataset.ctV;
+      if (c.dataset.ctUnrel) { delete c.dataset.ctUnrel; if (R) { R.out = R.out.filter((x) => x !== c); if (R.uf) R.uf.out = R.uf.out.filter((x) => x !== c); } }
+    }
+  }
+  if (R && R.uf) mediaEnd("video");
 };
 // Exact copies of an image (v164: "same for all types of results"): the same picture (its original address) or the
 // same page with the same title is hidden for good; the first stays
@@ -11682,7 +11747,7 @@ const card = (el, isImage) => {
   picLoad(el);
   mediaSeen();
   if (isImage && globalThis.__ctFALL === "web") imgToWeb(); // task 44: no picture anywhere: plain Web results
-  if (!isImage) { if (vidStack(el, t ? t.textContent : text, host)) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
+  if (!isImage) { const vs = vidStack(el, t ? t.textContent : text, host); if (!el.dataset.ctDup) vidLate(el); if (vs) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
@@ -18761,7 +18826,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v319): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v320): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')
