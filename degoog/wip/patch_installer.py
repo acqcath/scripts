@@ -23,7 +23,7 @@ assert page.startswith(f'// clean-titles {ver}\n'), 'run build.py with CT_VERSIO
 assert open('files/ct-page.min.js', encoding='utf-8').read().startswith(f'// clean-titles {ver}\n'), 'ct-page.min.js is stale: run build.py with CT_VERSION first'
 embeds = {  # target in installer -> source file
     '$t\\index.js': 'files/index.js', '$t\\script.js': 'files/ct-page.min.js', '$t\\names.js': 'files/names.js', '$t\\inline.js': 'files/inline.js',
-    '$t\\custom.css': 'files/custom.css', '$t\\setcss.js': 'files/setcss.js', '$t\\aittl.js': 'files/aittl.js', '$t\\safeoff.js': 'files/safeoff.js',
+    '$t\\custom.css': 'files/custom.min.css', '$t\\setcss.js': 'files/setcss.js', '$t\\aittl.js': 'files/aittl.js', '$t\\safeoff.js': 'files/safeoff.js',
     '$env:TEMP\\ct-check.js': 'files/ctcheck.js',
 }
 vision = {'$vd\\Dockerfile': 'files/vision/Dockerfile', '$vd\\app.py': 'files/vision/app.py', '$vd\\setup.sh': 'files/vision/setup.sh'}

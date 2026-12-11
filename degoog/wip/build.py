@@ -23,6 +23,11 @@ with tempfile.TemporaryDirectory() as _d:
     _m = open(_d + '/m.js', encoding='utf-8').read()
 open('files/ct-page.min.js', 'w', encoding='utf-8', newline='\n').write(f'// clean-titles {VERSION}\n' + _m.rstrip('\n') + '\n')
 print('ct-page.min.js', len(_m), 'chars')
+# v332 (task 92): the custom CSS degoog serves (settings.customCss, uncompressed) is a minified copy too; custom.css stays the source
+import cssmin
+_c = cssmin.minify(open('files/custom.css', encoding='utf-8').read())
+open('files/custom.min.css', 'w', encoding='utf-8', newline='\n').write(_c + '\n')
+print('custom.min.css', len(_c), 'chars')
 # files/fixed.json: {report id: version} for the reports releases fixed (written by the Report session), built in as
 # CT_FIXED so the installed version can tell you once that your report's fix is in
 import json
