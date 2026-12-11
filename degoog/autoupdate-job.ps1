@@ -253,13 +253,15 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     # Claude can also ask for a fresh chat from the repo: degoog/reports-session.txt saying "rotate <tag>" retires the
     # current one once per tag
     $rot = if (Test-Path $rf) { (Get-Content $rf -Raw).Trim() } else { '' }; $rotF = Join-Path $dir 'reports-session-rotated.txt'
+    # task 121: a chat that shipped its one release (release.sh stamps degoog/shipped/<id>) is retired before a send, never sent to
+    $shipped = $id -match "^$sessRe$" -and (Test-Path (Join-Path $repo ('degoog\shipped\' + ($id -replace '^(session_|cse_)', ''))))
     $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
-    if ($id -match "^$sessRe$" -and ($rotNew -or ($cnt[0] -eq $id -and ([int]$cnt[1] -ge 30 -or ($costWhy = CostRetire $id ([int]$cnt[1])))))) {
+    if ($id -match "^$sessRe$" -and ($shipped -or $rotNew -or ($cnt[0] -eq $id -and ([int]$cnt[1] -ge 30 -or ($costWhy = CostRetire $id ([int]$cnt[1])))))) {
       if ($retired -notcontains $id) { Set-Content -Path $retF -Value (@($retired) + $id | Select-Object -Last 50) }; $retired += $id  # capped at 50 ids (task 46)
-      Lane-Log "reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
+      Lane-Log "reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($shipped) { 'it shipped its release' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
       Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
     }
-    if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
+    if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid -and -not (Test-Path (Join-Path $repo ('degoog\shipped\' + ($rid -replace '^(session_|cse_)', '')))) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
     # a new chat that can't be started yet (a sign-in window still open) never holds reports back: they go to the
     # long one meanwhile
     if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id"; Clear-Note 'session' }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
