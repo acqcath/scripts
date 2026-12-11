@@ -3793,8 +3793,15 @@ const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_F
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
 const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-export const FLAG_CATS = [["missing", "Missing result"], ["order", "Wrong order"], ["outdated", "Outdated"], ["slow", "Slow"]]; // task 36: what the picture can't show
+export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 100: two toggles, either or both (none = fix now)
 export const flagCats = (a) => { const ok = new Set(FLAG_CATS.map((c) => c[0])); return [...new Set((Array.isArray(a) ? a : []).map(String))].filter((c) => ok.has(c)); };
+// Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
+const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
+// The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved
+export const flagSrvWhy = (W) => Object.fromEntries(Object.entries(W && typeof W === "object" ? W : {}).slice(0, 40).map(([k, v]) => [String(k).slice(0, 20), String(v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v)).slice(0, 200)]));
+// The top boxes as drawn: [{box, text}]; the fields fetched but not shown: {route: [field names]}
+export const flagGlanceClean = (a) => (Array.isArray(a) ? a : []).slice(0, 8).map((x) => ({ box: String((x && x.box) || "").slice(0, 60), text: String((x && x.text) || "").slice(0, 1500) })).filter((x) => x.box);
+export const flagUnshownClean = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).slice(0, 12).map(([k, v]) => [String(k).slice(0, 20), (Array.isArray(v) ? v : []).slice(0, 12).map((x) => String(x).slice(0, 30))]).filter((e) => e[1].length));
 // Context sent with each flag, clipped to sane sizes: {vw, vh, dpr, phone, load: {name: ms}, boxes: [{box, n}],
 // passes: {page pass: ms on this search}, batches: observer runs}
 export const flagCtxClean = (c) => {
@@ -3805,7 +3812,7 @@ export const flagCtxClean = (c) => {
   const boxes = (Array.isArray(c.boxes) ? c.boxes : []).slice(0, 30).map((b) => ({ box: String((b && b.box) || "").slice(0, 60), n: num(b && b.n, 999) || 1 })).filter((b) => b.box);
   const passes = {};
   for (const [k, v] of Object.entries(c.passes && typeof c.passes === "object" ? c.passes : {}).slice(0, 8)) { const n = num(v, 600000); if (n !== null) passes[String(k).slice(0, 20)] = n; }
-  return { ver: String(c.ver || "").slice(0, 20), vw: num(c.vw, 10000), vh: num(c.vh, 10000), dpr: Number.isFinite(+c.dpr) ? Math.round(+c.dpr * 100) / 100 : null, phone: !!c.phone, load, boxes, passes, batches: num(c.batches, 1e6) };
+  return { ver: String(c.ver || "").slice(0, 20), vw: num(c.vw, 10000), vh: num(c.vh, 10000), dpr: Number.isFinite(+c.dpr) ? Math.round(+c.dpr * 100) / 100 : null, phone: !!c.phone, load, boxes, passes, batches: num(c.batches, 1e6), why: flagWhyClean(c.why) };
 };
 
 // Layout snapshots from the page (box closed when ⚑ was tapped, box open at Save), clipped to sane sizes
@@ -3849,7 +3856,7 @@ export const flagPick = (flags, issue, max = 30000) => {
   const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n"
     + ((flags || []).some((f) => (f.links || []).some((x) => x.url)) ? "shots = the screen as the page drew it: sh degoog/wip/shot.sh <url> <k> /tmp/<id>-<s>.png, then Read the PNG (never commit it).\n" : "")
     + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
-  const REL = new Set(["offtopic", "spam", "missing", "outdated", "order"]);
+  
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
   const its = (x) => (x.items || []).filter((t) => !/^span\.logo-\w+\.logo-letter /.test(t));
   const snapC = (x, k, keepItems, prev) => { const o = { state: x.state, view: x.view }; if (x.gap != null) o.gap = x.gap; if (!k) o.ua = ua(x.ua);
@@ -3859,12 +3866,13 @@ export const flagPick = (flags, issue, max = 30000) => {
     for (const [k, v] of Object.entries(o0)) if (v !== null && v !== false && v !== 0 && v !== "" && !(typeof v === "object" && !Object.keys(v).length)) o[k] = v;
     if (load && load.page != null) o.page = load.page; return o; };
   const topC = (r, inPage, withSnip) => { const o = { ai: r.ai ?? null, url: flagUrl(r.url) }; if (!inPage(r.title)) o.title = r.title; if (withSnip) o.snippet = String(r.snippet || "").slice(0, 160); return o; };
-  const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = (f.cats || []).some((c) => REL.has(c)) || !(f.cats || []).length && !(f.snap || []).length;
+  const body = (fl, snip) => JSON.stringify({ flags: fl.map((f, i) => { const rel = !(f.snap || []).length;
     const full = snip || i === fl.length - 1, page = full ? (f.page || []).map((l) => String(l).replace(/https?:\/\/(?:www\.)?/g, "")) : [];
     const inPage = (t) => !!t && page.some((l) => l.includes(String(t).slice(0, 60)));
     const o = { id: f.id, at: new Date(f.t).toISOString().slice(0, 16) + "Z", q: f.q, tab: f.type };
     if (f.note) o.note = f.note; if ((f.cats || []).length) o.cats = f.cats;
     if (f.links && f.links.length) o.shots = f.links;
+    if (f.glance && f.glance.length) o.glance = f.glance; if (f.unshown && Object.keys(f.unshown).length) o.unshown = f.unshown; if (f.srvWhy && Object.keys(f.srvWhy).length) o.srvWhy = f.srvWhy;
     const cx = ctxC(f.ctx); if (cx) o.ctx = cx;
     o.snap = (f.snap || []).map((x, k, a) => snapC(x, k, full, k ? a[0] : null));
     o.top = (f.top || []).map((r) => topC(r, inPage, snip && rel));
@@ -6103,7 +6111,7 @@ export const routes = [
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
       // shots: how many pictures of the screen follow (/flagshot); the report waits for them up to SHOT_WAIT
       const shotsWant = Math.max(0, Math.min(2, Math.round(+b.shots || 0)));
-      F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log),
+      F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log), glance: flagGlanceClean(b.glance), unshown: flagUnshownClean(b.unshown), srvWhy: flagSrvWhy(WHY),
         page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
       if (F.list.length > 500) { F.list = F.list.slice(-500); shotPrune(F.list); }

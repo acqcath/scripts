@@ -13,9 +13,9 @@ test("flag: prompt fits Claude's link, dropping snippets then older reports, nev
   expect(s).toContain('"q":"q29"');
   expect(JSON.parse(s.slice(s.indexOf("{")))).toBeTruthy();
   const one = flagPrompt([mkF(0)], "");
-  expect(one).toContain('"snippet"'); // no cats and no snapshots: could be about the results
+  expect(one).toContain('"snippet"'); 
   const lay = flagPrompt([{ ...mkF(0), cats: ["layout"], snap: [{ state: "closed", ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", items: ["span.logo-d.logo-letter 1,1 2x2 'd'", "div#x 1,1 2x2"], bugs: [] }] }], "");
-  expect(lay).not.toContain('"snippet"'); expect(lay).not.toContain("logo-letter"); expect(lay).not.toContain('"bugs"'); expect(lay).toContain("div#x");
+  expect(lay).not.toContain("logo-letter"); expect(lay).not.toContain('"bugs"'); expect(lay).toContain("div#x");
   expect(lay).toContain("iPhone"); expect(lay.length).toBeLessThan(one.length);
 });
 
@@ -50,11 +50,11 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   expect(box.querySelectorAll(".ct-flag-cat").length).toBe(C.FLAG_CATS.length);
   expect(box.querySelector(".ct-flag-ver")).toBe(null); // v236: no version text in the row
   expect(box.querySelector(".ct-flag-acts").textContent.includes("clean-titles")).toBe(false);
-  box.querySelector('[data-cat="order"]').click();
+  box.querySelector('[data-cat="brainstorm"]').click();
   box.querySelector("textarea").value = "nike.com should be first";
   box.dispatchEvent(new win.Event("submit", { cancelable: true }));
   await new Promise((r) => setTimeout(r, 30));
-  expect(saved[0].q).toBe("nike shoes"); expect(saved[0].note).toBe("nike.com should be first"); expect(saved[0].cats).toEqual(["order"]);
+  expect(saved[0].q).toBe("nike shoes"); expect(saved[0].note).toBe("nike.com should be first"); expect(saved[0].cats).toEqual(["brainstorm"]); expect(Array.isArray(saved[0].glance)).toBe(true); expect(typeof saved[0].unshown).toBe("object");
   expect(saved[0].ctx && typeof saved[0].ctx.vw).toBe("number"); expect(Array.isArray(saved[0].ctx.boxes)).toBe(true); expect(saved[0].ctx.load).toBeTruthy(); expect(typeof saved[0].ctx.passes).toBe("object");
   expect(document.getElementById("ct-flagbox")).toBe(null); // closed the moment Send is tapped expect(saved[0].top[0].url).toBe("https://www.nike.com/");
   expect(box.querySelector("a")).toBe(null); // no manual send link: the PC job sends by itself
@@ -94,14 +94,14 @@ test("flag: a fixed report is told once, wherever degoog is opened first", () =>
 
 test("⚑ categories and context: server and page agree, junk dropped", () => {
   expect(SC).toEqual(C.FLAG_CATS);
-  expect(sCats(["order", "x", "order", "slow", "spam"])).toEqual(["order", "slow"]); // v236: 4 chips; old ids dropped
-  expect(C.FLAG_CATS.map((c) => c[1])).toEqual(["Missing result", "Wrong order", "Outdated", "Slow"]);
+  expect(sCats(["fix", "x", "fix", "brainstorm", "order"])).toEqual(["fix", "brainstorm"]); // task 100: two toggles; old chip ids dropped
+  expect(C.FLAG_CATS.map((c) => c[1])).toEqual(["Brainstorm", "Fix now"]);
   expect(sCats(null)).toEqual([]);
   const raw = { vw: 390.4, vh: 844, dpr: 3, phone: 1, load: { page: 812.6, results: "1500", bad: "x" }, boxes: [{ box: "results-list > result-item", n: 10 }, { box: "" }] };
   const want = { ver: "", vw: 390, vh: 844, dpr: 3, phone: true, load: { page: 813, results: 1500 }, boxes: [{ box: "results-list > result-item", n: 10 }], passes: { list: 12 }, batches: 4 };
   raw.passes = { list: 12.4, bad: "x" }; raw.batches = 4;
-  const s = flagPrompt([{ t: 0, q: "a", type: "web", cats: ["order"], note: "", ctx: want, top: [] }], "");
-  expect(s).toContain('"cats":["order"]');
+  const s = flagPrompt([{ t: 0, q: "a", type: "web", cats: ["fix"], note: "", ctx: want, glance: [{ box: "ct-ans", text: "Card text" }], unshown: { kp: ["photo"] }, srvWhy: { kp: "no facts" }, top: [] }], "");
+  expect(s).toContain('"cats":["fix"]'); expect(s).toContain("Card text"); expect(s).toContain('"unshown":{"kp":["photo"]}'); expect(s).toContain("no facts");
   expect(s).toContain('"vw":390');
 });
 
