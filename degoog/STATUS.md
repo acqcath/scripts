@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 125: Headless stub check (test/headless/run.cjs, CT_TABS=web) fails on main v352 itself: 'top box: 58px blank (box…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 124: Image card titles (Alex 2026-12-11, after v352): 'just get rid of those fallbacks. only reasonable fallback…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:14 ET.
 - Task 121: Reports never need a chat-side hand-off: the PC job sends reports (marks them sent at send time,…. Started Fri 06:03 ET, done by about Fri 06:13 ET.
@@ -30,7 +31,6 @@ Nothing.
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 101 (waiting): Task 95 step 2 (GATE v341): read probe.m95 (STATUS.md Measurements or the feed): hf vs ll tps/first/wps, s/d…
-- **topbox** · task 125 (ready): Headless stub check (test/headless/run.cjs, CT_TABS=web) fails on main v352 itself: 'top box: 58px blank (box…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
