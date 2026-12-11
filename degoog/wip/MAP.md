@@ -318,7 +318,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `gspBacked` :725
   - `meantSwap` :754
 
-## server/08-vision.js (218 lines)
+## server/08-vision.js (219 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -331,20 +331,21 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctxWalk` :109
   - `ctxFor` :117
   - `meanScores` :131
-  - `jsonOut` :146
-  - `stripT` :153
-  - `sentences` :154
-  - `doiLoad` :161
-  - `doiSave` :162
-  - `doiNice` :163
-  - `doiPrefixOf` :170
-  - `doiAsk` :171
-  - `doihLoad` :183
-  - `doihSave` :184
-  - `doiLanding` :185
-  - `doiHostAsk` :191
-  - `favFor` :205
-  - `doiNames` :209
+  - `bodyOf` :146
+  - `jsonOut` :147
+  - `stripT` :154
+  - `sentences` :155
+  - `doiLoad` :162
+  - `doiSave` :163
+  - `doiNice` :164
+  - `doiPrefixOf` :171
+  - `doiAsk` :172
+  - `doihLoad` :184
+  - `doihSave` :185
+  - `doiLanding` :186
+  - `doiHostAsk` :192
+  - `favFor` :206
+  - `doiNames` :210
 
 ## server/09-flags.js (349 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -503,21 +504,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :494
   - `proveFrom` :506
 
-## server/11-aiw.js (171 lines)
+## server/11-aiw.js (173 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `aiwFold` :29
-  - `aiwWhy` :35
-  - `aiwCheck` :50
-  - `aiwHay` :51
-  - `aiwCut` :58
-  - `aiwFeed` :68
-  - `aiwWake` :81
-  - `aiwMsgs` :83
-  - `aiwRun` :91
-  - `aiwJob` :147
-  - `aiwPoll` :163
-  - `aiwStatus` :170
+  - `numIn` :35
+  - `aiwWhy` :37
+  - `aiwCheck` :52
+  - `aiwHay` :53
+  - `aiwCut` :60
+  - `aiwFeed` :70
+  - `aiwWake` :83
+  - `aiwMsgs` :85
+  - `aiwRun` :93
+  - `aiwJob` :149
+  - `aiwPoll` :165
+  - `aiwStatus` :172
 
 ## server/11-rank.js (709 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
@@ -590,7 +592,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `relBundle` :669
   - `rankPart` :675
 
-## server/12-routes.js (842 lines)
+## server/12-routes.js (837 lines)
   - `statusNow` :7
   - `bytes` :25
   - `statusSplit` :27
@@ -610,59 +612,59 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `qsNames` :155
   - `relayPathOk` :163
   - route `/flag` :172
-  - route `/flagshot` :204
-  - route `/flags` :217
-  - route `/fixednews` :252
-  - route `/vis` :263
-  - route `/status` :276
-  - route `/needs` :287
-  - route `/seen` :300
-  - route `/shape` :306
-  - route `/askai` :312
-  - route `/aiw` :320
-  - route `/speed` :326
-  - route `/cut` :332
-  - route `/rank` :338
-  - route `/near` :349
-  - route `/fix` :359
-  - route `/qs` :380
-  - route `/relay` :394
-  - route `/sites` :414
-  - route `/why` :432
-  - route `/wd` :437
-  - route `/product` :446
-  - route `/qv` :462
-  - route `/qvs` :470
-  - route `/arch` :479
-  - route `/rel` :488
-  - route `/ch` :497
-  - route `/kp` :504
-  - route `/kpvs` :514
-  - route `/ctx` :525
-  - route `/sports` :536
-  - route `/wx` :545
-  - route `/pkg` :554
-  - route `/flt` :563
-  - route `/dict` :572
-  - route `/dicta` :581
-  - route `/fxh` :590
-  - route `/stk` :603
-  - route `/cmu` :611
-  - route `/eol` :619
-  - route `/aiimg` :629
-  - route `/seo` :639
-  - route `/history` :650
-  - route `/import` :660
-  - route `/delete` :666
-  - route `/refind` :672
-  - route `/rec` :678
-  - route `/prefs` :683
-  - route `/spd` :689
-  - route `/rkp` :695
-  - route `/perf` :701
-  - route `/learn` :717
-  - route `/yt` :730
-  - route `/hd` :740
+  - route `/flagshot` :203
+  - route `/flags` :215
+  - route `/fixednews` :250
+  - route `/vis` :261
+  - route `/status` :273
+  - route `/needs` :284
+  - route `/seen` :297
+  - route `/shape` :303
+  - route `/askai` :309
+  - route `/aiw` :317
+  - route `/speed` :323
+  - route `/cut` :329
+  - route `/rank` :335
+  - route `/near` :345
+  - route `/fix` :354
+  - route `/qs` :375
+  - route `/relay` :389
+  - route `/sites` :409
+  - route `/why` :427
+  - route `/wd` :432
+  - route `/product` :441
+  - route `/qv` :457
+  - route `/qvs` :465
+  - route `/arch` :474
+  - route `/rel` :483
+  - route `/ch` :492
+  - route `/kp` :499
+  - route `/kpvs` :509
+  - route `/ctx` :520
+  - route `/sports` :531
+  - route `/wx` :540
+  - route `/pkg` :549
+  - route `/flt` :558
+  - route `/dict` :567
+  - route `/dicta` :576
+  - route `/fxh` :585
+  - route `/stk` :598
+  - route `/cmu` :606
+  - route `/eol` :614
+  - route `/aiimg` :624
+  - route `/seo` :634
+  - route `/history` :645
+  - route `/import` :655
+  - route `/delete` :661
+  - route `/refind` :667
+  - route `/rec` :673
+  - route `/prefs` :678
+  - route `/spd` :684
+  - route `/rkp` :690
+  - route `/perf` :696
+  - route `/learn` :712
+  - route `/yt` :725
+  - route `/hd` :735
 
 ## server/13-eval.js (216 lines)
   - `_evalUrls` :23

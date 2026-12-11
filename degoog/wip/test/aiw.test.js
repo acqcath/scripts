@@ -130,3 +130,9 @@ test("aiw: an answer stopped for a newer search's (Preempted) asks again without
   expect(S.spdStatus().aiw.rw.Preempted).toBeUndefined();
   srv.stop(true);
 });
+
+test("aiwWhy: a number is not grounded by a longer number containing it (U2)", () => {
+  const hay = { text: "built in 2030", raw: "built in 2030", nums: new Set(["2030"]) };
+  expect(S.aiwWhy("It has 30 rooms.", hay)).toBe("n:30");
+  expect(S.aiwWhy("It was built in 2030.", hay)).toBe("");
+});

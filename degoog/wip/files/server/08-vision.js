@@ -143,6 +143,7 @@ export const meanScores = async (kp, rs) => {
   const pri = al.map((a) => (prim(a) ? 1 : 0)), tot = docs.length + pri.reduce((x, y) => x + y, 0);
   return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
 };
+const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,
