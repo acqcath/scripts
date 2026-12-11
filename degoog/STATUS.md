@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:22 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:25 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,6 @@ Updated Fri 02:22 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 90: Flight card, from a live try 2026-12-11: (a) the FlightAware link (answers.js, both the pattern answer and…. Started Fri 02:19 ET, done by about Fri 03:19 ET.
 - Task 79: SPEED + SMOOTHNESS PASS, opus, big work: gate it (Alex 2026-12-10: 'after all the current tasks are done can…. Started Fri 02:17 ET, done by about Fri 03:17 ET.
 
 ## Queued next
@@ -26,6 +25,7 @@ Updated Fri 02:22 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Fri 02:21 ET · v330 · UTC task 90: FlightAware link now ICAO e.g. AAL100, not live-verified: host blocked in sandbox; soft flight number with a saved key shows key/limit/no-reply card instead of nothing, Not found stays hidden
 - Fri 01:50 ET · v329 · UTC task 88: ranking rework: order = Google's own + named-site lift + anti-SEO applied once on the server (lists, auto-Lowered, page signs; Alex's 06:55 addendum) + relLead; agree/social/stale/Prefer/Lower/forum…
 - Fri 01:40 ET · v327 · UTC task 85: Round 5 slice 11: song Listen / film Watch icons from the results, svcLinks; headless look not checked in sandbox
 - Fri 01:09 ET · v326 · UTC task 69: CLOSED. Web video channels waited for while rank runs, no added wait. Speed not worse after the v283 hedge: feed v325 web box p50 phone 1.6 s / PC 3.3 s (v281: 2.4 / 3.7). Dropped: widen past WIDE_MS…
@@ -33,11 +33,10 @@ Updated Fri 02:22 ET (made by GitHub on every push to main, no Claude, zero toke
 - Fri 00:40 ET · v325 · UTC task 85: Round 5 slice 10: currency card gets its 30D/1Y/5Y chart from the ECB history kept on the PC (server /fxh, fxh.json), crosshair shows that day's rate in the rule line, change % beside the chips;…
 - Thu 23:29 ET · v324 · UTC task 69: slice 11: flaky test/determinism named cause = property order only, test sorts keys; open: late featured snippet, widen past WIDE_MS, Web video stacking
 - Thu 23:13 ET · v323 · UTC task 19: feed read, ntfy.sh works now: (a) lookup runs on the PC, look 1142/1162; (b) it doesn't pay at p50, mpt 23 vs mptOff 24 ms/token (p90 68 vs 105): static cache + torch.compile weighed in GATE v323,…
-- Thu 21:35 ET · v322 · UTC task 69: slice 10: late reranker scores fold like a reload via /rel
 
 ## PC
 
-Last status post Fri 02:18 ET, version v329.
+Last status post Fri 02:26 ET, version v330.
 
 ## Measurements
 
