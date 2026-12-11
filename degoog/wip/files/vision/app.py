@@ -94,6 +94,7 @@ class StopOn(StoppingCriteria):
 # emit (streamed answers): called with each new piece of text; stop (a threading.Event): set when nobody reads any more
 def chat(messages, max_new, emit=None, stop=None):
     tok, m = CH["tok"], CH["model"]
+    if m is None: raise RuntimeError("chat parked")  # an ask queued before /chat/park
     try: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
     except TypeError: text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     x = tok(text, return_tensors="pt", truncation=True, max_length=6000).to(dev)
@@ -269,9 +270,47 @@ async def warm():
     # the chat model last, in the background: everything above is already answering while it loads
     asyncio.get_running_loop().run_in_executor(None, load_chat)
 
+def vram():
+    try: return int(torch.cuda.mem_get_info()[0] // 2**20) if dev == "cuda" else 0
+    except Exception: return 0
+
 @app.get("/health")
 async def health():
-    return {"ok": True, "device": dev, "gpu": gpu, "model": MODEL, "rerank": RERANK, "embed": EMBED if emodel is not None else "", "chat": CH["name"], "chat_state": CH["state"], "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
+    return {"ok": True, "device": dev, "gpu": gpu, "vram": vram(), "model": MODEL, "rerank": RERANK, "embed": EMBED if emodel is not None else "", "chat": CH["name"], "chat_state": CH["state"], "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
+
+# v335 (task 95, GATE.md v335): the llama.cpp probe needs the GPU memory the chat model holds (the real ct-llm would
+# replace it, so the probe runs the way it would: chat model out, llama.cpp in). /chat/park {on: 1} waits for the
+# running answer, unloads the model (/chat then says 503 "chat parked"); {on: 0} loads it again once the GPU has room
+# for the model it had (the probe's llama.cpp container may still be stopping). A park left on 20 min ends by itself
+# (the caller died mid-probe), so the AI can never stay off.
+PARK = {"at": 0.0}
+def reload_chat():
+    want = 10.0e9 if CH["name"] == CHAT else 4.5e9
+    for _ in range(90):
+        if dev != "cuda" or torch.cuda.mem_get_info()[0] >= want: break
+        time.sleep(1)
+    load_chat()
+def unpark_after(at):
+    time.sleep(1200)
+    if CH["state"] == "parked" and PARK["at"] == at: CH["state"] = "loading"; reload_chat()
+
+@app.post("/chat/park")
+async def chat_park(body: dict):
+    loop = asyncio.get_running_loop()
+    if body.get("on"):
+        if CH["model"] is not None:
+            await clock.acquire(0, None, 0)  # behind the box's asks, ahead of facts/background; never stops a running one
+            try:
+                CH.update(model=None, tok=None, state="parked")
+                import gc; gc.collect()
+                if dev == "cuda": torch.cuda.empty_cache()
+            finally: clock.release()
+            PARK["at"] = time.time()
+            loop.run_in_executor(None, unpark_after, PARK["at"])
+    elif CH["state"] == "parked":
+        CH["state"] = "loading"
+        loop.run_in_executor(None, reload_chat)
+    return {"ok": True, "chat": CH["name"], "chat_state": CH["state"], "vram": vram()}
 
 @app.post("/score")
 async def score(body: dict):
