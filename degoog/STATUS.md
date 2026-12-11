@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 13:29 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 13:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,9 @@ Nothing.
 
 ## Running now
 
-Nothing running.
+- Task 116: AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…. Started Fri 13:33 ET, done by about Fri 13:44 ET.
+- Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 13:33 ET, done by about Fri 13:43 ET.
+- Task 131: FEATURES.md: how every degoog feature works NOW, in plain language for Alex (Alex 2026-12-11: 'tell me how…. Started Fri 13:33 ET, done by about Fri 13:43 ET.
 
 ## Queued next
 
@@ -18,7 +20,6 @@ Nothing running.
 - **audit** · task 120 (ready): AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…
 - **audit** · task 127 (ready): AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…
 - **audit** · task 129 (ready): AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…
-- **docs** · task 131 (ready): FEATURES.md: how every degoog feature works NOW, in plain language for Alex (Alex 2026-12-11: 'tell me how…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **plugins** · task 123 (ready): Migrate AI Summary into our own plugin (Alex 2026-12-11; its settings: Ollama provider, base…
