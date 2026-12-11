@@ -41,7 +41,8 @@ Sizes: S small, M medium, L large.
 ## B. Bugs and risks
 - SB12 12-routes:386 `/relay` path check `^/api/plugin/[\w.-]+/[\w./-]*$` allows `..`; `fetch` normalizes dot segments, so
   `/api/plugin/x/../../api/<anything>` reaches ANY local degoog route with POST and a body, bypassing the "changes go through Settings sign-in"
-  rule stated at /sites (:399). Evidence: regex and URL semantics; not executed. Fix: reject `..` / parse with `new URL` and re-test the resolved path. S (important)
+  rule stated at /sites (:399). VERIFIED with bun in the synthesis: the regex accepts `/api/plugin/x/../../api/settings/admin` and
+  `new URL(...)` resolves it to `/api/api/settings/admin` (more `..` reach `/admin` etc.). Fix: reject `..` / parse with `new URL` and re-test the resolved path. S (important)
 - SB13 10-hist:89 re-import dedupe never matches for Chrome/Firefox/Takeout-Chrome files: stored pairs are `Math.round(p.t)` and `u.slice(0,500)`;
   `seen` is compared with the new pair's raw fractional `p.t` and un-sliced `p.u`. Importing the same file twice duplicates every pair, which
   counts as "kept twice" re-finding evidence (persLiveModel `x.n >= 2`). Fix: normalize before building the key. S

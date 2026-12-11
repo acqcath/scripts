@@ -8,6 +8,7 @@
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
+- 2026-12-11 audit done: ~270 findings (about 60 bugs, 45 dead or closed features, 70 same-job-twice, 25 speed, 60 stale docs); full plan in degoog/wip/audit/PLAN.md. Top 3: (1) the /relay route lets any caller reach any local degoog route including Settings (verified), and the status/screenshot feeds use open public ntfy topics the control chat trusts; (2) the old glance, ladder, actw, probe and etrial code still builds, runs and clutters the status feed though their questions are closed (~700 lines to remove; also nothing feeds the 'no boost when sources disagree' guard any more); (3) the same helpers are written 10-25 times (caches, text cleanup, dates, routes) and several wrong-answer bugs sit in them (New-company stocks dropped, Y4/FI flight links, Feb 31). **reply 'plan' in the degoog control chat to turn the order in PLAN.md section 7 into tasks**
 
 ## Brainstorm for Alex (⚑ notes Alex marked brainstorm; the control chat brings up EVERY line on Alex's next message there, talks it through, then turns the outcome into a task or deletes the line)
 
