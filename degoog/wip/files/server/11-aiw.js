@@ -21,27 +21,33 @@ const AIW_SIZE = {
 };
 const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it).";
 export const AIW = new Map();
-export const AIWS = { n: 0, fail: 0, kept: 0, drop: 0, sizes: {} }; // feed: spd.ai.aiw + aiwN
+// v321 (task 83): the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
+// install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
+// sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
+// check is wrong. Read through aiwS(): ctrApply replaces the object on load.
+const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!Array.isArray(o.dk)) o.dk = []; return o; };
 const aiwFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
 // Numbers: every number of 2+ digits (and any decimal) in a sentence must be in the results or the search (digits only,
 // "1,280 m" = "1280"); single digits pass (step counts, "2 times"). Names: a capitalized word that doesn't start the
 // sentence (or a list line) must appear in the results or the search, at least as a word start ("Romans" ~ "Roman").
 const AIW_COMMON = new Set("i it its the a an this that these those you your yes no in on at for to of and or but if when while after before most many some first then also however because there here they he she we".split(" "));
-export const aiwCheck = (sent, hay) => {
+// aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>")
+export const aiwWhy = (sent, hay) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
     if (n.length < 2 && !n.includes(".")) continue;
-    if (!hay.nums.has(n) && !hay.raw.includes(n)) return false;
+    if (!hay.nums.has(n) && !hay.raw.includes(n)) return `n:${n.slice(0, 20)}`;
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
     const w = w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
     if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
     const f = aiwFold(w), stem = f.slice(0, Math.max(3, f.length - 2));
-    if (!hay.text.includes(stem)) return false;
+    if (!hay.text.includes(stem)) return `w:${w.slice(0, 30)}`;
   }
-  return true;
+  return "";
 };
+export const aiwCheck = (sent, hay) => !aiwWhy(sent, hay);
 const aiwHay = (q, rs, extra = "") => {
   const text = aiwFold(`${q} ${extra} ${rs.map((r) => `${r.t} ${r.s} ${r.u}`).join(" ")}`);
   const raw = text.replace(/(\d),(\d)/g, "$1$2");
@@ -67,8 +73,9 @@ const aiwFeed = (job, last = false) => {
     job.pos = e;
     if (!seg.trim()) { if (/\n/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; continue; }
     const clean = seg.replace(/\*\*|__/g, "").replace(/^(\s*)#+\s*/, "$1");
-    if (aiwCheck(clean.trim(), job.hay)) { job.shown += clean; job.kept++; if (!job.first) job.first = Date.now() - job.t0; }
-    else { job.drop++; if (/\n$/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; }
+    const why = aiwWhy(clean.trim(), job.hay);
+    if (!why) { job.shown += clean; job.kept++; if (!job.first) job.first = Date.now() - job.t0; }
+    else { if (!job.kept && !job.drop) job.d1 = true; job.drop++; if (job.mine) { const dk = aiwS().dk; dk.push(why); if (dk.length > 20) dk.shift(); } if (/\n$/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; }
   }
 };
 const aiwWake = (job) => { for (const f of job.wait) f(); job.wait.clear(); };
@@ -82,8 +89,10 @@ const aiwRun = async (job) => {
   let meta = null;
   for (let k = 0; k < 2 && !meta; k++) {
     let a = "";
+    if (k) job.retry = true;
+    if (!job.sent) job.sent = Date.now() - job.t0;
     // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: 0 });
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2 }); // v321: probe searches never queue ahead of a person's answer
     if (r.ok) meta = r.meta;
     else job.why = r.why;
   }
@@ -96,11 +105,15 @@ const aiwRun = async (job) => {
   job.done = true; job.ms = Date.now() - job.t0;
   if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
   if (!job.mine) return aiwWake(job);
-  AIWS.n++; if (job.fail) AIWS.fail++; AIWS.kept += job.kept; AIWS.drop += job.drop;
-  if (!job.f) { const z = AIWS.sizes[job.size] || (AIWS.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
+  const S = aiwS();
+  S.n++; if (job.fail) S.fail++; S.kept += job.kept; S.drop += job.drop; if (job.d1) S.d1++; if (job.retry) S.retry++;
+  if (!job.f) { const z = S.sizes[job.size] || (S.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
   const o = SPDS.ai.aiw || (SPDS.ai.aiw = { n: 0, look: 0 });
   o.n++; if (meta && meta.lookup) o.look++;
   if (job.first) spdPush(o, "first", job.first);
+  // v321 (task 83 d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
+  if (job.sent != null) spdPush(o, "sent", job.sent);
+  if (job.piece) spdPush(o, "piece", job.piece);
   spdPush(o, "done", job.ms);
   if (meta && typeof meta.gen === "number") { spdPush(o, "wait", meta.wait); spdPush(o, "gen", meta.gen); spdPush(o, "toks", meta.toks); if (meta.first != null) spdPush(o, "tok1", meta.first); }
   const w = job.shown.split(/\s+/).filter(Boolean).length;
@@ -132,4 +145,4 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size };
 };
-export const aiwStatus = () => ({ n: AIWS.n, fail: AIWS.fail, kept: AIWS.kept, drop: AIWS.drop, words: Object.fromEntries(Object.entries(AIWS.sizes).map(([k, z]) => [k, { n: z.n, w: [pct(z.w, 0.5), pct(z.w, 0.9)] }])) });
+export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [pct(z.w, 0.5), pct(z.w, 0.9)] }])) }; };

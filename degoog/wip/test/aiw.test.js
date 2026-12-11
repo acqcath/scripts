@@ -62,7 +62,20 @@ test("aiw: streamed at the box's priority; the page's long poll gets each checke
   const st = S.spdStatus();
   expect(st.ai.aiw.n).toBeGreaterThan(0);
   expect(st.aiw.drop).toBeGreaterThan(0);
+  expect(st.aiw.dk).toContain("n:230"); // v321 (task 83 b): what failed the check, never the search's words
+  expect(Array.isArray(st.ai.aiw.sent) && Array.isArray(st.ai.aiw.piece)).toBe(true); // v321 (task 83 d): first split
   srv.stop(true);
+});
+
+test("aiw: the check's counters survive a restart (v321, task 83: spd.aiw read n 0 next to 31 answers)", () => {
+  const n = S.spdStatus().aiw.n;
+  const j = JSON.parse(JSON.stringify(S.ctrSnap()));
+  j.spd.aiwc.n = n + 40; j.spd.aiwc.dk = ["w:Moisseiff"];
+  S.ctrApply(j);
+  const st = S.spdStatus().aiw;
+  expect(st.n).toBe(n + 40);
+  expect(st.dk).toEqual(["w:Moisseiff"]);
+  expect(S.aiwWhy("It was designed by Leon Moisseiff.", { text: "", raw: "", nums: new Set() })).toBe("w:Leon");
 });
 
 test("aiw: a stream cut mid-answer is asked again and continues after the words already shown (never twice)", async () => {
