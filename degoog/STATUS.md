@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 21:21 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 21:24 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -19,6 +19,7 @@ Updated Thu 21:21 ET (made by GitHub on every push to main, no Claude, zero toke
 - **rank** · task 86 (waiting): [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
+- **topbox** · task 87 (waiting): Task 83 part 2 (GATE v285/v321): v320 feed at aiw n 31: first p50 7.1 s / p90 13 s, done p50 10 s, wait p50…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
