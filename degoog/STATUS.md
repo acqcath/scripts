@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 13:40 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 13:41 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,11 +8,11 @@ Nothing.
 
 ## Running now
 
+- Task 117: AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 13:40 ET, done by about Fri 13:54 ET.
 - Task 131: FEATURES.md: how every degoog feature works NOW, in plain language for Alex (Alex 2026-12-11: 'tell me how…. Started Fri 13:33 ET, done by about Fri 13:47 ET.
 
 ## Queued next
 
-- **audit** · task 117 (ready): AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 118 (ready): AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 119 (ready): AUDIT FIX 10/11, PC job and build: B10, U9, U10, P4. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 120 (ready): AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…
