@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 21:28 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 21:39 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -24,6 +24,7 @@ Updated Thu 21:28 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 21:35 ET · v322 · UTC task 69: slice 10: late reranker scores fold like a reload via /rel
 - Thu 21:24 ET · v321 · UTC task 83: feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2
 - Thu 20:45 ET · v320 · UTC task 69: slice 9: late video channels restack the Videos grid like a reload; lane.sh stamp_of read the last of doubled claim stamps
 - Thu 19:09 ET · v319 · UTC task 69: slice 9 not built: channel re-stack unverifiable headless, route written in task 69
@@ -31,7 +32,6 @@ Updated Thu 21:28 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 18:32 ET · v318 · UTC task 85: Round 5 slice 9: flight card + Settings 'Flight status key' (AeroDataBox/RapidAPI, flight number only; no key = no card); 152 px in every state at 390/1280; reply shape unprobed: watch feed WHY.flt…
 - Thu 17:54 ET · v317 · UTC task 85: Round 5 slice 8: package card for npm / PyPI / crates: latest version in value size + release age, license, install command with Copy, weekly downloads (crates: 90 days), repo; one size 144 px in…
 - Thu 17:27 ET · v231 · UTC task 18: release 4: the live-data part (top box + AI answers with AI on, product panels) is the same work tasks 21/41/69/82/83/85 own and each waits on its own feed numbers; sandbox can't reach engines (403)…
-- Thu 17:16 ET · v316 · UTC reports (updateIssue 22:12 UTC, no ⚑): the 1 FAIL row was cut on the PC by autoupdate-job.ps1 Tail before v298's server-side issueCut; Tail now keeps FAIL rows; which row failed is unknown, the next self-check shows it; ntfy 429 = known…
 
 ## PC
 
