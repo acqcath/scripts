@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 06:07 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 06:09 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -11,7 +11,6 @@ Nothing.
 - Task 125: Headless stub check (test/headless/run.cjs, CT_TABS=web) fails on main v352 itself: 'top box: 58px blank (box…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 124: Image card titles (Alex 2026-12-11, after v352): 'just get rid of those fallbacks. only reasonable fallback…. Started Fri 06:04 ET, done by about Fri 06:14 ET.
 - Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:14 ET.
-- Task 121: Reports never need a chat-side hand-off: the PC job sends reports (marks them sent at send time,…. Started Fri 06:03 ET, done by about Fri 06:13 ET.
 - Task 114: AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 06:03 ET, done by about Fri 06:13 ET.
 
 ## Queued next
@@ -37,6 +36,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 06:05 ET · v354 · task 121: cost $0.39 sonnet-5-5, 30 req, 44% before first edit
 - Fri 05:49 ET · v353 · task 93: real-degoog jank trace: topGap forced 5-6 whole-page style recalcs per endless-scroll page; now once per frame: worst phone scroll long task ~416 -> ~244 ms, desktop scroll long tasks -> 0; skel…
 - Fri 05:29 ET · v352 · chat image titles: every Images card has a title line
 - Fri 04:46 ET · v351 · reports (updateIssue 04:43 UTC, no ⚑): self-check FAIL 'Contested check' = stale row: v350 removed the /sides route but ctcheck still asked it; row dropped, /shape row now says when the route itself gave no reply, test/ctcheck.test.js…
@@ -44,7 +44,6 @@ Nothing.
 - Fri 04:22 ET · v348 · task 112: audit B4, B5, B7, B12
 - Fri 04:22 ET · v349 · task 93: engine slice: e p90 825 < 1500, no hedge change; hedge counter now survives installs
 - Fri 04:13 ET · v347 · task 111: B2 feed trust: status/stats posts Ed25519-signed on the PC, ctl.py/status.py verify via feedverify.py against FEED-PUB.md and drop unsigned/stale; shot topic now derived from the PC key (SA17);…
-- Fri 04:04 ET · v346 · reports: updateIssue "Requested Clipboard operation did not succeed", sent twice: the install finished but its last Set-Clipboard threw in the background job; every Set-Clipboard in degoog/*.ps1 is now…
 
 ## PC
 
