@@ -774,6 +774,7 @@ const pkgFill = (key) => {
   if (searchId() !== key) return;
   const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=pkg]"), a = box && pkgVal(key, curQ());
   if (!a || a.wait) return;
+  if (a.nf && CT.fltQuery(curQ()).soft) { box.remove(); return; }
   ansVal = a; box.replaceWith(ansCard(a));
   spdMark("box");
 };
@@ -808,6 +809,7 @@ const fltFill = (key) => {
   if (searchId() !== key) return;
   const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=flt]"), a = box && fltVal(key, curQ());
   if (!a || a.wait) return;
+  if (a.nf && CT.fltQuery(curQ()).soft) { box.remove(); return; }
   ansVal = a; box.replaceWith(ansCard(a));
   spdMark("box");
 };
@@ -1361,7 +1363,7 @@ const ansPass = () => {
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
     if (!ansVal && CT.pkgQuery(q)) { const a = pkgVal(key, q); if (a && a.ok) ansVal = a; }
-    if (!ansVal && SHOW.flt && CT.fltQuery(q)) { const a = fltVal(key, q); if (a && a.ok) ansVal = a; }
+    if (!ansVal && SHOW.flt && CT.fltQuery(q)) { const a = fltVal(key, q); if (a && (a.ok || !a.nf)) ansVal = a; }
     let rpg = 1;
     try { rpg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     if (!ansVal && webTab && rpg <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
