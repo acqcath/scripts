@@ -84,14 +84,13 @@ def live_claims(tlist):
     for n, t in tlist:
         m = re.match(r"\[claimed (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]", t)
         if m and (c := parse_utc(m.group(1))) and now - c < STALE: res[n] = c
-    for ln in sh("git", "ls-remote", "--heads", "origin", "lane-t*").splitlines():
-        m = re.search(r"refs/heads/lane-t(\d+)$", ln)
-        if not m: continue
-        n = int(m.group(1))
-        sh("git", "fetch", "-q", "--depth=1", "origin", f"lane-t{n}")
-        msg = sh("git", "log", "-1", "--format=%ct%n%B", "FETCH_HEAD").split("\n", 1)
-        if len(msg) == 2 and msg[0].isdigit() and "released" not in msg[1][:60] and now - int(msg[0]) < STALE:
-            res.setdefault(n, int(msg[0]))
+    # one fetch for every lane branch (was one per branch: 88 branches = ~55 s a control check)
+    sh("git", "fetch", "-q", "--depth=1", "--prune", "origin", "+refs/heads/lane-t*:refs/remotes/lanes/lane-t*")
+    for rec in sh("git", "for-each-ref", "--format=%(refname)%00%(committerdate:unix)%00%(contents)%01", "refs/remotes/lanes").split("\x01"):
+        p = rec.strip().split("\0")
+        m = len(p) == 3 and re.search(r"lane-t(\d+)$", p[0])
+        if m and p[1].isdigit() and "released" not in p[2][:60] and now - int(p[1]) < STALE:
+            res.setdefault(int(m.group(1)), int(p[1]))
     return res
 
 def raw_msgs(url):

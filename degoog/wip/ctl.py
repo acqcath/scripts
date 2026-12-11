@@ -37,7 +37,7 @@ def plan(opens, live, med, recent, now):
     area `all` runs alone (lane.sh next_task); `recent` = tasks a Lane log line < 15 min old names (PC may start them)."""
     area = lambda t: (re.search(r"\[area: *([^\] ]+)", t) or [0, "-"])[1]
     free_at, busy, running, start, queued, waiting = {}, set(), [], [], [], []
-    row = lambda n, a, end, t: f"{n} [{a}] done by {S.et(end)}: {cut(S.plain(t, 90), 90)}"
+    row = lambda n, a, end, t: f"{n} [{a}] done by {S.et(end)}: {cut(S.plain(t, 50), 50)}"
     for n, t in opens:
         if n in live:
             a = area(t); end = max(live[n] + med, now + 5 * 60)
