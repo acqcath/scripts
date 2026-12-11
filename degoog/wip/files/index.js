@@ -2041,7 +2041,7 @@ export const sportsFor = async (q, now = Date.now()) => {
 export const aiStatus = (data) => {
   try {
     const all = JSON.parse(fs.readFileSync(process.env.DEGOOG_PLUGIN_SETTINGS_FILE || `${data}/plugin-settings.json`, "utf8"));
-    const k = all && Object.keys(all).find((x) => x.toLowerCase() === "ai-summary-slot");
+    const k = all && (Object.keys(all).find((x) => x.toLowerCase() === "ai-summary-slot") || Object.keys(all).find((x) => /ai-summary/i.test(x))); // same key choice as aiSummaryAsk (audit SA8)
     const a = k && all[k];
     const yes = (v) => v === true || v === "true";
     // model: a model is set, so this plugin's own AI answers (/sumai: the snippet's ✦ AI, a search with no snippet)
@@ -2068,7 +2068,7 @@ const STK_SKIP = /\b(warrants?|rights?|units?|preferred|depositary shares? repre
 export const stkClean = (name) => {
   const n = String(name || "");
   if (STK_SKIP.test(n)) return null;
-  const s = n.replace(/\s+-\s+.*$/, "").replace(/\b(common stock|common shares?|ordinary shares?|class [a-z]\b|american depositary shares?|shares of beneficial interest|capital stock|new)\b.*$/i, "").replace(/\(the\)/i, "");
+  const s = n.replace(/\s+-\s+.*$/, "").replace(/\b(common stock|common shares?|ordinary shares?|class [a-z]\b|american depositary shares?|shares of beneficial interest|capital stock)\b.*$/i, "").replace(/\s+new$/i, "").replace(/\(the\)/i, "");
   return stkNorm(s).split(" ").filter((w, i, a) => !(i === a.length - 1 && /^(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|sa|nv|ag|se)$/.test(w)) && !(i === 0 && w === "the")).join(" ").replace(/ (inc|corp|corporation|co|company|ltd|plc)$/, "").trim();
 };
 // Nasdaq Trader's two pipe files -> { by: Map(clean name -> [rows]), sym: Map(SYMBOL -> row) }, row = [sym, name, exch, etf, clean]
@@ -2326,7 +2326,7 @@ const geocode = async (place, now = Date.now()) => {
   const k = wxNorm(place), gc = gcRead();
   if (gc[k] && (gc[k].v || now - gc[k].t < 86400000)) return gc[k].v;
   const w = k.split(" ");
-  let v = null;
+  let v = null, failed = false;
   for (let n = 0; n <= Math.min(2, w.length - 1) && !v; n++) {
     const name = w.slice(0, w.length - n).join(" "), ql = w.slice(w.length - n).join(" ");
     const r = await net(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`, { timeout: 3000, max: 200000, accept: "application/json" });
@@ -2335,9 +2335,9 @@ const geocode = async (place, now = Date.now()) => {
     const hits = res.filter((x) => x && Number.isFinite(x.latitude) && /^PPL/.test(String(x.feature_code || "PPL")) && qualOk([x.name, String(x.country_code || ""), "", String(x.admin1 || ""), 0, 0, 0], ql));
     const c = hits.sort((a, b) => (b.population || 0) - (a.population || 0))[0];
     if (c) v = { label: placeLabel(String(c.name), String(c.country_code || ""), "", String(c.admin1 || "")), lat: c.latitude, lon: c.longitude };
-    if (r.status !== 200) break;
+    if (r.status !== 200) { failed = true; break; }
   }
-  gc[k] = { t: now, v };
+  if (v || !failed) gc[k] = { t: now, v };
   try { fs.writeFileSync(gcFile(), JSON.stringify(gc)); } catch {}
   return v;
 };
@@ -3890,7 +3890,13 @@ export const flagPick = (flags, issue, max = 30000) => {
     if (page.length) o.page = page;
     // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
-  const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
+  // the newest flag stays whole JSON: if even it is over max, drop its optional parts one by one before any cut (audit SA16)
+  const trim = (s) => { if (s.length <= max) return s; const i = s.indexOf("{"); if (i < 0) return s.slice(0, max);
+    let o; try { o = JSON.parse(s.slice(i)); } catch { return s.slice(0, max); }
+    const steps = [(f) => delete f.log, (f) => (f.snap || []).forEach((x) => { delete x.items; delete x.itemsNew; }), (f) => delete f.page, (f) => delete f.top, (f) => delete f.snap];
+    for (const st of steps) { for (const f of o.flags || []) st(f); const t = s.slice(0, i) + JSON.stringify(o); if (t.length <= max) return t; }
+    return (s.slice(0, i) + JSON.stringify(o)).slice(0, max); };
+  const done = (fl, s) => ({ text: trim(s), ids: fl.map((f) => f.id) });
   let fl = (flags || []).slice(-20);
   for (;;) {
     for (const snip of [true, false]) { const s = head + body(fl, snip); if (s.length <= max || fl.length <= 1) { if (s.length <= max || !snip) return done(fl, s); } }
@@ -3906,7 +3912,7 @@ export const flagPrompt = (flags, issue, max = 30000) => flagPick(flags, issue, 
 // language of the search or of the results it reads (names and quoted titles stay as written)
 export const EN_RULE = " Always write in English, whatever the language of the search or the results; names and titles stay as written.";
 export const enMsgs = (messages) => { let done = false; const out = messages.map((m) => (!done && m.role === "system" && (done = true) ? { ...m, content: String(m.content) + EN_RULE } : m)); return done ? out : [{ role: "system", content: EN_RULE.trim() }, ...out]; };
-const aiAsk = async (messages, maxTokens = 1500, meta = null) => { messages = enMsgs(messages); return (await aiSummaryAsk(messages, maxTokens)) ?? visChat(messages, Math.min(maxTokens, 800), 60000, meta); };
+const aiAsk = async (messages, maxTokens = 1500, meta = null) => { messages = enMsgs(messages); return (await aiSummaryAsk(messages, maxTokens)) || visChat(messages, Math.min(maxTokens, 800), 60000, meta); };
 const aiSummaryAsk = async (messages, maxTokens = 1500) => {
   const data = process.env.DEGOOG_DATA_DIR || `${process.cwd()}/data`;
   let all = {};

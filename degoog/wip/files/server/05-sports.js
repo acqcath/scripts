@@ -121,7 +121,7 @@ export const sportsFor = async (q, now = Date.now()) => {
 export const aiStatus = (data) => {
   try {
     const all = JSON.parse(fs.readFileSync(process.env.DEGOOG_PLUGIN_SETTINGS_FILE || `${data}/plugin-settings.json`, "utf8"));
-    const k = all && Object.keys(all).find((x) => x.toLowerCase() === "ai-summary-slot");
+    const k = all && (Object.keys(all).find((x) => x.toLowerCase() === "ai-summary-slot") || Object.keys(all).find((x) => /ai-summary/i.test(x))); // same key choice as aiSummaryAsk (audit SA8)
     const a = k && all[k];
     const yes = (v) => v === true || v === "true";
     // model: a model is set, so this plugin's own AI answers (/sumai: the snippet's ✦ AI, a search with no snippet)
