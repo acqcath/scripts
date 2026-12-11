@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:41 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -14,6 +14,7 @@ Updated Fri 02:41 ET (made by GitHub on every push to main, no Claude, zero toke
 
 - **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v332 shipped the minified custom CSS (148k ->…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
+- **page** · task 96 (ready): Images tab throws "TypeError: can't access property 'style', this.closest(...) is null" (4x per search,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs the v327…
@@ -37,7 +38,7 @@ Updated Fri 02:41 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Fri 02:42 ET, version v332.
+Last status post Fri 02:43 ET, version v332.
 
 ## Measurements
 
