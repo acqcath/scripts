@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 04:26 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 04:32 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,10 +9,10 @@ Nothing.
 ## Running now
 
 - Task 113: AUDIT FIX 4/11, one dead-code release: R1, R2, R3 and their tests; fixes B6's false claim. Keep what open…. Started Fri 04:24 ET, done by about Fri 04:29 ET.
-- Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 04:09 ET, done by about Fri 04:14 ET.
 
 ## Queued next
 
+- **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
 - **audit** · task 114 (ready): AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 115 (ready): AUDIT FIX 6/11, shared infrastructure: U1, U2, U5. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 116 (ready): AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…
@@ -32,12 +32,12 @@ Nothing.
 ## Shipped (newest first)
 
 - Fri 04:22 ET · v348 · task 112: audit B4, B5, B7, B12
+- Fri 04:22 ET · v349 · task 93: engine slice: e p90 825 < 1500, no hedge change; hedge counter now survives installs
 - Fri 04:13 ET · v347 · task 111: B2 feed trust: status/stats posts Ed25519-signed on the PC, ctl.py/status.py verify via feedverify.py against FEED-PUB.md and drop unsigned/stale; shot topic now derived from the PC key (SA17);…
 - Fri 04:04 ET · v346 · reports: updateIssue "Requested Clipboard operation did not succeed", sent twice: the install finished but its last Set-Clipboard threw in the background job; every Set-Clipboard in degoog/*.ps1 is now…
 - Fri 03:51 ET · v343 · task 109: done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added
 - Fri 03:49 ET · v344 · task 110: B1 relay `..`, B3 import dedupe, B8 rankWait+hedge, B9 retire Lane-Log, B11 SB20 learn.json; SB21 not a bug: persShadow body is synchronous, persDrop can't interleave
 - Fri 03:44 ET · v342 · task 99: drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test
-- Fri 03:24 ET · v339 · task 97: 'degoog control' now starts from one command, ctl.sh: 10-13k characters loaded at start, was 56.5k+ (before: CLAUDE.md 5.6k, CONTROL.md 9.4k, NEXT.md 36.9k, git log + feed 4.6k; after: CLAUDE.md 4k,…
 - Fri 03:14 ET · v341 · task 95: GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built
 
 ## PC
