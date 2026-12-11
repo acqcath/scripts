@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 06:41 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 13:29 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 116: AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…. Started Fri 06:27 ET, done by about Fri 06:37 ET.
-- Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:14 ET, done by about Fri 06:25 ET.
+Nothing running.
 
 ## Queued next
 
@@ -19,11 +18,13 @@ Nothing.
 - **audit** · task 120 (ready): AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…
 - **audit** · task 127 (ready): AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…
 - **audit** · task 129 (ready): AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…
+- **docs** · task 131 (ready): FEATURES.md: how every degoog feature works NOW, in plain language for Alex (Alex 2026-12-11: 'tell me how…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **plugins** · task 123 (ready): Migrate AI Summary into our own plugin (Alex 2026-12-11; its settings: Ollama provider, base…
 - **plugins** · task 126 (ready): Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we really explored…
 - **plugins** · task 128 (ready): Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…
+- **prevention** · task 130 (ready): [priority: before the other audit fixes] ONE pre-release check (Alex 2026-12-11: 'prioritize preventing bugs…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs the v327…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
@@ -44,7 +45,7 @@ Nothing.
 
 ## PC
 
-Last status post Fri 06:03 ET, version v353.
+Last status post Fri 07:03 ET, version v353.
 
 ## Measurements
 
