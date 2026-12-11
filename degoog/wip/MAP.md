@@ -847,16 +847,17 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mtVideosOnly` :245
   - `mtFill` :263
 
-## server/19-same.js (50 lines)
+## server/19-same.js (54 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
   - `fnv` :11
   - `seedRnd` :12
-  - `runOk` :18
-  - `transient` :19
-  - `sleep` :23
-  - `hedge` :24
-  - `globalThis.__ctHedge` :48
-  - `hedgeStatus` :49
+  - `hedgeC` :20
+  - `runOk` :21
+  - `transient` :22
+  - `sleep` :26
+  - `hedge` :27
+  - `globalThis.__ctHedge` :52
+  - `hedgeStatus` :53
 
 ## server/20-llmp.js (181 lines)
 - **llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335)** :2
