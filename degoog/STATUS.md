@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:35 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -13,6 +13,7 @@ Updated Fri 02:33 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Queued next
 
+- **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v332 shipped the minified custom CSS (148k ->…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
