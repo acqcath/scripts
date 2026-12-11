@@ -528,10 +528,67 @@ export const fxRefresh = async (now = Date.now()) => {
   if (r.status === 200) { const p = parseEcb(r.text); if (p) { FX = { ...p, etag: r.etag }; try { fs.writeFileSync(fxFile(), JSON.stringify(FX)); } catch {} } }
   return readFx();
 };
+// History for the currency card's chart (Round 5 5.1.4, task 85): the ECB's own history files, 5 years kept in
+// fxh.json. The whole file once (or after a gap past 80 days), then the 90-day one whenever the daily rates are newer
+// than what's kept; a failed try waits 10 minutes. The page asks this server for one pair: nothing about a search
+// leaves the PC. WHY.fxh says what the last download gave.
+const ECB_HIST = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist";
+const FXH_DAYS = { "30d": 30, "1y": 365, "5y": 1826 };
+export const parseEcbHist = (xml, since = "") => {
+  const days = {};
+  for (const part of String(xml || "").split(/<Cube\s+time=/).slice(1)) {
+    const t = /^['"](\d{4}-\d{2}-\d{2})['"]/.exec(part);
+    if (!t || t[1] < since) continue;
+    const rates = {};
+    for (const m of part.matchAll(/<Cube\s+currency=['"]([A-Z]{3})['"]\s+rate=['"]([\d.]+)['"]/g)) { const v = Number(m[2]); if (v > 0 && Number.isFinite(v)) rates[m[1]] = v; }
+    if (rates.USD) days[t[1]] = rates;
+  }
+  return days;
+};
+const fxhFile = () => `${DIR}/fxh.json`;
+let FXH = null, FXH_DIR = "", _fxhRun = null, _fxhTried = 0;
+const readFxh = () => { if (FXH && FXH_DIR === DIR) return FXH; FXH_DIR = DIR; _fxhTried = 0; try { const j = JSON.parse(fs.readFileSync(fxhFile(), "utf8")); FXH = j && j.days ? j : { days: {}, last: "" }; } catch { FXH = { days: {}, last: "" }; } return FXH; };
+export const fxHist = async (now = Date.now()) => {
+  const cur = readFxh(), want = readFx().date || ecbDue(now);
+  if (_fxhRun) return _fxhRun;
+  if ((cur.last && cur.last >= want) || now - _fxhTried < 600000) return cur;
+  _fxhTried = now;
+  const all = !cur.last || now - Date.parse(cur.last) > 80 * 86400000;
+  _fxhRun = (async () => {
+    const r = await net(`${ECB_HIST}${all ? "" : "-90d"}.xml`, { timeout: 60000, max: 20_000_000 });
+    const since = new Date(now - (FXH_DAYS["5y"] + 40) * 86400000).toISOString().slice(0, 10);
+    const got = r.status === 200 ? parseEcbHist(r.text, since) : {};
+    const n = Object.keys(got).length;
+    if (n >= (all ? 200 : 20)) {
+      const days = {};
+      for (const [d, v] of Object.entries({ ...cur.days, ...got })) if (d >= since) days[d] = v;
+      FXH = { days, last: Object.keys(days).sort().pop() };
+      try { fs.writeFileSync(fxhFile(), JSON.stringify(FXH)); } catch {}
+      WHY.fxh = `ok · ${Object.keys(days).length} days to ${FXH.last}`;
+    } else WHY.fxh = `history ${all ? "full" : "90d"}: status ${r.status}, ${n} days`;
+    return FXH;
+  })().finally(() => { _fxhRun = null; });
+  return _fxhRun;
+};
+// One pair over one range, oldest first: [[ms, rate]], thinned to 260 points (the newest always kept); null under 2
+export const fxSeries = (from, to, r) => {
+  const h = readFxh(), span = FXH_DAYS[r];
+  if (!span || !h.last) return null;
+  const since = new Date(Date.parse(h.last) - span * 86400000).toISOString().slice(0, 10);
+  const per = (day, c) => (c === "EUR" ? 1 : /^[A-Z]{3}$/.test(c) ? day[c] : 0);
+  const pts = [];
+  for (const d of Object.keys(h.days).sort()) {
+    const a = per(h.days[d], from), b = per(h.days[d], to);
+    if (d >= since && a && b) pts.push([Date.parse(`${d}T12:00:00Z`), Number((b / a).toPrecision(6))]);
+  }
+  const k = Math.ceil(pts.length / 260);
+  const out = k > 1 ? pts.filter((_, i) => (pts.length - 1 - i) % k === 0) : pts;
+  return out.length > 1 ? out : null;
+};
 let _fxTimer = null;
 const fxSchedule = () => {
   if (_fxTimer) return;
-  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); fxSchedule(); }, readFx().rates ? 3600000 : 30000);
+  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); await fxHist(); fxSchedule(); }, readFx().rates && readFxh().last ? 3600000 : 30000);
   if (_fxTimer.unref) _fxTimer.unref();
 };
 
@@ -6354,6 +6411,19 @@ export const routes = [
     async handler(req) {
       const f = (new URL(req.url).searchParams.get("f") || "").slice(0, 200);
       return new Response(JSON.stringify({ a: await dictAudio(f) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
+    // The currency card's chart (task 85): one pair and range out of the ECB history kept here (no search words)
+    method: "get",
+    path: "/fxh",
+    async handler(req) {
+      const u = new URL(req.url).searchParams;
+      let t;
+      await Promise.race([fxHist(), new Promise((ok) => { t = setTimeout(ok, 8000); })]);
+      clearTimeout(t);
+      const pts = fxSeries((u.get("f") || "").toUpperCase(), (u.get("t") || "").toUpperCase(), u.get("r") || "30d");
+      return new Response(JSON.stringify({ pts }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     },
   },
   {

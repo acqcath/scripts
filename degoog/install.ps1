@@ -535,10 +535,67 @@ export const fxRefresh = async (now = Date.now()) => {
   if (r.status === 200) { const p = parseEcb(r.text); if (p) { FX = { ...p, etag: r.etag }; try { fs.writeFileSync(fxFile(), JSON.stringify(FX)); } catch {} } }
   return readFx();
 };
+// History for the currency card's chart (Round 5 5.1.4, task 85): the ECB's own history files, 5 years kept in
+// fxh.json. The whole file once (or after a gap past 80 days), then the 90-day one whenever the daily rates are newer
+// than what's kept; a failed try waits 10 minutes. The page asks this server for one pair: nothing about a search
+// leaves the PC. WHY.fxh says what the last download gave.
+const ECB_HIST = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist";
+const FXH_DAYS = { "30d": 30, "1y": 365, "5y": 1826 };
+export const parseEcbHist = (xml, since = "") => {
+  const days = {};
+  for (const part of String(xml || "").split(/<Cube\s+time=/).slice(1)) {
+    const t = /^['"](\d{4}-\d{2}-\d{2})['"]/.exec(part);
+    if (!t || t[1] < since) continue;
+    const rates = {};
+    for (const m of part.matchAll(/<Cube\s+currency=['"]([A-Z]{3})['"]\s+rate=['"]([\d.]+)['"]/g)) { const v = Number(m[2]); if (v > 0 && Number.isFinite(v)) rates[m[1]] = v; }
+    if (rates.USD) days[t[1]] = rates;
+  }
+  return days;
+};
+const fxhFile = () => `${DIR}/fxh.json`;
+let FXH = null, FXH_DIR = "", _fxhRun = null, _fxhTried = 0;
+const readFxh = () => { if (FXH && FXH_DIR === DIR) return FXH; FXH_DIR = DIR; _fxhTried = 0; try { const j = JSON.parse(fs.readFileSync(fxhFile(), "utf8")); FXH = j && j.days ? j : { days: {}, last: "" }; } catch { FXH = { days: {}, last: "" }; } return FXH; };
+export const fxHist = async (now = Date.now()) => {
+  const cur = readFxh(), want = readFx().date || ecbDue(now);
+  if (_fxhRun) return _fxhRun;
+  if ((cur.last && cur.last >= want) || now - _fxhTried < 600000) return cur;
+  _fxhTried = now;
+  const all = !cur.last || now - Date.parse(cur.last) > 80 * 86400000;
+  _fxhRun = (async () => {
+    const r = await net(`${ECB_HIST}${all ? "" : "-90d"}.xml`, { timeout: 60000, max: 20_000_000 });
+    const since = new Date(now - (FXH_DAYS["5y"] + 40) * 86400000).toISOString().slice(0, 10);
+    const got = r.status === 200 ? parseEcbHist(r.text, since) : {};
+    const n = Object.keys(got).length;
+    if (n >= (all ? 200 : 20)) {
+      const days = {};
+      for (const [d, v] of Object.entries({ ...cur.days, ...got })) if (d >= since) days[d] = v;
+      FXH = { days, last: Object.keys(days).sort().pop() };
+      try { fs.writeFileSync(fxhFile(), JSON.stringify(FXH)); } catch {}
+      WHY.fxh = `ok · ${Object.keys(days).length} days to ${FXH.last}`;
+    } else WHY.fxh = `history ${all ? "full" : "90d"}: status ${r.status}, ${n} days`;
+    return FXH;
+  })().finally(() => { _fxhRun = null; });
+  return _fxhRun;
+};
+// One pair over one range, oldest first: [[ms, rate]], thinned to 260 points (the newest always kept); null under 2
+export const fxSeries = (from, to, r) => {
+  const h = readFxh(), span = FXH_DAYS[r];
+  if (!span || !h.last) return null;
+  const since = new Date(Date.parse(h.last) - span * 86400000).toISOString().slice(0, 10);
+  const per = (day, c) => (c === "EUR" ? 1 : /^[A-Z]{3}$/.test(c) ? day[c] : 0);
+  const pts = [];
+  for (const d of Object.keys(h.days).sort()) {
+    const a = per(h.days[d], from), b = per(h.days[d], to);
+    if (d >= since && a && b) pts.push([Date.parse(`${d}T12:00:00Z`), Number((b / a).toPrecision(6))]);
+  }
+  const k = Math.ceil(pts.length / 260);
+  const out = k > 1 ? pts.filter((_, i) => (pts.length - 1 - i) % k === 0) : pts;
+  return out.length > 1 ? out : null;
+};
 let _fxTimer = null;
 const fxSchedule = () => {
   if (_fxTimer) return;
-  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); fxSchedule(); }, readFx().rates ? 3600000 : 30000);
+  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); await fxHist(); fxSchedule(); }, readFx().rates && readFxh().last ? 3600000 : 30000);
   if (_fxTimer.unref) _fxTimer.unref();
 };
 
@@ -6364,6 +6421,19 @@ export const routes = [
     },
   },
   {
+    // The currency card's chart (task 85): one pair and range out of the ECB history kept here (no search words)
+    method: "get",
+    path: "/fxh",
+    async handler(req) {
+      const u = new URL(req.url).searchParams;
+      let t;
+      await Promise.race([fxHist(), new Promise((ok) => { t = setTimeout(ok, 8000); })]);
+      clearTimeout(t);
+      const pts = fxSeries((u.get("f") || "").toUpperCase(), (u.get("t") || "").toUpperCase(), u.get("r") || "30d");
+      return new Response(JSON.stringify({ pts }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    },
+  },
+  {
     // Round 5 stock card (task 85): the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
     method: "get",
     path: "/stk",
@@ -7965,8 +8035,8 @@ export const hedgeStatus = () => (HEDGE.n ? `${HEDGE.hedged}+${HEDGE.retried}/${
 
 '@)
 [IO.File]::WriteAllText("$t\script.js", @'
-// clean-titles v324
-const CT_VER = "v324";
+// clean-titles v325
+const CT_VER = "v325";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -14492,7 +14562,83 @@ const cvBody = (box, label, a) => {
   const sw = mk("button", "ct-cv-swap", "⇅"); sw.type = "button"; sw.setAttribute("aria-label", "Swap");
   val.append(cvPick("ct-cv-to", cvOpts(a), c.to, "Convert to", a.value), sw);
   box.append(lead, val, mk("div", "ct-cv-rule", c.rule));
+  if (c.set === "cur") fxBody(box);
 };
+// The currency card's one chart (5.1.4): the pair's ECB rate over 30D / 1Y / 5Y, from this server's copy of the ECB
+// history. The chart and chips have their room from the first paint; holding the chart shows that day's rate in the
+// rule line. The change over the range sits beside the chips (colour never alone).
+const FXMEM = new Map();
+const FX_CHIPS = [["30d", "30D"], ["1y", "1Y"], ["5y", "5Y"]];
+const fxBody = (box) => {
+  box._fxR = "30d";
+  const chips = mk("div", "ct-stk-chips ct-fx-chips");
+  chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Chart range");
+  for (const [r, t] of FX_CHIPS) { const b = mk("button", "ct-stk-chip", t); b.type = "button"; b.dataset.r = r; b.setAttribute("aria-pressed", String(r === box._fxR)); chips.append(b); }
+  chips.append(mk("span", "ct-fx-chg"));
+  box.append(mk("div", "ct-stk-chart ct-fx-chart"), chips);
+  fxLoad(box);
+};
+const fxDraw = (box, pts) => {
+  const ch = box.querySelector(".ct-fx-chart"), chg = box.querySelector(".ct-fx-chg");
+  box.classList.remove("ct-stk-up", "ct-stk-down", "ct-stk-flat");
+  ch.classList.remove("ct-stk-on");
+  if (!pts) { box._fx = null; ch._xy = null; chg.textContent = ""; ch.textContent = pts === null ? "No rate history yet" : ""; return; }
+  const a = { chart: { pts, x0: pts[0][0], x1: pts[pts.length - 1][0], base: pts[0][1] } };
+  box._fx = a.chart;
+  stkChart(ch, a);
+  const first = pts[0][1], last = pts[pts.length - 1][1], dir = last > first ? "up" : last < first ? "down" : "flat";
+  box.classList.add(`ct-stk-${dir}`);
+  chg.textContent = `${dir === "up" ? "▲ " : dir === "down" ? "▼ " : ""}${Math.abs(((last - first) / first) * 100).toFixed(2)}%`;
+};
+const fxLoad = (box) => {
+  const c = box._cv.cv, r = box._fxR, k = `${c.from}|${c.to}|${r}`;
+  if (box._fxKey === k) return;
+  box._fxKey = k;
+  if (FXMEM.has(k)) { fxDraw(box, FXMEM.get(k)); return; }
+  fxDraw(box, undefined);
+  const done = (pts) => {
+    if (pts) FXMEM.set(k, pts);
+    if (box._fxKey !== k) return;
+    fxDraw(box, pts);
+    if (!pts) box._fxKey = ""; // ask again on the next pick
+  };
+  bridge("fxh", { f: c.from, t: c.to, r }).then((j) => done(j && Array.isArray(j.pts) && j.pts.length > 1 ? j.pts : null), () => done(null));
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".ct-fx-chips .ct-stk-chip");
+  const box = b && b.closest(".ct-ans");
+  if (!box || !box._cv) return;
+  e.preventDefault(); e.stopPropagation();
+  box._fxR = b.dataset.r;
+  box.querySelectorAll(".ct-fx-chips .ct-stk-chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  fxLoad(box);
+}, true);
+const fxHold = (e) => {
+  const ch = e.target.closest && e.target.closest(".ct-fx-chart"), box = ch && ch.closest(".ct-ans");
+  if (!box || !box._fx || !ch._xy) return;
+  const rc = ch.getBoundingClientRect();
+  if (!rc.width) return;
+  const { pts, x0, x1 } = box._fx, t = x0 + ((e.clientX - rc.left) / rc.width) * (x1 - x0);
+  let k = 0;
+  for (let i = 1; i < pts.length; i++) if (Math.abs(pts[i][0] - t) < Math.abs(pts[k][0] - t)) k = i;
+  const p = pts[k], x = ch._xy.X(p[0]) / 10, c = box._cv.cv;
+  ch.classList.add("ct-stk-on");
+  ch.querySelector(".ct-stk-x").style.left = `${x}%`;
+  const dot = ch.querySelector(".ct-stk-pt"); dot.style.left = `${x}%`; dot.style.top = `${ch._xy.Y(p[1])}%`;
+  const day = new Date(p[0]).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  box.querySelector(".ct-cv-rule").textContent = `${day} · 1 ${c.from.toUpperCase()} = ${p[1].toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${c.to.toUpperCase()}`;
+};
+const fxLet = (e) => {
+  const ch = e.target.closest && e.target.closest(".ct-fx-chart"), box = ch && ch.closest(".ct-ans");
+  if (!box || !box._cv) return;
+  ch.classList.remove("ct-stk-on");
+  box.querySelector(".ct-cv-rule").textContent = box._cv.cv.rule;
+};
+document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || e.buttons) fxHold(e); }, { passive: true });
+document.addEventListener("pointerdown", fxHold, { passive: true });
+document.addEventListener("pointerleave", (e) => { if (e.target.classList && e.target.classList.contains("ct-fx-chart")) fxLet(e); }, true);
+document.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") fxLet(e); }, { passive: true });
+document.addEventListener("pointercancel", fxLet, { passive: true });
 // The same words a search would use, redone on the device: "12 in to cm", "2 cup of flour to g", "3:00pm est to pst"
 const cvRedo = (c, n, from, to) => {
   const q = `${n} ${from}${c.ing ? ` of ${c.ing}` : ""} to ${to}`;
@@ -14509,6 +14655,7 @@ const cvSet = (box, a) => {
   box.querySelector(".ct-cv-from .ct-cv-sel").value = c.from;
   box.querySelector(".ct-cv-to .ct-cv-sel").value = c.to;
   box.querySelector(".ct-cv-rule").textContent = c.rule;
+  if (c.set === "cur") fxLoad(box);
 };
 const cvEdit = (box, swap) => {
   const old = box._cv, c = old.cv, n = box.querySelector(".ct-cv-n");
@@ -17702,6 +17849,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-stk-chart { height: 120px; }
   .ct-stk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; height: 148px; }
 }
+.ct-ans[data-kind=currency] { --stk: var(--text-secondary); }
+.ct-ans[data-kind=currency].ct-stk-up { --stk: #a6e3a1; }
+.ct-ans[data-kind=currency].ct-stk-down { --stk: #f38ba8; }
+.ct-stk-chart.ct-fx-chart { height: 120px; margin-top: 8px; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
+.ct-fx-chips { align-items: center; margin-top: 6px; }
+.ct-fx-chg { margin-left: auto; font-size: 13px; color: var(--stk); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 767px) { .ct-stk-chart.ct-fx-chart { height: 96px; } }
 /* ===== Converter card (Round 5 5.1.4/5/7, task 85): units, cooking, currency, time zones. Head in title size + source,
    lead "[12] [inches] =" (amount edited in place, unit = a native picker under its own word), the answer in value size
    (tap = the other unit's picker; ⇅ swaps), the rule line. Fixed rows: 24 + 28 + 48 + 18 px, editing moves nothing. */
@@ -18902,7 +19056,7 @@ $null = docker exec $c sh -c 'for i in $(seq 1 200); do curl -fs -o /dev/null ht
 $ctT['ready'] = $ctSw.Elapsed.TotalSeconds
 
 $ss = docker exec $c cat /app/data/server-settings.json | Out-String | ConvertFrom-Json
-"plugin code inside the page (should be v324): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
+"plugin code inside the page (should be v325): " + (docker exec $c sh -c 'grep -h -o -m1 clean-titles.v[0-9a-z-]* /app/src/public/ct/ct.*.js' | Select-Object -First 1)
 "page files (should be a ct and a psl file): " + (docker exec $c sh -c 'ls /app/src/public/ct/')
 "progressive results off (should be False): $($ss.settings.streamingEnabled -eq $true)"
 "typo fixer word list (should be about 82800): " + (docker exec $c sh -c 'wc -l < /app/data/plugins/clean-titles/words.txt')

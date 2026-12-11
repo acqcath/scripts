@@ -1063,6 +1063,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-stk-chart { height: 120px; }
   .ct-stk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; height: 148px; }
 }
+.ct-ans[data-kind=currency] { --stk: var(--text-secondary); }
+.ct-ans[data-kind=currency].ct-stk-up { --stk: #a6e3a1; }
+.ct-ans[data-kind=currency].ct-stk-down { --stk: #f38ba8; }
+.ct-stk-chart.ct-fx-chart { height: 120px; margin-top: 8px; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
+.ct-fx-chips { align-items: center; margin-top: 6px; }
+.ct-fx-chg { margin-left: auto; font-size: 13px; color: var(--stk); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 767px) { .ct-stk-chart.ct-fx-chart { height: 96px; } }
 /* ===== Converter card (Round 5 5.1.4/5/7, task 85): units, cooking, currency, time zones. Head in title size + source,
    lead "[12] [inches] =" (amount edited in place, unit = a native picker under its own word), the answer in value size
    (tap = the other unit's picker; ⇅ swaps), the rule line. Fixed rows: 24 + 28 + 48 + 18 px, editing moves nothing. */
