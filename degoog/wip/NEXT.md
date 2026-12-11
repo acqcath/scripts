@@ -52,6 +52,7 @@
 111. [area: audit] AUDIT FIX 2/11, feed trust (B2). Decided by control: the PC signs its posts with a private key that stays on the PC, the public key is in the repo, ctl.py/status.py ignore unsigned or stale posts; no shared secret, nothing manual for Alex. Cover the screenshot feed and the control->PC 'signin' messages too. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 112. [area: audit] AUDIT FIX 3/11, wrong answers and silent failures: B4, B5, B7, B12. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 113. [area: audit] AUDIT FIX 4/11, one dead-code release: R1, R2, R3 and their tests; fixes B6's false claim. Keep what open NEXT.md tasks still read (e.g. probe.m95). Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
+114. [area: audit] AUDIT FIX 5/11, cleanup: R4, R5, R6, R7, R8, R9, R10. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 
