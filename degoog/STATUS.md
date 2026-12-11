@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 06:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 06:41 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,8 @@ Nothing.
 
 ## Running now
 
-- Task 116: AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…. Started Fri 06:27 ET, done by about Fri 06:41 ET.
-- Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:03 ET, done by about Fri 06:17 ET.
+- Task 116: AUDIT FIX 7/11, speed: P1, P2 (confirm P2's caller first), before/after numbers. Details:…. Started Fri 06:27 ET, done by about Fri 06:37 ET.
+- Task 122: Built-in plugins (Alex 2026-12-11, Settings > Plugins: Define, Time, Weather, Wikipedia, Math, At a Glance,…. Started Fri 06:14 ET, done by about Fri 06:25 ET.
 
 ## Queued next
 
@@ -34,13 +34,13 @@ Nothing.
 ## Shipped (newest first)
 
 - Fri 06:40 ET · v358 · task 115: U5 jsonOut/bodyOf, U2 number boundary; U1 + selfUrl split to task 129
+- Fri 06:35 ET · v360 · task 116: P1: kernelWidth memo per vec Map, log parsed incrementally: 20 persModel 507 -> 29 ms; the width still uses the whole history, the 'future' fix left as is. P2 dropped: productFor's page reads also…
 - Fri 06:18 ET · v357 · task 124: bareTitle path-word guess gone; fallback is the site name only; title order: engine title, img alt, same page's title in another result, address words, site name; before/after share not measurable…
 - Fri 06:15 ET · v359 · task 125: blank band was the stub's live game without line score/play, not the page: reserve is task 69 iv's on purpose; fixture now has both; full headless exit 0
 - Fri 06:10 ET · v355 · task 114: R4 page dead code D1-D3,D5-D7,D10,D11; R8 debris: pycache, renders, sweep.patch, ROUND3-BUILD, rerank_equiv; R5/R6/R7/R9/R10-rest in task 127
 - Fri 06:05 ET · v354 · task 121: cost $0.39 sonnet-5-5, 30 req, 44% before first edit
 - Fri 05:49 ET · v353 · task 93: real-degoog jank trace: topGap forced 5-6 whole-page style recalcs per endless-scroll page; now once per frame: worst phone scroll long task ~416 -> ~244 ms, desktop scroll long tasks -> 0; skel…
 - Fri 05:29 ET · v352 · chat image titles: every Images card has a title line
-- Fri 04:46 ET · v351 · reports (updateIssue 04:43 UTC, no ⚑): self-check FAIL 'Contested check' = stale row: v350 removed the /sides route but ctcheck still asked it; row dropped, /shape row now says when the route itself gave no reply, test/ctcheck.test.js…
 
 ## PC
 
