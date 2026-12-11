@@ -11,6 +11,7 @@ const rs = [
 const fakeVis = (plan) => {
   const asks = [];
   const srv = Bun.serve({ port: 0, async fetch(req) {
+    if (req.method !== "POST") return new Response("{}"); // task 130: a stray /health poll from an earlier test is not an ask (flaked under load)
     const b = await req.json();
     asks.push(b);
     const pieces = plan(asks.length, b);

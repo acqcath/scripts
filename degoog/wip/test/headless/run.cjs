@@ -93,7 +93,7 @@ const snap = (p) => p.evaluate(async () => {
     const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
     if (!r.width || !r.height || cs.visibility === "hidden" || e.closest("svg") !== null && e.tagName !== "svg") continue;
     const t = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data.trim()).join(" ").trim().slice(0, 40);
-    out.push(`${e.tagName.toLowerCase()}.${String(e.getAttribute("class") || "").trim().split(/\s+/).sort().join(".")} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} ${t}`);
+    out.push(`${e.tagName.toLowerCase()}.${String(e.getAttribute("class") || "").replace(/\bct-copied\b/, "").trim().split(/\s+/).sort().join(".")  /* ct-copied = the tap feedback, gone after 1.5 s: not a layout difference */} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} ${t}`);
   }
   return out;
 });

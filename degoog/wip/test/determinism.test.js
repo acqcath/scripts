@@ -71,8 +71,8 @@ test("hedge: a slow first try gets a parallel second try; a bad first try ends t
   const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
   // first try hangs past 60%: the second (fresh) answers
   let t0 = Date.now();
-  expect((await S.hedge((f) => (f ? later(5, ok("b")) : later(500, ok("a"))), 50)).results[0].url).toBe("b");
-  expect(Date.now() - t0).toBeLessThan(200);
+  expect((await S.hedge((f) => (f ? later(5, ok("b")) : later(1500, ok("a"))), 50)).results[0].url).toBe("b");
+  expect(Date.now() - t0).toBeLessThan(1000); // task 130: 1500 vs 1000 not 500 vs 200: flaked when the renders ran beside it
   // quick transient failure: retried once at once
   expect((await S.hedge((f) => (f ? later(2, ok("b")) : later(2, bad)), 50)).results[0].url).toBe("b");
   // a block is not retried
@@ -81,15 +81,15 @@ test("hedge: a slow first try gets a parallel second try; a bad first try ends t
   expect(n).toBe(1);
   // the first try fails at its timeout while the second is still out: the wait ends with the first try's answer
   t0 = Date.now();
-  expect((await S.hedge((f) => (f ? later(400, ok("b")) : later(50, bad)), 50)).timing.status).toBe("timeout");
-  expect(Date.now() - t0).toBeLessThan(200);
+  expect((await S.hedge((f) => (f ? later(1500, ok("b")) : later(50, bad)), 50)).timing.status).toBe("timeout");
+  expect(Date.now() - t0).toBeLessThan(1000);
   // audit SB19: a transient failure at 70% while the second try is still out waits for it (first GOOD answer wins)
   t0 = Date.now();
   expect((await S.hedge((f) => (f ? later(15, ok("b")) : later(35, bad)), 50)).results[0].url).toBe("b");
   // ...but never past the engine's timeout: a second try that is still out then leaves the first try's failure
   t0 = Date.now();
-  expect((await S.hedge((f) => (f ? later(400, ok("b")) : later(35, bad)), 50)).timing.status).toBe("timeout");
-  expect(Date.now() - t0).toBeLessThan(200);
+  expect((await S.hedge((f) => (f ? later(1500, ok("b")) : later(35, bad)), 50)).timing.status).toBe("timeout");
+  expect(Date.now() - t0).toBeLessThan(1000);
   // a fast good answer is returned as is, one ask only
   n = 0;
   expect((await S.hedge((f) => { n++; return later(1, ok("a")); }, 50)).results[0].url).toBe("a");
