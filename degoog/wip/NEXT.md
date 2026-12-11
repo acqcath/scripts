@@ -131,4 +131,4 @@
 - 2026-12-11 08:35 UTC task 102: done audit-page (6,297 lines read; 11 bugs/risks incl. pkgFill uses the flight check (09:777) and a ReferenceError in dead early-listener code, 12 dead, 32 unity items, 13 speed; page.md ends COMPLETE) ; next: none
 - 2026-12-11 08:36 UTC task 104: done audit-server-b ; next: none
 - 2026-12-11 08:14 UTC task 95: done v341 (GATE probe only: records 20 real box prompts, HF pass, parks ct-vision chat, setup.sh runs llama.cpp server-cuda-b12855 on the Q8_0 GGUF, feed probe.m95 = both sides + x/kill; ct-llm itself not built) (cost $4.26 opus-5-5, 65 req, 53% before first edit) ; next: 101 (waits for probe.m95)
-- 2026-12-11 08:44 UTC task 99: done v342 (drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test) ; next: none
+- 2026-12-11 08:44 UTC task 99: done v342 (drink recipe box: ingredients with amounts + one line of method, no time/serves/rating; food recipes unchanged; test) (cost $0.38 sonnet-5-5, 26 req, 46% before first edit) ; next: none
