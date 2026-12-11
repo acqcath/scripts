@@ -886,7 +886,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :501
   - `aiImg` :604
 
-## page/03-images.js (492 lines)
+## page/03-images.js (493 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `VISON` :12
@@ -914,10 +914,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `imgDup` :371
   - `imgToWeb` :382
   - `card` :387
-  - `slugTitle` :442
-  - `bareTitle` :454
-  - `handle` :462
-  - `scan` :471
+  - `slugTitle` :444
+  - `bareTitle` :455
+  - `handle` :463
+  - `scan` :472
 
 ## page/04-early.js (447 lines)
   - `bangFor` :5

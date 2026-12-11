@@ -1872,7 +1872,7 @@ test("page: Images: every picture gets a title line, even when the engine gave n
   ];
   const { document, errors } = await run("dfjkdsfd", { type: "images", res });
   expect(errors).toEqual([]);
-  expect([...document.querySelectorAll(".image-title")].map((x) => x.textContent)).toEqual(["Wooden letter cubes", "Album"]);
+  expect([...document.querySelectorAll(".image-title")].map((x) => x.textContent)).toEqual(["Wooden letter cubes", "Spotify"]);
 });
 test("inline: picture page addresses are kept for streamed and POSTed searches too (titles from the address)", () => {
   const s = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
