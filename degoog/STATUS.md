@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 05:52 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 05:56 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 05:52 ET, done by about Fri 06:02 ET.
+- Task 93: SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…. Started Fri 05:57 ET, done by about Fri 06:07 ET.
 
 ## Queued next
 
@@ -19,6 +19,7 @@ Nothing.
 - **audit** · task 118 (ready): AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 119 (ready): AUDIT FIX 10/11, PC job and build: B10, U9, U10, P4. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 120 (ready): AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…
+- **control** · task 127 (ready): Make ctl.sh fast (Alex 2026-12-11: 'why the fuck did it take so long to run that control status check. can we…
 - **images** · task 124 (ready): Image card titles (Alex 2026-12-11, after v352): 'just get rid of those fallbacks. only reasonable fallback…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
