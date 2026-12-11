@@ -171,8 +171,7 @@ export const routes = [
     method: "post",
     path: "/flag",
     async handler(req) {
-      let b = {};
-      try { b = await req.json(); } catch {}
+      const b = await bodyOf(req);
       const q = String(b.q || "").trim().slice(0, 300);
       if (!q) return jsonOut({ n: flagCount() });
       const F = readFlags(), now = Date.now();
@@ -203,8 +202,7 @@ export const routes = [
     method: "post",
     path: "/flagshot",
     async handler(req) {
-      let b = {};
-      try { b = await req.json(); } catch {}
+      const b = await bodyOf(req);
       const F = readFlags(), r = shotPart(F, b);
       if (r === "done") { saveFlags(); pcWrite(); }
       // unknown report (already pruned) or a bad part: answered as done, so the page doesn't keep sending it
@@ -262,8 +260,7 @@ export const routes = [
     method: "post",
     path: "/vis",
     async handler(req) {
-      let b = {};
-      try { b = await req.json(); } catch {}
+      const b = await bodyOf(req);
       const q = meanQual(String(b.q || "").slice(0, 200), "images", 1), urls = Array.isArray(b.u) ? b.u.slice(0, 300).map(String) : [];
       const j = await vis("/score", { q, urls, budget: 1.6 }, 2500);
       return jsonOut(j && Array.isArray(j.p) ? { p: j.p, ms: j.ms, d: j.device } : { p: null });
@@ -304,13 +301,13 @@ export const routes = [
     // Answer card in a shape (M4): body {q, k: steps|compare|timeline|chart, r: [{t, s, u}]} -> {a: shaped answer or null}
     method: "post",
     path: "/shape",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ a: q ? (await shapeFor(q, String(b.k || ""), resIn(b))) || null : null }); },
+    async handler(req) { const b = await bodyOf(req); const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ a: q ? (await shapeFor(q, String(b.k || ""), resIn(b))) || null : null }); },
   },
   {
     // Ask AI from the glance card (v140): body {q, a, c, h, r} -> {a: answer text or null}
     method: "post",
     path: "/askai",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ a: (await askFor(b)) || null }); },
+    async handler(req) { const b = await bodyOf(req); return jsonOut({ a: (await askFor(b)) || null }); },
   },
   {
     // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
@@ -318,7 +315,7 @@ export const routes = [
     // more than n characters
     method: "post",
     path: "/aiw",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut(await aiwPoll(b)); },
+    async handler(req) { const b = await bodyOf(req); return jsonOut(await aiwPoll(b)); },
   },
   {
     // Search time (self-check): median ms the hook added per search, the reranker's median run, the wait in use
@@ -337,8 +334,7 @@ export const routes = [
     method: "post",
     path: "/rank",
     async handler(req) {
-      let b = {};
-      try { b = await req.json(); } catch {}
+      const b = await bodyOf(req);
       const j = await vis("/rank", { q: String(b.q || "").slice(0, 300), docs: Array.isArray(b.d) ? b.d.slice(0, 96).map(String) : [] }, 3000);
       return jsonOut(j && Array.isArray(j.s) ? { s: j.s } : { s: null });
     },
@@ -348,8 +344,7 @@ export const routes = [
     method: "post",
     path: "/near",
     async handler(req) {
-      let b = {};
-      try { b = await req.json(); } catch {}
+      const b = await bodyOf(req);
       const j = await vis("/near", { url: String(b.u || ""), urls: Array.isArray(b.us) ? b.us.slice(0, 300).map(String) : [], budget: 1 }, 1800);
       return jsonOut(j && Array.isArray(j.sim) ? { sim: j.sim } : { sim: null });
     },
@@ -372,7 +367,7 @@ export const routes = [
       for (const x of all) { const k = placeKey(x); if (k) groups.set(k, (groups.get(k) || 0) + 1); }
       const related = all.filter((x) => { const k = placeKey(x); return (!k || groups.get(k) < 2) && relKeep(fix || q, x); }).slice(0, 8);
       if (u.searchParams.get("w") && !probeKind(q)) { if (related.length) REL.n++; if (u.searchParams.get("rel")) REL.click++; ctrSave(); }
-      return new Response(JSON.stringify({ fix, words, dym, via, related }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ fix, words, dym, via, related });
     },
   },
   {
@@ -400,7 +395,7 @@ export const routes = [
       const post = j.method === "POST";
       try {
         const r = await fetch(`http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`, { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
-        return new Response(JSON.stringify({ status: r.status, type: r.headers.get("content-type") || "", text: await r.text() }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+        return jsonOut({ status: r.status, type: r.headers.get("content-type") || "", text: await r.text() });
       } catch (e) {
         return new Response(JSON.stringify({ status: 502, type: "text/plain", text: String(e) }), { headers: { "Content-Type": "application/json" } });
       }
@@ -423,14 +418,14 @@ export const routes = [
       }
       const sites = sitesFromLists(block, score);
       mirrorTo(sites);
-      return new Response(JSON.stringify({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine() }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine() });
     },
   },
   {
     // Self-check only: why the last lookup of each kind came back empty (feature reasons, never search words)
     method: "get",
     path: "/why",
-    handler: () => new Response(JSON.stringify({ why: WHY }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }),
+    handler: () => jsonOut({ why: WHY }),
   },
   {
     method: "get",
@@ -438,7 +433,7 @@ export const routes = [
     async handler(req) {
       const u = new URL(req.url).searchParams;
       const d = await wdFor(u.get("f") || "", u.get("s") || "", u.get("s2") || "");
-      return new Response(JSON.stringify({ d }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ d });
     },
   },
   {
@@ -462,7 +457,7 @@ export const routes = [
     path: "/qv",
     async handler(req) {
       const u = (new URL(req.url).searchParams.get("u") || "").slice(0, 2000);
-      return new Response(JSON.stringify({ v: u ? await qvFor(u) : null }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ v: u ? await qvFor(u) : null });
     },
   },
   {
@@ -471,7 +466,7 @@ export const routes = [
     async handler(req) {
       let u = [];
       try { const j = await req.json(); if (Array.isArray(j.u)) u = j.u.filter((x) => typeof x === "string" && x.length < 2000); } catch {}
-      return new Response(JSON.stringify({ s: await starsFor(u) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ s: await starsFor(u) });
     },
   },
   {
@@ -479,7 +474,7 @@ export const routes = [
     path: "/arch",
     async handler(req) {
       const p = new URL(req.url).searchParams;
-      return new Response(JSON.stringify({ a: await archFind((p.get("u") || "").slice(0, 2000), p.get("pw") === "1") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ a: await archFind((p.get("u") || "").slice(0, 2000), p.get("pw") === "1") });
     },
   },
   {
@@ -504,7 +499,7 @@ export const routes = [
     path: "/kp",
     async handler(req) {
       const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100), id = sp.get("id") || "";
-      return new Response(JSON.stringify({ kp: id ? await kpById(id) : await kpBundle(q, () => kpFor(q)) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ kp: id ? await kpById(id) : await kpBundle(q, () => kpFor(q)) });
     },
   },
   {
@@ -536,7 +531,7 @@ export const routes = [
     path: "/sports",
     async handler(req) {
       const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 100);
-      return new Response(JSON.stringify({ g: await sportsFor(q) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ g: await sportsFor(q) });
     },
   },
   {
@@ -545,7 +540,7 @@ export const routes = [
     path: "/wx",
     async handler(req) {
       const p = (new URL(req.url).searchParams.get("p") || "").slice(0, 80);
-      return new Response(JSON.stringify({ w: await wxFor(p) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ w: await wxFor(p) });
     },
   },
   {
@@ -554,7 +549,7 @@ export const routes = [
     path: "/pkg",
     async handler(req) {
       const p = new URL(req.url).searchParams;
-      return new Response(JSON.stringify({ p: await pkgFor(p.get("e") || "", p.get("n") || "") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ p: await pkgFor(p.get("e") || "", p.get("n") || "") });
     },
   },
   {
@@ -563,7 +558,7 @@ export const routes = [
     path: "/flt",
     async handler(req) {
       const p = new URL(req.url).searchParams;
-      return new Response(JSON.stringify({ f: await fltFor(p.get("n") || "") }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ f: await fltFor(p.get("n") || "") });
     },
   },
   {
@@ -572,7 +567,7 @@ export const routes = [
     path: "/dict",
     async handler(req) {
       const w = (new URL(req.url).searchParams.get("w") || "").slice(0, 60);
-      return new Response(JSON.stringify({ d: await dictFor(w) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ d: await dictFor(w) });
     },
   },
   {
@@ -581,7 +576,7 @@ export const routes = [
     path: "/dicta",
     async handler(req) {
       const f = (new URL(req.url).searchParams.get("f") || "").slice(0, 200);
-      return new Response(JSON.stringify({ a: await dictAudio(f) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ a: await dictAudio(f) });
     },
   },
   {
@@ -594,7 +589,7 @@ export const routes = [
       await Promise.race([fxHist(), new Promise((ok) => { t = setTimeout(ok, 8000); })]);
       clearTimeout(t);
       const pts = fxSeries((u.get("f") || "").toUpperCase(), (u.get("t") || "").toUpperCase(), u.get("r") || "30d");
-      return new Response(JSON.stringify({ pts }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ pts });
     },
   },
   {
@@ -603,7 +598,7 @@ export const routes = [
     path: "/stk",
     async handler(req) {
       const u = new URL(req.url).searchParams, r = u.get("r") || "1d";
-      return new Response(JSON.stringify({ s: await stkFor((u.get("p") || "").slice(0, 60), r) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ s: await stkFor((u.get("p") || "").slice(0, 60), r) });
     },
   },
   {
@@ -611,7 +606,7 @@ export const routes = [
     path: "/cmu",
     async handler(req) {
       const id = (new URL(req.url).searchParams.get("id") || "").replace(/^(\d{2})(\d{3})$/, "$1-$2");
-      return new Response(JSON.stringify({ c: await cmuFor(id) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ c: await cmuFor(id) });
     },
   },
   {
@@ -620,7 +615,7 @@ export const routes = [
     async handler(req) {
       const p = (new URL(req.url).searchParams.get("p") || "").toLowerCase();
       const cycles = await eolFor(p);
-      return new Response(JSON.stringify({ cycles }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut({ cycles });
     },
   },
   {
@@ -630,7 +625,7 @@ export const routes = [
     handler(req) {
       const a = readAi(), v = new URL(req.url).searchParams.get("v") || "";
       const body = !a.list.length ? { v: "" } : v === a.v ? { v } : { v: a.v, list: a.list };
-      return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      return jsonOut(body);
     },
   },
   {
@@ -681,19 +676,19 @@ export const routes = [
   {
     method: "get",
     path: "/prefs",
-    handler: () => new Response(JSON.stringify(SHOW), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }),
+    handler: () => jsonOut(SHOW),
   },
   {
     // v213 (task 19): one search's timings as the page saw them (page/04 spdMark), numbers only, never the search
     method: "post",
     path: "/spd",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut({ ok: spdPage(b) }); },
+    async handler(req) { const b = await bodyOf(req); return jsonOut({ ok: spdPage(b) }); },
   },
   {
     // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
-    async handler(req) { let b = {}; try { b = await req.json(); } catch {} const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
+    async handler(req) { const b = await bodyOf(req); const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
   },
   {
     // Page-load timings from the page (milliseconds only), last 60 kept in perf.json for the installer's self-check

@@ -31,12 +31,14 @@ const aiwFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/
 // "1,280 m" = "1280"); single digits pass (step counts, "2 times"). Names: a capitalized word that doesn't start the
 // sentence (or a list line) must appear in the results or the search, at least as a word start ("Romans" ~ "Roman").
 const AIW_COMMON = new Set("i it its the a an this that these those you your yes no in on at for to of and or but if when while after before most many some first then also however because there here they he she we".split(" "));
+// numIn: n appears in raw as its own number, not inside a longer one ("30" is not in "2030" or "1,300")
+const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf(n, i + 1)) { const a = raw[i - 1] || "", b = raw[i + n.length] || ""; if (!/\d/.test(a) && !/\d/.test(b)) return true; } return false; };
 // aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>")
 export const aiwWhy = (sent, hay) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
     if (n.length < 2 && !n.includes(".")) continue;
-    if (!hay.nums.has(n) && !hay.raw.includes(n)) return `n:${n.slice(0, 20)}`;
+    if (!hay.nums.has(n) && !numIn(hay.raw, n)) return `n:${n.slice(0, 20)}`;
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
