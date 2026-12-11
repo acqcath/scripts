@@ -52,6 +52,7 @@
 118. [area: audit] AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 119. [area: audit] AUDIT FIX 10/11, PC job and build: B10, U9, U10, P4. Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
 120. [area: audit] AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs (section 6). Details: degoog/wip/audit/PLAN.md ids + their audit/<slice>.md evidence; reproduce read-only findings first; one release.
+121. [small] [area: pcjob] Reports never need a chat-side hand-off: the PC job sends reports (marks them sent at send time, autoupdate-job.ps1 ~274) to a chat that has already shipped its one release, which then calls create_session (approval card Alex never answers, 2026-12-11, v331 reports). Fix at the source: before a send, the job must pick a chat that has not shipped (retire the shipped one, new reports session via New-ReportsSession); a report whose chat ends without fixing it counts as waiting again. Then drop the 'until task N' sentence in QUICKSTART rule 000/00.
 
 ## Lane log (lanes -> the degoog control chat; format in CONTROL.md; newest last)
 
