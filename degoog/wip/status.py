@@ -53,12 +53,15 @@ def parse_utc(s):
 def lane_log(lines):
     res = []
     for ln in lines:
-        m = re.match(r"^- (\d{4}-\d\d-\d\d \d\d:\d\d) (.*?): (done|blocked|waiting)(.*)$", ln)
+        m = re.match(r"^- (\d{4}-\d\d-\d\d \d\d:\d\d) (?:UTC )?(.*?): (done|blocked|waiting)(.*)$", ln)
         if m: res.append((parse_utc(m.group(1)), m.group(2), m.group(3), m.group(4), ln))
     return res
 
-def claim_time(n):
-    """oldest commit on main whose NEXT.md added `N. [claimed`"""
+def claim_time(n, before=None):
+    """time of the last `claim task N (` commit on main before `before` (the release); else the NEXT.md `N. [claimed` add"""
+    a = ["git", "log", REF, "--format=%ct", "-E", f"--grep=claim task {n} \\("] + ([f"--before={int(before)}"] if before else [])
+    out = sh(*a).split()
+    if out: return int(out[0])
     out = sh("git", "log", REF, "--format=%ct", "-S", f"\n{n}. [claimed", "--", "degoog/wip/NEXT.md").split()
     return int(out[-1]) if out else None
 
@@ -67,7 +70,7 @@ def median_run(log):
     for ts, who, kind, rest, _ in log[-30:][::-1]:
         m = re.match(r"task (\d+)", who)
         if kind == "done" and m and re.search(r"\bv\d+", rest) and ts:
-            c = claim_time(int(m.group(1)))
+            c = claim_time(int(m.group(1)), ts)
             if c and 0 < ts - c < 8 * 3600: d.append(ts - c)
         if len(d) == 6: break
     d.sort()
