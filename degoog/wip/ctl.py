@@ -25,7 +25,6 @@ def shipped(log_lines, old_lines):
     top = SHOWN if old is not None else NO_MARK
     out = [f"({len(new) - top} older not shown: NEXT.md Lane log)"] if old is not None and len(new) > top else []
     for ts, who, kind, rest, _ in new[-top:]:
-        who = re.sub(r"^UTC ", "", who)
         v = re.search(r"\bv\d+", rest)
         note = re.sub(r"\(cost [^)]*\)", "", rest.split(" ; next")[0])
         note = re.sub(r"^\s*:?\s*(v\d+)?\s*", "", note).strip()
