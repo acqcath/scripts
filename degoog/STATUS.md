@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 05:33 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 05:35 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -33,18 +33,18 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 05:29 ET · v352 · chat image titles: every Images card has a title line
 - Fri 04:46 ET · v351 · reports (updateIssue 04:43 UTC, no ⚑): self-check FAIL 'Contested check' = stale row: v350 removed the /sides route but ctcheck still asked it; row dropped, /shape row now says when the route itself gave no reply, test/ctcheck.test.js…
 - Fri 04:35 ET · v350 · task 113: R1 glance pipeline, R2 ladder, R3 actw + fixed probes + m54/m65 + etrial runner removed; persSplit false claim gone (B6); m75, m95, probeKind, etrDegoog kept; answers.js glance helpers all still have…
 - Fri 04:22 ET · v348 · task 112: audit B4, B5, B7, B12
 - Fri 04:22 ET · v349 · task 93: engine slice: e p90 825 < 1500, no hedge change; hedge counter now survives installs
 - Fri 04:13 ET · v347 · task 111: B2 feed trust: status/stats posts Ed25519-signed on the PC, ctl.py/status.py verify via feedverify.py against FEED-PUB.md and drop unsigned/stale; shot topic now derived from the PC key (SA17);…
 - Fri 04:04 ET · v346 · reports: updateIssue "Requested Clipboard operation did not succeed", sent twice: the install finished but its last Set-Clipboard threw in the background job; every Set-Clipboard in degoog/*.ps1 is now…
-- Fri 03:51 ET · v343 · task 109: done-by median now counts 'UTC task N' Lane log lines; claim time = last 'claim task N (' commit before the release; ctl_check case added
 - Fri 03:49 ET · v344 · task 110: B1 relay `..`, B3 import dedupe, B8 rankWait+hedge, B9 retire Lane-Log, B11 SB20 learn.json; SB21 not a bug: persShadow body is synchronous, persDrop can't interleave
 
 ## PC
 
-Last status post Fri 04:53 ET, version v351.
+Last status post Fri 05:34 ET, version v352.
 
 ## Measurements
 
@@ -53,4 +53,4 @@ The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
 - probe.m54: `{"v":"v1","n":3,"something":"music.apple.com 98|thebeatles.com 97|open.spotify.com 97|beatlesebooks.com 97|youtube.com 94|paulinoposada.github.io 94|musixmatch.com 94|youtube.com 90","zen password manager":"reddit.com 100|zenproducts.ai 100|zenyourden.com 100|facebook.com 100|zenpasswords.com 100|fosstodon.org 100|1password.community 99|github.com 99","how to play blu ray movies":"pcmag.com 100|acrok.com 100|discussion.fedoraproject.org 100|ign.com 100|popsci.com 100|youtube.com 100|dvdcreator.wondershare.com 100|youtube.com 100"}`
 - probe.m65: `{"v":"v1","n":32,"img":768,"pct":"off 11.1 weak 8.5 nul 1 lq 0 exp 0 expOn 0","mx":0.019}`
 - probe.m75: `{"v":"v2","n":38,"ok":30,"g":6,"gb":{"recieve pakage":"t3c6:recieve","restraunt near":"t0c1:restraunt","dyabeetus diet":"t8c0:dyabeetus","loose weight f":"common:loose","where to by sh":"short:by"},"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking b:t3c6:recieve","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album","seperate bank acount":"ok g:- d:separate bank account","restraunt near times square":"x g:restaurant near times square d:restraunt near times square b:t0c1:restraunt","begginer guitar chords":"ok g:- d:beginner guitar chords","neccessary vitamins":"ok g:- d:necessary vitamins","fonetic alphabet":"ok g:- d:phonetic alphabet","sikology degree":"x g:sociology degree d:skiology degree","fizzics formulas":"x g:- d:fizzics formulas","newmonia symptoms":"ok g:- d:pneumonia symptoms","dyabeetus diet":"x g:diabeetus diet d:dyabeetus diet b:t8c0:dyabeetus","facebok login":"ok g:- d:facebook login","youtbue music":"ok g:- d:youtube music","amazom prime video":"ok g:- d:amazon prime video","spotfiy premium":"ok g:- d:spotify premium","wikipeida einstein":"ok g:- d:wikipedia einstein","how tomake pancakes":"ok g:- d:how to make pancakes","airpodspro case":"ok g:- d:airpods pro case","play station 5 price":"ok g:- d:playstation 5 price","loose weight fast":"x g:lose weight fast d:loose weight fast b:common:loose","peace of cake meaning":"x g:- d:peace of cake meaning","where to by shoes":"x `
-- probe.m95: `{"v":1,"st":"rec 10/20","rec":12,"runs":0,"hf":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null}}`
+- probe.m95: `{"v":1,"st":"rec 12/20","rec":14,"runs":0,"hf":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null}}`
