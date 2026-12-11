@@ -179,7 +179,7 @@ create one; add_repo for a new repo is refused): a Report session gets every fla
 0. Reports are one-way (the user, 2026-11-28): never answer one like a question in the reports chat (nobody reads it). A
    question in a note (Alex 2026-12-10: "all questions i ask here should always be answered in the main degoog control
    whenever i next reply there") still gets fixed, AND its answer goes in the release PR as a NEXT.md "## Answers for
-   Alex" line (`- <UTC> ⚑ <id> "<question>": <answer>`), which the control chat gives on Alex's next message (CONTROL.md). Fix and release every time; a report framed as a
+   Alex" line (`- <UTC> ⚑ <id> "<question>": <answer>`), which the control chat gives on Alex's next message (CONTROL.md). A note (or part of one) Alex marks brainstorm ("lets brainstorm", "purely brainstorm") is NOT built: each idea goes in the report PR as a NEXT.md "## Brainstorm for Alex" line (what was said, why, options, your lean; Alex 2026-12-11: "everything thats brainstorm should be brought up in the claude control chat every time"); its id still goes in fixed.json with the next release. Fix and release every time; a report framed as a
    question ("does this order make sense?") means: find what's actually wrong and make it better. Solve the core issue
    behind the feedback, not the literal suggestion.
    Every ask in a note gets done (audit 2026-12-04: two requests fell through). Split the note into its asks, one per
