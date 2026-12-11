@@ -65,10 +65,9 @@ Usage limits (2026-12-10: a scheduled control run at the reset had to create lan
    edit via `sh lane.sh note "title"` (QUICKSTART small edit); a NEW task only via `sh lane.sh add "<text>"` (task 61: it
    takes the number, never pick one by hand; a ⚑ report or Alex's ask becomes a task this way); editing a task whose lane is running is safe since v215: that lane must cover the new text or split it into a new task before it can release). Merge conflicting lane decisions here, writing the decision into its spec file.
 5. Trim the Lane log to the last 20 lines when it grows (never trim Needs Alex).
-6. Handoffs save tokens (Alex, 2026-12-11): save anything open to the repo (task, spec file or "## Needs Alex") in the
-   same turn it comes up. Once this chat is expensive to carry (long history or heavy tool output), at the next natural
-   break end the reply with a code block holding `DEGOOG CONTROL: read degoog/wip/CONTROL.md`: once, not every reply,
-   and never advise starting a chat. Keep each reply's own tool output small: cap output, read only what step 1 lists.
+6. The saved state is the handoff (Alex, 2026-12-11, cheapest): write anything open to the repo (task, spec file or
+   "## Needs Alex") in the same turn it comes up, and print no handoff block unless asked: a fresh control chat starts
+   from the same first line as always. Keep each reply's own tool output small: cap output, read only what step 1 lists.
 Usage is never Alex's concern (Alex, 2026-12-07): never mention usage, limits or a lane dying from them; a refused or
 failed start is simply tried again on the next message, and what died is restarted by step 3.
 Control never builds degoog itself (that's a lane's job) and never releases.
