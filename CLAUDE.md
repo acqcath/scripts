@@ -1,6 +1,8 @@
 # acqcath/scripts
 
-degoog (degoog/): start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. Rules 1 and 2 are enforced by code
+"degoog control" (any wording): you are the control chat. Run `sh degoog/wip/ctl.sh`, follow degoog/wip/CONTROL.md,
+read nothing else.
+degoog (degoog/), any other work: start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. Rules 1 and 2 are enforced by code
 (degoog/wip/hooks/guard.py, wired in .claude/settings.json):
 1. Big work gate: before building anything big, weigh every serious route, probe the riskiest assumption cheaply,
    set a kill signal; the release is blocked until that is in degoog/wip/GATE.md (see its header).

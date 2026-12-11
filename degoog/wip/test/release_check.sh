@@ -32,7 +32,7 @@ chmod +x "$t/bin/gh"; export PATH="$t/bin:$PATH"
 git init -q -b main "$t/w"; cd "$t/w"
 mkdir -p degoog/wip/hooks degoog/wip/test degoog/wip/files
 cp "$wip/release.sh" "$wip/lane.sh" degoog/wip/; cp "$wip/hooks/guard.py" degoog/wip/hooks/
-printf '#!/bin/sh\nexit 0\n' > degoog/wip/test/lane_check.sh; cp degoog/wip/test/lane_check.sh degoog/wip/test/release_check.sh; printf 'import sys\n' > degoog/wip/test/lanecost_check.py; printf 'import sys\n' > degoog/wip/lanecost.py
+printf '#!/bin/sh\nexit 0\n' > degoog/wip/test/lane_check.sh; cp degoog/wip/test/lane_check.sh degoog/wip/test/release_check.sh; printf 'import sys\n' > degoog/wip/test/lanecost_check.py; printf 'import sys\n' > degoog/wip/lanecost.py; printf 'import sys\n' > degoog/wip/test/ctl_check.py
 printf 'x\n// clean-titles v1\nconst CT_VER = "v1";\n"plugin code (should be v1): "\n' > degoog/install.ps1
 printf '// clean-titles v1\nconst CT_VER = "v1";\nvar a = 1;\n' > degoog/wip/files/ct-page.js
 echo 'var a = 1;' > degoog/wip/files/core.js
