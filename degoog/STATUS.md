@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 03:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 03:25 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,13 +8,19 @@ Nothing.
 
 ## Running now
 
-- Task 100: REPORT BOX (Alex 2026-12-11, flag 1796974961948, decided): remove the 4 chips (Missing result, Wrong order,…. Started Fri 03:14 ET, done by about Fri 04:14 ET.
 - Task 95: Task 83 (a) from task 87 (GATE v332): the AI answer writes 18 words/s (v331 feed ai.aiw wps p50 18 / p90 32,…. Started Fri 03:03 ET, done by about Fri 04:03 ET.
 - Task 97: CHEAP CONTROL START (Alex 2026-12-11: typing 'degoog control' should do it all fast, with as few tokens as…. Started Fri 03:01 ET, done by about Fri 04:01 ET.
 
 ## Queued next
 
 - **all** · task 93 (ready): SPEED PASS part 3 (task 79 slices left, opus, gate it in GATE): v333 shipped the minified custom CSS (148k ->…
+- **audit-machinery** · task 106 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
+- **audit-notes** · task 108 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
+- **audit-page** · task 102 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
+- **audit-server-a** · task 103 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
+- **audit-server-b** · task 104 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
+- **audit-shared** · task 105 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
+- **audit-tests** · task 107 (ready): Full audit, read-only (Alex: "every line of code... optimal, unity, perfection"): follow…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
@@ -28,6 +34,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 03:18 ET · v338 · UTC task 100: report box: Brainstorm / Fix now toggles replace the 4 chips, none = fix now; each report carries `glance` full box text, `unshown` fetched-not-shown fields, `srvWhy` server WHY log, ctx.why now kept
 - Fri 03:14 ET · v337 · UTC task 98: cost $0.19 sonnet-5-5, 14 req, 40% before first edit
 - Fri 03:10 ET · v336 · UTC task 96: a picture taken out of its image card loses degoog's closest() onerror before it can throw; page test
 - Fri 03:05 ET · v332 · UTC task 87: v331 feed: first p50 4.1 s but piece 0.56 s; aiwCheck not the cause, d1 3/70; retry on 31/70 answers via 10 s no-first-words aborts; v332 counts why asks fail (spd.aiw.rw), splits first0/fp, fixes…
@@ -35,11 +42,10 @@ Nothing.
 - Fri 02:52 ET · v334 · UTC task 91: anti-SEO: path rules no longer widened to whole sites, AI picture list on Images only, named site never list-lowered, signs lower one result not the site, +4 copycat/unsafe lists
 - Fri 02:42 ET · v333 · UTC task 92: custom CSS minified copy: 147,893 -> 100,998 chars, -32%, same rules checked by test; slices 2-3 left as task 93
 - Fri 02:21 ET · v330 · UTC task 90: FlightAware link now ICAO e.g. AAL100, not live-verified: host blocked in sandbox; soft flight number with a saved key shows key/limit/no-reply card instead of nothing, Not found stays hidden
-- Fri 01:50 ET · v329 · UTC task 88: ranking rework: order = Google's own + named-site lift + anti-SEO applied once on the server (lists, auto-Lowered, page signs; Alex's 06:55 addendum) + relLead; agree/social/stale/Prefer/Lower/forum…
 
 ## PC
 
-Last status post Fri 03:14 ET, version v336.
+Last status post Fri 03:24 ET, version v338.
 
 ## Measurements
 
