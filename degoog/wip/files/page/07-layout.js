@@ -91,6 +91,16 @@ const topGap = () => {
   }
 };
 let gapAgain = false;
+// v353 (task 93, jank trace): from the page's DOM-change pass the gap is measured once per frame, in the frame's own
+// requestAnimationFrame (still before paint, so a changed gap never shows). Run in every pass it forced 2 whole-page
+// style recalcs per pass, and endless scroll's page going in runs ~3 passes (degoog redraws the sidebar's engine
+// panel each time): 5-6 forced recalcs = ~150-250 ms of a 330-550 ms frame on a phone-speed CPU (GATE v353).
+let gapRaf = 0;
+const gapSoon = () => {
+  if (gapRaf) return;
+  if (typeof requestAnimationFrame !== "function") { safe("gap", topGap); return; }
+  gapRaf = requestAnimationFrame(() => { gapRaf = 0; safe("gap", topGap); });
+};
 
 // topGap is needed again unless everything that changed sits after the thing it found highest, in the results list or
 // endless scroll's line under it (a page going in under the results, its placeholder, a fold or sitelink row): then nothing above
