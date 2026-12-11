@@ -1,14 +1,17 @@
 # Releases a new version on top of the installer that is already on main: replaces the body of every embedded file with its source in files/, sets the
 # version, writes ../install.ps1, then checks that every embedded file equals its source.
 #   CT_VERSION=v51 python3 build.py && python3 patch_installer.py v51
-import re, sys, hashlib
+import time, re, sys, hashlib
 ver = sys.argv[1]
 # Release guard (F7: v162 went out twice, #171 and #172): refuse a version number main already used. Main's newest
 # installer is read from GitHub right now (other chats release in parallel); CT_NO_GUARD=1 only for offline tests.
 import os, subprocess
 def main_ver():
     # v272: "+" = a shallow clone takes main as it is now (main moves every few minutes with STATUS.md; without it the fetch was refused as non-fast-forward and every release stopped)
-    subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', '+main:refs/remotes/origin/main'], check=True)
+    for _try in range(4):  # task 130: one transient fetch failure stopped a whole check run
+        if not subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', '+main:refs/remotes/origin/main']).returncode: break
+        time.sleep(3)
+    else: raise SystemExit('patch_installer: git fetch failed 4 times')
     s = subprocess.run(['git', 'show', 'origin/main:degoog/install.ps1'], check=True, capture_output=True, text=True).stdout
     return int(re.search(r'^// clean-titles v(\d+)', s, re.M).group(1))
 if os.environ.get('CT_NO_GUARD') != '1' and re.fullmatch(r'v\d+', ver):
