@@ -11,7 +11,7 @@ f='^(v|next-t)[0-9].*'
 br=$(sed -n 's/.*\(br="$pre-t$n-[^;]*\)$/\1/p' "$src"); [ -n "$br" ] || fail "lane.sh no longer names its claim branch as expected"
 ( pre=next; n=7; eval "$br"; printf '%s\n' "$br" | grep -qE "$f" ) || fail "the claim-next branch no longer matches $f"
 grep -q 'n=$(next_task); pre=next' "$src" || fail "claim next no longer uses the next- prefix"
-grep -q 'push $force -u origin HEAD:$v$' "$(dirname "$src")/release.sh" || fail "release.sh no longer pushes its branch as vNNN"
+grep -q 'push $force -u origin HEAD:refs/heads/$v$' "$(dirname "$src")/release.sh" || fail "release.sh no longer pushes its branch as vNNN"
 git init -q --bare "$t/origin.git"
 git init -q -b main "$t/w" && cd "$t/w" && git config user.email t@t && git config user.name t
 mkdir -p degoog/wip && cp "$src" degoog/wip/lane.sh
