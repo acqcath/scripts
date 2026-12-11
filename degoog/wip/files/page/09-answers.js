@@ -1392,7 +1392,7 @@ const ansPass = () => {
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
-    // for the format that fits the search (glanceAsk); no facts -> the AI's answer; no AI -> this line.
+    // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
     if (globalThis.CT_NOSNIP !== true && !ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
       && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
@@ -1416,43 +1416,11 @@ const ansPass = () => {
   if (ansVal.kind === "nosnip") { card._auto = true; snipAI(card, true); }
   else if (card.querySelector(".ct-snip-ai") && was === true) snipAI(card, true);
 };
-// At a glance (v186, the user: "a lot" of formats, "very compact ... all the extremely useful info ... at a glance"):
-// the model's facts for this search (server /glance: the format that fits it, only facts the results state, numbers
-// checked against them) take the snippet's card in place (same fixed size: nothing moves), the snippet's sentence
-// after them while there's room. Not over Wikipedia / product facts (infoTop "ai").
-const GLC = new Map();
-// The label row says what the box is (the canvas's labels), so the format reads before its first line
-const GL_LABEL = { answer: "Answer", steps: "Steps", vs: "Compared", recipe: "Recipe", word: "Meaning", software: "Software", best: "Most recommended", news: "Latest", contested: "Results disagree" };
-const glLabel = (a) => (a.format === "steps" && !a.steps ? "Fix" : a.format === "place" && a.type ? a.type.charAt(0).toUpperCase() + a.type.slice(1) : GL_LABEL[a.format] || "At a glance");
 // Task 49 (SNIPPETS Round 2 rule 8: a slot never loads forever): the box's loading lines end by a deadline, whatever
 // the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,
 // or no box at all; your tap says "unavailable"). A late answer still lands in the server's cache for the next load.
 const SLOT_MS = globalThis.CT_SLOT_MS || 30000; // (a test sets CT_SLOT_MS)
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), Math.max(0, ms)))]);
-const snipWait = (box) => {
-  const tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l");
-  if (!tx || !lab) return;
-  box._dl = Date.now() + SLOT_MS;
-  box.classList.add("ct-snip-load", "ct-gl-wait"); lab.textContent = "At a glance";
-  setLines(box, slotLines());
-  tx.classList.remove("ct-clamp"); tx.replaceChildren(...waitLines(slotLines()));
-};
-const glanceAsk = (key, card) => {
-  const q = curQ(), k = q.trim().toLowerCase(), rs = topRes(6);
-  const miss = () => { if (card && card.isConnected && card.classList.contains("ct-gl-wait")) { card.classList.remove("ct-gl-wait"); card._auto = true; snipAI(card, true); } };
-  if (rs.length < 2) { miss(); return; }
-  let p = GLC.get(k);
-  if (!p) { p = bridge("glance", {}, JSON.stringify({ q, r: rs })).then((j) => (j && j.a && Array.isArray(j.a.facts) ? j.a : null), () => null); GLC.set(k, p); p.then((a) => { if (!a) GLC.delete(k); }); }
-  // the facts get at most 20 s of the slot (ct-vision's own limit), so the AI answer still has time in it
-  within(p, Math.min(20000, ((card && card._dl) || Date.now() + SLOT_MS) - Date.now())).then((a) => {
-    if (searchId() !== key) return;
-    if (!a) { miss(); return; }
-    // v187: the model's own one-line summary, never a quoted sentence; no source line (like the Wikipedia card)
-    // v188: drawn in the format the model picked (glanceParse checked every field against the results)
-    const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
-    if (!infoTop({ name: a.name || q, what: cap(a.type), facts: a.facts || [], x: a.sum || "", link: "", label: glLabel(a), gl: a }, "ai")) miss();
-  });
-};
 // Tap (or Enter) on an instant answer copies it; "Copied" shows in its label line for a moment (same line, no shift)
 const ansCopy = (e) => {
   const box = e.target.closest && e.target.closest(".ct-ans[data-copy]");

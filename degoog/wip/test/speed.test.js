@@ -75,60 +75,7 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
   } finally { globalThis.fetch = real; }
 }, 10000);
 
-// v217 (task 19 step 2): on a glance miss the AI summary starts on the server the moment the miss is known; the
-// page's own /sumai (same search, same results) joins that run instead of starting a second, later one. Fails on
-// v213 (no summary run until the page asks). The chat model's timing (gen, toks, ms per token) lands in spd.ai.
-test("speed: a glance miss starts the summary at once; the page's /sumai joins it; spd.ai has the model's ms per token", async () => {
-  const chats = [];
-  const fake = Bun.serve({ port: 0, async fetch(req) {
-    if (req.method !== "POST") return Response.json({ ok: true, chat: "Qwen/Qwen3-1.7B" });
-    if (!req.url.endsWith("/chat")) return new Response("no", { status: 404 });
-    const b = await req.json();
-    const sys = String(b.messages[0].content);
-    chats.push(/at-a-glance/.test(sys) ? "glance" : "sum");
-    await new Promise((r) => setTimeout(r, 60));
-    return Response.json(/at-a-glance/.test(sys) ? { text: "{}", model: "Qwen/Qwen3-1.7B", gen: 50, wait: 0, toks: 2, lookup: true } : { text: "Zorvex is a made-up word.", model: "Qwen/Qwen3-1.7B", gen: 120, wait: 0, toks: 8, lookup: true });
-  } });
-  S._setVis(`http://localhost:${fake.port}`);
-  const body = JSON.stringify({ q: "zorvex quandle meaning", r: [{ t: "Zorvex one", s: "a", u: "https://a.example/1" }, { t: "Zorvex two", s: "b", u: "https://b.example/2" }, { t: "Zorvex three", s: "c", u: "https://c.example/3" }] });
-  const route = (p) => S.routes.find((x) => x.path === p);
-  const g = await (await route("/glance").handler(new Request("http://l/glance", { method: "POST", body }))).json();
-  expect(g.a).toBe(null); // a miss
-  await new Promise((r) => setTimeout(r, 10));
-  expect(chats).toEqual(["glance", "sum"]); // the summary is already running before the page asks
-  const s = await (await route("/sumai").handler(new Request("http://l/sumai", { method: "POST", body }))).json();
-  expect(s.a).toBe("Zorvex is a made-up word.");
-  expect(chats).toEqual(["glance", "sum"]); // joined, not asked twice
-  const ai = S.spdStatus().ai;
-  expect(ai.gl).toMatchObject({ n: 1, look: 1, toks: [2, 2], mpt: [25, 25] });
-  expect(ai.sum).toMatchObject({ n: 1, toks: [8, 8], mpt: [15, 15] });
-  fake.stop(true);
-});
-
-// Task 49 (speed): the page's /sumai joins the summary its /glance miss started even when the page's top results moved
-// in between (a late reorder): one model run per search, never a second one queued behind the first. Fails on v246
-// (cached per search + result URLs: "sum" asked twice).
-test("speed: the page's /sumai joins the miss's summary run even when its top results moved", async () => {
-  const chats = [];
-  const fake = Bun.serve({ port: 0, async fetch(req) {
-    if (req.method !== "POST") return Response.json({ ok: true, chat: "Qwen/Qwen3-1.7B" });
-    const b = await req.json();
-    const gl = /at-a-glance/.test(String(b.messages[0].content));
-    chats.push(gl ? "glance" : "sum");
-    await new Promise((r) => setTimeout(r, 60));
-    return Response.json(gl ? { text: "{}", model: "Qwen/Qwen3-1.7B" } : { text: "Plimbrook is a made-up town.", model: "Qwen/Qwen3-1.7B" });
-  } });
-  S._setVis(`http://localhost:${fake.port}`);
-  const rs = [{ t: "Plimbrook one", s: "a", u: "https://a.example/1" }, { t: "Plimbrook two", s: "b", u: "https://b.example/2" }, { t: "Plimbrook three", s: "c", u: "https://c.example/3" }];
-  const route = (p) => S.routes.find((x) => x.path === p);
-  const g = await (await route("/glance").handler(new Request("http://l/glance", { method: "POST", body: JSON.stringify({ q: "plimbrook ferry times", r: rs }) }))).json();
-  expect(g.a).toBe(null);
-  const s = await (await route("/sumai").handler(new Request("http://l/sumai", { method: "POST", body: JSON.stringify({ q: "plimbrook ferry times", r: [rs[1], rs[0], rs[2]] }) }))).json();
-  expect(s.a).toBe("Plimbrook is a made-up town.");
-  expect(chats).toEqual(["glance", "sum"]);
-  fake.stop(true);
-});
-
+// v349 (task 113): the /glance and /sumai routes and their two tests (summary joins the glance miss) are gone.
 // v217: the chat model decodes with prompt lookup (same tokens, ~2x fewer model passes on copy-heavy answers) and
 // falls back to plain generate on any error. The full check (tiny random Qwen3: same tokens as plain greedy) needs
 // torch: test/chat_check.py, run here when torch is installed.

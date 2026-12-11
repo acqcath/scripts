@@ -25,19 +25,6 @@ export const shapeParse = (k, txt, nres) => {
   if (k === "chart") { const b = (Array.isArray(j.bars) ? j.bars : []).filter((r) => Array.isArray(r) && r.length >= 2 && Number.isFinite(+r[1]) && +r[1] >= 0).map((r) => [cell(r[0], 40), +r[1]]).filter((r) => r[0]).slice(0, 8); return b.length >= 2 && b.some((r) => r[1] > 0) ? { k, unit: cell(j.unit, 20), bars: b, src } : null; }
   return null;
 };
-const SIDES_SYS = "You check whether credible sources disagree about the answer to a search question. Use ONLY the numbered search results given. " +
-  "Say split only when at least one credible result (an expert, official, scientific or established news source) on EACH side clearly states a conflicting answer; " +
-  "different emphasis, extra detail or one fringe page is not a split. JSON only: {\"split\": false} or " +
-  '{"split": true, "a": {"claim": "one short sentence", "src": [result numbers]}, "b": {"claim": "one short sentence", "src": [result numbers]}}';
-export const sidesParse = (txt, nres) => {
-  const m = /\{[\s\S]*\}/.exec(String(txt || ""));
-  if (!m) return null;
-  let j; try { j = JSON.parse(m[0]); } catch { return null; }
-  if (j.split !== true) return { split: false };
-  const side = (x) => { const src = [...new Set((x && Array.isArray(x.src) ? x.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < nres))].slice(0, 3); const claim = cell(x && x.claim, 200); return claim && src.length ? { claim, src } : null; };
-  const a = side(j.a), b = side(j.b);
-  return a && b && !a.src.some((i) => b.src.includes(i)) ? { split: true, a, b } : { split: false };
-};
 const resText = (rs) => rs.map((r, i) => `${i + 1}. ${cell(r.t, 200)} (${(() => { try { return new URL(r.u).hostname.replace(/^www\./, ""); } catch { return ""; } })()}): ${cell(r.s, 400)}`).join("\n");
 const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t: String((r && r.t) || ""), s: String((r && r.s) || ""), u: /^https?:\/\//.test(String((r && r.u) || "")) ? String(r.u) : "" })).filter((r) => r.t && r.u);
 const SHC = new Map();
@@ -62,164 +49,6 @@ export const askFor = async (b) => {
   const t = await aiAsk(msgs, 300);
   return t == null ? null : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 1200) || null;
 };
-// The snippet's ✦ AI switch (v161 ⚑: "there should always be an option to switch snippet to ai"): the search answered
-// by ai-summary's model from the top results, in the snippet's own three lines. No gibberish check (v180 ⚑: "can the
-// card just show real results no gibberish check ... its just ruining results"): the model always answers from the
-// results. b = {q, r: results} -> text or null (no model); cached per search words (task 49).
-const SUM_SYS = "You write the answer box at the top of a search results page. Using the search results below first (and what you know when they don't settle it), answer or explain the search in at most 3 short sentences of plain text: no markdown, no lists, no preamble, no mention of 'the results'.";
-export const sumFor = (b) => {
-  const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
-  if (!q) return Promise.resolve(null);
-  // Task 49 (speed): one summary per search words, like glanceFor: the page's /sumai always joins the run its /glance
-  // miss started, even when its top results moved in between (by URLs it started a second model run, queued behind
-  // the first: ~2x the wait on exactly the searches that already waited for a glance miss)
-  return cached(`sum|${q.toLowerCase()}`, async () => {
-    const t0 = Date.now(), meta = {};
-    const t = await aiAsk([{ role: "system", content: SUM_SYS }, { role: "user", content: `Search: ${q}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }], 220, meta);
-    if (t != null && !probeKind(q)) { speedAdd(SPEED.sum, Date.now() - t0); spdAi("sum", meta); } // v213: the top box's AI summary time (after a glance miss)
-    return t == null ? undefined : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 900) || undefined;
-  }).then((v) => v || null);
-};
-// ===== At a glance (v186; formats v188): the model reads the top results and fills the top box in the format that fits
-// the search (the design canvas "degoog snippet formats": direct answer, entity, steps/fix, X vs Y, recipe, place,
-// word, software, best-X, news, contested, other), each with its own fields. Grounded: only what the results state;
-// every number in every field must be in the results' text (glanceParse drops the field otherwise), a command must
-// appear in the results word for word, and "N of M results" counts are computed here from the results, never taken
-// from the model.
-// v220 (NEXT task 21, Alex: "i want the same info for every search"): the model never picks its own keys: it names
-// the kind and fills that kind's fixed fields (answers.js CARD_KINDS, the same rows every card of the kind shows); glanceParse
-// keeps only those keys, in the kind's order. Product: the first 9 fields (the rest are Wikipedia-only).
-const GL_KINDS = Object.entries(CARD_KINDS).map(([k, f]) => `  ${k}: ${(k === "product" ? f.slice(0, 8) : f).join(", ")}\n`).join("");
-const GLANCE_SYS = "You fill the at-a-glance box at the top of a search results page, using ONLY the numbered search results (never add a fact they don't state). Pick the ONE format that fits the search and give only its fields. JSON only, no prose.\n" +
-  'Every format: "format", "name" (the thing searched, as the results name it), "type" (1-3 words: what it is), "sum": one plain sentence under 25 words in your own words.\n' +
-  'answer (a number, date, price or yes/no question): "lead": the answer with its unit, "ctx": a few words of context.\n' +
-  'entity (a thing of one of the kinds below: person, place, company, building, film, show, song, album, book, game, band, product, recipe, shop or restaurant = business, software (apps, programs and programming languages), medication): "kind": its kind, "facts": [["key", "value"]] with ONLY that kind\'s keys, written exactly as listed, in that order, each only if the results state it (values a few words or a number with its unit):\n' +
-  GL_KINDS + 
-  'steps (how-to, fix, error): "steps": ["short imperative step", ...] at most 6, "cmd": the exact command to run if the results give one (copied exactly), "ctx": time needed or a caveat.\n' +
-  'vs (X vs Y): "cols": ["X", "Y"], "rows": [["aspect", "X value", "Y value"]] at most 5, "ctx": which is better for what.\n' +
-  'word (only when the search asks what a word means): "type": part of speech, "lead": the meaning in one line, "ctx": an example or the pronunciation; "facts": [["Origin", "..."]] if stated.\n' +
-  'For software also "cmd": the install command if the results give one (copied exactly); for a recipe "ctx": key ingredients in one line.\n' +
-  'best ("best X", recommendations): "items": [["pick name", "what it is best for"]] at most 5, the picks the results recommend most.\n' +
-  'news (recent events): "items": [["what happened, a few words", "date as the results give it"]] at most 3, newest first.\n' +
-  'contested (a question the results answer differently): "lead": the verdict in 1-3 words (e.g. "Mostly no"), "for": ["the claim backing the verdict", [result numbers]], "against": ["the opposite claim", [result numbers]].\n' +
-  'other: "lead": the direct answer in one line.\n' +
-  "Nothing useful in the results: {}";
-// The digits of a value ("1,083 ft" -> ["1083"]) must each appear in the results (commas and spaces in numbers ignored)
-const glNums = (t) => (String(t).match(/\d[\d,. ]*\d|\d/g) || []).map((x) => x.replace(/[, ]/g, "").replace(/\.$/, ""));
-export const GL_FORMATS = ["answer", "entity", "steps", "vs", "recipe", "place", "word", "software", "best", "news", "contested", "other"];
-const glFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const glanceParse = (txt, rs, q) => {
-  const m = /\{[\s\S]*\}/.exec(String(txt || ""));
-  if (!m) return null;
-  let j; try { j = JSON.parse(m[0]); } catch { return null; }
-  if (!j || typeof j !== "object") return null;
-  const hay = rs.map((r) => `${r.t} ${r.s}`).join(" ").replace(/(\d)[, ](?=\d{3}\b)/g, "$1");
-  const ok = (s) => !!s && glNums(s).every((n) => hay.includes(n));
-  const txt1 = (x, n) => { const s = cell(x, n); return ok(s) && !/^(?:n\/a|unknown|none|not (?:stated|mentioned|given)|-)$/i.test(s) ? s : ""; };
-  // v220: a text value must be the results' own words too (at least half its words of 4+ letters), not only its numbers
-  const hayW = new Set(glFold(hay).split(" "));
-  const said = (v) => { const ws = glFold(v).split(" ").filter((w) => w.length >= 4 && !/^\d+$/.test(w)); return ws.filter((w) => hayW.has(w)).length * 2 >= ws.length; };
-  const seen = new Set(), raw = [];
-  for (const f of Array.isArray(j.facts) ? j.facts : []) {
-    if (!Array.isArray(f) || f.length < 2) continue;
-    const k = cell(f[0], 24).replace(/:$/, ""), v = txt1(f[1], 80);
-    if (!k || !v || !said(v) || seen.has(k.toLowerCase())) continue;
-    seen.add(k.toLowerCase()); raw.push({ k, v });
-    if (raw.length >= 12) break;
-  }
-  let format = GL_FORMATS.includes(String(j.format || "").toLowerCase()) ? String(j.format).toLowerCase() : "other";
-  // v220: the kind decides the rows (CARD_KINDS): named by the model, or implied by the old recipe/place/software formats;
-  // no kind = no fact rows (a word keeps its one Origin row)
-  const kn = cardKind(j.kind), kind = kn || { recipe: "recipe", place: "business", software: "software" }[format] || "";
-  const facts = kind ? kindFacts(kind, raw) : format === "word" ? raw.filter((f) => /^origin$/i.test(f.k)).map((f) => ({ k: "Origin", v: f.v })).slice(0, 1) : [];
-  if (kind && !["entity", "recipe", "place", "software"].includes(format)) format = "entity";
-  const out = { format, name: cell(j.name, 60), type: cell(j.type, 24).toLowerCase(), facts, lead: txt1(j.lead, 90), ctx: txt1(j.ctx, 160), sum: txt1(j.sum, 240), ...(kind ? { kind } : {}) };
-  const src = [...new Set((Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))].slice(0, 3);
-  if (src.length) out.src = src;
-  // a command is shown to copy and run: it must be in the results exactly (spacing aside), never written by the model
-  const cmd = cell(j.cmd, 120).replace(/^\$\s*/, "");
-  if (cmd && glFold(hay).includes(glFold(cmd)) && hay.replace(/\s+/g, " ").includes(cmd)) out.cmd = cmd;
-  const steps = (Array.isArray(j.steps) ? j.steps : []).map((s) => txt1(s, 140)).filter(Boolean).slice(0, 6);
-  if (steps.length >= 2) out.steps = steps;
-  const cols = Array.isArray(j.cols) ? j.cols.map((c) => cell(c, 28)).filter(Boolean).slice(0, 2) : [];
-  const rows = (Array.isArray(j.rows) ? j.rows : []).filter((r) => Array.isArray(r) && r.length >= 3).map((r) => [cell(r[0], 20), txt1(r[1], 40), txt1(r[2], 40)]).filter((r) => r[0] && (r[1] || r[2])).slice(0, 5);
-  if (cols.length === 2 && rows.length) { out.cols = cols; out.rows = rows; }
-  // best: each pick's "N of M results" = how many of the results name it (counted here); news: dated lines
-  const docs = rs.map((r) => ` ${glFold(`${r.t} ${r.s}`)} `);
-  const items = (Array.isArray(j.items) ? j.items : []).map((x) => (Array.isArray(x) ? x : [x, ""])).map((x) => [txt1(x[0], 70), txt1(x[1], 50)]).filter((x) => x[0]);
-  if (format === "best") {
-    const picks = items.map(([t, note], i) => ({ t, note, i, n: docs.filter((d) => d.includes(` ${glFold(t)} `)).length })).filter((x) => x.n >= 1);
-    picks.sort((a, b) => b.n - a.n || a.i - b.i);
-    if (picks.length >= 2) out.items = picks.slice(0, 5).map((x) => ({ t: x.t, note: x.note, n: x.n })), out.of = rs.length;
-  } else if (format === "news") {
-    const dated = items.filter((x) => x[1]).slice(0, 3);
-    if (dated.length >= 2) out.items = dated.map(([t, d]) => ({ t, note: d }));
-  } else if (format === "contested") {
-    const side = (x) => { if (!Array.isArray(x)) return null; const c = txt1(x[0], 160), s = [...new Set((Array.isArray(x[1]) ? x[1] : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < rs.length))]; return c && s.length ? { c, s } : null; };
-    const a = side(j.for), b = side(j.against);
-    if (out.lead && a && b && !a.s.some((i) => b.s.includes(i)) && a.s.length >= b.s.length) Object.assign(out, { pro: a.c, con: b.c, n: a.s.length, of: a.s.length + b.s.length });
-  }
-  // each format needs its own core; without it, the facts (2+) still make an "other" card, else nothing
-  const core = { answer: !!out.lead, steps: !!(out.steps || out.cmd), vs: !!out.cols, word: !!out.lead, best: !!out.items, news: !!out.items, contested: out.of != null };
-  // v229 (DESIGN.md: a "Concept" card titled with the search itself, "Origin: Reddit"): the word format is the
-  // dictionary-like card, so it shows only when the search asks what a word means (the same rule as dictionary pages)
-  if (format === "word" && q !== undefined && !dictAsk(q)) return null;
-  // v272 (⚑ 1796889660859/1796890730049: a one-word song title got "· Question / Mostly yes", and that split put
-  // Personalized order off on the next load, so a forum thread jumped to the top): a verdict ("contested", or a lead that is
-  // just yes/no) answers a question, so it needs a search that asks one
-  if (q !== undefined && !glAsks(q) && (format === "contested" || /^(?:mostly |partly |probably )?(?:yes|no)\b/i.test(out.lead))) return null;
-  if (format in core && !core[format]) return null; // v220: a format without its core is nothing (no picked facts to fall back on)
-  if (["entity", "recipe", "place", "software"].includes(format) && facts.length < 2 && !(format === "software" && out.cmd && facts.length >= 1)) {
-    if (!out.lead) return null;
-    format = out.format = "other"; out.facts = []; delete out.kind;
-  }
-  if (format === "other" && !out.lead) return null; // v220: "other" is a one-line answer, never a list of picked facts
-  return out;
-};
-// v272: the search asks something a yes/no or either/or verdict can answer: a question word first, a "?", or a choice
-export const glAsks = (q) => { const s = String(q || "").trim(); return /\?$/.test(s) || /^(?:is|are|was|were|can|could|does|do|did|should|will|would|has|have|am|why|how|what|which|who)\s/i.test(s) || /\s(?:vs\.?|versus|or)\s/i.test(s) || /\b(?:worth it|safe|true|real|legit|good idea|bad for|good for)\b/i.test(s); };
-// Counted for the status feed: asked, answered with a grounded card, and the model's time (ms, last 50) per backend
-export const GLANCE = { asked: 0, ok: 0, by: "" };
-// v188 (GATE.md: feed median 15.1 s on v187, after moving the ask to the moment the engines answer, when ai-summary's
-// own summary of the same search starts on the same model: they queue): /glance asks ct-vision's own chat model first
-// (its own lock on the GPU, nothing else queued on it), ai-summary's model only when that one is down or loading
-const glAsk = async (msgs, n, mine = true) => {
-  msgs = enMsgs(msgs); // v237: always English
-  const t0 = Date.now(), meta = {};
-  const v = await visChat(msgs, n, 20000, meta);
-  if (v != null) { speedAdd(SPEED.glChat, Date.now() - t0); GLANCE.by = "chat"; if (mine) spdAi("gl", meta); return v; }
-  const t1 = Date.now();
-  const s = await aiSummaryAsk(msgs, n);
-  if (s != null) { speedAdd(SPEED.glSum, Date.now() - t1); GLANCE.by = "sum"; }
-  return s;
-};
-export const glanceFor = (b) => {
-  const q = String((b && b.q) || "").trim().slice(0, 300), rs = resIn(b || {});
-  if (!q || rs.length < 2) return Promise.resolve(null);
-  // v187: cached per search words (not per exact result list), so the results hook's early ask (below) is the one the
-  // page gets: the facts start when the results are ready, not after the page paints
-  return cached(`g|${q.toLowerCase()}`, async () => {
-    const mine = !probeKind(q); // v205: probe/self-check searches stay out of the speed/ok numbers (no queueing on them)
-    if (mine) GLANCE.asked++;
-    const t0 = Date.now();
-    const t = await glAsk([{ role: "system", content: GLANCE_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 300, mine);
-    if (t == null) return undefined; // no model answer: not cached
-    if (mine) speedAdd(SPEED.glance, Date.now() - t0);
-    const v = glanceParse(t, rs, q);
-    if (v && mine) GLANCE.ok++;
-    if (v && mine && v.kind) try { fillAdd("a", v.kind, v.facts); } catch {}
-    try { ladderQueue(q, rs, v); } catch {} // v195 shadow probe (server/15-ladder.js)
-    // the contested format replaced the Both sides panel (Alex, 2026-12-04): its split still informs Personalized order
-    try { splitSeen(q, { split: !!(v && v.format === "contested") }); } catch {}
-    return v;
-  }).then((v) => v || null);
-};
-export const sidesFor = (q, rs) => (rs.length < 2 ? Promise.resolve(null) : cached(`b|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
-  const t = await aiAsk([{ role: "system", content: SIDES_SYS }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 400);
-  const v = t == null ? undefined : sidesParse(t, rs.length);
-  if (v !== undefined) splitSeen(q, v);
-  return v;
-}));
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
 // the very next request for the same results (a tab switch, a reload) already has it. Same request twice at once
@@ -234,7 +63,7 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
-const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [], glance: [], glChat: [], glSum: [], sum: [] };
+const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 // ===== Speed where Alex waits (v213, NEXT task 19; GATE.md v213) =====
@@ -244,19 +73,10 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // spdMark -> /spd): first results drawn, top box filled, request time, answer size, page load. Last 100 each, saved
 // across restarts (server/16 ctrSave, tag spd); status `spd` = [p50, p90] and n. late = page-1 Web searches whose
 // card/product data came after the results (v213: they no longer wait for it).
-// ai (v217): the top box's model answers on ct-vision's chat model, per kind (gl = at-a-glance facts, sum = the AI
-// summary after a glance miss): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
+// ai (v217): the top box's model answers on ct-vision's chat model, per kind (aiw = the streamed answer): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
 export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
-const spdAi = (kind, m) => {
-  if (!m || typeof m.gen !== "number") return;
-  const o = SPDS.ai[kind] || (SPDS.ai[kind] = { n: 0, look: 0 });
-  o.n++; if (m.lookup) o.look++;
-  spdPush(o, "gen", m.gen); spdPush(o, "wait", m.wait); spdPush(o, "toks", m.toks);
-  if (m.toks > 0) spdPush(o, m.lookup ? "mpt" : "mptOff", m.gen / m.toks); // mptOff: ct-vision's plain-decoded samples (A/B)
-  try { ctrSave(); } catch {}
-};
 const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
 export const pct = (a, p) => { if (!Array.isArray(a) || !a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 export const spdHook = (result, params, pk, h, ph) => {
@@ -311,7 +131,7 @@ const predSum = (o) => ({
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, sum: median(SPEED.sum), sumN: SPEED.sum.length };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late };
 };
 // One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
