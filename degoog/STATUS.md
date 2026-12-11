@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 20:20 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 21:21 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Updated Thu 20:20 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 20:10 ET, done by about Thu 21:10 ET.
+- Task 83: Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…. Started Thu 21:21 ET, done by about Thu 22:21 ET.
 
 ## Queued next
 
@@ -19,7 +19,6 @@ Updated Thu 20:20 ET (made by GitHub on every push to main, no Claude, zero toke
 - **rank** · task 86 (waiting): [big] RANKING RETHINK, opus, slices 2+ (slice 1 = v300: server/11 leadScore, one score with bounded…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
-- **topbox** · task 83 (waiting): Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
@@ -35,7 +34,7 @@ Updated Thu 20:20 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## PC
 
-Last status post Thu 20:20 ET, version v320.
+Last status post Thu 21:20 ET, version v320.
 
 ## Measurements
 
