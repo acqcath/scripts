@@ -337,7 +337,7 @@ const foldPass = () => {
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
     // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
     // signals, not a fixed rule (siteBox)
-    const boxed = f.sim || f.step ? null : siteBox(f, els);
+    const boxed = f.sim ? null : siteBox(f, els);
     if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
     const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
@@ -352,22 +352,6 @@ const foldPass = () => {
     row.append(b);
     f.after.after(row);
     row.after(...els);
-    // Forums (v123): a scroll you keep unrolling. Each tap shows the next 10 (set in under the community's threads, one
-    // level down) and the line moves under them ("10+ more from r/ProtonMail", then the last few); no folding back
-    if (f.step) {
-      let shown = 0;
-      const lab = () => { const left = els.length - shown; return left > f.step ? `${f.step}+ more from ${f.label || f.site}` : `${left} more from ${f.label || f.site}`; };
-      b.firstChild.textContent = lab();
-      b.addEventListener("click", () => {
-        const next = els.slice(shown, shown + f.step);
-        next.forEach((el, n) => { el.style.display = ""; delete el.dataset.ctCap; el.classList.add("ct-sub"); fadeIn(el, n); });
-        shown += next.length;
-        if (shown >= els.length) { row.remove(); return; }
-        next[next.length - 1].after(row);
-        b.firstChild.textContent = lab();
-      });
-      continue;
-    }
     // Tap: the folded results open in place under the line, smaller and set in under their site's first result (a
     // level below it, like sitelinks), folded away again from the top line (v120: once open they could only be scrolled
     // past), or from "Show less" after the last one when the top line would be off screen there

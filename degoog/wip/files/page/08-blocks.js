@@ -221,7 +221,7 @@ const shown = (el) => el.style.display !== "none" && !used(el);
 // shown result worth less than the box (CT.boxAt / boxSpot), with the worth of the result it pushes down (nw) and its
 // share, for CT.blockPick. null = no AI scores (caller keeps its old place). fmt defaults to this search's needs.
 const fmtNow = () => CT.fmtShares(ready("needs", searchId())?.f);
-const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.id === "ct-related" || el.classList.contains("ct-kp"));
+const isBox = (el) => !!el && (el.classList.contains("ct-grp") || el.id === "ct-qa" || el.classList.contains("ct-kp"));
 const placeAt = (worth, share, fmt = fmtNow()) => {
   const list = document.getElementById("results-list");
   if (!list) return null;
@@ -447,15 +447,6 @@ const groups = () => {
       if (at && at.before) at.before.before(s); else if (at) endOf(at.after).after(s); else t.after(s);
       wrap.upd();
     }
-  }
-  // Related searches (v210, NEXT task 13; Alex: "not sure if i really need this or whether its in a helpful place"):
-  // one compact sideways row at the end of page 1 (inside the list, so endless scroll's pages go below it), where
-  // people look once the results failed them; never mid-results (v194's worth placement put it 2nd and pushed results
-  // down). Whether it stays at all is decided from status `rel` (shown vs tapped; GATE v210).
-  if (RELBOX.key === key && RELBOX.el && !RELBOX.done) {
-    RELBOX.done = true;
-    list.append(fadeIn(RELBOX.el));
-    edgeRow(RELBOX.el.querySelector(".ct-rel-grid"));
   }
   // Top stories: only when the results look like news (hot). Drawn in this same pass, before paint, and only if the
   // News answer started at page load is already in hand; otherwise nothing is added and the search is remembered,

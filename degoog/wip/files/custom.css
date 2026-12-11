@@ -81,13 +81,6 @@ html:root { --ct-desc-pc: 15px; --ct-desc-phone: 15px; --ct-desc-lh-phone: 22px;
 #ct-fix a b { font-weight: 600; }
 #ct-fix .ct-fix-alt { font-size: 13px; color: var(--text-cite); }
 #ct-fix .ct-fix-alt a { font-weight: 400; }
-/* Related searches under the results: compact pills, 2 per row on PC, 1 per row on phones */
-#ct-related { margin: 16px 0 8px; }
-#ct-related h3 { font-size: 17px; line-height: 22px; font-weight: 500; color: var(--text-primary); margin: 0 0 10px; }
-#ct-related .ct-rel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-#ct-related a { display: block; padding: 11px 16px; border-radius: 999px; background: var(--bg-light); color: var(--text-primary) !important; font-size: 14px; line-height: 18px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (hover: hover) { #ct-related a:hover { background: var(--bg-hover); } }
-@media (max-width: 767px) { #ct-related .ct-rel-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* Google-style images */
 :is(.image-grid, .skeleton-image-grid) { gap: 12px !important; }
@@ -1221,9 +1214,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    the answer at the top (instant answer, featured snippet) keeps its own ~40px before the first result (the answer
    area's own spacing), a tier of its own
    The result list is a flex column, so margins don't merge: two boxes in a row get 24 + 12 = 36px, the same as box to result. */
-.ct-grp, #ct-qa, #ct-related { margin: 24px 0 !important; }
-:is(.ct-grp, #ct-qa, #ct-related) + :is(.ct-grp, #ct-qa, #ct-related) { margin-top: 12px !important; }
-.ct-gh, #ct-qa h3, #ct-related h3 { margin: 0 0 12px !important; }
+.ct-grp, #ct-qa { margin: 24px 0 !important; }
+:is(.ct-grp, #ct-qa) + :is(.ct-grp, #ct-qa) { margin-top: 12px !important; }
+.ct-gh, #ct-qa h3 { margin: 0 0 12px !important; }
 
 /* Line breaks, the middle ground (v146 ⚑): balance squeezed titles into even, narrow lines and pretty pulled
    descriptions in from the right. Titles and headings only avoid a lone word on their last line (pretty: lines stay
@@ -1400,18 +1393,9 @@ img.ct-ld { opacity: 0 !important; }
    never cut mid-word at a hard edge */
 .ct-mean-a { color: var(--text-primary) !important; border-color: rgba(88, 91, 112, .6); }
 .ct-mean-cur { background: var(--bg-hover, #45475a); }
-:is(.ct-mean, .ct-rel-grid).ct-edge-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
-:is(.ct-mean, .ct-rel-grid).ct-edge-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
-:is(.ct-mean, .ct-rel-grid).ct-edge-l.ct-edge-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
-/* Related searches: one compact sideways row of chips at the end of page 1 (page/08), small heading */
-#ct-related { margin: 12px 0; }
-#ct-related h3 { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-secondary); margin: 0 0 8px; }
-#ct-related .ct-rel-grid { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-#ct-related .ct-rel-grid::-webkit-scrollbar { display: none; }
-#ct-related a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid rgba(88, 91, 112, .6); border-radius: 16px; background: none; font-size: 14px; line-height: 20px; max-width: 80%; }
-@media (hover: hover) { #ct-related a:hover { background: var(--bg-light); } }
-@media (pointer: coarse) { #ct-related a { min-height: 40px; border-radius: 20px; padding: 0 14px; } }
-@media (max-width: 767px) { #ct-related .ct-rel-grid { grid-template-columns: none; } }
+.ct-mean.ct-edge-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+.ct-mean.ct-edge-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
+.ct-mean.ct-edge-l.ct-edge-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 /* Box headings ("More from <site>", Discussions, Videos...) sized like a result title's neighbours, not above them;
    "More …" buttons are a compact chip, not a full-width bar */
 .ct-gh { font-size: 16px; line-height: 22px; font-weight: 500; margin: 0 0 8px; color: var(--text-primary); }

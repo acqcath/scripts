@@ -10,7 +10,7 @@
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
 // Off for this page when the AI doesn't answer, and for 10 min in this browser (no waiting on a missing AI)
 let VISON = (() => { try { return Date.now() - Number(localStorage.getItem("ct-visoff") || 0) > 600000; } catch { return true; } })();
-const VS = { key: "", p: new Map(), w: new Map(), q: [], t: 0 }; // w: scores asked for and not back yet (url -> promise)
+const VS = { key: "", p: new Map(), w: new Map(), q: [] }; // w: scores asked for and not back yet (url -> promise)
 const visThr = () => {
   const v = [...VS.p.values()].filter((x) => typeof x === "number").sort((a, b) => a - b);
   if (v.length < 6) return null;
@@ -28,14 +28,14 @@ const visAsk = (q, urls) => {
   urls.forEach((u) => VS.w.set(u, pr));
   return pr;
 };
-const visQueue = (el, kind) => {
+const visQueue = (el) => {
   if (!VISON) return;
   visKey();
   const u = origOf(el.querySelector("img")?.getAttribute("src") || "");
   if (!u) return;
   el.dataset.ctV = u;
   el.classList.add("ct-vpend");
-  VS.q.push([el, kind]);
+  VS.q.push([el]);
   if (VS.q.length === 1) queueMicrotask(visFlush);
 };
 const visFlush = () => {
@@ -82,7 +82,7 @@ const mediaRel = (el, kind, text, title) => {
   readQuery();
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], out: [] }; }
   let q0 = "";
   try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
   if (!CT.relJudgeable(q0)) return;
@@ -125,7 +125,7 @@ const mediaFold = (kind) => {
 const mediaFoldAdd = (kind, out, why = "u") => {
   const key = searchId();
   let R = MR[kind];
-  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], btn: null, out: [] }; }
+  if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], out: [] }; }
   if (!R.uf || R.uf.key !== key) R.uf = ufNew(key);
   if (why === "u") R.out.push(...out);
   ufAdd(R.uf, out, why);
@@ -356,7 +356,7 @@ const vidRestack = () => {
   for (const c of cards) {
     if (c.dataset.ctDup) continue;
     const a = vidArgs(c);
-    if (was.get(c) && !c.dataset.ctCopy) { mediaRel(c, "video", `https://${a.host}/ ${a.text}`, a.text); visQueue(c, "video"); }
+    if (was.get(c) && !c.dataset.ctCopy) { mediaRel(c, "video", `https://${a.host}/ ${a.text}`, a.text); visQueue(c); }
     else if (!was.get(c) && c.dataset.ctCopy) {
       // a head that now stacks: out of the off-topic row and the picture check, it waits under its stack's "+N"
       c.classList.remove("ct-vpend"); delete c.dataset.ctV;
@@ -404,7 +404,7 @@ const card = (el, isImage) => {
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
-  visQueue(el, "image");
+  visQueue(el);
   if (src && host !== raw) src.textContent = host;
   if (t && host) {
     const out = cleanTitle(text, `https://${host}/`);
