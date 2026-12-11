@@ -393,9 +393,11 @@ const card = (el, isImage) => {
   const raw0 = text.replace(/\s+/g, " ").trim();
   if (t && !text.trim()) {
     const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
-    const st = (pg && slugTitle(pg)) || bareTitle(pg, host);
+    const alt = (im?.getAttribute("alt") || "").replace(/\s+/g, " ").trim(), pk = pg && aiKey(pg);
+    const st = (alt && /[\p{L}\p{N}]/u.test(alt) && alt.toLowerCase() !== host && alt) || (pk && PGT.get(pk)) || (pg && slugTitle(pg)) || bareTitle(host);
     if (st) { t.textContent = text = st; if (im && !im.alt) im.alt = st; }
   }
+  if (t && raw0) { const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || "")); if (pg) PGT.set(aiKey(pg), raw0); }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   mediaSeen();
@@ -449,14 +451,13 @@ const slugTitle = (u) => {
   }
   return "";
 };
-// No title and no words in the address (open.spotify.com/album/<id>): what the page is ("Album"), else the site's
-// name, so no card is ever left without its title line
-const bareTitle = (u, host) => {
-  let seg = "";
-  try { seg = new URL(u).pathname.split("/").find((x) => /^[a-z]{4,12}$/i.test(x)) || ""; } catch {}
-  const w = seg || String(host || "").split(".").slice(-2)[0] || "";
+// No title and no words in the address (open.spotify.com/album/<id>): the site's name, nothing guessed from the path
+const bareTitle = (host) => {
+  const w = String(host || "").split(".").slice(-2)[0] || "";
   return w && w[0].toUpperCase() + w.slice(1).toLowerCase();
 };
+// Titles already received, by page: a card the engine gave no title takes the one the same page has in another result
+const PGT = globalThis.__ctPGT || (globalThis.__ctPGT = new Map());
 const SEL = ".result-item, .image-card, .video-card";
 const done = new WeakSet();
 const handle = (el) => {
