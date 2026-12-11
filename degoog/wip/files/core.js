@@ -395,14 +395,16 @@ const snipWords = (t) => {
 const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / Math.min(a.size, b.size); };
 // People's own thread titles ("best keyboard 2023?") aren't SEO lists
 const FORUM_SITE = new Set(["reddit.com", "quora.com", "stackexchange.com", "stackoverflow.com", "youtube.com", "news.ycombinator.com", "ycombinator.com"]);
-// items: [{url, title, snippet}] in page order -> {seen: [site], hit: {site: [reason]}} (each site once)
+// items: [{url, title, snippet}] in page order -> {seen: [site], hit: {site: [reason]}, urls: {url: [reason]}}
 export const seoSigns = (items, psl, now = Date.now()) => {
-  const seen = new Set(), hit = {}, firstTitle = new Map();
-  const add = (d, why) => { (hit[d] ||= []).includes(why) || hit[d].push(why); };
+  const seen = new Set(), hit = {}, urls = {}, firstTitle = new Map();
+  let url = "";
+  const add = (d, why) => { (hit[d] ||= []).includes(why) || hit[d].push(why); (urls[url] ||= []).push(why); };
   for (const it of items) {
     let h = "";
     try { h = new URL(it.url).hostname.toLowerCase(); } catch { continue; }
     const d = regDomain(h, psl), title = String(it.title || "");
+    url = it.url;
     seen.add(d);
     if (it.mass) add(d, "mass");
     if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
@@ -415,7 +417,7 @@ export const seoSigns = (items, psl, now = Date.now()) => {
       else if (o.d !== d && overlap(o.w, w) >= 0.4) add(d, "copy");
     }
   }
-  return { seen: [...seen], hit };
+  return { seen: [...seen], hit, urls };
 };
 // A site is lowered once its sign rate is above one half with 95% posterior probability (uniform Beta prior, v156:
 // replaces a fixed 5-search minimum). P(rate > 1/2 | h of n) = P(Binomial(n+1, 1/2) <= h): 4 of 4 is enough, 3 of 5 isn't.

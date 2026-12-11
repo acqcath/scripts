@@ -1548,7 +1548,8 @@ test("v185: listed sites move down 8 places (task 88: once, on the server); no G
   fs4.writeFileSync(`${dir}/seo-lists.json`, JSON.stringify({ at: 1, by: { [L[0]]: { list: ix.seoRules("*://*.spam.com/*\n*://*.big.com/blog/*") }, [L[2]]: { list: ix.seoRules("*://aiart.net/*\n# c\n/regex/") } } }));
   ix.SEOL.by = null; ix.SEOL.moved = 0;
   expect(ix.seoListed("https://www.spam.com/x")).toBe(true);
-  expect(ix.seoListed("aiart.net")).toBe(true);
+  expect(ix.seoListed("aiart.net")).toBe(false); // task 91: the AI picture list counts for pictures only
+  expect(ix.seoListed("aiart.net", true)).toBe(true);
   expect(ix.seoListed("blog.aiart.net")).toBe(false); // "*://aiart.net/*" = that host only
   expect(ix.seoListed("notspam.com")).toBe(false);
   expect(ix.seoListed("https://big.com/blog/x")).toBe(true);
@@ -1557,7 +1558,7 @@ test("v185: listed sites move down 8 places (task 88: once, on the server); no G
   const r = (u, g, extra = {}) => ({ url: `https://${u}/`, ctPos: g == null ? {} : { Startpage: g }, ...extra });
   const res = { results: [r("spam.com", 1), r("a.org", 2), r("aiart.net", 3), r("b.org", 4), r("c.org", null)] };
   res.results.forEach((x) => { x.score = 1; x.ctBase = 1; });
-  ix.googleLead(res);
+  ix.googleLead(res, "", "images");
   // task 88: a listed result moves LEADW.seo (8) places down (no longer a hard tier)
   expect(res.results.map((x) => x.url)).toEqual(["https://a.org/", "https://b.org/", "https://c.org/", "https://spam.com/", "https://aiart.net/"]);
   const many = { results: [r("spam.com", 0), ...Array.from({ length: 12 }, (_, i) => r(`n${i}.org`, i + 1))] };
@@ -1575,7 +1576,7 @@ test("v185: listed sites move down 8 places (task 88: once, on the server); no G
   // the base-rate arithmetic from the saved benchmark sites
   fs4.mkdirSync(`${dir}/eval-data`); fs4.writeFileSync(`${dir}/eval-data/seo-bench-v2.json`, JSON.stringify({ i: 300, rows: [["spam.com", 1], ...Array.from({ length: 60 }, (_, i) => [`s${i}.org`, 0])] }));
   expect(ix.seoListBase()).toEqual({ sites: "1/61", needLR: 1140, maxLR: 10 });
-  expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1], moved: 4 });
+  expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1, 0, 0, 0, 0], moved: 4 });
   ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
 });
 
@@ -1875,4 +1876,31 @@ test("server: chFor waits for late channels, retries a failed answer once, ignor
 test("server: relBundle (task 69 slice 10 i) has nothing for a search that never ranked", async () => {
   const srv = await import("../files/index.js");
   expect(await srv.relBundle("never-ranked-search")).toBe(null);
+});
+
+test("task 91: a path rule never widens, a named listed site is not lowered, a sign lowers one result", async () => {
+  const fs5 = require("fs"), os5 = require("os"), path5 = require("path");
+  const ix = await import("../files/index.js");
+  const dir = fs5.mkdtempSync(path5.join(os5.tmpdir(), "ct-seo91-"));
+  ix._setDegoog({}, dir);
+  fs5.writeFileSync(`${dir}/seo-lists.json`, JSON.stringify({ v: 2, at: 1, by: { [ix.SEO_LIST_URLS[0]]: { list: ix.seoRules("*://*.shopify.com/blog/*\n*://*.shopify.com/*/blog/*\n*://*.easeus.com/*\n*://*.half.co.*/*") } } }));
+  ix.SEOL.by = null;
+  expect(ix.seoListed("https://www.shopify.com/blog/x")).toBe(true);
+  expect(ix.seoListed("https://www.shopify.com/es/blog/x")).toBe(true);
+  expect(ix.seoListed("https://www.shopify.com/tools/online-video-maker")).toBe(false);
+  expect(ix.seoListed("https://half.co/")).toBe(false);
+  const r = (url, g, title = "") => ({ url, title, ctPos: { Startpage: g }, score: 1, ctBase: 1 });
+  const urls = (x) => x.results.map((y) => y.url);
+  const named = { results: [r("https://www.easeus.com/", 0), r("https://a.org/", 1)] };
+  ix.googleLead(named, "easeus partition master");
+  expect(urls(named)[0]).toBe("https://www.easeus.com/");
+  const other = { results: [r("https://www.easeus.com/", 0), r("https://a.org/", 1)] };
+  ix.googleLead(other, "recover deleted files");
+  expect(urls(other)[0]).toBe("https://a.org/");
+  const stale = () => ({ results: [r("https://t.com/old", 0, "Best editors of 2021"), r("https://t.com/new", 1, "Video editors tested"), r("https://a.org/", 2)] });
+  const s = stale(); ix.googleLead(s, "video editors");
+  expect(urls(s)).toEqual(["https://t.com/new", "https://a.org/", "https://t.com/old"]);
+  const y = stale(); ix.googleLead(y, "best editors 2021");
+  expect(urls(y)[0]).toBe("https://t.com/old");
+  ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.pic = new Map(); ix.SEOL.n = 0;
 });

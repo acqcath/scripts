@@ -140,12 +140,14 @@ const snipWords = (t) => {
 };
 const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / Math.min(a.size, b.size); };
 export const seoSigns = (items, psl, now = Date.now()) => {
-  const seen = new Set(), hit = {}, firstTitle = new Map();
-  const add = (d, why) => { (hit[d] ||= []).includes(why) || hit[d].push(why); };
+  const seen = new Set(), hit = {}, urls = {}, firstTitle = new Map();
+  let url = "";
+  const add = (d, why) => { (hit[d] ||= []).includes(why) || hit[d].push(why); (urls[url] ||= []).push(why); };
   for (const it of items) {
     let h = "";
     try { h = new URL(it.url).hostname.toLowerCase(); } catch { continue; }
     const d = regDomain(h, psl), title = String(it.title || "");
+    url = it.url;
     seen.add(d);
     if (it.mass) add(d, "mass");
     if (!FORUM_SITE.has(d) && staleBest(title, now)) add(d, "stale");
@@ -158,7 +160,7 @@ export const seoSigns = (items, psl, now = Date.now()) => {
       else if (o.d !== d && overlap(o.w, w) >= 0.4) add(d, "copy");
     }
   }
-  return { seen: [...seen], hit };
+  return { seen: [...seen], hit, urls };
 };
 export const DICT_SITE = /(^|\.)(merriam-webster\.com|thefreedictionary\.com|dictionary\.cambridge\.org|dictionary\.com|collinsdictionary\.com|oxfordlearnersdictionaries\.com|vocabulary\.com|wordreference\.com|yourdictionary\.com|wiktionary\.org|urbandictionary\.com|thesaurus\.com|grammartribe\.com|grammarist\.com|grammarly\.com|writingexplained\.org|wordhippo\.com|ludwig\.guru|dictionary\.law\.com|macmillandictionary\.com|englishclub\.com|grammar-monster\.com|grammarbook\.com|differencebetween\.net|thecontentauthority\.com|onelook\.com|lexico\.com|definitions\.net|howtopronounce\.com|youglish\.com|sentencedict\.com|dictionary\.reverso\.net|powerthesaurus\.org|thesaurus\.plus|etymonline\.com|abbreviations\.com|acronymfinder\.com|allacronyms\.com|rhymezone\.com|forvo\.com|learnersdictionary\.com|ahdictionary\.com|dictionary\.apa\.org|spellcheck\.net|wordsmyth\.net|wordnik\.com|lexilogos\.com)$/i;
 // Titles that are a dictionary entry whatever the site ("Useing or Using - Which Spelling Is Correct?", "Under meaning in
@@ -2358,8 +2360,8 @@ export const wxFor = async (place, now = Date.now()) => {
 };
 // ----- server/06-seo.js: anti-SEO auto-Lower -----
 // ===== Anti-SEO auto-Lower =====
-// Each search's first page sends its signs (core seoSigns: copies, stale "best 20XX" lists, the reranker's
-// mass-produced-SEO judgment). Per site: searches it was in, and how many of those showed a sign. A site with
+// Each search's first page sends its signs (core seoSigns: copies, stale "best 20XX" lists). Per site: searches it was
+// in, and how many of those showed a sign. A site with
 // sign rate above one half with 95% posterior probability (core seoVerdict, copied in by build.py) is set to Lower in degoog's score list, marked auto. Only Lower, ever.
 // A site you've set yourself is never counted, and changing an auto one yourself stops auto for it for good.
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
@@ -2520,6 +2522,9 @@ export const seoGiveBack = () => queueSites(async () => {
 // as a site you Lowered); never hidden, no badge, nothing personal (works with Personalized results off). A site you
 // Prefer stays preferred. Checked once a day at idle; downloaded again only when changed (ETag); a list that suddenly
 // parses to under half its last size is kept as it was. Kept in seo-lists.json.
+// Task 91 (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
+// PICTURE sources (whole openai.com, claude.ai, huggingface.co on it): the Images tab only. A site the search names is
+// never lowered by a list (server/11 leadScore).
 // Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
 // 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
 // normal sites can show more than ~1,500. The PC re-checks that arithmetic on the current lists (`seoListBase`).
@@ -2527,41 +2532,55 @@ export const SEO_LIST_URLS = [
   "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
   "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
   "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/main/list_uBlacklist.txt",
+  "https://raw.githubusercontent.com/arosh/ublacklist-stackoverflow-translation/master/uBlacklist.txt",
+  "https://raw.githubusercontent.com/arosh/ublacklist-github-translation/master/uBlacklist.txt",
+  "https://raw.githubusercontent.com/quenhus/uBlock-Origin-dev-filter/main/dist/other_format/uBlacklist/all.txt",
+  "https://raw.githubusercontent.com/fmhy/FMHYFilterlist/main/filterlist-wildcard-urls.txt",
 ];
+const SEO_PIC_URL = SEO_LIST_URLS[2]; // pictures only
+const SEO_PARSE = 2; // seo-lists.json's rules are from this seoRules; another number = download them all again
 const seoListFile = () => `${DIR}/seo-lists.json`;
-// uBlacklist rules -> [host, subdomains too (1/0), path prefix ("" = the whole site)]: "*://*.x.com/*" = x.com and its
+// uBlacklist rules -> [host, subdomains too (1/0), path pattern ("" = the whole site; "*" inside = any run)]: "*://*.x.com/*" = x.com and its
 // subdomains, "*://x.com/*" = that host only, "*://*.x.com/blog/*" = only addresses under /blog/ (a list that names one
 // part of a big site never lowers the rest of it). Regular-expression and title rules are skipped.
 export const seoRules = (text) => {
   const out = [], seen = new Set();
   for (const raw of String(text || "").split("\n")) {
-    const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/[^*]*)?/i.exec(raw.trim());
+    const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/\S*)?(?:\s+#.*)?$/i.exec(raw.trim());
     if (!m) continue;
-    const h = m[2].toLowerCase().replace(/^www\./, ""), p = !m[3] || m[3] === "/" ? "" : m[3], k = `${h}|${p}|${m[1] ? 1 : 0}`;
+    // The whole path is kept: cutting it at its first "*" turned "/*/blog/*" into all of the site (task 91)
+    const path = (m[3] || "").replace(/\*+$/, ""), h = m[2].toLowerCase().replace(/^www\./, ""), p = path === "/" ? "" : path, k = `${h}|${p}|${m[1] ? 1 : 0}`;
     if (plainHost(h) && !seen.has(k)) { seen.add(k); out.push([h, m[1] ? 1 : 0, p]); }
   }
   return out;
 };
-export const SEOL = { by: null, map: new Map(), n: 0, at: 0, moved: 0, base: null };
+export const SEOL = { by: null, map: new Map(), pic: new Map(), n: 0, at: 0, moved: 0, base: null };
+const seoPath = (path, p) => {
+  const [head, ...rest] = p.split("*");
+  if (!path.startsWith(head)) return false;
+  let at = head.length;
+  for (const part of rest) { const i = path.indexOf(part, at); if (i < 0) return false; at = i + part.length; }
+  return true;
+};
 const seoListBuild = () => {
-  SEOL.map = new Map(); let n = 0;
-  for (const u of SEO_LIST_URLS) for (const r of (SEOL.by[u] && SEOL.by[u].list) || []) if (Array.isArray(r)) { (SEOL.map.get(r[0]) || SEOL.map.set(r[0], []).get(r[0])).push(r); n++; }
-  SEOL.n = SEOL.map.size; SEOL.rules = n; return n;
+  SEOL.map = new Map(); SEOL.pic = new Map(); let n = 0;
+  for (const u of SEO_LIST_URLS) { const m = u === SEO_PIC_URL ? SEOL.pic : SEOL.map; for (const r of (SEOL.by[u] && SEOL.by[u].list) || []) if (Array.isArray(r)) { (m.get(r[0]) || m.set(r[0], []).get(r[0])).push(r); n++; } }
+  SEOL.n = new Set([...SEOL.map.keys(), ...SEOL.pic.keys()]).size; SEOL.rules = n; return n;
 };
 const seoListRead = () => {
   if (SEOL.by) return;
   SEOL.by = {};
-  try { const j = JSON.parse(fs.readFileSync(seoListFile(), "utf8")); if (j && j.by && typeof j.by === "object") { SEOL.by = j.by; SEOL.at = +j.at || 0; } } catch {}
+  try { const j = JSON.parse(fs.readFileSync(seoListFile(), "utf8")); if (j && j.by && typeof j.by === "object") { SEOL.by = j.by; SEOL.at = +j.at || 0; if (j.v !== SEO_PARSE) { SEOL.at = 0; for (const x of Object.values(SEOL.by)) if (x) x.etag = ""; } } } catch {}
   seoListBuild();
 };
-// an address (or a bare host: whole-site rules only) -> on a list
-export const seoListed = (u) => {
+// an address (or a bare host: whole-site rules only) -> on a list; pics = a picture result (the AI picture list counts)
+export const seoListed = (u, pics = false) => {
   seoListRead();
-  if (!SEOL.map.size) return false;
+  if (!SEOL.map.size && !SEOL.pic.size) return false;
   let h = String(u || "").toLowerCase(), path = "", whole = true;
-  if (/^https?:\/\//.test(h)) { try { const x = new URL(u); h = x.hostname.toLowerCase(); path = x.pathname; whole = false; } catch { return false; } }
+  if (/^https?:\/\//.test(h)) { try { const x = new URL(u); h = x.hostname.toLowerCase(); path = x.pathname + x.search; whole = false; } catch { return false; } }
   h = h.replace(/^www\./, "");
-  for (let d = h; d.includes("."); d = d.slice(d.indexOf(".") + 1)) for (const [, sub, p] of SEOL.map.get(d) || []) if ((d === h || sub) && (p ? !whole && path.startsWith(p) : true)) return true;
+  for (const m of pics ? [SEOL.map, SEOL.pic] : [SEOL.map]) for (let d = h; d.includes("."); d = d.slice(d.indexOf(".") + 1)) for (const [, sub, p] of m.get(d) || []) if ((d === h || sub) && (p ? !whole && seoPath(path, p) : true)) return true;
   return false;
 };
 export const seoListRefresh = async () => {
@@ -2577,7 +2596,7 @@ export const seoListRefresh = async () => {
   }
   SEOL.at = Date.now();
   if (changed) seoListBuild();
-  try { fs.writeFileSync(seoListFile(), JSON.stringify({ by: SEOL.by, at: SEOL.at })); } catch {}
+  try { fs.writeFileSync(seoListFile(), JSON.stringify({ v: SEO_PARSE, by: SEOL.by, at: SEOL.at })); } catch {}
   seoListBase();
   return changed;
 };
@@ -5429,7 +5448,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
-  try { if (googleLead(result, query)) LEAD.led++; LEAD.n++; } catch {}
+  try { if (googleLead(result, query, tab)) LEAD.led++; LEAD.n++; } catch {}
   try { answerFirst(result, query); } catch {} // v256 (task 58): a "why ..." question's answer pages first
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores).
   // Task 69 (rule 4: personal order from the stored profile + the words only, never timing): the personalized order
@@ -5609,7 +5628,9 @@ export const queryIntent = (q, nav = false) => {
 };
 const leadHost = (r) => { try { return new URL(r.url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { return ""; } };
 const engPos = (r) => (r.ctPos ? Object.entries(r.ctPos).filter(([k, v]) => typeof v === "number" && !/image|news|video/i.test(k)).map(([, v]) => v) : []);
-export const leadScore = (rs, q = "") => {
+// "www.easeus.com" -> "easeus", "bbc.co.uk" -> "bbc"
+const siteName = (h) => { const L = h.split("."); return String(L[L.length > 2 && L[L.length - 2].length <= 3 ? L.length - 3 : L.length - 2] || "").replace(/-/g, ""); };
+export const leadScore = (rs, q = "", tab = "web") => {
   const nav = q ? navName(q) : "";
   const named = (h) => !!nav && h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
   const gs = rs.map(gPos), maxG = Math.max(-1, ...gs.filter((g) => g != null));
@@ -5626,10 +5647,20 @@ export const leadScore = (rs, q = "") => {
   // on, a site auto-Lowered from your searches and this page's own signs (core seoSigns, as the page used to judge them)
   let sig = {}, auto = new Set();
   if (SEO_ON) {
-    try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).hit; } catch {}
+    try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).urls; } catch {}
     try { auto = new Set(autoList()); } catch {}
   }
-  const seoOf = (r) => { const h = leadHost(r), d = regDomain(h, null); return !r.visual && (seoListed(r.url) || auto.has(d) || auto.has(h) || !!(sig[d] && sig[d].length)); };
+  // Task 91: a sign lowers that result only, never its site's other results; a list never lowers the site the search
+  // names ("easeus", "wondershare filmora"); a year the search asks for is not a stale list
+  const words = new Set([...String(q || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4), nav]);
+  const years = String(q || "").match(/\b20\d\d\b/g) || [];
+  const seoOf = (r) => {
+    if (r.visual) return false;
+    const h = leadHost(r), d = regDomain(h, null);
+    const listed = !words.has(siteName(h)) && seoListed(r.url, tab === "images");
+    const signs = (sig[r.url] || []).filter((w) => !(w === "stale" && years.some((y) => String(r.title).includes(y))));
+    return listed || auto.has(d) || auto.has(h) || signs.length > 0;
+  };
   const ks = rs.map((r, i) => ({ r, i, e: gs[i] != null ? gs[i] : fill.get(i), g: gs[i], why: [], nav: false, intent, listed: false }));
   for (const x of ks) if (seoOf(x.r)) { x.e += LEADW.seo; x.listed = true; x.why.push("seo"); }
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
@@ -5637,10 +5668,10 @@ export const leadScore = (rs, q = "") => {
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
   return ks;
 };
-export const googleLead = (result, q = "") => {
+export const googleLead = (result, q = "", tab = "web") => {
   const rs = result && result.results;
   if (!Array.isArray(rs) || rs.length < 2) return false;
-  const ks = leadScore(rs, q);
+  const ks = leadScore(rs, q, tab);
   result.ctIntent = ks[0].intent; // per-search intent (rk per intent reads it; never the words)
   ks.sort((a, b) => Number(!!b.r.visual) - Number(!!a.r.visual) || a.e - b.e || a.i - b.i);
   const before = rs.map((r) => r.url).join("\n");
@@ -6691,7 +6722,7 @@ export default {
     { key: "showStars", label: "Ratings on recipe and review results", type: "toggle", default: true, description: "Rating and time on the first results' source line (your server reads those pages after the results are drawn)." },
     { key: "showArchive", label: "Archived copy", type: "toggle", default: true, description: "In each result's menu: open a saved copy (archive.today, Wayback Machine, Ghostarchive), looked up when you tap." },
     { key: "sites", label: "Sites", type: "list", addLabel: "Add a site", description: "Hide: never shown. Same list as Show / Hide in each result's menu, kept in degoog's own block list. Results come in Google's order (task 88): sites you once set to Prefer or Lower stay saved in degoog's score list but no longer move anything.", itemSchema: [{ key: "site", label: "Site", type: "text", placeholder: "example.com" }, { key: "choice", label: "Choice", type: "select", options: ["hide", "normal"], optionLabels: ["Hide", "Show"], default: "hide" }] },
-    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, stale \"best 20XX\" lists, or that the AI model judged mass-produced SEO content move down, and so do sites on public anti-SEO lists. With Personalized results on, a site that shows these signs on most of its recent appearances is lowered on every search, and goes back by itself when it stops. Never hidden; Hide in a result's menu always wins." },
+    { key: "autoLower", label: "Lower SEO junk automatically", type: "toggle", default: true, description: "Results that are copies of another result, or stale \"best 20XX\" lists move down, and so do sites on public anti-SEO lists. With Personalized results on, a site that shows these signs on most of its recent appearances is lowered on every search, and goes back by itself when it stops. Never hidden; Hide in a result's menu always wins." },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
     { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],

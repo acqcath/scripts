@@ -1,7 +1,7 @@
 // ----- server/06-seo.js: anti-SEO auto-Lower -----
 // ===== Anti-SEO auto-Lower =====
-// Each search's first page sends its signs (core seoSigns: copies, stale "best 20XX" lists, the reranker's
-// mass-produced-SEO judgment). Per site: searches it was in, and how many of those showed a sign. A site with
+// Each search's first page sends its signs (core seoSigns: copies, stale "best 20XX" lists). Per site: searches it was
+// in, and how many of those showed a sign. A site with
 // sign rate above one half with 95% posterior probability (core seoVerdict, copied in by build.py) is set to Lower in degoog's score list, marked auto. Only Lower, ever.
 // A site you've set yourself is never counted, and changing an auto one yourself stops auto for it for good.
 // Kept in sites-auto.json here: site names and two counts, nothing about the searches.
@@ -162,6 +162,9 @@ export const seoGiveBack = () => queueSites(async () => {
 // as a site you Lowered); never hidden, no badge, nothing personal (works with Personalized results off). A site you
 // Prefer stays preferred. Checked once a day at idle; downloaded again only when changed (ETag); a list that suddenly
 // parses to under half its last size is kept as it was. Kept in seo-lists.json.
+// Task 91 (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
+// PICTURE sources (whole openai.com, claude.ai, huggingface.co on it): the Images tab only. A site the search names is
+// never lowered by a list (server/11 leadScore).
 // Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
 // 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
 // normal sites can show more than ~1,500. The PC re-checks that arithmetic on the current lists (`seoListBase`).
@@ -169,41 +172,55 @@ export const SEO_LIST_URLS = [
   "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
   "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
   "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/main/list_uBlacklist.txt",
+  "https://raw.githubusercontent.com/arosh/ublacklist-stackoverflow-translation/master/uBlacklist.txt",
+  "https://raw.githubusercontent.com/arosh/ublacklist-github-translation/master/uBlacklist.txt",
+  "https://raw.githubusercontent.com/quenhus/uBlock-Origin-dev-filter/main/dist/other_format/uBlacklist/all.txt",
+  "https://raw.githubusercontent.com/fmhy/FMHYFilterlist/main/filterlist-wildcard-urls.txt",
 ];
+const SEO_PIC_URL = SEO_LIST_URLS[2]; // pictures only
+const SEO_PARSE = 2; // seo-lists.json's rules are from this seoRules; another number = download them all again
 const seoListFile = () => `${DIR}/seo-lists.json`;
-// uBlacklist rules -> [host, subdomains too (1/0), path prefix ("" = the whole site)]: "*://*.x.com/*" = x.com and its
+// uBlacklist rules -> [host, subdomains too (1/0), path pattern ("" = the whole site; "*" inside = any run)]: "*://*.x.com/*" = x.com and its
 // subdomains, "*://x.com/*" = that host only, "*://*.x.com/blog/*" = only addresses under /blog/ (a list that names one
 // part of a big site never lowers the rest of it). Regular-expression and title rules are skipped.
 export const seoRules = (text) => {
   const out = [], seen = new Set();
   for (const raw of String(text || "").split("\n")) {
-    const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/[^*]*)?/i.exec(raw.trim());
+    const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/\S*)?(?:\s+#.*)?$/i.exec(raw.trim());
     if (!m) continue;
-    const h = m[2].toLowerCase().replace(/^www\./, ""), p = !m[3] || m[3] === "/" ? "" : m[3], k = `${h}|${p}|${m[1] ? 1 : 0}`;
+    // The whole path is kept: cutting it at its first "*" turned "/*/blog/*" into all of the site (task 91)
+    const path = (m[3] || "").replace(/\*+$/, ""), h = m[2].toLowerCase().replace(/^www\./, ""), p = path === "/" ? "" : path, k = `${h}|${p}|${m[1] ? 1 : 0}`;
     if (plainHost(h) && !seen.has(k)) { seen.add(k); out.push([h, m[1] ? 1 : 0, p]); }
   }
   return out;
 };
-export const SEOL = { by: null, map: new Map(), n: 0, at: 0, moved: 0, base: null };
+export const SEOL = { by: null, map: new Map(), pic: new Map(), n: 0, at: 0, moved: 0, base: null };
+const seoPath = (path, p) => {
+  const [head, ...rest] = p.split("*");
+  if (!path.startsWith(head)) return false;
+  let at = head.length;
+  for (const part of rest) { const i = path.indexOf(part, at); if (i < 0) return false; at = i + part.length; }
+  return true;
+};
 const seoListBuild = () => {
-  SEOL.map = new Map(); let n = 0;
-  for (const u of SEO_LIST_URLS) for (const r of (SEOL.by[u] && SEOL.by[u].list) || []) if (Array.isArray(r)) { (SEOL.map.get(r[0]) || SEOL.map.set(r[0], []).get(r[0])).push(r); n++; }
-  SEOL.n = SEOL.map.size; SEOL.rules = n; return n;
+  SEOL.map = new Map(); SEOL.pic = new Map(); let n = 0;
+  for (const u of SEO_LIST_URLS) { const m = u === SEO_PIC_URL ? SEOL.pic : SEOL.map; for (const r of (SEOL.by[u] && SEOL.by[u].list) || []) if (Array.isArray(r)) { (m.get(r[0]) || m.set(r[0], []).get(r[0])).push(r); n++; } }
+  SEOL.n = new Set([...SEOL.map.keys(), ...SEOL.pic.keys()]).size; SEOL.rules = n; return n;
 };
 const seoListRead = () => {
   if (SEOL.by) return;
   SEOL.by = {};
-  try { const j = JSON.parse(fs.readFileSync(seoListFile(), "utf8")); if (j && j.by && typeof j.by === "object") { SEOL.by = j.by; SEOL.at = +j.at || 0; } } catch {}
+  try { const j = JSON.parse(fs.readFileSync(seoListFile(), "utf8")); if (j && j.by && typeof j.by === "object") { SEOL.by = j.by; SEOL.at = +j.at || 0; if (j.v !== SEO_PARSE) { SEOL.at = 0; for (const x of Object.values(SEOL.by)) if (x) x.etag = ""; } } } catch {}
   seoListBuild();
 };
-// an address (or a bare host: whole-site rules only) -> on a list
-export const seoListed = (u) => {
+// an address (or a bare host: whole-site rules only) -> on a list; pics = a picture result (the AI picture list counts)
+export const seoListed = (u, pics = false) => {
   seoListRead();
-  if (!SEOL.map.size) return false;
+  if (!SEOL.map.size && !SEOL.pic.size) return false;
   let h = String(u || "").toLowerCase(), path = "", whole = true;
-  if (/^https?:\/\//.test(h)) { try { const x = new URL(u); h = x.hostname.toLowerCase(); path = x.pathname; whole = false; } catch { return false; } }
+  if (/^https?:\/\//.test(h)) { try { const x = new URL(u); h = x.hostname.toLowerCase(); path = x.pathname + x.search; whole = false; } catch { return false; } }
   h = h.replace(/^www\./, "");
-  for (let d = h; d.includes("."); d = d.slice(d.indexOf(".") + 1)) for (const [, sub, p] of SEOL.map.get(d) || []) if ((d === h || sub) && (p ? !whole && path.startsWith(p) : true)) return true;
+  for (const m of pics ? [SEOL.map, SEOL.pic] : [SEOL.map]) for (let d = h; d.includes("."); d = d.slice(d.indexOf(".") + 1)) for (const [, sub, p] of m.get(d) || []) if ((d === h || sub) && (p ? !whole && seoPath(path, p) : true)) return true;
   return false;
 };
 export const seoListRefresh = async () => {
@@ -219,7 +236,7 @@ export const seoListRefresh = async () => {
   }
   SEOL.at = Date.now();
   if (changed) seoListBuild();
-  try { fs.writeFileSync(seoListFile(), JSON.stringify({ by: SEOL.by, at: SEOL.at })); } catch {}
+  try { fs.writeFileSync(seoListFile(), JSON.stringify({ v: SEO_PARSE, by: SEOL.by, at: SEOL.at })); } catch {}
   seoListBase();
   return changed;
 };

@@ -283,7 +283,7 @@ const listPass = () => {
     LP.seo = true;
     const q = (() => { try { return keyURL(key).searchParams.get("q") || ""; } catch { return ""; } })();
     const seoItems = items.map((x) => ({ url: x.url, title: x.title, mass: x.mass, snippet: x.el.querySelector(".result-snippet")?.textContent || "" }));
-    if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify(r)).catch(() => {}); } catch {} }, 0);
+    if (q && !q.startsWith("!") && seoItems.length >= 5) setTimeout(() => { try { const r = CT.seoSigns(seoItems, PSL()); bridge("seo", {}, JSON.stringify({ seen: r.seen, hit: r.hit })).catch(() => {}); } catch {} }, 0);
   }
   const p = CT.planPage(items, LP.ctx);
   const hide = (r, flag) => { r.el.style.display = "none"; r.el.dataset[flag] = "1"; };
