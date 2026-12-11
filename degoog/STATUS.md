@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Thu 21:24 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Thu 21:28 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Updated Thu 21:24 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Running now
 
-- Task 83: Task 42 part 2 (Round 4 speed gate, GATE v285): judge the streamed AI answer on the PC's feed, then fix what…. Started Thu 21:21 ET, done by about Thu 22:21 ET.
+- Task 69: Task 39 remainder (v267 shipped slice 1: top box ranked kp > prod > ai, v229 browser memo removed; local AI…. Started Thu 21:28 ET, done by about Thu 22:28 ET.
 
 ## Queued next
 
@@ -24,6 +24,7 @@ Updated Thu 21:24 ET (made by GitHub on every push to main, no Claude, zero toke
 
 ## Shipped (newest first)
 
+- Thu 21:24 ET · v321 · UTC task 83: feed at aiw n 31, not 50: first p50 7.1 s, wps 19; ~5 s of first unexplained, v321 splits it: sent/piece, d1/retry/dk, check counters kept across restarts; probe searches ask at pri 2
 - Thu 20:45 ET · v320 · UTC task 69: slice 9: late video channels restack the Videos grid like a reload; lane.sh stamp_of read the last of doubled claim stamps
 - Thu 19:09 ET · v319 · UTC task 69: slice 9 not built: channel re-stack unverifiable headless, route written in task 69
 - Thu 18:59 ET · v319 · UTC task 69: slice 8: a team's score slower than the results holds the sports card's spot instead of dropping the card until a reload
@@ -31,11 +32,10 @@ Updated Thu 21:24 ET (made by GitHub on every push to main, no Claude, zero toke
 - Thu 17:54 ET · v317 · UTC task 85: Round 5 slice 8: package card for npm / PyPI / crates: latest version in value size + release age, license, install command with Copy, weekly downloads (crates: 90 days), repo; one size 144 px in…
 - Thu 17:27 ET · v231 · UTC task 18: release 4: the live-data part (top box + AI answers with AI on, product panels) is the same work tasks 21/41/69/82/83/85 own and each waits on its own feed numbers; sandbox can't reach engines (403)…
 - Thu 17:16 ET · v316 · UTC reports (updateIssue 22:12 UTC, no ⚑): the 1 FAIL row was cut on the PC by autoupdate-job.ps1 Tail before v298's server-side issueCut; Tail now keeps FAIL rows; which row failed is unknown, the next self-check shows it; ntfy 429 = known…
-- Thu 17:09 ET · v315 · task 69: slice 7: sameness check for reload / slow network / resize / background / tap twice at 390/1280/1920, run by release.sh; found late sports card
 
 ## PC
 
-Last status post Thu 21:20 ET, version v320.
+Last status post Thu 21:29 ET, version v321.
 
 ## Measurements
 
