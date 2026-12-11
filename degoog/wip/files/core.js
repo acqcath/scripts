@@ -734,7 +734,7 @@ export const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–�
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-export const FLAG_CATS = [["missing", "Missing result"], ["order", "Wrong order"], ["outdated", "Outdated"], ["slow", "Slow"]]; // task 36: what the picture can't show
+export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 100: two toggles, either or both (none = fix now)
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its

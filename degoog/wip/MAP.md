@@ -346,7 +346,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :205
   - `doiNames` :209
 
-## server/09-flags.js (332 lines)
+## server/09-flags.js (340 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -371,24 +371,28 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shotPut` :138
   - `flagOpen` :149
   - `flagCats` :154
-  - `flagCtxClean` :157
-  - `flagSnapClean` :169
-  - `flagLogClean` :177
-  - `flagUrl` :201
-  - `flagPick` :202
-  - `flagPrompt` :239
-  - `enMsgs` :246
-  - `aiAsk` :247
-  - `aiSummaryAsk` :248
-  - `flagCount` :275
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :276
-  - `flagDue` :278
-  - `fixedNews` :281
-  - `flagPrune` :294
-  - `waitsCheck` :300
-  - `pcWrite` :304
-  - `pcListen` :317
-  - `searchSeen` :327
+  - `flagWhyClean` :156
+  - `flagSrvWhy` :158
+  - `flagGlanceClean` :160
+  - `flagUnshownClean` :161
+  - `flagCtxClean` :164
+  - `flagSnapClean` :176
+  - `flagLogClean` :184
+  - `flagUrl` :208
+  - `flagPick` :209
+  - `flagPrompt` :247
+  - `enMsgs` :254
+  - `aiAsk` :255
+  - `aiSummaryAsk` :256
+  - `flagCount` :283
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :284
+  - `flagDue` :286
+  - `fixedNews` :289
+  - `flagPrune` :302
+  - `waitsCheck` :308
+  - `pcWrite` :312
+  - `pcListen` :325
+  - `searchSeen` :335
 
 ## server/10-hist.js (119 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -977,42 +981,44 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `tabSee` :312
   - `tools` :319
 
-## page/06-flag.js (688 lines)
+## page/06-flag.js (718 lines)
   - `flagPage` :8
   - `flagTop` :26
-  - `flagCtx` :41
-- **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :81
-  - `snapName` :92
-  - `recPush` :105
-  - `recDump` :116
-  - `recBox` :151
-  - `recBugs` :155
-  - `snapTake` :181
-- **Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page** :255
-  - `shotTake` :264
-  - `shotUrls` :347
-  - `shotDraw` :360
-  - `shotStart` :388
-  - `shotSend` :391
-  - `curType` :403
-  - `flagBox` :405
-  - `flagRefused` :563
-- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :578
-  - `outStored` :584
-  - `outAll` :585
-  - `outSave` :586
-  - `outAdd` :588
-  - `outDrop` :593
-  - `post` :599
-  - `outFlush` :606
-  - `outNow` :625
-  - `flagPlace` :629
-  - `flagBtn` :644
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :661
-  - `fixedNote` :665
-  - `globalThis.__ctSnap` :685
-  - `globalThis.__ctLog` :686
-  - `globalThis.__ctRecBugs` :687
+  - `flagGlance` :41
+  - `flagUnshown` :51
+  - `flagCtx` :71
+- **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :111
+  - `snapName` :122
+  - `recPush` :135
+  - `recDump` :146
+  - `recBox` :181
+  - `recBugs` :185
+  - `snapTake` :211
+- **Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page** :285
+  - `shotTake` :294
+  - `shotUrls` :377
+  - `shotDraw` :390
+  - `shotStart` :418
+  - `shotSend` :421
+  - `curType` :433
+  - `flagBox` :435
+  - `flagRefused` :593
+- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :608
+  - `outStored` :614
+  - `outAll` :615
+  - `outSave` :616
+  - `outAdd` :618
+  - `outDrop` :623
+  - `post` :629
+  - `outFlush` :636
+  - `outNow` :655
+  - `flagPlace` :659
+  - `flagBtn` :674
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :691
+  - `fixedNote` :695
+  - `globalThis.__ctSnap` :715
+  - `globalThis.__ctLog` :716
+  - `globalThis.__ctRecBugs` :717
 
 ## page/07-layout.js (358 lines)
   - `topGap` :5

@@ -1,5 +1,5 @@
-// clean-titles v336
-const CT_VER = "v336";
+// clean-titles v338
+const CT_VER = "v338";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -737,7 +737,7 @@ const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-const FLAG_CATS = [["missing", "Missing result"], ["order", "Wrong order"], ["outdated", "Outdated"], ["slow", "Slow"]]; // task 36: what the picture can't show
+const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 100: two toggles, either or both (none = fix now)
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its
@@ -4790,6 +4790,36 @@ const flagTop = () => {
   }
   return out;
 };
+// Task 100: the full text of each top box (#at-a-glance child) as drawn, and what the page was handed for this search
+// but didn't show: per fetched route, the data fields whose text appears nowhere on the page
+const flagGlance = () => {
+  const g = document.getElementById("at-a-glance"), out = [];
+  if (!g) return out;
+  for (const el of g.children) {
+    if (el.style.display === "none" || el.hidden || !el.getClientRects().length) continue;
+    out.push({ box: `${el.dataset.kind ? el.dataset.kind + " " : ""}${el.classList[0] || el.id || el.tagName.toLowerCase()}`.slice(0, 60), text: (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 1500) });
+    if (out.length >= 8) break;
+  }
+  return out;
+};
+const flagUnshown = () => {
+  const out = {};
+  try {
+    const key = searchId(), page = (document.body.innerText || "").replace(/\s+/g, " ").toLowerCase();
+    const leaves = (v, d = 0) => (typeof v === "string" ? [v] : typeof v === "number" ? [String(v)] : d < 4 && v && typeof v === "object" ? Object.values(v).flatMap((x) => leaves(x, d + 1)) : []);
+    for (const [route, e] of early) {
+      const d = e && e.key === key ? e.data : null;
+      if (!d || typeof d !== "object" || route === "needs") continue;
+      const miss = [];
+      for (const [k, v] of Object.entries(d)) {
+        const ls = leaves(v).map((x) => x.replace(/\s+/g, " ").trim().toLowerCase()).filter((x) => x.length >= 3);
+        if (ls.length && !ls.some((x) => page.includes(x.slice(0, 40)))) miss.push(k.slice(0, 30));
+      }
+      if (miss.length) out[route] = miss.slice(0, 12);
+    }
+  } catch {}
+  return out;
+};
 // Attached to every ⚑: viewport, load timings (page + each /api call, ms) and which blocks were showing (each visible
 // child of the glance area and the results list, by its first class, with a count). Read from the page, no fixed list.
 const flagCtx = () => {
@@ -5226,7 +5256,7 @@ const flagBox = (btn) => {
   box.setAttribute("aria-label", "Report a problem");
   const chips = mk("div", "ct-flag-cats", "");
   chips.setAttribute("role", "group");
-  chips.setAttribute("aria-label", "What's wrong?");
+  chips.setAttribute("aria-label", "What should happen with this report?");
   for (const [id, name] of CT.FLAG_CATS) {
     const c = mk("button", "ct-flag-cat", name);
     c.type = "button"; c.dataset.cat = id; c.setAttribute("aria-pressed", "false");
@@ -5288,7 +5318,7 @@ const flagBox = (btn) => {
     // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
     const shot1 = shotStart("open");
     const cid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: 2 });
+    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: 2 });
     // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
     // until degoog answers. The box only comes back if degoog refuses it. The pictures follow once drawn.
     sent = true; t.blur(); close();
