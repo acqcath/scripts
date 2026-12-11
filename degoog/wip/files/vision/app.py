@@ -215,6 +215,8 @@ async def fetch(url):
         if r.status_code != 200 or len(r.content) > 8_000_000: return None
         im = Image.open(io.BytesIO(r.content)); im.draft("RGB", (448, 448))
         return im.convert("RGB")
+    except (httpx.TransportError, httpx.TimeoutException):
+        return "retry"  # slow or unreachable once: not cached as a bad picture (audit SB15)
     except Exception:
         return None
 
@@ -244,7 +246,7 @@ async def ensure(urls, budget):
         done, pending = await asyncio.wait(tasks, timeout=budget)
         for t in pending: t.cancel()
         got = [(u, t.result()) for u, t in zip(todo, tasks) if t in done]
-        ok = [(u, im) for u, im in got if im is not None]
+        ok = [(u, im) for u, im in got if im is not None and im != "retry"]
         for u, im in got:
             if im is None: IMG.put(u, False)
         if ok:

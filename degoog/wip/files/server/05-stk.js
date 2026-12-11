@@ -12,7 +12,7 @@ const STK_SKIP = /\b(warrants?|rights?|units?|preferred|depositary shares? repre
 export const stkClean = (name) => {
   const n = String(name || "");
   if (STK_SKIP.test(n)) return null;
-  const s = n.replace(/\s+-\s+.*$/, "").replace(/\b(common stock|common shares?|ordinary shares?|class [a-z]\b|american depositary shares?|shares of beneficial interest|capital stock|new)\b.*$/i, "").replace(/\(the\)/i, "");
+  const s = n.replace(/\s+-\s+.*$/, "").replace(/\b(common stock|common shares?|ordinary shares?|class [a-z]\b|american depositary shares?|shares of beneficial interest|capital stock)\b.*$/i, "").replace(/\s+new$/i, "").replace(/\(the\)/i, "");
   return stkNorm(s).split(" ").filter((w, i, a) => !(i === a.length - 1 && /^(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|sa|nv|ag|se)$/.test(w)) && !(i === 0 && w === "the")).join(" ").replace(/ (inc|corp|corporation|co|company|ltd|plc)$/, "").trim();
 };
 // Nasdaq Trader's two pipe files -> { by: Map(clean name -> [rows]), sym: Map(SYMBOL -> row) }, row = [sym, name, exch, etf, clean]

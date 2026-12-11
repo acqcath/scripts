@@ -239,7 +239,13 @@ export const flagPick = (flags, issue, max = 30000) => {
     if (page.length) o.page = page;
     // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
-  const done = (fl, s) => ({ text: s.slice(0, max), ids: fl.map((f) => f.id) });
+  // the newest flag stays whole JSON: if even it is over max, drop its optional parts one by one before any cut (audit SA16)
+  const trim = (s) => { if (s.length <= max) return s; const i = s.indexOf("{"); if (i < 0) return s.slice(0, max);
+    let o; try { o = JSON.parse(s.slice(i)); } catch { return s.slice(0, max); }
+    const steps = [(f) => delete f.log, (f) => (f.snap || []).forEach((x) => { delete x.items; delete x.itemsNew; }), (f) => delete f.page, (f) => delete f.top, (f) => delete f.snap];
+    for (const st of steps) { for (const f of o.flags || []) st(f); const t = s.slice(0, i) + JSON.stringify(o); if (t.length <= max) return t; }
+    return (s.slice(0, i) + JSON.stringify(o)).slice(0, max); };
+  const done = (fl, s) => ({ text: trim(s), ids: fl.map((f) => f.id) });
   let fl = (flags || []).slice(-20);
   for (;;) {
     for (const snip of [true, false]) { const s = head + body(fl, snip); if (s.length <= max || fl.length <= 1) { if (s.length <= max || !snip) return done(fl, s); } }
@@ -255,7 +261,7 @@ export const flagPrompt = (flags, issue, max = 30000) => flagPick(flags, issue, 
 // language of the search or of the results it reads (names and quoted titles stay as written)
 export const EN_RULE = " Always write in English, whatever the language of the search or the results; names and titles stay as written.";
 export const enMsgs = (messages) => { let done = false; const out = messages.map((m) => (!done && m.role === "system" && (done = true) ? { ...m, content: String(m.content) + EN_RULE } : m)); return done ? out : [{ role: "system", content: EN_RULE.trim() }, ...out]; };
-const aiAsk = async (messages, maxTokens = 1500, meta = null) => { messages = enMsgs(messages); return (await aiSummaryAsk(messages, maxTokens)) ?? visChat(messages, Math.min(maxTokens, 800), 60000, meta); };
+const aiAsk = async (messages, maxTokens = 1500, meta = null) => { messages = enMsgs(messages); return (await aiSummaryAsk(messages, maxTokens)) || visChat(messages, Math.min(maxTokens, 800), 60000, meta); };
 const aiSummaryAsk = async (messages, maxTokens = 1500) => {
   const data = process.env.DEGOOG_DATA_DIR || `${process.cwd()}/data`;
   let all = {};

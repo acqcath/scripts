@@ -346,7 +346,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :205
   - `doiNames` :209
 
-## server/09-flags.js (343 lines)
+## server/09-flags.js (349 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -381,19 +381,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `flagLogClean` :187
   - `flagUrl` :211
   - `flagPick` :212
-  - `flagPrompt` :250
-  - `enMsgs` :257
-  - `aiAsk` :258
-  - `aiSummaryAsk` :259
-  - `flagCount` :286
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :287
-  - `flagDue` :289
-  - `fixedNews` :292
-  - `flagPrune` :305
-  - `waitsCheck` :311
-  - `pcWrite` :315
-  - `pcListen` :328
-  - `searchSeen` :338
+  - `flagPrompt` :256
+  - `enMsgs` :263
+  - `aiAsk` :264
+  - `aiSummaryAsk` :265
+  - `flagCount` :292
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :293
+  - `flagDue` :295
+  - `fixedNews` :298
+  - `flagPrune` :311
+  - `waitsCheck` :317
+  - `pcWrite` :321
+  - `pcListen` :334
+  - `searchSeen` :344
 
 ## server/10-hist.js (122 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -1366,7 +1366,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :817
   - `aiSize` :827
 
-## answers.js (1728 lines)
+## answers.js (1729 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :1
   - `fmtNum` :10
   - `exact` :23
@@ -1391,133 +1391,134 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `easter` :269
   - `longDate` :287
   - `dayDiff` :288
-  - `parseDay` :289
-  - `dateMath` :299
-  - `ups1Z` :339
-  - `isbn` :346
-  - `res` :351
-  - `hexColor` :352
-  - `ipv4` :361
-  - `ipKind` :362
-  - `fltUrl` :367
-  - `pattern` :369
-  - `money` :419
-  - `curName` :427
-  - `cvCurrencies` :428
-  - `currency` :429
-  - `tzParts` :460
-  - `tzOff` :461
-  - `tzAbbr` :467
-  - `hm` :472
-  - `tzConvert` :473
-  - `eolOf` :505
-  - `eolQuery` :508
-  - `dayText` :520
-  - `isDate` :529
-  - `eolAnswer` :531
-  - `wdQuery` :566
-  - `wdDay` :574
-  - `ageAt` :582
-  - `hav` :589
-  - `wdAnswer` :591
-  - `pct` :638
-  - `prettyName` :639
-  - `cmuAgg` :640
-  - `one` :670
-  - `cmuAnswer` :672
-  - `spDay` :691
-  - `spDash` :698
-  - `sportsAnswer` :699
-  - `wxCond` :725
-  - `wxFahr` :743
-  - `wxHour` :744
-  - `wxDay` :745
-  - `SNOWY` :746
-  - `wxAnswer` :747
-  - `stkQuery` :791
-  - `stkNum` :807
-  - `stkVol` :814
-  - `stkChg` :816
-  - `stkWhen` :822
-  - `stkAnswer` :824
-  - `kpSongAsk` :853
-  - `kpQuery` :856
-  - `kpNorm` :865
-  - `kpMatch` :874
-  - `kpAgree` :901
-  - `kpWords0` :927
-  - `kpEnc` :928
-  - `kpFromResults` :934
-  - `kpLine` :952
-  - `cardKind` :988
-  - `kindKey` :1007
-  - `askedField` :1014
-  - `kindFacts` :1021
-  - `glanceFacts` :1039
-  - `capFirst` :1040
-  - `shortWhat` :1044
-  - `glWords` :1056
-  - `glanceTwo` :1058
-  - `glanceClean` :1059
-  - `vsQuery` :1068
-  - `cmpNum` :1078
-  - `kpCompare` :1088
-  - `cmpRows` :1094
-  - `prodCompare` :1105
-  - `lyWords` :1116
-  - `songAct` :1117
-  - `svcLinks` :1140
-  - `kpTrust` :1165
-  - `kpGlance` :1166
-  - `glMoney` :1172
-  - `prodGlance` :1174
-  - `srcGlance` :1191
-  - `ldGlance` :1196
-  - `meanFold` :1213
-  - `meanWords` :1214
-  - `prim` :1217
-  - `chipText` :1222
-  - `meaningSwitch` :1237
-  - `meaningPick` :1268
-  - `sameMeaning` :1280
-  - `meaningOrder` :1287
-  - `meaningTyped` :1293
-  - `meaningRow` :1297
-  - `visualQ` :1312
-  - `deeplUrl` :1317
-  - `answer` :1327
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1334
-  - `snipStem` :1345
-  - `snipQuery` :1346
-  - `snipMarks` :1356
-  - `snipSentences` :1381
-  - `wholeSentence` :1406
-  - `HAS_NUM` :1414
-  - `HAS_DATE` :1415
-  - `mentions` :1416
-  - `snipBlocked` :1418
-  - `snipMore` :1435
-  - `featuredSnippetAI` :1447
-  - `featuredSnippet` :1462
-  - `snipOk` :1500
-  - `storePage` :1507
-  - `leadSnippet` :1514
-  - `qaStem` :1535
-  - `qaAbout` :1536
-- **Right expectations before anything loads (task 76)** :1543
-  - `predClass` :1551
-  - `predPick` :1561
-  - `dictQuery` :1595
-  - `pkgQuery` :1619
-  - `pkgAgo` :1633
-  - `pkgAnswer` :1635
-  - `fltQuery` :1653
-  - `fltMs` :1669
-  - `fltClock` :1671
-  - `fltLate` :1672
-  - `fltAnswer` :1674
-  - `recipesAnswer` :1706
-  - `dictAnswer` :1716
+  - `realDay` :289
+  - `parseDay` :290
+  - `dateMath` :300
+  - `ups1Z` :340
+  - `isbn` :347
+  - `res` :352
+  - `hexColor` :353
+  - `ipv4` :362
+  - `ipKind` :363
+  - `fltUrl` :368
+  - `pattern` :370
+  - `money` :420
+  - `curName` :428
+  - `cvCurrencies` :429
+  - `currency` :430
+  - `tzParts` :461
+  - `tzOff` :462
+  - `tzAbbr` :468
+  - `hm` :473
+  - `tzConvert` :474
+  - `eolOf` :506
+  - `eolQuery` :509
+  - `dayText` :521
+  - `isDate` :530
+  - `eolAnswer` :532
+  - `wdQuery` :567
+  - `wdDay` :575
+  - `ageAt` :583
+  - `hav` :590
+  - `wdAnswer` :592
+  - `pct` :639
+  - `prettyName` :640
+  - `cmuAgg` :641
+  - `one` :671
+  - `cmuAnswer` :673
+  - `spDay` :692
+  - `spDash` :699
+  - `sportsAnswer` :700
+  - `wxCond` :726
+  - `wxFahr` :744
+  - `wxHour` :745
+  - `wxDay` :746
+  - `SNOWY` :747
+  - `wxAnswer` :748
+  - `stkQuery` :792
+  - `stkNum` :808
+  - `stkVol` :815
+  - `stkChg` :817
+  - `stkWhen` :823
+  - `stkAnswer` :825
+  - `kpSongAsk` :854
+  - `kpQuery` :857
+  - `kpNorm` :866
+  - `kpMatch` :875
+  - `kpAgree` :902
+  - `kpWords0` :928
+  - `kpEnc` :929
+  - `kpFromResults` :935
+  - `kpLine` :953
+  - `cardKind` :989
+  - `kindKey` :1008
+  - `askedField` :1015
+  - `kindFacts` :1022
+  - `glanceFacts` :1040
+  - `capFirst` :1041
+  - `shortWhat` :1045
+  - `glWords` :1057
+  - `glanceTwo` :1059
+  - `glanceClean` :1060
+  - `vsQuery` :1069
+  - `cmpNum` :1079
+  - `kpCompare` :1089
+  - `cmpRows` :1095
+  - `prodCompare` :1106
+  - `lyWords` :1117
+  - `songAct` :1118
+  - `svcLinks` :1141
+  - `kpTrust` :1166
+  - `kpGlance` :1167
+  - `glMoney` :1173
+  - `prodGlance` :1175
+  - `srcGlance` :1192
+  - `ldGlance` :1197
+  - `meanFold` :1214
+  - `meanWords` :1215
+  - `prim` :1218
+  - `chipText` :1223
+  - `meaningSwitch` :1238
+  - `meaningPick` :1269
+  - `sameMeaning` :1281
+  - `meaningOrder` :1288
+  - `meaningTyped` :1294
+  - `meaningRow` :1298
+  - `visualQ` :1313
+  - `deeplUrl` :1318
+  - `answer` :1328
+- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1335
+  - `snipStem` :1346
+  - `snipQuery` :1347
+  - `snipMarks` :1357
+  - `snipSentences` :1382
+  - `wholeSentence` :1407
+  - `HAS_NUM` :1415
+  - `HAS_DATE` :1416
+  - `mentions` :1417
+  - `snipBlocked` :1419
+  - `snipMore` :1436
+  - `featuredSnippetAI` :1448
+  - `featuredSnippet` :1463
+  - `snipOk` :1501
+  - `storePage` :1508
+  - `leadSnippet` :1515
+  - `qaStem` :1536
+  - `qaAbout` :1537
+- **Right expectations before anything loads (task 76)** :1544
+  - `predClass` :1552
+  - `predPick` :1562
+  - `dictQuery` :1596
+  - `pkgQuery` :1620
+  - `pkgAgo` :1634
+  - `pkgAnswer` :1636
+  - `fltQuery` :1654
+  - `fltMs` :1670
+  - `fltClock` :1672
+  - `fltLate` :1673
+  - `fltAnswer` :1675
+  - `recipesAnswer` :1707
+  - `dictAnswer` :1717
 
 ## ctcheck.js (247 lines)
   - `row` :8
@@ -1702,35 +1703,35 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Round 5 package card (task 85) :1516
 - Round 5 flight card (task 85) :1533
 
-## vision/app.py (429 lines)
+## vision/app.py (431 lines)
   - `load` :21
   - `load_chat` :56
   - `chat` :95
   - `rerank` :127
   - `embed` :150
   - `fetch` :212
-  - `embed_images` :222
-  - `embed_text` :231
-  - `ensure` :239
-  - `warm` :257
-  - `vram` :273
-  - route GET `/health` :277
-  - `health` :278
-  - `reload_chat` :287
-  - `unpark_after` :293
-  - `chat_park` :298
-  - route POST `/score` :315
-  - `score` :316
-  - route POST `/near` :332
-  - `near` :333
-  - route POST `/rank` :343
-  - `rank` :344
-  - route POST `/embed` :359
-  - `embed_route` :360
-  - route POST `/chat` :374
-  - `chat_route` :375
-  - `chat_stream` :400
-  - `err` :427
+  - `embed_images` :224
+  - `embed_text` :233
+  - `ensure` :241
+  - `warm` :259
+  - `vram` :275
+  - route GET `/health` :279
+  - `health` :280
+  - `reload_chat` :289
+  - `unpark_after` :295
+  - `chat_park` :300
+  - route POST `/score` :317
+  - `score` :318
+  - route POST `/near` :334
+  - `near` :335
+  - route POST `/rank` :345
+  - `rank` :346
+  - route POST `/embed` :361
+  - `embed_route` :362
+  - route POST `/chat` :376
+  - `chat_route` :377
+  - `chat_stream` :402
+  - `err` :429
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release ping, a saved ⚑ or next-run.txt; installs after degoog is unused for 15 s and no game runs; sends reports (Issue() puts update problems on the server)

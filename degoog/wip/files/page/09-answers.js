@@ -775,7 +775,7 @@ const pkgFill = (key) => {
   if (searchId() !== key) return;
   const box = document.querySelector("#at-a-glance > .ct-ans[data-kind=pkg]"), a = box && pkgVal(key, curQ());
   if (!a || a.wait) return;
-  if (a.nf && CT.fltQuery(curQ()).soft) { box.remove(); return; }
+  if (a.nf && (CT.pkgQuery(curQ()) || {}).soft) { box.remove(); return; }
   ansVal = a; box.replaceWith(ansCard(a));
   spdMark("box");
 };

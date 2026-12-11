@@ -95,7 +95,7 @@ const geocode = async (place, now = Date.now()) => {
   const k = wxNorm(place), gc = gcRead();
   if (gc[k] && (gc[k].v || now - gc[k].t < 86400000)) return gc[k].v;
   const w = k.split(" ");
-  let v = null;
+  let v = null, failed = false;
   for (let n = 0; n <= Math.min(2, w.length - 1) && !v; n++) {
     const name = w.slice(0, w.length - n).join(" "), ql = w.slice(w.length - n).join(" ");
     const r = await net(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`, { timeout: 3000, max: 200000, accept: "application/json" });
@@ -104,9 +104,9 @@ const geocode = async (place, now = Date.now()) => {
     const hits = res.filter((x) => x && Number.isFinite(x.latitude) && /^PPL/.test(String(x.feature_code || "PPL")) && qualOk([x.name, String(x.country_code || ""), "", String(x.admin1 || ""), 0, 0, 0], ql));
     const c = hits.sort((a, b) => (b.population || 0) - (a.population || 0))[0];
     if (c) v = { label: placeLabel(String(c.name), String(c.country_code || ""), "", String(c.admin1 || "")), lat: c.latitude, lon: c.longitude };
-    if (r.status !== 200) break;
+    if (r.status !== 200) { failed = true; break; }
   }
-  gc[k] = { t: now, v };
+  if (v || !failed) gc[k] = { t: now, v };
   try { fs.writeFileSync(gcFile(), JSON.stringify(gc)); } catch {}
   return v;
 };

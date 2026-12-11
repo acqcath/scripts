@@ -665,3 +665,10 @@ test("svcLinks task 85: Listen / Watch icons only from results on a service that
   expect(A.svcLinks("song", "Bohemian Rhapsody", res, "Adele")).toEqual([]);
   expect(A.svcLinks("book", "x", res)).toEqual([]);
 });
+
+test("audit B5: impossible day rejected, Volaris/Icelandair flight URLs use ICAO codes", () => {
+  expect(A.dateMath("days until feb 31")).toBeNull();
+  expect(A.dateMath("days until 2026-02-30")).toBeNull();
+  expect(A.fltUrl("Y4", "123")).toContain("VOI123");
+  expect(A.fltUrl("FI", "450")).toContain("ICE450");
+});
