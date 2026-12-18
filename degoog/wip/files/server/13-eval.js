@@ -84,7 +84,6 @@ const evalLines = async (url, onLine, gz) => {
   for await (const ch of st.pipeThrough(new TextDecoderStream())) { buf += ch; const ls = buf.split("\n"); buf = ls.pop(); for (const l of ls) onLine(l); }
   if (buf) onLine(buf);
 };
-const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // A CORE document shown the way a result is: a title line (its first sentence, up to 200 characters), then the text
 export const evalDoc = (text) => { const t = String(text || "").replace(/\s+/g, " ").trim(), m = /^(.{20,200}?[.!?])\s/.exec(t), ti = m ? m[1] : t.slice(0, 120); return `${ti}\n\n${t.slice(ti.length, ti.length + 400).trim()}`; };
@@ -93,7 +92,7 @@ export const evalKindSample = (lines, per = 200) => {
   const out = { prior: {} };
   for (const [k, c] of Object.entries(EVAL_KIND_CODE)) {
     out.prior[k] = rows.length ? rows.filter((x) => x.lab.includes(c)).length / rows.length : 0; // CORE = a random crawl of the open web: the kind's base rate
-    const r = rng(7), pos = shuffle(rows.filter((x) => x.lab.includes(c)), r).slice(0, per), neg = shuffle(rows.filter((x) => !x.lab.includes(c)), r).slice(0, pos.length);
+    const r = mulberry(7), pos = shuffle(rows.filter((x) => x.lab.includes(c)), r).slice(0, per), neg = shuffle(rows.filter((x) => !x.lab.includes(c)), r).slice(0, pos.length);
     out[k] = [...pos.map((x) => ({ d: evalDoc(x.text), y: 1 })), ...neg.map((x) => ({ d: evalDoc(x.text), y: 0 }))];
   }
   return out;

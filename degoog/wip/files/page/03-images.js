@@ -42,7 +42,7 @@ const visFlush = () => {
   const batch = VS.q.splice(0);
   if (!batch.length) return;
   let q0 = "";
-  try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
+  q0 = qRaw();
   // shown cards enter like everything else (page/11 enterPass skips them while they wait)
   const show = () => { let n = 0; batch.forEach(([el]) => { if (!el.classList.contains("ct-vpend")) return; el.classList.remove("ct-vpend"); if (el.isConnected && el.style.display !== "none" && !ENTERED.has(el)) { ENTERED.add(el); fadeIn(el, n++); } }); };
   // scores already in (asked when the tab's answer arrived, page/01 mediaEarly) don't wait; ones on their way are awaited,
@@ -84,7 +84,7 @@ const mediaRel = (el, kind, text, title) => {
   let R = MR[kind];
   if (!R || R.key !== key) { R?.uf?.row?.remove(); R = MR[kind] = { key, q: [], rel: [], out: [] }; }
   let q0 = "";
-  try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
+  q0 = qRaw();
   if (!CT.relJudgeable(q0)) return;
   const r = { title: text, snippet: "" };
   // the answer AI's score for this card's page (server ranks Images and Videos too since v199; inline.js keeps it)
@@ -277,7 +277,7 @@ const relatedStrip = () => {
   g.replaceWith(grid);
 };
 // Web's own rows (Images row, Videos box) use the same rule
-const relOk = (title, url) => { readQuery(); let q0 = ""; try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {} return !CT.relJudgeable(q0) || CT.related(qWords, qIdent, `${url || ""} ${title || ""}`, 0, 99) || (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3; };
+const relOk = (title, url) => { readQuery(); let q0 = ""; q0 = qRaw(); return !CT.relJudgeable(q0) || CT.related(qWords, qIdent, `${url || ""} ${title || ""}`, 0, 99) || (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3; };
 // Videos (v162-v164; ⚑ 1795929859657 asked to stack similar videos, v118 changed nothing and dropped it; the user:
 // "exact copies of the same video should be hidden ... related results should be stacked ... same website or same
 // channel ... pick the best category"):

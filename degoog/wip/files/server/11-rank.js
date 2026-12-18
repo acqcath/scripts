@@ -65,7 +65,6 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // the scores are kept for the next request.
 const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
-export const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 // ===== Speed where Alex waits (v213, NEXT task 19; GATE.md v213) =====
 // Real searches only (never probe or self-check ones). srv: per tab, the engines' wait (slowest engine's time, from
 // degoog's engineTimings) and the results hook's time and its parts (meant = typo re-search, rank = reranker + side
@@ -78,7 +77,6 @@ export const median = (a) => { if (!a.length) return null; const b = [...a].sort
 // the A/B that judges it), look = answers that used it.
 export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
 const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
-export const pct = (a, p) => { if (!Array.isArray(a) || !a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 export const spdHook = (result, params, pk, h, ph) => {
   const e = Math.max(0, ...((result && result.engineTimings) || []).map((t) => (t && +t.time) || 0));
   if (result) result.ctT = { e, h };
@@ -123,12 +121,12 @@ const spdPred = (k, b) => {
   if (b.bsh != null && isFinite(+b.bsh)) { c.bhN = (c.bhN || 0) + 1; c.bh = (c.bh || 0) + Math.min(2000, Math.max(0, +b.bsh)); }
 };
 const predSum = (o) => ({
-  n: o.n, skt: [pct(o.skt, 0.5), pct(o.skt, 0.9)], sh: [pct(o.sh, 0.5), pct(o.sh, 0.9)],
+  n: o.n, skt: [quantile(o.skt, 0.5), quantile(o.skt, 0.9)], sh: [quantile(o.sh, 0.5), quantile(o.sh, 0.9)],
   shMean: Array.isArray(o.sh) && o.sh.length ? Math.round(o.sh.reduce((a, x) => a + x, 0) / o.sh.length) : null,
   cols: o.cols ? `${o.cols[0]}/${o.cols[1]}` : undefined,
   cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null, bRate: v.b ? Math.round((v.bOk / v.b) * 100) / 100 : null, bPred: v.b || 0, bhMean: v.bhN ? Math.round(v.bh / v.bhN) : null }])),
 });
-const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [pct(v, 0.5), pct(v, 0.9)] : v; return r; };
+const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [quantile(v, 0.5), quantile(v, 0.9)] : v; return r; };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
   return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late };

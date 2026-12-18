@@ -56,7 +56,7 @@ const tabPass = () => {
     const a = el.querySelector("a.result-title");
     if (!a) continue;
     let h = "";
-    try { h = new URL(el.dataset.resultUrl || a.href).hostname.replace(/^www\./, ""); } catch {}
+    try { h = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
     const t = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
     const was = TP.titles.get(`${h}|${t}`);
     if (was && was !== el && was.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
@@ -142,9 +142,9 @@ let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
 const RL = { key: "" };
 const relLate = (fresh) => {
   const key = searchId();
-  if (RL.key === key || curType() !== "web" || fresh.some((el) => AIW.has(aiKey(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || "")))) return;
+  if (RL.key === key || curType() !== "web" || fresh.some((el) => AIW.has(aiKey(resultUrl(el))))) return;
   RL.key = key;
-  let q = ""; try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
+  let q = ""; q = qRaw();
   if (!q || new URL(location.href).searchParams.get("page") > 1) return;
   bridge("rel", { q }).then((j) => {
     if (searchId() !== key || !j || !Array.isArray(j.r)) return;
@@ -167,7 +167,7 @@ const relPass = () => {
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
   const words = [...new Set([...qWords, ...CT.relWords(document.querySelector("#ct-fix a")?.textContent || "")])];
   let q0 = "";
-  try { q0 = new URL(location.href).searchParams.get("q") || ""; } catch {}
+  q0 = qRaw();
   if (!CT.relJudgeable(q0)) { fresh.forEach((el) => relPlanned.add(el)); return; }
   // The search's core words: those most of the results share ("dbr12" for "using dbr 12 on a pole"). A result needs
   // one of them, even when it shares a common word ("using") or the answer AI gave it a weak yes
@@ -176,7 +176,7 @@ const relPass = () => {
   // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
   // property insurance" results in the middle of a one-word search, none folded)
   if (!RP.core || !RP.core.length) {
-    for (const el of fresh) RP.txt.push(`${el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
+    for (const el of fresh) RP.txt.push(`${resultUrl(el)} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
     if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
   }
   const core = RP.core || [];
@@ -194,9 +194,9 @@ const relPass = () => {
     // returning it (v142 ⚑, the user: "fold regardless": ten insurance results in a one-word search went through on
     // the AI's yes and on two engines each). Results that use other words for the same topic come back in the
     // second look below (topicOf), so synonyms stay.
-    const ai = AIW.get(aiKey(el.dataset.resultUrl || a.href));
+    const ai = AIW.get(aiKey(resultUrl(el)));
     if (ai) r.ai = true;
-    const txt = `${el.dataset.resultUrl || a.href} ${r.title} ${r.snippet}`;
+    const txt = `${resultUrl(el)} ${r.title} ${r.snippet}`;
     const coreOk = CT.matchShare(core, txt) > 0;
     if (!coreOk) r.core = false;
     const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
@@ -228,7 +228,7 @@ const forumPass = () => {
   for (const el of list.querySelectorAll(":scope > .result-item")) {
     if (FP.seen.has(el)) continue;
     FP.seen.add(el);
-    let u = null; try { u = new URL(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""); } catch { continue; }
+    let u = null; try { u = new URL(resultUrl(el)); } catch { continue; }
     const h = u.hostname.replace(/^www\./, ""), c = forumName(u, h) || h;
     const g = FP.groups.get(c);
     if (!g || !g.first.isConnected) { FP.groups.set(c, { first: el, last: el, els: [], shown: 0, row: null, b: null }); continue; }
@@ -267,14 +267,14 @@ const listPass = () => {
   if (!LP || LP.key !== key || !LP.first.isConnected) {
     list.querySelectorAll(".ct-fold").forEach((x) => x.remove());
     let q = "";
-    try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
+    q = qRaw();
     LP = { key, first: fresh[0], ctx: CT.listCtx(q, PSL(), sitePrefs()), pend: [] };
   }
   const items = [];
   for (const el of fresh) {
     if (junk(el)) continue;
     const a = el.querySelector("a.result-title");
-    if (a) items.push({ el, url: el.dataset.resultUrl || a.href, ch: globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(el.dataset.resultUrl || a.href)), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
+    if (a) items.push({ el, url: resultUrl(el), ch: globalThis.__ctCHW?.get(aiKey(resultUrl(el))) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(resultUrl(el))), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
   // Anti-SEO. Personalized results on: the first page's results go to the server, which adds the signs up per site
   // (worked out after this pass, so it never holds up drawing). Task 88: the order itself is the server's (server/11
@@ -309,7 +309,7 @@ const siteBox = (f, els) => {
   if (!webTab || els.length < 2) return null;
   const fmt = fmtNow();
   if (!fmt) return null;
-  const sc = (el) => AIW.get(aiKey(el.dataset.resultUrl || el.querySelector("a.result-title")?.href || ""))?.p;
+  const sc = (el) => AIW.get(aiKey(resultUrl(el)))?.p;
   let below = f.after.nextElementSibling;
   while (below && !(below.classList.contains("result-item") && below.style.display !== "none" && !below.classList.contains("ct-grouped"))) below = below.nextElementSibling;
   const bs = below ? sc(below) : undefined;
@@ -512,12 +512,12 @@ const row = (el) => {
   // Link line: just the site name, like Google on phones (the full address shows on hover)
   const cite = el.querySelector(".result-cite");
   let site = "";
-  try { site = new URL(el.dataset.resultUrl || a.href).hostname.replace(/^www\./, ""); } catch {}
+  try { site = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
   // Forum threads (any tab): the community is the source ("r/Jersey", "Stack Overflow"), not repeated in the title,
   // and Reddit's "Archived post. New comments cannot be posted..." filler is dropped from the description
   // doi.org links: the site the DOI leads to and that site's icon (server, v121), like any other result; the address
   // still shows on hover
-  const [pub, pubFav] = (PUBW.get(aiKey(el.dataset.resultUrl || a.href)) || "").split("\n");
+  const [pub, pubFav] = (PUBW.get(aiKey(resultUrl(el))) || "").split("\n");
   if (pub) {
     site = pub;
     const fi = el.querySelector(".result-favicon");
@@ -535,12 +535,12 @@ const row = (el) => {
     if (sp) for (const n of sp.childNodes) if (n.nodeType === 3) n.data = n.data.replace(/\s*Archived post\.\s*New comments (cannot be posted|\.\.\.)[^.]*\.?(\s*and votes cannot be cast\.?)?/gi, " ").replace(/\s{2,}/g, " ");
   }
   // Science (task 44): the journal in place of the site, then year and citations (server/18, drawn with the result)
-  const sci = globalThis.__ctMETAW?.get(aiKey(el.dataset.resultUrl || a.href))?.s;
+  const sci = globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.s;
   if (sci && sci.j) site = sci.j;
   // Videos tab (task 44): the channel in place of the site (unknown: the site), then the upload age (unknown: left off)
   const onVideos = curType() === "videos";
-  const ch = onVideos ? globalThis.__ctCHW?.get(aiKey(el.dataset.resultUrl || a.href)) : "";
-  const up = onVideos ? globalThis.__ctMETAW?.get(aiKey(el.dataset.resultUrl || a.href))?.u : 0;
+  const ch = onVideos ? globalThis.__ctCHW?.get(aiKey(resultUrl(el))) : "";
+  const up = onVideos ? globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.u : 0;
   if (ch) site = ch;
   if (cite && up) { const d = mk("span", "ct-date", CT.ageShort(up)); d.dataset.raw = new Date(up).toISOString().slice(0, 10); cite.after(d); }
   if (cite && site && cite.textContent.trim() !== site) { cite.title = cite.textContent.trim(); cite.textContent = site; }
@@ -568,7 +568,7 @@ const row = (el) => {
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
     if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; n0.data = c.text; }
     // Same stray-space fix in every text piece of the description (bold words stay bold)
-    const ctxU = el.dataset.resultUrl || el.querySelector("a.result-title")?.href || "";
+    const ctxU = resultUrl(el);
     for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
     const label = dRaw ? CT.dateLabel(dRaw) : "";

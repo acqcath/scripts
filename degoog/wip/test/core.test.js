@@ -319,9 +319,9 @@ test("one scale: format shares, box worth, box position", () => {
 });
 
 test("M2: fetch cutoff and blocks that may go first", () => {
-  expect(C.cutMedian([0.3, null, 0.1, 0.2])).toBeCloseTo(0.2);
-  expect(C.cutMedian([0.1, 0.2, 0.3, 0.4])).toBeCloseTo(0.25);
-  expect(C.cutMedian([])).toBe(null);
+  expect(C.median([0.3, null, 0.1, 0.2])).toBeCloseTo(0.2);
+  expect(C.median([0.1, 0.2, 0.3, 0.4])).toBeCloseTo(0.25);
+  expect(C.median([])).toBe(null);
   expect(C.blockGo(0.4, null)).toBe(true); // no samples yet: fetch, so the cutoff gets measured
   expect(C.blockGo(0.4, 0.5)).toBe(false);
   expect(C.blockGo(0.6, 0.5)).toBe(true);

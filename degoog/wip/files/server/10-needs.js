@@ -122,14 +122,6 @@ export const _learnReset = (x) => { UNS = x || { log: [], stat: {} }; };
 // again (self-reversing; no fixed share or cut-off). Solved = a link was opened and the next search inside your window
 // wasn't the same need; unsolved = it was (learnSearch); anything else isn't counted. Log window: 30 days.
 // Flag = the rule's arm is worse than going without at 95% posterior probability (status pers.prove.flag).
-const betaDraw = (a, b, rnd = Math.random) => { const u = Array.from({ length: a + b - 1 }, rnd).sort((x, y) => x - y); return u[a - 1]; }; // a-th of a+b-1 uniforms ~ Beta(a, b)
-export const betaGreater = (a1, b1, a0, b0) => { // P(X1 > X0), X ~ Beta, on a grid
-  const K = 2000, ld = (x, a, b) => (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x), xs = Array.from({ length: K }, (_, i) => (i + 0.5) / K);
-  const w = (a, b) => { const l = xs.map((x) => ld(x, a, b)), m = Math.max(...l), e = l.map((v) => Math.exp(v - m)), t = e.reduce((p, v) => p + v, 0); return e.map((v) => v / t); };
-  const p1 = w(a1, b1), p0 = w(a0, b0); let c0 = 0, r = 0;
-  for (let i = 0; i < K; i++) { r += p1[i] * (c0 + p0[i] / 2); c0 += p0[i]; }
-  return r;
-};
 export const armCounts = (log, R) => { const c = [0, 0, 0, 0]; for (const e of log || []) if (e.a && e.a[R] != null && e.ok != null) c[(e.a[R] ? 0 : 2) + (e.ok ? 0 : 1)]++; return c; }; // [solved with, unsolved with, solved without, unsolved without]
 export const armPick = (log, R, rnd = Math.random) => { const [s1, f1, s0, f0] = armCounts(log, R); return betaDraw(1 + s1, 1 + f1, rnd) >= betaDraw(1 + s0, 1 + f0, rnd) ? 1 : 0; };
 // The arms for this search: only rules that would change something get one; a reload of the same words keeps its arms

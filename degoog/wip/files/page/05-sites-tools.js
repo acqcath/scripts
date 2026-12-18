@@ -53,7 +53,7 @@ document.addEventListener("click", async (e) => {
   e.stopPropagation();
   const el = b.closest(".result-item");
   const a = el && el.querySelector("a.result-title");
-  const u = (el && el.dataset.resultUrl) || (a && a.href) || "";
+  const u = (el ? resultUrl(el) : "");
   if (!u) return;
   let pw = false;
   try { pw = CT.paywalled(new URL(u).hostname, PSL()); } catch {}
@@ -330,7 +330,7 @@ const tools = () => {
     if (f) { f.remove(); t.setAttribute("aria-expanded", "false"); topGap(); return; }
     t.setAttribute("aria-expanded", "true");
     let q = "";
-    try { q = new URL(location.href).searchParams.get("q") || ""; } catch {}
+    q = qRaw();
     const o = advParse(q);
     f = document.createElement("form");
     f.id = "ct-adv";

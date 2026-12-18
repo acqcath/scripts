@@ -42,7 +42,7 @@ document.addEventListener("click", async (e) => {
   const el = b.closest(".result-item");
   const a = el && el.querySelector("a.result-title");
   const body = el && el.querySelector(".result-body");
-  const u = (el && el.dataset.resultUrl) || (a && a.href) || "";
+  const u = (el ? resultUrl(el) : "");
   const menu = b.closest(".result-actions-menu");
   if (menu) menu.hidden = true;
   if (!u || !body) return;
@@ -81,7 +81,7 @@ const starsPass = () => {
   if (page > 1 || !starsWanted(curQ())) return;
   const ask = [];
   for (const el of rows) {
-    const a = el.querySelector("a.result-title"), u = (el.dataset.resultUrl || (a && a.href) || "");
+    const a = el.querySelector("a.result-title"), u = (resultUrl(el));
     const c = u && qvs[qHash(u)], cite = el.querySelector(".result-cite");
     if (c && cite) {
       const t = mk("span", "ct-paywall ct-stars-l");
