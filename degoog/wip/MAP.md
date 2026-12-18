@@ -826,6 +826,19 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `llpVerdict` :170
   - `llpStatus` :176
 
+## server/21-llm134.js (106 lines)
+  - `_l134Set` :12
+  - `l134Base` :22
+  - `l134Read` :23
+  - `l134Write` :24
+  - `l134Load` :25
+  - `l134Save` :31
+  - `l134Row` :32
+  - `l134Model` :34
+  - `l134Run` :77
+  - `l134Kick` :90
+  - `l134Status` :95
+
 ## page/01-base.js (271 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
