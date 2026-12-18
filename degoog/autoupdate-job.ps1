@@ -917,7 +917,7 @@ function Start-Lanes {
       # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
       if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true; $left = 30 - $bm } }
       $area = if ($t -match '\[area:\s*([^\]]+?)\s*\]') { $Matches[1].ToLower() } else { '' }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = ($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value); left = $left; claimed = $null -ne $claimM; cm = $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = ((($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value)) -or ($t -match '\[needs:\s*pc')); left = $left; claimed = $null -ne $claimM; cm = $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
     })
     # a failed start's note goes once its task is running, waits or left the list
     if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }

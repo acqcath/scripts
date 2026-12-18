@@ -28,6 +28,13 @@ chk
 # Lanes -> control chat (CONTROL.md, 2026-12-07): the release PR must carry this lane's Lane log line in NEXT.md
 grep -q "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" || { echo "release: add your Lane log line to degoog/wip/NEXT.md first (\"- <UTC> task N: done $v ; next: <startable tasks or none>\", format in CONTROL.md), commit, rerun"; exit 5; }
 # v215 (NEXT task 23, Alex: "i dont want my things to go unsolved"): Alex may edit a task while its lane runs; the release
+# task 136 (Alex 2026-12-18: tasks 126 and 134 kept ending "cloud cannot measure/reach" and stayed under Start now): a Lane log line
+# that says blocked-no-PC needs its task still open with [wait: ..] or [needs: pc] on its first line (`sh lane.sh needpc <signal>|run`)
+ll=$(grep -m1 "^- .* done $v\b" "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md")
+if printf '%s' "$ll" | grep -qiE 'blocked[- ]no[- ]?pc|no[- ]pc'; then
+  tn=$(printf '%s' "$ll" | sed -n 's/.* task \([0-9][0-9]*\):.*/\1/p')
+  awk -v n="$tn" '/^## /{on=/^## Open/; next} on && index($0, n". ")==1 {f=1; if ($0 ~ /\[wait:|\[needs: *pc/) ok=1} END{exit (f && !ok)}' "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" || { echo "release: the Lane log line says blocked-no-PC but task $tn has no [wait: <signal>; when: ..] or [needs: pc] on its first line: run 'sh lane.sh needpc <signal>' (or 'needpc run'), commit, rerun"; exit 9; }
+fi
 # waits until the lane covered the new text or split it into a new task its Lane log next: names (lane.sh check/ack)
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh test/lane_check.sh >/dev/null 2>&1 && sh test/release_check.sh >/dev/null 2>&1 && python3 test/lanecost_check.py >/dev/null 2>&1 && python3 test/ctl_check.py >/dev/null 2>&1) || { echo "release: test/lane_check.sh, test/release_check.sh, test/lanecost_check.py or test/ctl_check.py fails: fix that first"; exit 6; }
 # task 130 (Alex 2026-12-11: "prioritize preventing bugs now"): ONE pre-release check on the normal path: rebuild, every test,

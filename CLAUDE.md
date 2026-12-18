@@ -24,6 +24,8 @@ degoog (degoog/), any other work: start with degoog/wip/QUICKSTART.md, then MAP.
    an action only Alex can do.
 3c. Never reject a good idea because it's hard, blocked or failed on the first route: try every serious route (other
    sources, designs, probes) first and say what was tried. A bad idea is still always rejected.
+3d. Blocked-no-PC (cloud cannot reach the PC, search engines or the feed): never end it as a plain open task. Split it into a cloud probe
+   + a task waiting on `probe.mN`, or mark it `sh degoog/wip/lane.sh needpc <signal>|run` (release.sh refuses the Lane log line without it).
 4. Design in proportion (degoog/wip/DESIGN.md "How we design"): how it works, not just looks; heavy for big things,
    light for fixes; make the best choice yourself, no approval step.
 
