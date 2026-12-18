@@ -146,4 +146,4 @@
 - 2026-12-18 16:44 UTC task 126: blocked-no-PC (cloud run cannot reach search engines; SearXNG catalog per tab recorded in the task text, task stays open) ; next: none
 - 2026-12-18 17:20 UTC task 117: done v365 (dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass) (cost $0.42 sonnet-5-5, 21 req, 38% before first edit) ; next: 133
 - 2026-12-18 21:58 UTC task 118: done v366 (U12: palette literals to tokens, one source-line rule, --ct-desc-pc/phone merged into --ct-b, one primary pill, glance extra rows marked in JS; P5 measured: custom.css 146549 -> 146190 B, minified 99906 -> 99483 B, gzip 17418 -> 17419 = U12 alone is ~0.4%, the 10-15% P5 guessed needs R6 dead-rule removal (task 127); headless web cls 0; 374 pass) (cost $0.71 sonnet-5-5, 31 req, 45% before first edit) ; next: none
-- 2026-12-18 22:20 UTC task 136: done v367 ; next: none
+- 2026-12-18 22:20 UTC task 136: done v367 (cost $0.47 sonnet-5-5, 18 req, 40% before first edit) ; next: none
