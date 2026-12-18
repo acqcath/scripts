@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 16:48 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 16:55 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 136: Stop blocked-no-PC loops (Alex 2026-12-18: tasks 126 and 134 kept ending 'cloud cannot measure/reach' and…. Started Fri 16:55 ET, done by about Fri 17:12 ET.
 - Task 118: AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 16:46 ET, done by about Fri 17:03 ET.
 - Task 135: PC probe for task 134 STEP 1 (build it like task 95's server/20-llmp.js probe, cloud-buildable; the PC runs…. Started Fri 16:46 ET, done by about Fri 17:02 ET.
 
@@ -20,7 +21,6 @@ Nothing.
 - **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
-- **pcjob** · task 136 (ready): Stop blocked-no-PC loops (Alex 2026-12-18: tasks 126 and 134 kept ending 'cloud cannot measure/reach' and…
 - **plugins** · task 128 (ready): Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…
 - **plugins** · task 132 (ready): AI Summary panel replacement (task 123 part 2; v363 shipped our own OpenAI-compatible client in Settings:…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
@@ -43,7 +43,7 @@ Nothing.
 
 ## PC
 
-Last status post Fri 15:53 ET, version v353.
+Last status post Fri 16:53 ET, version v353.
 
 ## Measurements
 
