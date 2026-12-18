@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 11:57 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 16:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 134: ct-llm = ONE shared llama.cpp server for degoog's AI box AND Alex's everyday chat (replaces task 101's plan,…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
-- Task 126: Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we really explored…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
+Nothing running.
 
 ## Queued next
 
@@ -21,6 +20,7 @@ Nothing.
 - **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
+- **pcjob** · task 136 (waiting): Stop blocked-no-PC loops (Alex 2026-12-18: tasks 126 and 134 kept ending 'cloud cannot measure/reach' and…
 - **plugins** · task 128 (ready): Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…
 - **plugins** · task 132 (ready): AI Summary panel replacement (task 123 part 2; v363 shipped our own OpenAI-compatible client in Settings:…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
@@ -44,7 +44,7 @@ Nothing.
 
 ## PC
 
-Last status post Fri 11:40 ET, version v353.
+Last status post Fri 15:53 ET, version v353.
 
 ## Measurements
 
