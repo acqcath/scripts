@@ -146,4 +146,4 @@
 - 2026-12-18 16:55 UTC task 134: blocked-no-PC again (cloud cannot measure; split the PC probe out as task 135, 134 stays open and waits for probe.m134) ; next: 135
 - 2026-12-18 16:44 UTC task 126: blocked-no-PC (cloud run cannot reach search engines; SearXNG catalog per tab recorded in the task text, task stays open) ; next: none
 - 2026-12-18 17:20 UTC task 117: done v365 (dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass) (cost $0.42 sonnet-5-5, 21 req, 38% before first edit) ; next: 133
-- 2026-12-18 21:56 UTC task 135: done v366 (PC probe for task 134: server/21-llm134.js + setup.sh loop, feed probe.m134; Inkling 2 Mini and Qwen4-35B-A3B on the 20 recorded prompts; task 134 now waits on probe.m134.st=done) ; next: none
+- 2026-12-18 21:56 UTC task 135: done v366 (PC probe for task 134: server/21-llm134.js + setup.sh loop, feed probe.m134; Inkling 2 Mini and Qwen4-35B-A3B on the 20 recorded prompts; task 134 now waits on probe.m134.st=done) (cost $0.86 sonnet-5-5, 31 req, 43% before first edit) ; next: none
