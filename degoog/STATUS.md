@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:42 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 02:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-Nothing running.
+- Task 134: ct-llm = ONE shared llama.cpp server for degoog's AI box AND Alex's everyday chat (replaces task 101's plan,…. Started Fri 02:45 ET, done by about Fri 03:01 ET.
 
 ## Queued next
 
@@ -28,7 +28,6 @@ Nothing running.
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 101 (waiting): Task 95 step 2 (GATE v341): read probe.m95 (STATUS.md Measurements or the feed): hf vs ll tps/first/wps, s/d…
-- **topbox** · task 134 (ready): ct-llm = ONE shared llama.cpp server for degoog's AI box AND Alex's everyday chat (replaces task 101's plan,…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
