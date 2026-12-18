@@ -18,21 +18,19 @@ html:root {
   --btn-bg: #313244 !important;
   --modal-footer: #181825 !important;
 }
+html:root { --ct-good: #a6e3a1; --ct-bad: #f38ba8; --ct-ink: #11111b; --ct-line: rgba(88, 91, 112, .45); --ct-line-s: rgba(88, 91, 112, .6); --ct-tile: rgba(49, 50, 68, .45); } /* U12: the palette literals used more than twice, defined once */
 
-/* DESCRIPTION SIZE: change these two numbers to resize the descriptions on every tab (PC, then iPhone) */
+/* DESCRIPTION SIZE: --ct-b (type scale at the end) is the one body size, on every tab and width */
 /* Lines a description may use (every tab, results and answer blocks): phones get 3 lines of slightly smaller text (v141, ⚑: 2 lines cut most descriptions mid-sentence on a phone) */
-html:root { --ct-desc-pc: 15px; --ct-desc-phone: 15px; --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* v229: one body size (type scale at the end) */
+html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body size, --ct-b (type scale at the end) */
 @media (max-width: 767px) and (pointer: coarse) { html:root { --ct-desc-lines: 3; } }
 /* v50: dates moved out of the description onto the source line, after the site name ("site · yesterday"):
    one line, never wrapped, same 13px/18px as the site name so the line height never changes */
-.result-url-row .ct-date { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-cite); font-variant-numeric: tabular-nums; }
-.result-url-row .ct-date::before { content: "·"; margin-right: 4px; }
+.result-url-row :is(.ct-date, .ct-paywall, .ct-sci) { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.result-url-row :is(.ct-date, .ct-paywall, .ct-sci)::before { content: "·"; margin-right: 4px; }
+.result-url-row .ct-date { color: var(--text-cite); }
 @media (max-width: 767px) and (pointer: coarse) { .result-url-row .ct-date { color: var(--text-secondary); } }
-.result-url-row .ct-paywall { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); }
-.result-url-row .ct-paywall::before { content: "·"; margin-right: 4px; }
 /* task 44: a paper's year and citations, a thread's comment count (never cut off: the name before them truncates) */
-.result-url-row .ct-sci { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.result-url-row .ct-sci::before { content: "·"; margin-right: 4px; }
 /* Fold lines ("N more from site.com", "N unrelated results"), v147 ⚑ "make the best design": a soft pill like the
    chips in Kagi/Arc/Google's mobile refinements instead of a bare blue link. Site folds carry the site's icon; the
    unrelated fold is outlined and muted (it holds what was set aside). Same pill on every tab. */
@@ -298,14 +296,14 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 @media (max-width: 767px) and (pointer: coarse) {
   .result-item .result-title { font-size: 18px !important; line-height: 23px !important; margin-top: 5px !important; letter-spacing: -0.1px; }
   /* .result-body raises priority: the shared rule further down would otherwise win on phones too */
-  .result-item .result-body .result-snippet { font-size: var(--ct-desc-phone) !important; line-height: var(--ct-desc-lh-phone) !important; margin-top: 4px !important; color: var(--text-secondary) !important; }
+  .result-item .result-body .result-snippet { font-size: var(--ct-b) !important; line-height: var(--ct-desc-lh-phone) !important; margin-top: 4px !important; color: var(--text-secondary) !important; }
   /* Web pictures: smaller, top lined up with the title (not the link line), so results stop looking like product ads */
   .result-item .result-item-inner .result-thumbnail-wrap { width: 76px !important; height: 76px !important; margin-top: 22px !important; border-radius: 8px !important; }
   .result-item .result-cite { font-size: 13px !important; color: var(--text-secondary) !important; }
   /* Results 24px apart, no lines (lines made them look like ad units) */
   .result-item { padding-block: 12px !important; }
 }
-.result-item .result-snippet { order: 3 !important; -webkit-line-clamp: var(--ct-desc-lines) !important; margin-top: 3px !important; font-size: var(--ct-desc-pc) !important; line-height: calc(var(--ct-desc-pc) * 1.47) !important; color: var(--text-snippet) !important; }
+.result-item .result-snippet { order: 3 !important; -webkit-line-clamp: var(--ct-desc-lines) !important; margin-top: 3px !important; font-size: var(--ct-b) !important; line-height: calc(var(--ct-b) * 1.47) !important; color: var(--text-snippet) !important; }
 .result-insecure-badge { border: 0 !important; background: none !important; padding: 0 !important; color: var(--text-cite) !important; font-size: 12px !important; font-weight: 400 !important; }
 .result-date { color: var(--text-cite) !important; }
 /* Thumbnails: Google's 92px rounded squares (Videos and News set their own) */
@@ -343,7 +341,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
      text cards, and pictured cards pack in pairs (dense), so no half-empty rows */
   & :has(> .result-item) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-flow: row dense !important; gap: 0 16px !important; margin: 0 0 0 -16px !important; max-width: calc(44rem + 16px) !important; padding-top: 0 !important; }
   & :has(> .result-item) > :not(.result-item) { grid-column: 1 / -1 !important; }
-  & .result-item { padding: 0 !important; border: 0 !important; border-radius: 12px !important; background: rgba(49, 50, 68, .45) !important; overflow: hidden !important; }
+  & .result-item { padding: 0 !important; border: 0 !important; border-radius: 12px !important; background: var(--ct-tile) !important; overflow: hidden !important; }
   & .result-item::before { inset: 0; border-radius: 12px; }
   & .result-item:hover::before { background-color: rgba(69, 71, 90, .35); }
   & .result-item-inner { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; height: 100% !important; }
@@ -356,14 +354,14 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   & .result-url-row { order: 0 !important; margin: 0 !important; height: 18px !important; }
   & .result-cite { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .result-title { margin-top: 8px !important; font-size: 18px !important; line-height: 24px !important; font-weight: 500 !important; white-space: normal !important; display: -webkit-box !important; -webkit-line-clamp: 3 !important; -webkit-box-orient: vertical; overflow: hidden; }
-  & .result-snippet { margin-top: 6px !important; font-size: calc(var(--ct-desc-pc) - 1.5px) !important; line-height: calc((var(--ct-desc-pc) - 1.5px) * 1.48) !important; -webkit-line-clamp: var(--ct-desc-lines) !important; }
+  & .result-snippet { margin-top: 6px !important; font-size: calc(var(--ct-b) - 1.5px) !important; line-height: calc((var(--ct-b) - 1.5px) * 1.48) !important; -webkit-line-clamp: var(--ct-desc-lines) !important; }
   /* No picture (or one that failed to load: degoog then hides its frame with an inline
      display:none but leaves the img inside): full-width text card */
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) { grid-column: 1 / -1 !important; }
   /* Stories with a picture are tiles; stories without one are a compact list split by thin lines (same as
      Discussions and People also ask), not a stack of mostly-empty tiles */
   & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 8px 0 !important; }
-  & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) { background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid rgba(88, 91, 112, .45) !important; }
+  & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) { background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid var(--ct-line) !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 16px !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-thumbnail-wrap { display: none !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-title { -webkit-line-clamp: 2 !important; }
@@ -386,7 +384,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
     & :has(> .result-item) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; margin: 0 !important; max-width: none !important; }
     & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 6px 0 !important; }
     & .result-title { font-size: 18px !important; line-height: 24px !important; }
-    & .result-snippet { font-size: var(--ct-desc-phone) !important; line-height: var(--ct-desc-lh-phone) !important; }
+    & .result-snippet { font-size: var(--ct-b) !important; line-height: var(--ct-desc-lh-phone) !important; }
     & .result-item-inner { flex-direction: row-reverse !important; align-items: flex-start !important; }
     & .result-thumbnail-wrap { order: 0 !important; flex: none !important; width: 92px !important; height: 92px !important; aspect-ratio: auto !important; border-radius: 8px !important; margin: 16px 16px 16px 0 !important; align-self: flex-start !important; }
     /* Like Google News on phones: source, headline beside the picture, date; no description, so every
@@ -448,11 +446,11 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 .result-item :is(.result-thumbnail-wrap, .result-actions) { position: relative; z-index: 2; }
 @media (hover: hover) {
   .result-item:hover { background-color: transparent !important; box-shadow: none !important; }
-  .result-item:hover::before { background-color: rgba(49, 50, 68, .45); }
+  .result-item:hover::before { background-color: var(--ct-tile); }
   .result-item:hover .result-title { text-decoration: underline; text-underline-offset: 3px; }
 }
 .result-title:focus-visible { outline: none; }
-.result-item:has(.result-title:focus-visible)::before { background-color: rgba(49, 50, 68, .45); outline: 2px solid var(--primary); }
+.result-item:has(.result-title:focus-visible)::before { background-color: var(--ct-tile); outline: 2px solid var(--primary); }
 ::selection { background: rgba(137, 180, 250, .3); }
 
 /* ===== Platform polish ============================================ */
@@ -504,7 +502,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #at-a-glance .command-result :is(h3, h4):first-child { margin-top: 0 !important; }
 #at-a-glance .command-result > :last-child, #at-a-glance .command-result .command-result > :last-child { margin-bottom: 0 !important; }
 #at-a-glance :is(.weather-hero-icon, .weather-week-wrap, .math-calc-key, .math-calc-expr) { background: rgba(17, 17, 27, .45) !important; border: 0 !important; }
-#at-a-glance :is(.weather-hero, .weather-week th, .weather-week td, .command-help-table th, .command-help-table td) { border-color: rgba(88, 91, 112, .45) !important; }
+#at-a-glance :is(.weather-hero, .weather-week th, .weather-week td, .command-help-table th, .command-help-table td) { border-color: var(--ct-line) !important; }
 #at-a-glance .math-widget { background: none !important; }
 @media (max-width: 767px) and (pointer: coarse) {
   #at-a-glance > .command-result { padding: 16px 18px 12px !important; }
@@ -540,7 +538,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #at-a-glance .math-calc-expr { font-weight: 400 !important; border-radius: 10px !important; }
 #at-a-glance .math-calc-key { border-radius: 10px !important; }
 @media (hover: hover) { #at-a-glance .math-calc-key:hover { background: var(--bg-hover) !important; } }
-#at-a-glance .math-calc-eq { background: var(--primary) !important; color: #11111b !important; font-weight: 600 !important; }
+#at-a-glance .math-calc-eq { background: var(--primary) !important; color: var(--ct-ink) !important; font-weight: 600 !important; }
 
 /* Define (def / define word): Google's dictionary box */
 #at-a-glance .define-result { padding: 0 !important; margin: 0 !important; max-width: none !important; width: auto !important; background: none !important; }
@@ -577,8 +575,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* People also ask: Google's layout, sized like your results (heading = title size, answer = description, source = link line + title) */
 #ct-qa { margin: 12px 0 12px; }
 #ct-qa h3 { font-size: 20px; line-height: 26px; font-weight: 400; margin: 0 0 10px; color: var(--text-primary); }
-#ct-qa details { border-top: 1px solid rgba(88, 91, 112, .45); }
-#ct-qa details:last-child { border-bottom: 1px solid rgba(88, 91, 112, .45); }
+#ct-qa details { border-top: 1px solid var(--ct-line); }
+#ct-qa details:last-child { border-bottom: 1px solid var(--ct-line); }
 #ct-qa summary { list-style: none; cursor: pointer; min-height: 48px; box-sizing: border-box; display: flex; align-items: center; padding: 12px 36px 12px 0; position: relative; font-size: 16px; line-height: 22px; color: var(--text-primary); }
 #ct-qa summary::-webkit-details-marker { display: none; }
 #ct-qa summary::after { content: ""; position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary); transform: rotate(45deg); transition: transform .2s, margin-top .2s; }
@@ -586,7 +584,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* The answer (v147 ⚑ "the answers' UI"): the answer text first, in the main text colour (it IS the answer), then
    one source row like a sitelink: icon in a soft square, page title over the site name, the whole row tappable */
 .ct-qa-a { padding: 2px 0 16px; }
-.ct-qa-text { margin: 0 0 12px; font-size: var(--ct-desc-pc); line-height: calc(var(--ct-desc-pc) * 1.5); color: var(--text-primary); text-wrap-style: pretty; }
+.ct-qa-text { margin: 0 0 12px; font-size: var(--ct-b); line-height: calc(var(--ct-b) * 1.5); color: var(--text-primary); text-wrap-style: pretty; }
 .ct-qa-src { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-light); color: inherit; text-decoration: none; }
 .ct-qa-src:hover .ct-qa-tt { text-decoration: underline; }
 .ct-qa-ic { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--bg); display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; }
@@ -612,25 +610,25 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-src { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-when { flex: none; white-space: nowrap; color: var(--text-cite); }
 .ct-src + .ct-when::before { content: "·"; margin-right: 6px; }
-.ct-more { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 40px; margin-top: 12px; border: 1px solid rgba(88, 91, 112, .45); border-radius: 20px; background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+.ct-more { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 40px; margin-top: 12px; border: 1px solid var(--ct-line); border-radius: 20px; background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
 .ct-more::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .ct-more:hover { background: rgba(69, 71, 90, .35); }
 /* Discussions: rows split by the same thin lines as People also ask */
-.ct-list { border-top: 1px solid rgba(88, 91, 112, .45); }
+.ct-list { border-top: 1px solid var(--ct-line); }
 /* no dead strip between a list and its "More …" button: the button's tap area takes the 12 px above it (v116: a tap
    there did nothing) */
 .ct-more { position: relative; }
 .ct-more::before { content: ""; position: absolute; left: 0; right: 0; top: -13px; bottom: 0; }
-.ct-fi { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid rgba(88, 91, 112, .45); text-decoration: none; }
+.ct-fi { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--ct-line); text-decoration: none; }
 .ct-ft { font-size: 18px; line-height: 24px; color: var(--text-link); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ct-fi:visited .ct-ft { color: var(--text-link-visited); }
 .ct-fi:hover .ct-ft { text-decoration: underline; }
-.ct-fs { font-size: var(--ct-desc-pc); line-height: calc(var(--ct-desc-pc) * 1.47); color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-desc-lines); overflow: hidden; }
+.ct-fs { font-size: var(--ct-b); line-height: calc(var(--ct-b) * 1.47); color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-desc-lines); overflow: hidden; }
 /* Videos and Top stories: a sideways row of News-style tiles, 3 across on PC, swipeable with a peek on phones */
 .ct-rowwrap { position: relative; }
 .ct-row { display: grid; grid-auto-flow: column; grid-auto-columns: max(calc((100% - 24px) / 3), 200px); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .ct-row::-webkit-scrollbar { display: none; }
-.ct-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-bottom: 12px; border-radius: 12px; background: rgba(49, 50, 68, .45); overflow: hidden; text-decoration: none; scroll-snap-align: start; }
+.ct-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-bottom: 12px; border-radius: 12px; background: var(--ct-tile); overflow: hidden; text-decoration: none; scroll-snap-align: start; }
 .ct-card:hover { background: rgba(69, 71, 90, .45); }
 .ct-card > :not(.ct-pic) { margin: 0 12px; }
 .ct-pic { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--bg-light); overflow: hidden; }
@@ -646,7 +644,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sc .ct-ct { -webkit-line-clamp: 3; }
 .ct-sc.ct-nopic .ct-ct { -webkit-line-clamp: 5; }
 .ct-sc > .ct-when { margin-top: auto !important; font-size: 13px; }
-.ct-arr { position: absolute; top: calc(50% - 18px); z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(88, 91, 112, .45); border-radius: 50%; background: var(--bg-light); color: var(--text-primary); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.ct-arr { position: absolute; top: calc(50% - 18px); z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid var(--ct-line); border-radius: 50%; background: var(--bg-light); color: var(--text-primary); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .ct-arr::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -4px 0 0 -5px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .ct-prev::after { margin-left: -2px; transform: rotate(135deg); }
 /* task 60: the arrows sit inside the column (v249's one left edge: nothing of a row draws left of the results) */
@@ -664,12 +662,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (max-width: 767px) and (pointer: coarse) {
   .ct-gh { font-size: 18px; line-height: 23px; }
   .ct-ft { font-size: 16px; line-height: 22px; }
-  .ct-fs { font-size: var(--ct-desc-phone); line-height: var(--ct-desc-lh-phone); color: var(--text-secondary); }
+  .ct-fs { font-size: var(--ct-b); line-height: var(--ct-desc-lh-phone); color: var(--text-secondary); }
   .ct-row { grid-auto-columns: 72%; }
   .ct-news .ct-row { grid-auto-columns: 80%; }
   /* Phones: a tappable list with a chevron, like Google mobile */
-  .ct-sl { grid-template-columns: 1fr; gap: 0; margin-top: 10px; border-top: 1px solid rgba(88, 91, 112, .45); }
-  .ct-sl-i { position: relative; justify-content: center; min-height: 44px; padding-right: 28px; border-bottom: 1px solid rgba(88, 91, 112, .45); }
+  .ct-sl { grid-template-columns: 1fr; gap: 0; margin-top: 10px; border-top: 1px solid var(--ct-line); }
+  .ct-sl-i { position: relative; justify-content: center; min-height: 44px; padding-right: 28px; border-bottom: 1px solid var(--ct-line); }
   .ct-sl-i::after { content: ""; position: absolute; right: 8px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary); transform: rotate(-45deg); }
   .ct-sl-d { display: none; }
 }
@@ -711,7 +709,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-flag-cat:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .ct-flag-st:empty { display: none; }
 .ct-flag-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-#ct-flagbox .ct-flag-acts button { font: 600 13.5px system-ui, sans-serif; padding: 8px 20px; border-radius: 999px; background: var(--primary); color: #11111b; border: 0; cursor: pointer; }
+#ct-flagbox .ct-flag-acts button, #ct-adv button { font: 600 13.5px system-ui, sans-serif; padding: 8px 20px; border: 0; border-radius: 999px; background: var(--primary); color: var(--ct-ink); cursor: pointer; } /* U12: the one primary pill */
 #ct-flagbox .ct-flag-acts button:disabled { opacity: .6; cursor: default; }
 /* Phone (touch): bottom sheet; a narrow window with a mouse keeps the popover */
 @media (max-width: 767px) and (pointer: coarse) {
@@ -735,7 +733,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #ct-adv label { display: contents; }
 #ct-adv input { font: inherit; color: var(--text-primary); background: var(--bg-light); border: 1px solid var(--border-light); border-radius: 8px; padding: 7px 10px; outline: none; }
 #ct-adv input:focus { border-color: var(--primary); }
-#ct-adv button { grid-column: 2; justify-self: start; font: 600 13.5px system-ui, sans-serif; padding: 8px 18px; border: 0; border-radius: 999px; background: var(--primary); color: #11111b; cursor: pointer; }
+#ct-adv button { grid-column: 2; justify-self: start; padding: 8px 18px; }
 /* Advanced search box under the tabs sits in the results column, using degoog's own column rules */
 @media (min-width: 768px) {
   #ct-adv { box-sizing: border-box; width: 100%; padding-inline: clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * 0.31)), 9.375rem); }
@@ -909,8 +907,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sp-opp .ct-sp-nm, .ct-sp-opp .ct-sp-abbr { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; }
 .ct-sp-sm { width: 24px; height: 24px; }
 .ct-sp-res { font-variant-numeric: tabular-nums; }
-.ct-sp-wl.ct-sp-w { color: #a6e3a1; }
-.ct-sp-wl.ct-sp-l { color: #f38ba8; }
+.ct-sp-wl.ct-sp-w { color: var(--ct-good); }
+.ct-sp-wl.ct-sp-l { color: var(--ct-bad); }
 .ct-sp-when { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); font-size: 13px; text-align: right; }
 .ct-sp-stand { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ct-sp-st { display: inline-flex; align-items: center; }
@@ -1021,8 +1019,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    8+32, facts 16 + 2 rows of 44 + 8 (phone 3 rows) -> 430 px under the head on PC and phone, whatever the data or range;
    the reserved slot (.ct-stk-wait) holds the same 430 px. Value size V1: 40/48 PC, 36/44 phone. ===== */
 .ct-ans[data-kind=stk] { cursor: default; --stk: var(--text-secondary); }
-.ct-ans[data-kind=stk].ct-stk-up { --stk: #a6e3a1; }
-.ct-ans[data-kind=stk].ct-stk-down { --stk: #f38ba8; }
+.ct-ans[data-kind=stk].ct-stk-up { --stk: var(--ct-good); }
+.ct-ans[data-kind=stk].ct-stk-down { --stk: var(--ct-bad); }
 .ct-stk-sub { color: var(--text-secondary); }
 .ct-stk-ph { height: 430px; }
 .ct-stk-now { display: flex; align-items: baseline; gap: 6px; height: 48px; margin-top: 8px; white-space: nowrap; }
@@ -1060,8 +1058,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-stk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; height: 148px; }
 }
 .ct-ans[data-kind=currency] { --stk: var(--text-secondary); }
-.ct-ans[data-kind=currency].ct-stk-up { --stk: #a6e3a1; }
-.ct-ans[data-kind=currency].ct-stk-down { --stk: #f38ba8; }
+.ct-ans[data-kind=currency].ct-stk-up { --stk: var(--ct-good); }
+.ct-ans[data-kind=currency].ct-stk-down { --stk: var(--ct-bad); }
 .ct-stk-chart.ct-fx-chart { height: 120px; margin-top: 8px; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
 .ct-fx-chips { align-items: center; margin-top: 6px; }
 .ct-fx-chg { margin-left: auto; font-size: 13px; color: var(--stk); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1073,7 +1071,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-cv-lead { display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; font-size: 16px; line-height: 24px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
 .ct-cv-n { flex: none; min-width: 2ch; max-width: 12ch; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--text-secondary); border-radius: 0; background: transparent; color: var(--text-primary); font: inherit; font-variant-numeric: tabular-nums; outline: none; field-sizing: content; }
 .ct-cv-n:focus { border-bottom: 1px solid var(--text-link); }
-.ct-cv-n.ct-cv-bad { border-bottom-color: #f38ba8; }
+.ct-cv-n.ct-cv-bad { border-bottom-color: var(--ct-bad); }
 .ct-cv-pick { position: relative; display: inline-flex; align-items: center; min-width: 0; cursor: pointer; }
 .ct-cv-pt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-cv-pick::after { content: "▾"; flex: none; margin-left: 4px; font-size: 12px; color: var(--text-secondary); }
@@ -1110,10 +1108,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-gl-f { display: contents; }
 .ct-gl-f dt { color: var(--text-secondary); display: flex; align-items: center; }
 .ct-gl-f dd { margin: 0; min-width: 0; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
-.ct-gl-facts > .ct-gl-f:nth-child(n+5) { display: none; }
+.ct-gl-facts > .ct-gl-x { display: none; } /* U12: past GLANCE_ROWS (JS marks them) */
 @media (min-width: 768px) {
   .ct-gl-facts.ct-gl-2c { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); column-gap: 12px; }
-  .ct-gl-facts.ct-gl-2c > .ct-gl-f:nth-child(n+5) { display: contents; }
+  .ct-gl-facts.ct-gl-2c > .ct-gl-x { display: contents; }
   .ct-gl-2c > .ct-gl-f:nth-child(even) > dt { padding-left: 12px; }
 }
 .ct-gl-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
@@ -1146,7 +1144,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (prefers-reduced-motion: reduce) { .ct-im img { transition: none; } }
 @media (max-width: 767px) { .ct-im { --ct-imh: clamp(110px, 33vw, 150px); } }
 /* Quick view: opened under the result by your tap; text only */
-.ct-qv { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(49, 50, 68, .45); font-size: 14px; line-height: 20px; color: var(--text-snippet); }
+.ct-qv { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--ct-tile); font-size: 14px; line-height: 20px; color: var(--text-snippet); }
 .ct-qv-none { color: var(--text-secondary); }
 .ct-qv-facts { color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .ct-qv-list { margin: 8px 0 0; padding-left: 20px; }
@@ -1391,7 +1389,7 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ai > .ct-ai-more::after { content: ""; position: absolute; inset: -11px 0; }
 /* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
    never cut mid-word at a hard edge */
-.ct-mean-a { color: var(--text-primary) !important; border-color: rgba(88, 91, 112, .6); }
+.ct-mean-a { color: var(--text-primary) !important; border-color: var(--ct-line-s); }
 .ct-mean-cur { background: var(--bg-hover, #45475a); }
 .ct-mean.ct-edge-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
 .ct-mean.ct-edge-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
@@ -1518,9 +1516,9 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-ans-label.ct-flt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; height: 18px; }
 .ct-flt-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-flt-chip { flex: none; color: var(--text-secondary); }
-.ct-flt-chip.ct-flt-good { color: #a6e3a1; }
+.ct-flt-chip.ct-flt-good { color: var(--ct-good); }
 .ct-flt-chip.ct-flt-late { color: #fab387; }
-.ct-flt-chip.ct-flt-bad { color: #f38ba8; }
+.ct-flt-chip.ct-flt-bad { color: var(--ct-bad); }
 .ct-flt-main { display: flex; align-items: flex-start; gap: 12px; height: 92px; margin-top: 10px; white-space: nowrap; overflow: hidden; }
 .ct-flt-main.ct-flt-none { flex-direction: column; gap: 4px; }
 .ct-flt-end { flex: 0 1 auto; min-width: 0; max-width: 40%; }

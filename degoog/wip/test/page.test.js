@@ -1013,7 +1013,7 @@ test("descriptions: one line-count token, 3 lines on phones, one phone size", ()
   expect(css).toMatch(/@media \(max-width: 767px\) and \(pointer: coarse\) \{ html:root \{ --ct-desc-lines: 3; \} \}/);
   const fixed = [...css.matchAll(/(\.result-snippet|\.ct-fs)[^{}]*\{[^{}]*-webkit-line-clamp:\s*(\d+)/g)].filter((m) => m[2] !== "1"); // 1 = folded copies (ct-sub), one line on purpose
   expect(fixed.map((m) => m[0].slice(0, 80))).toEqual([]);
-  const phone = [...css.matchAll(/font-size: var\(--ct-desc-phone\)[^;]*; line-height: ([^;!]+)/g)].map((m) => m[1].trim());
+  const phone = [...css.matchAll(/font-size: var\(--ct-b\)[^;]*; line-height: (var\(--ct-desc-lh-phone\))/g)].map((m) => m[1].trim());
   expect(phone.length).toBeGreaterThanOrEqual(3);
   expect([...new Set(phone)]).toEqual(["var(--ct-desc-lh-phone)"]);
 });

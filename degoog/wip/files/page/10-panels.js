@@ -197,9 +197,9 @@ const glanceCard = (g, kind) => {
   box.append(head);
   if (g.facts && g.facts.length) {
     // v238 (Round 2 rule 4): 2 columns on PC when every value is short (more facts in the same height); else the first
-    // GLANCE_ROWS only (CSS hides the rest; phone always 1 column of GLANCE_ROWS)
+    // GLANCE_ROWS only (CSS hides the .ct-gl-x rows; phone always 1 column of GLANCE_ROWS)
     const facts = mk("dl", CT.glanceTwo(g.facts) ? "ct-gl-facts ct-gl-2c" : "ct-gl-facts");
-    for (const f of g.facts) { const r = mk("div", "ct-gl-f"); const dt = mk("dt", "", FL_ICON[f.k] && FL_ONLY[f.k] ? "" : f.k); if (FL_ICON[f.k]) { dt.prepend(glIcon(f.k, FL_ICON[f.k])); if (FL_ONLY[f.k]) { dt.title = f.k; dt.setAttribute("aria-label", f.k); } } r.append(dt, mk("dd", "", f.v)); facts.append(r); }
+    g.facts.forEach((f, i) => { const r = mk("div", CT.glanceExtra(i) ? "ct-gl-f ct-gl-x" : "ct-gl-f"); const dt = mk("dt", "", FL_ICON[f.k] && FL_ONLY[f.k] ? "" : f.k); if (FL_ICON[f.k]) { dt.prepend(glIcon(f.k, FL_ICON[f.k])); if (FL_ONLY[f.k]) { dt.title = f.k; dt.setAttribute("aria-label", f.k); } } r.append(dt, mk("dd", "", f.v)); facts.append(r); });
     box.append(facts);
   }
   const foot = mk("div", "ct-gl-foot");
