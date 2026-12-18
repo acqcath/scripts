@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 17:03 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 17:11 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -9,7 +9,6 @@ Nothing.
 ## Running now
 
 - Task 136: Stop blocked-no-PC loops (Alex 2026-12-18: tasks 126 and 134 kept ending 'cloud cannot measure/reach' and…. Started Fri 16:55 ET, done by about Fri 17:12 ET.
-- Task 135: PC probe for task 134 STEP 1 (build it like task 95's server/20-llmp.js probe, cloud-buildable; the PC runs…. Started Fri 16:46 ET, done by about Fri 17:02 ET.
 
 ## Queued next
 
@@ -32,12 +31,12 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 17:04 ET · v367 · task 135: PC probe for task 134: server/21-llm134.js + setup.sh loop, feed probe.m134; Inkling 2 Mini and Qwen4-35B-A3B on the 20 recorded prompts; task 134 now waits on probe.m134.st=done
 - Fri 16:58 ET · v366 · task 118: U12: palette literals to tokens, one source-line rule, --ct-desc-pc/phone merged into --ct-b, one primary pill, glance extra rows marked in JS; P5 measured: custom.css 146549 -> 146190 B, minified…
 - Fri 12:20 ET · v365 · task 117: dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass
 - Fri 14:58 ET · v364 · task 130: cost $0.78 sonnet-5-5, 39 req, 26% before first edit
 - Fri 14:42 ET · v363 · task 123: own OpenAI-compatible AI client as Settings fields aiBase/aiModel/aiKey/aiTimeout, no thinking, replaces reading ai-summary's provider code; panel/prompt/installer-off split to task 132
 - Fri 13:50 ET · v362 · task 131: FEATURES.md: 26 features, each with does / always true / where / guard, Gap none; test/features.test.js fails on a missing file, name, guard test or an unlisted module
-- Fri 06:40 ET · v358 · task 115: U5 jsonOut/bodyOf, U2 number boundary; U1 + selfUrl split to task 129
 - Fri 06:35 ET · v360 · task 116: P1: kernelWidth memo per vec Map, log parsed incrementally: 20 persModel 507 -> 29 ms; the width still uses the whole history, the 'future' fix left as is. P2 dropped: productFor's page reads also…
 - Fri 06:15 ET · v359 · task 125: blank band was the stub's live game without line score/play, not the page: reserve is task 69 iv's on purpose; fixture now has both; full headless exit 0
 
