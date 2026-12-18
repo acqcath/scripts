@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 16:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 16:46 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,11 +8,11 @@ Nothing.
 
 ## Running now
 
-Nothing running.
+- Task 118: AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 16:46 ET, done by about Fri 17:03 ET.
+- Task 135: PC probe for task 134 STEP 1 (build it like task 95's server/20-llmp.js probe, cloud-buildable; the PC runs…. Started Fri 16:46 ET, done by about Fri 17:02 ET.
 
 ## Queued next
 
-- **audit** · task 118 (ready): AUDIT FIX 9/11, CSS: U12 and P5, measure before/after. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 119 (ready): AUDIT FIX 10/11, PC job and build: B10, U9, U10, P4. Details: degoog/wip/audit/PLAN.md ids + their…
 - **audit** · task 120 (ready): AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…
 - **audit** · task 127 (ready): AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…
@@ -28,7 +28,6 @@ Nothing running.
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 101 (waiting): Task 95 step 2 (GATE v341): read probe.m95 (STATUS.md Measurements or the feed): hf vs ll tps/first/wps, s/d…
-- **topbox** · task 135 (ready): PC probe for task 134 STEP 1 (build it like task 95's server/20-llmp.js probe, cloud-buildable; the PC runs…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
