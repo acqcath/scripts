@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 11:43 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 11:44 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -29,6 +29,7 @@ Nothing.
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
 - **topbox** · task 82 (waiting): Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…
 - **topbox** · task 101 (waiting): Task 95 step 2 (GATE v341): read probe.m95 (STATUS.md Measurements or the feed): hf vs ll tps/first/wps, s/d…
+- **topbox** · task 135 (ready): PC probe for task 134 STEP 1 (build it like task 95's server/20-llmp.js probe, cloud-buildable; the PC runs…
 - **typo** · task 84 (waiting): Loosen or keep gspBacked on the PC's m75 v2: task 78 read v1 (n38 ok28 g7): Google corrected only…
 
 ## Shipped (newest first)
