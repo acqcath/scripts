@@ -1,3 +1,4 @@
+import { txtWords, relDate } from "./core.js"; // build.py drops this line: core and answers share one scope in ct-page.js
 // ===== Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns =====
 // answer(q, now) -> null, or { kind, label, value | title + href, detail, copy, swatch? }. Pure: the page draws it in
 // the same pass that starts the search, so it never arrives late and needs no reserved space.
@@ -560,15 +561,7 @@ export const eolQuery = (q) => {
   const p = eolOf(w);
   return p ? { slug: p[0], name: p[1], cycle, ask } : null;
 };
-const dayText = (d, now) => {
-  const t = Date.parse(`${d}T12:00:00Z`);
-  if (!Number.isFinite(t)) return "";
-  const days = Math.round((Date.UTC(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate()) - Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), new Date(t).getUTCDate())) / 864e5);
-  if (days === 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days > 1 && days <= 6) return `${days} days ago`;
-  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-};
+const dayText = (d, now) => relDate(`${d}T12:00:00`, now); // core's one day formatter (U6)
 const isDate = (x) => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
 // cycles: [{cycle, releaseDate, eol, latest, latestReleaseDate}] newest first (endoflife.date's order)
 export const eolAnswer = (e, cycles, now = Date.now()) => {
@@ -967,7 +960,7 @@ export const kpAgree = (kp, items, q = "") => {
 // carry in their title or address -> {wiki: its title}; (2) else the longest run of 2-4 words most of the top 6 titles carry -> {name}.
 // The page still shows a card only when kpMatch passes. items: [{url, title}] in the engines' order.
 const KP_SITE = /\s[-|·–—:]\s/;
-const kpWords0 = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const kpWords0 = txtWords;
 const kpEnc = (h) => {
   let u; try { u = new URL(h); } catch { return ""; }
   let p; try { p = decodeURIComponent(u.pathname); } catch { p = u.pathname; }
@@ -1096,7 +1089,7 @@ export const shortWhat = (d) => {
 // only the first GLANCE_ROWS show. Same kind = same height either way.
 // v231 (Round 2 rule 2: "no Made by Yamaha on a Yamaha card"): a fact whose value the name line already says (the
 // name or the what-it-is line, whole words) is not a row; every card passes through here before it is drawn
-const glWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const glWords = (t) => txtWords(t).join(" ");
 export const GLANCE_SHORT = 22; // a value this long or shorter fits half the PC card next to its label
 export const glanceTwo = (facts) => Array.isArray(facts) && facts.length > GLANCE_ROWS && facts.every((f) => String(f.v).length <= GLANCE_SHORT && String(f.k).length <= 16);
 export const glanceClean = (g) => {
@@ -1156,7 +1149,7 @@ export const prodCompare = (a, b) => {
 // its artist when the card knows it; fresh-eyes review: a half match can be another song's or a cover's lyrics);
 // none = the card keeps its usual action (no Lyrics).
 const LYRIC_HOST = /(?:^|\.)(?:genius\.com|azlyrics\.com|musixmatch\.com|lyrics\.com|songlyrics\.com|lyricsfreak\.com|metrolyrics\.com|lyricstranslate\.com|letras\.com|letras\.mus\.br|lyrics\.az|lyricsondemand\.com|lyricsmode\.com|lyrics\.lyricfind\.com|elyrics\.net|songtexte\.com|paroles\.net)$/;
-const lyWords = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/['’]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const lyWords = (t) => txtWords(String(t || "").replace(/['’]/g, ""));
 export const songAct = (name, res, artist) => {
   const nw = [...new Set(lyWords(String(name || "").replace(/\s*\([^)]*\)\s*$/, "")))], aw = lyWords(artist);
   if (!nw.length) return null;
@@ -1254,7 +1247,7 @@ export const ldGlance = (d, q) => {
 // No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
-const meanWords = (t) => new Set(String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+const meanWords = (t) => new Set(txtWords(t).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
 // Wikipedia's primary topic for the name: its article is titled with the name alone, no "(qualifier)" (editors give
 // that title to the meaning most readers want, from page views and links)
 const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");

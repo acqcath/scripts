@@ -9,10 +9,7 @@
 //   good answer wins. Transient failures are no longer kept in degoog's engine cache (2 min of pages missing that
 //   engine); a block, captcha or rate limit still is (asking again would only hurt).
 const fnv = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-export const seedRnd = (key) => { // mulberry32 on the key's hash: uniforms in [0, 1)
-  let a = fnv(key);
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-};
+export const seedRnd = (key) => mulberry(fnv(key)); // uniforms in [0, 1) seeded by the key's hash
 const TRANSIENT = /^(timeout|network|parse_error)$/;
 // Counters live in SPDS.hedge (saved with the speed counters, task 93): kept in memory only they restarted at 0 on every
 // install (a release every ~10 min), so task 93's "re-read at n >= 150" could never be reached. n counts every engine

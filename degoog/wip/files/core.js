@@ -327,6 +327,8 @@ export const planPage = (items, ctx) => {
 // Copy test (M3): title (titleKey) and snippet as plain lowercase words, a trailing "..." dropped; two results are
 // copies when each part of one contains the same part of the other. Parts shorter than the same-title rule's 12
 // characters can't tell pages apart, so they never match.
+export const txtFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, ""); // lowercase, accents off
+export const txtWords = (t) => txtFold(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean); // the words of a text, folded
 const plainWords = (t) => String(t || "").replace(/(?:\.\.\.|…)\s*$/, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export const copyKey = (r) => { const t = titleKey(r && r.title), n = plainWords(r && r.snippet); return t.length >= 12 && n.length >= 12 ? { t, n } : null; };
 const within = (a, b) => (a.length <= b.length ? b.includes(a) : a.includes(b));
@@ -424,7 +426,13 @@ export const seoSigns = (items, psl, now = Date.now()) => {
 export const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
 export const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
 // Same rule for weighted (non-whole) counts: P(rate > 1/2) under Beta(h+1, n-h+1), by midpoint sums in log space
-export const betaAbove = (n, h) => { if (!(n > 0)) return 0; const a = h + 1, b = n - h + 1, K = 4000; let lo = 0, hi = 0, mx = -Infinity; const lp = []; for (let i = 0; i < K; i++) { const x = (i + 0.5) / K, v = (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x); lp.push(v); if (v > mx) mx = v; } for (let i = 0; i < K; i++) { const w = Math.exp(lp[i] - mx); if (i >= K / 2) hi += w; else lo += w; } return hi / (lo + hi); };
+export const betaGrid = (a, b, K = 4000) => { const l = Array.from({ length: K }, (_, i) => { const x = (i + 0.5) / K; return (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x); }), m = Math.max(...l), e = l.map((v) => Math.exp(v - m)), t = e.reduce((p, v) => p + v, 0); return e.map((v) => v / t); }; // Beta(a, b) as K midpoint weights summing to 1
+export const betaAbove = (n, h) => { if (!(n > 0)) return 0; const w = betaGrid(h + 1, n - h + 1); return w.slice(w.length / 2).reduce((p, v) => p + v, 0); };
+export const betaGreater = (a1, b1, a0, b0) => { const p1 = betaGrid(a1, b1, 2000), p0 = betaGrid(a0, b0, 2000); let c0 = 0, r = 0; for (let i = 0; i < p1.length; i++) { r += p1[i] * (c0 + p0[i] / 2); c0 += p0[i]; } return r; }; // P(X1 > X0)
+export const betaDraw = (a, b, rnd = Math.random) => { const u = Array.from({ length: a + b - 1 }, rnd).sort((x, y) => x - y); return u[a - 1]; }; // a-th of a+b-1 uniforms ~ Beta(a, b)
+// One median and one percentile for the page and the server (non-numbers dropped; empty = null)
+export const median = (a) => { const v = (a || []).filter((x) => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+export const quantile = (a, p) => { if (!Array.isArray(a) || !a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 
 // ===== Paywall tag =====
 // Sites where most articles need a subscription (hard or tight metered paywalls). Hand-kept, well-known names only;
@@ -768,9 +776,8 @@ export const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; 
 
 // ===== M2: every block on the same scale. A block (forums, top stories, papers) is fetched only when its share for
 // this search x the best possible fit (1.0) could beat the worth of the last result on the first screen; that cutoff
-// is the running median the server keeps from recent searches (cutMedian). No samples yet = fetch (that's how the
+// is the running median the server keeps from recent searches (median). No samples yet = fetch (that's how the
 // first samples are measured). Info panel and answer card use boxAt from 0: they may go first, or further down.
-export const cutMedian = (a) => { const v = (a || []).filter((x) => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 export const blockGo = (share, cut) => typeof share === "number" && (cut == null || share > cut);
 // A block's share on the results' scale: the text share x how much better the block fits this search than a plain
 // list of web pages (both rated in the same needs pass: needs b.web). null without the AI.

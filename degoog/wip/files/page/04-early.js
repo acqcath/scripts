@@ -88,7 +88,7 @@ const glance = () => {
   const g = document.getElementById("at-a-glance");
   if (!g || !webTab) return;
   let q = "";
-  try { q = (new URL(location.href).searchParams.get("q") || "").trim(); } catch {}
+  q = curQ();
   const bang = bangFor(q);
   if (!bang) return;
   // Round 5 (task 85): weather is our own card (server /wx, page/09 wxVal); degoog's weather plugin only if ours has
@@ -127,7 +127,7 @@ const cardCheck = () => {
   const g = document.getElementById("at-a-glance"), key = searchId();
   if (!g || !webTab || cardChecked === key) return;
   let q = "";
-  try { q = (new URL(location.href).searchParams.get("q") || "").trim(); } catch {}
+  q = curQ();
   const bang = bangFor(q), m = bang && /^!(\S+)\s+(.+)$/.exec(bang);
   if (!m) { cardChecked = key; return; }
   // folded copies and "more from" results count (they say what the search found); unrelated ones don't

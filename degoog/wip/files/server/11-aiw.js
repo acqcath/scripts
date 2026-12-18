@@ -26,7 +26,7 @@ export const AIW = new Map();
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
 const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; return o; };
-const aiwFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
+const aiwFold = txtFold;
 // Numbers: every number of 2+ digits (and any decimal) in a sentence must be in the results or the search (digits only,
 // "1,280 m" = "1280"); single digits pass (step counts, "2 times"). Names: a capitalized word that doesn't start the
 // sentence (or a list line) must appear in the results or the search, at least as a word start ("Romans" ~ "Roman").
@@ -169,4 +169,4 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [pct(z.w, 0.5), pct(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };

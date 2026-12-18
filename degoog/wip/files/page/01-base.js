@@ -177,7 +177,10 @@ const keyURL = (k) => new URL(String(k).replace(/\|\d+$/, ""));
 const sameSearch = (k) => searchId() === k;
 // Same-shape results (spec 8): the search names a type of result (pdf, reddit, docs, recipe, video…) or a site to
 // filter by: a plain list of that type, with no boxes, rows, panels, People also ask or AI on top.
-const curQ = () => { try { return (new URL(location.href).searchParams.get("q") || "").trim(); } catch { return ""; } };
+const qRaw = () => { try { return new URL(location.href).searchParams.get("q") || ""; } catch { return ""; } };
+const curQ = () => qRaw().trim();
+// ONE result-URL read (data attr set by the server, else the title link)
+const resultUrl = (el) => (el && (el.dataset.resultUrl || el.querySelector?.("a.result-title")?.href)) || "";
 const shaped = (q = curQ()) => SHOW.plain !== false && !!(CT.shapeOf(q) || CT.filterSite(q) || /(?:^|\s)site:\S/i.test(q));
 
 
@@ -262,6 +265,6 @@ const junk = (el) => {
   if (!a || wantsDict) return false;
   let q = "";
   try { q = new URL(href).searchParams.get("q") || ""; } catch {}
-  return CT.dictOff(q, el.dataset.resultUrl || a.href, a.textContent || "");
+  return CT.dictOff(q, resultUrl(el), a.textContent || "");
 };
 

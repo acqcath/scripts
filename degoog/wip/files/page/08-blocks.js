@@ -92,7 +92,7 @@ const info = (el) => {
       fav: favOf(h, el.querySelector("img.result-favicon")?.src || ""), dur: el.querySelector(".degoog-result--video-duration")?.textContent.trim() || "",
     };
     r.video = VIDEO_URL(u, h) || !!el.querySelector(".degoog-result--thumb--video");
-    const ai = AIW.get(aiKey(el.dataset.resultUrl || a.href));
+    const ai = AIW.get(aiKey(resultUrl(el)));
     if (ai) { r.ai = ai.p; r.best = ai.best; }
     r.forum = r.video ? "" : forumName(u, h);
   } catch {}

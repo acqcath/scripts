@@ -162,8 +162,8 @@ const llpSum = (xs, ll) => {
   const ok = xs.filter((x) => x && x.g > 0 && x.t > 0);
   const tps = ok.map((x) => (x.t * 1000) / x.g), wps = ok.map((x) => (x.w * 1000) / x.g), f = ok.map((x) => x.f).filter((v) => v > 0);
   const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
-  const o = { n: ok.length, tps: [r1(pct(tps, 0.5)), r1(pct(tps, 0.9))], first: [pct(f, 0.5), pct(f, 0.9)], wps: r1(pct(wps, 0.5)), s: ok.reduce((a, x) => a + x.s, 0), d: ok.reduce((a, x) => a + x.d, 0) };
-  if (ll) o.dec = pct(ok.map((x) => x.dec).filter((v) => v > 0), 0.5);
+  const o = { n: ok.length, tps: [r1(quantile(tps, 0.5)), r1(quantile(tps, 0.9))], first: [quantile(f, 0.5), quantile(f, 0.9)], wps: r1(quantile(wps, 0.5)), s: ok.reduce((a, x) => a + x.s, 0), d: ok.reduce((a, x) => a + x.d, 0) };
+  if (ll) o.dec = quantile(ok.map((x) => x.dec).filter((v) => v > 0), 0.5);
   return o;
 };
 // the kill signal, as GATE v335 wrote it: llama.cpp < 1.5x HF tokens/s, or a larger share of dropped sentences

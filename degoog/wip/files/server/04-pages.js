@@ -277,7 +277,7 @@ export const productFrom = (html, url = "") => {
   return { name, brand: ldTxt(v.brand || v.manufacturer, 60) || og.brand, img: ldImg(v.image) || (/^https?:\/\//.test(og.img) ? og.img : ""), offers, pic: (() => { const u = ldImg(v.image); return u && /^https?:\/\//.test(u) && typeof _sign === "function" ? _sign(u) : ""; })(), rating: ldRating(v), specs,
     rel: ldDay(v.releaseDate || v.productionDate), id: ldTxt(v.gtin13 || v.gtin12 || v.gtin || v.mpn || v.sku, 40), url, host };
 };
-const nameKey = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const nameKey = (t) => txtWords(t).join(" ");
 // Merge the pages' products into one panel. score[i] = the AI's fit of page i's product name to the search (or null):
 // the best-fitting product is the panel; another page joins it when it is the same product (same gtin/mpn, or every
 // word of one name is in the other). The maker's own page (host carries the brand) leads name, picture, specs.

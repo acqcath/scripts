@@ -28,7 +28,7 @@ const flagTop = () => {
   for (const el of document.querySelectorAll("#results-list .result-item, #results-list .image-card, #results-list .video-card")) {
     if (el.style.display === "none") continue;
     const a = el.querySelector("a.result-title") || el.querySelector("a[href]");
-    const url = el.dataset.resultUrl || (a && a.href) || "";
+    const url = resultUrl(el);
     if (!/^https?:/.test(url)) continue;
     const ai = AIW.get(aiKey(url));
     out.push({ ai: ai && typeof ai.p === "number" ? Math.round(ai.p * 1000) / 1000 : null, url, title: (((el.querySelector("a.result-title, .image-title, .video-title") || a || {}).textContent) || "").trim().slice(0, 200), snippet: (el.querySelector(".result-snippet")?.textContent || "").trim().slice(0, 300) });
