@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 17:11 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 17:20 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 136: Stop blocked-no-PC loops (Alex 2026-12-18: tasks 126 and 134 kept ending 'cloud cannot measure/reach' and…. Started Fri 16:55 ET, done by about Fri 17:12 ET.
+- Task 136: Stop blocked-no-PC loops (Alex 2026-12-18: tasks 126 and 134 kept ending 'cloud cannot measure/reach' and…. Started Fri 16:55 ET, done by about Fri 17:13 ET.
 
 ## Queued next
 
@@ -20,6 +20,7 @@ Nothing.
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 137 (waiting): Task 136 leftover: the PC job's Start-Lanes only SKIPS a [needs: pc] task (v366: counted as waiting). It…
+- **plugins** · task 126 (ready): [needs: pc] Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we…
 - **plugins** · task 128 (ready): Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…
 - **plugins** · task 132 (ready): AI Summary panel replacement (task 123 part 2; v363 shipped our own OpenAI-compatible client in Settings:…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
@@ -31,6 +32,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 17:20 ET · v368 · task 136: cost $0.47 sonnet-5-5, 18 req, 40% before first edit
 - Fri 17:04 ET · v367 · task 135: PC probe for task 134: server/21-llm134.js + setup.sh loop, feed probe.m134; Inkling 2 Mini and Qwen4-35B-A3B on the 20 recorded prompts; task 134 now waits on probe.m134.st=done
 - Fri 16:58 ET · v366 · task 118: U12: palette literals to tokens, one source-line rule, --ct-desc-pc/phone merged into --ct-b, one primary pill, glance extra rows marked in JS; P5 measured: custom.css 146549 -> 146190 B, minified…
 - Fri 12:20 ET · v365 · task 117: dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass
@@ -38,7 +40,6 @@ Nothing.
 - Fri 14:42 ET · v363 · task 123: own OpenAI-compatible AI client as Settings fields aiBase/aiModel/aiKey/aiTimeout, no thinking, replaces reading ai-summary's provider code; panel/prompt/installer-off split to task 132
 - Fri 13:50 ET · v362 · task 131: FEATURES.md: 26 features, each with does / always true / where / guard, Gap none; test/features.test.js fails on a missing file, name, guard test or an unlisted module
 - Fri 06:35 ET · v360 · task 116: P1: kernelWidth memo per vec Map, log parsed incrementally: 20 persModel 507 -> 29 ms; the width still uses the whole history, the 'future' fix left as is. P2 dropped: productFor's page reads also…
-- Fri 06:15 ET · v359 · task 125: blank band was the stub's live game without line score/play, not the page: reserve is task 69 iv's on purpose; fixture now has both; full headless exit 0
 
 ## PC
 
