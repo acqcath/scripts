@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 02:46 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 11:43 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,7 +8,9 @@ Nothing.
 
 ## Running now
 
-- Task 134: ct-llm = ONE shared llama.cpp server for degoog's AI box AND Alex's everyday chat (replaces task 101's plan,…. Started Fri 02:45 ET, done by about Fri 03:01 ET.
+- Task 134: ct-llm = ONE shared llama.cpp server for degoog's AI box AND Alex's everyday chat (replaces task 101's plan,…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
+- Task 126: Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we really explored…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
+- Task 117: AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
 
 ## Queued next
 
@@ -20,7 +22,6 @@ Nothing.
 - **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText): U6 rest (core relDate/ageShort,…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
-- **plugins** · task 126 (ready): Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we really explored…
 - **plugins** · task 128 (ready): Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…
 - **plugins** · task 132 (ready): AI Summary panel replacement (task 123 part 2; v363 shipped our own OpenAI-compatible client in Settings:…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
@@ -43,11 +44,11 @@ Nothing.
 
 ## PC
 
-Last status post Fri 00:14 ET, version v353.
+Last status post Fri 11:40 ET, version v353.
 
 ## Measurements
 
 The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
 
 - probe.m75: `{"v":"v2","n":38,"ok":30,"g":6,"gb":{"recieve pakage":"t3c6:recieve","restraunt near":"t0c1:restraunt","dyabeetus diet":"t8c0:dyabeetus","loose weight f":"common:loose","where to by sh":"short:by"},"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking b:t3c6:recieve","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album","seperate bank acount":"ok g:- d:separate bank account","restraunt near times square":"x g:restaurant near times square d:restraunt near times square b:t0c1:restraunt","begginer guitar chords":"ok g:- d:beginner guitar chords","neccessary vitamins":"ok g:- d:necessary vitamins","fonetic alphabet":"ok g:- d:phonetic alphabet","sikology degree":"x g:sociology degree d:skiology degree","fizzics formulas":"x g:- d:fizzics formulas","newmonia symptoms":"ok g:- d:pneumonia symptoms","dyabeetus diet":"x g:diabeetus diet d:dyabeetus diet b:t8c0:dyabeetus","facebok login":"ok g:- d:facebook login","youtbue music":"ok g:- d:youtube music","amazom prime video":"ok g:- d:amazon prime video","spotfiy premium":"ok g:- d:spotify premium","wikipeida einstein":"ok g:- d:wikipedia einstein","how tomake pancakes":"ok g:- d:how to make pancakes","airpodspro case":"ok g:- d:airpods pro case","play station 5 price":"ok g:- d:playstation 5 price","loose weight fast":"x g:lose weight fast d:loose weight fast b:common:loose","peace of cake meaning":"x g:- d:peace of cake meaning","where to by shoes":"x `
-- probe.m95: `{"v":1,"st":"wait gguf","rec":20,"model":"Qwen/Qwen3-1.7B","gpu":"NVIDIA GeForce RTX 5070 Ti","runs":0,"hf":{"n":20,"tps":[40.9,56.3],"first":[56,64],"wps":30.9,"s":64,"d":3},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null},"err":"no GGUF from setup.sh in 2 h"}`
+- probe.m95: `{"v":1,"st":"wait gguf","rec":20,"err":"no GGUF from setup.sh in 2 h","model":"Qwen/Qwen3-1.7B","gpu":"NVIDIA GeForce RTX 5070 Ti","runs":0,"hf":{"n":20,"tps":[40.9,56.3],"first":[56,64],"wps":30.9,"s":64,"d":3},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null}}`
