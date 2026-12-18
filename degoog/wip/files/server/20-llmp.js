@@ -152,7 +152,7 @@ export const llpRun = async () => {
   else LLP.st = "failed";
   llpSave();
 };
-let LLP_RUN = null;
+let LLP_RUN = null; // task 135: 21-llm134.js reads it
 export const llpKick = () => {
   if (LLP_RUN) return LLP_RUN;
   LLP_RUN = llpRun().catch((e) => { LLP.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { LLP_RUN = null; });
