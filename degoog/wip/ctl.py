@@ -47,6 +47,7 @@ def plan(opens, live, med, recent, now):
     for n, t in opens:
         if n in live: continue
         if "[wait:" in t: waiting.append(str(n)); continue
+        if re.search(r"\[needs: *pc", t): waiting.append(f"{n} (needs: pc, the PC job runs it)"); continue
         a = area(t)
         if "all" in busy or (a == "all" and busy) or (a != "-" and a in busy): held.append((n, a, t)); continue
         end = now + 2 * 60 + med

@@ -101,7 +101,7 @@ next_task() {
     l=$(printf '%s\n' "$open" | grep -m1 "^$m\. "); st=$(stamp_of "$l")
     ar=$(printf '%s\n' "$l" | sed -n 's/.*\[area: *\([^] ]*\) *\].*/\1/p'); ar=${ar:--}
     if [ -n "$st" ] && { [ "$(mins "$st")" -lt $STALE ] || [ "$(beat_mins "$m")" -lt $STALE ]; }; then busy="$busy$ar "; continue; fi
-    case "$l" in *"[wait:"*) continue;; esac
+    case "$l" in *"[wait:"*|*"[needs: pc"*) continue;; esac
     free="$free$m:$ar "
   done
   case "$busy" in *" all "*) return 0;; esac
@@ -253,6 +253,23 @@ ack)
   [ -n "$cur" ] && printf '%s\n' "$cur" > "$tf"; rm -f "$chf"
   sh "$0" beat
   ;;
+needpc)
+  # task 136: a lane that ends blocked-no-PC marks its task so nothing restarts it blind. `needpc <signal>` (e.g. probe.m134.st=done)
+  # = [wait: PC posts <signal>; when: <signal>]; `needpc run` = [needs: pc] (the PC job runs it itself, never a cloud start)
+  [ -f "$cf" ] || { echo "lane: no claim in this checkout"; exit 1; }
+  n=$(cut -d'|' -f1 "$cf"); sig=${2:?usage: sh lane.sh needpc <signal, e.g. probe.mN.st=done> | needpc run}
+  f="$top/degoog/wip/NEXT.md"; grep -q "^$n\. " "$f" || { echo "lane: task $n is not in NEXT.md"; exit 1; }
+  if [ "$sig" = run ]; then tag="[needs: pc]"; else tag="[wait: PC posts $sig; when: $sig]"; fi
+  python3 - "$f" "$n" "$tag" <<'PY'
+import re,sys
+f,n,tag=sys.argv[1:4]; L=open(f).read().split("\n")
+for i,l in enumerate(L):
+    if l.startswith(n+". "):
+        l=re.sub(r"\[(wait|needs):[^\]]*\] ?","",l); L[i]=n+". "+tag+" "+l[len(n)+2:]; break
+open(f,"w").write("\n".join(L))
+PY
+  echo "lane: task $n marked $tag in NEXT.md (commit it in your release PR)"
+  ;;
 done)
   [ -f "$cf" ] || exit 0
   n=$(cut -d'|' -f1 "$cf")
@@ -263,5 +280,5 @@ done)
   fi
   rm -f "$cf" "$nf" "$tf" "$sf" "$chf" "$gd/lane-nums"
   ;;
-*) echo "usage: sh lane.sh claim N|next | add \"text\" | note \"title\" | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | done vNNN"; exit 1 ;;
+*) echo "usage: sh lane.sh claim N|next | add \"text\" | note \"title\" | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | needpc <signal>|run | done vNNN"; exit 1 ;;
 esac
