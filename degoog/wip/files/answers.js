@@ -1091,6 +1091,7 @@ export const shortWhat = (d) => {
 // name or the what-it-is line, whole words) is not a row; every card passes through here before it is drawn
 const glWords = (t) => txtWords(t).join(" ");
 export const GLANCE_SHORT = 22; // a value this long or shorter fits half the PC card next to its label
+export const glanceExtra = (i) => i >= GLANCE_ROWS; // the rows past the one-column height: CSS hides them there (.ct-gl-x), shows them in 2 columns
 export const glanceTwo = (facts) => Array.isArray(facts) && facts.length > GLANCE_ROWS && facts.every((f) => String(f.v).length <= GLANCE_SHORT && String(f.k).length <= 16);
 export const glanceClean = (g) => {
   if (!g || !Array.isArray(g.facts)) return g;
