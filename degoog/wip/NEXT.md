@@ -145,4 +145,4 @@
 - 2026-12-18 07:46 UTC task 134: blocked-no-PC (cloud run cannot measure; proxyEnabled cause found, see task text; task stays open) ; next: none
 - 2026-12-18 16:55 UTC task 134: blocked-no-PC again (cloud cannot measure; split the PC probe out as task 135, 134 stays open and waits for probe.m134) ; next: 135
 - 2026-12-18 16:44 UTC task 126: blocked-no-PC (cloud run cannot reach search engines; SearXNG catalog per tab recorded in the task text, task stays open) ; next: none
-- 2026-12-18 17:20 UTC task 117: done v365 (dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass) ; next: 133
+- 2026-12-18 17:20 UTC task 117: done v365 (dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass) (cost $0.42 sonnet-5-5, 21 req, 38% before first edit) ; next: 133
