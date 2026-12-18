@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Fri 11:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Fri 11:57 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -10,7 +10,6 @@ Nothing.
 
 - Task 134: ct-llm = ONE shared llama.cpp server for degoog's AI box AND Alex's everyday chat (replaces task 101's plan,…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
 - Task 126: Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we really explored…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
-- Task 117: AUDIT FIX 8/11, shared helpers: U3, U4, U6, U7, U8. Details: degoog/wip/audit/PLAN.md ids + their…. Started Fri 11:43 ET, done by about Fri 11:59 ET.
 
 ## Queued next
 
@@ -19,7 +18,7 @@ Nothing.
 - **audit** · task 120 (ready): AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…
 - **audit** · task 127 (ready): AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…
 - **audit** · task 129 (ready): AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…
-- **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText): U6 rest (core relDate/ageShort,…
+- **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **plugins** · task 128 (ready): Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…
@@ -34,6 +33,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Fri 12:20 ET · v365 · task 117: dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass
 - Fri 14:58 ET · v364 · task 130: cost $0.78 sonnet-5-5, 39 req, 26% before first edit
 - Fri 14:42 ET · v363 · task 123: own OpenAI-compatible AI client as Settings fields aiBase/aiModel/aiKey/aiTimeout, no thinking, replaces reading ai-summary's provider code; panel/prompt/installer-off split to task 132
 - Fri 13:50 ET · v362 · task 131: FEATURES.md: 26 features, each with does / always true / where / guard, Gap none; test/features.test.js fails on a missing file, name, guard test or an unlisted module
@@ -41,7 +41,6 @@ Nothing.
 - Fri 06:35 ET · v360 · task 116: P1: kernelWidth memo per vec Map, log parsed incrementally: 20 persModel 507 -> 29 ms; the width still uses the whole history, the 'future' fix left as is. P2 dropped: productFor's page reads also…
 - Fri 06:18 ET · v357 · task 124: bareTitle path-word guess gone; fallback is the site name only; title order: engine title, img alt, same page's title in another result, address words, site name; before/after share not measurable…
 - Fri 06:15 ET · v359 · task 125: blank band was the stub's live game without line score/play, not the page: reserve is task 69 iv's on purpose; fixture now has both; full headless exit 0
-- Fri 06:10 ET · v355 · task 114: R4 page dead code D1-D3,D5-D7,D10,D11; R8 debris: pycache, renders, sweep.patch, ROUND3-BUILD, rerank_equiv; R5/R6/R7/R9/R10-rest in task 127
 
 ## PC
 
