@@ -1,30 +1,21 @@
 # Big work gate: one line per degoog version, written BEFORE its release
 
 Enforced by code: degoog/wip/hooks/guard.py (a PreToolUse hook in .claude/settings.json) blocks `release.sh vNNN`
-until this file has a line starting `| vNNN |` with every column filled. Why (the user, 2026-12-04): big features
-were built on assumptions nobody checked (an anti-SEO benchmark with 6 labeled results in 8,191), took hours, and
-didn't work. Big = est. >~15 min, a new feature or system, more than one release, or anything resting on data, a
-model or an outside source not yet seen working. For it: goal + the number that proves it worked; every serious
-route incl. published ones, the best picked; the riskiest assumption probed cheaply (<=~5 min) BEFORE building,
-with the probe's result; the kill signal that stops the build mid-way. Small fix: "small: <why>" in the routes
-column, "none" where nothing applies.
-Alex's feedback is data (Alex, 2026-12-07: "i dont think u need to add tests in cases when i can simply give u my
-feedback ... save tokens"): for look, wording, layout and keep/drop-a-feature calls, Alex's screenshots/⚑/control-chat
-words ARE the success signal and kill signal: no counters, probes or waits built for them (kill signal: "Alex says it's
-worse"). Build measurement only where one person can't see the effect: ranking across many searches, cost, speed,
-reliability, or a model's accuracy. Counters already built and running cost no tokens: keep them, don't wait on them
-for a taste call Alex can make.
-Every Alex complaint becomes a permanent check (Alex, 2026-12-07: "idk how consistent ur fixes will fix things"): the
-release that fixes it adds a test or headless render check that FAILS on the old build and passes on the new one (the
-positive control), covering every tab/size the rule applies to; all such checks run on every release, so a fixed thing
-can't quietly come back.
-Fresh-eyes review of every BIG fix (small fixes skip it; the reviewer gets only the GATE line, the complaint and
-PRINCIPLES.md, never the codebase, to keep it cheap) (Alex, 2026-12-07: "im not sure how good ur current fixes are"; today he caught a
-build-while-typing plan that ignored his address-bar searches and a dictionary rule built as fold instead of drop):
-before building, a separate agent that wrote none of the plan critiques it against PRINCIPLES.md, Alex's stated
-rules (SNIPPETS.md, memory goals) and how Alex actually uses degoog (Zen/Safari address bar, phone + PC); after
-building, it checks phone 390 + PC 1280 renders of the searches in Alex's complaint. Its objections are fixed or
-answered in the GATE line before release. Same hook: one merged release per session (QUICKSTART rule 000: hand off).
+until this file has a line starting `| vNNN |` with every column filled. What counts as big, and the gate itself: Claude
+memory /topics/project-work.md. A big row holds: goal + the number that proves it worked; every serious route incl.
+published ones, the best picked; the riskiest assumption probed cheaply (<=~5 min) BEFORE building, with the probe's
+result; the kill signal that stops the build mid-way. Small fix: "small: <why>" in the routes column, "none" where
+nothing applies. A look, wording, layout or keep/drop call is tested by Alex's feedback (kill signal: "Alex says it's
+worse"); counters already running cost no tokens: keep them, never wait on them for a call Alex can make.
+Every Alex complaint becomes a permanent check: the release that fixes it adds a test or headless render check that
+FAILS on the old build and passes on the new one (the positive control), covering every tab/size the rule applies to;
+all such checks run on every release, so a fixed thing can't quietly come back.
+Fresh-eyes review of every BIG fix (small fixes skip it): before building, a separate agent that wrote none of the plan
+gets only the GATE line, the complaint and PRINCIPLES.md (never the codebase, to keep it cheap) and critiques the plan
+against PRINCIPLES.md, Alex's decisions (memory, SNIPPETS.md) and how Alex actually uses degoog (Zen/Safari address
+bar, phone + PC); after building, it checks phone 390 + PC 1280 renders of the searches in Alex's complaint. Its
+objections are fixed or answered in the GATE line before release. Same hook: one merged release per session
+(QUICKSTART rule 000: hand off).
 
 Rows before v300 are in GATE-ARCHIVE.md (history; code and notes citing "GATE v2xx" mean a row there).
 Void numbers (no row): v233, v242, v244 (explained by the v254/v261/v270 rows), v269, v328, v340, v345, v356 (number
