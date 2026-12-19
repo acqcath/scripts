@@ -1,8 +1,8 @@
 # degoog status
 
-Updated Sat 02:54 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 02:56 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
-PC last posted Sat 02:40 ET, version v377.
+PC last posted Sat 02:54 ET, version v378.
 
 ## Needs you
 
@@ -10,11 +10,10 @@ Nothing.
 
 ## Running now
 
-Nothing running.
+- Task 139: Reports that reached an already-shipped reports chat (rule 000; searches left out, ids below go in…. Started Sat 02:55 ET, done by about Sat 03:04 ET.
 
 ## Queued next
 
-- **all** · task 139 (ready): Reports that reached an already-shipped reports chat (rule 000; searches left out, ids below go in…
 - **all** · task 140 (ready): More reports that reached the already-shipped chat session_01F1Z6BAf4CApk3D3wwtWCQi (see task 139 (h);…
 - **audit** · task 141 (ready): AUDIT FIX 10b (rest of task 119, which shipped M1 M4 M10 M11 M12 M18 M20 M21): M19 one three-route reader…
 - **audit** · task 142 (ready): AUDIT FIX 11b/11 (split from task 120, after task 127's removals land, as PLAN.md U11 says 'do after…
@@ -42,7 +41,7 @@ Nothing running.
 
 ## PC
 
-Last status post Sat 02:40 ET, version v377.
+Last status post Sat 02:54 ET, version v378.
 
 ## Measurements
 
