@@ -91,7 +91,7 @@ const glance = () => {
   q = curQ();
   const bang = bangFor(q);
   if (!bang) return;
-  // Round 5 (task 85): weather is our own card (server /wx, page/09 wxVal); degoog's weather plugin only if ours has
+  // Round 5 (task 85): weather is our own card (server /wx, page/09g wxVal); degoog's weather plugin only if ours has
   // nothing for this place
   { const e = early.get("wx"); if (/^!weather /.test(bang) && e && e.key === searchId() && e.data !== null && !(e.data && !e.data.w)) return; }
   // ...and the dictionary (task 85): our card while it's coming or in hand; degoog's define card only if ours has none

@@ -52,7 +52,8 @@ test("features: every server module, page module, core.js and answers.js belongs
   const need = [
     ...readdirSync(join(W, "files/server")).filter((f) => f.endsWith(".js")).map((f) => `files/server/${f}`),
     ...readdirSync(join(W, "files/page")).filter((f) => f.endsWith(".js")).map((f) => `files/page/${f}`),
-    "files/core.js", "files/answers.js",
+    ...readdirSync(join(W, "files/answers")).filter((f) => f.endsWith(".js")).map((f) => `files/answers/${f}`),
+    "files/core.js",
   ];
   expect(need.filter((f) => !named.has(f))).toEqual([]);
 });

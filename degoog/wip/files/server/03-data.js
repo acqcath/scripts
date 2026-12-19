@@ -325,7 +325,7 @@ const KP_TYPES = [
 // v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): per kind, the next facts people ask about a thing
 // that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
 // already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
-// card leaves empty, and only when a shown result says that value (page/09 snipMore); never a card row.
+// card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
 export const KP_SPARE = {
   person: [["Spouse", "P26", 1], ["Born in", "P19"]],
   place: [["Capital", "P36"], ["Language", "P37", 2]],

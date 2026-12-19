@@ -280,7 +280,7 @@ const askOpen = (box, g) => {
   const back = v.querySelector(".ct-gl-back"); if (back) back.focus({ preventScroll: true });
 };
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
-// The top spot of Web (v140): the card when there is one, else the AI answer (page/09: its spot is drawn from the
+// The top spot of Web (v140): the card when there is one, else the AI answer (page/09a: its spot is drawn from the
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
 // decides the same way.
