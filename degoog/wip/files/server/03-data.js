@@ -153,7 +153,7 @@ const fxSchedule = () => {
 // so repeat searches have it before the results; gone on restart. Hidden on any failure.
 const TTL = (() => { const n = Number.parseInt(process.env.DEGOOG_CACHE_TTL_MS || "", 10); return Number.isFinite(n) && n > 0 ? n : 12 * 3600 * 1000; })();
 const EOL_SLUGS = new Set(["ios", "ipados", "macos", "windows", "windows-server", "android", "python", "nodejs", "php", "go", "ruby", "django", "react", "angular", "vue", "ubuntu", "debian", "fedora", "postgresql", "mysql", "mongodb", "redis", "nginx", "kubernetes", "docker-engine", "dotnet", "firefox", "electron", "laravel", "rails", "spring-boot"]);
-const _eol = new Map();
+const _eol = new Lru(200);
 const day = (x) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : undefined);
 // Either API shape -> [{cycle, releaseDate, eol, latest, latestReleaseDate}] newest first, or null
 export const eolCycles = (j) => {
@@ -167,8 +167,8 @@ export const eolCycles = (j) => {
 };
 export const eolFor = async (slug) => {
   if (!EOL_SLUGS.has(slug)) return null;
-  const hit = _eol.get(slug);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const hit = memoHit(_eol, slug, TTL);
+  if (hit) return hit.v;
   let v = null;
   for (const url of [`https://endoflife.date/api/${slug}.json`, `https://endoflife.date/api/v1/products/${slug}/`]) {
     const r = await net(url, { timeout: 4000, max: 500000, accept: "application/json" });
@@ -177,7 +177,7 @@ export const eolFor = async (slug) => {
     if (v) break;
   }
   // A failure is remembered for 10 minutes only, so a short outage doesn't hide the answer for half a day
-  _eol.set(slug, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_eol, slug, v, TTL);
   return v;
 };
 
@@ -252,22 +252,22 @@ const wdOne = async (name, prop) => {
   }
   return out;
 };
-const _wd = new Map();
+const _wd = new Lru(1000);
 export const wdFor = async (fact, s, s2) => {
   const prop = WD[fact];
   s = String(s || "").trim().slice(0, 80); s2 = String(s2 || "").trim().slice(0, 80);
   if (!prop || s.length < 2 || (fact === "distance" && s2.length < 2)) return null;
   const key = createHash("sha256").update(`${fact}\n${s}\n${s2}`).digest("hex").slice(0, 24);
-  const hit = _wd.get(key);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
-  let v = null;
-  try {
-    v = await wdOne(s, prop);
-    if (v && fact === "distance") { const b = await wdOne(s2, prop); v = b ? { ...v, b } : null; }
-  } catch (e) { v = why("wd", `error: ${String(e && e.message || e).slice(0, 80)}`); }
-  if (_wd.size > 1000) _wd.clear();
-  _wd.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
-  return v;
+  const hit = memoHit(_wd, key, TTL);
+  if (hit) return hit.v;
+  return shareRun(`wd\n${key}`, async () => {
+    let v = null;
+    try {
+      v = await wdOne(s, prop);
+      if (v && fact === "distance") { const b = await wdOne(s2, prop); v = b ? { ...v, b } : null; }
+    } catch (e) { v = why("wd", `error: ${String(e && e.message || e).slice(0, 80)}`); }
+    return memoPut(_wd, key, v, TTL);
+  });
 };
 
 // ===== CMU course data (ScottyLabs' public CMU Courses API, no login) =====
@@ -275,7 +275,7 @@ export const wdFor = async (fact, s, s2) => {
 // course evaluations can exist (boundaries Jan 1 / Jun 1 / Sep 1), so most searches cost nothing.
 const CMU_API = "https://course.apis.scottylabs.org";
 const semStart = (now) => { const d = new Date(now), y = d.getUTCFullYear(); return [Date.UTC(y, 8, 1), Date.UTC(y, 5, 1), Date.UTC(y, 0, 1), Date.UTC(y - 1, 8, 1)].find((t) => t <= now); };
-const _cmu = new Map();
+const _cmu = new Lru(200);
 export const cmuFor = async (id, now = Date.now()) => {
   if (!/^\d{2}-\d{3}$/.test(id)) return null;
   const hit = _cmu.get(id);
@@ -456,7 +456,7 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   if (typeof v === "string") return v;
   return "";
 }).filter(Boolean).join(", ");
-const _kp = new Map();
+const _kp = new Lru(1000);
 // v220 (NEXT task 21, GATE v220): how often each kind's fields get a value, per source (s = structured: Wikidata/
 // Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
 // kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SNIPPETS REPLACED): a field filled rarely leaves its kind.
@@ -657,8 +657,7 @@ const kpRun = async (name, key) => {
     }
     if (alts.length >= 2) v = { ...(v || {}), alts };
   } catch (e) { v = why("kp", `error: ${String(e && e.message || e).slice(0, 80)}`); }
-  if (_kp.size > 1000) _kp.clear();
-  _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_kp, key, v, TTL);
   return v;
 };
 

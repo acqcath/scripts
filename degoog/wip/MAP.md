@@ -3,36 +3,40 @@
 Every section, function and route in degoog/wip/files with its line. Read the lines you need (`sed -n A,Bp file`), not whole files.
 Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-*.js (built into files/ct-page.js after core.js + answers.js): edit the modules.
 
-## server/01-base.js (183 lines)
+## server/01-base.js (205 lines)
   - `braveOriginal` :15
-  - `upgrade` :35
-- **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :59
-  - `plainHost` :61
-  - `sitesFromLists` :62
-  - `pagePartMissing` :78
-- **Sites in Settings: the same Prefer / Normal / Lower / Hide list as each result's menu** :93
-  - `cleanSite` :102
-  - `sitesOfRows` :104
-  - `rowsOfSites` :115
-  - `sameSites` :116
-  - `applySites` :118
-  - `_setDegoog` :136
-  - `degoog` :137
-  - `mirrorFile` :146
-  - `readMirror` :147
-  - `queueSites` :149
-  - `hideOnly` :151
-  - `showSites` :152
-  - `mirrorTo` :154
-  - `sitesFromSettings` :161
-  - `_sitesIdle` :178
-  - `mulberry` :182
+- **One bounded cache (audit U1: SA4, SA23, SB32; task 129)** :34
+  - `memoHit` :45
+  - `memoPut` :46
+  - `shareRun` :48
+  - `upgrade` :57
+- **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :81
+  - `plainHost` :83
+  - `sitesFromLists` :84
+  - `pagePartMissing` :100
+- **Sites in Settings: the same Prefer / Normal / Lower / Hide list as each result's menu** :115
+  - `cleanSite` :124
+  - `sitesOfRows` :126
+  - `rowsOfSites` :137
+  - `sameSites` :138
+  - `applySites` :140
+  - `_setDegoog` :158
+  - `degoog` :159
+  - `mirrorFile` :168
+  - `readMirror` :169
+  - `queueSites` :171
+  - `hideOnly` :173
+  - `showSites` :174
+  - `mirrorTo` :176
+  - `sitesFromSettings` :183
+  - `_sitesIdle` :200
+  - `mulberry` :204
 
 ## server/02-net.js (39 lines)
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (665 lines)
+## server/03-data.js (664 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -93,61 +97,61 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpByTitle` :617
   - `kpRun` :631
 
-## server/04-pages.js (524 lines)
+## server/04-pages.js (517 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
-- **Quick view (spec 11): asked only when you tap "Quick view" in a result's menu** :39
-  - `ldStrip` :43
-  - `ld1` :46
-  - `ldTxt` :47
-  - `ldTypes` :48
-  - `ldDay` :50
-  - `isoDur` :52
-  - `ldRating` :60
-  - `ldSteps` :61
-  - `ldObjects` :80
-  - `qvFrom` :93
-  - `mainText` :154
-  - `privateIp` :164
-  - `publicUrl` :165
-  - `_setLookup` :182
-- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :185
-  - `pgWords` :200
-  - `pageBlocked` :201
-  - `pbNew` :212
-  - `hostBlocked` :214
-  - `hostSkip` :215
-  - `hostMark` :216
-  - `blkStatus` :228
-  - `_blkReset` :229
-  - `qvFor` :230
-  - `ldNum` :256
-  - `metaTag` :257
-  - `ldImg` :258
-  - `ldOffers` :260
-  - `productFrom` :272
-  - `nameKey` :290
-  - `pgUrl` :297
-  - `listPrice` :298
-  - `shopPrice` :302
-  - `productMerge` :316
-  - `pageHtml` :342
-  - `productFor` :364
-  - `ldFor` :378
-  - `recipeRow` :382
-  - `recipeList` :393
-  - `filmRating` :399
-  - `filmRatings` :409
-  - `productRun` :411
-  - `starLine` :462
-  - `starsFor` :468
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :480
-  - `srcKind` :483
-  - `ago` :494
-  - `num` :495
-  - `srcCard` :496
-  - `srcFor` :506
+- **Quick view (spec 11): asked only when you tap "Quick view" in a result's menu** :38
+  - `ldStrip` :42
+  - `ld1` :45
+  - `ldTxt` :46
+  - `ldTypes` :47
+  - `ldDay` :49
+  - `isoDur` :51
+  - `ldRating` :59
+  - `ldSteps` :60
+  - `ldObjects` :79
+  - `qvFrom` :92
+  - `mainText` :153
+  - `privateIp` :163
+  - `publicUrl` :164
+  - `_setLookup` :180
+- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :183
+  - `pgWords` :198
+  - `pageBlocked` :199
+  - `pbNew` :210
+  - `hostBlocked` :212
+  - `hostSkip` :213
+  - `hostMark` :214
+  - `blkStatus` :225
+  - `_blkReset` :226
+  - `qvFor` :227
+  - `ldNum` :252
+  - `metaTag` :253
+  - `ldImg` :254
+  - `ldOffers` :256
+  - `productFrom` :268
+  - `nameKey` :286
+  - `pgUrl` :293
+  - `listPrice` :294
+  - `shopPrice` :298
+  - `productMerge` :312
+  - `pageHtml` :338
+  - `productFor` :360
+  - `ldFor` :373
+  - `recipeRow` :377
+  - `recipeList` :388
+  - `filmRating` :394
+  - `filmRatings` :404
+  - `productRun` :406
+  - `starLine` :456
+  - `starsFor` :462
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :474
+  - `srcKind` :477
+  - `ago` :488
+  - `num` :489
+  - `srcCard` :490
+  - `srcFor` :500
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10
@@ -161,13 +165,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `dictFor` :87
   - `dictAudio` :108
 
-## server/05-flt.js (45 lines)
+## server/05-flt.js (44 lines)
   - `fltKeySet` :8
   - `fltSide` :9
   - `fltPick` :15
   - `fltFor` :26
 
-## server/05-pkg.js (58 lines)
+## server/05-pkg.js (57 lines)
   - `pkgRepo` :7
   - `pkgFrom` :14
   - `pkgFor` :34
@@ -219,7 +223,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `wxShape` :114
   - `wxFor` :123
 
-## server/06-seo.js (273 lines)
+## server/06-seo.js (272 lines)
 - **Anti-SEO auto-Lower** :2
   - `autoFile` :11
   - `readAuto` :13
@@ -236,24 +240,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M6: page understanding, beside the hand lists (shadow: the lists still decide)** :91
   - `kindQueue` :110
   - `kindStep` :117
-  - `kindOf` :135
-  - `kindStatus` :136
-  - `_seoReset` :137
-  - `seoGiveBack` :140
-- **v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04)** :158
-  - `seoListFile` :182
-  - `seoRules` :186
-  - `seoPath` :198
-  - `seoListBuild` :205
-  - `seoListRead` :210
-  - `seoListed` :217
-  - `seoListRefresh` :226
-  - `seoListBase` :247
-  - `seoSleep` :259
-  - `seoListSchedule` :260
-  - `seoListStatus` :272
+  - `kindOf` :134
+  - `kindStatus` :135
+  - `_seoReset` :136
+  - `seoGiveBack` :139
+- **v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04)** :157
+  - `seoListFile` :181
+  - `seoRules` :185
+  - `seoPath` :197
+  - `seoListBuild` :204
+  - `seoListRead` :209
+  - `seoListed` :216
+  - `seoListRefresh` :225
+  - `seoListBase` :246
+  - `seoSleep` :258
+  - `seoListSchedule` :259
+  - `seoListStatus` :271
 
-## server/07-typo.js (853 lines)
+## server/07-typo.js (849 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -305,26 +309,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `knownW` :621
   - `sugFor` :623
   - `webSlip` :624
-  - `slipFix` :643
-- **What you meant, read from the results (v189)** :657
-  - `relKeep` :672
-  - `keepOnce` :678
-  - `MW` :679
-  - `nearMeant` :680
-  - `meantCommon` :686
-  - `meantDocs` :688
-  - `meantFrom` :694
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :711
-  - `gspOk` :725
-  - `gspFrom` :740
-  - `gspPut` :767
-  - `gspGet` :779
-  - `_gspClear` :780
-  - `gspWhy` :782
-  - `gspBacked` :785
-  - `meantSwap` :814
+  - `slipFix` :642
+- **What you meant, read from the results (v189)** :656
+  - `relKeep` :671
+  - `keepOnce` :677
+  - `MW` :678
+  - `nearMeant` :679
+  - `meantCommon` :685
+  - `meantDocs` :687
+  - `meantFrom` :693
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :710
+  - `gspOk` :724
+  - `gspFrom` :739
+  - `gspPut` :766
+  - `gspGet` :777
+  - `_gspClear` :778
+  - `gspWhy` :780
+  - `gspBacked` :783
+  - `meantSwap` :812
 
-## server/08-vision.js (200 lines)
+## server/08-vision.js (205 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -332,22 +336,24 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `visChat` :37
   - `visChatStream` :49
   - `embFor` :81
-  - `f16` :95
-  - `dot` :103
-  - `ctxWalk` :109
-  - `ctxFor` :117
-  - `meanScores` :131
-  - `bodyOf` :146
-  - `jsonOut` :147
-  - `stripT` :154
-  - `sentences` :155
-  - `doiPrefixOf` :159
-  - `doihLoad` :165
-  - `doihSave` :166
-  - `doiLanding` :167
-  - `doiHostAsk` :173
-  - `favFor` :187
-  - `doiNames` :191
+  - `f16` :94
+  - `dot` :102
+  - `ctxWalk` :108
+  - `ctxFor` :116
+  - `meanScores` :130
+  - `bodyOf` :145
+  - `selfUrl` :149
+  - `qOf` :151
+  - `jsonOut` :152
+  - `stripT` :159
+  - `sentences` :160
+  - `doiPrefixOf` :164
+  - `doihLoad` :170
+  - `doihSave` :171
+  - `doiLanding` :172
+  - `doiHostAsk` :178
+  - `favFor` :192
+  - `doiNames` :196
 
 ## server/09-flags.js (351 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -507,7 +513,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (176 lines)
+## server/11-aiw.js (175 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `numIn` :35
@@ -520,10 +526,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwMsgs` :85
   - `aiwRun` :93
   - `aiwJob` :152
-  - `aiwPoll` :168
-  - `aiwStatus` :175
+  - `aiwPoll` :167
+  - `aiwStatus` :174
 
-## server/11-rank.js (713 lines)
+## server/11-rank.js (709 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -551,46 +557,45 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **Video channels (v164)** :245
   - `ytId` :253
   - `chOf` :263
-  - `chWith` :277
-  - `chFor` :288
-- **Thin Web results look wider (v160)** :294
-  - `relaxQ` :303
-  - `aiOnTopic` :311
-  - `widen` :312
-- **Google's order leads (v153)** :342
-  - `queryIntent` :372
-  - `leadHost` :381
-  - `engPos` :382
-  - `siteName` :384
-  - `leadScore` :385
-  - `googleLead` :423
-  - `logit` :442
-  - `relLead` :443
-  - `leadStatus` :465
-- **Engine health from your own searches (v152)** :467
-  - `engFailing` :473
-  - `engAdd` :474
-  - `engStatus` :488
-  - `ctResults` :494
-  - `ctResults0` :499
-  - `kpMake` :555
-  - `kpbPut` :565
-  - `kpbPend` :571
-  - `kpbOpen` :576
-  - `kpBundle` :579
-  - `capM` :590
-  - `meanSeed` :591
-  - `meanKey` :592
-  - `meanFor` :593
-  - `meanQual` :608
-  - `globalThis.__ctQ` :622
-  - `globalThis.__ctPre` :625
-  - `fixWith` :641
-  - `prbPut` :653
-  - `prodBundle` :654
-  - `prodWith` :659
-  - `relBundle` :673
-  - `rankPart` :679
+  - `chWith` :276
+  - `chFor` :287
+- **Thin Web results look wider (v160)** :293
+  - `relaxQ` :302
+  - `aiOnTopic` :310
+  - `widen` :311
+- **Google's order leads (v153)** :341
+  - `queryIntent` :371
+  - `leadHost` :380
+  - `engPos` :381
+  - `siteName` :383
+  - `leadScore` :384
+  - `googleLead` :422
+  - `logit` :441
+  - `relLead` :442
+  - `leadStatus` :464
+- **Engine health from your own searches (v152)** :466
+  - `engFailing` :472
+  - `engAdd` :473
+  - `engStatus` :487
+  - `ctResults` :493
+  - `ctResults0` :498
+  - `kpMake` :554
+  - `kpbPut` :564
+  - `kpbPend` :569
+  - `kpbOpen` :574
+  - `kpBundle` :577
+  - `meanSeed` :588
+  - `meanKey` :589
+  - `meanFor` :590
+  - `meanQual` :605
+  - `globalThis.__ctQ` :619
+  - `globalThis.__ctPre` :622
+  - `fixWith` :638
+  - `prbPut` :650
+  - `prodBundle` :651
+  - `prodWith` :656
+  - `relBundle` :670
+  - `rankPart` :676
 
 ## server/12-routes.js (842 lines)
   - `statusNow` :7
@@ -698,7 +703,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_setEtrDegoog` :6
   - `etrDegoog` :7
 
-## server/15-rk.js (99 lines)
+## server/15-rk.js (98 lines)
   - `rkNew` :23
   - `rkKey` :27
   - `rkWiki` :28
@@ -711,9 +716,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `top3` :53
   - `rkPre` :55
   - `rkAdd` :57
-  - `rkPage` :81
-  - `rkSum` :97
-  - `rkStatus` :98
+  - `rkPage` :80
+  - `rkSum` :96
+  - `rkStatus` :97
 
 ## server/16-probe.js (125 lines)
   - `prNorm` :13
@@ -754,44 +759,44 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_thFetch` :104
   - `_thReset` :105
 
-## server/18-meta.js (287 lines)
+## server/18-meta.js (285 lines)
   - `mtText` :13
   - `mtVidKey` :18
   - `mtTitleKey` :23
   - `mtWhen` :27
   - `mtVid` :38
-  - `mtPaper` :49
-  - `mtJson` :63
-  - `mtArr` :64
-  - `mtJsStr` :65
-  - `mtBing` :68
-  - `mtBrave` :87
-  - `mtDdg` :96
-  - `mtStartpage` :97
-  - `mtYoutube` :105
-  - `mtEuropepmc` :114
-  - `mtOpenalex` :115
-  - `mtSemantic` :116
-  - `mtCrossref` :120
-  - `mtCore` :121
-  - `mtTag` :122
-  - `mtArxiv` :123
-  - `mtPubmed` :124
-  - `mtParse` :137
-  - `mtShape` :148
-  - `mtMeta` :159
-  - `mtCount` :164
-  - `MT_SPWEB` :174
-  - `mtGsp` :175
-  - `mtWrap` :183
-  - `mtHook` :213
-  - `mtApply` :221
-  - `mtStatus` :231
-  - `mtType` :234
-  - `mtVideoSite` :238
-  - `mtIsVideo` :244
-  - `mtVideosOnly` :245
-  - `mtFill` :263
+  - `mtPaper` :48
+  - `mtJson` :61
+  - `mtArr` :62
+  - `mtJsStr` :63
+  - `mtBing` :66
+  - `mtBrave` :85
+  - `mtDdg` :94
+  - `mtStartpage` :95
+  - `mtYoutube` :103
+  - `mtEuropepmc` :112
+  - `mtOpenalex` :113
+  - `mtSemantic` :114
+  - `mtCrossref` :118
+  - `mtCore` :119
+  - `mtTag` :120
+  - `mtArxiv` :121
+  - `mtPubmed` :122
+  - `mtParse` :135
+  - `mtShape` :146
+  - `mtMeta` :157
+  - `mtCount` :162
+  - `MT_SPWEB` :172
+  - `mtGsp` :173
+  - `mtWrap` :181
+  - `mtHook` :211
+  - `mtApply` :219
+  - `mtStatus` :229
+  - `mtType` :232
+  - `mtVideoSite` :236
+  - `mtIsVideo` :242
+  - `mtVideosOnly` :243
+  - `mtFill` :261
 
 ## server/19-same.js (51 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2

@@ -31,6 +31,28 @@ const braveOriginal = (u) => {
   return /^https?:\/\/[^\s]+$/i.test(out) ? out : null;
 };
 
+// ===== One bounded cache (audit U1: SA4, SA23, SB32; task 129) =====
+// Lru(n): a Map that keeps its n most recently used entries: get and set refresh an entry, the least recently used one
+// goes past n (one at a time: never the old whole-cache clear() that dropped every hit at once, and no FIFO by accident).
+// memoHit/memoPut: the {t, v} entry the lookup caches keep: fresh for ttl, a failure (no v) for NEG_MS (10 min) only.
+// shareRun(k, fn): the same key asked while its run is going gets that run (in-flight sharing, as kpFor did by hand).
+export class Lru extends Map {
+  constructor(n) { super(); this.n = n; }
+  get(k) { if (!super.has(k)) return undefined; const v = super.get(k); super.delete(k); super.set(k, v); return v; }
+  set(k, v) { super.delete(k); super.set(k, v); while (this.size > this.n) super.delete(super.keys().next().value); return this; }
+}
+const NEG_MS = 600000;
+export const memoHit = (m, k, ttl, now = Date.now()) => { const e = m.get(k); return e && now - e.t < ttl ? e : null; };
+export const memoPut = (m, k, v, ttl, now = Date.now()) => { m.set(k, { t: v ? now : now - ttl + Math.min(ttl, NEG_MS), v }); return v; };
+const RUNS = new Map();
+export const shareRun = (k, fn) => {
+  const had = RUNS.get(k);
+  if (had) return had;
+  const p = Promise.resolve().then(fn).finally(() => { if (RUNS.get(k) === p) RUNS.delete(k); });
+  RUNS.set(k, p);
+  return p;
+};
+
 // Only these image hosts get upgraded, so this can never act as an open proxy
 const upgrade = (raw, W) => {
   let u;

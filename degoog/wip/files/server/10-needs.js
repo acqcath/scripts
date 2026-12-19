@@ -41,7 +41,7 @@ const readCuts = () => { if (CUTS) return CUTS; try { const j = JSON.parse(fs.re
 export const cutAdd = (w) => { if (!PERSONAL) return false; w = +w; if (!Number.isFinite(w) || w < 0 || w > 1) return false; const c = readCuts(); c.push(Math.round(w * 1e4) / 1e4); if (c.length > 200) c.splice(0, c.length - 200); try { fs.writeFileSync(`${cutFile()}.tmp`, JSON.stringify(c)); fs.renameSync(`${cutFile()}.tmp`, cutFile()); } catch {} return true; };
 export const cutNow = () => { if (!PERSONAL) return null; const v = [...readCuts()].sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 export const _cutReset = () => { CUTS = null; };
-const NEEDC = new Map(), NEEDI = new Map();
+const NEEDC = new Lru(2000), NEEDI = new Map();
 
 // ===== Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints =====
 // The profile of a search: its top format, top need and top answer shape from the needs call ("video|doing|steps")
@@ -155,7 +155,7 @@ export const needsFor = async (q) => {
     for (const [task, opts] of Object.values(NEEDS)) for (const d of Object.values(opts)) { docs.push(d); tasks.push(task); }
     const j = await vis("/rank", { q, docs, tasks }, 1500);
     const v = j && Array.isArray(j.s) && j.s.length === docs.length ? needsParse(j.s) : null;
-    if (v) { v.ms = j.ms; NEEDC.set(k, v); if (NEEDC.size > 2000) NEEDC.delete(NEEDC.keys().next().value); }
+    if (v) { v.ms = j.ms; NEEDC.set(k, v); }
     return v;
   })().finally(() => NEEDI.delete(k));
   NEEDI.set(k, run);

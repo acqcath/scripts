@@ -104,7 +104,7 @@ const KINDS = {
   social: "a social media post",
   paywall: "an article that needs a paid subscription to read",
 };
-const KINDJ = new Map();
+const KINDJ = new Lru(20000);
 let KINDQ = [];
 export const KIND_N = { judged: 0, cmp: {} };
 export const kindQueue = (result) => {
@@ -129,7 +129,6 @@ const kindStep = async () => {
     const L = listKinds(h, x.title);
     for (const k of Object.keys(L)) { const c = KIND_N.cmp[k] || (KIND_N.cmp[k] = [0, 0, 0]); if (L[k] && out[i][k]) c[0]++; else if (L[k]) c[1]++; else if (out[i][k]) c[2]++; }
   });
-  while (KINDJ.size > 20000) KINDJ.delete(KINDJ.keys().next().value);
   return true;
 };
 export const kindOf = (u) => KINDJ.get(u) || null;

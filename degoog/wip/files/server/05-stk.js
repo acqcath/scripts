@@ -152,7 +152,7 @@ export const stkShape = (j, r = "1d", now = Date.now()) => {
   }
   return out;
 };
-const _stk = new Map(), STKN = { ok: 0, all: 0 };
+const _stk = new Lru(300), STKN = { ok: 0, all: 0 };
 const yahoo = (sym, range, interval, extra = "") => net(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}${extra}`, { timeout: 2500, max: 1_500_000, accept: "application/json", headers: { "User-Agent": UA_BROWSER }, imp: true });
 export const stkFor = async (words, r = "1d", now = Date.now()) => {
   const p = String(words || "").trim().slice(0, 60);
@@ -170,6 +170,6 @@ export const stkFor = async (words, r = "1d", now = Date.now()) => {
   if (!s && r === "1d" && res.status === 200) { res = await yahoo(at.sym, "5d", "5m", "&includePrePost=true"); try { s = res.status === 200 ? stkShape(JSON.parse(res.text), r, now) : null; } catch {} }
   if (s) STKN.ok++;
   why("stk", `${res.status !== 200 ? `Yahoo ${res.status ? `http ${res.status}` : "no answer"}` : s ? "ok" : "reply not understood"} (ok ${STKN.ok}/${STKN.all})`);
-  if (s) { const v = { at: now, ...s }; _stk.set(key, v); if (_stk.size > 300) _stk.delete(_stk.keys().next().value); return { ...at, ...v, name: at.name || s.name }; }
+  if (s) { const v = { at: now, ...s }; _stk.set(key, v); return { ...at, ...v, name: at.name || s.name }; }
   return hit ? { ...at, ...hit, name: at.name || hit.name } : null; // Yahoo down: the last answer, with its own time
 };

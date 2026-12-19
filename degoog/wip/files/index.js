@@ -781,6 +781,28 @@ const braveOriginal = (u) => {
   return /^https?:\/\/[^\s]+$/i.test(out) ? out : null;
 };
 
+// ===== One bounded cache (audit U1: SA4, SA23, SB32; task 129) =====
+// Lru(n): a Map that keeps its n most recently used entries: get and set refresh an entry, the least recently used one
+// goes past n (one at a time: never the old whole-cache clear() that dropped every hit at once, and no FIFO by accident).
+// memoHit/memoPut: the {t, v} entry the lookup caches keep: fresh for ttl, a failure (no v) for NEG_MS (10 min) only.
+// shareRun(k, fn): the same key asked while its run is going gets that run (in-flight sharing, as kpFor did by hand).
+export class Lru extends Map {
+  constructor(n) { super(); this.n = n; }
+  get(k) { if (!super.has(k)) return undefined; const v = super.get(k); super.delete(k); super.set(k, v); return v; }
+  set(k, v) { super.delete(k); super.set(k, v); while (this.size > this.n) super.delete(super.keys().next().value); return this; }
+}
+const NEG_MS = 600000;
+export const memoHit = (m, k, ttl, now = Date.now()) => { const e = m.get(k); return e && now - e.t < ttl ? e : null; };
+export const memoPut = (m, k, v, ttl, now = Date.now()) => { m.set(k, { t: v ? now : now - ttl + Math.min(ttl, NEG_MS), v }); return v; };
+const RUNS = new Map();
+export const shareRun = (k, fn) => {
+  const had = RUNS.get(k);
+  if (had) return had;
+  const p = Promise.resolve().then(fn).finally(() => { if (RUNS.get(k) === p) RUNS.delete(k); });
+  RUNS.set(k, p);
+  return p;
+};
+
 // Only these image hosts get upgraded, so this can never act as an open proxy
 const upgrade = (raw, W) => {
   let u;
@@ -1123,7 +1145,7 @@ const fxSchedule = () => {
 // so repeat searches have it before the results; gone on restart. Hidden on any failure.
 const TTL = (() => { const n = Number.parseInt(process.env.DEGOOG_CACHE_TTL_MS || "", 10); return Number.isFinite(n) && n > 0 ? n : 12 * 3600 * 1000; })();
 const EOL_SLUGS = new Set(["ios", "ipados", "macos", "windows", "windows-server", "android", "python", "nodejs", "php", "go", "ruby", "django", "react", "angular", "vue", "ubuntu", "debian", "fedora", "postgresql", "mysql", "mongodb", "redis", "nginx", "kubernetes", "docker-engine", "dotnet", "firefox", "electron", "laravel", "rails", "spring-boot"]);
-const _eol = new Map();
+const _eol = new Lru(200);
 const day = (x) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : undefined);
 // Either API shape -> [{cycle, releaseDate, eol, latest, latestReleaseDate}] newest first, or null
 export const eolCycles = (j) => {
@@ -1137,8 +1159,8 @@ export const eolCycles = (j) => {
 };
 export const eolFor = async (slug) => {
   if (!EOL_SLUGS.has(slug)) return null;
-  const hit = _eol.get(slug);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const hit = memoHit(_eol, slug, TTL);
+  if (hit) return hit.v;
   let v = null;
   for (const url of [`https://endoflife.date/api/${slug}.json`, `https://endoflife.date/api/v1/products/${slug}/`]) {
     const r = await net(url, { timeout: 4000, max: 500000, accept: "application/json" });
@@ -1147,7 +1169,7 @@ export const eolFor = async (slug) => {
     if (v) break;
   }
   // A failure is remembered for 10 minutes only, so a short outage doesn't hide the answer for half a day
-  _eol.set(slug, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_eol, slug, v, TTL);
   return v;
 };
 
@@ -1222,22 +1244,22 @@ const wdOne = async (name, prop) => {
   }
   return out;
 };
-const _wd = new Map();
+const _wd = new Lru(1000);
 export const wdFor = async (fact, s, s2) => {
   const prop = WD[fact];
   s = String(s || "").trim().slice(0, 80); s2 = String(s2 || "").trim().slice(0, 80);
   if (!prop || s.length < 2 || (fact === "distance" && s2.length < 2)) return null;
   const key = createHash("sha256").update(`${fact}\n${s}\n${s2}`).digest("hex").slice(0, 24);
-  const hit = _wd.get(key);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
-  let v = null;
-  try {
-    v = await wdOne(s, prop);
-    if (v && fact === "distance") { const b = await wdOne(s2, prop); v = b ? { ...v, b } : null; }
-  } catch (e) { v = why("wd", `error: ${String(e && e.message || e).slice(0, 80)}`); }
-  if (_wd.size > 1000) _wd.clear();
-  _wd.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
-  return v;
+  const hit = memoHit(_wd, key, TTL);
+  if (hit) return hit.v;
+  return shareRun(`wd\n${key}`, async () => {
+    let v = null;
+    try {
+      v = await wdOne(s, prop);
+      if (v && fact === "distance") { const b = await wdOne(s2, prop); v = b ? { ...v, b } : null; }
+    } catch (e) { v = why("wd", `error: ${String(e && e.message || e).slice(0, 80)}`); }
+    return memoPut(_wd, key, v, TTL);
+  });
 };
 
 // ===== CMU course data (ScottyLabs' public CMU Courses API, no login) =====
@@ -1245,7 +1267,7 @@ export const wdFor = async (fact, s, s2) => {
 // course evaluations can exist (boundaries Jan 1 / Jun 1 / Sep 1), so most searches cost nothing.
 const CMU_API = "https://course.apis.scottylabs.org";
 const semStart = (now) => { const d = new Date(now), y = d.getUTCFullYear(); return [Date.UTC(y, 8, 1), Date.UTC(y, 5, 1), Date.UTC(y, 0, 1), Date.UTC(y - 1, 8, 1)].find((t) => t <= now); };
-const _cmu = new Map();
+const _cmu = new Lru(200);
 export const cmuFor = async (id, now = Date.now()) => {
   if (!/^\d{2}-\d{3}$/.test(id)) return null;
   const hit = _cmu.get(id);
@@ -1426,7 +1448,7 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   if (typeof v === "string") return v;
   return "";
 }).filter(Boolean).join(", ");
-const _kp = new Map();
+const _kp = new Lru(1000);
 // v220 (NEXT task 21, GATE v220): how often each kind's fields get a value, per source (s = structured: Wikidata/
 // Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
 // kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SNIPPETS REPLACED): a field filled rarely leaves its kind.
@@ -1627,8 +1649,7 @@ const kpRun = async (name, key) => {
     }
     if (alts.length >= 2) v = { ...(v || {}), alts };
   } catch (e) { v = why("kp", `error: ${String(e && e.message || e).slice(0, 80)}`); }
-  if (_kp.size > 1000) _kp.clear();
-  _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_kp, key, v, TTL);
   return v;
 };
 
@@ -1639,7 +1660,7 @@ const kpRun = async (name, key) => {
 // None has it -> archive.today's save page for that address. Endpoints from knowledge, NOT live-checked here.
 const ARCH_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
 export const archSave = (u) => `https://archive.ph/?url=${encodeURIComponent(u)}`;
-const _arch = new Map();
+const _arch = new Lru(500);
 export const archFind = async (u, paywall) => {
   let url;
   try { url = new URL(u); } catch { return null; }
@@ -1665,7 +1686,6 @@ export const archFind = async (u, paywall) => {
   const order = paywall ? [[a, "archive.today"], [w, "Wayback Machine"], [g, "Ghostarchive"]] : [[w, "Wayback Machine"], [a, "archive.today"], [g, "Ghostarchive"]];
   const f = order.find(([x]) => x);
   const v = f ? { url: f[0], src: f[1] } : { url: archSave(u), src: "save" };
-  if (_arch.size > 500) _arch.clear();
   _arch.set(key, { t: Date.now(), v });
   return v;
 };
@@ -1806,15 +1826,14 @@ export const publicUrl = async (u) => {
   if (hit && Date.now() - hit.t < 600000) return hit.ok;
   let ok = false;
   try { const a = await _lookup(h, { all: true }); ok = a.length > 0 && a.every((x) => !privateIp(x.address)); } catch {}
-  if (_pub.size > 2000) _pub.clear();
   _pub.set(h, { ok, t: Date.now() });
   return ok;
 };
 // a host's answer is kept 10 minutes (thumbnails ask it per picture, audit SB24); tests swap the resolver
-const _pub = new Map();
+const _pub = new Lru(2000);
 let _lookup = lookup;
 export const _setLookup = (f) => { _lookup = f || lookup; _pub.clear(); };
-const _qv = new Map();
+const _qv = new Lru(300);
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
 // ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
 // A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
@@ -1844,7 +1863,7 @@ export const pageBlocked = (status, html, resTitle = "") => {
 // (status `blk.pr`), the installer's self-check searches' panels nowhere (page fetch counts stay shared: a site's
 // blocking doesn't depend on who searched)
 const pbNew = () => ({ fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0, prodP: 0, prodP2: 0, base: 0, base2: 0 });
-const BLK = new Map(), BLK_FIRST = 30 * 60000, PB = pbNew(), PBP = pbNew(), PROD_H = new Set();
+const BLK = new Lru(2000), BLK_FIRST = 30 * 60000, PB = pbNew(), PBP = pbNew(), PROD_H = new Set();
 export const hostBlocked = (h, now = Date.now()) => { const b = h && BLK.get(h); return !!b && now < b.until; };
 const hostSkip = (h) => { if (!hostBlocked(h)) return false; PB.skipped++; return true; };
 export const hostMark = (h, blocked, now = Date.now()) => {
@@ -1857,7 +1876,6 @@ export const hostMark = (h, blocked, now = Date.now()) => {
   const gaps = b.at.slice(1).map((t, i) => t - b.at[i]);
   b.until = now + (gaps.length ? median(gaps) : BLK_FIRST);
   BLK.delete(h); BLK.set(h, b);
-  if (BLK.size > 2000) BLK.delete(BLK.keys().next().value);
 };
 export const blkStatus = (now = Date.now()) => ({ pr: { alt: `${PBP.prod2}/${PBP.prod}`, altP: `${PBP.prodP2}/${PBP.prodP}`, base: `${PBP.base2}/${PBP.base}` }, hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}`, altP: `${PB.prodP2}/${PB.prodP}`, base: `${PB.base2}/${PB.base}` });
 export const _blkReset = () => { BLK.clear(); PROD_H.clear(); for (const k in PB) PB[k] = 0; for (const k in PBP) PBP[k] = 0; };
@@ -1879,8 +1897,7 @@ export const qvFor = async (u, check = publicUrl) => {
     else why("qv", r.status >= 300 && r.status < 400 ? "redirect without address" : r.status ? `page http ${r.status}` : "no answer");
     break;
   }
-  if (_qv.size > 300) _qv.clear();
-  _qv.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_qv, key, v, TTL);
   return v;
 };
 
@@ -1988,27 +2005,26 @@ const pageHtml = async (u, check = publicUrl, t = "") => {
   }
   return null;
 };
-const _prod = new Map();
+const _prod = new Lru(300);
 // urls: the top result pages in order (up to 10; titles[i] = result i's title, for the robot-check rule): the first 6
 // whose hosts aren't being skipped for blocking are read, so a blocked store's place goes to the next result
 // v213 (task 19): the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
 // different list) comes while the results hook's run for the same search is still reading pages: it gets that run
 // (same search within 2 min, its pages among that run's) instead of reading the same pages a second time
-const _prodQ = new Map();
+const _prodQ = new Lru(200);
 export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   const key = `${q.toLowerCase()}\n${urls.join("\n")}`;
-  const hit = _prod.get(key);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const hit = memoHit(_prod, key, TTL);
+  if (hit) return hit.v;
   const qk = q.toLowerCase(), run = _prodQ.get(qk);
   if (run && Date.now() - run.t < 120000 && urls.every((u) => run.u.has(u))) return run.p;
   const t0 = Date.now();
   const p = (async () => { try { return await productRun(q, urls, check, key, titles); } finally { speedAdd(SPEED.prod, Date.now() - t0); } })();
   _prodQ.set(qk, { t: t0, p, u: new Set(urls) });
-  if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
   return p;
 };
 const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
-const LDQ = new Map();
+const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
 // Round 5 recipes (task 85, SNIPPETS 5.1 #11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
 // of the top pages' own Recipe data, in the results' order, each with at least a rating, time or calories. Under 2
@@ -2067,7 +2083,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (rt) ld.facts.unshift(["Ratings", rt]);
     if (!probeKind(q)) { FST.n++; if (rt) FST.ok++; why("flm", `ratings ${FST.ok}/${FST.n} film cards${rt ? "" : ` · last: ${frs.filter(Boolean).length} of ${us.length} pages gave a rating`}`); }
   }
-  LDQ.set(q.toLowerCase(), rcp ? many : ld); if (LDQ.size > 300) LDQ.delete(LDQ.keys().next().value);
+  LDQ.set(q.toLowerCase(), rcp ? many : ld);
   if (rcp && !probeKind(q)) { RST.n++; if (many) RST.ok++; why("rcp", `ok ${RST.ok}/${RST.n}${many ? "" : ` · last: ${rcs.filter(Boolean).length} of ${us.length} pages had recipe data`}`); }
   if (ld && !probeKind(q)) try { fillAdd("s", LD_KINDS[ld.kind], kindFacts(LD_KINDS[ld.kind], ld.facts.map(([k, v]) => ({ k, v })))); } catch {}
   const got = items.filter(Boolean);
@@ -2085,8 +2101,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (v || lostH.some((h) => PROD_H.has(h))) { C.prodP++; if (two) C.prodP2++; }
   } else if (v) { C.base++; if (two) C.base2++; }
   ctrSave();
-  if (_prod.size > 300) _prod.clear();
-  _prod.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_prod, key, v, TTL);
   return v;
 };
 
@@ -2136,23 +2151,22 @@ export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
   if (kind === "paper" && j.title) { const v = j.primary_location && j.primary_location.source && j.primary_location.source.display_name, au = (j.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean); const oa = j.open_access && j.open_access.oa_url; return { name: j.title, what: [au.length ? `${au[0]}${au.length > 1 ? " et al." : ""}` : "", j.publication_year].filter(Boolean).join(", ") || "Paper", facts: [...F("Cited by", num(j.cited_by_count || 0)), ...F("Published in", v), ...F("Open access", j.open_access ? (j.open_access.is_oa ? "Yes" : "No") : "")], act: { t: oa ? "Read free" : "Open paper", u: oa || j.doi || `https://doi.org/${id}` }, src: { t: "OpenAlex", u: j.id || "https://openalex.org" } }; }
   return null;
 };
-const _src = new Map();
+const _src = new Lru(300);
 export const srcFor = async (urls) => {
   // Only when the top result itself is a repo/package/paper: then that is what the search is about. When another page
   // ranks first (the product's own site for "tailscale"), the search is about that, not its code (v111: the
   // tailscale/tailscale repo card showed for a plain "tailscale")
   const hit = srcKind(urls[0] || "");
   if (!hit) return null;
-  const key = `${hit.kind}\n${hit.id.toLowerCase()}`, c = _src.get(key);
-  if (c && Date.now() - c.t < TTL) return c.v;
+  const key = `${hit.kind}\n${hit.id.toLowerCase()}`, c = memoHit(_src, key, TTL);
+  if (c) return c.v;
   const get = async (u, h = {}) => { const r = await net(u, { timeout: 3000, max: 1_000_000, accept: "application/json", headers: { ...WD_UA, ...h } }).catch(() => null); try { return r && r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; } };
   let v = null;
   if (hit.kind === "github") v = srcCard("github", hit.id, await get(`https://api.github.com/repos/${hit.id}`, { Accept: "application/vnd.github+json" }));
   else if (hit.kind === "npm") { const e = encodeURIComponent(hit.id).replace("%40", "@"); const [j, d] = await Promise.all([get(`https://registry.npmjs.org/${e}/latest`), get(`https://api.npmjs.org/downloads/point/last-week/${e}`)]); v = srcCard("npm", hit.id, j, { dl: d && d.downloads }); }
   else if (hit.kind === "pypi") v = srcCard("pypi", hit.id, await get(`https://pypi.org/pypi/${encodeURIComponent(hit.id)}/json`));
   else v = srcCard("paper", hit.id, await get(`https://api.openalex.org/works/doi:${encodeURIComponent(hit.id)}`));
-  if (_src.size > 300) _src.clear();
-  _src.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_src, key, v, TTL);
   return v;
 };
 // ----- server/05-dict.js: dictionary card data (Round 5 5.1.9, task 85): the word -> Wiktionary, cached forever -----
@@ -2261,7 +2275,7 @@ export const dictFor = async (word, now = Date.now()) => {
 };
 // The pronunciation, on a tap only: this server fetches it (MP3 copy first), the page gets it as base64 through the
 // bridge (iPhone content blockers stop /api/plugin/ addresses); kept for the 50 last words
-const _au = new Map();
+const _au = new Lru(50);
 export const dictAudio = async (file) => {
   const f = String(file || "").trim().slice(0, 200);
   if (!f || !/\.(?:ogg|oga|mp3|wav|flac|opus)$/i.test(f) || /[/\\]/.test(f)) return null;
@@ -2273,7 +2287,7 @@ export const dictAudio = async (file) => {
       const b = Buffer.from(await r.arrayBuffer());
       if (!b.length || b.length > 1_500_000) continue;
       const v = { t: /\.mp3$/i.test(u) ? "audio/mpeg" : /\.wav$/i.test(u) ? "audio/wav" : "audio/ogg", a: b.toString("base64") };
-      _au.set(f, v); if (_au.size > 50) _au.delete(_au.keys().next().value);
+      _au.set(f, v);
       return v;
     } catch {}
   }
@@ -2285,7 +2299,7 @@ export const dictAudio = async (file) => {
 // flight". The reply's shape is from a published client's models, unprobed (no key yet): WHY.flt says what came back
 // (kill signal: any "no answer" / "odd reply" once a key is in).
 let FLTKEY = "";
-const _flt = new Map(), FLTST = { n: 0, ok: 0 };
+const _flt = new Lru(100), FLTST = { n: 0, ok: 0 };
 export const fltKeySet = (k) => { const s = String(k || "").trim(), v = /^[\x21-\x7e]{10,200}$/.test(s) ? s : ""; if (v !== FLTKEY) _flt.clear(); FLTKEY = v; return !!v; };
 const fltSide = (m) => {
   const a = m.airport || {}, s = (x) => String(x || "").slice(0, 40);
@@ -2319,7 +2333,6 @@ export const fltFor = async (number, now = Date.now()) => {
   FLTST.n++; if (v && (v.dep || v.nf)) FLTST.ok++;
   why("flt", `ok ${FLTST.ok}/${FLTST.n}${v && v.dep ? (v.dep.sch && v.arr.sch ? "" : " · last: no times") : v && v.nf ? " · last: no such flight" : v && v.key ? ` · last: key refused ${status}` : v && v.limit ? " · last: limit" : status === 200 ? " · last: odd reply" : ` · last: no answer ${status}`}`);
   if (!v) return null;
-  if (_flt.size > 100) _flt.clear();
   _flt.set(n, { until: now + (v.dep ? (/^(Arrived|Canceled)$/.test(v.status) ? 6 * 3600000 : 180000) : v.nf ? 600000 : 60000), v });
   return v;
 };
@@ -2328,7 +2341,7 @@ export const fltFor = async (number, now = Date.now()) => {
 // search gives the release date and weekly downloads. PyPI: its JSON; weekly downloads from pypistats (left out if it
 // doesn't answer). crates.io gives 90-day downloads only, so that is what the card says. Counted in WHY.pkg (kill
 // signal: < 90% ok).
-const PKG_TTL = 3600000, _pkg = new Map(), PST = { n: 0, ok: 0 };
+const PKG_TTL = 3600000, _pkg = new Lru(300), PST = { n: 0, ok: 0 };
 export const pkgRepo = (u) => {
   let s = String((u && u.url) || u || "").trim().replace(/^git\+/, "").replace(/^git@([^:]+):/, "https://$1/").replace(/^(?:git|ssh):\/\/(?:git@)?/, "https://").replace(/^github:/, "https://github.com/");
   if (/^[\w.-]+\/[\w.-]+$/.test(s)) s = `https://github.com/${s}`;
@@ -2376,7 +2389,6 @@ export const pkgFor = async (eco, name, now = Date.now()) => {
   PST.n++; if (v) PST.ok++;
   why("pkg", `ok ${PST.ok}/${PST.n}${v ? (v.nf ? " · last: no such package" : !v.dl ? ` · last: ${eco} no downloads` : "") : ` · last: ${eco} ${status || "no answer"}`}`);
   if (!v) return null;
-  if (_pkg.size > 300) _pkg.clear();
   _pkg.set(k, { t: now, v });
   return v;
 };
@@ -2462,7 +2474,7 @@ export const pickGame = (events, now = Date.now()) => {
   if (past && now - past.t < 2 * 86400000) return past.e;
   return (next || past || {}).e || null;
 };
-const _games = new Map();
+const _games = new Lru(500);
 export const sportsFor = async (q, now = Date.now()) => {
   const words = normT(q);
   if (!words || words.split(" ").length > 6) return null;
@@ -2658,7 +2670,7 @@ export const stkShape = (j, r = "1d", now = Date.now()) => {
   }
   return out;
 };
-const _stk = new Map(), STKN = { ok: 0, all: 0 };
+const _stk = new Lru(300), STKN = { ok: 0, all: 0 };
 const yahoo = (sym, range, interval, extra = "") => net(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}${extra}`, { timeout: 2500, max: 1_500_000, accept: "application/json", headers: { "User-Agent": UA_BROWSER }, imp: true });
 export const stkFor = async (words, r = "1d", now = Date.now()) => {
   const p = String(words || "").trim().slice(0, 60);
@@ -2676,7 +2688,7 @@ export const stkFor = async (words, r = "1d", now = Date.now()) => {
   if (!s && r === "1d" && res.status === 200) { res = await yahoo(at.sym, "5d", "5m", "&includePrePost=true"); try { s = res.status === 200 ? stkShape(JSON.parse(res.text), r, now) : null; } catch {} }
   if (s) STKN.ok++;
   why("stk", `${res.status !== 200 ? `Yahoo ${res.status ? `http ${res.status}` : "no answer"}` : s ? "ok" : "reply not understood"} (ok ${STKN.ok}/${STKN.all})`);
-  if (s) { const v = { at: now, ...s }; _stk.set(key, v); if (_stk.size > 300) _stk.delete(_stk.keys().next().value); return { ...at, ...v, name: at.name || s.name }; }
+  if (s) { const v = { at: now, ...s }; _stk.set(key, v); return { ...at, ...v, name: at.name || s.name }; }
   return hit ? { ...at, ...hit, name: at.name || hit.name } : null; // Yahoo down: the last answer, with its own time
 };
 // ----- server/05-wx.js: weather card data (Round 5, task 85): place -> position on this server, Open-Meteo forecast -----
@@ -2800,7 +2812,7 @@ export const wxShape = (j) => {
   const days = d.time.slice(0, 7).map((t, k) => ({ d: t, hi: d.temperature_2m_max[k], lo: d.temperature_2m_min[k], code: d.weather_code[k], p: (d.precipitation_probability_max || [])[k] ?? null }));
   return { now: { t: c.time, c: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, day: c.is_day ?? 1 }, hours, days };
 };
-const _wx = new Map();
+const _wx = new Lru(200);
 export const wxFor = async (place, now = Date.now()) => {
   const p = String(place || "").trim().slice(0, 80);
   if (!p) return null;
@@ -2815,7 +2827,7 @@ export const wxFor = async (place, now = Date.now()) => {
   let w = null;
   try { w = r.status === 200 ? wxShape(JSON.parse(r.text)) : null; } catch {}
   why("wx", r.status !== 200 ? `Open-Meteo ${r.status ? `http ${r.status}` : "no answer"}` : w ? "ok" : "reply not understood");
-  if (w) { const v = { at: now, ...w }; _wx.set(key, v); if (_wx.size > 200) _wx.delete(_wx.keys().next().value); return { place: at.label, ...v }; }
+  if (w) { const v = { at: now, ...w }; _wx.set(key, v); return { place: at.label, ...v }; }
   return hit ? { place: at.label, ...hit } : null; // Open-Meteo down: the last answer, with its own time
 };
 // ----- server/06-seo.js: anti-SEO auto-Lower -----
@@ -2924,7 +2936,7 @@ const KINDS = {
   social: "a social media post",
   paywall: "an article that needs a paid subscription to read",
 };
-const KINDJ = new Map();
+const KINDJ = new Lru(20000);
 let KINDQ = [];
 export const KIND_N = { judged: 0, cmp: {} };
 export const kindQueue = (result) => {
@@ -2949,7 +2961,6 @@ const kindStep = async () => {
     const L = listKinds(h, x.title);
     for (const k of Object.keys(L)) { const c = KIND_N.cmp[k] || (KIND_N.cmp[k] = [0, 0, 0]); if (L[k] && out[i][k]) c[0]++; else if (L[k]) c[1]++; else if (out[i][k]) c[2]++; }
   });
-  while (KINDJ.size > 20000) KINDJ.delete(KINDJ.keys().next().value);
   return true;
 };
 export const kindOf = (u) => KINDJ.get(u) || null;
@@ -3283,7 +3294,7 @@ const dist = (a, b) => {
 
 // Bing's suggestions for a search (cached a day; an empty answer for 10 minutes, so a failing engine isn't asked
 // again by every search). One run per key at a time: check0 and questions() asking the same key share it
-const _sug = new Map(), _sugRun = new Map();
+const _sug = new Lru(2000), _sugRun = new Map();
 // An engine answering with nothing at all (204, blocked, error) is down for this server: skip it for a while,
 // backing off exponentially from 1 minute (1, 2, 4 … capped at 1 hour), reset by its first good answer (spec 15).
 // Bing and DuckDuckGo each have their own (audit P3/SA9: DuckDuckGo had none)
@@ -3330,7 +3341,7 @@ const suggestions0 = async (key) => {
     }
   }
   // cut short by the budget: not a real "no suggestions", so not cached
-  if (s.length || answered) { if (_sug.size > 2000) _sug.clear(); _sug.set(key, { s, t: Date.now() }); }
+  if (s.length || answered) { _sug.set(key, { s, t: Date.now() }); }
   return s;
 };
 
@@ -3630,7 +3641,7 @@ const questions = async (q) => {
 
 // The fix for a search, or null. Both opinions agree on what's a real search: if Bing has suggestions that
 // start with it, it's left alone
-const _fix = new Map();
+const _fix = new Lru(2000);
 // The page now asks /fix at page load, while the search's own interceptor is working out the same fix: both share
 // one run (one set of Bing suggestion requests), not two
 const _fixRun = new Map();
@@ -3682,7 +3693,7 @@ const check0 = async (q) => {
   }
   if (r.fix === qn) r.fix = null;
   // Only kept when Bing answered, so a slow moment never sticks
-  if (sl.length) { if (_fix.size > 2000) _fix.clear(); _fix.set(qn, r); }
+  if (sl.length) { _fix.set(qn, r); }
   return r;
 };
 const fixFor = async (q) => (await check(q)).fix;
@@ -3709,7 +3720,7 @@ export const slipCands = (w) => {
   return [...out].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 };
 const SLIP_N = 10, SLIP_MS = 1500;
-const _slip = new Map();
+const _slip = new Lru(2000);
 const knownW = (w) => { load(); return WORDS.has(w) || NAMES.has(w) || TREND.has(w) || (learned.w[w] || 0) >= 2 || !!learned.keep[w] || !!learned.fix[w]; };
 // How many of the engine's suggestions are that spelling as a search of its own ("glimpad", "glimpad app")
 const sugFor = async (w, sug) => (await sug(w)).map(norm).filter((s) => s === w || s.startsWith(`${w} `)).length;
@@ -3728,7 +3739,6 @@ export const webSlip = async (w, sug = suggestions) => {
   const r = await Promise.race([run, new Promise((ok) => setTimeout(() => ok(undefined), SLIP_MS))]);
   // too slow = searched as typed, and that miss is kept 10 min (never a fix landing on the next load of the same search)
   if (r === undefined) { const m = { c: null, late: true, t: Date.now() }; _slip.set(w, m); return m; }
-  if (_slip.size > 2000) _slip.clear();
   _slip.set(w, r);
   return r;
 };
@@ -3810,7 +3820,7 @@ export const meantFrom = (q, rs, common = meantCommon) => {
 // text: the feed is public), gsw = searches switched on it.
 // Evidence, never alone (gspBacked): Google corrects AND the results back the corrected words AND they don't use the
 // typed word. Never a word the web knows as typed: everyday words, words kept with "Search instead", words the results use.
-const GSP = new Map(); // norm(the search Startpage got) -> { to, t }
+const GSP = new Lru(300); // norm(the search Startpage got) -> { to, t }
 const GSP_MS = 10 * 60000;
 const GSP_KEY = /spell|correct|did_?you_?mean|autocorrect/i;
 const GSP_TXT = /^(?:query|text|q|term|value|title|suggestion|corrected\w*|spelling\w*|display\w*|label|html)$/i;
@@ -3864,13 +3874,12 @@ export const gspPut = (q, j) => {
   const g = gspFrom(j, qn);
   if (!g) return null;
   if (!pk) { MEANT.g++; MEANT.gk = g.at; }
-  if (GSP.size > 300) GSP.clear();
   GSP.set(qn, { to: g.to, t: Date.now() });
   return g.to;
 };
 export const gspGet = (q) => { const x = GSP.get(norm(q)); return x && Date.now() - x.t < GSP_MS ? x.to : null; };
 export const _gspClear = () => { GSP.clear(); GSPW.clear(); }; // tests
-const GSPW = new Map(); // task 78: norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
+const GSPW = new Lru(300); // task 78: norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
 export const gspWhy = (q) => GSPW.get(norm(q)) || "";
 // Google's correction `to` for the search `q`, kept only when the results back it (null otherwise)
 // task 78: `out.why` says which check refused it (the probe's `gb`: docsN, spc, common:<w>, short:<w>, t<n>c<n>:<w>)
@@ -3912,7 +3921,6 @@ export const meantSwap = async (result, query, params, hs) => {
   const gw = {};
   if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } } // task 75
   else gw.why = "res"; // the results alone said it
-  if (GSPW.size > 300) GSPW.clear();
   GSPW.set(qn, gw.why || "");
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
@@ -3923,7 +3931,6 @@ export const meantSwap = async (result, query, params, hs) => {
   result.ctMeant = { q: qn, to: m };
   MEANT.sw++;
   if (via === "google") MEANT.gsw++;
-  if (_fix.size > 2000) _fix.clear();
   _fix.set(qn, { fix: m, words: [], via }); // the next look (a reload, another tab) is fixed before searching
 };
 
@@ -4020,7 +4027,7 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
 // memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),
 // with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
-const EMBC = new Map();
+const EMBC = new Lru(2000);
 let EMB_M = "";
 export const embFor = async (texts, ms = 1500) => {
   const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(t));
@@ -4028,8 +4035,7 @@ export const embFor = async (texts, ms = 1500) => {
     const j = await vis("/embed", { q: want.slice(0, 64) }, ms);
     if (!j || !Array.isArray(j.v)) return null;
     EMB_M = String(j.model || "");
-    want.slice(0, 64).forEach((t, i) => { if (typeof j.v[i] === "string") { EMBC.delete(t); EMBC.set(t, j.v[i]); } });
-    while (EMBC.size > 2000) EMBC.delete(EMBC.keys().next().value);
+    want.slice(0, 64).forEach((t, i) => { if (typeof j.v[i] === "string") EMBC.set(t, j.v[i]); });
   }
   const out = texts.map((t) => EMBC.get(String(t || "").slice(0, 400)) || null);
   out.m = EMB_M;
@@ -4088,13 +4094,19 @@ export const meanScores = async (kp, rs) => {
   return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
 };
 const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
+// audit U5 (SB30, SB38; task 129): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
+// first Q_MAX characters, the same cut the results hook keys its bundles by (11-rank: slice(0, 300)), so /kp and the
+// others find the hook's bundle for long searches too (/kp cut at 100 and missed it)
+export const selfUrl = (path = "") => `http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`;
+const Q_MAX = 300;
+export const qOf = (sp, k = "q") => String(sp.get(k) || "").trim().slice(0, Q_MAX);
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,
 // the answer AI (reranker on the GPU) scores every result for how well it fits the search (ctRel, 0..1), and for
 // question-like searches each top result's best sentence (ctBest {s, p}) for the featured snippet. 1.6 s wait (a slower answer is kept for the next request);
 // no AI or too slow -> results go out unchanged and the page uses its word rules. Same search again: from memory.
-const AIC = new Map();
+const AIC = new Lru(500);
 const stripT = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
 const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // v150: no headings / layout fragments ("4 Learning Disjunctions .")
 const QLIKE = /\?\s*$|^(?:what|whats|what's|how|who|whom|whose|when|where|why|which|is|are|was|were|can|could|does|do|did|should|will|would)\b/i;
@@ -4655,7 +4667,7 @@ const readCuts = () => { if (CUTS) return CUTS; try { const j = JSON.parse(fs.re
 export const cutAdd = (w) => { if (!PERSONAL) return false; w = +w; if (!Number.isFinite(w) || w < 0 || w > 1) return false; const c = readCuts(); c.push(Math.round(w * 1e4) / 1e4); if (c.length > 200) c.splice(0, c.length - 200); try { fs.writeFileSync(`${cutFile()}.tmp`, JSON.stringify(c)); fs.renameSync(`${cutFile()}.tmp`, cutFile()); } catch {} return true; };
 export const cutNow = () => { if (!PERSONAL) return null; const v = [...readCuts()].sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 export const _cutReset = () => { CUTS = null; };
-const NEEDC = new Map(), NEEDI = new Map();
+const NEEDC = new Lru(2000), NEEDI = new Map();
 
 // ===== Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints =====
 // The profile of a search: its top format, top need and top answer shape from the needs call ("video|doing|steps")
@@ -4769,7 +4781,7 @@ export const needsFor = async (q) => {
     for (const [task, opts] of Object.values(NEEDS)) for (const d of Object.values(opts)) { docs.push(d); tasks.push(task); }
     const j = await vis("/rank", { q, docs, tasks }, 1500);
     const v = j && Array.isArray(j.s) && j.s.length === docs.length ? needsParse(j.s) : null;
-    if (v) { v.ms = j.ms; NEEDC.set(k, v); if (NEEDC.size > 2000) NEEDC.delete(NEEDC.keys().next().value); }
+    if (v) { v.ms = j.ms; NEEDC.set(k, v); }
     return v;
   })().finally(() => NEEDI.delete(k));
   NEEDI.set(k, run);
@@ -5459,7 +5471,7 @@ const AIW_SIZE = {
   steps: { n: 240, say: "Give the steps as numbered lines (\"1. ...\"), at most 8, each one short imperative step under 14 words. Before them at most one short sentence, only if it is needed." },
 };
 const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it).";
-export const AIW = new Map();
+export const AIW = new Lru(300);
 // v321 (task 83): the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
@@ -5595,11 +5607,10 @@ export const aiwJob = (b) => {
   const h = (Array.isArray(b.h) ? b.h : []).slice(-4).filter((x) => Array.isArray(x) && x[0] && x[1]).map(([x, y]) => [String(x).slice(0, 300), String(y).slice(0, 800)]);
   const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}`;
   const had = AIW.get(key);
-  if (had) { AIW.delete(key); AIW.set(key, had); return had; }
+  if (had) return had;
   const rs = resIn(b || {});
   const job = { key, q, f, h, base: String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay: aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : ""), raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
   AIW.set(key, job);
-  while (AIW.size > 300) AIW.delete(AIW.keys().next().value);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
 };
@@ -5641,8 +5652,8 @@ export const shapeParse = (k, txt, nres) => {
 };
 const resText = (rs) => rs.map((r, i) => `${i + 1}. ${cell(r.t, 200)} (${(() => { try { return new URL(r.u).hostname.replace(/^www\./, ""); } catch { return ""; } })()}): ${cell(r.s, 400)}`).join("\n");
 const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t: String((r && r.t) || ""), s: String((r && r.s) || ""), u: /^https?:\/\//.test(String((r && r.u) || "")) ? String(r.u) : "" })).filter((r) => r.t && r.u);
-const SHC = new Map();
-const cached = (k, run) => { if (SHC.has(k)) return SHC.get(k); const p = run().then((v) => { if (v === undefined) SHC.delete(k); return v; }); SHC.set(k, p); if (SHC.size > 500) SHC.delete(SHC.keys().next().value); return p; };
+const SHC = new Lru(500);
+const cached = (k, run) => { if (SHC.has(k)) return SHC.get(k); const p = run().then((v) => { if (v === undefined) SHC.delete(k); return v; }); SHC.set(k, p); return p; };
 export const shapeFor = (q, k, rs) => (!SHAPE_SYS[k] || rs.length < 2 ? Promise.resolve(null) : cached(`s|${k}|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
   const t = await aiAsk([{ role: "system", content: SHAPE_HEAD + SHAPE_SYS[k] }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 700);
   return t == null ? undefined : shapeParse(k, t, rs.length); // no model answer: not cached
@@ -5863,7 +5874,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
 // asked side by side with the reranker and waited for no longer than CH_WAIT_MS (a late answer fills the cache for
 // the next look). result.results[i].ctCh = channel name -> inline.js keeps it (__ctCHW) for the page's stacking.
 // task 44: 1200 -> 250 ms (the Videos hook's p50 was this wait); most channels now come with the engines' answers (18)
-const CH_WAIT_MS = 250, CHC = new Map();
+const CH_WAIT_MS = 250, CHC = new Lru(5000);
 export const ytId = (u) => {
   try {
     const x = new URL(u), h = x.hostname.replace(/^(?:www|m|music)\./, "");
@@ -5883,7 +5894,6 @@ const chOf = (id, get) => {
     return n;
   });
   CHC.set(id, p);
-  if (CHC.size > 5000) CHC.delete(CHC.keys().next().value);
   return p;
 };
 // Task 69: `also` = the rest of the results hook (rank + widen). While it still runs, waiting costs nothing, so channels
@@ -6175,10 +6185,9 @@ export const kpMake = (v, rc, ms) => {
 };
 // __ctPre (before the engines) marks the name pending (KPD) so a /kp ask that comes before the results waits for this
 // search's bundle too; ctResults always settles it (its bundle, or "none": the plain card).
-const KPB = new Map(), KPD = new Map();
+const KPB = new Lru(500), KPD = new Map();
 export const kpbPut = (names, p) => {
-  for (const k of new Set(names.filter(Boolean))) { const r = KPD.get(k); if (r) { KPD.delete(k); r(p); } KPB.delete(k); KPB.set(k, p); }
-  while (KPB.size > 500) KPB.delete(KPB.keys().next().value);
+  for (const k of new Set(names.filter(Boolean))) { const r = KPD.get(k); if (r) { KPD.delete(k); r(p); } KPB.set(k, p); }
 };
 // audit SB29: a mark the hook never settles (degoog stopped before ctResults: an engine error) expires after 2x
 // RANK_RUN_MS; it used to stay, so every /kp for that name waited RANK_RUN_MS until a later search settled it
@@ -6200,17 +6209,16 @@ export const kpBundle = async (q, plain) => {
 // snippets), memoised by that input (MEANC). Every tab orders the pills and picks the default the same way: the Web
 // tab's shares for the name (MEANW, from its latest Web results) are used on the other tabs and by meanQual; a tab
 // with no Web shares for the name yet uses its own results.
-const MEANC = new Map(), MEANW = new Map();
-const capM = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
+const MEANC = new Lru(2000), MEANW = new Lru(2000);
 export const meanSeed = (n, ms) => { MEANW.delete(n); MEANW.set(n, ms); }; // tests
 const meanKey = (v, rs) => JSON.stringify([(v.alts || []).map((a) => [a.id, a.label, a.desc]), (rs || []).slice(0, 10).map((r) => [stripT(r && r.title), stripT(r && r.snippet)])]);
 export const meanFor = async (n, v, rs, web = true, score = meanScores) => {
   if (!web && MEANW.has(n)) return MEANW.get(n);
   const k = meanKey(v, rs);
   let p = MEANC.get(k);
-  if (!p) { p = Promise.resolve().then(() => score(v, rs)).catch(() => null); MEANC.set(k, p); capM(MEANC, 2000); p.then((x) => { if (!x && MEANC.get(k) === p) MEANC.delete(k); }); }
+  if (!p) { p = Promise.resolve().then(() => score(v, rs)).catch(() => null); MEANC.set(k, p); p.then((x) => { if (!x && MEANC.get(k) === p) MEANC.delete(k); }); }
   const ms = await p;
-  if (ms && web) { MEANW.delete(n); MEANW.set(n, ms); capM(MEANW, 2000); }
+  if (ms && web) { MEANW.set(n, ms); }
   return ms;
 };
 // v247 (task 56, Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
@@ -6263,8 +6271,8 @@ export const fixWith = async (result, query, params, t0 = Date.now()) => {
 // prodWith keeps its run here; the page's own /product ask (when the run missed the results) gets that same run
 // (top 10 with titles, srcFor over the same 6) instead of a second one over its own top 6, so the card no longer
 // depends on which one was quicker. Bounded by RANK_RUN_MS; no run for the search -> the route's own (plain).
-const PRDB = new Map();
-export const prbPut = (q, p) => { const k = String(q || "").trim().toLowerCase(); PRDB.delete(k); PRDB.set(k, p); capM(PRDB, 500); };
+const PRDB = new Lru(500);
+export const prbPut = (q, p) => { const k = String(q || "").trim().toLowerCase(); PRDB.set(k, p); };
 export const prodBundle = async (q, plain) => {
   const p = PRDB.get(String(q || "").trim().toLowerCase());
   if (p) { const j = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(undefined), RANK_RUN_MS); if (t.unref) t.unref(); })]); if (j) return j; }
@@ -6283,7 +6291,7 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
 // Task 69 slice 10 (i): the web page 1 search's own rank run, kept per search (RELB, at most 300). A first load whose
 // reranker missed rankWait has no ctRel/ctAi on the results; the page's /rel ask gets the same run's scores (waited for
 // fully, RANK_RUN_MS) and folds like a reload (which reads AIC) would. Only the hook's call records one (pub).
-const RELB = new Map();
+const RELB = new Lru(300);
 export const relBundle = async (q) => {
   const p = RELB.get(String(q || "").trim().toLowerCase());
   if (!p) return null;
@@ -6310,12 +6318,11 @@ const rankPart = async (result, q, rs, type, pub = "") => {
         const g = { rel: j.s.slice(0, docs.length), best: {} };
         sents.forEach(([i, x], k) => { const v = j.s[docs.length + k]; if (typeof v === "number" && (!g.best[i] || v > g.best[i].p)) g.best[i] = { s: x, p: v }; });
         AIC.set(key, g);
-        if (AIC.size > 500) AIC.delete(AIC.keys().next().value);
         return g;
       })().finally(() => INFL.delete(key));
       INFL.set(key, run);
     }
-    if (pub) { RELB.delete(pub); RELB.set(pub, run.then((g) => (g ? { u: rs.map((r) => r.url), rel: g.rel } : null))); capM(RELB, 300); }
+    if (pub) { RELB.set(pub, run.then((g) => (g ? { u: rs.map((r) => r.url), rel: g.rel } : null))); }
     const wait = rankWait(SPEED.rank);
     got = !wait ? null : await Promise.race([run, new Promise((r) => { const t = setTimeout(() => r(null), wait); if (t.unref) t.unref(); })]);
     if (!got) return;
@@ -6609,7 +6616,7 @@ export const routes = [
     method: "get",
     path: "/needs",
     async handler(req) {
-      const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300), n = await needsFor(q);
+      const q = qOf(new URL(req.url).searchParams), n = await needsFor(q);
       if (!n) return jsonOut({ n: null });
       if (!SHOW_LEARN()) return jsonOut({ n: { ...n, cut: cutNow() } });
       const ar = layoutArms(n, q); // F6: each rule that would act is on or off for this search by its own A/B record
@@ -6621,7 +6628,7 @@ export const routes = [
     // A link opened from the results (M5): {q, k: block kind} -> {ok}
     method: "get",
     path: "/seen",
-    async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(String(p.get("q") || "").trim().slice(0, 300), String(p.get("k") || "")) }); },
+    async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(qOf(p), String(p.get("k") || "")) }); },
   },
   {
     // Answer card in a shape (M4): body {q, k: steps|compare|timeline|chart, r: [{t, s, u}]} -> {a: shaped answer or null}
@@ -6680,7 +6687,7 @@ export const routes = [
     path: "/fix",
     async handler(req) {
       const u = new URL(req.url);
-      const q = (u.searchParams.get("q") || "").slice(0, 200);
+      const q = qOf(u.searchParams);
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
@@ -6700,7 +6707,7 @@ export const routes = [
     method: "get",
     path: "/qs",
     async handler(req) {
-      const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
+      const q = qOf(new URL(req.url).searchParams);
       let qs = [], sc = null;
       try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
       // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
@@ -6720,7 +6727,7 @@ export const routes = [
       if (!relayPathOk(path)) return new Response("bad path", { status: 400 });
       const post = j.method === "POST";
       try {
-        const r = await fetch(`http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`, { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
+        const r = await fetch(selfUrl(path), { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
         return jsonOut({ status: r.status, type: r.headers.get("content-type") || "", text: await r.text() });
       } catch (e) {
         return new Response(JSON.stringify({ status: 502, type: "text/plain", text: String(e) }), { headers: { "Content-Type": "application/json" } });
@@ -6767,7 +6774,7 @@ export const routes = [
     path: "/product",
     // Product panel (M6): ?q=search&u=top result addresses (| separated, at most 6) -> {v: merged product or null}
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").trim().slice(0, 300);
+      const sp = new URL(req.url).searchParams, q = qOf(sp);
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
@@ -6808,7 +6815,7 @@ export const routes = [
     method: "get",
     path: "/rel",
     async handler(req) {
-      const g = await relBundle((new URL(req.url).searchParams.get("q") || "").slice(0, 300));
+      const g = await relBundle(qOf(new URL(req.url).searchParams));
       return jsonOut({ r: g ? g.u.map((u, i) => [u, g.rel[i]]).filter((x) => typeof x[1] === "number") : null });
     },
   },
@@ -6824,7 +6831,7 @@ export const routes = [
     method: "get",
     path: "/kp",
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100), id = sp.get("id") || "";
+      const sp = new URL(req.url).searchParams, q = qOf(sp), id = sp.get("id") || "";
       return jsonOut({ kp: id ? await kpById(id) : await kpBundle(q, () => kpFor(q)) });
     },
   },
@@ -6845,7 +6852,7 @@ export const routes = [
     method: "get",
     path: "/ctx",
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100);
+      const sp = new URL(req.url).searchParams, q = qOf(sp);
       let p = []; try { p = JSON.parse(sp.get("p") || "[]"); } catch {}
       p = Array.isArray(p) ? p.map((x) => String(x || "").slice(0, 200)).filter(Boolean).slice(0, 16) : [];
       const kp = q && p.length ? await kpFor(q) : null;
@@ -6856,7 +6863,7 @@ export const routes = [
     method: "get",
     path: "/sports",
     async handler(req) {
-      const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 100);
+      const q = qOf(new URL(req.url).searchParams);
       return jsonOut({ g: await sportsFor(q) });
     },
   },
@@ -6991,7 +6998,7 @@ export const routes = [
     // M4: a page you kept twice for these words, for the search box's suggestions while you type them (on only)
     method: "get",
     path: "/refind",
-    handler: (req) => jsonOut(persRefind(new URL(req.url).searchParams.get("q") || "")),
+    handler: (req) => jsonOut(persRefind(qOf(new URL(req.url).searchParams))),
   },
   {
     // Personalized results (M1): a result opened / back on the results, from the page; kept only when it's on
@@ -7014,7 +7021,7 @@ export const routes = [
     // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
-    async handler(req) { const b = await bodyOf(req); const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
+    async handler(req) { const b = await bodyOf(req); const q = qOf(new URL(req.url).searchParams); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
   },
   {
     // Page-load timings from the page (milliseconds only), last 60 kept in perf.json for the installer's self-check
@@ -7437,7 +7444,7 @@ const RKL = 13;
 const rkNew = () => ({ nav: Array(RKL).fill(0), item: Array(RKL).fill(0), info: Array(RKL).fill(0) });
 // per kind: [0 n, 1 spN, 2 sp, 3 dg, 4 dgSp, 5 vote, 6 bingN, 7 bing, 8 pgN, 9 pg, 10 box, 11 pgDg, 12 hid]
 export const RK = rkNew(), RKP = rkNew();
-const RKC = new Map(); // normalized search -> {k, key, dg, t}: what the page's report is checked against (last 40, 10 min)
+const RKC = new Lru(40); // normalized search -> {k, key, dg, t}: what the page's report is checked against (last 40, 10 min)
 const rkKey = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^(www|m)\./, "") + x.pathname.replace(/\/$/, "")).toLowerCase(); } catch { return ""; } };
 const rkWiki = (u) => { try { const x = new URL(u); return /(^|\.)wikipedia\.org$/i.test(x.hostname) && x.pathname.startsWith("/wiki/") ? decodeURIComponent(x.pathname.slice(6)) : ""; } catch { return ""; } };
 const rkHost = (u) => { try { return "@" + new URL(u).hostname.replace(/^(www|m)\./, "").toLowerCase(); } catch { return ""; } };
@@ -7486,7 +7493,6 @@ export const rkAdd = (result, query, params, pre, pk) => {
   if (bing.length >= 3) { C[6]++; if (top3(bing, t)) C[7]++; }
   if (pk !== "probe") {
     RKC.set(rkNorm(q), { k: t.k, key: t.key, dg, t: Date.now() });
-    if (RKC.size > 40) RKC.delete(RKC.keys().next().value);
   }
   try { ctrSave(); } catch {}
 };
@@ -7601,7 +7607,7 @@ export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNe
 export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
 const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
 const measSearch = async (q, type) => {
-  const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/search?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
+  const r = await fetch(`${selfUrl("/api/search")}?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) return { status: r.status };
   return { status: 200, j: await r.json() };
 };
@@ -7746,8 +7752,8 @@ export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.
 
 const MT_ENGINE = /video|youtube|crossref|openalex|pubmed|semantic|arxiv|europe.?pmc|(?:^|[-_ ])core(?:[-_ ]|$)/i;
 const MT_MAX = 4000, MT_BIG = 3_000_000;
-const MTV = new Map(); // video address key -> { ch, t }
-const MTS = new Map(); // paper title key -> { j, y, c }
+const MTV = new Lru(MT_MAX); // video address key -> { ch, t }
+const MTS = new Lru(MT_MAX); // paper title key -> { j, y, c }
 const MTN = {}; // status: engine -> { n: results seen, d: with data, shape? }
 
 const mtEnt = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -7785,7 +7791,6 @@ const mtVid = (url, ch, when) => {
   if (c) o.ch = c;
   if (t) o.t = t;
   MTV.set(k, o);
-  if (MTV.size > MT_MAX) MTV.delete(MTV.keys().next().value);
 };
 const mtPaper = (title, journal, year, cites) => {
   const k = mtTitleKey(Array.isArray(title) ? title[0] : title);
@@ -7799,7 +7804,6 @@ const mtPaper = (title, journal, year, cites) => {
   if (Number.isFinite(c) && c >= 0 && (o.c == null || c > o.c)) o.c = c;
   if (!o.j && !o.y && o.c == null) return;
   MTS.set(k, o);
-  if (MTS.size > MT_MAX) MTS.delete(MTS.keys().next().value);
 };
 const mtJson = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const mtArr = (x) => (Array.isArray(x) ? x : []);

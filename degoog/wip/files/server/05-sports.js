@@ -80,7 +80,7 @@ export const pickGame = (events, now = Date.now()) => {
   if (past && now - past.t < 2 * 86400000) return past.e;
   return (next || past || {}).e || null;
 };
-const _games = new Map();
+const _games = new Lru(500);
 export const sportsFor = async (q, now = Date.now()) => {
   const words = normT(q);
   if (!words || words.split(" ").length > 6) return null;

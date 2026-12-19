@@ -27,8 +27,8 @@ export const shapeParse = (k, txt, nres) => {
 };
 const resText = (rs) => rs.map((r, i) => `${i + 1}. ${cell(r.t, 200)} (${(() => { try { return new URL(r.u).hostname.replace(/^www\./, ""); } catch { return ""; } })()}): ${cell(r.s, 400)}`).join("\n");
 const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t: String((r && r.t) || ""), s: String((r && r.s) || ""), u: /^https?:\/\//.test(String((r && r.u) || "")) ? String(r.u) : "" })).filter((r) => r.t && r.u);
-const SHC = new Map();
-const cached = (k, run) => { if (SHC.has(k)) return SHC.get(k); const p = run().then((v) => { if (v === undefined) SHC.delete(k); return v; }); SHC.set(k, p); if (SHC.size > 500) SHC.delete(SHC.keys().next().value); return p; };
+const SHC = new Lru(500);
+const cached = (k, run) => { if (SHC.has(k)) return SHC.get(k); const p = run().then((v) => { if (v === undefined) SHC.delete(k); return v; }); SHC.set(k, p); return p; };
 export const shapeFor = (q, k, rs) => (!SHAPE_SYS[k] || rs.length < 2 ? Promise.resolve(null) : cached(`s|${k}|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
   const t = await aiAsk([{ role: "system", content: SHAPE_HEAD + SHAPE_SYS[k] }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 700);
   return t == null ? undefined : shapeParse(k, t, rs.length); // no model answer: not cached
@@ -249,7 +249,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
 // asked side by side with the reranker and waited for no longer than CH_WAIT_MS (a late answer fills the cache for
 // the next look). result.results[i].ctCh = channel name -> inline.js keeps it (__ctCHW) for the page's stacking.
 // task 44: 1200 -> 250 ms (the Videos hook's p50 was this wait); most channels now come with the engines' answers (18)
-const CH_WAIT_MS = 250, CHC = new Map();
+const CH_WAIT_MS = 250, CHC = new Lru(5000);
 export const ytId = (u) => {
   try {
     const x = new URL(u), h = x.hostname.replace(/^(?:www|m|music)\./, "");
@@ -269,7 +269,6 @@ const chOf = (id, get) => {
     return n;
   });
   CHC.set(id, p);
-  if (CHC.size > 5000) CHC.delete(CHC.keys().next().value);
   return p;
 };
 // Task 69: `also` = the rest of the results hook (rank + widen). While it still runs, waiting costs nothing, so channels
@@ -561,10 +560,9 @@ export const kpMake = (v, rc, ms) => {
 };
 // __ctPre (before the engines) marks the name pending (KPD) so a /kp ask that comes before the results waits for this
 // search's bundle too; ctResults always settles it (its bundle, or "none": the plain card).
-const KPB = new Map(), KPD = new Map();
+const KPB = new Lru(500), KPD = new Map();
 export const kpbPut = (names, p) => {
-  for (const k of new Set(names.filter(Boolean))) { const r = KPD.get(k); if (r) { KPD.delete(k); r(p); } KPB.delete(k); KPB.set(k, p); }
-  while (KPB.size > 500) KPB.delete(KPB.keys().next().value);
+  for (const k of new Set(names.filter(Boolean))) { const r = KPD.get(k); if (r) { KPD.delete(k); r(p); } KPB.set(k, p); }
 };
 // audit SB29: a mark the hook never settles (degoog stopped before ctResults: an engine error) expires after 2x
 // RANK_RUN_MS; it used to stay, so every /kp for that name waited RANK_RUN_MS until a later search settled it
@@ -586,17 +584,16 @@ export const kpBundle = async (q, plain) => {
 // snippets), memoised by that input (MEANC). Every tab orders the pills and picks the default the same way: the Web
 // tab's shares for the name (MEANW, from its latest Web results) are used on the other tabs and by meanQual; a tab
 // with no Web shares for the name yet uses its own results.
-const MEANC = new Map(), MEANW = new Map();
-const capM = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
+const MEANC = new Lru(2000), MEANW = new Lru(2000);
 export const meanSeed = (n, ms) => { MEANW.delete(n); MEANW.set(n, ms); }; // tests
 const meanKey = (v, rs) => JSON.stringify([(v.alts || []).map((a) => [a.id, a.label, a.desc]), (rs || []).slice(0, 10).map((r) => [stripT(r && r.title), stripT(r && r.snippet)])]);
 export const meanFor = async (n, v, rs, web = true, score = meanScores) => {
   if (!web && MEANW.has(n)) return MEANW.get(n);
   const k = meanKey(v, rs);
   let p = MEANC.get(k);
-  if (!p) { p = Promise.resolve().then(() => score(v, rs)).catch(() => null); MEANC.set(k, p); capM(MEANC, 2000); p.then((x) => { if (!x && MEANC.get(k) === p) MEANC.delete(k); }); }
+  if (!p) { p = Promise.resolve().then(() => score(v, rs)).catch(() => null); MEANC.set(k, p); p.then((x) => { if (!x && MEANC.get(k) === p) MEANC.delete(k); }); }
   const ms = await p;
-  if (ms && web) { MEANW.delete(n); MEANW.set(n, ms); capM(MEANW, 2000); }
+  if (ms && web) { MEANW.set(n, ms); }
   return ms;
 };
 // v247 (task 56, Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
@@ -649,8 +646,8 @@ export const fixWith = async (result, query, params, t0 = Date.now()) => {
 // prodWith keeps its run here; the page's own /product ask (when the run missed the results) gets that same run
 // (top 10 with titles, srcFor over the same 6) instead of a second one over its own top 6, so the card no longer
 // depends on which one was quicker. Bounded by RANK_RUN_MS; no run for the search -> the route's own (plain).
-const PRDB = new Map();
-export const prbPut = (q, p) => { const k = String(q || "").trim().toLowerCase(); PRDB.delete(k); PRDB.set(k, p); capM(PRDB, 500); };
+const PRDB = new Lru(500);
+export const prbPut = (q, p) => { const k = String(q || "").trim().toLowerCase(); PRDB.set(k, p); };
 export const prodBundle = async (q, plain) => {
   const p = PRDB.get(String(q || "").trim().toLowerCase());
   if (p) { const j = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(undefined), RANK_RUN_MS); if (t.unref) t.unref(); })]); if (j) return j; }
@@ -669,7 +666,7 @@ export const prodWith = (result, q, rs, check = publicUrl) => {
 // Task 69 slice 10 (i): the web page 1 search's own rank run, kept per search (RELB, at most 300). A first load whose
 // reranker missed rankWait has no ctRel/ctAi on the results; the page's /rel ask gets the same run's scores (waited for
 // fully, RANK_RUN_MS) and folds like a reload (which reads AIC) would. Only the hook's call records one (pub).
-const RELB = new Map();
+const RELB = new Lru(300);
 export const relBundle = async (q) => {
   const p = RELB.get(String(q || "").trim().toLowerCase());
   if (!p) return null;
@@ -696,12 +693,11 @@ const rankPart = async (result, q, rs, type, pub = "") => {
         const g = { rel: j.s.slice(0, docs.length), best: {} };
         sents.forEach(([i, x], k) => { const v = j.s[docs.length + k]; if (typeof v === "number" && (!g.best[i] || v > g.best[i].p)) g.best[i] = { s: x, p: v }; });
         AIC.set(key, g);
-        if (AIC.size > 500) AIC.delete(AIC.keys().next().value);
         return g;
       })().finally(() => INFL.delete(key));
       INFL.set(key, run);
     }
-    if (pub) { RELB.delete(pub); RELB.set(pub, run.then((g) => (g ? { u: rs.map((r) => r.url), rel: g.rel } : null))); capM(RELB, 300); }
+    if (pub) { RELB.set(pub, run.then((g) => (g ? { u: rs.map((r) => r.url), rel: g.rel } : null))); }
     const wait = rankWait(SPEED.rank);
     got = !wait ? null : await Promise.race([run, new Promise((r) => { const t = setTimeout(() => r(null), wait); if (t.unref) t.unref(); })]);
     if (!got) return;
