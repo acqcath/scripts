@@ -1,8 +1,8 @@
 # degoog status
 
-Updated Sat 09:43 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 09:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
-PC last posted Sat 09:20 ET, version v380.
+PC last posted Sat 09:44 ET, version v381.
 
 ## Needs you
 
@@ -10,11 +10,10 @@ Nothing.
 
 ## Running now
 
-Nothing running.
+- Task 142: AUDIT FIX 11b/11 (split from task 120, after task 127's removals land, as PLAN.md U11 says 'do after…. Started Sat 09:44 ET, done by about Sat 09:57 ET.
 
 ## Queued next
 
-- **audit** · task 142 (ready): AUDIT FIX 11b/11 (split from task 120, after task 127's removals land, as PLAN.md U11 says 'do after…
 - **audit** · task 143 (ready): AUDIT FIX 5c/11 (rest of task 127; v374 shipped R5 answers.js snippet pickers + meaningPick/kpLine + core…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
@@ -39,7 +38,7 @@ Nothing running.
 
 ## PC
 
-Last status post Sat 09:20 ET, version v380.
+Last status post Sat 09:44 ET, version v381.
 
 ## Measurements
 
