@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 01:23 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 01:24 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -10,8 +10,7 @@ Nothing.
 
 - Task 138: [audit] ctl.sh + PC feed: flag a dead PC job. Dec 11-19 job.ps1 failed to parse (line 264 missing ')', fixed…. Started Sat 01:23 ET, done by about Sat 01:40 ET.
 - Task 128: Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…. Started Sat 01:22 ET, done by about Sat 01:40 ET.
-- Task 119: AUDIT FIX 10/11, PC job and build: B10, U9, U10, P4. Details: degoog/wip/audit/PLAN.md ids + their…. Started Sat 01:22 ET, done by about Sat 01:39 ET.
-- Task 82: Task 76 part 2 (v284 shipped the measuring + the first two predicted pieces). Read feed spd.pred once 30+…. Started Sat 01:22 ET, done by about Sat 01:39 ET.
+- Task 119: AUDIT FIX 10/11, PC job and build: B10, U9, U10, P4. Details: degoog/wip/audit/PLAN.md ids + their…. Started Sat 01:22 ET, done by about Sat 01:40 ET.
 
 ## Queued next
 
@@ -34,6 +33,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Sat 01:40 ET · v368 · task 82: feed v368 spd.pred web|pc n67, web|phone n54: (a) no class has mRate>=0.9 with shMean>8 (pc num 1/0px, long 1/5px; phone name 0.85/47px, its shMean counts unpredicted offsets, tPred 13/43); (b) top…
 - Fri 17:20 ET · v368 · task 136: cost $0.47 sonnet-5-5, 18 req, 40% before first edit
 - Fri 17:04 ET · v367 · task 135: PC probe for task 134: server/21-llm134.js + setup.sh loop, feed probe.m134; Inkling 2 Mini and Qwen4-35B-A3B on the 20 recorded prompts; task 134 now waits on probe.m134.st=done
 - Fri 16:58 ET · v366 · task 118: U12: palette literals to tokens, one source-line rule, --ct-desc-pc/phone merged into --ct-b, one primary pill, glance extra rows marked in JS; P5 measured: custom.css 146549 -> 146190 B, minified…
@@ -41,7 +41,6 @@ Nothing.
 - Fri 14:58 ET · v364 · task 130: cost $0.78 sonnet-5-5, 39 req, 26% before first edit
 - Fri 14:42 ET · v363 · task 123: own OpenAI-compatible AI client as Settings fields aiBase/aiModel/aiKey/aiTimeout, no thinking, replaces reading ai-summary's provider code; panel/prompt/installer-off split to task 132
 - Fri 13:50 ET · v362 · task 131: FEATURES.md: 26 features, each with does / always true / where / guard, Gap none; test/features.test.js fails on a missing file, name, guard test or an unlisted module
-- Fri 06:35 ET · v360 · task 116: P1: kernelWidth memo per vec Map, log parsed incrementally: 20 persModel 507 -> 29 ms; the width still uses the whole history, the 'future' fix left as is. P2 dropped: productFor's page reads also…
 
 ## PC
 
