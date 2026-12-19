@@ -1,8 +1,8 @@
 # degoog status
 
-Updated Sat 02:26 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 02:28 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
-PC last posted Sat 02:19 ET, version v375.
+PC last posted Sat 02:27 ET, version v376.
 
 ## Needs you
 
@@ -10,13 +10,12 @@ Nothing.
 
 ## Running now
 
-Nothing running.
+- Task 133: AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…. Started Sat 02:28 ET, done by about Sat 02:33 ET.
 
 ## Queued next
 
 - **all** · task 139 (ready): Reports that reached an already-shipped reports chat (rule 000; searches left out, ids below go in…
 - **all** · task 140 (ready): More reports that reached the already-shipped chat session_01F1Z6BAf4CApk3D3wwtWCQi (see task 139 (h);…
-- **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
 - **audit** · task 141 (ready): AUDIT FIX 10b (rest of task 119, which shipped M1 M4 M10 M11 M12 M18 M20 M21): M19 one three-route reader…
 - **audit** · task 142 (ready): AUDIT FIX 11b/11 (split from task 120, after task 127's removals land, as PLAN.md U11 says 'do after…
 - **audit** · task 143 (ready): AUDIT FIX 5c/11 (rest of task 127; v374 shipped R5 answers.js snippet pickers + meaningPick/kpLine + core…
@@ -43,7 +42,7 @@ Nothing running.
 
 ## PC
 
-Last status post Sat 02:19 ET, version v375.
+Last status post Sat 02:27 ET, version v376.
 
 ## Measurements
 
