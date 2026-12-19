@@ -1248,10 +1248,10 @@ export const ldGlance = (d, q) => {
 // No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
-const meanWords = (t) => new Set(txtWords(t).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
+export const meanWords = (t) => new Set(txtWords(t).filter((w) => w.length > 1 && !MEAN_STOP.has(w) && !/^\d+$/.test(w)).map(meanFold));
 // Wikipedia's primary topic for the name: its article is titled with the name alone, no "(qualifier)" (editors give
 // that title to the meaning most readers want, from page views and links)
-const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
+export const prim = (a) => !!a.wiki && !/\(/.test(a.wiki) && [...meanWords(a.wiki)].join(" ") === [...meanWords(a.label)].join(" ");
 // v194 chips (the user: no single-word guessing): Wikipedia's own "(qualifier)" when the article has one, else
 // Wikidata's short description shortened to fit: whole words up to CHIP_MAX characters (36 at the chip's 14 px is
 // ~250 px, so on a 390 px phone the next chip still shows and the row reads as scrollable), dates in brackets dropped
