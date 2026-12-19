@@ -248,7 +248,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (863 lines)
+## server/07-typo.js (884 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -274,50 +274,52 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `accept` :167
   - `dist` :181
   - `bingBackoff` :199
-  - `suggestions` :201
-  - `suggestions0` :211
-  - `skip` :245
-  - `bingFix` :248
-  - `edits` :280
-  - `byLen` :294
-  - `within2` :305
-  - `near2` :321
-  - `slip` :338
-  - `localFix` :348
-  - `sk` :461
-  - `soundAlike` :466
-  - `segment` :476
-  - `CONF` :489
-  - `realWord` :497
-  - `broken` :515
-  - `questions` :516
-  - `check` :545
-  - `forceFix` :553
-  - `check0` :582
-  - `fixFor` :622
-  - `keyNear` :633
-  - `slipCands` :634
-  - `knownW` :647
-  - `sugFor` :649
-  - `webSlip` :650
-  - `slipFix` :668
-- **What you meant, read from the results (v189)** :682
-  - `relKeep` :697
-  - `keepOnce` :703
-  - `MW` :704
-  - `nearMeant` :705
-  - `meantCommon` :711
-  - `meantDocs` :713
-  - `meantFrom` :719
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :736
-  - `gspOk` :748
-  - `gspFrom` :763
-  - `gspPut` :780
-  - `gspGet` :791
-  - `_gspClear` :792
-  - `gspWhy` :794
-  - `gspBacked` :797
-  - `meantSwap` :826
+  - `_typoSug` :202
+  - `suggestions` :203
+  - `suggestions0` :214
+  - `skip` :248
+  - `bingFix` :251
+  - `edits` :283
+  - `byLen` :297
+  - `within2` :308
+  - `near2` :324
+  - `slip` :341
+  - `localFix` :351
+  - `sk` :464
+  - `soundAlike` :469
+  - `segment` :479
+  - `CONF` :492
+  - `realWord` :500
+  - `broken` :518
+  - `questions` :519
+  - `check` :548
+  - `forceFix` :556
+  - `check0` :585
+  - `fixFor` :634
+  - `_typoCheck` :635
+  - `keyNear` :646
+  - `slipCands` :647
+  - `knownW` :660
+  - `sugFor` :662
+  - `webSlip` :663
+  - `slipFix` :681
+- **What you meant, read from the results (v189)** :695
+  - `relKeep` :710
+  - `keepOnce` :716
+  - `MW` :717
+  - `nearMeant` :718
+  - `meantCommon` :724
+  - `meantDocs` :726
+  - `meantFrom` :732
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :749
+  - `gspOk` :761
+  - `gspFrom` :776
+  - `gspPut` :793
+  - `gspGet` :804
+  - `_gspClear` :805
+  - `gspWhy` :807
+  - `gspBacked` :810
+  - `meantSwap` :839
 
 ## server/08-vision.js (222 lines)
   - `_setVis` :6

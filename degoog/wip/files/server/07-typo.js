@@ -198,9 +198,12 @@ const _sug = new Lru(2000), _sugRun = new Map();
 const down = { bing: { until: 0, n: 0 }, ddg: { until: 0, n: 0 } };
 export const bingBackoff = (n) => Math.min(60000 * 2 ** Math.max(0, n - 1), 3600000);
 const SUG_BUDGET = 2000;
+let _sugMock = null; // tests: (q) -> the engines' suggestions
+export const _typoSug = (f) => { _sugMock = f; _sug.clear(); _fix.clear(); };
 const suggestions = (q) => {
   const key = norm(q);
   if (!key) return Promise.resolve([]);
+  if (_sugMock) return Promise.resolve(_sugMock(key));
   const hit = _sug.get(key);
   if (hit && Date.now() - hit.t < (hit.s.length ? 86400000 : 600000)) return Promise.resolve(hit.s);
   if (_sugRun.has(key)) return _sugRun.get(key);
@@ -605,6 +608,15 @@ const check0 = async (q) => {
   // Sure enough to change the search only for clear slips. A short word changed by an added or missing letter
   // ("mx" -> "max") or a key-mash ("dfsdf") could be meant, so it's searched as typed with "Did you mean" instead
   if (r.fix && r.fix !== qn && !forceFix(qn, r.fix)) r = { fix: null, words: r.words || [], dym: r.fix, via: r.via };
+  // Task 149 (Alex 2026-12-19, autocorrect rethink option 1): the typed search is replaced before searching only on a
+  // strong signal: the suggestion engines agree with the fix (their own suggestion is the fix: bing-suggest; they know
+  // the slip-free spelling and not the typed one: web-slip; or they know the fixed search as one people type: checked
+  // here for a word-list fix). A word-list fix the engines don't back is searched as typed with "Did you mean", and
+  // the results decide (meantSwap: almost no results for the typed search, the results' own word, Google's correction)
+  if (r.fix && r.fix !== qn && r.via === "local") {
+    const f = r.fix, s2 = (await suggestions(f)).map(norm);
+    if (!s2.some((s) => s === f || s.startsWith(`${f} `))) { r = { fix: null, words: r.words || [], dym: f, via: r.via }; MEANT.loc++; }
+  }
   // Real words in the wrong place are only ever offered ("Did you mean"), and only when the suggestion engines know the
   // swapped search as one people type (the web is the referee), or, with no answer from them, when it reads 300x better
   if (!r.fix && !r.dym) {
@@ -620,6 +632,7 @@ const check0 = async (q) => {
   return r;
 };
 const fixFor = async (q) => (await check(q)).fix;
+export const _typoCheck = (q) => check(q); // tests
 
 // ===== v272: keyboard slips the web knows (⚑ 1796881522305: an app name with one stray key, and the results were pages about
 // something else entirely) =====
@@ -688,7 +701,7 @@ const slipFix = async (qn, r, sl) => {
 // with "Search instead" one tap away. A niche real word stays: when the results use it themselves, nothing changes.
 // The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
 export const KEPT = new Set();
-export const MEANT = { n: 0, sw: 0, kept: 0, gn: 0, g: 0, gsw: 0, gk: "" }; // g*: task 75 (Google's correction)
+export const MEANT = { n: 0, sw: 0, kept: 0, gn: 0, g: 0, gsw: 0, gk: "", loc: 0, few: 0 }; // g*: task 75 (Google's correction); loc/few: task 149
 // v210 (NEXT task 13c, Alex: "not sure if i really need this"): related searches judged from use. n = page-1 Web
 // searches that got related searches, click = searches that came from tapping one (saved in counters.json, tag rel)
 export const REL = { n: 0, click: 0 };
@@ -822,7 +835,7 @@ export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
   return changed ? b.join(" ") : null;
 };
 // The results hook's part: the search run again as meant (no longer than MEANT_MS), result.ctMeant for the page's line
-const MEANT_MS = 3000;
+const MEANT_MS = 3000, FEW_N = 2; // FEW_N: task 149, "almost no results"
 export const meantSwap = async (result, query, params, hs) => {
   const type = mtType(params), qn = norm(query);
   if (!hs || !result || !Array.isArray(result.results) || type !== "web" || Number((params && params.page) || 1) > 1 || !qn || skip(qn) || KEPT.has(qn)) return;
@@ -832,16 +845,24 @@ export const meantSwap = async (result, query, params, hs) => {
   const gw = {};
   if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } } // task 75
   else gw.why = "res"; // the results alone said it
+  // Task 149: a "Did you mean" whose typed search found (almost) nothing is searched as meant (the strong signal after
+  // searching). The typo check started before the engines (server/11 __ctPre), so it is normally in hand already
+  if (!m && result.results.length <= FEW_N) {
+    let c = _fix.get(qn);
+    if (!c) { const cap = new Promise((ok) => { const t = setTimeout(() => ok(null), 1000); if (t.unref) t.unref(); }); c = await Promise.race([check(query).catch(() => null), cap]); }
+    if (c && !c.fix && c.dym && norm(c.dym) !== qn) { m = norm(c.dym); via = "few"; }
+  }
   GSPW.set(qn, gw.why || "");
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
   const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);
-  if (!r2 || !Array.isArray(r2.results) || r2.results.length < 3) return;
+  if (!r2 || !Array.isArray(r2.results) || r2.results.length < 3 || (via === "few" && r2.results.length <= result.results.length)) return;
   result.results = r2.results;
   if (r2.engineTimings) result.engineTimings = r2.engineTimings;
   result.ctMeant = { q: qn, to: m };
   MEANT.sw++;
   if (via === "google") MEANT.gsw++;
+  if (via === "few") MEANT.few++;
   _fix.set(qn, { fix: m, words: [], via }); // the next look (a reload, another tab) is fixed before searching
 };
 
