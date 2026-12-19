@@ -41,5 +41,20 @@ assert ctl.job_stale({"job": {"at": "2026-12-11T07:00:00Z", "lanes": []}}, post)
 assert "no PC-job stamp" in ctl.job_stale({"ver": "v353"}, post)
 assert ctl.job_stale({"job": {"at": "junk", "lanes": ["2026-12-18T22:00:00 x"]}}, post) is None
 
+# task 144: STATUS.md shows the same check (status.job_dead, one copy) on top of Needs you + the PC's last post
+dead = {"job": {"at": "2026-12-11T07:00:00Z"}, "ver": "v400"}
+_feed = S.feed
+S.feed = lambda no_net: {"time": post, "ver": "v400", "dead": S.job_dead(dead, post)}
+md = S.build()
+assert "PC last posted" in md and "v400" in md.split("## Needs you")[0], md[:600]
+top = md.split("## Needs you")[1].strip().splitlines()[0]
+assert top.startswith("- The PC job stopped since ") and "h older" in top, top
+S.feed = lambda no_net: {}
+top = S.build().split("## Needs you")[1].strip().splitlines()[0]
+assert top.startswith("- The PC has stopped posting"), top
+S.feed = lambda no_net: {"time": post, "ver": "v400", "dead": None}
+assert "PC job stopped" not in S.build() and "stopped posting" not in S.build()
+S.feed = _feed
+
 assert os.path.getsize(os.path.join(here, "..", "CONTROL.md")) < 3500, "CONTROL.md grew: move detail to CONTROL-MORE.md"
 print("ctl ok")
