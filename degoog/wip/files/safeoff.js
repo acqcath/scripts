@@ -110,11 +110,13 @@ if (AK && store[AK] && typeof store[AK] === "object" && (store[AK].questionMarkO
 }
 // Task 122 (Alex 2026-12-11: "can ours do better, so I can drop them?"): degoog's built-in and store plugins that our own
 // cards now cover are switched off here, like the engine rules above (degoog's "disabled" setting; the Settings list then
-// shows only what is used). Per-plugin reasons: NOTES.md "Built-in plugins". Kept on purpose: At a Glance and AI Summary
-// (the AI's model/provider settings are read by server/09-flags and 05-sports), No-JS page (not asked).
+// shows only what is used). Per-plugin reasons: NOTES.md "Built-in plugins". Task 128: At a Glance off too (its box was
+// already hidden by custom.css, yet it fetched a result's page on every search; a real-degoog run with it off kept
+// #at-a-glance in place, our cards in it and store slots placed in it). Kept on purpose: AI Summary (its panel is still
+// the AI spot's text until task 132 builds ours), No-JS page (not asked).
 // [folder name in data/plugins or built-in id, kind]: store plugins are found by folder (any prefix), built-ins by fixed id
 const OFF = [["define", "command"], ["time", "command"], ["weather", "command"], ["math-slot", "slot"]];
-const OFF_BUILTIN = ["uuid-command", "ip-command", "speedtest-command", "help-command", "wikipedia-slot"];
+const OFF_BUILTIN = ["uuid-command", "ip-command", "speedtest-command", "help-command", "wikipedia-slot", "at-a-glance-slot"];
 const offIds = [...OFF_BUILTIN];
 let pdirs = [];
 try { pdirs = fs.readdirSync(`${DATA}/plugins`, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch {}

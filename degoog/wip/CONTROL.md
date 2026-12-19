@@ -35,6 +35,5 @@ next message; if refused then too, end with the bold line "**to start it now, se
 ## PC sign-in (only when needsPc has a `signin` note)
 Last line: "**open <URL>, sign in, and paste the code it shows here**". A message that is that code (`xxxx#yyyy`): post
 at once, nothing else: `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q`; ~2 min later run
-ctl.sh `--peek`: note still there = rejected, restate its fresh URL. No or old URL and Alex asks:
-`curl -s -d signin <same topic>`, then ctl.sh `--peek` a minute later.
-ctl.sh feed key lines: see CONTROL-MORE.md "Feed key".
+ctl.sh `--peek`: note still there = rejected, restate its fresh URL. No or old URL: CONTROL-MORE.md "Feed key".
+Feed key lines from ctl.sh ("not pinned yet", "several signers"): CONTROL-MORE.md "Feed key".
