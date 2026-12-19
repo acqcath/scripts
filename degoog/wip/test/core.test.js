@@ -2,7 +2,7 @@ import { test, expect } from "bun:test";
 import fs from "node:fs";
 import * as C from "../files/core.js";
 const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
-const HAS_REC = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
+const HAS_RECS = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
 const psl = C.pslParse(fs.readFileSync(new URL("../psl.enc", import.meta.url), "utf8"));
 const R = (u, t = "x") => ({ url: u, title: t });
 
@@ -59,7 +59,7 @@ test("CMU patterns incl. 15213 zip collision", () => {
   expect(C.cmuCourse("15-213 malloc lab", courses).level).toBe(false);
   expect(C.cmuCourse("152134", courses)).toBe(null);
 });
-(HAS_REC ? test : test.skip)("snippet date cleanup", () => {
+(HAS_RECS ? test : test.skip)("snippet date cleanup", () => {
   expect(C.cleanSnippet("Mar 5, 2024 — The keyboard is great for typing.")).toEqual({ date: "Mar 5, 2024", text: "The keyboard is great for typing." });
   expect(C.cleanSnippet("3 days ago · New firmware fixes the bug for everyone.")).toEqual({ date: "3 days ago", text: "New firmware fixes the bug for everyone." });
   expect(C.cleanSnippet("... and then the result ... ...").text).toBe("and then the result …");
@@ -72,9 +72,9 @@ test("CMU patterns incl. 15213 zip collision", () => {
 
 // ===== Page plan, on real recorded searches from the user's server =====
 import zlib from "node:zlib";
-const REC = HAS_REC ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
+const REC = HAS_RECS ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
 const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === "web")).results;
-(HAS_REC ? test : test.skip)("page plan: real 'how to reset airpods' merges copies and folds the 3rd+ per site", () => {
+(HAS_RECS ? test : test.skip)("page plan: real 'how to reset airpods' merges copies and folds the 3rd+ per site", () => {
   const items = rec("how to reset airpods"), ctx = C.listCtx("how to reset airpods", psl);
   const p = C.planPage(items, ctx);
   // Locale copy, m. copy, and a same-title re-upload of the same video on one site
@@ -83,7 +83,7 @@ const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === 
   for (const [site, f] of p.folds) if (!site.startsWith("~")) { expect(p.shown.filter((r) => r.site === site).length).toBe(2); expect(f.after.site).toBe(site); }
   expect(p.folds.get("youtube.com").items.length).toBe(3);
 });
-(HAS_REC ? test : test.skip)("page plan: the search naming a site lifts its cap (mdn, npm, pip, site:)", () => {
+(HAS_RECS ? test : test.skip)("page plan: the search naming a site lifts its cap (mdn, npm, pip, site:)", () => {
   for (const q of ["mdn array map", "npm lodash"]) {
     const p = C.planPage(rec(q), C.listCtx(q, psl));
     const site = q.startsWith("mdn") ? "mozilla.org" : "npmjs.com";
@@ -93,7 +93,7 @@ const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === 
   const p = C.planPage(rec("mdn array map"), C.listCtx("array map site:developer.mozilla.org", psl));
   expect(p.folds.has("mozilla.org")).toBe(false);
 });
-(HAS_REC ? test : test.skip)("page plan: site prefs hide, prefer (no cap, moved up), lower (moved down)", () => {
+(HAS_RECS ? test : test.skip)("page plan: site prefs hide, prefer (no cap, moved up), lower (moved down)", () => {
   const q = "how to reset airpods";
   const p = C.planPage(rec(q), C.listCtx(q, psl, { "youtube.com": "hide", "wikihow.com": "prefer", "apple.com": "lower" }));
   expect(p.shown.some((r) => r.site === "youtube.com")).toBe(false);
@@ -101,7 +101,7 @@ const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === 
   const sites = p.shown.map((r) => r.site);
   expect(sites.slice(-2)).toEqual(["apple.com", "apple.com"]);
 });
-(HAS_REC ? test : test.skip)("page plan: endless-scroll pages share one search (copies on page 2 drop, no folds above)", () => {
+(HAS_RECS ? test : test.skip)("page plan: endless-scroll pages share one search (copies on page 2 drop, no folds above)", () => {
   const items = rec("how to reset airpods"), ctx = C.listCtx("how to reset airpods", psl);
   C.planPage(items.slice(0, 10), ctx);
   const p2 = C.planPage(items.slice(10), ctx);
@@ -209,7 +209,7 @@ test("tidyText: the engines' stray spaces around bolded words go; inch marks, ti
   expect(tidyText('she said,"yes" and left')).toBe('she said,"yes" and left');
 });
 
-(HAS_REC ? test : test.skip)("tab skew on the user's recorded News / Science / Forums searches", async () => {
+(HAS_RECS ? test : test.skip)("tab skew on the user's recorded News / Science / Forums searches", async () => {
   const { tabLow } = await import("../files/core.js");
   const fs = await import("fs");
   const d = JSON.parse(fs.readFileSync(new URL("../rec/tab-searches.json", import.meta.url), "utf8"));
