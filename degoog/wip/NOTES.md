@@ -87,6 +87,8 @@ Code is split by job into modules that build.py concatenates in NN order into ON
 
 ## Moved from QUICKSTART (2026-12-11, verbatim: history, measurements, reference)
 ## Starting tasks without the PC (task 27, 2026-12-07)
+DROPPED 2026-12-09 (CONTROL.md): no GitHub-triggered routine exists; the PC job starts lanes, the control chat is the
+fallback. History below (audit notes 8).
 Lanes can't start chats (create_trigger from a scheduled run: refused by auto mode, probed 21:27 UTC; its schema has no
 GitHub trigger either). So Alex makes ONE GitHub-triggered scheduled task at claude.ai/code/routines (steps: NEXT.md
 Needs Alex; docs code.claude.com/docs/en/routines): fires on a merged PR whose head branch matches `(v|next-t)[0-9].*`

@@ -18,6 +18,8 @@ const setup = (slow = 0) => {
     return new Response(new Uint8Array([0xff, 0xd8, 0xff, seen.length]), { status: 200, headers: { "content-type": "image/jpeg" } });
   } });
   S._thReset();
+  // audit SB24: thumbnails need a public address; the test hosts resolve to one, "*.inside.test" to the home network
+  S._setLookup(async (h) => [{ address: /inside/.test(h) ? "192.168.1.5" : "93.184.216.34" }]);
   return { seen, dir };
 };
 
@@ -78,4 +80,12 @@ test("thumbnails: inline.js patches degoog's real image proxy to ask the plugin 
   const k = out.indexOf("__ctImg"), sig = out.indexOf("verifyProxyUrl(url, sig)"), up = out.indexOf("const headers: Record");
   expect(k > sig && k < up).toBe(true); // after the signature check, before degoog's own fetch
   expect(out.split("__ctImg").length).toBe(2);
+});
+
+test("thumbnails: a picture host that resolves to this machine or the home network is never fetched (audit SB24)", async () => {
+  const { seen } = setup();
+  expect(await S._thFetch("https://cdn.inside.test/a.jpg")).toBe(null);
+  expect(seen.length).toBe(0);
+  expect(await S._thFetch("https://cdn.public.test/a.jpg")).not.toBe(null);
+  S._setLookup(null);
 });

@@ -28,7 +28,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `_sitesIdle` :178
   - `mulberry` :182
 
-## server/02-net.js (23 lines)
+## server/02-net.js (39 lines)
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
@@ -93,7 +93,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpByTitle` :617
   - `kpRun` :631
 
-## server/04-pages.js (514 lines)
+## server/04-pages.js (524 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :7
   - `archFind` :9
@@ -111,42 +111,43 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mainText` :154
   - `privateIp` :164
   - `publicUrl` :165
-- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :175
-  - `pgWords` :190
-  - `pageBlocked` :191
-  - `pbNew` :202
-  - `hostBlocked` :204
-  - `hostSkip` :205
-  - `hostMark` :206
-  - `blkStatus` :218
-  - `_blkReset` :219
-  - `qvFor` :220
-  - `ldNum` :246
-  - `metaTag` :247
-  - `ldImg` :248
-  - `ldOffers` :250
-  - `productFrom` :262
-  - `nameKey` :280
-  - `pgUrl` :287
-  - `listPrice` :288
-  - `shopPrice` :292
-  - `productMerge` :306
-  - `pageHtml` :332
-  - `productFor` :354
-  - `ldFor` :368
-  - `recipeRow` :372
-  - `recipeList` :383
-  - `filmRating` :389
-  - `filmRatings` :399
-  - `productRun` :401
-  - `starLine` :452
-  - `starsFor` :458
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :470
-  - `srcKind` :473
-  - `ago` :484
-  - `num` :485
-  - `srcCard` :486
-  - `srcFor` :496
+  - `_setLookup` :182
+- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :185
+  - `pgWords` :200
+  - `pageBlocked` :201
+  - `pbNew` :212
+  - `hostBlocked` :214
+  - `hostSkip` :215
+  - `hostMark` :216
+  - `blkStatus` :228
+  - `_blkReset` :229
+  - `qvFor` :230
+  - `ldNum` :256
+  - `metaTag` :257
+  - `ldImg` :258
+  - `ldOffers` :260
+  - `productFrom` :272
+  - `nameKey` :290
+  - `pgUrl` :297
+  - `listPrice` :298
+  - `shopPrice` :302
+  - `productMerge` :316
+  - `pageHtml` :342
+  - `productFor` :364
+  - `ldFor` :378
+  - `recipeRow` :382
+  - `recipeList` :393
+  - `filmRating` :399
+  - `filmRatings` :409
+  - `productRun` :411
+  - `starLine` :462
+  - `starsFor` :468
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :480
+  - `srcKind` :483
+  - `ago` :494
+  - `num` :495
+  - `srcCard` :496
+  - `srcFor` :506
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10
@@ -252,7 +253,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :260
   - `seoListStatus` :272
 
-## server/07-typo.js (793 lines)
+## server/07-typo.js (853 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -277,47 +278,51 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `keep` :165
   - `accept` :167
   - `dist` :181
-  - `bingBackoff` :197
-  - `suggestions` :198
-  - `skip` :228
-  - `bingFix` :231
-  - `edits` :263
-  - `slip` :280
-  - `localFix` :290
-  - `sk` :401
-  - `soundAlike` :406
-  - `segment` :416
-  - `CONF` :429
-  - `realWord` :437
-  - `broken` :455
-  - `questions` :456
-  - `check` :485
-  - `forceFix` :493
-  - `check0` :505
-  - `fixFor` :536
-  - `keyNear` :547
-  - `slipCands` :548
-  - `knownW` :561
-  - `sugFor` :563
-  - `webSlip` :564
-  - `slipFix` :583
-- **What you meant, read from the results (v189)** :597
-  - `relKeep` :612
-  - `keepOnce` :618
-  - `MW` :619
-  - `nearMeant` :620
-  - `meantCommon` :626
-  - `meantDocs` :628
-  - `meantFrom` :634
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :651
-  - `gspOk` :665
-  - `gspFrom` :680
-  - `gspPut` :707
-  - `gspGet` :719
-  - `_gspClear` :720
-  - `gspWhy` :722
-  - `gspBacked` :725
-  - `meantSwap` :754
+  - `bingBackoff` :199
+  - `suggestions` :201
+  - `suggestions0` :211
+  - `skip` :245
+  - `bingFix` :248
+  - `edits` :280
+  - `byLen` :294
+  - `within2` :305
+  - `near2` :321
+  - `slip` :338
+  - `localFix` :348
+  - `sk` :461
+  - `soundAlike` :466
+  - `segment` :476
+  - `CONF` :489
+  - `realWord` :497
+  - `broken` :515
+  - `questions` :516
+  - `check` :545
+  - `forceFix` :553
+  - `check0` :565
+  - `fixFor` :596
+  - `keyNear` :607
+  - `slipCands` :608
+  - `knownW` :621
+  - `sugFor` :623
+  - `webSlip` :624
+  - `slipFix` :643
+- **What you meant, read from the results (v189)** :657
+  - `relKeep` :672
+  - `keepOnce` :678
+  - `MW` :679
+  - `nearMeant` :680
+  - `meantCommon` :686
+  - `meantDocs` :688
+  - `meantFrom` :694
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :711
+  - `gspOk` :725
+  - `gspFrom` :740
+  - `gspPut` :767
+  - `gspGet` :779
+  - `_gspClear` :780
+  - `gspWhy` :782
+  - `gspBacked` :785
+  - `meantSwap` :814
 
 ## server/08-vision.js (219 lines)
   - `_setVis` :6
@@ -506,7 +511,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (173 lines)
+## server/11-aiw.js (176 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `numIn` :35
@@ -518,11 +523,11 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwWake` :83
   - `aiwMsgs` :85
   - `aiwRun` :93
-  - `aiwJob` :149
-  - `aiwPoll` :165
-  - `aiwStatus` :172
+  - `aiwJob` :152
+  - `aiwPoll` :168
+  - `aiwStatus` :175
 
-## server/11-rank.js (707 lines)
+## server/11-rank.js (713 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -574,22 +579,22 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctResults0` :499
   - `kpMake` :555
   - `kpbPut` :565
-  - `kpbPend` :569
-  - `kpbOpen` :570
-  - `kpBundle` :573
-  - `capM` :584
-  - `meanSeed` :585
-  - `meanKey` :586
-  - `meanFor` :587
-  - `meanQual` :602
-  - `globalThis.__ctQ` :616
-  - `globalThis.__ctPre` :619
-  - `fixWith` :635
-  - `prbPut` :647
-  - `prodBundle` :648
-  - `prodWith` :653
-  - `relBundle` :667
-  - `rankPart` :673
+  - `kpbPend` :571
+  - `kpbOpen` :576
+  - `kpBundle` :579
+  - `capM` :590
+  - `meanSeed` :591
+  - `meanKey` :592
+  - `meanFor` :593
+  - `meanQual` :608
+  - `globalThis.__ctQ` :622
+  - `globalThis.__ctPre` :625
+  - `fixWith` :641
+  - `prbPut` :653
+  - `prodBundle` :654
+  - `prodWith` :659
+  - `relBundle` :673
+  - `rankPart` :679
 
 ## server/12-routes.js (842 lines)
   - `statusNow` :7
@@ -738,7 +743,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `probeKick` :119
   - `probeStatus` :124
 
-## server/17-thumbs.js (103 lines)
+## server/17-thumbs.js (106 lines)
   - `thDir` :15
   - `thHash` :16
   - `thStat` :17
@@ -746,11 +751,12 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thTrim` :32
   - `thOk` :42
   - `thFetch` :43
-  - `thInner` :66
-  - `thWarm` :68
-  - `thServe` :84
-  - `globalThis.__ctImg` :101
-  - `_thReset` :102
+  - `thInner` :68
+  - `thWarm` :70
+  - `thServe` :86
+  - `globalThis.__ctImg` :103
+  - `_thFetch` :104
+  - `_thReset` :105
 
 ## server/18-meta.js (287 lines)
   - `mtText` :13
@@ -839,7 +845,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `l134Kick` :90
   - `l134Status` :95
 
-## page/01-base.js (271 lines)
+## page/01-base.js (265 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
   - `bridge` :17
@@ -852,23 +858,23 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mediaEarly` :51
   - `fadeIn` :112
   - `edgeRow` :116
-  - `favOf` :133
-  - `lineUp` :140
-  - `urlId` :152
-  - `sgKey` :161
-  - `searchId` :174
-  - `keyURL` :176
-  - `sameSearch` :177
-  - `qRaw` :180
-  - `curQ` :181
-  - `resultUrl` :183
-  - `shaped` :184
-  - `nameLike` :193
-  - `stripTail` :194
-  - `cleanTitle0` :205
-  - `cleanTitle` :249
-  - `readQuery` :252
-  - `junk` :263
+  - `favOf` :127
+  - `lineUp` :134
+  - `urlId` :146
+  - `sgKey` :155
+  - `searchId` :168
+  - `keyURL` :170
+  - `sameSearch` :171
+  - `qRaw` :174
+  - `curQ` :175
+  - `resultUrl` :177
+  - `shaped` :178
+  - `nameLike` :187
+  - `stripTail` :188
+  - `cleanTitle0` :199
+  - `cleanTitle` :243
+  - `readQuery` :246
+  - `junk` :257
 
 ## page/02-list.js (605 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -1668,35 +1674,36 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - Round 5 package card (task 85) :1498
 - Round 5 flight card (task 85) :1515
 
-## vision/app.py (431 lines)
-  - `load` :21
-  - `load_chat` :56
-  - `chat` :95
-  - `rerank` :127
-  - `embed` :150
-  - `fetch` :212
-  - `embed_images` :224
-  - `embed_text` :233
-  - `ensure` :241
-  - `warm` :259
-  - `vram` :275
-  - route GET `/health` :279
-  - `health` :280
-  - `reload_chat` :289
-  - `unpark_after` :295
-  - `chat_park` :300
-  - route POST `/score` :317
-  - `score` :318
-  - route POST `/near` :334
-  - `near` :335
-  - route POST `/rank` :345
-  - `rank` :346
-  - route POST `/embed` :361
-  - `embed_route` :362
-  - route POST `/chat` :376
-  - `chat_route` :377
-  - `chat_stream` :402
-  - `err` :429
+## vision/app.py (449 lines)
+  - `load` :23
+  - `load_chat` :58
+  - `chat` :97
+  - `rerank` :129
+  - `embed` :152
+  - `public_only` :214
+  - `fetch` :230
+  - `embed_images` :242
+  - `embed_text` :251
+  - `ensure` :259
+  - `warm` :277
+  - `vram` :293
+  - route GET `/health` :297
+  - `health` :298
+  - `reload_chat` :307
+  - `unpark_after` :313
+  - `chat_park` :318
+  - route POST `/score` :335
+  - `score` :336
+  - route POST `/near` :352
+  - `near` :353
+  - route POST `/rank` :363
+  - `rank` :364
+  - route POST `/embed` :379
+  - `embed_route` :380
+  - route POST `/chat` :394
+  - `chat_route` :395
+  - `chat_stream` :420
+  - `err` :447
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release ping, a saved ⚑ or next-run.txt; installs after degoog is unused for 15 s and no game runs; sends reports (Issue() puts update problems on the server)

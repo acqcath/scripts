@@ -1,9 +1,11 @@
-# ct-vision: SigLIP 2 image/text embeddings for clean-titles. Two questions, answered fast from a cache:
+# ct-vision: clean-titles' models in one container: SigLIP 2 pictures (/score, /near, below), the reranker (/rank),
+# search embeddings (/embed) and the answer chat (/chat, /chat/park), each described where it is loaded.
+# Pictures, answered fast from a cache:
 #   POST /score {q, urls}  -> how well each image shows the search (0..1, SigLIP's own probability) + timing
 #   POST /near  {url, urls} -> the urls ordered by how alike they look to url
 # Images are fetched once, embedded once (fp16 on the GPU), kept by address (LRU), so the Images row, the Images tab
 # and the preview's related images all reuse the same work. Nothing is stored on disk except the model download.
-import asyncio, heapq, io, json, os, threading, time
+import asyncio, heapq, io, ipaddress, json, os, threading, time
 from collections import OrderedDict
 import httpx, torch
 from PIL import Image
@@ -205,7 +207,23 @@ class PLock:
 clock = PLock()
 lock = asyncio.Lock()   # image model
 rlock = asyncio.Lock()  # reranker
-http = httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.5), follow_redirects=True, limits=httpx.Limits(max_connections=48),
+# audit SB24: picture URLs come from the page and from engines, so every request (redirects too) must go to a public
+# address: a name resolving to this machine, the container network or the home network is refused (kept 10 min per host)
+class NotPublic(Exception): pass
+PUB = {}
+async def public_only(request):
+    h = request.url.host
+    hit = PUB.get(h)
+    if hit is None or time.time() - hit[1] > 600:
+        try:
+            infos = await asyncio.get_running_loop().getaddrinfo(h, None)
+            ok = bool(infos) and all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos)
+        except Exception:
+            ok = False
+        if len(PUB) > 5000: PUB.clear()
+        hit = PUB[h] = (ok, time.time())
+    if not hit[0]: raise NotPublic(h)
+http = httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.5), follow_redirects=True, limits=httpx.Limits(max_connections=48), event_hooks={"request": [public_only]},
                          headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"})
 app = FastAPI()
 

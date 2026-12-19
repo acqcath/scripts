@@ -1,5 +1,5 @@
-// clean-titles v371
-const CT_VER = "v371";
+// clean-titles v372
+const CT_VER = "v372";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2721,19 +2721,13 @@ try {
 // n: its place among what arrives together (custom.css ctEnter: 20 ms apart, the 9th and later together)
 const fadeIn = (e, n = 0) => { if (n) e.style.setProperty("--ct-d", `${Math.min(n, 8) * 20}ms`); e.classList.add("ct-in"); e.addEventListener("animationend", () => { e.classList.remove("ct-in"); e.style.removeProperty("--ct-d"); }, { once: true }); return e; };
 // A sideways row of chips (meanings, related searches; v210 NEXT task 13b: chips ran off the right edge cut mid-word with
-// no sign of more): the side that has more fades out (classes ct-edge-l / ct-edge-r, a CSS mask), and a mouse wheel
-// over a row that can still move that way scrolls it sideways; at its end the page scrolls as usual.
+// no sign of more): the side that has more fades out (classes ct-edge-l / ct-edge-r, a CSS mask). The mouse wheel is
+// 10-panels' sideRow handler (audit B10: a second wheel handler here moved the row twice as far, reproduced headless).
 const edgeRow = (row) => {
   if (!row || row._edge) return row;
   row._edge = true;
   const upd = () => { const max = row.scrollWidth - row.clientWidth; row.classList.toggle("ct-edge-l", row.scrollLeft > 2); row.classList.toggle("ct-edge-r", max > 2 && row.scrollLeft < max - 2); };
   row.addEventListener("scroll", upd, { passive: true });
-  row.addEventListener("wheel", (e) => {
-    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    const max = row.scrollWidth - row.clientWidth;
-    if (max <= 2 || (e.deltaY > 0 && row.scrollLeft >= max - 1) || (e.deltaY < 0 && row.scrollLeft <= 0)) return;
-    e.preventDefault(); row.scrollLeft += e.deltaY;
-  }, { passive: false });
   try { new ResizeObserver(upd).observe(row); } catch {}
   requestAnimationFrame(upd);
   return row;

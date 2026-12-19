@@ -100,9 +100,12 @@ const aiwRun = async (job) => {
     let a = "";
     if (k) job.retry = true;
     if (job.sent == null) job.sent = Date.now() - job.t0; // v332: was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
-    // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
-    if (r.ok) meta = r.meta;
+    // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new.
+    // audit SB26: it only has to agree with the part already passed to the page (raw up to pos); a retry that wrote
+    // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
+    // can't be used (the page only appends) and is counted as rw.div
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
       if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }

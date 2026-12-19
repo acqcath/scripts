@@ -46,6 +46,8 @@ const thFetch = (u) => {
   const p = (async () => {
     const t0 = Date.now();
     try {
+      // audit SB24: thOk only checks the name's shape; a name that resolves to this machine or the home network is refused
+      if (!(await publicUrl(u))) { thStat().fail++; return null; }
       let o = null; try { o = new URL(u).origin + "/"; } catch {}
       const f = _fetch || fetch;
       const r = await f(u, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", ...(o ? { Referer: o } : {}) }, signal: AbortSignal.timeout(8000), redirect: "follow" });
@@ -99,4 +101,5 @@ export const thServe = async (u) => {
   } catch { return null; }
 };
 globalThis.__ctImg = thServe;
+export const _thFetch = (u) => thFetch(u);
 export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.known.clear(); SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 }; };

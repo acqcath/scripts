@@ -168,8 +168,18 @@ export const publicUrl = async (u) => {
   if (!/^https?:$/.test(url.protocol) || url.username || url.password || (url.port && !["80", "443"].includes(url.port))) return false;
   const h = url.hostname.replace(/^\[|\]$/g, "");
   if (/^(?:localhost|.*\.local|.*\.internal|.*\.lan|.*\.home)$/i.test(h)) return false;
-  try { const a = await lookup(h, { all: true }); return a.length > 0 && a.every((x) => !privateIp(x.address)); } catch { return false; }
+  const hit = _pub.get(h);
+  if (hit && Date.now() - hit.t < 600000) return hit.ok;
+  let ok = false;
+  try { const a = await _lookup(h, { all: true }); ok = a.length > 0 && a.every((x) => !privateIp(x.address)); } catch {}
+  if (_pub.size > 2000) _pub.clear();
+  _pub.set(h, { ok, t: Date.now() });
+  return ok;
 };
+// a host's answer is kept 10 minutes (thumbnails ask it per picture, audit SB24); tests swap the resolver
+const _pub = new Map();
+let _lookup = lookup;
+export const _setLookup = (f) => { _lookup = f || lookup; _pub.clear(); };
 const _qv = new Map();
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
 // ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====

@@ -94,6 +94,15 @@ test("aiw: a stream cut mid-answer is asked again and continues after the words 
   srv.stop(true);
 });
 
+test("aiw: a retry that words the unshown part differently is used, not dropped (audit SB26)", async () => {
+  const { srv } = fakeVis((n) => (n === 1 ? ["The main span is 1,280 m long. ", "The tow", { err: "RuntimeError" }] : ["The main span is 1,280 m long. ", "Its towers are 227 m tall."]));
+  const b = { q: "golden gate bridge main span", r: rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.t).toBe("The main span is 1,280 m long. Its towers are 227 m tall."); // v369: the half answer (plus "The tow") was final
+  srv.stop(true);
+});
+
 test("aiw: no model at all = x (the page's Load again), and the job is forgotten so Load again asks afresh", async () => {
   S._setVis("http://localhost:9"); // nothing listens
   const b = { q: "zorbel quillmoss facts", r: rs };
