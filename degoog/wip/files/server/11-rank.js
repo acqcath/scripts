@@ -529,6 +529,8 @@ const ctResults0 = async (result, query, params) => {
   const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
   const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n, kp }; }), wait()]) : null;
   const meanW = kn ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
+  // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
+  const mdP = Promise.race([meanDrop(q, rs, kn ? vP : null, kn ? msP : null), wait()]);
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
@@ -542,12 +544,40 @@ const ctResults0 = async (result, query, params) => {
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? String(q || "").trim().toLowerCase() : ""); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
+    meanCut(result, await mdP); // after the reranker's own reorder, so nothing puts them back
     const side = [kpw, pw].filter(Boolean);
     if (side.length) {
       const held = await Promise.race([Promise.all(side).then(() => false), new Promise((r) => setTimeout(() => r(true), 0))]);
       if (held && p1) SPDS.late++;
     }
   }
+};
+// ⚑ 1797665350225 (Alex 2026-12-19, "hello" showed Adele's song under the marked "salutation or greeting" pill): while
+// the plain search is on (= the meanings row's default pill), results that are another pill's meaning (answers.js
+// meanOther: closest meaning vector + that meaning's own words) leave the results; the pill tap brings them (it is a
+// search of its own). Page 1 uses this search's own lookup and shares; later pages (endless scroll) the name's kept
+// ones (kpPeek, MEANW). A pill's search ("hello Adele song"), one meaning, no shares or a late answer: unchanged.
+// Status `mdrop`: searches that lost one, results dropped.
+export const MDROP = { s: 0, n: 0 };
+export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
+  try {
+    const s = String(q || "").trim(), kn = kpQuery(s);
+    if (!kn || kn.toLowerCase() !== s.toLowerCase() || !rs || !rs.length) return;
+    const n = kn.toLowerCase();
+    const [v, ms] = await Promise.all([vP || kpPeek(kn), msP ? msP.then((x) => x || MEANW.get(n)) : MEANW.get(n)]);
+    if (!v || !Array.isArray(v.alts) || v.alts.length < 2 || !ms) return;
+    const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
+    const nr = await near(v, texts, RANK_WAIT_MS).catch(() => null);
+    const off = meanOther(s, v.alts, ms, texts, nr);
+    return off.size ? new Set([...off].map((i) => rs[i])) : null;
+  } catch { return null; }
+};
+export const meanCut = (result, gone) => {
+  if (!gone || !gone.size || !result || !Array.isArray(result.results)) return;
+  const keep = result.results.filter((r) => !gone.has(r));
+  if (keep.length === result.results.length) return;
+  MDROP.s++; MDROP.n += result.results.length - keep.length;
+  result.results = keep;
 };
 // Task 69: the card bundle as ctResults makes it, by name (kpMake: pure, from the three parts). KPB keeps the latest
 // bundle per name (in flight or done; a newer search for the name replaces it), at most 500 names.

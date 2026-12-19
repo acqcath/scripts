@@ -1848,3 +1848,31 @@ test("B3 + B11: history re-import with fractional times adds nothing; Delete all
   await new Promise((r) => setTimeout(r, 1300));
   expect(fs.existsSync(path.join(dir, "learn.json"))).toBe(false);
 });
+
+test("⚑ 1797665350225: the default meaning pill filters: another pill's results drop, unrelated ones stay", async () => {
+  const srv = await import("../files/index.js"), an = await import("../files/answers.js");
+  const alts = [
+    { id: "Q2", label: "Zorbel", desc: "salutation or greeting", wiki: "Zorbel" },
+    { id: "Q3", label: "Zorbel", desc: "2015 single by Quillan", wiki: "Zorbel (Quillan song)" },
+    { id: "Q4", label: "Zorbel", desc: "British glam rock band", wiki: "Zorbel (band)" },
+  ];
+  const ms = { Q2: 0.5, Q3: 0.4, Q4: 0.1 };
+  const texts = ["Quillan - Zorbel (Official Music Video). Listen here", "ZORBEL magazine. Latest celebrity news", "Zorbel - song and lyrics by Quillan", "Zorbel is a greeting. A salutation used", "Zorbel by Quillan"];
+  // vectors agree with the words: 0, 2 and 4 are the song's
+  expect([...an.meanOther("zorbel", alts, ms, texts, [1, 1, 1, 0, 1])]).toEqual([0, 2, 4]);
+  // the magazine is closest to the song but names none of its words: stays; a vector pointing at the default keeps it
+  expect([...an.meanOther("zorbel", alts, ms, texts, [0, 1, 1, 0, 0])]).toEqual([2]);
+  // /embed down: words alone
+  expect([...an.meanOther("zorbel", alts, ms, texts, null)]).toEqual([0, 2, 4]);
+  // no shares: nothing dropped
+  expect(an.meanOther("zorbel", alts, null, texts, null).size).toBe(0);
+  // the hook: plain search drops, a pill's own search and a one-meaning name stay
+  srv.kpSeed("zorbel", { alts }); srv.meanSeed("zorbel", ms);
+  const rs = texts.map((t) => ({ title: t.split(". ")[0], snippet: t.split(". ")[1] || "", url: "https://x.test/" + t.length }));
+  const near = async () => null;
+  const gone = await srv.meanDrop("zorbel", rs, null, null, near);
+  const result = { results: rs.slice() };
+  srv.meanCut(result, gone);
+  expect(result.results.map((r) => r.title)).toEqual(["ZORBEL magazine", "Zorbel is a greeting"]);
+  expect(await srv.meanDrop("zorbel Quillan song", rs, null, null, near)).toBeFalsy();
+});
