@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 01:37 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 01:39 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 120: AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…. Started Sat 01:39 ET, done by about Sat 01:56 ET.
 - Task 138: [audit] ctl.sh + PC feed: flag a dead PC job. Dec 11-19 job.ps1 failed to parse (line 264 missing ')', fixed…. Started Sat 01:23 ET, done by about Sat 01:40 ET.
 - Task 128: Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…. Started Sat 01:22 ET, done by about Sat 01:40 ET.
 
@@ -15,7 +16,6 @@ Nothing.
 
 - **all** · task 139 (ready): Reports that reached an already-shipped reports chat (rule 000; searches left out, ids below go in…
 - **all** · task 140 (ready): More reports that reached the already-shipped chat session_01F1Z6BAf4CApk3D3wwtWCQi (see task 139 (h);…
-- **audit** · task 120 (ready): AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…
 - **audit** · task 127 (ready): AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…
 - **audit** · task 129 (ready): AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…
 - **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
@@ -44,7 +44,7 @@ Nothing.
 
 ## PC
 
-Last status post Sat 01:22 ET, version v368.
+Last status post Sat 01:38 ET, version v369.
 
 ## Measurements
 
@@ -52,4 +52,4 @@ The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).
 
 - probe.m134: `{"v":1,"st":"rec 20/20","rec":20,"ref":{"hf":{"n":20,"tps":[40.9,56.3],"first":[56,64],"wps":30.9,"s":64,"d":3,"pass":95.3},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null,"pass":null}},"rows":[{"m":"inkling2mini","st":"-","n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null,"pass":null,"args":"-ngl 999 --n-cpu-moe 6 -fa on"},{"m":"qwen4-35b-a3b","st":"-","n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null,"pass":null,"args":"-ngl 999 --n-cpu-moe 24 -fa on -ot per_layer_token_embd=CPU --reasoning off"}]}`
 - probe.m75: `{"v":"v2","n":38,"ok":30,"g":6,"gb":{"recieve pakage":"t3c6:recieve","restraunt near":"t0c1:restraunt","dyabeetus diet":"t8c0:dyabeetus","loose weight f":"common:loose","where to by sh":"short:by"},"recieve pakage tracking":"x g:receive package tracking d:recieve pakage tracking b:t3c6:recieve","accomodation rome":"ok g:- d:accommodation rome","definately maybe album":"ok g:- d:definitely maybe album","seperate bank acount":"ok g:- d:separate bank account","restraunt near times square":"x g:restaurant near times square d:restraunt near times square b:t0c1:restraunt","begginer guitar chords":"ok g:- d:beginner guitar chords","neccessary vitamins":"ok g:- d:necessary vitamins","fonetic alphabet":"ok g:- d:phonetic alphabet","sikology degree":"x g:sociology degree d:skiology degree","fizzics formulas":"x g:- d:fizzics formulas","newmonia symptoms":"ok g:- d:pneumonia symptoms","dyabeetus diet":"x g:diabeetus diet d:dyabeetus diet b:t8c0:dyabeetus","facebok login":"ok g:- d:facebook login","youtbue music":"ok g:- d:youtube music","amazom prime video":"ok g:- d:amazon prime video","spotfiy premium":"ok g:- d:spotify premium","wikipeida einstein":"ok g:- d:wikipedia einstein","how tomake pancakes":"ok g:- d:how to make pancakes","airpodspro case":"ok g:- d:airpods pro case","play station 5 price":"ok g:- d:playstation 5 price","loose weight fast":"x g:lose weight fast d:loose weight fast b:common:loose","peace of cake meaning":"x g:- d:peace of cake meaning","where to by shoes":"x `
-- probe.m95: `{"v":1,"st":"wait gguf","rec":20,"err":"no GGUF from setup.sh in 2 h","model":"Qwen/Qwen3-1.7B","gpu":"NVIDIA GeForce RTX 5070 Ti","runs":0,"hf":{"n":20,"tps":[40.9,56.3],"first":[56,64],"wps":30.9,"s":64,"d":3},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null}}`
+- probe.m95: `{"v":1,"st":"parking","rec":20,"err":"no GGUF from setup.sh in 2 h","model":"Qwen/Qwen3-1.7B","gpu":"NVIDIA GeForce RTX 5070 Ti","runs":1,"hf":{"n":20,"tps":[40.9,56.3],"first":[56,64],"wps":30.9,"s":64,"d":3},"ll":{"n":0,"tps":[null,null],"first":[null,null],"wps":null,"s":0,"d":0,"dec":null}}`
