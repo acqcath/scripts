@@ -1344,7 +1344,7 @@ const KP_TYPES = [
 // v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): per kind, the next facts people ask about a thing
 // that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
 // already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
-// card leaves empty, and only when a shown result says that value (page/09 snipMore); never a card row.
+// card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
 export const KP_SPARE = {
   person: [["Spouse", "P26", 1], ["Born in", "P19"]],
   place: [["Capital", "P36"], ["Language", "P37", 2]],
@@ -2540,7 +2540,7 @@ export const sportsFor = async (q, now = Date.now()) => {
 // Task 132: our own models only (Settings aiBase + aiModel, or ct-vision's chat model): ai-summary's settings are no
 // longer read (safeoff.js switches it off; its panel isn't the AI spot's text any more). Only yes/no leaves the server.
 export const aiStatus = () => { const model = !!(AICL.base && AICL.model); return { on: model, model }; };
-// v172: ct-vision's own chat model answers too (server/09 aiAsk, server/11 /aiw), so the AI isn't "off"
+// v172: ct-vision's own chat model answers too (server/08a aiAsk, server/11 /aiw), so the AI isn't "off"
 export const aiWith = (st, chat = visChatName) => { const m = st.model || !!chat(); return { ...st, on: m, model: m }; };
 
 // ----- server/05-stk.js: stock / index / crypto card data (Round 5 5.1.1, task 85): name -> symbol on this server, Yahoo chart -----
@@ -4223,7 +4223,46 @@ const doiNames = async (rs) => {
   for (const r of rs) { const p = doiPrefixOf(r.url); if (p && DOIH.has(p)) { const h = DOIH.get(p); r.ctPub = h; const f = await favFor(h); if (f) r.ctFav = f; n++; } }
   return n;
 };
-// ----- server/09-flags.js: ⚑ flags: storage, prompt, the local model's send verdict -----
+// ----- server/08a-ai.js: the AI ask every feature uses (aiAsk: our own OpenAI-compatible client, else ct-vision's chat) -----
+// ===== AI ask: English-only rule, own client (AICL), ct-vision fallback =====
+// The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
+// provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
+// v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model
+// v237 ⚑ ("my ai should always be in english"): every text the AI writes for the page is English, whatever the
+// language of the search or of the results it reads (names and quoted titles stay as written)
+export const EN_RULE = " Always write in English, whatever the language of the search or the results; names and titles stay as written.";
+export const enMsgs = (messages) => { let done = false; const out = messages.map((m) => (!done && m.role === "system" && (done = true) ? { ...m, content: String(m.content) + EN_RULE } : m)); return done ? out : [{ role: "system", content: EN_RULE.trim() }, ...out]; };
+const aiAsk = async (messages, maxTokens = 1500, meta = null) => { messages = enMsgs(messages); return (await aiSummaryAsk(messages, maxTokens)) || visChat(messages, Math.min(maxTokens, 800), 60000, meta); };
+// Our own small OpenAI-compatible client (task 123): base URL, key, model and timeout are this plugin's Settings fields
+// (AICL, set in configure); no read of ai-summary's folder or its provider code, so a degoog update can't break it.
+// No model set -> null (aiAsk then falls to ct-vision's chat model). No thinking: a fallback answer must be quick.
+export const AICL = { base: "", key: "", model: "", timeout: 60 }; // empty until configure() sets it (schema defaults: Ollama on this PC)
+export const aiClSet = (s) => {
+  const t = (v, d) => (v === undefined || v === null ? d : String(v).trim());
+  AICL.base = t(s && s.aiBase, "http://host.docker.internal:11435/v1").replace(/\/+$/, "");
+  AICL.key = t(s && s.aiKey, "");
+  AICL.model = t(s && s.aiModel, "qwen3:8b");
+  const n = Number(s && s.aiTimeout);
+  AICL.timeout = n >= 5 && n <= 300 ? n : 60;
+};
+export const aiSummaryAsk = async (messages, maxTokens = 1500) => {
+  if (!AICL.base || !AICL.model) return null;
+  const ab = new AbortController();
+  const t = setTimeout(() => ab.abort(), AICL.timeout * 1000);
+  try {
+    const url = /\/v\d+$/.test(AICL.base) ? `${AICL.base}/chat/completions` : `${AICL.base}/v1/chat/completions`;
+    const r = await fetch(url, {
+      method: "POST", signal: ab.signal,
+      headers: { "content-type": "application/json", ...(AICL.key ? { authorization: `Bearer ${AICL.key}` } : {}) },
+      body: JSON.stringify({ model: AICL.model, messages, max_tokens: maxTokens, temperature: 0, stream: false, reasoning_effort: "none" }),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const out = String(j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    return out || null;
+  } catch { return null; } finally { clearTimeout(t); }
+};
+// ----- server/09a-flags.js: ⚑ flags: storage, prompt, sending, fixed once -----
 // The reports a release fixed, {flag id: version}: files/fixed.json, built in by build.py (CT_FIXED)
 // ===== ⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row =====
 // Save in the ⚑ box keeps each flag (the search, the tab, your note, its top 10 results) in flags.json on this
@@ -4232,27 +4271,6 @@ const doiNames = async (rs) => {
 const flagsFile = () => `${DIR}/flags.json`, issueFile = () => `${DIR}/update-issue.txt`;
 // The installer's last "install timing (s)" line (written by ../install.ps1 after its self-check), shown in status and reports
 const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timing.txt`, "utf8").trim().slice(0, 300); } catch { return ""; } };
-// The PC job's part of the status feed (needs.json): its own notes (`pc`, feed `needsPc`), lane starts, waits. Only for
-// the control chat: nothing from it is ever shown on degoog's pages (Alex, 2026-12-07, NEXT task 31).
-export const needsRead = () => {
-  try {
-    const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String((x && x.value !== undefined ? x.value : x) || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
-    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) , at: /^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(String(j.at || "")) ? String(j.at) : "" }; // at (task 138): when the PC job last wrote this, /status job.at (ctl.sh flags a dead job) // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
-  } catch { return { pc: [], lanes: [], waits: [], at: "" }; }
-};
-// NEXT task 28: a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still
-// starts its task. Clauses joined by " or ": a.b>=30 | a.b=text | a.b~text | a.*>=30 x5 (5+ children pass). A number
-// is read from 30, "n30 ...", "7/30" (the 30) or {n: 30}.
-const waitNum = (v) => typeof v === "number" ? v : v && typeof v.n === "number" ? v.n : typeof v === "string" ? +((/^n(\d+)\b/.exec(v) || /^\d+\/(\d+)$/.exec(v) || /^(\d+(?:\.\d+)?)$/.exec(v) || [])[1] ?? NaN) : NaN;
-export const waitMet = (st, expr) => String(expr || "").split(/\s+or\s+/).some((c) => {
-  const m = /^([\w.|*-]+?)\s*(>=|=|~)\s*(.+?)(?:\s+x\s*(\d+))?$/.exec(c.trim());
-  if (!m) return false;
-  const [, p, op, want, k] = m, star = p.endsWith(".*");
-  const v = (star ? p.slice(0, -2) : p).split(".").reduce((o, key) => (o && typeof o === "object" ? o[key] : undefined), st);
-  if (v === undefined || v === null) return false;
-  const pass = (x) => op === ">=" ? waitNum(x) >= +want : op === "=" ? String(x) === want : (typeof x === "string" ? x : JSON.stringify(x)).includes(want);
-  return star ? Object.values(v).filter(pass).length >= +(k || 1) : pass(v);
-});
 let FLAGS = null;
 // One-time re-send (NEXT task 47): reports marked sent but not fixed count as unsent again, once per token, so the PC
 // sends them to the current reports session (2026-12-09: sends since the Claude account switch went to the old
@@ -4282,95 +4300,6 @@ export const issueCut = (text, max = 3000) => {
   for (let i = 0; i < ls.length; i++) if (!keep.has(i) && n + ls[i].length + 1 <= max - 40) { keep.add(i); n += ls[i].length + 1; }
   const out = ls.filter((_, i) => keep.has(i)).map((l) => l.slice(0, 400)), cut = ls.length - out.length;
   return (cut ? `${out.join("\n")}\n(${cut} more lines cut)` : out.join("\n")).slice(0, max);
-};
-// ===== Pictures of the screen (NEXT task 36, v236) =====
-// Each ⚑ says how many pictures follow (`shots`, page/06 shotSend); they come as base64 parts through /flagshot and are
-// kept as <DIR>/shots/<flag id>-<closed|open>.png, never in flags.json (nor the repo, nor the status feed). A report
-// waits for its pictures at most SHOT_WAIT after it was saved, then goes without the missing ones.
-export const SHOT_WAIT = 30000;
-const shotDir = () => `${DIR}/shots`;
-export const shotFile = (id, state) => `${shotDir()}/${+id}-${state === "open" ? "open" : "closed"}.png`;
-// true = this report can go now (its pictures came, or failed, or it waited long enough)
-export const flagReady = (f, now = Date.now()) => !f.shotsWant || Object.keys(f.shots || {}).length >= f.shotsWant || now - (f.saved || f.t || 0) >= SHOT_WAIT;
-// One part of one picture ({cid, state, i, n, part, w, h, ms} or {cid, state, err}) -> "" (kept) | "done" | a reason it's
-// refused. Parts sit in memory until the picture is whole (a restart loses a half picture: the report goes without it).
-const SHOT_PARTS = new Map();
-export const shotPart = (F, b, now = Date.now()) => {
-  const cid = String((b && b.cid) || "").slice(0, 40), state = b && b.state === "open" ? "open" : "closed";
-  const f = cid && F.list.find((x) => x.cid === cid);
-  if (!f) return "no report";
-  f.shots = f.shots || {};
-  if (f.shots[state]) return "done";
-  const ms = Number.isFinite(+b.ms) ? Math.max(0, Math.min(60000, Math.round(+b.ms))) : null;
-  if (b.err !== undefined || !(+b.n > 0)) { f.shots[state] = { err: String(b.err || "no picture").slice(0, 120), ms }; return "done"; }
-  const n = Math.min(400, Math.round(+b.n)), i = Math.round(+b.i), part = String(b.part || "");
-  if (!(i >= 0 && i < n) || !/^[A-Za-z0-9+/=]*$/.test(part) || part.length > 60000) return "bad part";
-  const k = `${cid}|${state}`, have = SHOT_PARTS.get(k) || { n, parts: [], at: now };
-  have.parts[i] = part; SHOT_PARTS.set(k, have);
-  for (const [kk, v] of SHOT_PARTS) if (now - v.at > 10 * 60000) SHOT_PARTS.delete(kk);
-  if (have.parts.filter((x) => x !== undefined).length < have.n) return "";
-  SHOT_PARTS.delete(k);
-  const png = Buffer.from(have.parts.join(""), "base64");
-  // a PNG, and its size from its own header (IHDR), not from what the page claimed
-  if (png.length < 33 || png.readUInt32BE(0) !== 0x89504e47) { f.shots[state] = { err: "not a png", ms }; return "done"; }
-  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
-  try { fs.mkdirSync(shotDir(), { recursive: true }); fs.writeFileSync(shotFile(f.id, state), png); f.shots[state] = { w, h, bytes: png.length, ms }; }
-  catch (e) { f.shots[state] = { err: `save: ${String(e && e.message).slice(0, 80)}`, ms }; }
-  return "done";
-};
-// Pictures of reports that are gone from the list are deleted with them (and any older than 8 days)
-export const shotPrune = (list, now = Date.now()) => {
-  const keep = new Set((list || []).map((f) => String(+f.id)));
-  try { for (const n of fs.readdirSync(shotDir())) { const p = `${shotDir()}/${n}`; const id = n.split("-")[0]; if (!keep.has(id) || now - fs.statSync(p).mtimeMs > 8 * 864e5) fs.unlinkSync(p); } } catch {}
-};
-// Handing a picture to the reports chat: `claude -p --cloud` carries text only (probed v236: an image needs
-// stream-json input, which needs stream-json output, which --cloud refuses), so the picture is encrypted here
-// (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted to ntfy.sh as an
-// attachment (kept 3 h); the prompt carries its link and key, and `sh degoog/wip/shot.sh <url> <key> <out.png>` in the
-// reports chat gets it back. ntfy only ever holds random bytes; the key travels only in the prompt (to Anthropic).
-// Task 111 (audit SA17): the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
-// Now it is derived from the PC's private feed key (12-routes feedKey, never leaves the PC): nobody else can name it.
-// Links reach the reports chat only inside the server's own signed-off report prompt (url + key), never from the topic.
-export const shotTopic = () => `degoog-ct-shots-${createHash("sha256").update("shots\n").update(feedKey().priv.export({ type: "pkcs8", format: "der" })).digest("hex").slice(0, 32)}`;
-export const shotSeal = (buf, key = randomBytes(32)) => {
-  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
-  return { blob: Buffer.concat([iv, c.update(buf), c.final(), c.getAuthTag()]), key: key.toString("base64url") };
-};
-export const shotOpen = (blob, key) => {
-  const d = createDecipheriv("aes-256-gcm", Buffer.from(key, "base64url"), blob.subarray(0, 12));
-  d.setAuthTag(blob.subarray(blob.length - 16));
-  return Buffer.concat([d.update(blob.subarray(12, blob.length - 16)), d.final()]);
-};
-const SHOT_LINKS = new Map(); // "<id>-<state>" -> {at, url, k} | {at, err}: one upload per picture per 2 h (ntfy keeps 3 h)
-export const shotLinks = async (f, put, now = Date.now()) => {
-  const out = [];
-  for (const [state, s] of Object.entries(f.shots || {})) {
-    if (!s || s.err) { out.push({ s: state, err: (s && s.err) || "none", ...(s && s.ms != null ? { ms: s.ms } : {}) }); continue; }
-    const key = `${f.id}-${state}`, c = SHOT_LINKS.get(key);
-    if (c && now - c.at < 2 * 3600e3 && c.url) { out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url: c.url, k: c.k }); continue; }
-    try {
-      const { blob, key: k } = shotSeal(fs.readFileSync(shotFile(f.id, state)));
-      const url = await put(blob);
-      SHOT_LINKS.set(key, { at: now, url, k });
-      out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url, k });
-    } catch (e) { out.push({ s: state, w: s.w, h: s.h, err: `upload: ${String((e && e.message) || e).slice(0, 100)}` }); }
-  }
-  return out;
-};
-// Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
-// 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
-// (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
-export const NTFY = { log: [], hit: 0 };
-export const FEED_DAY = 90;
-export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
-export const shotPut = async (blob) => {
-  NTFY.log.push(Date.now());
-  const r = await fetch(`https://ntfy.sh/${shotTopic()}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
-  if (r.status === 429) NTFY.hit = Date.now();
-  if (!r.ok) throw new Error(`ntfy http ${r.status}`);
-  const j = await r.json(), url = j && j.attachment && j.attachment.url;
-  if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");
-  return url;
 };
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
@@ -4481,43 +4410,6 @@ export const flagPick = (flags, issue, max = 30000) => {
   }
 };
 export const flagPrompt = (flags, issue, max = 30000) => flagPick(flags, issue, max).text;
-// The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
-// provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
-// v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model
-// v237 ⚑ ("my ai should always be in english"): every text the AI writes for the page is English, whatever the
-// language of the search or of the results it reads (names and quoted titles stay as written)
-export const EN_RULE = " Always write in English, whatever the language of the search or the results; names and titles stay as written.";
-export const enMsgs = (messages) => { let done = false; const out = messages.map((m) => (!done && m.role === "system" && (done = true) ? { ...m, content: String(m.content) + EN_RULE } : m)); return done ? out : [{ role: "system", content: EN_RULE.trim() }, ...out]; };
-const aiAsk = async (messages, maxTokens = 1500, meta = null) => { messages = enMsgs(messages); return (await aiSummaryAsk(messages, maxTokens)) || visChat(messages, Math.min(maxTokens, 800), 60000, meta); };
-// Our own small OpenAI-compatible client (task 123): base URL, key, model and timeout are this plugin's Settings fields
-// (AICL, set in configure); no read of ai-summary's folder or its provider code, so a degoog update can't break it.
-// No model set -> null (aiAsk then falls to ct-vision's chat model). No thinking: a fallback answer must be quick.
-export const AICL = { base: "", key: "", model: "", timeout: 60 }; // empty until configure() sets it (schema defaults: Ollama on this PC)
-export const aiClSet = (s) => {
-  const t = (v, d) => (v === undefined || v === null ? d : String(v).trim());
-  AICL.base = t(s && s.aiBase, "http://host.docker.internal:11435/v1").replace(/\/+$/, "");
-  AICL.key = t(s && s.aiKey, "");
-  AICL.model = t(s && s.aiModel, "qwen3:8b");
-  const n = Number(s && s.aiTimeout);
-  AICL.timeout = n >= 5 && n <= 300 ? n : 60;
-};
-export const aiSummaryAsk = async (messages, maxTokens = 1500) => {
-  if (!AICL.base || !AICL.model) return null;
-  const ab = new AbortController();
-  const t = setTimeout(() => ab.abort(), AICL.timeout * 1000);
-  try {
-    const url = /\/v\d+$/.test(AICL.base) ? `${AICL.base}/chat/completions` : `${AICL.base}/v1/chat/completions`;
-    const r = await fetch(url, {
-      method: "POST", signal: ab.signal,
-      headers: { "content-type": "application/json", ...(AICL.key ? { authorization: `Bearer ${AICL.key}` } : {}) },
-      body: JSON.stringify({ model: AICL.model, messages, max_tokens: maxTokens, temperature: 0, stream: false, reasoning_effort: "none" }),
-    });
-    if (!r.ok) return null;
-    const j = await r.json();
-    const out = String(j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-    return out || null;
-  } catch { return null; } finally { clearTimeout(t); }
-};
 const flagCount = () => flagOpen().length + (flagIssue() ? 1 : 0);
 // ===== Sending at once, "fixed" once, and what the PC's watcher sleeps on =====
 // Sent as soon as anything waits: a ⚑ (the user's explicit ask) or the updater's last problem
@@ -4538,6 +4430,119 @@ export const fixedNews = (list, fixed, now = Date.now()) => {
 // A report is cleared from the server once it was handled and that release is installed (told above), so recorded
 // searches don't pile up; still waiting, or sent but not handled yet, stays
 export const flagPrune = (list) => (list || []).filter((f) => !f.told);
+// ----- server/09b-shots.js: ⚑ pictures of the screen (parts, ntfy links) -----
+// ===== Pictures of the screen (NEXT task 36, v236) =====
+// Each ⚑ says how many pictures follow (`shots`, page/06 shotSend); they come as base64 parts through /flagshot and are
+// kept as <DIR>/shots/<flag id>-<closed|open>.png, never in flags.json (nor the repo, nor the status feed). A report
+// waits for its pictures at most SHOT_WAIT after it was saved, then goes without the missing ones.
+export const SHOT_WAIT = 30000;
+const shotDir = () => `${DIR}/shots`;
+export const shotFile = (id, state) => `${shotDir()}/${+id}-${state === "open" ? "open" : "closed"}.png`;
+// true = this report can go now (its pictures came, or failed, or it waited long enough)
+export const flagReady = (f, now = Date.now()) => !f.shotsWant || Object.keys(f.shots || {}).length >= f.shotsWant || now - (f.saved || f.t || 0) >= SHOT_WAIT;
+// One part of one picture ({cid, state, i, n, part, w, h, ms} or {cid, state, err}) -> "" (kept) | "done" | a reason it's
+// refused. Parts sit in memory until the picture is whole (a restart loses a half picture: the report goes without it).
+const SHOT_PARTS = new Map();
+export const shotPart = (F, b, now = Date.now()) => {
+  const cid = String((b && b.cid) || "").slice(0, 40), state = b && b.state === "open" ? "open" : "closed";
+  const f = cid && F.list.find((x) => x.cid === cid);
+  if (!f) return "no report";
+  f.shots = f.shots || {};
+  if (f.shots[state]) return "done";
+  const ms = Number.isFinite(+b.ms) ? Math.max(0, Math.min(60000, Math.round(+b.ms))) : null;
+  if (b.err !== undefined || !(+b.n > 0)) { f.shots[state] = { err: String(b.err || "no picture").slice(0, 120), ms }; return "done"; }
+  const n = Math.min(400, Math.round(+b.n)), i = Math.round(+b.i), part = String(b.part || "");
+  if (!(i >= 0 && i < n) || !/^[A-Za-z0-9+/=]*$/.test(part) || part.length > 60000) return "bad part";
+  const k = `${cid}|${state}`, have = SHOT_PARTS.get(k) || { n, parts: [], at: now };
+  have.parts[i] = part; SHOT_PARTS.set(k, have);
+  for (const [kk, v] of SHOT_PARTS) if (now - v.at > 10 * 60000) SHOT_PARTS.delete(kk);
+  if (have.parts.filter((x) => x !== undefined).length < have.n) return "";
+  SHOT_PARTS.delete(k);
+  const png = Buffer.from(have.parts.join(""), "base64");
+  // a PNG, and its size from its own header (IHDR), not from what the page claimed
+  if (png.length < 33 || png.readUInt32BE(0) !== 0x89504e47) { f.shots[state] = { err: "not a png", ms }; return "done"; }
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  try { fs.mkdirSync(shotDir(), { recursive: true }); fs.writeFileSync(shotFile(f.id, state), png); f.shots[state] = { w, h, bytes: png.length, ms }; }
+  catch (e) { f.shots[state] = { err: `save: ${String(e && e.message).slice(0, 80)}`, ms }; }
+  return "done";
+};
+// Pictures of reports that are gone from the list are deleted with them (and any older than 8 days)
+export const shotPrune = (list, now = Date.now()) => {
+  const keep = new Set((list || []).map((f) => String(+f.id)));
+  try { for (const n of fs.readdirSync(shotDir())) { const p = `${shotDir()}/${n}`; const id = n.split("-")[0]; if (!keep.has(id) || now - fs.statSync(p).mtimeMs > 8 * 864e5) fs.unlinkSync(p); } } catch {}
+};
+// Handing a picture to the reports chat: `claude -p --cloud` carries text only (probed v236: an image needs
+// stream-json input, which needs stream-json output, which --cloud refuses), so the picture is encrypted here
+// (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted to ntfy.sh as an
+// attachment (kept 3 h); the prompt carries its link and key, and `sh degoog/wip/shot.sh <url> <key> <out.png>` in the
+// reports chat gets it back. ntfy only ever holds random bytes; the key travels only in the prompt (to Anthropic).
+// Task 111 (audit SA17): the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
+// Now it is derived from the PC's private feed key (12-routes feedKey, never leaves the PC): nobody else can name it.
+// Links reach the reports chat only inside the server's own signed-off report prompt (url + key), never from the topic.
+export const shotTopic = () => `degoog-ct-shots-${createHash("sha256").update("shots\n").update(feedKey().priv.export({ type: "pkcs8", format: "der" })).digest("hex").slice(0, 32)}`;
+export const shotSeal = (buf, key = randomBytes(32)) => {
+  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);
+  return { blob: Buffer.concat([iv, c.update(buf), c.final(), c.getAuthTag()]), key: key.toString("base64url") };
+};
+export const shotOpen = (blob, key) => {
+  const d = createDecipheriv("aes-256-gcm", Buffer.from(key, "base64url"), blob.subarray(0, 12));
+  d.setAuthTag(blob.subarray(blob.length - 16));
+  return Buffer.concat([d.update(blob.subarray(12, blob.length - 16)), d.final()]);
+};
+const SHOT_LINKS = new Map(); // "<id>-<state>" -> {at, url, k} | {at, err}: one upload per picture per 2 h (ntfy keeps 3 h)
+export const shotLinks = async (f, put, now = Date.now()) => {
+  const out = [];
+  for (const [state, s] of Object.entries(f.shots || {})) {
+    if (!s || s.err) { out.push({ s: state, err: (s && s.err) || "none", ...(s && s.ms != null ? { ms: s.ms } : {}) }); continue; }
+    const key = `${f.id}-${state}`, c = SHOT_LINKS.get(key);
+    if (c && now - c.at < 2 * 3600e3 && c.url) { out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url: c.url, k: c.k }); continue; }
+    try {
+      const { blob, key: k } = shotSeal(fs.readFileSync(shotFile(f.id, state)));
+      const url = await put(blob);
+      SHOT_LINKS.set(key, { at: now, url, k });
+      out.push({ s: state, w: s.w, h: s.h, ms: s.ms, url, k });
+    } catch (e) { out.push({ s: state, w: s.w, h: s.h, err: `upload: ${String((e && e.message) || e).slice(0, 100)}` }); }
+  }
+  return out;
+};
+// Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
+// 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
+// (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
+export const NTFY = { log: [], hit: 0 };
+export const FEED_DAY = 90;
+export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
+export const shotPut = async (blob) => {
+  NTFY.log.push(Date.now());
+  const r = await fetch(`https://ntfy.sh/${shotTopic()}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
+  if (r.status === 429) NTFY.hit = Date.now();
+  if (!r.ok) throw new Error(`ntfy http ${r.status}`);
+  const j = await r.json(), url = j && j.attachment && j.attachment.url;
+  if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");
+  return url;
+};
+// ----- server/09c-pcwake.js: what the PC job sleeps on (pc.json + socket), its needs.json notes and waits -----
+// ===== The PC job's wake: needs.json notes and waits, pc.json, the socket =====
+// The PC job's part of the status feed (needs.json): its own notes (`pc`, feed `needsPc`), lane starts, waits. Only for
+// the control chat: nothing from it is ever shown on degoog's pages (Alex, 2026-12-07, NEXT task 31).
+export const needsRead = () => {
+  try {
+    const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String((x && x.value !== undefined ? x.value : x) || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
+    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) , at: /^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(String(j.at || "")) ? String(j.at) : "" }; // at (task 138): when the PC job last wrote this, /status job.at (ctl.sh flags a dead job) // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
+  } catch { return { pc: [], lanes: [], waits: [], at: "" }; }
+};
+// NEXT task 28: a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still
+// starts its task. Clauses joined by " or ": a.b>=30 | a.b=text | a.b~text | a.*>=30 x5 (5+ children pass). A number
+// is read from 30, "n30 ...", "7/30" (the 30) or {n: 30}.
+const waitNum = (v) => typeof v === "number" ? v : v && typeof v.n === "number" ? v.n : typeof v === "string" ? +((/^n(\d+)\b/.exec(v) || /^\d+\/(\d+)$/.exec(v) || /^(\d+(?:\.\d+)?)$/.exec(v) || [])[1] ?? NaN) : NaN;
+export const waitMet = (st, expr) => String(expr || "").split(/\s+or\s+/).some((c) => {
+  const m = /^([\w.|*-]+?)\s*(>=|=|~)\s*(.+?)(?:\s+x\s*(\d+))?$/.exec(c.trim());
+  if (!m) return false;
+  const [, p, op, want, k] = m, star = p.endsWith(".*");
+  const v = (star ? p.slice(0, -2) : p).split(".").reduce((o, key) => (o && typeof o === "object" ? o[key] : undefined), st);
+  if (v === undefined || v === null) return false;
+  const pass = (x) => op === ">=" ? waitNum(x) >= +want : op === "=" ? String(x) === want : (typeof x === "string" ? x : JSON.stringify(x)).includes(want);
+  return star ? Object.values(v).filter(pass).length >= +(k || 1) : pass(v);
+});
 // pc.json, which the PC's watcher (../autoupdate-job.ps1 $watcher, through ct-wait.js inside this container) sleeps
 // on: rev = what's waiting to be sent (changes with each new ⚑ or update problem; "" = nothing), last = when the last
 // search ran, so an update never restarts degoog in the middle of a search
@@ -4859,8 +4864,7 @@ export const needsFor = async (q) => {
   NEEDI.set(k, run);
   return run;
 };
-
-
+// ----- server/10-pers-record.js: Personalized results: the switch (PERSONAL) and the recorder (searches, opens) -----
 // ===== Personalized results (M1, user 2026-12-03): one Settings switch, default OFF =====
 // Off: nothing about your searches is kept beyond the open tab, and every feature works from the page in hand
 // (typo fixer: dictionary + trends + names; layout: the needs call alone; anti-SEO: this page's own signs, lowered
@@ -6467,7 +6471,8 @@ const rankPart = async (result, q, rs, type, pub = "") => {
   result.ctAi = 1;
 };
 
-// ----- server/12-routes.js: routes: the one route table (every /bridge call lands here) -----
+// ----- server/12-feed.js: the status feed (statusNow/statusPush, signed ntfy posts, quota) -----
+// ===== Status feed (v106) =====
 // ----- Status (v106): the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
 // from anywhere with no step for the user (the Claude app's browser pane can't load the tailnet address). Counts,
 // times and error text only, never searches. Posted when it changes (a report saved or sent, a send failing) and
@@ -6562,7 +6567,7 @@ const ntfy = async (topic, payload) => {
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
 // Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
-// IP, shared with ⚑ pictures (09-flags.js) and the PC's own fallback post. Before, every PC job wake forced a post
+// IP, shared with ⚑ pictures (09b-shots.js) and the PC's own fallback post. Before, every PC job wake forced a post
 // (push=1), an engine flapping posted each flip and the -stats parts went every 30 min. Now: the status topic posts
 // at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 60 min (a force =
 // only "post if changed or > 1 h old"); -stats every 6 h; task 59: gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
@@ -6615,6 +6620,7 @@ statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key
 const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
 globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering
 { const t = setTimeout(statusSoon, 20000); t.unref && t.unref(); const iv = setInterval(statusSoon, 6 * 3600e3); iv.unref && iv.unref(); }
+// ----- server/12-routes.js: routes: the one route table (every /bridge call lands here) -----
 // ⚑ 1796924592223 (a one-word name's card offered "How do desmo valves work?": the engines' "People also ask" can be
 // about a near-miss word, and the reranker scores it as on topic). A question is kept, for the card's spare lines and
 // the PAA box alike, only when it names what was searched: every word of a short search (1-3 words), at least half of
@@ -7308,7 +7314,8 @@ export default {
     } catch { out = JSON.stringify({ status: 500 }); }
     return { title: "", html: out.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") };
   },
-};// ----- server/13-eval.js: the real models scored on PUBLIC labeled sets, at idle; metrics only (F1 of the Finish chain) -----
+};
+// ----- server/13-eval.js: the real models scored on PUBLIC labeled sets, at idle; metrics only (F1 of the Finish chain) -----
 // Why: the reranker's yes-probability on judgment prompts never reached 1/2 (seo 0/1136, every kind 0/876 on the live
 // feed), so the p >= 1/2 cuts were inert. A cut has to come from labeled data scored by the model that makes the call,
 // and that model only runs on the PC. So the server fetches public labeled sets, scores them with ct-vision's /rank at

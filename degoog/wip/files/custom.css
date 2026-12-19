@@ -40,7 +40,7 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
 .ct-fold-b { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 10px; border: 1px solid transparent; border-radius: 999px; background: var(--bg-light); font: inherit; font-size: 13.5px; line-height: 18px; font-weight: 500; color: var(--text-primary); cursor: pointer; }
 .ct-fold-b:hover { background: var(--bg-hover); }
 .ct-fold-b:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.ct-fold-ic { order: -1; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; flex: none; }
+.ct-fold-ic { order: -1; object-fit: contain; flex: none; }
 .ct-fold-unrel .ct-fold-b, .ct-fold-img .ct-fold-b { background: none; border-color: var(--border-light); color: var(--text-secondary); font-weight: 400; }
 .ct-fold-unrel .ct-fold-b:hover, .ct-fold-img .ct-fold-b:hover { background: var(--bg-light); }
 .ct-chev { color: var(--text-secondary); }
@@ -55,7 +55,7 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
 .ct-fold-less { margin: 0 0 8px 24px; }
 .ct-fold-unrel.ct-fold-less { margin-left: 0; }
 /* Phones: 40 px pills with the tap area grown to 44 (margin-free, so spacing stays) */
-@media (max-width: 767px) and (pointer: coarse) { .ct-fold-b { min-height: 40px; padding: 0 14px 0 12px; position: relative; } .ct-fold-b::after { content: ""; position: absolute; inset: -2px 0; } }
+@media (max-width: 767px) and (pointer: coarse) { .ct-fold-b { position: relative; } .ct-fold-b::after { content: ""; position: absolute; } }
 /* Other versions of one paper ("PDF · HTML · v7 latest"): small gray line, the links blue */
 .ct-alts { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--text-cite); white-space: nowrap; overflow: hidden; }
 .ct-alts a { color: var(--text-link); text-decoration: none; }
@@ -100,7 +100,7 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
   padding: 6px 2px 2px !important; gap: 2px !important;
 }
 .image-title { color: var(--text-primary) !important; font-size: 13.5px !important; font-weight: 500; }
-.image-source { color: var(--text-secondary) !important; font-size: 12.5px !important; }
+.image-source { font-size: 12.5px !important; }
 
 /* Images: title on one line, then the site name in grey, like Google Images */
 .image-title, .image-source { display: block !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
@@ -384,7 +384,6 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
     & :has(> .result-item) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; margin: 0 !important; max-width: none !important; }
     & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 6px 0 !important; }
     & .result-title { font-size: 18px !important; line-height: 24px !important; }
-    & .result-snippet { font-size: var(--ct-b) !important; line-height: var(--ct-desc-lh-phone) !important; }
     & .result-item-inner { flex-direction: row-reverse !important; align-items: flex-start !important; }
     & .result-thumbnail-wrap { order: 0 !important; flex: none !important; width: 92px !important; height: 92px !important; aspect-ratio: auto !important; border-radius: 8px !important; margin: 16px 16px 16px 0 !important; align-self: flex-start !important; }
     /* Like Google News on phones: source, headline beside the picture, date; no description, so every
@@ -603,14 +602,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .result-item.ct-grouped { display: none !important; }
 /* Same gap above and below a box (12px here + a result's 12px padding = the 24px between two results) */
 .ct-grp { margin: 12px 0; }
-.ct-gh { font-size: 20px; line-height: 26px; font-weight: 400; margin: 0 0 12px; color: var(--text-primary); }
 .ct-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 .ct-fav { width: 16px; height: 16px; flex: none; border-radius: 4px; object-fit: contain; }
 .ct-fav-x { background: var(--bg-light); }
 .ct-src { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-when { flex: none; white-space: nowrap; color: var(--text-cite); }
 .ct-src + .ct-when::before { content: "·"; margin-right: 6px; }
-.ct-more { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 40px; margin-top: 12px; border: 1px solid var(--ct-line); border-radius: 20px; background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+.ct-more { align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--ct-line); background: transparent; font: inherit; cursor: pointer; }
 .ct-more::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .ct-more:hover { background: rgba(69, 71, 90, .35); }
 /* Discussions: rows split by the same thin lines as People also ask */
@@ -623,7 +621,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ft { font-size: 18px; line-height: 24px; color: var(--text-link); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ct-fi:visited .ct-ft { color: var(--text-link-visited); }
 .ct-fi:hover .ct-ft { text-decoration: underline; }
-.ct-fs { font-size: var(--ct-b); line-height: calc(var(--ct-b) * 1.47); color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-desc-lines); overflow: hidden; }
+.ct-fs { font-size: var(--ct-b); color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-desc-lines); overflow: hidden; }
 /* Videos and Top stories: a sideways row of News-style tiles, 3 across on PC, swipeable with a peek on phones */
 .ct-rowwrap { position: relative; }
 .ct-row { display: grid; grid-auto-flow: column; grid-auto-columns: max(calc((100% - 24px) / 3), 200px); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -660,7 +658,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sl-d { font-size: 13px; line-height: 18px; color: var(--text-snippet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 @media (hover: none) { .ct-arr { display: none; } }
 @media (max-width: 767px) and (pointer: coarse) {
-  .ct-gh { font-size: 18px; line-height: 23px; }
   .ct-ft { font-size: 16px; line-height: 22px; }
   .ct-fs { font-size: var(--ct-b); line-height: var(--ct-desc-lh-phone); color: var(--text-secondary); }
   .ct-row { grid-auto-columns: 72%; }
@@ -768,7 +765,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
    source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { padding: 0; overflow: hidden; box-sizing: border-box; }
-#at-a-glance > .ct-ans.ct-snip-open { height: auto; overflow: visible; }
+#at-a-glance > .ct-ans.ct-snip-open { overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip { max-height: none !important; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
 .ct-snip-aion:not(.ct-snip-load) .ct-snip.ct-clamp { cursor: pointer; }
@@ -779,7 +776,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip-ai { position: relative; box-sizing: border-box; min-width: 84px; text-align: center; flex: none; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: var(--bg-light); color: var(--text-primary); font-size: 13px; line-height: 28px; cursor: pointer; white-space: nowrap; }
 .ct-snip-ai[aria-pressed="true"] { color: var(--text-link); }
 .ct-snip-ai::after { content: ""; position: absolute; inset: -8px; }
-.ct-info-n { font-weight: 600; color: var(--text-link); text-decoration: none; }
+.ct-info-n { font-weight: 600; text-decoration: none; }
 .ct-info-k { color: var(--text-secondary); }
 /* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
    grid cells or list items that page/09 snipFit hides from the end; the picture floats right and goes first */
@@ -788,13 +785,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-tb-mut { color: var(--text-secondary); }
 .ct-tb-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-big { font-size: 30px; line-height: 40px; font-weight: 600; letter-spacing: -.01em; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-snip > .ct-tb-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
 /* v191 ⚑ (393 px iPhone: "a type of granola cookie" ran under the next fact's key): each fact row is one flex line in
    its own grid cell; the key keeps its width (at most half the cell), the value itself is clipped with "…" inside
    the cell (min-width 0 + overflow hidden on the value, not only the row); opened by tap, the value wraps in its cell */
 .ct-tb-f { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; overflow: hidden; }
-.ct-tb-f > .ct-info-k { flex: 0 0 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-.ct-tb-f > b { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-tb-f > .ct-info-k { flex: 0 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.ct-tb-f > b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-snip-open .ct-tb-f > b { white-space: normal; overflow-wrap: anywhere; }
 .ct-snip-open .ct-tb-h, .ct-snip-open .ct-tb-vs > div { white-space: normal; }
 .ct-tb-kv .ct-info-k, .ct-tb-vs .ct-info-k { font-size: 14px; }
@@ -835,7 +831,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ai-text > .ct-ai-line { flex: none; margin: 7px 0; }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
 .ct-ai-more { display: none; position: absolute; right: 0; bottom: 0; z-index: 2; width: auto; margin: 0; border-radius: 4px; height: 24px; min-width: 44px; padding: 0; border: 0; background: var(--bg); color: var(--text-link); font-size: 18px; line-height: 20px; cursor: pointer; }
-.ct-ai.ct-ai-clip > .ct-ai-more { display: block; }
 .ct-ai-more:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
 /* .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) */
 @keyframes ctPulse { 50% { opacity: .5; } }
@@ -1134,7 +1129,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #results-list > .ct-mean { grid-column: 1 / -1; }
 .ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 0; }
 .ct-mean::-webkit-scrollbar { display: none; }
-.ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+.ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }
 /* the glance card's meanings (v135): the same chips, one swipe row under the facts */
 .ct-mean .ct-mean-a[aria-busy] { opacity: .6; }
 /* Ask AI in the glance card (v140): the button sits with the action; answers stack above one text box */
@@ -1166,7 +1161,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-gl-send { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-light, rgba(127,127,127,.12)); color: var(--text-link); font-size: 18px; line-height: 36px; cursor: pointer; }
 @media (pointer: coarse) { .ct-gl-in { height: 44px; border-radius: 22px; } .ct-gl-send { width: 44px; height: 44px; line-height: 44px; } }
 .ct-mean-a:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
-.ct-mean-cur { color: var(--text-primary) !important; background: var(--bg-light, rgba(127,127,127,.12)); border-color: transparent; font-weight: 500; }
+.ct-mean-cur { color: var(--text-primary) !important; border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
 
 /* Site icons are back (user, 2026-11-23): a 16px icon in a fixed box before the site name, from degoog's own
@@ -1307,7 +1302,7 @@ img.ct-ld { opacity: 0 !important; }
    176 px (label row 28 with the ✦ AI switch at its right + 4 + six lines 144), the AI spot the same 176 px; no
    source footer */
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-label { display: flex; align-items: center; gap: 12px; height: 28px; line-height: 28px; }
-#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; text-overflow: ellipsis; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-copied { top: 0; line-height: 28px; }
 /* Settings page (v206, NEXT task 12): degoog makes its settings-search "no results" card at load without `hidden` (it
    only sets hidden once you type), so an empty card sat under the last section on every settings tab. Shown only
@@ -1356,7 +1351,7 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ai { height: 152px; }
 #at-a-glance > .ct-ai[data-mode="aiw"] { height: auto; overflow: visible; }
 #at-a-glance > .ct-ai > .ct-ai-more { position: absolute; top: 0; right: 0; height: 22px; line-height: 22px; min-width: 44px; text-align: right; font-size: 16px; color: var(--text-secondary); }
-#at-a-glance > .ct-ai > .ct-ai-more::after { content: ""; position: absolute; inset: -11px 0; }
+#at-a-glance > .ct-ai > .ct-ai-more::after { content: ""; position: absolute; }
 /* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
    never cut mid-word at a hard edge */
 .ct-mean-a { color: var(--text-primary) !important; border-color: var(--ct-line-s); }
@@ -1442,11 +1437,9 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 @keyframes ct-aiw-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ct-aiw-new { animation: none; } }
 .ct-aiw-body { position: relative; }
-.ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); }
-.ct-aiw-more { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: 32px; margin: 0; padding: 0 18px; border: 0; border-radius: 16px; background: var(--bg-light); color: var(--text-primary); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
-.ct-aiw-more::after { content: ""; position: absolute; inset: -8px; }
-.ct-aiw.ct-aiw-open .ct-aiw-more { position: static; display: block; transform: none; margin: 8px auto 0; box-shadow: none; }
-.ct-aiw-more[hidden] { display: none; }
+.ct-aiw-more { position: absolute; bottom: 0; margin: 0; border: 0; font: inherit; white-space: nowrap; cursor: pointer; }
+.ct-aiw-more::after { content: ""; position: absolute; }
+.ct-aiw.ct-aiw-open .ct-aiw-more { position: static; transform: none; box-shadow: none; }
 .ct-aiw-fu:empty { display: none; }
 .ct-aiw-fu { margin-top: 12px; }
 .ct-aiw-turn { padding-top: 12px; border-top: 1px solid var(--border-light); font-size: 16px; line-height: 26px; }

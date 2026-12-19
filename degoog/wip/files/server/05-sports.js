@@ -119,6 +119,6 @@ export const sportsFor = async (q, now = Date.now()) => {
 // Task 132: our own models only (Settings aiBase + aiModel, or ct-vision's chat model): ai-summary's settings are no
 // longer read (safeoff.js switches it off; its panel isn't the AI spot's text any more). Only yes/no leaves the server.
 export const aiStatus = () => { const model = !!(AICL.base && AICL.model); return { on: model, model }; };
-// v172: ct-vision's own chat model answers too (server/09 aiAsk, server/11 /aiw), so the AI isn't "off"
+// v172: ct-vision's own chat model answers too (server/08a aiAsk, server/11 /aiw), so the AI isn't "off"
 export const aiWith = (st, chat = visChatName) => { const m = st.model || !!chat(); return { ...st, on: m, model: m }; };
 

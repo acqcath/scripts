@@ -42,7 +42,7 @@ The GitHub-triggered routine was dropped (CONTROL.md, 2026-12-09); `lane.sh clai
 ## Speed and card fields
 - Feed `spd` = device waits and server parts [p50, p90], real searches only (history: NOTES.md "Speed"). degoog caches `/public/*.js` top level only; our `/public/*` rule in inline.js covers folders.
 - Skeleton vs engine wait (task 82, feed v368): request -> skeleton on screen p50 4 ms PC (p90 6), 15 ms phone (p90 22) vs engine wait `spd.srv` web e p50 502 ms (p90 1102): the predicted page is up ~0.5 s before any engine answers. Predicted top box (kind 0/1/2 + height) is measured only, not drawn: right 0.82 PC / 0.81 phone, height off 39 px PC (< the 0.9 rule).
-- Top-box card fields per kind: files/answers.js `CARD_KINDS` (details: NOTES.md "Card fields").
+- Top-box card fields per kind: files/answers/08-kp-glance.js `CARD_KINDS` (files/answers/NN-*.js build files/answers.js: edit the modules) (details: NOTES.md "Card fields").
 
 ## Every degoog chat, first: Flags
 ⚑ (tab row, every tab) saves reports on the server: search, tab, the two toggles `cats` (core FLAG_CATS: brainstorm, fix; none = fix), `glance` (full text of each top box as drawn), `unshown` (fetched fields not on the page), `srvWhy` (server WHY log at save) and ctx.why, note, context, top 10 results, two layout snapshots (box closed / open; page/06 `snapTake`) with detected `bugs`, errors, shifts. Read `bugs` first: Alex expects the exact issue they saw to be found from it. Pictures: each report's `shots`: `sh degoog/wip/shot.sh <url> <k> /tmp/<id>-<s>.png`, then Read the PNG (never commit it; links last 3 h; ntfy.sh blocked = WebFetch the url, pass the saved file). `err` entry = no picture.
