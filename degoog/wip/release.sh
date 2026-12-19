@@ -40,6 +40,9 @@ fi
 # task 130 (Alex 2026-12-11: "prioritize preventing bugs now"): ONE pre-release check on the normal path: rebuild, every test,
 # the ctl/release/lane checks, docs-vs-code drift + dead routes, headless renders at 390 and 1280. It fails loud on any skip
 # and on a missing browser. About 3-4 min. Generated files it rebuilds are committed (the release ships what was checked).
+# task 138 (Dec 11-19: autoupdate-job.ps1 failed to parse on the PC, the job silently dead for 8 days): every .ps1 that
+# ships goes through PowerShell's own parser first (pscheck.sh fetches pwsh once if missing); a parse error refuses
+(cd "$top/degoog/wip" && sh pscheck.sh) || { echo "release: a .ps1 does not parse (or could not be checked): fix it, rerun (exit 13)"; exit 13; }
 (cd "$top/degoog/wip" && sh check.sh "$v") || { echo "release: check.sh failed (output above): fix what it names, rerun. Never release around it (exit 12)"; exit 12; }
 git add -A -- "$top/degoog" && { git diff --cached --quiet || git commit -q -m "$v: rebuilt by check.sh"; }
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh check "$v") || { echo "release: refused (exit 6): task changed on main since the claim; do what lane.sh printed above, commit, rerun"; exit 6; }

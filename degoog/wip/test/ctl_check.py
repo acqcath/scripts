@@ -30,5 +30,16 @@ S.sh = lambda *a: str(int(lg[0][0]) - 600) + "\n" if any("--grep=claim task 5" i
 assert S.median_run(lg) == 600, S.median_run(lg)
 S.sh = _sh
 
+# task 138: a post whose PC-job stamps are 12+ h older than it = dead job (Dec 11-19: job.ps1 failed to parse, unseen)
+from datetime import datetime, timezone
+post = datetime(2026, 12, 19, 6, 0, tzinfo=timezone.utc).timestamp()
+assert ctl.job_stale({"job": {"at": "2026-12-19T05:00:00.123Z"}}, post) is None
+assert ctl.job_stale({"job": {"lanes": ["2026-12-19T00:30:00 lanes this wake: started none"]}}, post) is None   # PC local (ET)
+d = ctl.job_stale({"job": {"lanes": ["2026-12-11T07:00:00 install v353 ok", "lane cost: v1 $1"]}}, post)
+assert d and d.startswith("!! ") and "h older" in d, d
+assert ctl.job_stale({"job": {"at": "2026-12-11T07:00:00Z", "lanes": []}}, post).startswith("!! ")
+assert "no PC-job stamp" in ctl.job_stale({"ver": "v353"}, post)
+assert ctl.job_stale({"job": {"at": "junk", "lanes": ["2026-12-18T22:00:00 x"]}}, post) is None
+
 assert os.path.getsize(os.path.join(here, "..", "CONTROL.md")) < 3500, "CONTROL.md grew: move detail to CONTROL-MORE.md"
 print("ctl ok")

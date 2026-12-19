@@ -7,7 +7,7 @@ earlier one; read nothing else (no memory files unless Alex asks for a memory ch
 step that pushes (`lane.sh add`/`note`) needs add_repo(acqcath, scripts, access="push") once per chat: say so when one
 does. Open NEXT.md, git log or [CONTROL-MORE.md](CONTROL-MORE.md) only when Alex asks for a change (task, schedule,
 rule) or a line below says so.
-Control never builds degoog, never releases, never waits on running tasks. Keep replies and tool output small.
+Control never builds degoog, releases or waits on running tasks. Keep replies and tool output small.
 
 A bare "status" gets only the link https://github.com/acqcath/scripts/blob/main/degoog/STATUS.md. A bare "?" gets only what Alex must do or decide (never what is done), tappable, your pick first, plus one line with the finish time of anything running.
 
