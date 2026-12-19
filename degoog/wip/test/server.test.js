@@ -251,22 +251,18 @@ test("installer: ai-summary's 2-minute cache line becomes degoog's TTL_MS (exact
   expect(run()).toContain("found 0 copies");
 });
 
-test("server: ai-summary status mirrors its trigger (model set, not off, questions only)", async () => {
+test("server: AI status reads only our own model, never ai-summary's settings (task 132)", async () => {
   const srv = await import("../files/index.js");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-aist-"));
-  const put = (v) => fs.writeFileSync(path.join(dir, "plugin-settings.json"), JSON.stringify(v));
-  srv.aiClSet({ aiModel: "" }); // our own AI model unset: only ai-summary's counts (task 123)
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: false });
-  put({ "ai-summary-slot": { model: "llama3", questionMarkOnly: "false" } });
-  expect(srv.aiStatus(dir)).toEqual({ on: true, qmark: false, model: true });
-  put({ "ai-summary-slot": { model: "llama3", questionMarkOnly: "true" } });
-  expect(srv.aiStatus(dir)).toEqual({ on: true, qmark: true, model: true });
-  put({ "ai-summary-slot": { model: "llama3", disabled: "true" } });
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: true }); // panel off, the model still answers /sumai
-  put({ "ai-summary-slot": { model: " " } });
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: false });
-  srv.aiClSet({}); // our own default model (qwen3:8b) answers /sumai with ai-summary's panel absent
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: true });
+  fs.writeFileSync(path.join(dir, "plugin-settings.json"), JSON.stringify({ "ai-summary-slot": { model: "llama3", disabled: "true" } }));
+  process.env.DEGOOG_PLUGIN_SETTINGS_FILE = path.join(dir, "plugin-settings.json");
+  srv.aiClSet({ aiModel: "" });
+  expect(srv.aiStatus()).toEqual({ on: false, model: false }); // ai-summary's model no longer counts
+  srv.aiClSet({}); // our own default model (qwen3:8b)
+  expect(srv.aiStatus()).toEqual({ on: true, model: true }); // ai-summary off: the AI spot still on
+  expect(srv.aiWith({ on: false, model: false }, () => "chat")).toEqual({ on: true, model: true }); // ct-vision's chat model
+  expect(srv.aiWith({ on: false, model: false }, () => "")).toEqual({ on: false, model: false });
+  delete process.env.DEGOOG_PLUGIN_SETTINGS_FILE;
 });
 
 test("server: ECB rates: parsed with a shape check, fetched only when a newer publication is due, kept on failure", async () => {
@@ -1415,8 +1411,8 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
 });
 
 // v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model -> ct-vision's own chat model answers the AI box
-test("server: the AI falls back to ct-vision's chat model; status counts it as a model", () => {
-  expect(srvAiWith({ on: false, model: false }, () => "Qwen/Qwen3-4B-Instruct-2507")).toEqual({ on: false, model: true });
+test("server: the AI falls back to ct-vision's chat model; status counts it as a model (and the AI on)", () => {
+  expect(srvAiWith({ on: false, model: false }, () => "Qwen/Qwen3-4B-Instruct-2507")).toEqual({ on: true, model: true });
   expect(srvAiWith({ on: false, model: false }, () => "")).toEqual({ on: false, model: false });
 });
 

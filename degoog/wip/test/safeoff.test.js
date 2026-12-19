@@ -6,7 +6,7 @@ import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
 
-test("safeoff: At a Glance off, AI Summary untouched, other settings kept", () => {
+test("safeoff: At a Glance and AI Summary off (task 132), other settings kept", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "so-"));
   fs.mkdirSync(`${d}/engines`); fs.mkdirSync(`${d}/plugins`);
   fs.writeFileSync(`${d}/plugin-settings.json`, JSON.stringify({ "ai-summary-slot": { model: "m" }, "at-a-glance-slot": { snippetLength: "300" } }));
@@ -15,6 +15,6 @@ test("safeoff: At a Glance off, AI Summary untouched, other settings kept", () =
   const s = JSON.parse(fs.readFileSync(`${d}/plugin-settings.json`, "utf8"));
   expect(s["at-a-glance-slot"]).toEqual({ snippetLength: "300", disabled: "true" });
   expect(s["wikipedia-slot"].disabled).toBe("true");
-  expect(s["ai-summary-slot"].disabled).toBeUndefined();
+  expect(s["ai-summary-slot"].disabled).toBe("true");
   expect(s["ai-summary-slot"].model).toBe("m");
 });

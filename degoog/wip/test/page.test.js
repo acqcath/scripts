@@ -1879,3 +1879,31 @@ test("inline: picture page addresses are kept for streamed and POSTed searches t
   expect(s.indexOf("I.set(x.thumbnail,x.url)")).toBeGreaterThan(0);
   expect(s.indexOf("I.set(x.thumbnail,x.url)")).toBeLessThan(s.indexOf("if(m){if(j&&"));
 });
+
+// Task 132: the AI spot is our own streamed answer box, never ai-summary's panel. A search no card covers (here a
+// type word, so no "At a glance" card) gets .ct-ai holding .ct-aiw, which asks /aiw with the page's results and
+// draws the text; an ai-summary panel arriving later is hidden, no 12 s "unavailable", no [N] marks. Fails on v370
+// (the spot was 4 placeholder lines waiting for ai-summary's .glance-ai panel; no /aiw call).
+test("page: the AI spot streams our own answer (/aiw) and never shows ai-summary's panel", async () => {
+  const res = [1, 2, 3, 4].map((i) => ({ url: `https://s${i}.example.org/q`, title: `Quillmoss guide ${i}`, snippet: "Quillmoss is a garden plant." }));
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true, model: true } }) };
+  const calls = [];
+  const r = await run("quillmoss reddit", { res, store, calls, bridge: { aiw: { data: { t: "Quillmoss is a garden plant.", d: 1 }, delay: 5 } } });
+  await new Promise((x) => setTimeout(x, 200));
+  const g = r.document.getElementById("at-a-glance");
+  const spot = [...g.children].find((c) => c.classList.contains("ct-ai"));
+  expect(spot?.dataset.mode).toBe("aiw");
+  expect(spot.querySelector(".ct-aiw .ct-aiw-text")?.textContent).toContain("Quillmoss is a garden plant.");
+  expect(spot.querySelector(".ct-aiw-in")).not.toBeNull(); // follow-up field
+  const ask = calls.find((c) => c.route === "aiw");
+  expect(ask).toBeTruthy();
+  expect(JSON.parse(ask.params.get("__body")).r.length).toBeGreaterThan(0);
+  // ai-summary's panel (if it is still switched on) arrives: hidden, our box stays
+  const w = r.document.createElement("div"); w.className = "results-slot-panel"; w.innerHTML = '<div class="glance-ai"><div class="glance-ai-stream" data-state="error">x [1]</div></div>';
+  g.append(w); r.fire([w]);
+  expect(w.style.display).toBe("none");
+  expect(g.querySelectorAll(".ct-ai .ct-aiw").length).toBe(1);
+  expect(g.querySelector(".ct-ai-err, .ct-ai-panel")).toBeNull();
+  expect(r.errors).toEqual([]);
+  r.win.close();
+});

@@ -1,5 +1,5 @@
-// clean-titles v372
-const CT_VER = "v372";
+// clean-titles v373
+const CT_VER = "v373";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4029,7 +4029,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans.ct-rcp-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans.ct-rcp-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait, #at-a-glance > .ct-ai > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();
@@ -4888,7 +4888,7 @@ const flagCtx = () => {
   try {
     const key = searchId(), fx = ready("fix", key);
     if (fx) { if (fx.fix) why.searched = fx.fix; if (fx.dym) why.dym = fx.dym; if (fx.via) why.fixVia = fx.via; } else why.fix = fx === null ? "none" : "not in hand";
-    why.ai = { on: !!AI_ON.on, qmark: !!AI_ON.qmark, wanted: !!aiVal, got: !!AIS.got, fail: !!AIS.fail, shape: AIS.shape || "" };
+    why.ai = { on: !!AI_ON.on, wanted: !!aiVal, shape: AIS.shape || "" };
     const rows = [...document.querySelectorAll("#results-list > .result-item")];
     why.scored = `${rows.filter((r) => typeof info(r)?.ai === "number").length}/${rows.length}`;
     const kd = ready("kp", key); why.kp = kd === undefined ? "not in hand" : kd && kd.kp ? (kd.kp.title ? "card" : "meanings only") : "none";
@@ -6374,82 +6374,55 @@ const aiWanted = (q) => {
   // else fills it: the glance card, an answer or a featured snippet take its place, in the same pass)
   return !bangFor(q);
 };
-// The AI spot: label, 3 text lines and the ⌄ line, at its final size before the results are drawn. ai-summary's
-// panel (it comes after the results) stays where degoog put it, so degoog's own panel bookkeeping keeps working
-// (it clears and sweeps that area), but CSS lays it over the spot's 3 lines: it takes no room and its text covers
-// the placeholder lines once it streams. It never grows by itself: ⌄ opens it (your tap). No panel within degoog's
-// slot limit (SLOT_PLUGIN_TIMEOUT_MS 10 s, + 2 s for the trip) after the results, or a failed answer
-// -> "AI summary unavailable" in the same space.
+// The AI spot (task 132): our own streamed AI answer box (.ct-aiw, the same one a search with no card gets: /aiw
+// long poll, sentences checked against the results, no citations or source marks, Show more, follow-up field),
+// reserved at its final size (core aiSize) in the pass that clears the area, before the results; it starts asking
+// once the results are on the page (the model answers from them). ai-summary's own panel (switched off by safeoff.js;
+// if switched on again) is never shown: no 12 s wait for it, no hiding when it errs, no 1.5 s hug of its text.
+// A shaped answer (M4: steps, table... picked by the needs call) keeps the older fixed spot (.ct-ai-text, 4 lines).
 // v222 (task 29, Alex: "why does the snippet format allow blank space"; SNIPPETS "No blank space"): the top box is as
-// tall as what it holds and no taller. Only while an answer is still coming does it keep a slot, of the lines that
-// answer is cut to (4, phone and PC), so a late answer never grows it; a shorter one closes the rest at once.
+// tall as what it holds and no taller. Only while an answer is still coming does it keep a slot.
 const SLOT_LINES = 4;
 const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style.setProperty("--ct-lines", String(n)); } else { delete box.dataset.lines; box.style.removeProperty("--ct-lines"); } };
 const waitLines = (n) => Array.from({ length: n }, () => mk("span", "ct-ai-line"));
 // "painted" = on the screen at least one frame: from then on nothing but your tap may make it taller
 const seen = (el) => requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.seen = "1"; }));
-const AIS = { key: "", got: false, fail: false, open: false, t: 0, shape: undefined, asked: false };
-const aiBox = () => {
+const AIS = { key: "", open: false, shape: undefined, asked: false };
+const aiBox = (shape) => {
   const box = mk("div", "ct-ai");
+  box.dataset.mode = shape ? "shape" : "aiw";
+  if (!shape) { box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); return box; } // no label (v285)
   const label = mk("div", "ct-ai-label");
   label.append(mk("span", "ct-ai-star", "✦"), " AI summary");
+  box.append(label);
   const text = mk("div", "ct-ai-text");
   text.append(...waitLines(SLOT_LINES));
-  text.append(mk("div", "ct-ai-err", "AI summary unavailable"));
   const more = mk("button", "ct-ai-more", "⌄");
   more.type = "button";
   more.setAttribute("aria-label", "Show the whole AI summary");
-  box.append(label, text, more);
+  box.append(text, more);
   seen(box);
   return box;
 };
 const aiPass = (g, key) => {
-  if (AIS.key !== key) { clearTimeout(AIS.t); Object.assign(AIS, { key, got: false, fail: false, open: false, t: 0, shape: undefined, asked: false }); }
-  // Answer shape (M4): decided by the needs call while ai-summary's panel hasn't come yet; the shaped answer fills
-  // this same spot (same size, so nothing moves) and ai-summary's panel stays hidden. Text from ai-summary's model.
-  if (aiVal && AIS.shape === undefined) { const nd = ready("needs", key); if (AIS.got || nd === null) AIS.shape = ""; else if (nd) AIS.shape = CT.shapePick(nd); }
-  let n = 0;
-  for (const p of g.querySelectorAll(".glance-ai")) {
-    const w = [...g.children].find((c) => c.contains(p)) || p;
-    // Not an AI search (or a second panel, or a shaped answer has the spot): never drawn
-    if (!aiVal || AIS.shape || n++) { w.style.display = "none"; w.dataset.ctHid = "1"; w.classList.remove("ct-ai-panel"); continue; }
-    if (w.dataset.ctHid) { delete w.dataset.ctHid; w.style.display = ""; } // shown again after a shaped answer fell through
-    w.classList.add("ct-ai-panel");
-    AIS.got = true;
-    if (p.querySelector('.glance-ai-stream[data-state="error"]')) AIS.fail = true;
-  }
+  if (AIS.key !== key) Object.assign(AIS, { key, open: false, shape: undefined, asked: false });
+  // ai-summary's panel, if it is still switched on: never drawn (our box has the spot)
+  for (const p of g.querySelectorAll(".glance-ai")) { const w = [...g.children].find((c) => c.contains(p)) || p; w.style.display = "none"; w.dataset.ctHid = "1"; }
   if (!aiVal) return;
-  if (!AIS.shape && AIS.got && !n) AIS.fail = true; // ai-summary took its panel away ("hide on error")
-  if (!AIS.shape && !AIS.got && AI_ON.qmark && !curQ().trim().endsWith("?") && drawnFor === key) AIS.fail = true; // it answers only "?" searches: the spot's fallback sentence at once
-  if (AIS.shape && !AIS.asked && document.querySelector("#results-list .result-item")) shapeAsk(g, key);
-  if (!AIS.got && !AIS.t && drawnFor === key) AIS.t = setTimeout(() => { if (!AIS.got && AIS.key === key) { AIS.fail = true; aiPass(g, key); } }, 12000);
+  const res = drawnFor === key || !!document.querySelector("#results-list .result-item");
+  // Answer shape (M4): decided by the needs call by the time the results are drawn (not in hand then = the plain answer)
+  if (AIS.shape === undefined) { const nd = ready("needs", key); if (nd === null || (res && !nd)) AIS.shape = ""; else if (nd) AIS.shape = CT.shapePick(nd); }
+  const mode = AIS.shape ? "shape" : "aiw";
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));
-  if (!box) { g.style.display = ""; box = aiBox(); g.prepend(box); }
-  box.classList.toggle("ct-ai-fail", AIS.fail);
-  box.classList.toggle("ct-ai-open", AIS.open && !AIS.fail);
-  box.classList.toggle("ct-shape", !!AIS.shape);
-  g.classList.toggle("ct-ai-opened", AIS.open && !AIS.fail && !AIS.shape);
-  if (!AIS.shape && AIS.got && !AIS.fail) aiHug(box, g);
-};
-// ai-summary writes into its own panel over the spot's lines: when its text has stood still for 1.5 s the spot takes
-// exactly its height (at most the slot), and ⌄ shows only when there is more than that
-const aiHug = (box, g) => {
-  const st = g.querySelector(".ct-ai-panel .glance-ai-stream");
-  if (!st || st.dataset.state === "pending" || box._hugT || box._hugged === st.textContent) return;
-  const was = st.textContent;
-  box._hugT = setTimeout(() => {
-    box._hugT = 0;
-    if (!box.isConnected) return;
-    if (st.textContent !== was) return aiHug(box, g);
-    box._hugged = was;
-    const tx = box.querySelector(".ct-ai-text"), max = SLOT_LINES * 24, h = st.scrollHeight;
-    if (!h) return;
-    tx.replaceChildren(...[...tx.children].filter((c) => !c.classList.contains("ct-ai-line")));
-    tx.style.height = `${Math.min(h, max)}px`;
-    box.style.setProperty("--ct-ai-h", tx.style.height);
-    g.style.setProperty("--ct-ai-h", tx.style.height);
-    box.classList.toggle("ct-ai-clip", h > max + 1);
-  }, 1500);
+  if (box && box.dataset.mode !== mode) { box.remove(); box = null; } // a shaped answer fell through: the plain answer box in its place
+  if (!box) { g.style.display = ""; box = aiBox(mode === "shape"); g.prepend(box); }
+  if (mode === "shape") {
+    box.classList.add("ct-shape");
+    box.classList.toggle("ct-ai-open", AIS.open);
+    if (!AIS.asked && res && document.querySelector("#results-list .result-item")) shapeAsk(g, key);
+    return;
+  }
+  aiwOn(box, res && !!document.querySelector("#results-list .result-item"));
 };
 // The top results as the model sees them (title, snippet, address)
 const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)
@@ -6457,9 +6430,8 @@ const topRes = (n) => [...document.querySelectorAll("#results-list .result-item"
 const SHAPE_NAME = { steps: "Steps", compare: "Comparison", timeline: "Timeline", chart: "Chart" };
 const shapeAsk = (g, key) => {
   AIS.asked = true;
-  AIS.got = true; // the spot is ours now: ai-summary's timeout doesn't apply
   const q = curQ(), rs = topRes(6), k = AIS.shape;
-  const back = () => { if (AIS.key !== key) return; AIS.shape = ""; AIS.got = false; clearTimeout(AIS.t); AIS.t = 0; aiPass(g, key); }; // no shaped answer: ai-summary's own text shows in the spot
+  const back = () => { if (AIS.key !== key) return; AIS.shape = ""; AIS.asked = false; aiPass(g, key); }; // no shaped answer: the plain streamed answer in the spot
   bridge("shape", {}, JSON.stringify({ q, k, r: rs })).then((j) => {
     if (AIS.key !== key) return;
     const a = j && j.a, box = [...g.children].find((c) => c.classList.contains("ct-ai"));
@@ -6495,11 +6467,10 @@ const shapeBody = (a, rs) => {
 // "Mostly no · 5 of 7 results", then For / Against): server glanceFor / glanceParse.
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest(".ct-ai-more");
-  if (!b || AIS.fail) return;
+  if (!b) return;
   const g = document.getElementById("at-a-glance");
   AIS.open = true;
-  if (AIS.shape) { if (g) aiPass(g, AIS.key); return; } // a shaped answer just opens in place
-  if (g) { aiPass(g, AIS.key); g.querySelector(".ct-ai-panel .glance-ai-expand")?.click(); } // ai-summary's own "read more": unclamps, opens its follow-up chat
+  if (g) aiPass(g, AIS.key); // a shaped answer opens in place
 });
 const ansCard = (a) => {
   const box = mk("div", "ct-ans");
@@ -7322,7 +7293,7 @@ const infoTop = (g, kind, tapped) => {
   if (!tapped && cur && cur.dataset.kind === "info" && (BOX_RANK[cur.dataset.from] || 0) > (BOX_RANK[kind] || 0)) return false;
   // Late data keeps the room that is already on screen, never more; no room left (the box had nothing and closed) = it
   // doesn't push the results, the caller puts the card where nothing seen moves
-  const spot = cur || kids.find((x) => x.classList.contains("ct-ai") && !x.classList.contains("ct-ai-fail"));
+  const spot = cur || kids.find((x) => x.classList.contains("ct-ai"));
   if (!spot && !tapped && drawnFor === searchId()) return false;
   let lines = 0;
   if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || SLOT_LINES; }
@@ -7608,11 +7579,12 @@ const aiwFail = (w, tx, retry) => {
   w.classList.add("ct-aiw-failed");
   spdMark("box");
 };
-const aiwOn = (box) => {
+// go = false: only reserve the box at its final size (the AI spot before the results are in); a later call starts it
+const aiwOn = (box, go = true) => {
   const q = curQ(), k = q.trim().toLowerCase(), sz = CT.aiSize(q);
-  let w = box.querySelector(":scope > .ct-aiw");
+  let w = [...box.children].find((c) => c.classList.contains("ct-aiw")); // (not :scope: happy-dom misses it)
   box.classList.add("ct-aiw-on");
-  if (w && w._k === k) return; // already showing (or writing) this search's answer
+  if (w && w._k === k) { if (go && w._go) w._go(); return; } // already showing (or writing) this search's answer
   if (w) w.remove();
   w = aiwBox(sz.lines); w._k = k; w.dataset.size = sz.k;
   box.append(w);
@@ -7629,6 +7601,7 @@ const aiwOn = (box) => {
   };
   if (AWC.has(k)) { aiwDraw(tx, AWC.get(k), 1e9); spdMark("box"); done(AWC.get(k)); return; }
   let tries = 0;
+  w._go = () => { w._go = null; run(); };
   const run = () => {
     w.classList.remove("ct-aiw-failed");
     tx.replaceChildren(...waitLines(sz.lines)); tx.classList.add("ct-aiw-wait");
@@ -7638,11 +7611,11 @@ const aiwOn = (box) => {
     });
   };
   w._key = searchId();
-  run();
+  if (go) w._go(); else tx.classList.add("ct-aiw-wait");
 };
 // Follow-up: your question and its answer under the main one (the box grows: your action), same results as context
 const aiwFollow = (w, f) => {
-  const box = w.closest(".ct-ans"), q = curQ(), tx = w.querySelector(".ct-aiw-text"), fu = w.querySelector(".ct-aiw-fu");
+  const box = w.closest(".ct-ans, .ct-ai"), q = curQ(), tx = w.querySelector(".ct-aiw-text"), fu = w.querySelector(".ct-aiw-fu");
   if (!box || !f || !fu) return;
   const h = [...fu.querySelectorAll(".ct-aiw-turn")].map((x) => [x._q, x._a]).filter((x) => x[1]);
   const turn = mk("div", "ct-aiw-turn");
