@@ -25,6 +25,10 @@ A bare "status" gets only the link https://github.com/acqcath/scripts/blob/degoo
 - Say nothing when nothing is needed; no nudges to say 'go' or check back; never mention usage, limits or a lane dying;
   never "when the PC wakes" (say when it last posted). No notifications.
 
+## Pause (task 150)
+Alex's 'pause': `date -u '+%Y-%m-%d %H:%M UTC' > degoog/wip/PAUSED.md` + lane.sh note: the PC starts no lane and sends
+no report (they stay queued), you start none. 'run': `git rm degoog/wip/PAUSED.md` + lane.sh note; all resumes at once.
+
 ## Start lanes
 For each task under "Start now": one one-shot `create_trigger`, `run_once_at` = now + 1 min, initiation human_request,
 notifications {}, prompt "degoog task N: from fresh origin/main run 'cd degoog/wip && sh lane.sh claim N', then do what

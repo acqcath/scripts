@@ -107,7 +107,7 @@ test("signed out: the note carries the URL and says to paste the code in the con
   expect(n).toMatch(/Start-Signin/);
   expect(n).toMatch(/Open \$u .*paste the code it shows into the degoog control chat/);
   expect(body(src, "Start-Signin")).toMatch(/-WindowStyle Hidden/);
-  expect(src).toMatch(/function SendReports \{ Check-Signin;/);
+  expect(src).toMatch(/function SendReports \{\s*Check-Signin/);
   const c = body(src, "Check-Signin");
   expect(c).toMatch(/claude auth status --json/);
   expect(c).toMatch(/Clear-Note 'signin'/);
@@ -198,4 +198,13 @@ test("no Lane-Log call sits inside a trailing comment (reports retire is logged)
   const bad = src.split(/\r?\n/).filter((l) => /#[^"'\n]*\bLane-Log "/.test(l));
   expect(bad).toEqual([]);
   expect(src).toMatch(/\n\s*Lane-Log "reports session \$id retired/);
+});
+test("task 150: PAUSED.md on main skips lanes and reports; only a 404 unpauses", () => {
+  const g = body(src, "Get-Paused");
+  expect(g).toMatch(/degoog\/wip\/PAUSED\.md/);
+  expect(g).toMatch(/404/);
+  const r = body(src, "SendReports");
+  expect(r).toMatch(/Get-Paused/);
+  expect(r).toMatch(/lane\/report skipped: paused/);
+  expect(r).toMatch(/else \{ SendReportsCore; Start-Lanes \}/);
 });

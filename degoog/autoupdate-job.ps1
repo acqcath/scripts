@@ -1,4 +1,4 @@
-# The update job, run by the watcher ($watcher below; one hidden process started at logon) whenever something happens:
+﻿# The update job, run by the watcher ($watcher below; one hidden process started at logon) whenever something happens:
 # a new release, a ⚑ report, or a retry this job asked for (next-run.txt). Fetched at main's exact commit each time, so
 # fixes to it apply by themselves. Installs only when degoog/install.ps1 on main changed. Silent when everything
 # passes; never a notification (v202): what needs Alex becomes a note on degoog's page. Log: %LOCALAPPDATA%\clean-titles\last-run.txt
@@ -975,7 +975,27 @@ function Start-Lanes {
     else { Stop-Log 'lanes' "none started: nothing startable ($($tasks.Count) open tasks, all waiting)" }
   } catch { Stop-Log 'lanes' "stopped by an error: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber)); retried in 31 min"; Wake-At (Get-Date).AddMinutes(31) }
 }
-function SendReports { Check-Signin; SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
+# task 150 (Alex 2026-12-19: 'pause all tasks and report runs until i say run in a dg chat'): degoog/wip/PAUSED.md on
+# main = no lane starts and no report goes to the reports chat (they stay queued on the server, none lost); claimed lanes
+# finish. The control chat's 'run' deletes it (lane.sh note; the ping workflow wakes the PC), the next wake goes on as
+# before. Only a 404 means "not paused"; any other failure keeps the last answer (paused.txt), so a bad read changes nothing.
+$pausedF = Join-Path $dir 'paused.txt'
+function Get-Paused {
+  $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
+  try { $b = Http-Text "https://raw.githubusercontent.com/acqcath/scripts/$ref/degoog/wip/PAUSED.md" '*/*' 20; $since = (([string]$b -split "`n")[0]).Trim(); Set-Content -Path $pausedF -Value $since; return $since }
+  catch {
+    $st = $null; try { $st = [int]$_.Exception.InnerException.Response.StatusCode } catch {}
+    if ($st -eq 404 -or "$($_.Exception.Message)" -match '\(404\)') { Remove-Item $pausedF -ErrorAction SilentlyContinue; return $null }
+    if (Test-Path $pausedF) { return (Get-Content $pausedF -Raw).Trim() }; return $null
+  }
+}
+function SendReports {
+  Check-Signin
+  $p = Get-Paused
+  if ($null -ne $p) { Stop-Log 'lanes' "lane/report skipped: paused (degoog/wip/PAUSED.md since $p)"; Wake-At (Get-Date).AddHours(1) }   # hourly look in case the unpause ping is lost
+  else { SendReportsCore; Start-Lanes }
+  Setup-Watcher; Push-Needs; PostStatus
+}
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
 # install: while the check says it isn't up yet, the version is "pending" and only the self-check is re-run (every
 # 10 min, no reinstall, so degoog isn't restarted again). A failed install is retried after an hour (next-run.txt).
