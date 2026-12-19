@@ -153,8 +153,10 @@ const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_F
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
 const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 100: two toggles, either or both (none = fix now)
-export const flagCats = (a) => { const ok = new Set(FLAG_CATS.map((c) => c[0])); return [...new Set((Array.isArray(a) ? a : []).map(String))].filter((c) => ok.has(c)); };
+export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 140: one exclusive choice, Brainstorm the default
+// One value, kept as a one-item list so stored reports keep one shape (old reports may hold both: readers print what is there).
+// A stale page that still sends both, or none (the old "none = fix now"), counts as Fix now.
+export const flagCats = (a) => { const v = (Array.isArray(a) ? a : []).map(String); return [v.includes("fix") || (Array.isArray(a) && !v.includes("brainstorm")) ? "fix" : v.includes("brainstorm") ? "brainstorm" : null].filter(Boolean); };
 // Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
 const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
 // The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved

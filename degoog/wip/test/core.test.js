@@ -541,3 +541,17 @@ test("core task 139: forumsAsked and threadKey", () => {
   expect(k).not.toBe(C.threadKey("Is Brindle Supply worth it? : r/tools", ""));
   expect(C.threadKey("Help", "short")).toBe("");
 });
+
+test("task 140 (b): one Reddit title rule for every tab; cut-off quotes go, inch marks stay", () => {
+  expect(C.redditTitle("r/pics on Reddit: My cat on a sunny day")).toEqual({ title: "My cat on a sunny day", sub: "pics" });
+  expect(C.redditTitle("From the aww community on Reddit: Look at him")).toEqual({ title: "Look at him", sub: "aww" });
+  expect(C.redditTitle("Best desk setup : r/battlestations - Reddit")).toEqual({ title: "Best desk setup", sub: "battlestations" });
+  expect(C.redditTitle("r/EarthPorn - Sunset over Yosemite")).toEqual({ title: "Sunset over Yosemite", sub: "EarthPorn" });
+  expect(C.redditTitle("My new keyboard (r/MechanicalKeyboards)")).toEqual({ title: "My new keyboard", sub: "MechanicalKeyboards" });
+  expect(C.redditTitle("Just a post | Reddit")).toEqual({ title: "Just a post", sub: "" });
+  expect(C.redditTitle("Reddit - Dive into anything").title).toBe("");
+  expect(C.fixQuotes('"How I fixed my bike')).toBe("How I fixed my bike");
+  expect(C.fixQuotes('Best lines from “')).toBe("Best lines from");
+  expect(C.fixQuotes('Dell 27" monitor review')).toBe('Dell 27" monitor review');
+  expect(C.fixQuotes('"Quoted" title')).toBe('"Quoted" title');
+});

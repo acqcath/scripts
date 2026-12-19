@@ -165,6 +165,24 @@ for (const m of ["pushState", "replaceState"]) {
   };
 }
 addEventListener("popstate", (e) => { SG++; SGk = sgKey(e.state) || ""; }, true);
+// Task 140 (c) ⚑ (settings, then back, landed on the home page): degoog's Settings back arrow returns to the search
+// stored under degoog-settings-return, which degoog writes only when its gear LINK is clicked; any other way into
+// Settings (a keyboard shortcut, a typed address, a menu) stored nothing, so back went home. The results page now
+// keeps that entry current itself (each address change); any other page but Settings drops it, so back from Settings
+// still goes home when you came from home.
+const SET_RET = "degoog-settings-return";
+const settingsRet = () => {
+  try {
+    const p = location.pathname;
+    if (/\/settings(?:\/|$)/.test(p)) return;
+    if (/\/search$/.test(p) && (new URLSearchParams(location.search).get("q") || (history.state && history.state.degoog))) {
+      const sp = new URLSearchParams(location.search); sp.delete("loaded");
+      sessionStorage.setItem(SET_RET, `${p}${sp.toString() ? `?${sp}` : ""}`);
+    } else sessionStorage.removeItem(SET_RET);
+  } catch {}
+};
+for (const m of ["pushState", "replaceState"]) { const o = history[m]; if (typeof o === "function") history[m] = function (...a) { const r = o.apply(this, a); settingsRet(); return r; }; }
+addEventListener("popstate", settingsRet); addEventListener("pageshow", settingsRet); settingsRet();
 const searchId = () => `${urlId(location.href)}|${SG}`;
 // A search id as an address (without its "|counter"): parsing the id itself read q as "python|0" (v105 fix)
 const keyURL = (k) => new URL(String(k).replace(/\|\d+$/, ""));
@@ -226,13 +244,12 @@ const cleanTitle0 = (raw, href) => {
     let host = "";
     host = hostOf(href);
     let t = title.replace(/\s*[|–—·-]\s*(\.\.\.|…)$/, "").trim() || title;
-    if (/(^|\.)reddit\.com$/.test(host)) {
-      let m = t.match(/^r\/([\w-]+) on Reddit\s*[:\-–—]\s*(.+)$/i);
-      if (m) return `${m[2].trim()} : r/${m[1]}`;
-      m = t.match(/^(.+?)\s*:\s*r\/\s*([\w-]+)(?:\s*[-|–—]\s*Reddit)?$/i);
-      if (m) return `${m[1].trim()} : r/${m[2]}`;
-      t = t.replace(/\s*[-|–—]\s*Reddit$/i, "");
-      return t.length >= 6 ? t : title;
+    if (/(^|\.)(reddit\.com|redd\.it)$/.test(host)) {
+      // one Reddit rule for every tab (CT.redditTitle, task 140 (b)): "T : r/x" on result rows
+      const r = CT.redditTitle(t);
+      if (!r.title) return title;
+      const out = r.sub ? `${r.title} : r/${r.sub}` : r.title;
+      return out.length >= 6 ? out : title;
     }
     const seps = /\s+[|–—·]\s+|\s+-\s+/;
     let parts = t.split(seps);
@@ -263,7 +280,7 @@ const cleanTitle0 = (raw, href) => {
 };
 // Every title anywhere (results, rows, boxes, cards) also gets spaces an engine broke into a token joined back, judged
 // against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
-const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
+const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.fixQuotes(CT.joinBroken(o, href)) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 const readQuery = () => {

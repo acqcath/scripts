@@ -700,12 +700,35 @@ export const topicOf = (rel, words) => {
   const titled = new Set([...dt].filter(([t, n]) => n >= 2 && topic.has(t)).map(([t]) => t));
   return (r) => { const hits = [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))].filter((t) => topic.has(t)); return hits.length >= 2 && hits.some((t) => titled.has(t)); };
 };
+// Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
+// once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
+// "r/x - T", "T | Reddit", "T (r/x)". Reddit's own page names ("Reddit - Dive into anything") give title "" (the
+// caller falls back to the page address's words). sub is "" when the title names none.
+const RD_JUNK = /^(?:reddit\s*[-–—:|]\s*(?:dive into anything|the heart of the internet|the front page of the internet)|reddit|r\/[\w-]+)$/i;
+export const redditTitle = (raw) => {
+  let t = String(raw || "").replace(/\s+/g, " ").trim(), sub = "", m;
+  if ((m = /^(?:r\/([\w-]+) on Reddit|From the ([\w-]+) community on Reddit)\s*[:\-–—]\s*(.+)$/i.exec(t))) { sub = m[1] || m[2]; t = m[3]; }
+  else if ((m = /^r\/([\w-]+)\s*[-–—:|]\s*(.+)$/i.exec(t)) && !/^reddit$/i.test(m[2].trim())) { sub = m[1]; t = m[2]; }
+  t = t.replace(/\s*[-|–—:]\s*Reddit$/i, "").trim();
+  if (!sub && (m = /^(.+?)\s*(?:[:|\-–—]\s*|\(\s*)r\/\s*([\w-]+)\s*\)?$/i.exec(t))) { t = m[1]; sub = m[2]; }
+  t = t.replace(/\s*[-|–—:]\s*Reddit$/i, "").trim();
+  return { title: RD_JUNK.test(t) ? "" : t, sub };
+};
+// Cut-off quotes (task 140 (b)): an opening quote with no closing one at the very start ("\"How I fixed my bike"), or a
+// lone opening quote left dangling at the end ("Best lines from “"); inch marks (27" monitor) stay
+export const fixQuotes = (raw) => {
+  let t = String(raw || "");
+  const n = (t.match(/["“”]/g) || []).length;
+  if (n === 1 && /^\s*["“]/.test(t)) t = t.replace(/^\s*["“]\s*/, "");
+  t = t.replace(/\s+["“]\s*$/, "");
+  return t.trim() || String(raw || "");
+};
 export const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[\s|·•:,;–—-]+$/g, "");
 
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 100: two toggles, either or both (none = fix now)
+export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 140: one exclusive choice (radio), the first is the default
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its

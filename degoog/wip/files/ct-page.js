@@ -1,5 +1,5 @@
-// clean-titles v379
-const CT_VER = "v379";
+// clean-titles v380
+const CT_VER = "v380";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -703,12 +703,35 @@ const topicOf = (rel, words) => {
   const titled = new Set([...dt].filter(([t, n]) => n >= 2 && topic.has(t)).map(([t]) => t));
   return (r) => { const hits = [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))].filter((t) => topic.has(t)); return hits.length >= 2 && hits.some((t) => titled.has(t)); };
 };
+// Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
+// once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
+// "r/x - T", "T | Reddit", "T (r/x)". Reddit's own page names ("Reddit - Dive into anything") give title "" (the
+// caller falls back to the page address's words). sub is "" when the title names none.
+const RD_JUNK = /^(?:reddit\s*[-–—:|]\s*(?:dive into anything|the heart of the internet|the front page of the internet)|reddit|r\/[\w-]+)$/i;
+const redditTitle = (raw) => {
+  let t = String(raw || "").replace(/\s+/g, " ").trim(), sub = "", m;
+  if ((m = /^(?:r\/([\w-]+) on Reddit|From the ([\w-]+) community on Reddit)\s*[:\-–—]\s*(.+)$/i.exec(t))) { sub = m[1] || m[2]; t = m[3]; }
+  else if ((m = /^r\/([\w-]+)\s*[-–—:|]\s*(.+)$/i.exec(t)) && !/^reddit$/i.test(m[2].trim())) { sub = m[1]; t = m[2]; }
+  t = t.replace(/\s*[-|–—:]\s*Reddit$/i, "").trim();
+  if (!sub && (m = /^(.+?)\s*(?:[:|\-–—]\s*|\(\s*)r\/\s*([\w-]+)\s*\)?$/i.exec(t))) { t = m[1]; sub = m[2]; }
+  t = t.replace(/\s*[-|–—:]\s*Reddit$/i, "").trim();
+  return { title: RD_JUNK.test(t) ? "" : t, sub };
+};
+// Cut-off quotes (task 140 (b)): an opening quote with no closing one at the very start ("\"How I fixed my bike"), or a
+// lone opening quote left dangling at the end ("Best lines from “"); inch marks (27" monitor) stay
+const fixQuotes = (raw) => {
+  let t = String(raw || "");
+  const n = (t.match(/["“”]/g) || []).length;
+  if (n === 1 && /^\s*["“]/.test(t)) t = t.replace(/^\s*["“]\s*/, "");
+  t = t.replace(/\s+["“]\s*$/, "");
+  return t.trim() || String(raw || "");
+};
 const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[\s|·•:,;–—-]+$/g, "");
 
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 100: two toggles, either or both (none = fix now)
+const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 140: one exclusive choice (radio), the first is the default
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its
@@ -2396,7 +2419,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2565,6 +2588,24 @@ for (const m of ["pushState", "replaceState"]) {
   };
 }
 addEventListener("popstate", (e) => { SG++; SGk = sgKey(e.state) || ""; }, true);
+// Task 140 (c) ⚑ (settings, then back, landed on the home page): degoog's Settings back arrow returns to the search
+// stored under degoog-settings-return, which degoog writes only when its gear LINK is clicked; any other way into
+// Settings (a keyboard shortcut, a typed address, a menu) stored nothing, so back went home. The results page now
+// keeps that entry current itself (each address change); any other page but Settings drops it, so back from Settings
+// still goes home when you came from home.
+const SET_RET = "degoog-settings-return";
+const settingsRet = () => {
+  try {
+    const p = location.pathname;
+    if (/\/settings(?:\/|$)/.test(p)) return;
+    if (/\/search$/.test(p) && (new URLSearchParams(location.search).get("q") || (history.state && history.state.degoog))) {
+      const sp = new URLSearchParams(location.search); sp.delete("loaded");
+      sessionStorage.setItem(SET_RET, `${p}${sp.toString() ? `?${sp}` : ""}`);
+    } else sessionStorage.removeItem(SET_RET);
+  } catch {}
+};
+for (const m of ["pushState", "replaceState"]) { const o = history[m]; if (typeof o === "function") history[m] = function (...a) { const r = o.apply(this, a); settingsRet(); return r; }; }
+addEventListener("popstate", settingsRet); addEventListener("pageshow", settingsRet); settingsRet();
 const searchId = () => `${urlId(location.href)}|${SG}`;
 // A search id as an address (without its "|counter"): parsing the id itself read q as "python|0" (v105 fix)
 const keyURL = (k) => new URL(String(k).replace(/\|\d+$/, ""));
@@ -2626,13 +2667,12 @@ const cleanTitle0 = (raw, href) => {
     let host = "";
     host = hostOf(href);
     let t = title.replace(/\s*[|–—·-]\s*(\.\.\.|…)$/, "").trim() || title;
-    if (/(^|\.)reddit\.com$/.test(host)) {
-      let m = t.match(/^r\/([\w-]+) on Reddit\s*[:\-–—]\s*(.+)$/i);
-      if (m) return `${m[2].trim()} : r/${m[1]}`;
-      m = t.match(/^(.+?)\s*:\s*r\/\s*([\w-]+)(?:\s*[-|–—]\s*Reddit)?$/i);
-      if (m) return `${m[1].trim()} : r/${m[2]}`;
-      t = t.replace(/\s*[-|–—]\s*Reddit$/i, "");
-      return t.length >= 6 ? t : title;
+    if (/(^|\.)(reddit\.com|redd\.it)$/.test(host)) {
+      // one Reddit rule for every tab (CT.redditTitle, task 140 (b)): "T : r/x" on result rows
+      const r = CT.redditTitle(t);
+      if (!r.title) return title;
+      const out = r.sub ? `${r.title} : r/${r.sub}` : r.title;
+      return out.length >= 6 ? out : title;
     }
     const seps = /\s+[|–—·]\s+|\s+-\s+/;
     let parts = t.split(seps);
@@ -2663,7 +2703,7 @@ const cleanTitle0 = (raw, href) => {
 };
 // Every title anywhere (results, rows, boxes, cards) also gets spaces an engine broke into a token joined back, judged
 // against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
-const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
+const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.fixQuotes(CT.joinBroken(o, href)) : o; };
 
 let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 const readQuery = () => {
@@ -3702,9 +3742,18 @@ const card = (el, isImage) => {
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
   visQueue(el);
-  if (src && host !== raw) src.textContent = host;
+  if (src && host !== raw && !src.querySelector(".ct-rsub")) src.textContent = host;
   if (t && host) {
-    const out = cleanTitle(text, `https://${host}/`);
+    let out = cleanTitle(text, `https://${host}/`);
+    // A Reddit card (task 140 (b)): the post's own words as the title, its community on the source line ("reddit.com ·
+    // r/pics"), as a tile has no room for "Title : r/pics"; Reddit's own page name ("Reddit - Dive into anything")
+    // gives way to the post address's words
+    if (/(^|\.)(reddit\.com|redd\.it)$/.test(host)) {
+      const r = CT.redditTitle(text), pg = imgPage(el.querySelector("img"));
+      const own = r.title || (pg && slugTitle(pg)) || "";
+      if (own) out = CT.fixQuotes(CT.joinBroken(CT.tidyTitle(own), `https://${host}/`));
+      if (r.sub && src && !src.querySelector(".ct-rsub")) { const b = document.createElement("span"); b.className = "ct-rsub"; b.textContent = ` · r/${r.sub}`; src.append(b); }
+    }
     if (out && out !== text) { t.title = text.trim(); t.textContent = out; }
   }
   // Never a card without a title when the picture has one (v118: some cards showed only their site while the preview
@@ -5092,14 +5141,21 @@ const flagBox = (btn) => {
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Report a problem");
   const chips = mk("div", "ct-flag-cats", "");
-  chips.setAttribute("role", "group");
+  // task 140: one exclusive choice (radio-style), Brainstorm by default; picking one unpicks the other
+  chips.setAttribute("role", "radiogroup");
   chips.setAttribute("aria-label", "What should happen with this report?");
   for (const [id, name] of CT.FLAG_CATS) {
     const c = mk("button", "ct-flag-cat", name);
-    c.type = "button"; c.dataset.cat = id; c.setAttribute("aria-pressed", "false");
-    c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true"));
+    c.type = "button"; c.dataset.cat = id; c.setAttribute("role", "radio");
+    c.addEventListener("click", () => flagPick(chips, id));
+    c.addEventListener("keydown", (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+      e.preventDefault(); const all = [...chips.children], i = (all.indexOf(c) + d + all.length) % all.length;
+      flagPick(chips, all[i].dataset.cat); all[i].focus();
+    });
     chips.append(c);
   }
+  flagPick(chips, CT.FLAG_CATS[0][0]);
   const l = mk("label", "", "");
   const t = document.createElement("textarea");
   t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
@@ -5111,11 +5167,11 @@ const flagBox = (btn) => {
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
   const was = drafts()[dk];
-  if (was) { t.value = String(was.note || ""); for (const c of was.cats || []) chips.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true"); }
+  if (was) { t.value = String(was.note || ""); flagPick(chips, flagCatOf(was.cats)); }
   let sent = false;
   keep = () => {
-    const m = drafts(), cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value;
-    if (sent || (!note.trim() && !cats.length)) delete m[dk]; else m[dk] = { note, cats };
+    const m = drafts(), cats = flagPicked(chips), note = t.value;
+    if (sent || (!note.trim() && cats[0] === CT.FLAG_CATS[0][0])) delete m[dk]; else m[dk] = { note, cats };
     const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete m[k];
     try { sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
   };
@@ -5149,7 +5205,7 @@ const flagBox = (btn) => {
     e.preventDefault(); e.stopPropagation();
     if (save.disabled) return;
     save.disabled = true;
-    const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
+    const cats = flagPicked(chips), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
     // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
@@ -5181,6 +5237,11 @@ const flagBox = (btn) => {
   if (!TOUCH.matches) t.focus();
 };
 // A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
+// ⚑ chips are one choice (task 140): flagPick marks one, flagPicked reads it as the one-value cats list the server keeps,
+// flagCatOf reads a draft's cats (old two-value drafts: Fix now wins, as the server does)
+const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) { const on = c.dataset.cat === id; c.setAttribute("aria-checked", on ? "true" : "false"); c.tabIndex = on ? 0 : -1; } };
+const flagPicked = (chips) => { const c = chips.querySelector('[aria-checked="true"]'); return [c ? c.dataset.cat : CT.FLAG_CATS[0][0]]; };
+const flagCatOf = (cats) => { const a = Array.isArray(cats) ? cats.map(String) : []; return a.includes("fix") ? "fix" : CT.FLAG_CATS[0][0]; };
 const flagRefused = (body) => {
   let d; try { d = JSON.parse(body); } catch { return; }
   const dk = String(d.q || "").trim().toLowerCase(), btn = document.getElementById("ct-flag");
@@ -5193,7 +5254,7 @@ const flagRefused = (body) => {
   const b = document.getElementById("ct-flagbox");
   if (!b) return;
   b.querySelector("textarea").value = d.note || "";
-  for (const c of d.cats || []) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
+  flagPick(b.querySelector(".ct-flag-cats"), flagCatOf(d.cats));
   const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
 };
 // ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====

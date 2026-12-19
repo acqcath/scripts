@@ -257,7 +257,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `seoListSchedule` :259
   - `seoListStatus` :271
 
-## server/07-typo.js (849 lines)
+## server/07-typo.js (875 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -302,31 +302,31 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `questions` :516
   - `check` :545
   - `forceFix` :553
-  - `check0` :565
-  - `fixFor` :596
-  - `keyNear` :607
-  - `slipCands` :608
-  - `knownW` :621
-  - `sugFor` :623
-  - `webSlip` :624
-  - `slipFix` :642
-- **What you meant, read from the results (v189)** :656
-  - `relKeep` :671
-  - `keepOnce` :677
-  - `MW` :678
-  - `nearMeant` :679
-  - `meantCommon` :685
-  - `meantDocs` :687
-  - `meantFrom` :693
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :710
-  - `gspOk` :724
-  - `gspFrom` :739
-  - `gspPut` :766
-  - `gspGet` :777
-  - `_gspClear` :778
-  - `gspWhy` :780
-  - `gspBacked` :783
-  - `meantSwap` :812
+  - `check0` :582
+  - `fixFor` :622
+  - `keyNear` :633
+  - `slipCands` :634
+  - `knownW` :647
+  - `sugFor` :649
+  - `webSlip` :650
+  - `slipFix` :668
+- **What you meant, read from the results (v189)** :682
+  - `relKeep` :697
+  - `keepOnce` :703
+  - `MW` :704
+  - `nearMeant` :705
+  - `meantCommon` :711
+  - `meantDocs` :713
+  - `meantFrom` :719
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :736
+  - `gspOk` :750
+  - `gspFrom` :765
+  - `gspPut` :792
+  - `gspGet` :803
+  - `_gspClear` :804
+  - `gspWhy` :806
+  - `gspBacked` :809
+  - `meantSwap` :838
 
 ## server/08-vision.js (222 lines)
   - `_setVis` :6
@@ -356,7 +356,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `favFor` :209
   - `doiNames` :213
 
-## server/09-flags.js (351 lines)
+## server/09-flags.js (353 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -381,30 +381,30 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ntfyUsed` :140
   - `shotPut` :141
   - `flagOpen` :152
-  - `flagCats` :157
-  - `flagWhyClean` :159
-  - `flagSrvWhy` :161
-  - `flagGlanceClean` :163
-  - `flagUnshownClean` :164
-  - `flagCtxClean` :167
-  - `flagSnapClean` :179
-  - `flagLogClean` :187
-  - `flagUrl` :211
-  - `flagPick` :212
-  - `flagPrompt` :256
-  - `enMsgs` :263
-  - `aiAsk` :264
-  - `aiClSet` :269
-  - `aiSummaryAsk` :277
-  - `flagCount` :294
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :295
-  - `flagDue` :297
-  - `fixedNews` :300
-  - `flagPrune` :313
-  - `waitsCheck` :319
-  - `pcWrite` :323
-  - `pcListen` :336
-  - `searchSeen` :346
+  - `flagCats` :159
+  - `flagWhyClean` :161
+  - `flagSrvWhy` :163
+  - `flagGlanceClean` :165
+  - `flagUnshownClean` :166
+  - `flagCtxClean` :169
+  - `flagSnapClean` :181
+  - `flagLogClean` :189
+  - `flagUrl` :213
+  - `flagPick` :214
+  - `flagPrompt` :258
+  - `enMsgs` :265
+  - `aiAsk` :266
+  - `aiClSet` :271
+  - `aiSummaryAsk` :279
+  - `flagCount` :296
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :297
+  - `flagDue` :299
+  - `fixedNews` :302
+  - `flagPrune` :315
+  - `waitsCheck` :321
+  - `pcWrite` :325
+  - `pcListen` :338
+  - `searchSeen` :348
 
 ## server/10-hist.js (122 lines)
 - **Import browser history (Settings > Browser history; Personalized results on only)** :3
@@ -853,7 +853,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `l134Kick` :90
   - `l134Status` :95
 
-## page/01-base.js (288 lines)
+## page/01-base.js (305 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
   - `bridge` :17
@@ -870,24 +870,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `lineUp` :134
   - `urlId` :146
   - `sgKey` :155
-  - `searchId` :168
-  - `keyURL` :170
-  - `sameSearch` :171
-  - `qRaw` :174
-  - `curQ` :175
-  - `hostOf` :179
-  - `goTo` :182
-  - `idle` :190
-  - `pageOf` :191
-  - `onClick` :195
-  - `resultUrl` :200
-  - `shaped` :201
-  - `nameLike` :210
-  - `stripTail` :211
-  - `cleanTitle0` :222
-  - `cleanTitle` :266
-  - `readQuery` :269
-  - `junk` :280
+  - `settingsRet` :174
+  - `searchId` :186
+  - `keyURL` :188
+  - `sameSearch` :189
+  - `qRaw` :192
+  - `curQ` :193
+  - `hostOf` :197
+  - `goTo` :200
+  - `idle` :208
+  - `pageOf` :209
+  - `onClick` :213
+  - `resultUrl` :218
+  - `shaped` :219
+  - `nameLike` :228
+  - `stripTail` :229
+  - `cleanTitle0` :240
+  - `cleanTitle` :283
+  - `readQuery` :286
+  - `junk` :297
 
 ## page/02-list.js (609 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -920,7 +921,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `row` :505
   - `aiImg` :608
 
-## page/03-images.js (493 lines)
+## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `imgPage` :12
@@ -949,10 +950,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `imgDup` :371
   - `imgToWeb` :382
   - `card` :387
-  - `slugTitle` :444
-  - `bareTitle` :455
-  - `handle` :463
-  - `scan` :472
+  - `slugTitle` :453
+  - `bareTitle` :464
+  - `handle` :472
+  - `scan` :481
 
 ## page/04-early.js (441 lines)
   - `bangFor` :5
@@ -992,7 +993,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `tabSee` :302
   - `tools` :309
 
-## page/06-flag.js (720 lines)
+## page/06-flag.js (732 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagGlance` :41
@@ -1013,23 +1014,26 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `shotSend` :423
   - `curType` :435
   - `flagBox` :437
-  - `flagRefused` :595
-- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :610
-  - `outStored` :616
-  - `outAll` :617
-  - `outSave` :618
-  - `outAdd` :620
-  - `outDrop` :625
-  - `post` :631
-  - `outFlush` :638
-  - `outNow` :657
-  - `flagPlace` :661
-  - `flagBtn` :676
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :693
-  - `fixedNote` :697
-  - `globalThis.__ctSnap` :717
-  - `globalThis.__ctLog` :718
-  - `globalThis.__ctRecBugs` :719
+  - `flagPick` :604
+  - `flagPicked` :605
+  - `flagCatOf` :606
+  - `flagRefused` :607
+- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :622
+  - `outStored` :628
+  - `outAll` :629
+  - `outSave` :630
+  - `outAdd` :632
+  - `outDrop` :637
+  - `post` :643
+  - `outFlush` :650
+  - `outNow` :669
+  - `flagPlace` :673
+  - `flagBtn` :688
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :705
+  - `fixedNote` :709
+  - `globalThis.__ctSnap` :729
+  - `globalThis.__ctLog` :730
+  - `globalThis.__ctRecBugs` :731
 
 ## page/07-layout.js (367 lines)
   - `topGap` :5
@@ -1226,7 +1230,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :122
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :150
 
-## core.js (824 lines)
+## core.js (847 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1329,23 +1333,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `mediaWeakFold` :684
   - `topicToks` :690
   - `topicOf` :691
-  - `tidyTitle` :703
-  - `fmtShares` :713
-  - `boxWorth` :714
-  - `blockPick` :723
-  - `boxSpot` :737
-  - `boxAt` :738
-  - `blockGo` :744
-  - `threadKey` :750
-  - `forumsAsked` :762
-  - `blockShare` :769
-- **M4: answer shape and contested check, from the needs call** :770
-  - `shapePick` :772
-  - `prodShow` :781
-  - `resultsSubject` :786
-  - `cardOff` :801
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :807
-  - `aiSize` :817
+  - `redditTitle` :708
+  - `fixQuotes` :719
+  - `tidyTitle` :726
+  - `fmtShares` :736
+  - `boxWorth` :737
+  - `blockPick` :746
+  - `boxSpot` :760
+  - `boxAt` :761
+  - `blockGo` :767
+  - `threadKey` :773
+  - `forumsAsked` :785
+  - `blockShare` :792
+- **M4: answer shape and contested check, from the needs call** :793
+  - `shapePick` :795
+  - `prodShow` :804
+  - `resultsSubject` :809
+  - `cardOff` :824
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :830
+  - `aiSize` :840
 
 ## answers.js (1572 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :2
