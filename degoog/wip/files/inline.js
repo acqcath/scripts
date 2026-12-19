@@ -95,7 +95,12 @@ var h={},oh=o&&o.headers;if(oh){if(typeof oh.forEach==="function")oh.forEach(fun
 if(hit&&!bg)globalThis.__ctT={q:TQ,t0:T0,t1:T0,hit:1};var p=hit?Promise.resolve(hit):f0(a.href,bd?{method:"POST",headers:h,body:o.body,signal:sig}:{headers:h,signal:sig}).then(function(res){if(!res.ok)throw new Error("search "+res.status);return res.text()}).then(function(t){var j=JSON.parse(t);if(!j||!Array.isArray(j.results))throw new Error("search answer");read(j,false);if(!bg)globalThis.__ctT={q:TQ,t0:T0,t1:performance.now(),srv:j.ctT||null,b:t.length};if(j.results.length){C.set(key,t);if(C.size>40)C.delete(C.keys().next().value)}return t});
 return p.then(sse,function(e){if(sig&&sig.aborted)throw e;return f0(i,o)})}})();
 `;
-const earlyUrl = put("early", early);
+// Task 147: the Result-types gallery's sample searches (files/demo.js, copied to /tmp/ct-demo.js) as a content-named
+// file. Every other page pays nothing: only an address with ctdemo= loads it, written by the early listener's first
+// line BEFORE the early listener itself (written again after it), so the early listener's fetch is the demo's.
+let demoUrl = ""; try { demoUrl = put("demo", fs.readFileSync("/tmp/ct-demo.js", "utf8")); } catch {}
+const demoGate = demoUrl ? `if(/[?&]ctdemo=/.test(location.search)&&!globalThis.__ctDemoW&&document.currentScript){globalThis.__ctDemoW=1;document.write('<script src="${demoUrl}"><\\/script><script src="'+document.currentScript.src+'"><\\/script>')}else ` : "";
+const earlyUrl = put("early", demoGate + early);
 const eTag = `<script src="${earlyUrl}" id="ct-early"></script>`;
 const eRe = /<script src="\/public\/ct\/early\.[0-9a-f]+\.js" id="ct-early"><\/script>/;
 h = eRe.test(h) ? h.replace(eRe, () => eTag) : h.replace(/<head[^>]*>/, (m) => `${m}\n${eTag}`);

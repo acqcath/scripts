@@ -499,6 +499,12 @@ export const routes = [
     handler: () => new Response(histPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
   },
   {
+    // Task 147: Settings > Result types links here (server/22-demo.js)
+    method: "get",
+    path: "/gallery",
+    handler: () => new Response(galleryPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
+  },
+  {
     method: "get",
     path: "/history.json",
     handler: () => jsonOut({ on: PERSONAL, searches: persCount().s, imported: PERSONAL ? histCount() : 0 }),
@@ -636,6 +642,7 @@ export default {
     { key: "aiModel", label: "AI model", type: "text", default: "qwen3:8b", description: "Model name on that server. Thinking is always off here." },
     { key: "aiKey", label: "AI key", type: "password", secret: true, default: "", description: "Only if the server wants one; empty for Ollama." },
     { key: "aiTimeout", label: "AI timeout (seconds)", type: "text", default: "60", description: "How long to wait for that model before giving up." },
+    { key: "gallery", label: "Result types", type: "info", description: "[See every kind of result with sample results, in a page and alone](/api/plugin/clean-titles/gallery)" },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
     { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],
