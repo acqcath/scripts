@@ -115,22 +115,10 @@ export const sportsFor = async (q, now = Date.now()) => {
   return v;
 };
 
-// ===== Will ai-summary answer? (so the page reserves its spot only when the summary is sure to come) =====
-// Mirrors its slot trigger(): a model is set, it isn't switched off, and "only for questions" (a search ending in
-// "?") if that's on. Read from degoog's plugin-settings.json; only these two yes/no values leave the server.
-export const aiStatus = (data) => {
-  try {
-    const all = JSON.parse(fs.readFileSync(process.env.DEGOOG_PLUGIN_SETTINGS_FILE || `${data}/plugin-settings.json`, "utf8"));
-    const k = all && (Object.keys(all).find((x) => x.toLowerCase() === "ai-summary-slot") || Object.keys(all).find((x) => /ai-summary/i.test(x))); // same key choice as aiSummaryAsk (audit SA8)
-    const a = k && all[k];
-    const yes = (v) => v === true || v === "true";
-    // model: a model is set, so this plugin's own AI answers (/sumai: the snippet's ✦ AI, a search with no snippet)
-    // even with ai-summary's panel switched off (v165 ⚑)
-    const model = !!(AICL.base && AICL.model) || !!(a && String(a.model || "").trim());
-    if (!a || !String(a.model || "").trim() || yes(a.disabled)) return { on: false, model };
-    return { on: true, qmark: yes(a.questionMarkOnly), model };
-  } catch { return { on: false, model: false }; }
-};
-// v172: ct-vision's own chat model answers too when ai-summary has none (server/09 aiAsk), so the AI isn't "off"
-export const aiWith = (st, chat = visChatName) => (st.model ? st : { ...st, model: !!chat() });
+// ===== Is the AI on? (so the page reserves the AI spot only when an answer can come) =====
+// Task 132: our own models only (Settings aiBase + aiModel, or ct-vision's chat model): ai-summary's settings are no
+// longer read (safeoff.js switches it off; its panel isn't the AI spot's text any more). Only yes/no leaves the server.
+export const aiStatus = () => { const model = !!(AICL.base && AICL.model); return { on: model, model }; };
+// v172: ct-vision's own chat model answers too (server/09 aiAsk, server/11 /aiw), so the AI isn't "off"
+export const aiWith = (st, chat = visChatName) => { const m = st.model || !!chat(); return { ...st, on: m, model: m }; };
 

@@ -155,7 +155,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 }
 
 /* Summary box */
-#at-a-glance > :not(.ct-ans, .ct-ai, .ct-ai-panel) {
+#at-a-glance > :not(.ct-ans, .ct-ai) {
   margin: 16px 0 0 -16px !important;
   background: rgba(49, 50, 68, 0.85) !important;
   border: none !important; border-radius: 12px !important;
@@ -184,7 +184,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 /* Phones: panel on top (degoog default), proper spacing, summary card below it */
 @media (max-width: 767px) {
   .sidebar-accordion .degoog-accordion-body { padding-top: 16px !important; }
-  #at-a-glance > :not(.ct-ans, .ct-ai, .ct-ai-panel) { margin: 12px 0 12px 0 !important; }
+  #at-a-glance > :not(.ct-ans, .ct-ai) { margin: 12px 0 12px 0 !important; }
 }
 
 @media (min-width: 768px) {
@@ -834,36 +834,18 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (hover: hover) { .ct-ans[data-copy]:hover .ct-ans-label::after { content: "⧉"; margin-left: 6px; font-size: 12px; color: var(--text-secondary); } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }
 
-/* ===== AI summary spot: fixed size from before the results are drawn (label 18 + 4 + 3 lines of 24 + ⌄ line 28) =====
-   ai-summary's panel stays degoog's child of #at-a-glance and is laid over the spot's 3 lines (takes no room). */
+/* ===== AI spot: reserved before the results are drawn. Task 132: it holds our streamed answer box (.ct-aiw, its own
+   size from core aiSize); a shaped answer (M4) keeps the fixed 4-line text below. ai-summary's panel is never shown. */
 #at-a-glance:has(> .ct-ai) { position: relative; display: flex; flex-direction: column; }
 #at-a-glance > .ct-ai { order: -1; position: relative; margin: 16px 0 8px; overflow: hidden; }
-#at-a-glance > .ct-ai.ct-ai-fail { display: none; } /* nothing to show = no room taken */
 .ct-ai-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* v222: screen readers only, as on the card */
 .ct-ai-text { position: relative; display: flex; flex-direction: column; height: 96px; overflow: hidden; }
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
 .ct-ai-text > .ct-ai-line { flex: none; margin: 7px 0; }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
-.ct-ai-err { display: none; position: absolute; inset: 0; font-size: 15px; line-height: 24px; color: var(--text-secondary); background: var(--bg); }
 .ct-ai-more { display: none; position: absolute; right: 0; bottom: 0; z-index: 2; width: auto; margin: 0; border-radius: 4px; height: 24px; min-width: 44px; padding: 0; border: 0; background: var(--bg); color: var(--text-link); font-size: 18px; line-height: 20px; cursor: pointer; }
 .ct-ai.ct-ai-clip > .ct-ai-more { display: block; }
 .ct-ai-more:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
-.ct-ai.ct-ai-fail .ct-ai-err { display: block; }
-.ct-ai.ct-ai-fb .ct-ai-err { color: var(--text-primary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.ct-ai.ct-ai-fb .ct-ai-label a { color: inherit; text-decoration: none; }
-/* The panel over the 3 lines: its own title, sources row, skeleton, buttons and chat hidden until opened */
-#at-a-glance > .ct-ai-panel { position: absolute; left: 0; right: 0; top: 16px; /* the spot's margin */ height: var(--ct-ai-h, 96px); margin: 0 !important; padding: 0 !important; overflow: hidden; border: 0 !important; background: none !important; box-shadow: none !important; z-index: 1; }
-#at-a-glance > .ct-ai-panel .results-slot-panel-title, #at-a-glance > .ct-ai-panel .glance-ai-head, #at-a-glance > .ct-ai-panel .glance-ai-rail, #at-a-glance > .ct-ai-panel .glance-ai-expand, #at-a-glance > .ct-ai-panel .glance-ai-collapse, #at-a-glance > .ct-ai-panel .glance-ai-chat, #at-a-glance > .ct-ai-panel .glance-ai-skeleton, #at-a-glance > .ct-ai-panel .glance-ai-writing, #at-a-glance > .ct-ai-panel .glance-ai-thinking-stream, #at-a-glance > .ct-ai-panel .glance-ai-thinking-label { display: none !important; }
-#at-a-glance > .ct-ai-panel .results-slot-panel-body, #at-a-glance > .ct-ai-panel .glance-ai, #at-a-glance > .ct-ai-panel .glance-ai-summary-wrap { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-body { min-height: 0 !important; max-height: none !important; height: var(--ct-ai-h, 96px); overflow: hidden; -webkit-mask-image: none; mask-image: none; }
-#at-a-glance > .ct-ai-panel .glance-ai-stream, #at-a-glance > .ct-ai-panel .glance-ai-stream * { font-size: 15px !important; line-height: 24px !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-#at-a-glance > .ct-ai-panel .glance-ai-stream:not([data-state="pending"]) { background: var(--bg); }
-#at-a-glance > .ct-ai-panel:has(.glance-ai-stream[data-state="error"]) { visibility: hidden; }
-/* Opened with ⌄ (your tap): ai-summary's own panel at its own size, follow-up chat included; the spot steps aside */
-#at-a-glance.ct-ai-opened > .ct-ai { display: none; }
-#at-a-glance.ct-ai-opened > .ct-ai-panel { position: static; order: -1; height: auto; overflow: visible; }
-#at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-body { height: auto; }
-#at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-head, #at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-chat:not([hidden]), #at-a-glance.ct-ai-opened > .ct-ai-panel .glance-ai-collapse:not([hidden]) { display: revert !important; }
 /* .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) */
 @keyframes ctPulse { 50% { opacity: .5; } }
 
@@ -1385,6 +1367,7 @@ img.ct-ld { opacity: 0 !important; }
 }
 /* AI spot: ⌄ beside its label, the spot 152 px like the box above (no shift when one replaces the other) */
 #at-a-glance > .ct-ai { height: 152px; }
+#at-a-glance > .ct-ai[data-mode="aiw"] { height: auto; overflow: visible; }
 #at-a-glance > .ct-ai > .ct-ai-more { position: absolute; top: 0; right: 0; height: 22px; line-height: 22px; min-width: 44px; text-align: right; font-size: 16px; color: var(--text-secondary); }
 #at-a-glance > .ct-ai > .ct-ai-more::after { content: ""; position: absolute; inset: -11px 0; }
 /* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
