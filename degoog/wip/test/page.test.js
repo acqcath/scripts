@@ -1718,6 +1718,39 @@ test("weather: a forecast slower than the results fills its reserved slot; none 
   expect(r2.document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]")).toBe(null);
 });
 
+// Task 148: coin / dice / random number card: top spot, no AI, one result per search, "again" redraws only the text
+test("chance card: dice and coin on top, same size after again, no AI, result kept for the search", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Dice rules ${i}`, url: `https://dice${i}.com/p`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("roll 2d6", { res, engines: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=chance]");
+  expect(c).toBeTruthy();
+  expect(document.querySelector("#at-a-glance .ct-ai")).toBe(null);
+  expect(c.querySelector(".ct-ans-l").textContent).toBe("Dice");
+  expect(c.querySelector(".ct-wx-src").textContent).toBe("2d6");
+  const tot = () => +c.querySelector(".ct-ch-v").textContent, faces = () => c.querySelector(".ct-ch-d").textContent.split(" + ").map(Number);
+  expect(faces().length).toBe(2);
+  expect(faces().every((x) => x >= 1 && x <= 6)).toBe(true);
+  expect(tot()).toBe(faces()[0] + faces()[1]);
+  const kids = c.children.length, seen = new Set();
+  for (let i = 0; i < 60; i++) { c.querySelector(".ct-ch-again").click(); expect(tot()).toBe(faces()[0] + faces()[1]); seen.add(tot()); }
+  expect(c.children.length).toBe(kids);
+  expect(c.querySelector(".ct-ch-again").textContent).toBe("Roll again");
+  expect(seen.size).toBeGreaterThan(4);
+  const k = await run("flip a coin", { res, engines: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  const f = k.document.querySelector("#at-a-glance > .ct-ans[data-kind=chance]");
+  const side = new Set();
+  for (let i = 0; i < 40; i++) { f.querySelector(".ct-ch-again").click(); side.add(f.querySelector(".ct-ch-v").textContent); }
+  expect([...side].sort()).toEqual(["Heads", "Tails"]);
+  expect(f.querySelector(".ct-ch-again").textContent).toBe("Flip again");
+  const n = await run("random number between 1 and 50", { res, engines: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  const g = n.document.querySelector("#at-a-glance > .ct-ans[data-kind=chance]");
+  for (let i = 0; i < 80; i++) { g.querySelector(".ct-ch-again").click(); const x = +g.querySelector(".ct-ch-v").textContent; expect(x >= 1 && x <= 50).toBe(true); }
+  expect(g.querySelector(".ct-wx-src").textContent).toBe("1 to 50");
+});
+
 // Round 5 stock card (task 85): our own card from /stk in the results' pass (only the words are sent); a slower quote
 // gets its slot reserved and is filled in place; a range chip redraws the chart in place; nothing for the words -> no card.
 const stkS = () => {

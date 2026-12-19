@@ -137,7 +137,7 @@ export const answer = (q, now = Date.now(), data = {}) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return null;
   if (/^\d{2}-\d{3}\b/.test(s)) return null;
-  return pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
+  return chance(s) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
 };
 
 // ----- People also ask: is a page about the question? -----

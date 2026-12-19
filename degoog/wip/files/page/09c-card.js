@@ -35,6 +35,7 @@ const ansCard = (a) => {
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind === "wx") wxBody(box, label, a);
+  else if (a.kind === "chance") chBody(box, label, a);
   else if (a.kind === "stk") stkBody(box, label, a);
   else if (a.kind === "dict") dictBody(box, label, a);
   else if (a.kind === "recipes") rcpBody(box, a);

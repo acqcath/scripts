@@ -954,11 +954,21 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-wx-bar { position: relative; height: 4px; border-radius: 2px; background: var(--bg-light); }
 .ct-wx-fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--text-secondary); }
 .ct-wx-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--text-primary); box-shadow: 0 0 0 2px var(--bg); }
+/* ===== Chance card (task 148; Alex 2026-12-19): coin flip, dice, random number. Head as the weather card's; value row 8+48
+   (result in value size 40/48 PC, 36/44 phone, the again pill at its right), dice add a 20 px line: the same size after "again". ===== */
+.ct-ans[data-kind=chance] { cursor: default; }
+.ct-ch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; margin-top: 8px; }
+.ct-ch-v { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 40px; line-height: 48px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ct-ch-again { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--border, var(--bg-light)); border-radius: 16px; background: transparent; color: var(--text-link); font: inherit; font-size: 15px; line-height: 30px; cursor: pointer; }
+.ct-ch-again:hover { background: var(--bg-light); }
+.ct-ch-d { height: 20px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
   .ct-wx-big { width: 36px; height: 36px; }
   .ct-wx-now { height: 44px; }
   .ct-wx-t { font-size: 36px; line-height: 44px; }
   .ct-wx-unit { margin-top: 4px; }
+  .ct-ch-v { font-size: 36px; line-height: 44px; }
+  .ct-ch-row { height: 44px; }
   .ct-wx-m { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
   .ct-wx-cond, .ct-wx-hl { font-size: 14px; line-height: 20px; }
   .ct-wx-h2 { display: none; }
