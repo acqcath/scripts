@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 09:45 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 10:07 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 PC last posted Sat 09:44 ET, version v381.
 
@@ -10,7 +10,7 @@ Nothing.
 
 ## Running now
 
-- Task 142: AUDIT FIX 11b/11 (split from task 120, after task 127's removals land, as PLAN.md U11 says 'do after…. Started Sat 09:44 ET, done by about Sat 09:57 ET.
+Nothing running.
 
 ## Queued next
 
@@ -27,6 +27,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Sat 09:57 ET · v382 · task 142: U11 files by job, moves only: server 09-flags -> 08a-ai + 09a-flags + 09b-shots + 09c-pcwake, 10-needs recorder -> 10-pers-record, status feed -> 12-feed; page 09-answers -> 15 files 09a-09o;…
 - Sat 09:34 ET · v381 · task 141: M19 pc-lib.ps1 = the one three-route reader, watcher fetches it with the job, job dot-sources it (tested under pwsh: raw, git, API fall-through); M22 bridge.js installed in the plugin folder, the PC…
 - Sat 09:10 ET · v380 · task 140: (a) ⚑ chips one radio choice, Brainstorm default, server flagCats one value (stale page: both/none = fix); (b) CT.redditTitle one rule for rows and tiles, tiles show 'reddit.com · r/x', CT.fixQuotes;…
 - Sat 08:34 ET · v379 · task 139: (a) every 'more' control one quiet 13px gray text + chevron (folds, AI Show more, shaped answer's Show more now under its text: no overlap li/button); a result with sitelinks keeps its leftovers as…
@@ -34,7 +35,6 @@ Nothing.
 - Sat 02:35 ET · v377 · reports (⚑ 1797665350225 "hello" default pill showed Adele…: default meaning pill is a real filter: another pill's results drop on every tab and endless-scroll page when their meaning vector is closest to it AND they name its own words; unrelated results stay;…
 - Sat 02:18 ET · v376 · task 129: U1 one bounded cache Lru/memoHit/memoPut/shareRun in 01-base over ~35 server caches: LRU, no clear()-all, wdFor shares in-flight runs; U5 selfUrl() + qOf one route q rule, /kp now keys by 300 like…
 - Sat 02:07 ET · v375 · task 144: STATUS.md: dead-PC-job / no-post line atop Needs you + PC last post time and version under Updated; one shared check status.job_dead, ctl.py words it
-- Sat 02:03 ET · v374 · task 127: R5: answers.js quote pickers featuredSnippet/leadSnippet/snipMarks/storePage + meaningPick/meaningOrder/kpLine, core varietyOrder/doiPublisher/upsValid/isbnValid/questionStyle/capSites, server/08…
 
 ## PC
 
