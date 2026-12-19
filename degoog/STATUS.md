@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 01:44 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 01:46 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,6 +8,7 @@ Nothing.
 
 ## Running now
 
+- Task 132: AI Summary panel replacement (task 123 part 2; v363 shipped our own OpenAI-compatible client in Settings:…. Started Sat 01:45 ET, done by about Sat 02:03 ET.
 - Task 120: AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…. Started Sat 01:39 ET, done by about Sat 01:56 ET.
 - Task 138: [audit] ctl.sh + PC feed: flag a dead PC job. Dec 11-19 job.ps1 failed to parse (line 264 missing ')', fixed…. Started Sat 01:23 ET, done by about Sat 01:40 ET.
 
@@ -23,7 +24,6 @@ Nothing.
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 137 (waiting): Task 136 leftover: the PC job's Start-Lanes only SKIPS a [needs: pc] task (v366: counted as waiting). It…
 - **plugins** · task 126 (ready): [needs: pc] Check every degoog setting and engine we have not properly tried (Alex 2026-12-11: 'have we…
-- **plugins** · task 132 (ready): AI Summary panel replacement (task 123 part 2; v363 shipped our own OpenAI-compatible client in Settings:…
 - **rank** · task 80 (waiting): Task 77 leftovers (v282 removed the dead 'x' veto route and ct-gord). Not built: (a) per-topic-class gate…
 - **rank** · task 89 (waiting): Task 88 follow-up: (a) read feed rk (dgSp vs sp per intent) and spd (hook ph.rank p50/p90) vs the v327…
 - **topbox** · task 21 (waiting): Top box: same fields for every search of a kind, step 2 (Alex,
@@ -43,7 +43,7 @@ Nothing.
 
 ## PC
 
-Last status post Sat 01:38 ET, version v369.
+Last status post Sat 01:44 ET, version v370.
 
 ## Measurements
 
