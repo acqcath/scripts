@@ -615,3 +615,19 @@ test("answers: task 122 time in a place, uuid, my ip, speed test (the built-in p
   expect(t("speed test").href).toBe("https://speed.cloudflare.com/");
   expect(t("how fast is my internet?").label).toBe("Speed test");
 });
+
+test("chance: coin, dice and random number intents (task 148); topic words alone get no card", () => {
+  const c = (q) => A.answer(q, now);
+  expect(c("flip a coin")).toMatchObject({ kind: "chance", t: "coin" });
+  expect(c("Flip a coin?")).toMatchObject({ kind: "chance", t: "coin" });
+  expect(c("heads or tails")).toMatchObject({ t: "coin" });
+  expect(c("roll a die")).toMatchObject({ t: "dice", n: 1, sides: 6, src: "1d6" });
+  expect(c("roll 2 dice")).toMatchObject({ t: "dice", n: 2, sides: 6 });
+  expect(c("roll 2d6")).toMatchObject({ t: "dice", n: 2, sides: 6, src: "2d6" });
+  expect(c("d20")).toMatchObject({ t: "dice", n: 1, sides: 20 });
+  expect(c("roll 3d8")).toMatchObject({ t: "dice", n: 3, sides: 8 });
+  expect(c("random number between 1 and 50")).toMatchObject({ t: "num", lo: 1, hi: 50, src: "1 to 50" });
+  expect(c("random number 10-5")).toMatchObject({ t: "num", lo: 5, hi: 10 });
+  expect(c("random number")).toMatchObject({ t: "num", lo: 1, hi: 100 });
+  for (const q of ["dice", "coin", "random", "roll", "flip", "roll 0 dice", "roll 99d6", "1d1", "d6000", "dice game rules", "flip a coin lyrics", "random number theory", "coin flip probability"]) expect([q, c(q)]).toEqual([q, null]);
+});

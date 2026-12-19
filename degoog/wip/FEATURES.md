@@ -88,6 +88,13 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Guard: `test/wx.test.js :: wx card data` `test/stk.test.js :: stk card data` `test/server.test.js :: sports: team names from ESPN` `test/dict.test.js :: dict query` `test/pkg.test.js :: package searches` `test/flt.test.js :: no key: nothing is asked of the provider`
 - Gap: none
 
+### 11b. Coin flip, dice and random number card
+- Does: "flip a coin", "roll a die", "roll 2d6", "random number between 1 and 50" give a flat card at the top with the result and an again button; no AI, nothing else shown.
+- Always true: exact wording only (never a topic word alone); the result is drawn once per search with crypto random and kept, "again" changes only the text inside (the card keeps its size).
+- Where: `files/answers/12-chance.js :: chance` `files/page/09p-chance.js :: chRoll`
+- Guard: `test/answers.test.js :: chance: coin, dice and random number intents` `test/page.test.js :: chance card`
+- Gap: none
+
 ### 12. Glance card, knowledge, release cycles, CMU, film and recipe facts
 - Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself.
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.
