@@ -36,7 +36,8 @@ const aiBox = (shape) => {
   box.append(label);
   const text = mk("div", "ct-ai-text");
   text.append(...waitLines(SLOT_LINES));
-  const more = mk("button", "ct-ai-more", "⌄");
+  const more = mk("button", "ct-ai-more", "Show more"); // task 139 (a): one quiet "Show more ⌄" like every other more control
+  more.append(mk("span", "ct-chev", "⌄"));
   more.type = "button";
   more.setAttribute("aria-label", "Show the whole AI summary");
   box.append(text, more);
@@ -1166,6 +1167,7 @@ const aiwBox = (lines) => {
   tx.setAttribute("aria-live", "polite");
   tx.append(...waitLines(lines));
   const more = mk("button", "ct-aiw-more", "Show more");
+  more.append(mk("span", "ct-chev", "⌄"));
   more.type = "button"; more.hidden = true;
   const fu = mk("div", "ct-aiw-fu");
   const ask = mk("form", "ct-aiw-ask");
@@ -1270,7 +1272,7 @@ document.addEventListener("submit", (e) => {
 });
 onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
   const mo = t.closest(".ct-aiw-more");
-  if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); mo.textContent = w.classList.contains("ct-aiw-open") ? "Show less" : "Show more"; aiwFit(w); } return; }
+  if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); { const op = w.classList.contains("ct-aiw-open"); mo.replaceChildren(op ? "Show less" : "Show more", mk("span", op ? "ct-chev ct-chev-up" : "ct-chev", "⌄")); } aiwFit(w); } return; }
   if (t && t.closest(".ct-aiw")) return; // the answer box's own taps (follow-up field, Load again) do nothing else
   const b = t && t.closest(".ct-snip-ai");
   if (b) { const box = b.closest(".ct-ans"); if (box) { box._tapped = true; setLines(box, 0); snipAI(box, !box.classList.contains("ct-snip-aion")); } return; }

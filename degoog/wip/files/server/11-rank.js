@@ -495,10 +495,44 @@ const ctResults = async (result, query, params) => {
     try { const q = String(query || "").trim().slice(0, 300), kn = kpQuery(q); kpbOpen([kn && kn.toLowerCase(), q.toLowerCase()]); } catch {}
   }
 };
+// Task 139 (d) ⚑ "a site:wikipedia.org search showed zero Wikipedia results, all travel sites": degoog hands the
+// words to every engine as they are; engines that ignore the operator answer the rest of the words, so their pages
+// filled the list. The operator is honored here, after the engines: only the named site's pages (and its subdomains)
+// stay. For Wikipedia (its own engine reads "site:" as words and finds nothing) the article search is asked
+// directly (the API the knowledge panel already uses), so a Wikipedia site search always has Wikipedia's articles.
+// Nothing on the site from anywhere: the results stay as they were (an empty page helps no one). Status `site`.
+export const SITEQ = { s: 0, kept: 0, wiki: 0, none: 0 };
+export const siteOf = (q) => { const m = /(?:^|\s)site:(\S+)/i.exec(String(q || "")); return m ? m[1].toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "").replace(/^\*\./, "") : ""; };
+export const onSite = (url, d) => { try { const h = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); return h === d || h.endsWith(`.${d}`); } catch { return false; } };
+export const wikiSearch = async (words, page = 1, ask = net) => {
+  const r = await ask(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(words)}&format=json&srlimit=15&sroffset=${(Math.max(1, page) - 1) * 15}&utf8=1`, { timeout: 4000, max: 400000, accept: "application/json", headers: WD_UA });
+  let j = null; try { j = JSON.parse(r.text || "null"); } catch {}
+  const it = j && j.query && Array.isArray(j.query.search) ? j.query.search : [];
+  return it.map((x) => ({ title: String(x.title || ""), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(x.title || "").replace(/ /g, "_"))}`, snippet: String(x.snippet || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").trim(), source: "Wikipedia" })).filter((x) => x.title);
+};
+export const siteOnly = async (result, q, params, ask = net) => {
+  const d = siteOf(q);
+  if (!d || !result || !Array.isArray(result.results)) return false;
+  SITEQ.s++;
+  const words = String(q).replace(/(?:^|\s)site:\S+/ig, " ").replace(/\s+/g, " ").trim();
+  let keep = result.results.filter((r) => r && onSite(r.url, d));
+  if (/(^|\.)wikipedia\.org$/.test(d) && words && keep.length < 10) {
+    const w = await wikiSearch(words, Number((params && params.page) || 1), ask).catch(() => []);
+    const have = new Set(keep.map((r) => String(r.url).replace(/^https?:\/\/(www\.|en\.m\.)?/, "")));
+    const add = w.filter((x) => !have.has(x.url.replace(/^https?:\/\//, "")));
+    if (add.length) SITEQ.wiki++;
+    keep = keep.concat(add.map((x, i) => ({ ...x, score: (keep.length ? Math.min(...keep.map((r) => +r.score || 0)) : 1) - (i + 1) * 1e-3 })));
+  }
+  if (!keep.length) { SITEQ.none++; return false; }
+  SITEQ.kept++;
+  result.results = keep;
+  return true;
+};
 const ctResults0 = async (result, query, params) => {
   const type = mtType(params);
   if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const q = String(query).trim().slice(0, 300);
+  if (type === "web") await siteOnly(result, q, params).catch(() => false);
   const rs = result.results.slice(0, 60);
   if (!rs.length || q.startsWith("!")) return;
   // Publisher names and the reranker run side by side (they used to add up)

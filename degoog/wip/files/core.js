@@ -744,6 +744,28 @@ export const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; 
 export const blockGo = (share, cut) => typeof share === "number" && (cut == null || share > cut);
 // A block's share on the results' scale: the text share x how much better the block fits this search than a plain
 // list of web pages (both rated in the same needs pass: needs b.web). null without the AI.
+// Task 139 (c) ⚑ crossposts: one Reddit post shared to several subreddits has one title (and body) under different
+// subreddit addresses; the Discussions box shows it once. Key = the title without its community wrapper ("r/x on
+// Reddit:", ": r/x", "| Reddit", "- r/x"), lowercase words; or, for a short title, the snippet's first words.
+export const threadKey = (title, snippet) => {
+  const t = titleKey(String(title || "").replace(/^\s*r\/[\w-]+\s+on\s+reddit\s*:\s*/i, "").replace(/\s*[:|\-–—·]\s*(?:r\/[\w-]+|reddit)(?:\s*[:|\-–—·]\s*reddit)?\s*$/i, "").replace(/\s*\(?\br\/[\w-]+\)?\s*$/i, ""));
+  if (t.length >= 12) return `t:${t}`;
+  const b = titleKey(snippet).split(" ").slice(0, 12).join(" ");
+  return b.length >= 24 ? `b:${b}` : "";
+};
+// Task 139 (b) ⚑ "still too many forums and discussions in the web tab, standardize" / "not sure why these discussion
+// results are popping up" (a shop-name search): the web tab's Discussions box needs a real sign that the search asks
+// for people's experience, the same for every search, not just thread hits among the results. The needs call's block
+// judge must rate forum threads at least as helpful as a plain list of web pages, or the "first-hand experiences and
+// opinions" need must lead every other need. No needs call (AI off, failed, not back) = no sign = no box: threads stay
+// ordinary results where they ranked.
+export const forumsAsked = (n) => {
+  const b = n && n.b, nd = n && n.n;
+  if (!b || typeof b.forums !== "number") return false;
+  if (typeof b.web === "number" && b.forums >= b.web) return true;
+  if (nd && typeof nd.people === "number") { const o = Object.entries(nd).filter(([k, v]) => k !== "people" && typeof v === "number"); return o.length > 0 && o.every(([, v]) => nd.people > v); }
+  return false;
+};
 export const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
 // ===== M4: answer shape and contested check, from the needs call =====
 // The shape the AI rated best, when it beats an even split of the shapes and isn't a plain paragraph ("" = plain)

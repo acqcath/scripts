@@ -527,3 +527,17 @@ test("audit U6: one date wording (dayDiff, relDate, ageShort, ageLong)", () => {
   expect([36e5 * 5, 864e5, 864e5 * 3].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr ago", "1 day ago", "3 days ago"]);
   expect(C.ageLong(0, now)).toBe("");
 });
+
+// Task 139 (b): the Discussions box's one rule; (c): crossposts share one key
+test("core task 139: forumsAsked and threadKey", () => {
+  expect(C.forumsAsked(null)).toBe(false);
+  expect(C.forumsAsked({ b: { forums: 0.2, web: 0.8 }, n: { people: 0.1, knowing: 0.7 } })).toBe(false);
+  expect(C.forumsAsked({ b: { forums: 0.6, web: 0.5 } })).toBe(true);
+  expect(C.forumsAsked({ b: { forums: 0.3, web: 0.6 }, n: { people: 0.8, knowing: 0.5, question: 0.2 } })).toBe(true);
+  expect(C.forumsAsked({ b: { web: 0.6 }, n: { people: 0.9 } })).toBe(false);
+  const k = C.threadKey("Is Brindle Supply legit? : r/tools", "");
+  expect(k).toBe(C.threadKey("Is Brindle Supply legit? : r/BuyItForLife", ""));
+  expect(k).toBe(C.threadKey("r/tools on Reddit: Is Brindle Supply legit?", ""));
+  expect(k).not.toBe(C.threadKey("Is Brindle Supply worth it? : r/tools", ""));
+  expect(C.threadKey("Help", "short")).toBe("");
+});

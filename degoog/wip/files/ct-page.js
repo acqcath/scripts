@@ -1,5 +1,5 @@
-// clean-titles v378
-const CT_VER = "v378";
+// clean-titles v379
+const CT_VER = "v379";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -747,6 +747,28 @@ const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; i < res
 const blockGo = (share, cut) => typeof share === "number" && (cut == null || share > cut);
 // A block's share on the results' scale: the text share x how much better the block fits this search than a plain
 // list of web pages (both rated in the same needs pass: needs b.web). null without the AI.
+// Task 139 (c) ⚑ crossposts: one Reddit post shared to several subreddits has one title (and body) under different
+// subreddit addresses; the Discussions box shows it once. Key = the title without its community wrapper ("r/x on
+// Reddit:", ": r/x", "| Reddit", "- r/x"), lowercase words; or, for a short title, the snippet's first words.
+const threadKey = (title, snippet) => {
+  const t = titleKey(String(title || "").replace(/^\s*r\/[\w-]+\s+on\s+reddit\s*:\s*/i, "").replace(/\s*[:|\-–—·]\s*(?:r\/[\w-]+|reddit)(?:\s*[:|\-–—·]\s*reddit)?\s*$/i, "").replace(/\s*\(?\br\/[\w-]+\)?\s*$/i, ""));
+  if (t.length >= 12) return `t:${t}`;
+  const b = titleKey(snippet).split(" ").slice(0, 12).join(" ");
+  return b.length >= 24 ? `b:${b}` : "";
+};
+// Task 139 (b) ⚑ "still too many forums and discussions in the web tab, standardize" / "not sure why these discussion
+// results are popping up" (a shop-name search): the web tab's Discussions box needs a real sign that the search asks
+// for people's experience, the same for every search, not just thread hits among the results. The needs call's block
+// judge must rate forum threads at least as helpful as a plain list of web pages, or the "first-hand experiences and
+// opinions" need must lead every other need. No needs call (AI off, failed, not back) = no sign = no box: threads stay
+// ordinary results where they ranked.
+const forumsAsked = (n) => {
+  const b = n && n.b, nd = n && n.n;
+  if (!b || typeof b.forums !== "number") return false;
+  if (typeof b.web === "number" && b.forums >= b.web) return true;
+  if (nd && typeof nd.people === "number") { const o = Object.entries(nd).filter(([k, v]) => k !== "people" && typeof v === "number"); return o.length > 0 && o.every(([, v]) => nd.people > v); }
+  return false;
+};
 const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
 // ===== M4: answer shape and contested check, from the needs call =====
 // The shape the AI rated best, when it beats an even split of the shapes and isn't a plain paragraph ("" = plain)
@@ -2374,7 +2396,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3002,17 +3024,21 @@ const foldPass = () => {
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
     // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
     // signals, not a fixed rule (siteBox)
-    const boxed = f.sim ? null : siteBox(f, els);
+    // Task 139 (a) ⚑ "why are there 2 appearances" (a shop-name search): a result that already shows its site's other
+    // pages as sitelinks is that site's entry; a "More from <shop>" box or a "N more from <shop>" pill with the shop's
+    // icon under it read as the shop a second time. Its leftovers become a plain "N more pages" line inside that entry.
+    const own = !f.sim && !!f.after.querySelector(".ct-sl");
+    const boxed = f.sim || own ? null : siteBox(f, els);
     if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
-    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
+    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : own ? `${els.length} more page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
     const b = mk("button", "ct-fold-b", label);
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
     b.append(mk("span", "ct-chev", "⌄"));
     // the site's own icon leads the pill (the one its first result already loaded; put first by CSS order, so the
     // label stays the button's first child, which the toggles rewrite)
-    const fav = !f.sim && f.after.querySelector("img.result-favicon")?.getAttribute("src");
+    const fav = !f.sim && !own && f.after.querySelector("img.result-favicon")?.getAttribute("src");
     if (fav) { const ic = mk("img", "ct-fold-ic"); ic.alt = ""; ic.src = fav; ic.onerror = () => ic.remove(); b.append(ic); }
     row.append(b);
     f.after.after(row);
@@ -3032,7 +3058,7 @@ const foldPass = () => {
       if (open) {
         els.forEach((el) => { el.style.display = ""; delete el.dataset.ctCap; delete el.dataset.ctSim; el.classList.add("ct-sub"); fadeIn(el); });
         els[els.length - 1].after(less);
-        b.firstChild.textContent = `Hide ${els.length} from ${f.label || f.site}`;
+        b.firstChild.textContent = own ? `Hide ${els.length} page${els.length > 1 ? "s" : ""}` : `Hide ${els.length} from ${f.label || f.site}`;
         b.querySelector(".ct-chev").classList.add("ct-chev-up");
         // one button is enough while the top one can stay on screen: "Show less" only for a list taller than the screen
         if (less.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= innerHeight) less.remove();
@@ -4060,7 +4086,7 @@ const earlyStart = () => {
         // Forums, Top stories, papers (M2): fetched only when the block could beat the last result on the first
         // screen (share x a perfect fit > the server's measured cutoff, core blockGo)
         const go = (k) => CT.blockGo(CT.blockShare(f, e.data && e.data.b, k), e.data && e.data.cut);
-        if (SHOW.forum !== false && go("forums")) typeGo("forums", "forums");
+        if (SHOW.forum !== false && go("forums") && CT.forumsAsked(e.data)) typeGo("forums", "forums"); // task 139 (b): no box, no fetch
         if (SHOW.news !== false && go("news")) typeGo("news", "news");
         if (SHOW.papers !== false && go("papers")) typeGo("papers", "science");
       }, () => { e.data = null; });
@@ -4798,6 +4824,8 @@ const snapTake = (state) => {
     if (!seenRect(e, r)) continue; // task 60: scrolled out of a sideways row (tiles "at x -72") isn't on screen
     const cs = getComputedStyle(e);
     if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
+    // task 139 (f): a screen-reader-only label (1x1 box, clipped on purpose: .ct-ai-label) is not drawn, so not "cut off"
+    if ((r.width <= 1 && r.height <= 1) || /inset\(50%\)/.test(cs.clipPath) || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(cs.clip)) continue;
     const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
     const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
     if (!txt && !media && !boxy) continue;
@@ -5979,6 +6007,13 @@ const groups = () => {
       const have = new Set(rows.map((r) => r.href.split("#")[0]));
       c = c.concat(extra.filter((r) => !have.has(r.href.split("#")[0]) && have.add(r.href.split("#")[0])));
     }
+    // task 139 (c): a crosspost (same post, other subreddit) once: the best-ranked copy is the candidate; the other
+    // copies leave the list only once their twin is in the box (below)
+    const twins = new Map();
+    if (kind === "forum") {
+      const seenK = new Set(s && s.tk ? s.tk : []);
+      c = c.filter((r) => { const k = CT.threadKey(r.title, r.snippet); if (!k) return true; if (s && s.tk && s.tk.has(k)) { r.el?.classList.add("ct-grouped"); return false; } if (seenK.has(k)) { if (r.el) (twins.get(k) || twins.set(k, []).get(k)).push(r.el); return false; } seenK.add(k); return true; });
+    }
     if (!s && c.length < 2) return;
     // only what's worth the results it pushes down (CT.blockPick); a box already drawn may take more, never fewer
     c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2, at && !s && !isRow ? at.nws : null); // a sideways row costs one slot whatever it holds
@@ -5992,7 +6027,10 @@ const groups = () => {
       const m = moreBtn(label, tab); if (m) s.append(m);
     }
     const n = s.row.children.length;
-    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) { if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped"); }
+    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) {
+      if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped");
+      if (kind === "forum") { const k = CT.threadKey(r.title, r.snippet); if (k) { (s.tk ||= new Set()).add(k); for (const el of twins.get(k) || []) el.classList.add("ct-grouped"); } }
+    }
     s.wrap?.upd();
   };
   if (shaped()) return; // a plain list of the type asked for: no boxes or rows
@@ -6013,14 +6051,14 @@ const groups = () => {
         w: x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null, ai: typeof x.ctRel === "number" ? x.ctRel : undefined, forum: forumOf(u, h) };
     }).filter((r) => r && r.title && relOk(r.title, r.href));
   };
-  if (SHOW.forum) {
+  if (SHOW.forum && (G.forum || CT.forumsAsked(needs))) { // task 139 (b): one rule for every web search (core forumsAsked)
     const ex = G.forum ? [] : fetched("forums", (u, h) => forumName(u, h) || siteName(h));
     const fs = bShare("forums");
     let at = fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs);
     if (lead && !G.forum) at = { after: top.el, nw: at ? at.nw : null, share: at ? at.share : null };
     box("forum", (r) => !!r.forum, 4, forumRow, "Discussions and forums", "forums", "More discussions", false, at, ex);
     if (lead && !used(lead.el)) endOf(top.el).after(lead.el); // too few for a box: the thread goes under the leader
-  }
+  } else if (lead && SHOW.forum) endOf(top.el).after(lead.el); // no box asked for: the thread still goes under the leader
   if (SHOW.papers !== false && !G.paper) {
     const ex = fetched("papers", (u, h) => siteName(h));
     const ps = bShare("papers");
@@ -6162,7 +6200,8 @@ const aiBox = (shape) => {
   box.append(label);
   const text = mk("div", "ct-ai-text");
   text.append(...waitLines(SLOT_LINES));
-  const more = mk("button", "ct-ai-more", "⌄");
+  const more = mk("button", "ct-ai-more", "Show more"); // task 139 (a): one quiet "Show more ⌄" like every other more control
+  more.append(mk("span", "ct-chev", "⌄"));
   more.type = "button";
   more.setAttribute("aria-label", "Show the whole AI summary");
   box.append(text, more);
@@ -7292,6 +7331,7 @@ const aiwBox = (lines) => {
   tx.setAttribute("aria-live", "polite");
   tx.append(...waitLines(lines));
   const more = mk("button", "ct-aiw-more", "Show more");
+  more.append(mk("span", "ct-chev", "⌄"));
   more.type = "button"; more.hidden = true;
   const fu = mk("div", "ct-aiw-fu");
   const ask = mk("form", "ct-aiw-ask");
@@ -7396,7 +7436,7 @@ document.addEventListener("submit", (e) => {
 });
 onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
   const mo = t.closest(".ct-aiw-more");
-  if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); mo.textContent = w.classList.contains("ct-aiw-open") ? "Show less" : "Show more"; aiwFit(w); } return; }
+  if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); { const op = w.classList.contains("ct-aiw-open"); mo.replaceChildren(op ? "Show less" : "Show more", mk("span", op ? "ct-chev ct-chev-up" : "ct-chev", "⌄")); } aiwFit(w); } return; }
   if (t && t.closest(".ct-aiw")) return; // the answer box's own taps (follow-up field, Load again) do nothing else
   const b = t && t.closest(".ct-snip-ai");
   if (b) { const box = b.closest(".ct-ans"); if (box) { box._tapped = true; setLines(box, 0); snipAI(box, !box.classList.contains("ct-snip-aion")); } return; }

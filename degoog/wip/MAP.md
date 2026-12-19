@@ -530,7 +530,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :167
   - `aiwStatus` :174
 
-## server/11-rank.js (739 lines)
+## server/11-rank.js (773 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -579,26 +579,30 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `engAdd` :473
   - `engStatus` :487
   - `ctResults` :493
-  - `ctResults0` :498
-  - `meanDrop` :562
-  - `meanCut` :575
-  - `kpMake` :584
-  - `kpbPut` :594
-  - `kpbPend` :599
-  - `kpbOpen` :604
-  - `kpBundle` :607
-  - `meanSeed` :618
-  - `meanKey` :619
-  - `meanFor` :620
-  - `meanQual` :635
-  - `globalThis.__ctQ` :649
-  - `globalThis.__ctPre` :652
-  - `fixWith` :668
-  - `prbPut` :680
-  - `prodBundle` :681
-  - `prodWith` :686
-  - `relBundle` :700
-  - `rankPart` :706
+  - `siteOf` :505
+  - `onSite` :506
+  - `wikiSearch` :507
+  - `siteOnly` :513
+  - `ctResults0` :531
+  - `meanDrop` :596
+  - `meanCut` :609
+  - `kpMake` :618
+  - `kpbPut` :628
+  - `kpbPend` :633
+  - `kpbOpen` :638
+  - `kpBundle` :641
+  - `meanSeed` :652
+  - `meanKey` :653
+  - `meanFor` :654
+  - `meanQual` :669
+  - `globalThis.__ctQ` :683
+  - `globalThis.__ctPre` :686
+  - `fixWith` :702
+  - `prbPut` :714
+  - `prodBundle` :715
+  - `prodWith` :720
+  - `relBundle` :734
+  - `rankPart` :740
 
 ## server/12-routes.js (842 lines)
   - `statusNow` :7
@@ -885,7 +889,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :269
   - `junk` :280
 
-## page/02-list.js (605 lines)
+## page/02-list.js (609 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -906,15 +910,15 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `listPass` :258
   - `siteBox` :308
   - `foldPass` :331
-  - `canHD` :390
-  - `sizeHint` :402
-  - `lowres` :410
-  - `hdImg` :411
-  - `newsPic` :459
-  - `picKey` :478
-  - `hang` :490
-  - `row` :501
-  - `aiImg` :604
+  - `canHD` :394
+  - `sizeHint` :406
+  - `lowres` :414
+  - `hdImg` :415
+  - `newsPic` :463
+  - `picKey` :482
+  - `hang` :494
+  - `row` :505
+  - `aiImg` :608
 
 ## page/03-images.js (493 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -988,7 +992,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `tabSee` :302
   - `tools` :309
 
-## page/06-flag.js (718 lines)
+## page/06-flag.js (720 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagGlance` :41
@@ -1001,31 +1005,31 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recBox` :181
   - `recBugs` :185
   - `snapTake` :211
-- **Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page** :285
-  - `shotTake` :294
-  - `shotUrls` :377
-  - `shotDraw` :390
-  - `shotStart` :418
-  - `shotSend` :421
-  - `curType` :433
-  - `flagBox` :435
-  - `flagRefused` :593
-- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :608
-  - `outStored` :614
-  - `outAll` :615
-  - `outSave` :616
-  - `outAdd` :618
-  - `outDrop` :623
-  - `post` :629
-  - `outFlush` :636
-  - `outNow` :655
-  - `flagPlace` :659
-  - `flagBtn` :674
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :691
-  - `fixedNote` :695
-  - `globalThis.__ctSnap` :715
-  - `globalThis.__ctLog` :716
-  - `globalThis.__ctRecBugs` :717
+- **Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page** :287
+  - `shotTake` :296
+  - `shotUrls` :379
+  - `shotDraw` :392
+  - `shotStart` :420
+  - `shotSend` :423
+  - `curType` :435
+  - `flagBox` :437
+  - `flagRefused` :595
+- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :610
+  - `outStored` :616
+  - `outAll` :617
+  - `outSave` :618
+  - `outAdd` :620
+  - `outDrop` :625
+  - `post` :631
+  - `outFlush` :638
+  - `outNow` :657
+  - `flagPlace` :661
+  - `flagBtn` :676
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :693
+  - `fixedNote` :697
+  - `globalThis.__ctSnap` :717
+  - `globalThis.__ctLog` :718
+  - `globalThis.__ctRecBugs` :719
 
 ## page/07-layout.js (367 lines)
   - `topGap` :5
@@ -1053,7 +1057,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `thumbLoad` :347
   - `noUsage` :359
 
-## page/08-blocks.js (481 lines)
+## page/08-blocks.js (491 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `ytId` :8
   - `VIDEO_URL` :15
@@ -1085,7 +1089,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `rkReport` :244
   - `groups` :257
 
-## page/09-answers.js (1416 lines)
+## page/09-answers.js (1418 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
   - `cmuQ` :8
   - `aiWanted` :10
@@ -1093,91 +1097,91 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `waitLines` :26
   - `seen` :28
   - `aiBox` :30
-  - `aiPass` :46
-  - `topRes` :67
-  - `shapeAsk` :70
-  - `shapeBody` :85
-  - `ansCard` :112
-- **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :182
-  - `cvOpts` :188
-  - `cvPick` :189
-  - `cvBody` :197
-  - `fxBody` :218
-  - `fxDraw` :227
-  - `fxLoad` :239
-  - `fxHold` :261
-  - `fxLet` :276
-  - `cvRedo` :288
-  - `cvSet` :293
-  - `cvEdit` :305
-- **Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word)** :325
-  - `dictLink` :332
-  - `dictBody` :333
-  - `recipeSearch` :365
-  - `rcpBody` :366
-  - `rcpFirst` :392
-- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :435
-  - `wxIco` :451
-  - `wxF` :452
-  - `wxVal` :453
-  - `wxBody` :454
-  - `wxFill` :495
-- **Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart)** :504
-  - `stkVal` :512
-  - `stkSvg` :514
-  - `stkChart` :517
-  - `spLogo` :540
-  - `spFill` :545
-  - `spLate` :590
-  - `spBody` :600
-  - `stkBody` :612
-  - `stkHold` :670
-  - `stkLet` :690
-  - `stkFill` :706
-  - `pkgBody` :717
-  - `pkgVal` :730
-  - `pkgFill` :732
-  - `fltBody` :742
-  - `fltVal` :765
-  - `fltFill` :767
-  - `livePoll` :778
-  - `fitLine` :797
-  - `glHead` :809
-  - `glVal` :820
-  - `glKV` :821
-  - `glList` :829
-  - `glCmd` :830
-  - `glSumNew` :841
-  - `glSum` :849
-  - `snipBody` :850
-  - `infoTop` :911
-  - `snipFit` :945
-  - `moreLines` :985
-  - `moreWords` :1002
-  - `snipMore` :1003
-  - `litNorm` :1026
-  - `litFind` :1027
-  - `litKey` :1037
-  - `litUrls` :1038
-  - `litUp` :1043
-  - `snipAIKeep` :1086
-  - `snipAIWas` :1087
-  - `snipAI` :1088
-- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :1106
-  - `aiwBlocks` :1118
-  - `aiwDraw` :1131
-  - `aiwWords` :1152
-  - `aiwFit` :1153
-  - `aiwBox` :1161
-  - `aiwAsk` :1185
-  - `aiwFail` :1203
-  - `aiwOn` :1215
-  - `aiwFollow` :1249
-  - `endOf` :1293
-  - `ansPass` :1298
-  - `within` :1378
-  - `ansCopy` :1380
-  - `onlyPass` :1394
+  - `aiPass` :47
+  - `topRes` :68
+  - `shapeAsk` :71
+  - `shapeBody` :86
+  - `ansCard` :113
+- **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :183
+  - `cvOpts` :189
+  - `cvPick` :190
+  - `cvBody` :198
+  - `fxBody` :219
+  - `fxDraw` :228
+  - `fxLoad` :240
+  - `fxHold` :262
+  - `fxLet` :277
+  - `cvRedo` :289
+  - `cvSet` :294
+  - `cvEdit` :306
+- **Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word)** :326
+  - `dictLink` :333
+  - `dictBody` :334
+  - `recipeSearch` :366
+  - `rcpBody` :367
+  - `rcpFirst` :393
+- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :436
+  - `wxIco` :452
+  - `wxF` :453
+  - `wxVal` :454
+  - `wxBody` :455
+  - `wxFill` :496
+- **Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart)** :505
+  - `stkVal` :513
+  - `stkSvg` :515
+  - `stkChart` :518
+  - `spLogo` :541
+  - `spFill` :546
+  - `spLate` :591
+  - `spBody` :601
+  - `stkBody` :613
+  - `stkHold` :671
+  - `stkLet` :691
+  - `stkFill` :707
+  - `pkgBody` :718
+  - `pkgVal` :731
+  - `pkgFill` :733
+  - `fltBody` :743
+  - `fltVal` :766
+  - `fltFill` :768
+  - `livePoll` :779
+  - `fitLine` :798
+  - `glHead` :810
+  - `glVal` :821
+  - `glKV` :822
+  - `glList` :830
+  - `glCmd` :831
+  - `glSumNew` :842
+  - `glSum` :850
+  - `snipBody` :851
+  - `infoTop` :912
+  - `snipFit` :946
+  - `moreLines` :986
+  - `moreWords` :1003
+  - `snipMore` :1004
+  - `litNorm` :1027
+  - `litFind` :1028
+  - `litKey` :1038
+  - `litUrls` :1039
+  - `litUp` :1044
+  - `snipAIKeep` :1087
+  - `snipAIWas` :1088
+  - `snipAI` :1089
+- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :1107
+  - `aiwBlocks` :1119
+  - `aiwDraw` :1132
+  - `aiwWords` :1153
+  - `aiwFit` :1154
+  - `aiwBox` :1162
+  - `aiwAsk` :1187
+  - `aiwFail` :1205
+  - `aiwOn` :1217
+  - `aiwFollow` :1251
+  - `endOf` :1295
+  - `ansPass` :1300
+  - `within` :1380
+  - `ansCopy` :1382
+  - `onlyPass` :1396
 
 ## page/10-panels.js (482 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1222,7 +1226,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :122
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :150
 
-## core.js (802 lines)
+## core.js (824 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1332,14 +1336,16 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `boxSpot` :737
   - `boxAt` :738
   - `blockGo` :744
-  - `blockShare` :747
-- **M4: answer shape and contested check, from the needs call** :748
-  - `shapePick` :750
-  - `prodShow` :759
-  - `resultsSubject` :764
-  - `cardOff` :779
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :785
-  - `aiSize` :795
+  - `threadKey` :750
+  - `forumsAsked` :762
+  - `blockShare` :769
+- **M4: answer shape and contested check, from the needs call** :770
+  - `shapePick` :772
+  - `prodShow` :781
+  - `resultsSubject` :786
+  - `cardOff` :801
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :807
+  - `aiSize` :817
 
 ## answers.js (1572 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :2
@@ -1480,7 +1486,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recipesAnswer` :1550
   - `dictAnswer` :1560
 
-## ctcheck.js (245 lines)
+## ctcheck.js (272 lines)
   - `row` :8
   - `parse` :9
   - `bridge` :10
@@ -1510,7 +1516,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1506 lines)
+## custom.css (1532 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1658,6 +1664,9 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - v282 (task 42, SNIPPETS 4 :1465
 - Round 5 package card (task 85) :1468
 - Round 5 flight card (task 85) :1485
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1506
+- Task 139 (e) ⚑ "AI request failed" on a site :1526
+- (task 139 a) the quiet Show more has no fill :1530
 
 ## vision/app.py (449 lines)
   - `load` :23

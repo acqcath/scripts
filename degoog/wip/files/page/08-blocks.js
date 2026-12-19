@@ -333,6 +333,13 @@ const groups = () => {
       const have = new Set(rows.map((r) => r.href.split("#")[0]));
       c = c.concat(extra.filter((r) => !have.has(r.href.split("#")[0]) && have.add(r.href.split("#")[0])));
     }
+    // task 139 (c): a crosspost (same post, other subreddit) once: the best-ranked copy is the candidate; the other
+    // copies leave the list only once their twin is in the box (below)
+    const twins = new Map();
+    if (kind === "forum") {
+      const seenK = new Set(s && s.tk ? s.tk : []);
+      c = c.filter((r) => { const k = CT.threadKey(r.title, r.snippet); if (!k) return true; if (s && s.tk && s.tk.has(k)) { r.el?.classList.add("ct-grouped"); return false; } if (seenK.has(k)) { if (r.el) (twins.get(k) || twins.set(k, []).get(k)).push(r.el); return false; } seenK.add(k); return true; });
+    }
     if (!s && c.length < 2) return;
     // only what's worth the results it pushes down (CT.blockPick); a box already drawn may take more, never fewer
     c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2, at && !s && !isRow ? at.nws : null); // a sideways row costs one slot whatever it holds
@@ -346,7 +353,10 @@ const groups = () => {
       const m = moreBtn(label, tab); if (m) s.append(m);
     }
     const n = s.row.children.length;
-    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) { if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped"); }
+    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) {
+      if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped");
+      if (kind === "forum") { const k = CT.threadKey(r.title, r.snippet); if (k) { (s.tk ||= new Set()).add(k); for (const el of twins.get(k) || []) el.classList.add("ct-grouped"); } }
+    }
     s.wrap?.upd();
   };
   if (shaped()) return; // a plain list of the type asked for: no boxes or rows
@@ -367,14 +377,14 @@ const groups = () => {
         w: x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null, ai: typeof x.ctRel === "number" ? x.ctRel : undefined, forum: forumOf(u, h) };
     }).filter((r) => r && r.title && relOk(r.title, r.href));
   };
-  if (SHOW.forum) {
+  if (SHOW.forum && (G.forum || CT.forumsAsked(needs))) { // task 139 (b): one rule for every web search (core forumsAsked)
     const ex = G.forum ? [] : fetched("forums", (u, h) => forumName(u, h) || siteName(h));
     const fs = bShare("forums");
     let at = fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs);
     if (lead && !G.forum) at = { after: top.el, nw: at ? at.nw : null, share: at ? at.share : null };
     box("forum", (r) => !!r.forum, 4, forumRow, "Discussions and forums", "forums", "More discussions", false, at, ex);
     if (lead && !used(lead.el)) endOf(top.el).after(lead.el); // too few for a box: the thread goes under the leader
-  }
+  } else if (lead && SHOW.forum) endOf(top.el).after(lead.el); // no box asked for: the thread still goes under the leader
   if (SHOW.papers !== false && !G.paper) {
     const ex = fetched("papers", (u, h) => siteName(h));
     const ps = bShare("papers");

@@ -1480,7 +1480,9 @@ test("page: lyrics search: a leading thread joins Discussions; similar videos st
     { title: "Acme Band Zorbel Song meaning explained", url: "https://songfacts.example/acme-band-zorbel-song", snippet: "The story behind Zorbel Song by Acme Band and its lyrics." },
     { title: "Acme Band discography", url: "https://music.example/acme-band", snippet: "Every Acme Band album and song, Zorbel Song lyrics included." },
   ];
-  const { document, errors, visible } = await run("zorbel song lyrics", { res });
+  // task 139 (b): the Discussions box needs the needs call's sign that people's experience is asked for
+  const asked = { needs: { data: { n: { f: { video: 0.3, image: 0, text: 0.7 }, n: {}, b: { forums: 0.6, web: 0.5 } } }, delay: 1 } };
+  const { document, errors, visible } = await run("zorbel song lyrics", { res, bridge: asked });
   expect(errors).toEqual([]);
   expect(new URL(visible[0].querySelector("a.result-title").href).hostname).toBe("lyricsite.example");
   const f = document.querySelector(".ct-forum");
@@ -1499,6 +1501,33 @@ test("page: lyrics search: a leading thread joins Discussions; similar videos st
   // A thread first when the search asks about talk, not the thing: stays first
   const o = await run("zorbel song lyrics reddit", { res });
   expect(new URL(o.visible[0].querySelector("a.result-title").href).hostname).toBe("www.reddit.com");
+});
+
+// Task 139 (b, c): no Discussions box without the needs call's sign (a shop-name search's threads stay results where
+// they ranked); with it, a crosspost (one post in two subreddits) shows once
+test("page task 139: Discussions box only when asked; crossposts once", async () => {
+  const res = [
+    { title: "Brindle Supply Co - Official Store", url: "https://brindlesupply.example/", snippet: "Shop Brindle Supply Co tools and gear." },
+    { title: "Is Brindle Supply legit? : r/tools", url: "https://www.reddit.com/r/tools/comments/aaa111/is_brindle_supply_legit/", snippet: "Ordered from Brindle Supply last week, anyone else used them before?" },
+    { title: "Is Brindle Supply legit? : r/BuyItForLife", url: "https://www.reddit.com/r/BuyItForLife/comments/bbb222/is_brindle_supply_legit/", snippet: "Ordered from Brindle Supply last week, anyone else used them before?" },
+    { title: "Brindle Supply review thread", url: "https://forum.example/threads/brindle-supply-review.9/", snippet: "My experience with Brindle Supply orders and shipping times." },
+    { title: "Brindle Supply Co on Instagram", url: "https://instagram.example/brindlesupply", snippet: "Brindle Supply Co photos." },
+    { title: "Brindle Supply coupons", url: "https://coupons.example/brindle", snippet: "Brindle Supply discount codes." },
+  ];
+  const a = await run("brindle supply", { res });
+  expect(a.errors).toEqual([]);
+  expect(a.document.querySelector(".ct-forum")).toBeNull();
+  const no = { needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, n: { people: 0.2, knowing: 0.6 }, b: { forums: 0.2, web: 0.8 } } }, delay: 1 } };
+  const b = await run("brindle supply", { res, bridge: no });
+  expect(b.document.querySelector(".ct-forum")).toBeNull();
+  const yes = { needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, n: { people: 0.9, knowing: 0.4 }, b: { forums: 0.4, web: 0.6 } } }, delay: 1 } };
+  const c = await run("brindle supply reviews", { res, bridge: yes });
+  const f = c.document.querySelector(".ct-forum");
+  expect(f).not.toBeNull();
+  const links = [...f.querySelectorAll("a")].map((x) => x.href).filter((h) => /reddit/.test(h));
+  expect(new Set(links.map((h) => h.split("/comments/")[1].split("/")[0])).size).toBe(1); // the crosspost once
+  const shown = c.visible.map((el) => el.querySelector("a.result-title").href).filter((h) => /reddit/.test(h));
+  expect(shown.length).toBe(0); // its twin left the list too
 });
 
 // v229 (DESIGN.md; Alex twice: "not finding them too helpful"): no Related searches row at all, whatever the worth
