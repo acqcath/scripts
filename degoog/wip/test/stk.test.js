@@ -20,7 +20,7 @@ const OTHER = ["ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|
 // A made-up Yahoo /v8/finance/chart reply for 1d with pre/post: session 9:30-16:00 New York (14:30-21:00 UTC) on
 // 2026-12-10, a pre-market trade, the session's 5-minute closes 230 -> 232.15, two after-hours trades
 const T0 = Date.parse("2026-12-10T14:30:00Z") / 1000, T1 = T0 + 6.5 * 3600;
-export const yReply = ({ closed = true, ext = 233.1 } = {}) => {
+const yReply = ({ closed = true, ext = 233.1 } = {}) => {
   const ts = [T0 - 1800], close = [229.5], open = [229.5], high = [229.6], low = [229.4], vol = [0];
   for (let i = 0; i < 78; i++) { ts.push(T0 + i * 300); const c = 230 + (2.15 * i) / 77; close.push(Math.round(c * 100) / 100); open.push(i ? close[close.length - 2] : 231.02); high.push(c + 0.3); low.push(c - 0.3); vol.push(500000); }
   if (closed) { ts.push(T1 + 600, T1 + 3600); close.push(232.5, ext); open.push(232.15, 232.5); high.push(232.6, ext); low.push(232.1, 232.4); vol.push(0, 0); }

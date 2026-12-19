@@ -654,11 +654,8 @@ test("load timings: only numbers kept, last 60, nothing else stored", async () =
   expect(JSON.stringify(saved)).not.toContain("secret");
 });
 
-test("server: DOI publisher names (Crossref prefix list), trending words, slow rank kept for the next request", async () => {
+test("server: DOI prefixes, trending words, slow rank kept for the next request", async () => {
   const srv = await import("../files/index.js");
-  expect(srv.doiNice("Elsevier BV")).toBe("Elsevier");
-  expect(srv.doiNice("Institute of Electrical and Electronics Engineers (IEEE)")).toBe("IEEE");
-  expect(srv.doiNice("Springer Science and Business Media LLC")).toBe("Springer Science and Business Media");
   expect(srv.doiPrefixOf("https://doi.org/10.9999/abc.1")).toBe("10.9999");
   expect(srv.doiPrefixOf("https://example.com/10.9999/abc")).toBe("");
   expect(srv.trendWords(["Main_Page", "Special:Search", "Kalimba", "Taylor_Swift", "AI", "2026_in_film", "Dune_(2021_film)"]).sort()).toEqual(["ai", "dune", "film", "kalimba", "swift", "taylor"].sort());

@@ -984,8 +984,6 @@ export const kpFromResults = (items) => {
   for (const [g, k] of seen) if (most(k) && (g.split(" ").length > best.split(" ").length || (g.split(" ").length === best.split(" ").length && k > (seen.get(best) || 0)))) best = g;
   return best ? { name: best } : null;
 };
-// Phone line: up to 3 facts, short ("Born Dec 13, 1989 · Height 330 m (1,083 ft)"); the page drops what doesn't fit
-export const kpLine = (facts) => (facts || []).slice(0, 4).map((f) => `${f.k} ${f.v}`);
 
 // ----- Glance card (v104, the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
 // action + the source. GLANCE_ROWS is that layout's fact slots (4-5 rows in all), not a cutoff on worth.
@@ -1299,18 +1297,6 @@ export const meaningSwitch = (q, alts, texts, ms) => {
   if (scored) chips.sort((x, y) => y.sc - x.sc);
   return chips.length >= 2 ? chips : null;
 };
-// The glance card's meaning (v135): the user's own pick for this search first, else (v194) the meaning holding the
-// biggest share of the results by meaning vectors (sc), else (no vectors) the old rule: Wikipedia's primary topic when
-// any result covers it, then word coverage, ties in Wikidata's order; only among meanings whose card is in hand.
-export const meaningPick = (chips, have, mine) => {
-  const ok = (chips || []).filter((c) => c.id && have(c.id));
-  if (ok.some((c) => typeof c.sc === "number")) {
-    const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => (b.sc || 0) - (a.sc || 0))[0];
-    return best && (best.id === mine || best.sc > 0) ? best : null;
-  }
-  const best = ok.find((c) => c.id === mine) || ok.find((c) => c.prim && c.cov > 0) || [...ok].sort((a, b) => b.cov - a.cov)[0];
-  return best && (best.id === mine || best.cov > 0) ? best : null;
-};
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
 // the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
 // again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
@@ -1321,7 +1307,6 @@ export const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
-export const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || (typeof a.sc === "number" && typeof b.sc === "number" ? b.sc - a.sc : !!b.prim - !!a.prim || b.cov - a.cov));
 // v232 (SNIPPETS Round 2 rule 1): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
 // the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
 // search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
@@ -1366,202 +1351,6 @@ export const answer = (q, now = Date.now(), data = {}) => {
   if (!s || s.length > 200 || s.startsWith("!")) return null;
   if (/^\d{2}-\d{3}\b/.test(s)) return null;
   return pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
-};
-
-// ===== Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet =====
-// Picked from the results already on the page, so it's drawn in the same pass as them (never late). A sentence is
-// used only if it reads as a whole statement that applies to everyone: starts like a sentence, ends in a full stop
-// (not cut off with "..."), no I/you/we wording, no per-model/version steps, and names the subject (or, for a how-to,
-// comes from a page whose title names it). How much/many/long/tall/old/far and when need a number or date in it.
-// No topic is ever filtered (user's rule): wording and sentence shape are the only tests.
-const SNIP_Q = /^(?:what(?:'s| is| are| was| were| does| do)?|who(?:'s| is| was| are| were)?|when(?: is| was| did| does| do| will)?|where(?: is| was| are| did| does)?|which|why|how come|how (?:many|much|long|tall|old|far|big|deep|high|heavy|fast|often|to|does|do|did|is|are|was|were|can)|is|are|was|were|does|do|did|can|could)\b/i;
-const SNIP_NEEDS_NUM = /^(?:how (?:many|much|long|tall|old|far|big|deep|high|heavy|fast|often)|when)\b/i;
-const SNIP_STOP = new Set("why come a an the of to in on at for by from with and or is are was were be been do does did can could will would how what whats who whos when where which many much long tall old far big deep high heavy fast often there it its this that these those you your i me my we our they them he she his her".split(" "));
-const NUM_WORDS = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|million|billion|dozen|half|infinite)\b/i;
-// plurals: "games" = "game", "boxes" = "box" (only -ses/-xes/-zes/-ches/-shes lose "es")
-const snipStem = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").replace(/(?<=\w{2}(?:[sxz]|ch|sh))es$|(?<=\w{3})s$/, "");
-export const snipQuery = (q) => {
-  const s = String(q || "").trim();
-  if (!s || s.length > 120 || s.startsWith("!") || !SNIP_Q.test(s)) return null;
-  const subj = [...new Set(s.split(/\s+/).map(snipStem).filter((w) => w.length >= 3 && !SNIP_STOP.has(w)))];
-  if (!subj.length) return null;
-  return { q: s, subj, howto: /^how to\b/i.test(s), num: SNIP_NEEDS_NUM.test(s), when: /^when\b/i.test(s) };
-};
-// v184 (the user: "better snippet format"): the words a reader scans for are bold, as on Google's snippets: the
-// search's own words (same stem test as snipQuery, any wording, not only questions) and, when the search asks how
-// much/many/long/... or when, the first number or date in the text (the answer). -> [[text, bold], ...]
-export const snipMarks = (q, text) => {
-  const t = String(text || ""), s = String(q || "").trim();
-  if (!t || !s || s.startsWith("!")) return [[t, false]];
-  const subj = new Set(s.split(/\s+/).map(snipStem).filter((w) => w.length >= 3 && !SNIP_STOP.has(w)));
-  const spans = [];
-  for (const m of t.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) if (subj.has(snipStem(m[0]))) spans.push([m.index, m.index + m[0].length]);
-  if (SNIP_NEEDS_NUM.test(s)) {
-    const date = /\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? \d{3,4}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|\d{3,4}(?: (?:BC|BCE|AD|CE))?)\b/;
-    const money = /^how much\b/i.test(s) && /(?:\$|€|£|¥)\s?\d[\d,.]*(?:\s?(?:million|billion|k)\b)?|\d[\d,.]*\s?(?:USD|EUR|GBP|dollars|euros|pounds)\b/.exec(t);
-    const n = /^when\b/i.test(s) ? date.exec(t) : money || new RegExp(String.raw`(?:\b(?:about|around|over|under|nearly|almost|approximately) )?(?:\$|€|£)?(?:\d[\d,.]*\d|\d|${NUM_WORDS.source})(?:[ -](?:\d[\d,.]*|million|billion|thousand|hundred)\b)*(?:\s?(?:%|[a-zA-Z]+\b\.?))?`, "i").exec(t);
-    if (n) spans.push([n.index, n.index + n[0].trimEnd().length]);
-  }
-  spans.sort((a, b) => a[0] - b[0]);
-  const out = []; let at = 0;
-  for (const [a, b] of spans) { if (a < at) { if (b > at && out.length && out[out.length - 1][1]) { out[out.length - 1][0] += t.slice(at, b); at = b; } continue; }
-    if (a > at) out.push([t.slice(at, a), false]);
-    if (out.length && out[out.length - 1][1] && a === at) out[out.length - 1][0] += t.slice(a, b); else out.push([t.slice(a, b), true]);
-    at = b; }
-  if (at < t.length) out.push([t.slice(at), false]);
-  // two bold words with only a space between read as one phrase
-  for (let i = out.length - 2; i > 0; i--) if (!out[i][1] && /^\s+$/.test(out[i][0]) && out[i - 1][1] && out[i + 1][1]) { out[i - 1][0] += out[i][0] + out[i + 1][0]; out.splice(i, 2); }
-  return out.length ? out : [[t, false]];
-};
-// A snippet -> its whole sentences (leading date / "N days ago" / "..." taken off; a first piece that starts
-// mid-sentence and the last piece cut off by "..." are dropped)
-export const snipSentences = (text) => {
-  let t = String(text || "").replace(/\s+/g, " ").replace(/\s*(?:\.\.\.|…)\s*/g, " … ").replace(/\s+([,.;:!?])/g, "$1").trim();
-  let cut = false;
-  const lead = /^(?:[A-Z][a-z]{2} \d{1,2}, \d{4}|\d+ (?:minutes?|hours?|days?|weeks?|months?|years?) ago)\s*(?:\.\.\.|…|—|-|·)\s*/.exec(t);
-  if (lead) { t = t.slice(lead[0].length); cut = true; }
-  if (/^(?:\.\.\.|…)/.test(t)) { t = t.replace(/^(?:\.\.\.|…)\s*/, ""); cut = true; }
-  t = t.replace(/^(?:TIL|PSA|ELI5)\s*:?\s*(?:that\s+)?/i, "").replace(/"\s+([^"]*?)\s+"/g, '"$1"');
-  // " ... " inside a snippet joins separate excerpts: each one after it may start mid-sentence
-  const parts = [];
-  t.split(/\s+(?:\.\.\.|…)\s+/).forEach((chunk, c) => chunk.split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).forEach((p, i) => parts.push({ p, start: i === 0 && (c > 0 || cut) })));
-  const out = [];
-  parts.forEach(({ p, start }) => {
-    p = p.trim();
-    if (/(?:\.\.\.|…)$/.test(p) || !/[.!]["”')\]]?$/.test(p)) return; // cut off or a question
-    if (/^\.+$/.test(p) || p.length < 25 || p.length > 320) return;
-    if (!/^["“(]?[A-Z0-9]/.test(p)) return; // starts mid-sentence
-    if (start && (/^[^(]*\)/.test(p) || /^\d/.test(p) && !/^\d[\d,.]* [a-z]/.test(p))) return; // "883–859 B.C.) moved…"
-    if (!wholeSentence(p)) return;
-    out.push(p);
-  });
-  return out;
-};
-// A statement, not a heading or a fragment (v150 ⚑: "4 Learning Disjunctions ." from a PDF's section title held the
-// spot): 4+ words, 2+ of them lower-case (a heading is all capitalised), no space before the full stop (pulled out of a
-// layout, not written as a sentence)
-export const wholeSentence = (s) => {
-  const t = String(s || "").trim();
-  if (/\s[.!]["”')\]]?$/.test(t)) return false;
-  const ws = t.match(/[\p{L}][\p{L}\p{N}'’-]*/gu) || [];
-  return ws.length >= 4 && ws.filter((w) => /^\p{Ll}/u.test(w)).length >= 2;
-};
-const PERSONAL = /\b(?:i|i'm|i've|i'd|me|my|mine|we|we're|our|us|you|you're|your|yours)\b/i;
-const PER_MODEL = /\b(?:depending on (?:your|the) (?:model|version)|(?:your|this) model|for (?:older|newer) models?|version \d|model number|firmware)\b/i;
-const HAS_NUM = (s) => /\d/.test(s) || NUM_WORDS.test(s);
-const HAS_DATE = (s) => /\b(?:\d{3,4}|\d{1,2}(?:st|nd|rd|th))\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight)\b/i.test(s);
-const mentions = (s, subj) => { const ws = new Set(String(s).split(/[^\p{L}\p{N}]+/u).map(snipStem)); return subj.filter((w) => ws.has(w)).length; };
-// results: [{title, href, h, snippet}] in page order (first 6 looked at). -> {kind: "snippet", text, href, title, h}
-const snipBlocked = (sq, results) => {
-  // A how-to whose steps differ per model (AirPods: case button, Max, AirPods 4…) gets no snippet: the page that
-  // has the per-model steps is shown first as a normal result instead (spec 2)
-  if (sq.howto && (results || []).slice(0, 6).some((r) => r && /\b(?:(?:each|every|your|all|different|older|newer|which) models?|by model|(?:\d(?:st|nd|rd|th)|first|second|third|fourth) gen(?:eration)?|model numbers?)\b/i.test(`${r.title || ""} ${r.snippet || ""}`))) return true;
-  // …or whose result titles name 2+ variants of the subject ("AirPods Pro", "AirPods Max", "AirPods Pro 3")
-  if (sq.howto) {
-    const vars = new Set();
-    for (const r of (results || []).slice(0, 8)) {
-      const ws = String((r && r.title) || "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-      ws.forEach((w, i) => { if (sq.subj.includes(snipStem(w)) && /^(?:pro|max|mini|plus|ultra|se|lite|air|\d{1,2})$/i.test(ws[i + 1] || "")) vars.add(ws[i + 1].toLowerCase()); });
-    }
-    if (vars.size >= 2) return true;
-  }
-  return false;
-};
-// The sentences that follow the picked one in the same snippet (same rules), so every snippet fills the spot's
-// three lines like the AI summary does (v150 ⚑: "snippets should always be same size"); the page shows as many as fit
-export const snipMore = (snippet, text) => {
-  const ss = snipSentences(snippet), last = String(text || "").trim();
-  let at = ss.findIndex((x) => x === last || last.endsWith(x));
-  if (at < 0) at = ss.findIndex((x) => x.slice(0, 40) === last.slice(0, 40));
-  if (at < 0) return [];
-  const out = [];
-  for (let k = at + 1; k < ss.length && out.length < 3; k++) { const x = ss[k]; if (PERSONAL.test(x) || PER_MODEL.test(x) || /\?$/.test(x)) break; out.push(x); }
-  return out;
-};
-// The answer AI's pick (server: each top result's best-answering sentence, scored 0..1): the highest-scoring sentence
-// of the first 6 results that passes the same rules as below (no per-model how-to, no "you/your", no question, no
-// video/social site); weak (< 0.5) -> no snippet. null when the AI didn't score these results.
-export const featuredSnippetAI = (q, results) => {
-  const sq = typeof q === "string" ? snipQuery(q) : q;
-  if (!(results || []).some((r) => r && r.best)) return null;
-  if (sq && snipBlocked(sq, results)) return null;
-  // Not worded as a question ("adderall loss of appetite length"): only a sentence the AI is sure answers it
-  const min = sq ? 0.5 : 0.8;
-  let top = null;
-  for (const r of (results || []).slice(0, 6)) {
-    const b = r && r.best;
-    if (!b || /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/.test(r.h || "")) continue;
-    if (b.p < min || !wholeSentence(b.s) || PERSONAL.test(b.s) || PER_MODEL.test(b.s) || /\?$/.test(b.s)) continue;
-    if (!top || b.p > top.b.p) top = { r, b };
-  }
-  return top ? { kind: "snippet", text: top.b.s, more: snipMore(top.r.snippet, top.b.s), href: top.r.href, title: top.r.title || "", h: top.r.h || "", p: top.b.p } : null;
-};
-export const featuredSnippet = (q, results) => {
-  const sq = typeof q === "string" ? snipQuery(q) : q;
-  if (!sq) return null;
-  const need = Math.max(1, Math.ceil(sq.subj.length / 2));
-  if (snipBlocked(sq, results)) return null;
-  for (const r of (results || []).slice(0, 6)) {
-    if (!r || !r.snippet || /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/.test(r.h || "")) continue;
-    const ss = snipSentences(r.snippet);
-    const titleHits = mentions(r.title || "", sq.subj);
-    const ok = ss.map((s, i) => {
-      if (PERSONAL.test(s) || PER_MODEL.test(s) || /\?$/.test(s)) return false;
-      const near = mentions(s, sq.subj) + (i > 0 ? mentions(ss[i - 1], sq.subj) : 0);
-      if (sq.howto) return near >= need || titleHits >= need;
-      if (near < need) return false;
-      // a fact must be about everything asked: each subject word somewhere in its snippet or page title ("what are jaguar cars" never gets a sentence about the cat that only says jaguar)
-      if (mentions(`${r.snippet} ${r.title || ""}`, sq.subj) < sq.subj.length) return false;
-      if (sq.when) return HAS_DATE(s);
-      if (sq.num) return HAS_NUM(s);
-      return true;
-    });
-    let at = ok.indexOf(true);
-    if (at < 0) continue;
-    // A how-to keeps its consecutive steps (up to 3); a fact keeps one sentence (two if the first is short)
-    let text = ss[at];
-    if (sq.howto) { for (let k = at + 1; k < ss.length && k < at + 3 && ok[k]; k++) text += ` ${ss[k]}`; }
-    else if (text.length < 70 && ss[at + 1] && ok[at + 1]) text += ` ${ss[at + 1]}`;
-    return { kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "" };
-  }
-  return null;
-};
-// Last resort, for ANY search (v161 ⚑, the user: "there should always be a snippet for any search", the AI summary
-// only when there's nothing; a one-word search with the AI summary off showed an empty top). Asked only after the two
-// pickers above found nothing: the answer AI's best sentence at a lower bar (≥ 0.3) when it scored these results, else
-// the first whole statement in the first results that names the search, from a page about it (AI ≥ 0.02 when scored).
-// Same sentence rules as above: no I/you wording, no question, no per-model step, no video/social site; and no store or
-// player call to action ("Listen to X on Spotify.", v149: a store's sales line is not an answer).
-const SNIP_SOCIAL = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/;
-const SNIP_CTA = /^["“(]?(?:listen|watch|buy|shop|order|download|stream|play|sign up|subscribe|get|find|discover|explore|browse|click|see|check out|learn more|visit|shop now|save)\b/i;
-const snipOk = (s) => wholeSentence(s) && !PERSONAL.test(s) && !PER_MODEL.test(s) && !/\?$/.test(s) && !SNIP_CTA.test(s);
-// A store's own listing or product page (v182 ⚑ "cheap ice dispenser for freezer": "From amazon.com: Browse ice makers
-// and freezer trays…": "i find these kinds of reg snippets not very helpful"): its text is sales copy and listing
-// counts, never an answer, so no snippet picker quotes it (a review, guide or forum still can). The store hosts, or a
-// listing address on any shop (search / category / browse pages), or a title that counts listings.
-const SNIP_STORE = /(?:^|\.)(?:amazon\.[a-z.]+|ebay\.[a-z.]+|walmart\.com|bestbuy\.com|target\.com|costco\.com|samsclub\.com|homedepot\.com|lowes\.com|wayfair\.com|overstock\.com|aliexpress\.com|temu\.com|etsy\.com|newegg\.com|ikea\.com|kohls\.com|macys\.com|bjs\.com|menards\.com|acehardware\.com|ajmadison\.com|abt\.com|argos\.co\.uk|currys\.co\.uk|johnlewis\.com|bol\.com|otto\.de|mediamarkt\.[a-z.]+|flipkart\.com|rakuten\.[a-z.]+|mercadolibre\.[a-z.]+|alibaba\.com|shein\.com)$/i;
-const STORE_PATH = /\/(?:kp|browse|catalog|category|categories|shop|collections?|dept|department)\/|[?&](?:k|searchterm|st|keyword)=|\/N-[0-9a-z]+(?:$|[/?])|\/bn_\d/i;
-export const storePage = (r) => {
-  if (!r) return false;
-  const h = String(r.h || "").replace(/^www\./, ""); let u = null;
-  try { u = new URL(r.href || ""); } catch {}
-  const host = h || (u ? u.hostname.replace(/^www\./, "") : "");
-  return SNIP_STORE.test(host) || (!!u && STORE_PATH.test(u.pathname + u.search)) || /^\d[\d,+]*\+? (?:results|items|products)\b|\(\d+\+?\)|\bfor sale\b/i.test(String(r.title || ""));
-};
-export const leadSnippet = (q, results) => {
-  const s = String(q || "").trim();
-  if (!s || s.length > 200 || s.startsWith("!")) return null;
-  const all = [...new Set(s.split(/\s+/).map(snipStem).filter(Boolean))], subj = all.filter((w) => w.length >= 2 && !SNIP_STOP.has(w));
-  const words = subj.length ? subj : all;
-  if (!words.length) return null;
-  const need = Math.max(1, Math.ceil(words.length / 2));
-  const rs = (results || []).slice(0, 8).filter((r) => r && !SNIP_SOCIAL.test(r.h || "") && !(typeof r.ai === "number" && r.ai < 0.02));
-  const out = (r, text, p) => ({ kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "", ...(p == null ? {} : { p }) });
-  let top = null;
-  for (const r of rs.slice(0, 6)) { const b = r.best; if (b && b.p >= 0.3 && snipOk(b.s) && (!top || b.p > top.b.p)) top = { r, b }; }
-  if (top) return out(top.r, top.b.s, top.b.p);
-  for (const r of rs) for (const x of snipSentences(r.snippet)) if (snipOk(x) && mentions(x, words) >= need) return out(r, x);
-  return null;
 };
 
 // ----- People also ask: is a page about the question? -----

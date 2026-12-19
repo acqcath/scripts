@@ -2,14 +2,12 @@
 // template (test/fixtures/result.html, degoog-org/degoog e006d50) into a DOM (happy-dom). Checks what the user sees
 // once the observer pass ran: copies merged, 2 per site with "N more" folds, dates on the source line.
 import { test, expect } from "bun:test";
-import { existsSync as __ex } from "node:fs";
-const HAS_RECS = __ex(new URL("../rec/ct-recordings.json.gz", import.meta.url)); // recordings are private: kept with the user, not in the repo
 import fs from "node:fs";
 import zlib from "node:zlib";
 import { Window } from "happy-dom";
 const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
-const HAS_REC = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
-const REC = HAS_REC ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
+const HAS_RECS = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
+const REC = HAS_RECS ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
 const TPL = fs.readFileSync(new URL("./fixtures/result.html", import.meta.url), "utf8");
 const IMG_TPL = fs.readFileSync(new URL("./fixtures/image-card.html", import.meta.url), "utf8");
 const PSL = fs.readFileSync(new URL("../psl.enc", import.meta.url), "utf8");

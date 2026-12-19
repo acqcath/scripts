@@ -1,8 +1,8 @@
 import { test, expect } from "bun:test";
-import { existsSync as __ex } from "node:fs";
-const HAS_RECS = __ex(new URL("../rec/ct-recordings.json.gz", import.meta.url)); // recordings are private: kept with the user, not in the repo
 import fs from "node:fs";
 import * as C from "../files/core.js";
+const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
+const HAS_RECS = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
 const psl = C.pslParse(fs.readFileSync(new URL("../psl.enc", import.meta.url), "utf8"));
 const R = (u, t = "x") => ({ url: u, title: t });
 
@@ -44,22 +44,10 @@ test("pagination tail is not a real page", () => {
 });
 test("site cap folds 3rd+, lifts when named", () => {
   const items = C.dedupe([R("https://www.reddit.com/r/a/comments/1/one", "one thread title"), R("https://www.reddit.com/r/b/comments/2/two", "two thread title"), R("https://old.reddit.com/r/c/comments/3/three", "three thread title"), R("https://x.com/1", "x post here")], psl);
-  const c = C.capSites(items, "keyboards", psl);
-  expect(c.shown.length).toBe(3); expect(c.folds.get("reddit.com").length).toBe(1);
-  expect(C.capSites(items, "keyboards reddit", psl).shown.length).toBe(4);
-  expect(C.capSites(items, "keyboards site:reddit.com", psl).folds.size).toBe(0);
-});
-test("checksums", () => {
-  expect(C.upsValid("1Z999AA10123456784")).toBe(true);
-  expect(C.upsValid("1Z999AA10123456785")).toBe(false);
-  let ups = 0; for (let i = 0; i < 1000; i++) if (C.upsValid("1Z" + Math.random().toString(36).slice(2, 10).toUpperCase().padEnd(8, "0") + String(Math.floor(Math.random() * 1e8)).padStart(8, "0"))) ups++;
-  expect(ups).toBeGreaterThan(50); expect(ups).toBeLessThan(160);
-  expect(C.isbnValid("978-0-14-032872-1")).toBe(true);
-  expect(C.isbnValid("9780140328722")).toBe(false);
-  expect(C.isbnValid("0-306-40615-2")).toBe(true);
-  expect(C.isbnValid("0306406153")).toBe(false);
-  let hits = 0; for (let i = 0; i < 2000; i++) { const s = "978" + String(Math.floor(Math.random() * 1e10)).padStart(10, "0"); if (C.isbnValid(s)) hits++; }
-  expect(hits).toBeGreaterThan(120); expect(hits).toBeLessThan(290); // ~1 in 10 random strings pass, as the math says
+  const c = C.planPage(items, C.listCtx("keyboards", psl));
+  expect(c.shown.length).toBe(3); expect(c.folds.get("reddit.com").items.length).toBe(1);
+  expect(C.planPage(items, C.listCtx("keyboards reddit", psl)).shown.length).toBe(4);
+  expect(C.planPage(items, C.listCtx("keyboards site:reddit.com", psl)).folds.size).toBe(0);
 });
 test("CMU patterns incl. 15213 zip collision", () => {
   const courses = new Set(["15-213", "15-122"]);
@@ -84,9 +72,7 @@ test("CMU patterns incl. 15213 zip collision", () => {
 
 // ===== Page plan, on real recorded searches from the user's server =====
 import zlib from "node:zlib";
-const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
-const HAS_REC = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
-const REC = HAS_REC ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
+const REC = HAS_RECS ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
 const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === "web")).results;
 (HAS_RECS ? test : test.skip)("page plan: real 'how to reset airpods' merges copies and folds the 3rd+ per site", () => {
   const items = rec("how to reset airpods"), ctx = C.listCtx("how to reset airpods", psl);
@@ -213,7 +199,7 @@ test("dedupe: NeurIPS proceedings copies (old nips.cc host, page and its PDF) ar
 });
 
 test("tidyText: the engines' stray spaces around bolded words go; inch marks, times and real quotes stay", async () => {
-  const { tidyText, doiPublisher } = await import("../files/core.js");
+  const { tidyText } = await import("../files/core.js");
   expect(tidyText('Is "No Shit " our slang?')).toBe('Is "No Shit" our slang?');
   expect(tidyText('Why is it called: " taking" a shit ?')).toBe('Why is it called: "taking" a shit?');
   expect(tidyText("Shit , and its plural Shits, can be a physical Shit , or")).toBe("Shit, and its plural Shits, can be a physical Shit, or");
@@ -221,8 +207,6 @@ test("tidyText: the engines' stray spaces around bolded words go; inch marks, ti
   expect(tidyText('a 2" pipe')).toBe('a 2" pipe');
   expect(tidyText("time 3 : 00 pm")).toBe("time 3 : 00 pm");
   expect(tidyText('she said,"yes" and left')).toBe('she said,"yes" and left');
-  expect(doiPublisher("https://doi.org/10.1016/j.annals.2024.103800")).toBe("Elsevier");
-  expect(doiPublisher("https://example.com/10.1016/x")).toBe("");
 });
 
 (HAS_RECS ? test : test.skip)("tab skew on the user's recorded News / Science / Forums searches", async () => {
@@ -351,20 +335,13 @@ test("M3/v164: copies on other sites are hidden (the first stays); variety tie-b
   expect(p.dups.map((r) => r.url)).toEqual(["https://b.example.net/airpods", "https://c.example.org/x"]);
   expect(p.folds.size).toBe(0);
   expect(C.sameCopy(C.copyKey({ title: "Home", snippet: S }), C.copyKey({ title: "Home", snippet: S }))).toBe(false); // too short to tell apart
-  const r = [{ title: "a b c", snippet: "x y z w", ai: 0.9 }, { title: "a b c", snippet: "x y z v", ai: 0.88 }, { title: "q r s", snippet: "t u v w", ai: 0.87 }];
-  expect(C.varietyOrder(r)).toEqual(r); // off
-  expect(C.varietyOrder(r, 0.05).map((x) => x.title)).toEqual(["a b c", "q r s", "a b c"]);
-  expect(C.varietyOrder(r, 0.001)).toEqual(r);
-  expect(C.VARIETY_MARGIN).toBe(null);
 });
 
-test("M4: shape pick and question-style from the needs call", () => {
+test("M4: shape pick from the needs call", () => {
   expect(C.shapePick({ s: { steps: 0.4, compare: 0.15, timeline: 0.15, chart: 0.1, plain: 0.2 } })).toBe("steps");
   expect(C.shapePick({ s: { steps: 0.19, compare: 0.2, timeline: 0.2, chart: 0.2, plain: 0.21 } })).toBe("");
   expect(C.shapePick({ s: { steps: 0.1, compare: 0.1, timeline: 0.1, chart: 0.1, plain: 0.6 } })).toBe("");
   expect(C.shapePick(null)).toBe("");
-  expect(C.questionStyle({ n: { question: 0.7, doing: 0.2, knowing: 0.6 } })).toBe(true);
-  expect(C.questionStyle({ n: { question: 0.3, doing: 0.8, knowing: 0.6 } })).toBe(false);
 });
 
 test("boxes hold only what's worth the results they push down; never stacked", async () => {

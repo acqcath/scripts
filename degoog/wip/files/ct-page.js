@@ -1,5 +1,5 @@
-// clean-titles v373
-const CT_VER = "v373";
+// clean-titles v374
+const CT_VER = "v374";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -173,8 +173,7 @@ const altLabels = (r) => {
   return labs;
 };
 
-// ===== Site cap: 2 per site, the rest folded =====
-// Returns {shown, folds: Map(site -> [items])}. Lifts for a site the search names ("site:x", "reddit", "apple support")
+// ===== Site cap (planPage): 2 per site, the rest folded; lifted for a site the search names ("site:x", "reddit", "apple support") =====
 const namedSites = (q, psl) => {
   const s = new Set();
   const m = /(?:^|\s)site:(\S+)/i.exec(q);
@@ -185,17 +184,6 @@ const namedSites = (q, psl) => {
 // "mdn array map", "npm lodash", "pip requests")
 const SITE_WORD = { mdn: "mozilla.org", npm: "npmjs.com", pip: "pypi.org", pypi: "pypi.org" };
 const siteNamed = (site, named) => named.set.has(site) || named.words.has(site.split(".")[0]) || [...named.words].some((w) => SITE_WORD[w] === site);
-const capSites = (items, q, psl, cap = 2) => {
-  const named = namedSites(q, psl), n = new Map(), shown = [], folds = new Map();
-  for (const it of items) {
-    const k = it.site;
-    const c = n.get(k) || 0;
-    n.set(k, c + 1);
-    if (c < cap || siteNamed(k, named)) shown.push(it);
-    else { if (!folds.has(k)) folds.set(k, []); folds.get(k).push(it); }
-  }
-  return { shown, folds };
-};
 
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
@@ -336,16 +324,12 @@ const plainWords = (t) => String(t || "").replace(/(?:\.\.\.|…)\s*$/, "").toLo
 const copyKey = (r) => { const t = titleKey(r && r.title), n = plainWords(r && r.snippet); return t.length >= 12 && n.length >= 12 ? { t, n } : null; };
 const within = (a, b) => (a.length <= b.length ? b.includes(a) : a.includes(b));
 const sameCopy = (a, b) => !!a && !!b && within(a.t, b.t) && within(a.n, b.n);
-// Variety tie-break (M3, off until ⚑ "wrong order" reports measure the margin): among results whose AI scores are
-// within margin of the best one left, the one least like those already placed (word overlap of title + snippet)
-// goes next. margin null = off: the order is returned as is. No quotas, no novelty bonus.
-const bag = (r) => new Set(plainWords(`${(r && r.title) || ""} ${(r && r.snippet) || ""}`).split(" ").filter(Boolean));
-const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
 // Similar videos (v163, the user: "stack similar videos too not just copies"): two video titles are about the same
 // thing when, after packaging words (official, lyrics, HD, remastered…) and small words are dropped, they share 2+ words
 // and at least half of all their words (jaccard >= 0.5): "Band - Song (Lyrics)" ~ "Band - Song Live at Hall",
 // "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
 const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
+const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
 const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
 // A search that names a kind of content a forum thread doesn't hold (v173): lyrics, chords, a recipe, specs, a
 // manual, a price, a download, hours, a menu, a definition... A thread Google ranks first for such a search is talk
@@ -353,19 +337,6 @@ const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID
 const CONTENT_ASK = /\b(?:lyrics|lyric|chords|tabs|sheet music|recipes?|ingredients|specs|spec sheet|specifications|datasheet|data sheet|manual|user guide|price|prices|msrp|cost|download|pdf|apk|hours|opening times|menu|address|phone number|definition|define|meaning of|synonyms?|translation|translate|transcript|cast|release date|showtimes|tickets|weather|map|directions|wiki|wikipedia|calories|nutrition|dimensions|size chart|schedule|timetable|population)\b/i;
 const contentAsk = (q) => !/\b(?:reddit|forum|forums|discussion|thread|opinions?|experiences?|vs|versus|worth it|anyone|recommend\w*|advice|help|why)\b/i.test(String(q || "")) && CONTENT_ASK.test(String(q || ""));
 const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
-const varietyOrder = (items, margin = null) => {
-  if (margin == null || !(margin > 0) || items.some((r) => typeof r.ai !== "number")) return items.slice();
-  const left = items.map((r) => ({ r, b: bag(r) })), out = [];
-  while (left.length) {
-    const best = Math.max(...left.map((x) => x.r.ai));
-    const near = left.filter((x) => best - x.r.ai <= margin);
-    const like = (x) => (out.length ? Math.max(...out.map((o) => jaccard(x.b, o.b))) : 0);
-    const pick = near.reduce((a, x) => (like(x) < like(a) ? x : a));
-    out.push(pick); left.splice(left.indexOf(pick), 1);
-  }
-  return out.map((x) => x.r);
-};
-const VARIETY_MARGIN = null;
 
 // ===== Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists =====
 // Hide = a line in domainBlockList; Prefer / Lower = "domain|N" in domainScoreList (N added to each result's score
@@ -456,9 +427,6 @@ const cleanSnippet = (s) => {
   t = t.replace(/^(?:\.\.\.|…)\s*/, "").replace(/\s*(?:\.\.\.|…)\s*(?:\.\.\.|…)+/g, " … ").replace(/\s+(?:\.\.\.|…)$/, "…").replace(/\.\.\./g, "…").trim();
   return { date, text: t };
 };
-// doi.org links say nothing about where a paper is: the DOI's registrant prefix names the publisher
-const DOI_PUB = { "10.1016": "Elsevier", "10.1007": "Springer", "10.1038": "Nature", "10.1126": "Science", "10.1002": "Wiley", "10.1111": "Wiley", "10.1080": "Taylor & Francis", "10.1177": "SAGE", "10.1093": "Oxford Academic", "10.1017": "Cambridge", "10.1371": "PLOS", "10.3390": "MDPI", "10.3389": "Frontiers", "10.1186": "BMC", "10.1136": "BMJ", "10.1056": "NEJM", "10.1001": "JAMA", "10.1073": "PNAS", "10.1021": "ACS", "10.1039": "RSC", "10.1103": "APS", "10.1088": "IOP", "10.1109": "IEEE", "10.1145": "ACM", "10.1101": "bioRxiv / medRxiv", "10.48550": "arXiv", "10.2139": "SSRN", "10.7554": "eLife", "10.1146": "Annual Reviews", "10.1037": "APA", "10.1097": "Wolters Kluwer", "10.1515": "De Gruyter", "10.1163": "Brill", "10.4324": "Routledge", "10.1057": "Palgrave", "10.1108": "Emerald", "10.2307": "JSTOR", "10.1353": "Project MUSE", "10.1155": "Hindawi", "10.1159": "Karger", "10.1055": "Thieme", "10.1128": "ASM", "10.1182": "ASH", "10.1161": "AHA", "10.1172": "JCI", "10.1083": "Rockefeller UP", "10.1242": "Company of Biologists", "10.1098": "Royal Society", "10.1063": "AIP", "10.1209": "EPL", "10.5281": "Zenodo", "10.6084": "figshare", "10.31234": "PsyArXiv", "10.31219": "OSF Preprints" };
-const doiPublisher = (url) => { try { const u = new URL(url); if (!/^(?:dx\.)?doi\.org$/.test(u.hostname.replace(/^www\./, ""))) return ""; const m = /^\/(10\.\d{4,9})\//.exec(decodeURIComponent(u.pathname)); return (m && DOI_PUB[m[1]]) || ""; } catch { return ""; } };
 // Stray spaces the engines leave where they bolded the search words: "slang ?" "( crazy )" " shit " "Schrödinger 's".
 // Spaces go before , . ; : ! ? ) ] % and 's / n't, after ( [, and inside a quote pair ("…" “…” ‘…’). Straight
 // double quotes are fixed only when they pair up (even count), so a stray inch mark is never touched.
@@ -561,20 +529,6 @@ const relDate = (d, now = Date.now()) => {
 };
 
 // ===== Patterns ("paste anything") =====
-// UPS 1Z: 1Z + 15 characters + check digit. Letters count as (code - 63) % 10 (A=2 ... I=0, J=1 ...)
-const upsValid = (s) => {
-  const m = /^1Z([0-9A-Z]{15})(\d)$/.exec(String(s).toUpperCase().replace(/\s/g, ""));
-  if (!m) return false;
-  let sum = 0;
-  [...m[1]].forEach((c, i) => { const v = /\d/.test(c) ? +c : (c.charCodeAt(0) - 63) % 10; sum += i % 2 ? v * 2 : v; });
-  return (10 - (sum % 10)) % 10 === +m[2];
-};
-const isbnValid = (s) => {
-  const x = String(s).toUpperCase().replace(/[\s-]/g, "");
-  if (/^\d{9}[\dX]$/.test(x)) { let t = 0; for (let i = 0; i < 10; i++) t += (x[i] === "X" ? 10 : +x[i]) * (10 - i); return t % 11 === 0; }
-  if (/^97[89]\d{10}$/.test(x)) { let t = 0; for (let i = 0; i < 13; i++) t += +x[i] * (i % 2 ? 3 : 1); return t % 10 === 0; }
-  return false;
-};
 // CMU course numbers: "15-213" always looks like a course; bare "15213" only when that course exists
 const cmuCourse = (q, courses) => {
   const s = String(q).trim();
@@ -793,8 +747,6 @@ const shapePick = (n) => {
   const e = Object.entries(s).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]);
   return e.length && e[0][0] !== "plain" && e[0][1] > 1 / e.length ? e[0][0] : "";
 };
-// A question-style search: a direct answer rated at least as needed as doing or knowing in general
-const questionStyle = (n) => { const x = n && n.n; return !!x && typeof x.question === "number" && x.question >= Math.max(+x.doing || 0, +x.knowing || 0); };
 
 
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
@@ -1827,8 +1779,6 @@ const kpFromResults = (items) => {
   for (const [g, k] of seen) if (most(k) && (g.split(" ").length > best.split(" ").length || (g.split(" ").length === best.split(" ").length && k > (seen.get(best) || 0)))) best = g;
   return best ? { name: best } : null;
 };
-// Phone line: up to 3 facts, short ("Born Dec 13, 1989 · Height 330 m (1,083 ft)"); the page drops what doesn't fit
-const kpLine = (facts) => (facts || []).slice(0, 4).map((f) => `${f.k} ${f.v}`);
 
 // ----- Glance card (v104, the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
 // action + the source. GLANCE_ROWS is that layout's fact slots (4-5 rows in all), not a cutoff on worth.
@@ -2142,18 +2092,6 @@ const meaningSwitch = (q, alts, texts, ms) => {
   if (scored) chips.sort((x, y) => y.sc - x.sc);
   return chips.length >= 2 ? chips : null;
 };
-// The glance card's meaning (v135): the user's own pick for this search first, else (v194) the meaning holding the
-// biggest share of the results by meaning vectors (sc), else (no vectors) the old rule: Wikipedia's primary topic when
-// any result covers it, then word coverage, ties in Wikidata's order; only among meanings whose card is in hand.
-const meaningPick = (chips, have, mine) => {
-  const ok = (chips || []).filter((c) => c.id && have(c.id));
-  if (ok.some((c) => typeof c.sc === "number")) {
-    const best = ok.find((c) => c.id === mine) || [...ok].sort((a, b) => (b.sc || 0) - (a.sc || 0))[0];
-    return best && (best.id === mine || best.sc > 0) ? best : null;
-  }
-  const best = ok.find((c) => c.id === mine) || ok.find((c) => c.prim && c.cov > 0) || [...ok].sort((a, b) => b.cov - a.cov)[0];
-  return best && (best.id === mine || best.cov > 0) ? best : null;
-};
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
 // the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
 // again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
@@ -2164,7 +2102,6 @@ const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
-const meaningOrder = (chips, curId) => [...(chips || [])].filter((c) => c.id).sort((a, b) => (b.id === curId) - (a.id === curId) || (typeof a.sc === "number" && typeof b.sc === "number" ? b.sc - a.sc : !!b.prim - !!a.prim || b.cov - a.cov));
 // v232 (SNIPPETS Round 2 rule 1): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
 // the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
 // search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
@@ -2209,202 +2146,6 @@ const answer = (q, now = Date.now(), data = {}) => {
   if (!s || s.length > 200 || s.startsWith("!")) return null;
   if (/^\d{2}-\d{3}\b/.test(s)) return null;
   return pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
-};
-
-// ===== Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet =====
-// Picked from the results already on the page, so it's drawn in the same pass as them (never late). A sentence is
-// used only if it reads as a whole statement that applies to everyone: starts like a sentence, ends in a full stop
-// (not cut off with "..."), no I/you/we wording, no per-model/version steps, and names the subject (or, for a how-to,
-// comes from a page whose title names it). How much/many/long/tall/old/far and when need a number or date in it.
-// No topic is ever filtered (user's rule): wording and sentence shape are the only tests.
-const SNIP_Q = /^(?:what(?:'s| is| are| was| were| does| do)?|who(?:'s| is| was| are| were)?|when(?: is| was| did| does| do| will)?|where(?: is| was| are| did| does)?|which|why|how come|how (?:many|much|long|tall|old|far|big|deep|high|heavy|fast|often|to|does|do|did|is|are|was|were|can)|is|are|was|were|does|do|did|can|could)\b/i;
-const SNIP_NEEDS_NUM = /^(?:how (?:many|much|long|tall|old|far|big|deep|high|heavy|fast|often)|when)\b/i;
-const SNIP_STOP = new Set("why come a an the of to in on at for by from with and or is are was were be been do does did can could will would how what whats who whos when where which many much long tall old far big deep high heavy fast often there it its this that these those you your i me my we our they them he she his her".split(" "));
-const NUM_WORDS = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|million|billion|dozen|half|infinite)\b/i;
-// plurals: "games" = "game", "boxes" = "box" (only -ses/-xes/-zes/-ches/-shes lose "es")
-const snipStem = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").replace(/(?<=\w{2}(?:[sxz]|ch|sh))es$|(?<=\w{3})s$/, "");
-const snipQuery = (q) => {
-  const s = String(q || "").trim();
-  if (!s || s.length > 120 || s.startsWith("!") || !SNIP_Q.test(s)) return null;
-  const subj = [...new Set(s.split(/\s+/).map(snipStem).filter((w) => w.length >= 3 && !SNIP_STOP.has(w)))];
-  if (!subj.length) return null;
-  return { q: s, subj, howto: /^how to\b/i.test(s), num: SNIP_NEEDS_NUM.test(s), when: /^when\b/i.test(s) };
-};
-// v184 (the user: "better snippet format"): the words a reader scans for are bold, as on Google's snippets: the
-// search's own words (same stem test as snipQuery, any wording, not only questions) and, when the search asks how
-// much/many/long/... or when, the first number or date in the text (the answer). -> [[text, bold], ...]
-const snipMarks = (q, text) => {
-  const t = String(text || ""), s = String(q || "").trim();
-  if (!t || !s || s.startsWith("!")) return [[t, false]];
-  const subj = new Set(s.split(/\s+/).map(snipStem).filter((w) => w.length >= 3 && !SNIP_STOP.has(w)));
-  const spans = [];
-  for (const m of t.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)) if (subj.has(snipStem(m[0]))) spans.push([m.index, m.index + m[0].length]);
-  if (SNIP_NEEDS_NUM.test(s)) {
-    const date = /\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? \d{3,4}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{3,4}|\d{3,4}(?: (?:BC|BCE|AD|CE))?)\b/;
-    const money = /^how much\b/i.test(s) && /(?:\$|€|£|¥)\s?\d[\d,.]*(?:\s?(?:million|billion|k)\b)?|\d[\d,.]*\s?(?:USD|EUR|GBP|dollars|euros|pounds)\b/.exec(t);
-    const n = /^when\b/i.test(s) ? date.exec(t) : money || new RegExp(String.raw`(?:\b(?:about|around|over|under|nearly|almost|approximately) )?(?:\$|€|£)?(?:\d[\d,.]*\d|\d|${NUM_WORDS.source})(?:[ -](?:\d[\d,.]*|million|billion|thousand|hundred)\b)*(?:\s?(?:%|[a-zA-Z]+\b\.?))?`, "i").exec(t);
-    if (n) spans.push([n.index, n.index + n[0].trimEnd().length]);
-  }
-  spans.sort((a, b) => a[0] - b[0]);
-  const out = []; let at = 0;
-  for (const [a, b] of spans) { if (a < at) { if (b > at && out.length && out[out.length - 1][1]) { out[out.length - 1][0] += t.slice(at, b); at = b; } continue; }
-    if (a > at) out.push([t.slice(at, a), false]);
-    if (out.length && out[out.length - 1][1] && a === at) out[out.length - 1][0] += t.slice(a, b); else out.push([t.slice(a, b), true]);
-    at = b; }
-  if (at < t.length) out.push([t.slice(at), false]);
-  // two bold words with only a space between read as one phrase
-  for (let i = out.length - 2; i > 0; i--) if (!out[i][1] && /^\s+$/.test(out[i][0]) && out[i - 1][1] && out[i + 1][1]) { out[i - 1][0] += out[i][0] + out[i + 1][0]; out.splice(i, 2); }
-  return out.length ? out : [[t, false]];
-};
-// A snippet -> its whole sentences (leading date / "N days ago" / "..." taken off; a first piece that starts
-// mid-sentence and the last piece cut off by "..." are dropped)
-const snipSentences = (text) => {
-  let t = String(text || "").replace(/\s+/g, " ").replace(/\s*(?:\.\.\.|…)\s*/g, " … ").replace(/\s+([,.;:!?])/g, "$1").trim();
-  let cut = false;
-  const lead = /^(?:[A-Z][a-z]{2} \d{1,2}, \d{4}|\d+ (?:minutes?|hours?|days?|weeks?|months?|years?) ago)\s*(?:\.\.\.|…|—|-|·)\s*/.exec(t);
-  if (lead) { t = t.slice(lead[0].length); cut = true; }
-  if (/^(?:\.\.\.|…)/.test(t)) { t = t.replace(/^(?:\.\.\.|…)\s*/, ""); cut = true; }
-  t = t.replace(/^(?:TIL|PSA|ELI5)\s*:?\s*(?:that\s+)?/i, "").replace(/"\s+([^"]*?)\s+"/g, '"$1"');
-  // " ... " inside a snippet joins separate excerpts: each one after it may start mid-sentence
-  const parts = [];
-  t.split(/\s+(?:\.\.\.|…)\s+/).forEach((chunk, c) => chunk.split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).forEach((p, i) => parts.push({ p, start: i === 0 && (c > 0 || cut) })));
-  const out = [];
-  parts.forEach(({ p, start }) => {
-    p = p.trim();
-    if (/(?:\.\.\.|…)$/.test(p) || !/[.!]["”')\]]?$/.test(p)) return; // cut off or a question
-    if (/^\.+$/.test(p) || p.length < 25 || p.length > 320) return;
-    if (!/^["“(]?[A-Z0-9]/.test(p)) return; // starts mid-sentence
-    if (start && (/^[^(]*\)/.test(p) || /^\d/.test(p) && !/^\d[\d,.]* [a-z]/.test(p))) return; // "883–859 B.C.) moved…"
-    if (!wholeSentence(p)) return;
-    out.push(p);
-  });
-  return out;
-};
-// A statement, not a heading or a fragment (v150 ⚑: "4 Learning Disjunctions ." from a PDF's section title held the
-// spot): 4+ words, 2+ of them lower-case (a heading is all capitalised), no space before the full stop (pulled out of a
-// layout, not written as a sentence)
-const wholeSentence = (s) => {
-  const t = String(s || "").trim();
-  if (/\s[.!]["”')\]]?$/.test(t)) return false;
-  const ws = t.match(/[\p{L}][\p{L}\p{N}'’-]*/gu) || [];
-  return ws.length >= 4 && ws.filter((w) => /^\p{Ll}/u.test(w)).length >= 2;
-};
-const PERSONAL = /\b(?:i|i'm|i've|i'd|me|my|mine|we|we're|our|us|you|you're|your|yours)\b/i;
-const PER_MODEL = /\b(?:depending on (?:your|the) (?:model|version)|(?:your|this) model|for (?:older|newer) models?|version \d|model number|firmware)\b/i;
-const HAS_NUM = (s) => /\d/.test(s) || NUM_WORDS.test(s);
-const HAS_DATE = (s) => /\b(?:\d{3,4}|\d{1,2}(?:st|nd|rd|th))\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight)\b/i.test(s);
-const mentions = (s, subj) => { const ws = new Set(String(s).split(/[^\p{L}\p{N}]+/u).map(snipStem)); return subj.filter((w) => ws.has(w)).length; };
-// results: [{title, href, h, snippet}] in page order (first 6 looked at). -> {kind: "snippet", text, href, title, h}
-const snipBlocked = (sq, results) => {
-  // A how-to whose steps differ per model (AirPods: case button, Max, AirPods 4…) gets no snippet: the page that
-  // has the per-model steps is shown first as a normal result instead (spec 2)
-  if (sq.howto && (results || []).slice(0, 6).some((r) => r && /\b(?:(?:each|every|your|all|different|older|newer|which) models?|by model|(?:\d(?:st|nd|rd|th)|first|second|third|fourth) gen(?:eration)?|model numbers?)\b/i.test(`${r.title || ""} ${r.snippet || ""}`))) return true;
-  // …or whose result titles name 2+ variants of the subject ("AirPods Pro", "AirPods Max", "AirPods Pro 3")
-  if (sq.howto) {
-    const vars = new Set();
-    for (const r of (results || []).slice(0, 8)) {
-      const ws = String((r && r.title) || "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-      ws.forEach((w, i) => { if (sq.subj.includes(snipStem(w)) && /^(?:pro|max|mini|plus|ultra|se|lite|air|\d{1,2})$/i.test(ws[i + 1] || "")) vars.add(ws[i + 1].toLowerCase()); });
-    }
-    if (vars.size >= 2) return true;
-  }
-  return false;
-};
-// The sentences that follow the picked one in the same snippet (same rules), so every snippet fills the spot's
-// three lines like the AI summary does (v150 ⚑: "snippets should always be same size"); the page shows as many as fit
-const snipMore = (snippet, text) => {
-  const ss = snipSentences(snippet), last = String(text || "").trim();
-  let at = ss.findIndex((x) => x === last || last.endsWith(x));
-  if (at < 0) at = ss.findIndex((x) => x.slice(0, 40) === last.slice(0, 40));
-  if (at < 0) return [];
-  const out = [];
-  for (let k = at + 1; k < ss.length && out.length < 3; k++) { const x = ss[k]; if (PERSONAL.test(x) || PER_MODEL.test(x) || /\?$/.test(x)) break; out.push(x); }
-  return out;
-};
-// The answer AI's pick (server: each top result's best-answering sentence, scored 0..1): the highest-scoring sentence
-// of the first 6 results that passes the same rules as below (no per-model how-to, no "you/your", no question, no
-// video/social site); weak (< 0.5) -> no snippet. null when the AI didn't score these results.
-const featuredSnippetAI = (q, results) => {
-  const sq = typeof q === "string" ? snipQuery(q) : q;
-  if (!(results || []).some((r) => r && r.best)) return null;
-  if (sq && snipBlocked(sq, results)) return null;
-  // Not worded as a question ("adderall loss of appetite length"): only a sentence the AI is sure answers it
-  const min = sq ? 0.5 : 0.8;
-  let top = null;
-  for (const r of (results || []).slice(0, 6)) {
-    const b = r && r.best;
-    if (!b || /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/.test(r.h || "")) continue;
-    if (b.p < min || !wholeSentence(b.s) || PERSONAL.test(b.s) || PER_MODEL.test(b.s) || /\?$/.test(b.s)) continue;
-    if (!top || b.p > top.b.p) top = { r, b };
-  }
-  return top ? { kind: "snippet", text: top.b.s, more: snipMore(top.r.snippet, top.b.s), href: top.r.href, title: top.r.title || "", h: top.r.h || "", p: top.b.p } : null;
-};
-const featuredSnippet = (q, results) => {
-  const sq = typeof q === "string" ? snipQuery(q) : q;
-  if (!sq) return null;
-  const need = Math.max(1, Math.ceil(sq.subj.length / 2));
-  if (snipBlocked(sq, results)) return null;
-  for (const r of (results || []).slice(0, 6)) {
-    if (!r || !r.snippet || /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/.test(r.h || "")) continue;
-    const ss = snipSentences(r.snippet);
-    const titleHits = mentions(r.title || "", sq.subj);
-    const ok = ss.map((s, i) => {
-      if (PERSONAL.test(s) || PER_MODEL.test(s) || /\?$/.test(s)) return false;
-      const near = mentions(s, sq.subj) + (i > 0 ? mentions(ss[i - 1], sq.subj) : 0);
-      if (sq.howto) return near >= need || titleHits >= need;
-      if (near < need) return false;
-      // a fact must be about everything asked: each subject word somewhere in its snippet or page title ("what are jaguar cars" never gets a sentence about the cat that only says jaguar)
-      if (mentions(`${r.snippet} ${r.title || ""}`, sq.subj) < sq.subj.length) return false;
-      if (sq.when) return HAS_DATE(s);
-      if (sq.num) return HAS_NUM(s);
-      return true;
-    });
-    let at = ok.indexOf(true);
-    if (at < 0) continue;
-    // A how-to keeps its consecutive steps (up to 3); a fact keeps one sentence (two if the first is short)
-    let text = ss[at];
-    if (sq.howto) { for (let k = at + 1; k < ss.length && k < at + 3 && ok[k]; k++) text += ` ${ss[k]}`; }
-    else if (text.length < 70 && ss[at + 1] && ok[at + 1]) text += ` ${ss[at + 1]}`;
-    return { kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "" };
-  }
-  return null;
-};
-// Last resort, for ANY search (v161 ⚑, the user: "there should always be a snippet for any search", the AI summary
-// only when there's nothing; a one-word search with the AI summary off showed an empty top). Asked only after the two
-// pickers above found nothing: the answer AI's best sentence at a lower bar (≥ 0.3) when it scored these results, else
-// the first whole statement in the first results that names the search, from a page about it (AI ≥ 0.02 when scored).
-// Same sentence rules as above: no I/you wording, no question, no per-model step, no video/social site; and no store or
-// player call to action ("Listen to X on Spotify.", v149: a store's sales line is not an answer).
-const SNIP_SOCIAL = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com)$/;
-const SNIP_CTA = /^["“(]?(?:listen|watch|buy|shop|order|download|stream|play|sign up|subscribe|get|find|discover|explore|browse|click|see|check out|learn more|visit|shop now|save)\b/i;
-const snipOk = (s) => wholeSentence(s) && !PERSONAL.test(s) && !PER_MODEL.test(s) && !/\?$/.test(s) && !SNIP_CTA.test(s);
-// A store's own listing or product page (v182 ⚑ "cheap ice dispenser for freezer": "From amazon.com: Browse ice makers
-// and freezer trays…": "i find these kinds of reg snippets not very helpful"): its text is sales copy and listing
-// counts, never an answer, so no snippet picker quotes it (a review, guide or forum still can). The store hosts, or a
-// listing address on any shop (search / category / browse pages), or a title that counts listings.
-const SNIP_STORE = /(?:^|\.)(?:amazon\.[a-z.]+|ebay\.[a-z.]+|walmart\.com|bestbuy\.com|target\.com|costco\.com|samsclub\.com|homedepot\.com|lowes\.com|wayfair\.com|overstock\.com|aliexpress\.com|temu\.com|etsy\.com|newegg\.com|ikea\.com|kohls\.com|macys\.com|bjs\.com|menards\.com|acehardware\.com|ajmadison\.com|abt\.com|argos\.co\.uk|currys\.co\.uk|johnlewis\.com|bol\.com|otto\.de|mediamarkt\.[a-z.]+|flipkart\.com|rakuten\.[a-z.]+|mercadolibre\.[a-z.]+|alibaba\.com|shein\.com)$/i;
-const STORE_PATH = /\/(?:kp|browse|catalog|category|categories|shop|collections?|dept|department)\/|[?&](?:k|searchterm|st|keyword)=|\/N-[0-9a-z]+(?:$|[/?])|\/bn_\d/i;
-const storePage = (r) => {
-  if (!r) return false;
-  const h = String(r.h || "").replace(/^www\./, ""); let u = null;
-  try { u = new URL(r.href || ""); } catch {}
-  const host = h || (u ? u.hostname.replace(/^www\./, "") : "");
-  return SNIP_STORE.test(host) || (!!u && STORE_PATH.test(u.pathname + u.search)) || /^\d[\d,+]*\+? (?:results|items|products)\b|\(\d+\+?\)|\bfor sale\b/i.test(String(r.title || ""));
-};
-const leadSnippet = (q, results) => {
-  const s = String(q || "").trim();
-  if (!s || s.length > 200 || s.startsWith("!")) return null;
-  const all = [...new Set(s.split(/\s+/).map(snipStem).filter(Boolean))], subj = all.filter((w) => w.length >= 2 && !SNIP_STOP.has(w));
-  const words = subj.length ? subj : all;
-  if (!words.length) return null;
-  const need = Math.max(1, Math.ceil(words.length / 2));
-  const rs = (results || []).slice(0, 8).filter((r) => r && !SNIP_SOCIAL.test(r.h || "") && !(typeof r.ai === "number" && r.ai < 0.02));
-  const out = (r, text, p) => ({ kind: "snippet", text, more: snipMore(r.snippet, text), href: r.href, title: r.title || "", h: r.h || "", ...(p == null ? {} : { p }) });
-  let top = null;
-  for (const r of rs.slice(0, 6)) { const b = r.best; if (b && b.p >= 0.3 && snipOk(b.s) && (!top || b.p > top.b.p)) top = { r, b }; }
-  if (top) return out(top.r, top.b.s, top.b.p);
-  for (const r of rs) for (const x of snipSentences(r.snippet)) if (snipOk(x) && mentions(x, words) >= need) return out(r, x);
-  return null;
 };
 
 // ----- People also ask: is a page about the question? -----
@@ -2606,7 +2347,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, capSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, jaccard, vidWords, contentAsk, vidSimilar, varietyOrder, VARIETY_MARGIN, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, doiPublisher, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, upsValid, isbnValid, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, questionStyle, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, kpLine, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meaningPick, sameMeaning, meaningOrder, meaningTyped, meaningRow, visualQ, deeplUrl, answer, snipQuery, snipMarks, snipSentences, wholeSentence, snipMore, featuredSnippetAI, featuredSnippet, storePage, leadSnippet, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses

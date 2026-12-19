@@ -12,7 +12,7 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 ### 1. The result list (Web tab)
 - Does: takes the server's order and only dedupes (one entry per document), drops Hide sites, shows 2 per site and folds the rest under "N from site", before anything is painted.
 - Always true: the page never reorders (order is the server's alone); a search that names a site keeps all of its results; one control per action (a fold has one button).
-- Where: `files/core.js :: capSites` `files/page/02-list.js :: listCtx` `files/page/07-layout.js :: ` `files/page/01-base.js :: `
+- Where: `files/core.js :: planPage` `files/page/02-list.js :: listCtx` `files/page/07-layout.js :: ` `files/page/01-base.js :: `
 - Guard: `test/replay.test.js :: the page plan never reorders` `test/page.test.js :: a search naming the site keeps all its results`
 - Gap: none
 

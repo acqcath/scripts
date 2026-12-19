@@ -5,7 +5,7 @@ import zlib from "node:zlib";
 import * as A from "../files/answers.js";
 
 // A made-up forecast in Open-Meteo's /v1/forecast shape (°C), "now" = 2026-12-10T14:00 local
-export const omReply = (rainAt = 6) => {
+const omReply = (rainAt = 6) => {
   const ht = Array.from({ length: 48 }, (_, i) => `2026-12-${String(10 + Math.floor(i / 24)).padStart(2, "0")}T${String(i % 24).padStart(2, "0")}:00`);
   return {
     current: { time: "2026-12-10T14:00", temperature_2m: 5, apparent_temperature: 2, weather_code: 3, is_day: 1 },

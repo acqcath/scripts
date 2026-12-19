@@ -170,8 +170,7 @@ const altLabels = (r) => {
   return labs;
 };
 
-// ===== Site cap: 2 per site, the rest folded =====
-// Returns {shown, folds: Map(site -> [items])}. Lifts for a site the search names ("site:x", "reddit", "apple support")
+// ===== Site cap (planPage): 2 per site, the rest folded; lifted for a site the search names ("site:x", "reddit", "apple support") =====
 export const namedSites = (q, psl) => {
   const s = new Set();
   const m = /(?:^|\s)site:(\S+)/i.exec(q);
@@ -182,17 +181,6 @@ export const namedSites = (q, psl) => {
 // "mdn array map", "npm lodash", "pip requests")
 const SITE_WORD = { mdn: "mozilla.org", npm: "npmjs.com", pip: "pypi.org", pypi: "pypi.org" };
 const siteNamed = (site, named) => named.set.has(site) || named.words.has(site.split(".")[0]) || [...named.words].some((w) => SITE_WORD[w] === site);
-export const capSites = (items, q, psl, cap = 2) => {
-  const named = namedSites(q, psl), n = new Map(), shown = [], folds = new Map();
-  for (const it of items) {
-    const k = it.site;
-    const c = n.get(k) || 0;
-    n.set(k, c + 1);
-    if (c < cap || siteNamed(k, named)) shown.push(it);
-    else { if (!folds.has(k)) folds.set(k, []); folds.get(k).push(it); }
-  }
-  return { shown, folds };
-};
 
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
@@ -333,16 +321,12 @@ const plainWords = (t) => String(t || "").replace(/(?:\.\.\.|…)\s*$/, "").toLo
 export const copyKey = (r) => { const t = titleKey(r && r.title), n = plainWords(r && r.snippet); return t.length >= 12 && n.length >= 12 ? { t, n } : null; };
 const within = (a, b) => (a.length <= b.length ? b.includes(a) : a.includes(b));
 export const sameCopy = (a, b) => !!a && !!b && within(a.t, b.t) && within(a.n, b.n);
-// Variety tie-break (M3, off until ⚑ "wrong order" reports measure the margin): among results whose AI scores are
-// within margin of the best one left, the one least like those already placed (word overlap of title + snippet)
-// goes next. margin null = off: the order is returned as is. No quotas, no novelty bonus.
-const bag = (r) => new Set(plainWords(`${(r && r.title) || ""} ${(r && r.snippet) || ""}`).split(" ").filter(Boolean));
-export const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
 // Similar videos (v163, the user: "stack similar videos too not just copies"): two video titles are about the same
 // thing when, after packaging words (official, lyrics, HD, remastered…) and small words are dropped, they share 2+ words
 // and at least half of all their words (jaccard >= 0.5): "Band - Song (Lyrics)" ~ "Band - Song Live at Hall",
 // "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
 const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
+const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
 export const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
 // A search that names a kind of content a forum thread doesn't hold (v173): lyrics, chords, a recipe, specs, a
 // manual, a price, a download, hours, a menu, a definition... A thread Google ranks first for such a search is talk
@@ -350,19 +334,6 @@ export const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w 
 const CONTENT_ASK = /\b(?:lyrics|lyric|chords|tabs|sheet music|recipes?|ingredients|specs|spec sheet|specifications|datasheet|data sheet|manual|user guide|price|prices|msrp|cost|download|pdf|apk|hours|opening times|menu|address|phone number|definition|define|meaning of|synonyms?|translation|translate|transcript|cast|release date|showtimes|tickets|weather|map|directions|wiki|wikipedia|calories|nutrition|dimensions|size chart|schedule|timetable|population)\b/i;
 export const contentAsk = (q) => !/\b(?:reddit|forum|forums|discussion|thread|opinions?|experiences?|vs|versus|worth it|anyone|recommend\w*|advice|help|why)\b/i.test(String(q || "")) && CONTENT_ASK.test(String(q || ""));
 export const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
-export const varietyOrder = (items, margin = null) => {
-  if (margin == null || !(margin > 0) || items.some((r) => typeof r.ai !== "number")) return items.slice();
-  const left = items.map((r) => ({ r, b: bag(r) })), out = [];
-  while (left.length) {
-    const best = Math.max(...left.map((x) => x.r.ai));
-    const near = left.filter((x) => best - x.r.ai <= margin);
-    const like = (x) => (out.length ? Math.max(...out.map((o) => jaccard(x.b, o.b))) : 0);
-    const pick = near.reduce((a, x) => (like(x) < like(a) ? x : a));
-    out.push(pick); left.splice(left.indexOf(pick), 1);
-  }
-  return out.map((x) => x.r);
-};
-export const VARIETY_MARGIN = null;
 
 // ===== Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists =====
 // Hide = a line in domainBlockList; Prefer / Lower = "domain|N" in domainScoreList (N added to each result's score
@@ -453,9 +424,6 @@ export const cleanSnippet = (s) => {
   t = t.replace(/^(?:\.\.\.|…)\s*/, "").replace(/\s*(?:\.\.\.|…)\s*(?:\.\.\.|…)+/g, " … ").replace(/\s+(?:\.\.\.|…)$/, "…").replace(/\.\.\./g, "…").trim();
   return { date, text: t };
 };
-// doi.org links say nothing about where a paper is: the DOI's registrant prefix names the publisher
-const DOI_PUB = { "10.1016": "Elsevier", "10.1007": "Springer", "10.1038": "Nature", "10.1126": "Science", "10.1002": "Wiley", "10.1111": "Wiley", "10.1080": "Taylor & Francis", "10.1177": "SAGE", "10.1093": "Oxford Academic", "10.1017": "Cambridge", "10.1371": "PLOS", "10.3390": "MDPI", "10.3389": "Frontiers", "10.1186": "BMC", "10.1136": "BMJ", "10.1056": "NEJM", "10.1001": "JAMA", "10.1073": "PNAS", "10.1021": "ACS", "10.1039": "RSC", "10.1103": "APS", "10.1088": "IOP", "10.1109": "IEEE", "10.1145": "ACM", "10.1101": "bioRxiv / medRxiv", "10.48550": "arXiv", "10.2139": "SSRN", "10.7554": "eLife", "10.1146": "Annual Reviews", "10.1037": "APA", "10.1097": "Wolters Kluwer", "10.1515": "De Gruyter", "10.1163": "Brill", "10.4324": "Routledge", "10.1057": "Palgrave", "10.1108": "Emerald", "10.2307": "JSTOR", "10.1353": "Project MUSE", "10.1155": "Hindawi", "10.1159": "Karger", "10.1055": "Thieme", "10.1128": "ASM", "10.1182": "ASH", "10.1161": "AHA", "10.1172": "JCI", "10.1083": "Rockefeller UP", "10.1242": "Company of Biologists", "10.1098": "Royal Society", "10.1063": "AIP", "10.1209": "EPL", "10.5281": "Zenodo", "10.6084": "figshare", "10.31234": "PsyArXiv", "10.31219": "OSF Preprints" };
-export const doiPublisher = (url) => { try { const u = new URL(url); if (!/^(?:dx\.)?doi\.org$/.test(u.hostname.replace(/^www\./, ""))) return ""; const m = /^\/(10\.\d{4,9})\//.exec(decodeURIComponent(u.pathname)); return (m && DOI_PUB[m[1]]) || ""; } catch { return ""; } };
 // Stray spaces the engines leave where they bolded the search words: "slang ?" "( crazy )" " shit " "Schrödinger 's".
 // Spaces go before , . ; : ! ? ) ] % and 's / n't, after ( [, and inside a quote pair ("…" “…” ‘…’). Straight
 // double quotes are fixed only when they pair up (even count), so a stray inch mark is never touched.
@@ -558,20 +526,6 @@ export const relDate = (d, now = Date.now()) => {
 };
 
 // ===== Patterns ("paste anything") =====
-// UPS 1Z: 1Z + 15 characters + check digit. Letters count as (code - 63) % 10 (A=2 ... I=0, J=1 ...)
-export const upsValid = (s) => {
-  const m = /^1Z([0-9A-Z]{15})(\d)$/.exec(String(s).toUpperCase().replace(/\s/g, ""));
-  if (!m) return false;
-  let sum = 0;
-  [...m[1]].forEach((c, i) => { const v = /\d/.test(c) ? +c : (c.charCodeAt(0) - 63) % 10; sum += i % 2 ? v * 2 : v; });
-  return (10 - (sum % 10)) % 10 === +m[2];
-};
-export const isbnValid = (s) => {
-  const x = String(s).toUpperCase().replace(/[\s-]/g, "");
-  if (/^\d{9}[\dX]$/.test(x)) { let t = 0; for (let i = 0; i < 10; i++) t += (x[i] === "X" ? 10 : +x[i]) * (10 - i); return t % 11 === 0; }
-  if (/^97[89]\d{10}$/.test(x)) { let t = 0; for (let i = 0; i < 13; i++) t += +x[i] * (i % 2 ? 3 : 1); return t % 10 === 0; }
-  return false;
-};
 // CMU course numbers: "15-213" always looks like a course; bare "15213" only when that course exists
 export const cmuCourse = (q, courses) => {
   const s = String(q).trim();
@@ -790,8 +744,6 @@ export const shapePick = (n) => {
   const e = Object.entries(s).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]);
   return e.length && e[0][0] !== "plain" && e[0][1] > 1 / e.length ? e[0][0] : "";
 };
-// A question-style search: a direct answer rated at least as needed as doing or knowing in general
-export const questionStyle = (n) => { const x = n && n.n; return !!x && typeof x.question === "number" && x.question >= Math.max(+x.doing || 0, +x.knowing || 0); };
 
 
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
