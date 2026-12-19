@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 02:05 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 02:12 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,8 +8,7 @@ Nothing.
 
 ## Running now
 
-- Task 144: [pcjob] STATUS.md shows the dead-PC warning too (Alex 2026-12-19 uses the status page instead of asking…. Started Sat 02:05 ET, done by about Sat 02:17 ET.
-- Task 127: AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…. Started Sat 01:57 ET, done by about Sat 02:09 ET.
+- Task 144: [pcjob] STATUS.md shows the dead-PC warning too (Alex 2026-12-19 uses the status page instead of asking…. Started Sat 02:05 ET, done by about Sat 02:13 ET.
 
 ## Queued next
 
@@ -32,6 +31,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Sat 02:03 ET · v374 · task 127: R5: answers.js quote pickers featuredSnippet/leadSnippet/snipMarks/storePage + meaningPick/meaningOrder/kpLine, core varietyOrder/doiPublisher/upsValid/isbnValid/questionStyle/capSites, server/08…
 - Sat 01:54 ET · v373 · task 132: AI spot = our own streamed /aiw box, ai-summary off by safeoff, aiStatus reads only our model; the task's "sources row" not built: SNIPPETS D3 Alex "just have sources"; first-words/fail now counted…
 - Sat 01:51 ET · v372 · task 120: P3: net() byte cap before reading, typo suggestions 2 s budget + shared in-flight + 10 min empty cache + DuckDuckGo backoff, 2-letter typo search 150-290 -> ~15 ms and 'restraunt' now gets…
 - Sat 01:40 ET · v368 · task 82: feed v368 spd.pred web|pc n67, web|phone n54: (a) no class has mRate>=0.9 with shMean>8 (pc num 1/0px, long 1/5px; phone name 0.85/47px, its shMean counts unpredicted offsets, tPred 13/43); (b) top…
@@ -39,7 +39,6 @@ Nothing.
 - Sat 01:31 ET · v369 · task 119: B10: one gen.list checked by build.py, silent duplicate sameness check dropped (check.sh render-same runs it, M2 was already check.sh); U10: build.py bundles core/answers rules with bun build instead…
 - Sat 01:27 ET · v371 · task 138: dead PC job now shows: status job.at + ctl.sh `!!` line atop Needs Alex when job stamps are 12+ h older than the post; release.sh refuses a .ps1 that fails PowerShell's parser (pscheck.sh, catches…
 - Fri 17:20 ET · v368 · task 136: cost $0.47 sonnet-5-5, 18 req, 40% before first edit
-- Fri 17:04 ET · v367 · task 135: PC probe for task 134: server/21-llm134.js + setup.sh loop, feed probe.m134; Inkling 2 Mini and Qwen4-35B-A3B on the 20 recorded prompts; task 134 now waits on probe.m134.st=done
 
 ## PC
 
