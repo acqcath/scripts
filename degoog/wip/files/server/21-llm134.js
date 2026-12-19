@@ -53,7 +53,7 @@ const l134Model = async (M, rec) => {
     try {
       R.st = "wait llama";
       let up = "";
-      for (let k = 0; k * 2000 < 30 * 60000; k++) { up = l134Read("up"); if (up.startsWith(`${id} `)) break; up = ""; await llpSleep(2000); }
+      for (let k = 0; k * 2000 < 30 * 60000; k++) { up = l134Read("up"); if (up.startsWith(`${id} `)) break; up = ""; await llpSleep(Math.min(2000, L134_POLL)); } // (tests: poll 20 ms)
       if (!up.startsWith(`${id} ok`)) { R.err = (up ? up.slice(id.length + 1) : "llama.cpp did not start in 30 min").slice(0, 300); L134.runs[M.m] = 3; break; }
       R.st = "ll"; R.img = up.split(" ")[2] || "";
       for (const r of rec) {
@@ -64,7 +64,7 @@ const l134Model = async (M, rec) => {
       }
     } finally {
       l134Write("end", id);
-      for (let k = 0; k < 90 && (await llpHealth(`${L134_URL}/health`, 1500)); k++) await llpSleep(2000);
+      for (let k = 0; k < 90 && (await llpHealth(`${L134_URL}/health`, 1500)); k++) await llpSleep(Math.min(2000, L134_POLL));
       await vis("/chat/park", { on: 0 }, 10000);
       const mem = l134Read("mem").split(" ");
       if (mem[0] === id) { R.vram = Number(mem[1]) || 0; R.ram = Number(mem[2]) || 0; }

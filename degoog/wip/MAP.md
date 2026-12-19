@@ -890,7 +890,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `readQuery` :286
   - `junk` :297
 
-## page/02-list.js (609 lines)
+## page/02-list.js (611 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -901,25 +901,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ufFlag` :80
   - `ufAdd` :81
   - `ufRow` :82
-  - `ufCheck` :109
-  - `aiAbout` :131
-  - `aiKeep` :136
-  - `relLate` :143
-  - `relPass` :157
-  - `forumPass` :223
-  - `forumLab` :252
-  - `listPass` :258
-  - `siteBox` :308
-  - `foldPass` :331
-  - `canHD` :394
-  - `sizeHint` :406
-  - `lowres` :414
-  - `hdImg` :415
-  - `newsPic` :463
-  - `picKey` :482
-  - `hang` :494
-  - `row` :505
-  - `aiImg` :608
+  - `ufCheck` :111
+  - `aiAbout` :133
+  - `aiKeep` :138
+  - `relLate` :145
+  - `relPass` :159
+  - `forumPass` :225
+  - `forumLab` :254
+  - `listPass` :260
+  - `siteBox` :310
+  - `foldPass` :333
+  - `canHD` :396
+  - `sizeHint` :408
+  - `lowres` :416
+  - `hdImg` :417
+  - `newsPic` :465
+  - `picKey` :484
+  - `hang` :496
+  - `row` :507
+  - `aiImg` :610
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -1492,12 +1492,14 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `recipesAnswer` :1550
   - `dictAnswer` :1560
 
-## ctcheck.js (272 lines)
+## ctcheck.js (286 lines)
   - `row` :8
   - `parse` :9
-  - `bridge` :10
-  - `ms` :21
-  - `sleep` :22
+  - `B` :11
+  - `bridge` :12
+  - `ms` :19
+  - `sleep` :20
+  - `part` :22
 
 ## names.js (40 lines)
   - `h` :13
@@ -1508,8 +1510,8 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `put` :12
   - `cssTag` :110
 
-## safeoff.js (142 lines)
-  - `wikiHits` :43
+## safeoff.js (150 lines)
+  - `wikiHits` :45
 
 ## aittl.js (41 lines)
 
@@ -1521,6 +1523,10 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `check` :21
   - `sock` :33
   - `listen` :46
+
+## bridge.js (29 lines)
+  - `decode` :9
+  - `call` :11
 
 ## custom.css (1532 lines)
 - Catppuccin Mocha colors :1
