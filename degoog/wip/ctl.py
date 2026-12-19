@@ -127,6 +127,11 @@ def main():
               for x in re.findall(r"\d+", rest.split("next:")[-1].split("(")[0])}
     running, start, queued, waiting = plan(opens, live, med, recent, now)
     out += [f"## Running (median run {round(med / 60)} min)"] + (running or ["none"])
+    # task 150: degoog/wip/PAUSED.md on main = nothing starts (the PC job and this chat); 'run' deletes it
+    pz = git("show", "origin/main:degoog/wip/PAUSED.md")
+    if not pz.returncode:
+        out.insert(0, f"PAUSED since {cut(pz.stdout.strip().splitlines()[0] if pz.stdout.strip() else '?', 80)}: no lane starts, reports wait. Alex's 'run' resumes")
+        queued, start = start + queued, []
     out += ["## Start now"] + (start or ["none"])
     if queued: out += ["## Queued"] + queued[:8] + ([f"(+{len(queued) - 8} more)"] if len(queued) > 8 else [])
     if waiting: out.append("Waiting on data: " + ", ".join(waiting))

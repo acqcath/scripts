@@ -3,7 +3,7 @@
 # the new main with git itself, so a stray message only causes a harmless look.
 # Task 143 (audit M3): only pushes that touch a file the PC job reads from main wake it (autoupdate-job.ps1 Read-Main /
 # Fetch: the installer, the job and its lib, NEXT.md for lane starts, bridge.js, ct-wait.js, to-podman.ps1); a claim
-# PR or a note that only touches other files no longer does.
+# PR or a note that only touches other files no longer does. Task 150: PAUSED.md too, so 'run' resumes at once.
 name: degoog ping
 on:
   push:
@@ -14,6 +14,7 @@ on:
       - "degoog/pc-lib.ps1"
       - "degoog/to-podman.ps1"
       - "degoog/wip/NEXT.md"
+      - "degoog/wip/PAUSED.md"
       - "degoog/wip/files/bridge.js"
       - "degoog/wip/files/ct-wait.js"
 jobs:
