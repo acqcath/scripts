@@ -61,6 +61,24 @@ def plan(opens, live, med, recent, now):
         queued.append(row(n, a, end, t))
     return running, start, queued, waiting
 
+JOB_STALE = 12 * 3600
+
+def job_stale(b, post_ts):
+    """task 138 (Dec 11-19: the PC job failed to parse for 8 days while degoog kept posting): the newest PC-job stamp in a
+    post (job.at = its last needs.json write; job.lanes lines, PC local time) more than 12 h older than the post = dead job."""
+    from datetime import datetime
+    j = b.get("job") if isinstance(b.get("job"), dict) else {}
+    ts = []
+    try: ts.append(datetime.fromisoformat(str(j.get("at", ""))[:19] + "+00:00").timestamp())
+    except ValueError: pass
+    for l in j.get("lanes") or []:
+        m = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)", str(l))
+        if m: ts.append(datetime.fromisoformat(m.group(1)).replace(tzinfo=S.ET).timestamp())
+    if ts and post_ts - max(ts) <= JOB_STALE: return None
+    why = f"its newest stamp ({S.et(max(ts))}) is {round((post_ts - max(ts)) / 3600)} h older than the post" if ts else "the post has no PC-job stamp (job.at, job.lanes)"
+    return (f"!! PC JOB LOOKS DEAD: {why}; degoog runs but no installs, lanes or needs reach it. Check the job's last-run on the PC "
+            "(parse error? scheduled task off?); if no lane can fix it now, add a Needs Alex line in NEXT.md")
+
 def pc():
     # task 111 (audit B2): the feed is public, so only posts signed by the PC's pinned key (FEED-PUB.md) are believed
     try:
@@ -85,7 +103,8 @@ def pc():
            "needsPc: " + (json.dumps(b["needsPc"])[:1500] if b.get("needsPc") else "none"),   # whole: holds the sign-in URL
            "updateIssue: " + (cut(str(b.get("issue")), 300) if b.get("issue") else "none")]
     if b.get("post"): out.append("post: " + cut(str(b["post"]), 200))
-    return out
+    d = job_stale(b, posts[-1][0])
+    return ([d] if d else []) + out
 
 def main():
     peek = "--peek" in sys.argv
@@ -101,9 +120,10 @@ def main():
     if not git("fetch", "-q", "--depth=1", "origin", SEEN).returncode:
         o = git("show", "FETCH_HEAD:degoog/wip/NEXT.md")
         if not o.returncode: old = S.sections(o.stdout).get("Lane log", [])
-    out = []
+    out, pcl = [], pc()
     for k, n in (("Needs Alex", 600), ("Answers for Alex", 900), ("Brainstorm for Alex", 1200)):
         rows = [cut(l, n) for l in sec.get(k, []) if l.startswith("- ")]
+        if k == "Needs Alex": rows = [l for l in pcl if l.startswith("!! ")] + rows   # task 138: a dead PC job shows on top
         out += [f"## {k}"] + (rows or ["none"])
     now, log = time.time(), S.lane_log(sec.get("Lane log", []))
     opens = S.tasks(sec.get("Open", []))
@@ -123,7 +143,7 @@ def main():
     if waiting: out.append("Waiting on data: " + ", ".join(waiting))
     out += ["## Since last control reply" + (" (no mark yet: newest only)" if old is None else "")]
     out += shipped(sec.get("Lane log", []), old) or ["nothing"]
-    out += ["## PC"] + pc()
+    out += ["## PC"] + pcl
     print("\n".join(out))
     if not peek and head:
         p = git("push", "-q", "origin", f"{head}:refs/heads/{SEEN}")

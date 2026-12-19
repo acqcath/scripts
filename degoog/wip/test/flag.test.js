@@ -369,6 +369,11 @@ test("needs: the PC job's notes and lane starts reach only the status feed (need
   expect(srv.needsRead().lanes).toEqual(ll.slice(-8));
   fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ pc: [] }));
   expect(srv.needsRead().lanes).toEqual([]);
+  expect(srv.needsRead().at).toBe("");   // task 138: job.at = the PC job's last write (ctl.sh: a dead job shows)
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ at: "2026-12-19T06:00:00.1234567Z" }));
+  expect(srv.needsRead().at).toBe("2026-12-19T06:00:00.1234567Z");
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ at: "<b>x</b>" }));
+  expect(srv.needsRead().at).toBe("");
 });
 
 test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits are read, PS string objects are plain", async () => {
