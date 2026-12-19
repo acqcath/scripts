@@ -12,17 +12,19 @@ const few = (meant) => [
 ];
 const sp = (o) => `<html>\nReact.createElement(UIStartpage.AppSerpWeb, ${JSON.stringify({ render: { presenter: { regions: o } } })}),\n</html>`;
 
-test("gspFrom: the correction by key or block name, never from result text, only close to the typed search", () => {
+test("gspFrom: the correction from the mainline spellsuggest block only (SA22), never result text, only close to the typed search", () => {
   const block = { mainline: [{ display_type: "spellsuggest-google", results: [{ query: "psychology degree" }] }, { display_type: "web-google", results: [{ title: "psychology degree", description: "sikology" }] }] };
   expect(S.gspFrom({ render: { presenter: { regions: block } } }, "sikology degree").to).toBe("psychology degree");
-  expect(S.gspFrom({ render: { spellingCorrection: { text: "<b>receive</b> package" } } }, "recieve package").to).toBe("receive package");
-  expect(S.gspFrom({ render: { didYouMean: "how to make pancakes" } }, "how tomake pancakes").to).toBe("how to make pancakes"); // spacing
+  const sug = (t) => ({ render: { presenter: { regions: { mainline: [{ display_type: "spellsuggest-google", results: [{ query: t }] }] } } } });
+  expect(S.gspFrom(sug("<b>receive</b> package"), "recieve package").to).toBe("receive package");
+  expect(S.gspFrom(sug("how to make pancakes"), "how tomake pancakes").to).toBe("how to make pancakes"); // spacing
+  expect(S.gspFrom({ render: { spellingCorrection: { text: "receive package" } } }, "recieve package")).toBe(null); // only the one real place
   // a web block's results are never read as a spelling, however close
   expect(S.gspFrom({ render: { presenter: { regions: { mainline: [{ display_type: "web-google", results: [{ title: "psychology degree", spelling: "psychology degree" }] }] } } } }, "sikology degree")).toBe(null);
   // far from the typed search / the typed search itself / another search entirely
-  expect(S.gspFrom({ spelling: "cheap flights to paris" }, "sikology degree")).toBe(null);
-  expect(S.gspFrom({ spelling: "sikology degree" }, "sikology degree")).toBe(null);
-  expect(S.gspFrom({ correction: { q: "psychology degree online free" } }, "sikology degree")).toBe(null);
+  expect(S.gspFrom(sug("cheap flights to paris"), "sikology degree")).toBe(null);
+  expect(S.gspFrom(sug("sikology degree"), "sikology degree")).toBe(null);
+  expect(S.gspFrom(sug("psychology degree online free"), "sikology degree")).toBe(null);
   expect(S.gspFrom(null, "x")).toBe(null);
 });
 

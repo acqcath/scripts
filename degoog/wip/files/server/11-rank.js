@@ -172,7 +172,7 @@ export const answerFirst = (result, query) => {
 };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
-  seoBusy(1); // idle work (page kinds, the eval) waits while any search is being answered
+  seoBusy(1); // idle work (lists, the eval) waits while any search is being answered
   // v205 (NEXT task 11): a probe or self-check search (server/16-probe.js) is not degoog in use: it never moves the
   // last-search time (installs and idle work don't wait on it) and is never recorded or personalized
   const pk = (() => { try { return probeKind(query); } catch { return ""; } })();
@@ -238,7 +238,6 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     speedAdd(SPEED.hook, Date.now() - t0);
     try { spdHook(result, params, pk, Date.now() - t0, ph); } catch {}
     seoBusy(-1);
-    try { if (seoQueue(result) && !process.env.CT_NO_TIMERS) { const t = setTimeout(() => seoDrain(), 0); if (t.unref) t.unref(); } } catch {}
   }
 };
 

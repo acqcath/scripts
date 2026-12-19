@@ -1,10 +1,11 @@
-# Zero-token status page (NEXT task 66): regenerates degoog/STATUS.md on every push to main. No Claude, no tokens.
-# Loop guard: STATUS.md itself is ignored as a trigger, the commit says [skip ci], and nothing is pushed when unchanged.
+# Zero-token status page (NEXT task 66): regenerates STATUS.md on every push to main. No Claude, no tokens.
+# Task 143 (audit M5): published on its own branch `degoog-status` (one file, history replaced each run), no longer
+# committed to main: main stays the lanes' and releases' history only, and the PC watcher is not woken by it.
+# Link: https://github.com/acqcath/scripts/blob/degoog-status/STATUS.md
 name: degoog status
 on:
   push:
     branches: [main]
-    paths-ignore: ["degoog/STATUS.md"]
 concurrency: degoog-status
 permissions:
   contents: write
@@ -14,10 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: python3 degoog/wip/status.py
+      - run: python3 degoog/wip/status.py --out "$RUNNER_TEMP/STATUS.md"
       - run: |
-          git diff --quiet -- degoog/STATUS.md && [ -z "$(git ls-files -o --exclude-standard degoog/STATUS.md)" ] && exit 0
+          mkdir "$RUNNER_TEMP/pub" && cd "$RUNNER_TEMP/pub" && git init -q -b degoog-status
+          cp "$RUNNER_TEMP/STATUS.md" STATUS.md
           git config user.name "degoog-status"; git config user.email "degoog-status@users.noreply.github.com"
-          git add degoog/STATUS.md
-          git commit -q -m "degoog STATUS.md [skip ci]"
-          for i in 1 2 3; do git push && exit 0; git pull -q --rebase; python3 degoog/wip/status.py; git add degoog/STATUS.md; git commit -q --amend --no-edit; done
+          git add STATUS.md && git commit -q -m "degoog STATUS.md (from main ${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" degoog-status

@@ -129,7 +129,7 @@ test("date labels: relative kept, absolute within a week relative, else exact", 
 });
 
 test("sites: degoog's block/score lists -> one choice per site; Hide wins; patterns left to degoog", async () => {
-  const { unblockText, SITE_SCORE } = await import("../files/core.js");
+  const { unblockText } = await import("../files/core.js");
   process.env.CT_NO_TIMERS = "1";
   const { sitesFromLists } = await import("../files/index.js"); // the server reads the lists; the page only edits them
   const block = "pinterest.com\n/.*\\.spam\\..*/\n||quora.com^\n\nWWW.Example.org";
@@ -138,7 +138,6 @@ test("sites: degoog's block/score lists -> one choice per site; Hide wins; patte
   expect(sitesFromLists("", "")).toEqual({});
   expect(unblockText(block, "example.org")).toBe("pinterest.com\n/.*\\.spam\\..*/\n||quora.com^\n");
   expect(unblockText(block, "pinterest.com").split("\n")[0]).toBe("/.*\\.spam\\..*/");
-  expect(SITE_SCORE.prefer > 0 && SITE_SCORE.lower < 0 && SITE_SCORE.normal === 0).toBe(true);
 });
 
 test("anti-SEO signs: copies, stale lists, the model's mass-produced judgment; phrases and site names alone are no sign (v166)", () => {

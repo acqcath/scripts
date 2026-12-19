@@ -335,10 +335,7 @@ const CONTENT_ASK = /\b(?:lyrics|lyric|chords|tabs|sheet music|recipes?|ingredie
 export const contentAsk = (q) => !/\b(?:reddit|forum|forums|discussion|thread|opinions?|experiences?|vs|versus|worth it|anyone|recommend\w*|advice|help|why)\b/i.test(String(q || "")) && CONTENT_ASK.test(String(q || ""));
 export const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
 
-// ===== Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists =====
-// Hide = a line in domainBlockList; Prefer / Lower = "domain|N" in domainScoreList (N added to each result's score
-// on the server, where a top result scores about 60). So degoog applies them itself on every tab, before render.
-export const SITE_SCORE = { prefer: 40, lower: -40, normal: 0 };
+// ===== Sites: Show / Hide, stored in degoog's own block list (task 88: no Prefer / Lower; old score lines stay) =====
 // Block list without this site's own line (other lines, comments and patterns untouched)
 export const unblockText = (block, domain) => {
   const d = String(domain).toLowerCase();
@@ -569,14 +566,8 @@ export const tabLow = (tab, host, title, seen) => {
   return false;
 };
 
-// M6: what each hand list says a result is, for the side-by-side with the model's own reading (server/06 kindQueue).
-// Host lists match the site and its subdomains; COMMERCE/PUZZLE read the title.
+// Host lists match the site and its subdomains (server/18: SCHOLAR for the science line)
 export const kindHost = (re, h) => re.test(h);
-const kindSet = (S, h) => { const p = h.split("."); for (let i = 0; i < p.length - 1; i++) if (S.has(p.slice(i).join("."))) return true; return false; };
-export const listKinds = (host, title) => {
-  const h = String(host || "").toLowerCase().replace(/^www\./, ""), t = String(title || "");
-  return { paper: kindHost(SCHOLAR, h), shop: kindHost(SHOP, h) || COMMERCE.test(t), puzzle: PUZZLE.test(t), social: kindHost(SOCIAL, h), forum: kindSet(FORUM_SITE, h), paywall: kindSet(PAYWALL_SITES, h) };
-};
 
 // ===== Relevance (one rule for every topic; no lists, nothing to train or maintain) =====
 // A result has to show it's about the search: it contains one of the search's words (title, address or

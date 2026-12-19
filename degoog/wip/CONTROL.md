@@ -9,7 +9,7 @@ does. Open NEXT.md, git log or [CONTROL-MORE.md](CONTROL-MORE.md) only when Alex
 rule) or a line below says so.
 Control never builds degoog, releases or waits on running tasks. Keep replies and tool output small.
 
-A bare "status" gets only the link https://github.com/acqcath/scripts/blob/main/degoog/STATUS.md. A bare "?" gets only what Alex must do or decide (never what is done), tappable, your pick first, plus one line with the finish time of anything running.
+A bare "status" gets only the link https://github.com/acqcath/scripts/blob/degoog-status/STATUS.md. A bare "?" gets only what Alex must do or decide (never what is done), tappable, your pick first, plus one line with the finish time of anything running.
 
 ## The reply (a few lines)
 - Needs Alex: restate every line (an action = the bold last line). Delete a line only once done.

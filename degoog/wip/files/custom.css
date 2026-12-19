@@ -161,22 +161,6 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   border: none !important; border-radius: 12px !important;
 }
 
-/* Wikipedia card: Google-size picture (tall photos like a phone no longer stretch the
-   card into a big empty box) and plain body text instead of link blue */
-.wiki-card .wiki-thumb { max-width: 36% !important; max-height: 180px !important; width: auto !important; height: auto !important; object-fit: contain !important; background: none !important; border-radius: 10px !important; margin: 0 0 8px 16px !important; }
-.wiki-card .wiki-extract { color: var(--text-primary) !important; }
-/* Never too long: every part has a ceiling. Description 5 lines (4 on phones), subtitle
-   2 lines, title 2 lines, picture 180px (120px on phones), logo 60px; the full article
-   is one tap away via the Wikipedia link. So the card tops out around 260px on PC */
-.wiki-card .wiki-extract { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden !important; margin: 0 !important; }
-.wiki-card .wiki-desc { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden !important; }
-.wiki-card .wiki-title { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden !important; }
-.wiki-card .wiki-thumb--logo { max-height: 60px !important; }
-@media (max-width: 767px) {
-  .wiki-card .wiki-thumb { max-height: 120px !important; max-width: 34% !important; }
-  .wiki-card .wiki-extract { -webkit-line-clamp: 4; }
-}
-
 /* Info panel: always open, no dropdown or duplicate title */
 .degoog-accordion-toggle--sidebar { display: none !important; }
 .sidebar-accordion .degoog-accordion-body { display: block !important; }

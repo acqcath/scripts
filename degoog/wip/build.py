@@ -52,7 +52,7 @@ fixed = json.load(open('files/fixed.json', encoding='utf-8')) if os.path.exists(
 # in one scope so only these names reach the server's modules (exported too: the tests import them from index.js). A name the server uses from core/answers goes in this list
 # (and gets `export` in its file); bun fails the build if a name is missing.
 SHARED = {
-    'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost listKinds '
+    'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost '
                'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly answerAsk answers aiSize',
     'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText meanOther',
 }

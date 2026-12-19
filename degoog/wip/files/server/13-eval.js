@@ -10,7 +10,7 @@
 // - kind: Multilingual CORE, English dev split (TurkuNLP; register labels): paper = ra (research article), shop = ds
 //   (description with intent to sell), forum = ID (interactive discussion), news = ne (news report). Puzzle, social and
 //   paywall have no labels anywhere public: they stay shadow. CORE has full texts and no addresses, so each document
-//   is shown to the model the way a result is (seoDoc: a title line, then up to 400 characters).
+//   is shown to the model the way a result is (a title line, the site, then up to 400 characters of snippet).
 // - seo: no public text-level SEO-spam labels exist (PERSONAL.md research); the probe lists the ECIR-24 corpus files on
 //   Zenodo so a later run can see whether domain labels are among them.
 // Results are cached in eval.json by model + set + prompt signature: a new model or prompt re-runs it, nothing else.
