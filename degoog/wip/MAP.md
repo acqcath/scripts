@@ -1503,7 +1503,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `put` :12
   - `cssTag` :110
 
-## safeoff.js (144 lines)
+## safeoff.js (146 lines)
   - `wikiHits` :43
 
 ## aittl.js (41 lines)

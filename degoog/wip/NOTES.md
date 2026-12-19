@@ -250,7 +250,7 @@ Off = degoog's own "disabled" setting (plugin-settings.json, set by files/safeof
 - Speed Test (command): REPLACED by a link card to speed.cloudflare.com (the plugin tested against degoog's own server).
 - Wikipedia (slot, knowledge panel): OFF. Our knowledge panel / top box carries the facts; the sidebar's Wikipedia paragraph broke the no-Wikipedia-paragraph rule. The Wikipedia ENGINE is a different plugin and stays.
 - Help (command): OFF (lists degoog's bang commands; nothing of ours uses it).
-- At a Glance (built-in slot): KEEP until probed (task 128): #at-a-glance is the layout container our cards sit in.
-- AI Summary (store slot): KEEP until task 123 moves its model/provider settings (server/09-flags aiAsk and 05-sports read them).
+- At a Glance (built-in slot): OFF (task 128, 2026-12-19). Probe on the real degoog (built from source, fake engine, headless, on vs off): #at-a-glance is static in search.html, so it stays (same 600 px width, same top), our cards in it stay, a store slot at the at-a-glance position (stand-in for AI Summary, waitForResults) still places there with all results. Off drops its pending skeleton and its per-search fetch of the best result's page; its box (quoted sentence, "Found on") was already hidden by custom.css since v226. Settings id: at-a-glance-slot.
+- AI Summary (store slot): KEEP until task 132. Its model/provider settings moved to ours in task 123 (v363, aiBase/aiModel/aiKey/aiTimeout); its panel is still the AI spot's text (page/09-answers AIS), so off now = the spot loses its answer. aiStatus (05-sports) reads its settings only to know whether that panel comes, which is right while it is on.
 Not in Alex's list, untouched: No-JS page.
 
