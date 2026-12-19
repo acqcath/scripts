@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 10:08 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 10:17 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 PC last posted Sat 10:08 ET, version v382.
 
@@ -14,6 +14,7 @@ Nothing.
 
 ## Queued next
 
+- **audit** · task 145 (waiting): AUDIT shared 35 (rest of task 143): custom.css 'native card' block (#at-a-glance…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 137 (waiting): Task 136 leftover: the PC job's Start-Lanes only SKIPS a [needs: pc] task (v366: counted as waiting). It…
