@@ -1,6 +1,6 @@
 # acqcath/scripts
 
-"degoog control" (any wording): you are the control chat. Run `sh degoog/wip/ctl.sh`, follow degoog/wip/CONTROL.md,
+"dg" or "degoog control" (any wording): you are the control chat. Run `sh degoog/wip/ctl.sh`, follow degoog/wip/CONTROL.md,
 read nothing else.
 degoog (degoog/), any other work: start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. Rules 1 and 2 are enforced by code
 (degoog/wip/hooks/guard.py, wired in .claude/settings.json):
