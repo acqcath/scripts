@@ -56,3 +56,18 @@ test("typo: a word kept with Search instead is never swapped by the real-word ch
   _typoSet(null);
   expect(meantFrom("blorpie", mon, () => false)).toBe("blorpey");
 });
+
+test("typo: two-letters-off words are found in a full-size dictionary within the time box (audit P3/SA10)", () => {
+  // v369 expanded every edit's edits (~230k strings) and hit the 250 ms box on a 9-letter word: "restraunt" got no candidate
+  const big = { restaurant: 1e7, definitely: 1e7 };
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 80000; i++) { let s = ""; for (let j = 3 + Math.floor(rnd() * 9); j > 0; j--) s += "abcdefghijklmnopqrstuvwxyz"[Math.floor(rnd() * 26)]; big[s] = Math.floor(rnd() * 1e6); }
+  _typoSet(big, {});
+  _localFix("warmup");
+  const t = performance.now();
+  expect(_localFix("restraunt").words.find((x) => x.w === "restraunt").c).toContain("restaurant");
+  expect(_localFix("definatly").fix).toBe("definitely");
+  expect(performance.now() - t).toBeLessThan(200);
+  _typoSet(null);
+});

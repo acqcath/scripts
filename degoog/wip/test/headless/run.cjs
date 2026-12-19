@@ -337,6 +337,8 @@ async function sameness(p, load, width, slow, page2, oneWay) {
           const s2 = await sl();
           const dbg = process.env.CT_MW === "dbg" ? await p.evaluate(() => { const r = document.querySelector(".ct-mean"); r.scrollLeft = 100; const a = r.scrollLeft; const e = new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }); r.firstElementChild.dispatchEvent(e); const cs = getComputedStyle(r); return { set100: a, prevented: e.defaultPrevented, after: r.scrollLeft, sb: cs.scrollBehavior, snap: cs.scrollSnapType, ov: cs.overflow, tr: cs.transform, kids: [...r.children].map((k) => getComputedStyle(k).flexShrink + "/" + k.getBoundingClientRect().width).slice(0, 3) }; }) : null;
           console.log("mw", q, tab, width, JSON.stringify({ ...info, wheel: [s0, s1], drag: s2, dbg }));
+          // audit B10: two wheel handlers moved it twice the notch (240 -> 480)
+          if (s1 - s0 > 241) errors.push(`meanings row moved ${s1 - s0} px for a 240 px wheel notch (two wheel handlers?)`);
           if (info.sw > info.cw + 1 && (s1 <= s0 || s2 <= 0)) errors.push(`meanings row didn't move with a mouse (wheel ${s0}->${s1}, drag ${s2})`);
         }
       }

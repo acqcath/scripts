@@ -68,8 +68,10 @@ if ver:
     line = next((l for l in txt.splitlines() if l.startswith(f"| {ver} ")), None)
     if not line:
         block(f"BLOCKED: no gate line for {ver} in degoog/wip/GATE.md. Add it (goal + success number | routes weighed | riskiest assumption + probe result | kill signal), commit, then release. Small fix: write 'small' in the routes column and why.")
-    if line.count("|") < 6 or any(not c.strip() for c in line.strip().strip("|").split("|")):
-        block(f"BLOCKED: the GATE.md line for {ver} has an empty column; fill every column.")
+    # v370 (audit notes 3): a cell that is only "-" counted as filled; 5 cells minimum (a 6th result cell is fine)
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    if len(cells) < 5 or any(c in ("", "-", "--") for c in cells):
+        block(f"BLOCKED: the GATE.md line for {ver} has an empty or '-' column; fill every column ('none: <why>' where nothing applies).")
 if pre_existing:
     sys.exit(0)  # release.sh refuses it itself (number taken); don't record or block
 if done and (ver not in done):

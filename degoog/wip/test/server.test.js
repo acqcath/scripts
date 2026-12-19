@@ -172,6 +172,7 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
 
 test("server: shared fetch helper survives slow, empty, malformed and error answers", async () => {
   const srv = await import("../files/index.js");
+  let pulls = 0;
   const answers = {
     "https://t/slow": (init) => new Promise((r, no) => { const t = setTimeout(() => r(new Response("late")), 300); init.signal.addEventListener("abort", () => { clearTimeout(t); no(init.signal.reason); }); }),
     "https://t/empty": () => new Response(""),
@@ -179,6 +180,10 @@ test("server: shared fetch helper survives slow, empty, malformed and error answ
     "https://t/throw": () => { throw new Error("dns"); },
     "https://t/etag": (init) => (init.headers["If-None-Match"] === '"v1"' ? new Response(null, { status: 304 }) : new Response("body", { headers: { etag: '"v1"' } })),
     "https://t/big": () => new Response("x".repeat(3000)),
+    // audit P3/SA1: refused on a stated length, and a stream with none is cut as soon as it passes max (never read whole)
+    "https://t/stated": () => new Response("small", { headers: { "content-length": "5000000" } }),
+    "https://t/endless": () => new Response(new ReadableStream({ pull(c) { if (++pulls > 1000) return c.close(); c.enqueue(new Uint8Array(500).fill(120)); } })),
+    "https://t/uni": () => new Response("caf\u00e9 \u2713"),
   };
   srv.default.init({ id: "clean-titles", fetch: async (u, init) => answers[u](init) });
   expect((await srv.net("https://t/slow", { timeout: 50 })).status).toBe(0);
@@ -188,6 +193,10 @@ test("server: shared fetch helper survives slow, empty, malformed and error answ
   expect(await srv.net("https://t/etag")).toEqual({ status: 200, text: "body", etag: '"v1"' });
   expect((await srv.net("https://t/etag", { etag: '"v1"' })).status).toBe(304);
   expect((await srv.net("https://t/big", { max: 1000 })).status).toBe(0);
+  expect((await srv.net("https://t/stated")).status).toBe(0);
+  expect((await srv.net("https://t/endless", { max: 10000 })).status).toBe(0);
+  expect(pulls).toBeLessThan(40);
+  expect((await srv.net("https://t/uni")).text).toBe("caf\u00e9 \u2713");
 });
 
 test("server: AI-image list: every list format parsed; downloaded again only when changed; a bad download keeps the old list", async () => {

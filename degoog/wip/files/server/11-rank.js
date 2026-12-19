@@ -344,8 +344,8 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // first while degoog's merge (+5 for each extra engine that has a result) let pages two engines agreed on outrank it.
 // With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
 // Google's order; the other engines' results only fill in after them, in degoog's order. Pictures stay first as degoog
-// has them, and a search Google didn't answer keeps degoog's order (both without site rules since task 88). The answer AI only folds off-topic results (page relPass),
-// it never reorders.
+// has them, and a search Google didn't answer keeps degoog's order (both without site rules since task 88). The answer AI folds off-topic results (page relPass);
+// the reranker's score moves results only through relLead's term below (audit SB52: this said it never reorders).
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
 // v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
@@ -566,7 +566,13 @@ export const kpbPut = (names, p) => {
   for (const k of new Set(names.filter(Boolean))) { const r = KPD.get(k); if (r) { KPD.delete(k); r(p); } KPB.delete(k); KPB.set(k, p); }
   while (KPB.size > 500) KPB.delete(KPB.keys().next().value);
 };
-export const kpbPend = (k) => { if (!k || KPD.has(k)) return; let r; const p = new Promise((x) => { r = x; }); kpbPut([k], p); KPD.set(k, r); };
+// audit SB29: a mark the hook never settles (degoog stopped before ctResults: an engine error) expires after 2x
+// RANK_RUN_MS; it used to stay, so every /kp for that name waited RANK_RUN_MS until a later search settled it
+export const kpbPend = (k) => {
+  if (!k || KPD.has(k)) return;
+  let r; const p = new Promise((x) => { r = x; }); kpbPut([k], p); KPD.set(k, r);
+  const t = setTimeout(() => { if (KPD.get(k) === r) kpbOpen([k]); }, 2 * RANK_RUN_MS); if (t.unref) t.unref();
+};
 const kpbOpen = (names) => { for (const k of names) { const r = k && KPD.get(k); if (r) { KPD.delete(k); KPB.delete(k); r(undefined); } } };
 // The /kp route: the bundle for this name when a search made one (waited for, it settles when Wikidata and the
 // embedder answer or fail), else the name's plain card. Bounded by RANK_RUN_MS so a hung part can't hold the page.

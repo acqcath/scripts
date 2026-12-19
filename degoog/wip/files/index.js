@@ -947,8 +947,24 @@ export const net = async (url, { etag = "", timeout = 10000, max = 2_000_000, ac
     if (r.status === 304) return { status: 304, text: "", etag };
     if (redirect === "manual" && r.status >= 300 && r.status < 400) return { status: r.status, text: "", etag: "", location: r.headers.get("location") || "" };
     if (!r.ok) return { status: r.status, text: "", etag: "" };
-    const text = await r.text();
-    if (text.length > max) return { status: 0, text: "", etag: "" };
+    // Cap before reading (audit P3/SA1): a stated length over max is refused unread, and a body is read in chunks
+    // and dropped the moment it passes max, so a huge page never sits whole in memory
+    const big = { status: 0, text: "", etag: "" };
+    if (+(r.headers.get("content-length") || 0) > max) { try { r.body?.cancel(); } catch {} return big; }
+    let text = "";
+    if (r.body && typeof r.body.getReader === "function") {
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      let n = 0;
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        n += value.length;
+        if (n > max) { try { rd.cancel(); } catch {} return big; }
+        text += dec.decode(value, { stream: true });
+      }
+      text += dec.decode();
+    } else text = await r.text();
+    if (text.length > max) return big;
     return { status: r.status, text, etag: r.headers.get("etag") || "" };
   } catch { return { status: 0, text: "", etag: "" }; }
 };
@@ -1787,8 +1803,18 @@ export const publicUrl = async (u) => {
   if (!/^https?:$/.test(url.protocol) || url.username || url.password || (url.port && !["80", "443"].includes(url.port))) return false;
   const h = url.hostname.replace(/^\[|\]$/g, "");
   if (/^(?:localhost|.*\.local|.*\.internal|.*\.lan|.*\.home)$/i.test(h)) return false;
-  try { const a = await lookup(h, { all: true }); return a.length > 0 && a.every((x) => !privateIp(x.address)); } catch { return false; }
+  const hit = _pub.get(h);
+  if (hit && Date.now() - hit.t < 600000) return hit.ok;
+  let ok = false;
+  try { const a = await _lookup(h, { all: true }); ok = a.length > 0 && a.every((x) => !privateIp(x.address)); } catch {}
+  if (_pub.size > 2000) _pub.clear();
+  _pub.set(h, { ok, t: Date.now() });
+  return ok;
 };
+// a host's answer is kept 10 minutes (thumbnails ask it per picture, audit SB24); tests swap the resolver
+const _pub = new Map();
+let _lookup = lookup;
+export const _setLookup = (f) => { _lookup = f || lookup; _pub.clear(); };
 const _qv = new Map();
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
 // ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
@@ -3082,7 +3108,7 @@ export const seoListStatus = () => { seoListRead(); return { n: SEOL.n, rules: S
 // Typo fixes are worked out on your PC: an English word list (82,765 words with how common each is) plus words
 // learned from your own results (names like "Asura Scans" or "RTINGS"), so it keeps getting better the more you
 // search. Bing's suggestions (Bing already gets your searches as an engine) add a second opinion and the related
-// searches. Words you keep with "Search instead" are never changed again.
+// searches (DuckDuckGo's suggestions when Bing gives none, which sends it the search text too). Words you keep with "Search instead" are never changed again.
 const WORDS = new Map();
 let TOTAL = 0, PTOTAL = 0; // all word / word-pair counts added up: how common one is = its count / total
 // How well two words go together compared with chance (above 0: English puts them side by side, like "open a";
@@ -3268,39 +3294,56 @@ const dist = (a, b) => {
   return d[a.length][b.length];
 };
 
-// Bing's suggestions for a search (cached a day)
-const _sug = new Map();
-// Bing answering with nothing at all (204, blocked, error) means it's down for this server: skip it for a while,
-// backing off exponentially from 1 minute (1, 2, 4 … capped at 1 hour), reset by the first good answer (spec 15)
-let bingDownUntil = 0, bingDowns = 0;
+// Bing's suggestions for a search (cached a day; an empty answer for 10 minutes, so a failing engine isn't asked
+// again by every search). One run per key at a time: check0 and questions() asking the same key share it
+const _sug = new Map(), _sugRun = new Map();
+// An engine answering with nothing at all (204, blocked, error) is down for this server: skip it for a while,
+// backing off exponentially from 1 minute (1, 2, 4 … capped at 1 hour), reset by its first good answer (spec 15).
+// Bing and DuckDuckGo each have their own (audit P3/SA9: DuckDuckGo had none)
+const down = { bing: { until: 0, n: 0 }, ddg: { until: 0, n: 0 } };
 export const bingBackoff = (n) => Math.min(60000 * 2 ** Math.max(0, n - 1), 3600000);
-const suggestions = async (q) => {
+const SUG_BUDGET = 2000;
+const suggestions = (q) => {
   const key = norm(q);
-  if (!key) return [];
+  if (!key) return Promise.resolve([]);
   const hit = _sug.get(key);
-  if (hit && Date.now() - hit.t < 86400000) return hit.s;
+  if (hit && Date.now() - hit.t < (hit.s.length ? 86400000 : 600000)) return Promise.resolve(hit.s);
+  if (_sugRun.has(key)) return _sugRun.get(key);
+  const p = suggestions0(key).finally(() => _sugRun.delete(key));
+  _sugRun.set(key, p);
+  return p;
+};
+const suggestions0 = async (key) => {
   let s = [];
+  const t0 = Date.now();
   // Bing first; DuckDuckGo's suggestions (same answer format) when Bing gives nothing
-  const urls = [`https://api.bing.com/osjson.aspx?query=${encodeURIComponent(key)}`, `https://duckduckgo.com/ac/?q=${encodeURIComponent(key)}&type=list`];
+  const urls = [["bing", `https://api.bing.com/osjson.aspx?query=${encodeURIComponent(key)}`], ["ddg", `https://duckduckgo.com/ac/?q=${encodeURIComponent(key)}&type=list`]];
   // degoog's own outgoing fetch first, then a plain one (the plain one is what reached Bing in testing)
   // Bing answers some browser names with an empty page, so a Chrome one goes first (it worked in testing)
   const UAS = ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"];
-  let bingBad = 0, bingTries = 0;
-  got: for (const url of urls) for (const ua of UAS) for (const f of _fetch ? [_fetch, fetch] : [fetch]) {
-    const isBing = url === urls[0];
-    if (isBing && Date.now() < bingDownUntil) continue;
-    if (isBing) bingTries++;
-    try {
-      const r = await f(url, {
-        headers: { "User-Agent": ua, "Accept-Language": "en-US,en;q=0.9", Accept: "application/json, text/javascript, */*" },
-        signal: AbortSignal.timeout(1500),
-      });
-      if (isBing && (!r.ok || r.status === 204)) bingBad++;
-      if (r.ok && r.status !== 204) { const j = JSON.parse(await r.text()); if (Array.isArray(j) && Array.isArray(j[1])) { if (isBing) bingDowns = 0; s = j[1].filter((x) => typeof x === "string"); if (s.length) break got; } }
-    } catch { if (isBing) bingBad++; }
-    if (isBing && bingTries && bingBad === bingTries && bingTries >= 2 && Date.now() >= bingDownUntil) bingDownUntil = Date.now() + bingBackoff(++bingDowns);
+  let answered = true;
+  got: for (const [eng, url] of urls) {
+    const d = down[eng];
+    if (Date.now() < d.until) continue;
+    let bad = 0, tries = 0;
+    for (const ua of UAS) for (const f of _fetch ? [_fetch, fetch] : [fetch]) {
+      // the whole lookup gets 2 s, not 1.5 s per try (up to 8 tries were 12 s before searching)
+      const left = SUG_BUDGET - (Date.now() - t0);
+      if (left < 100) { answered = false; break got; }
+      tries++;
+      try {
+        const r = await f(url, {
+          headers: { "User-Agent": ua, "Accept-Language": "en-US,en;q=0.9", Accept: "application/json, text/javascript, */*" },
+          signal: AbortSignal.timeout(Math.min(1500, left)),
+        });
+        if (!r.ok || r.status === 204) bad++;
+        else { const j = JSON.parse(await r.text()); if (Array.isArray(j) && Array.isArray(j[1])) { d.n = 0; s = j[1].filter((x) => typeof x === "string"); if (s.length) break got; continue; } }
+      } catch { bad++; }
+      if (tries >= 2 && bad === tries && Date.now() >= d.until) { d.until = Date.now() + bingBackoff(++d.n); continue got; }
+    }
   }
-  if (s.length) { if (_sug.size > 2000) _sug.clear(); _sug.set(key, { s, t: Date.now() }); }
+  // cut short by the budget: not a real "no suggestions", so not cached
+  if (s.length || answered) { if (_sug.size > 2000) _sug.clear(); _sug.set(key, { s, t: Date.now() }); }
   return s;
 };
 
@@ -3348,6 +3391,47 @@ const edits = (w) => {
     for (const c of ABC) { if (b) out.add(a + c + b.slice(1)); out.add(a + c + b); }
   }
   out.delete(w);
+  return out;
+};
+// Words two edits away (the same letters edits() uses: delete, swap, replace, insert, twice), found by a bounded
+// optimal-string-alignment distance over the known words within 2 letters of the length (audit P3/SA10)
+let _byLen = null, _byLenKey = "";
+const byLen = () => {
+  const key = `${WORDS.size}/${NAMES.size}/${TREND.size}`;
+  if (_byLen && _byLenKey === key) return _byLen;
+  _byLen = new Map(); _byLenKey = key;
+  for (const src of [WORDS.keys(), NAMES, TREND]) for (const c of src) {
+    if (!/^[a-z']+$/.test(c)) continue;
+    if (!_byLen.has(c.length)) _byLen.set(c.length, []);
+    _byLen.get(c.length).push(c);
+  }
+  return _byLen;
+};
+const within2 = (a, b) => {
+  const n = a.length, m = b.length;
+  let pp = null, p = Array.from({ length: m + 1 }, (_, j) => j);
+  for (let i = 1; i <= n; i++) {
+    const r = [i];
+    let lo = i;
+    for (let j = 1; j <= m; j++) {
+      let v = Math.min(p[j] + 1, r[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (pp && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + 1);
+      r[j] = v; if (v < lo) lo = v;
+    }
+    if (lo > 2) return false;
+    pp = p; p = r;
+  }
+  return p[m] <= 2;
+};
+const near2 = (w, t0, learned, extra) => {
+  const out = new Set(), idx = byLen();
+  const own = [...Object.keys(learned.w), ...Object.keys(learned.keep), ...extra].filter((c) => /^[a-z']+$/.test(c) && Math.abs(c.length - w.length) <= 2);
+  for (const c of own) if (c !== w && within2(w, c)) out.add(c);
+  let k = 0;
+  for (let L = w.length - 2; L <= w.length + 2; L++) for (const c of idx.get(L) || []) {
+    if (++k % 4096 === 0 && Date.now() - t0 > 250) return out;
+    if (c !== w && within2(w, c)) out.add(c);
+  }
   return out;
 };
 // Is word b one plausible slip away from a: swapped letters, a missing or extra letter, a vowel mix-up, or a
@@ -3425,7 +3509,9 @@ const localFix = (qn, extra) => {
     const e1 = [...edits(w)];
     for (const c of e1) if (known(c)) consider(c, 0, 1);
     // Two letters off ("definatly" -> "definitely", "restraunt" -> "restaurant"): a bit less likely than one
-    if (w.length >= 5) for (const e of e1) { if (Date.now() - t0 > 250) break; for (const c of edits(e)) if (c !== w && known(c)) consider(c, -1.5, 2); }
+    // (audit P3/SA10: a bounded-distance scan of the known words of near length, ~10 ms, replaces expanding every
+    // edit's edits, ~230k strings, which hit the 250 ms box on a 9-letter word and then never fixed "restraunt")
+    if (w.length >= 5) for (const c of near2(w, t0, learned, extra)) if (known(c)) consider(c, -1.5, 2);
     // Stuck keys ("bllendderr" -> "blender")
     const once = w.replace(/(.)\1+/g, "$1");
     if (once !== w && once.length >= 3) { if (known(once)) consider(once, -0.5, 1); for (const c of edits(once)) if (known(c)) consider(c, -1, 2); }
@@ -5485,9 +5571,12 @@ const aiwRun = async (job) => {
     let a = "";
     if (k) job.retry = true;
     if (job.sent == null) job.sent = Date.now() - job.t0; // v332: was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
-    // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
-    if (r.ok) meta = r.meta;
+    // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new.
+    // audit SB26: it only has to agree with the part already passed to the page (raw up to pos); a retry that wrote
+    // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
+    // can't be used (the page only appends) and is counted as rw.div
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
       if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
@@ -5901,8 +5990,8 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // first while degoog's merge (+5 for each extra engine that has a result) let pages two engines agreed on outrank it.
 // With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
 // Google's order; the other engines' results only fill in after them, in degoog's order. Pictures stay first as degoog
-// has them, and a search Google didn't answer keeps degoog's order (both without site rules since task 88). The answer AI only folds off-topic results (page relPass),
-// it never reorders.
+// has them, and a search Google didn't answer keeps degoog's order (both without site rules since task 88). The answer AI folds off-topic results (page relPass);
+// the reranker's score moves results only through relLead's term below (audit SB52: this said it never reorders).
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
 // v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
@@ -6123,7 +6212,13 @@ export const kpbPut = (names, p) => {
   for (const k of new Set(names.filter(Boolean))) { const r = KPD.get(k); if (r) { KPD.delete(k); r(p); } KPB.delete(k); KPB.set(k, p); }
   while (KPB.size > 500) KPB.delete(KPB.keys().next().value);
 };
-export const kpbPend = (k) => { if (!k || KPD.has(k)) return; let r; const p = new Promise((x) => { r = x; }); kpbPut([k], p); KPD.set(k, r); };
+// audit SB29: a mark the hook never settles (degoog stopped before ctResults: an engine error) expires after 2x
+// RANK_RUN_MS; it used to stay, so every /kp for that name waited RANK_RUN_MS until a later search settled it
+export const kpbPend = (k) => {
+  if (!k || KPD.has(k)) return;
+  let r; const p = new Promise((x) => { r = x; }); kpbPut([k], p); KPD.set(k, r);
+  const t = setTimeout(() => { if (KPD.get(k) === r) kpbOpen([k]); }, 2 * RANK_RUN_MS); if (t.unref) t.unref();
+};
 const kpbOpen = (names) => { for (const k of names) { const r = k && KPD.get(k); if (r) { KPD.delete(k); KPB.delete(k); r(undefined); } } };
 // The /kp route: the bundle for this name when a search made one (waited for, it settles when Wikidata and the
 // embedder answer or fail), else the name's plain card. Bounded by RANK_RUN_MS so a hung part can't hold the page.
@@ -7619,6 +7714,8 @@ const thFetch = (u) => {
   const p = (async () => {
     const t0 = Date.now();
     try {
+      // audit SB24: thOk only checks the name's shape; a name that resolves to this machine or the home network is refused
+      if (!(await publicUrl(u))) { thStat().fail++; return null; }
       let o = null; try { o = new URL(u).origin + "/"; } catch {}
       const f = _fetch || fetch;
       const r = await f(u, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", ...(o ? { Referer: o } : {}) }, signal: AbortSignal.timeout(8000), redirect: "follow" });
@@ -7672,6 +7769,7 @@ export const thServe = async (u) => {
   } catch { return null; }
 };
 globalThis.__ctImg = thServe;
+export const _thFetch = (u) => thFetch(u);
 export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.known.clear(); SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 }; };
 // ----- server/18-meta.js: Round 3 (task 44): channel / upload age / journal / citations read from what the video and
 // science engines ALREADY download (no request of our own), the Videos tab's non-videos, and a tab that would be empty -----
