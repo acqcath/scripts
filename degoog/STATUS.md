@@ -1,8 +1,8 @@
 # degoog status
 
-Updated Sat 02:19 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 02:26 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
-PC last posted Sat 02:12 ET, version v374.
+PC last posted Sat 02:19 ET, version v375.
 
 ## Needs you
 
@@ -10,7 +10,7 @@ Nothing.
 
 ## Running now
 
-- Task 129: AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…. Started Sat 02:13 ET, done by about Sat 02:22 ET.
+Nothing running.
 
 ## Queued next
 
@@ -32,18 +32,18 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Sat 02:18 ET · v376 · task 129: U1 one bounded cache Lru/memoHit/memoPut/shareRun in 01-base over ~35 server caches: LRU, no clear()-all, wdFor shares in-flight runs; U5 selfUrl() + qOf one route q rule, /kp now keys by 300 like…
 - Sat 02:07 ET · v375 · task 144: STATUS.md: dead-PC-job / no-post line atop Needs you + PC last post time and version under Updated; one shared check status.job_dead, ctl.py words it
 - Sat 02:03 ET · v374 · task 127: R5: answers.js quote pickers featuredSnippet/leadSnippet/snipMarks/storePage + meaningPick/meaningOrder/kpLine, core varietyOrder/doiPublisher/upsValid/isbnValid/questionStyle/capSites, server/08…
 - Sat 01:54 ET · v373 · task 132: AI spot = our own streamed /aiw box, ai-summary off by safeoff, aiStatus reads only our model; the task's "sources row" not built: SNIPPETS D3 Alex "just have sources"; first-words/fail now counted…
 - Sat 01:51 ET · v372 · task 120: P3: net() byte cap before reading, typo suggestions 2 s budget + shared in-flight + 10 min empty cache + DuckDuckGo backoff, 2-letter typo search 150-290 -> ~15 ms and 'restraunt' now gets…
-- Sat 01:40 ET · v368 · task 82: feed v368 spd.pred web|pc n67, web|phone n54: (a) no class has mRate>=0.9 with shMean>8 (pc num 1/0px, long 1/5px; phone name 0.85/47px, its shMean counts unpredicted offsets, tPred 13/43); (b) top…
 - Sat 01:38 ET · v370 · task 128: At a Glance off in safeoff.js: real-degoog headless probe on vs off kept #at-a-glance, our cards and store slots in it; dropped its per-search page fetch. AI Summary stays on: settings already ours…
 - Sat 01:31 ET · v369 · task 119: B10: one gen.list checked by build.py, silent duplicate sameness check dropped (check.sh render-same runs it, M2 was already check.sh); U10: build.py bundles core/answers rules with bun build instead…
 - Sat 01:27 ET · v371 · task 138: dead PC job now shows: status job.at + ctl.sh `!!` line atop Needs Alex when job stamps are 12+ h older than the post; release.sh refuses a .ps1 that fails PowerShell's parser (pscheck.sh, catches…
 
 ## PC
 
-Last status post Sat 02:12 ET, version v374.
+Last status post Sat 02:19 ET, version v375.
 
 ## Measurements
 
