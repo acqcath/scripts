@@ -20,7 +20,7 @@ const AIW_SIZE = {
   steps: { n: 240, say: "Give the steps as numbered lines (\"1. ...\"), at most 8, each one short imperative step under 14 words. Before them at most one short sentence, only if it is needed." },
 };
 const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it).";
-export const AIW = new Map();
+export const AIW = new Lru(300);
 // v321 (task 83): the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
@@ -156,11 +156,10 @@ export const aiwJob = (b) => {
   const h = (Array.isArray(b.h) ? b.h : []).slice(-4).filter((x) => Array.isArray(x) && x[0] && x[1]).map(([x, y]) => [String(x).slice(0, 300), String(y).slice(0, 800)]);
   const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}`;
   const had = AIW.get(key);
-  if (had) { AIW.delete(key); AIW.set(key, had); return had; }
+  if (had) return had;
   const rs = resIn(b || {});
   const job = { key, q, f, h, base: String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay: aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : ""), raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
   AIW.set(key, job);
-  while (AIW.size > 300) AIW.delete(AIW.keys().next().value);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
 };

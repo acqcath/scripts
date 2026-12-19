@@ -76,7 +76,7 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
 // memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),
 // with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
-const EMBC = new Map();
+const EMBC = new Lru(2000);
 let EMB_M = "";
 export const embFor = async (texts, ms = 1500) => {
   const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(t));
@@ -84,8 +84,7 @@ export const embFor = async (texts, ms = 1500) => {
     const j = await vis("/embed", { q: want.slice(0, 64) }, ms);
     if (!j || !Array.isArray(j.v)) return null;
     EMB_M = String(j.model || "");
-    want.slice(0, 64).forEach((t, i) => { if (typeof j.v[i] === "string") { EMBC.delete(t); EMBC.set(t, j.v[i]); } });
-    while (EMBC.size > 2000) EMBC.delete(EMBC.keys().next().value);
+    want.slice(0, 64).forEach((t, i) => { if (typeof j.v[i] === "string") EMBC.set(t, j.v[i]); });
   }
   const out = texts.map((t) => EMBC.get(String(t || "").slice(0, 400)) || null);
   out.m = EMB_M;
@@ -144,13 +143,19 @@ export const meanScores = async (kp, rs) => {
   return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
 };
 const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
+// audit U5 (SB30, SB38; task 129): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
+// first Q_MAX characters, the same cut the results hook keys its bundles by (11-rank: slice(0, 300)), so /kp and the
+// others find the hook's bundle for long searches too (/kp cut at 100 and missed it)
+export const selfUrl = (path = "") => `http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`;
+const Q_MAX = 300;
+export const qOf = (sp, k = "q") => String(sp.get(k) || "").trim().slice(0, Q_MAX);
 const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 // Results hook (installed into degoog's search step by inline.js): before a web/Forums/News/Science search is sent,
 // the answer AI (reranker on the GPU) scores every result for how well it fits the search (ctRel, 0..1), and for
 // question-like searches each top result's best sentence (ctBest {s, p}) for the featured snippet. 1.6 s wait (a slower answer is kept for the next request);
 // no AI or too slow -> results go out unchanged and the page uses its word rules. Same search again: from memory.
-const AIC = new Map();
+const AIC = new Lru(500);
 const stripT = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
 const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // v150: no headings / layout fragments ("4 Learning Disjunctions .")
 const QLIKE = /\?\s*$|^(?:what|whats|what's|how|who|whom|whose|when|where|why|which|is|are|was|were|can|could|does|do|did|should|will|would)\b/i;

@@ -191,7 +191,7 @@ const dist = (a, b) => {
 
 // Bing's suggestions for a search (cached a day; an empty answer for 10 minutes, so a failing engine isn't asked
 // again by every search). One run per key at a time: check0 and questions() asking the same key share it
-const _sug = new Map(), _sugRun = new Map();
+const _sug = new Lru(2000), _sugRun = new Map();
 // An engine answering with nothing at all (204, blocked, error) is down for this server: skip it for a while,
 // backing off exponentially from 1 minute (1, 2, 4 … capped at 1 hour), reset by its first good answer (spec 15).
 // Bing and DuckDuckGo each have their own (audit P3/SA9: DuckDuckGo had none)
@@ -238,7 +238,7 @@ const suggestions0 = async (key) => {
     }
   }
   // cut short by the budget: not a real "no suggestions", so not cached
-  if (s.length || answered) { if (_sug.size > 2000) _sug.clear(); _sug.set(key, { s, t: Date.now() }); }
+  if (s.length || answered) { _sug.set(key, { s, t: Date.now() }); }
   return s;
 };
 
@@ -538,7 +538,7 @@ const questions = async (q) => {
 
 // The fix for a search, or null. Both opinions agree on what's a real search: if Bing has suggestions that
 // start with it, it's left alone
-const _fix = new Map();
+const _fix = new Lru(2000);
 // The page now asks /fix at page load, while the search's own interceptor is working out the same fix: both share
 // one run (one set of Bing suggestion requests), not two
 const _fixRun = new Map();
@@ -590,7 +590,7 @@ const check0 = async (q) => {
   }
   if (r.fix === qn) r.fix = null;
   // Only kept when Bing answered, so a slow moment never sticks
-  if (sl.length) { if (_fix.size > 2000) _fix.clear(); _fix.set(qn, r); }
+  if (sl.length) { _fix.set(qn, r); }
   return r;
 };
 const fixFor = async (q) => (await check(q)).fix;
@@ -617,7 +617,7 @@ export const slipCands = (w) => {
   return [...out].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 };
 const SLIP_N = 10, SLIP_MS = 1500;
-const _slip = new Map();
+const _slip = new Lru(2000);
 const knownW = (w) => { load(); return WORDS.has(w) || NAMES.has(w) || TREND.has(w) || (learned.w[w] || 0) >= 2 || !!learned.keep[w] || !!learned.fix[w]; };
 // How many of the engine's suggestions are that spelling as a search of its own ("glimpad", "glimpad app")
 const sugFor = async (w, sug) => (await sug(w)).map(norm).filter((s) => s === w || s.startsWith(`${w} `)).length;
@@ -636,7 +636,6 @@ export const webSlip = async (w, sug = suggestions) => {
   const r = await Promise.race([run, new Promise((ok) => setTimeout(() => ok(undefined), SLIP_MS))]);
   // too slow = searched as typed, and that miss is kept 10 min (never a fix landing on the next load of the same search)
   if (r === undefined) { const m = { c: null, late: true, t: Date.now() }; _slip.set(w, m); return m; }
-  if (_slip.size > 2000) _slip.clear();
   _slip.set(w, r);
   return r;
 };
@@ -718,7 +717,7 @@ export const meantFrom = (q, rs, common = meantCommon) => {
 // text: the feed is public), gsw = searches switched on it.
 // Evidence, never alone (gspBacked): Google corrects AND the results back the corrected words AND they don't use the
 // typed word. Never a word the web knows as typed: everyday words, words kept with "Search instead", words the results use.
-const GSP = new Map(); // norm(the search Startpage got) -> { to, t }
+const GSP = new Lru(300); // norm(the search Startpage got) -> { to, t }
 const GSP_MS = 10 * 60000;
 const GSP_KEY = /spell|correct|did_?you_?mean|autocorrect/i;
 const GSP_TXT = /^(?:query|text|q|term|value|title|suggestion|corrected\w*|spelling\w*|display\w*|label|html)$/i;
@@ -772,13 +771,12 @@ export const gspPut = (q, j) => {
   const g = gspFrom(j, qn);
   if (!g) return null;
   if (!pk) { MEANT.g++; MEANT.gk = g.at; }
-  if (GSP.size > 300) GSP.clear();
   GSP.set(qn, { to: g.to, t: Date.now() });
   return g.to;
 };
 export const gspGet = (q) => { const x = GSP.get(norm(q)); return x && Date.now() - x.t < GSP_MS ? x.to : null; };
 export const _gspClear = () => { GSP.clear(); GSPW.clear(); }; // tests
-const GSPW = new Map(); // task 78: norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
+const GSPW = new Lru(300); // task 78: norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
 export const gspWhy = (q) => GSPW.get(norm(q)) || "";
 // Google's correction `to` for the search `q`, kept only when the results back it (null otherwise)
 // task 78: `out.why` says which check refused it (the probe's `gb`: docsN, spc, common:<w>, short:<w>, t<n>c<n>:<w>)
@@ -820,7 +818,6 @@ export const meantSwap = async (result, query, params, hs) => {
   const gw = {};
   if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } } // task 75
   else gw.why = "res"; // the results alone said it
-  if (GSPW.size > 300) GSPW.clear();
   GSPW.set(qn, gw.why || "");
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
@@ -831,7 +828,6 @@ export const meantSwap = async (result, query, params, hs) => {
   result.ctMeant = { q: qn, to: m };
   MEANT.sw++;
   if (via === "google") MEANT.gsw++;
-  if (_fix.size > 2000) _fix.clear();
   _fix.set(qn, { fix: m, words: [], via }); // the next look (a reload, another tab) is fixed before searching
 };
 

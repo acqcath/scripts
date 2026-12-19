@@ -104,7 +104,7 @@ export const dictFor = async (word, now = Date.now()) => {
 };
 // The pronunciation, on a tap only: this server fetches it (MP3 copy first), the page gets it as base64 through the
 // bridge (iPhone content blockers stop /api/plugin/ addresses); kept for the 50 last words
-const _au = new Map();
+const _au = new Lru(50);
 export const dictAudio = async (file) => {
   const f = String(file || "").trim().slice(0, 200);
   if (!f || !/\.(?:ogg|oga|mp3|wav|flac|opus)$/i.test(f) || /[/\\]/.test(f)) return null;
@@ -116,7 +116,7 @@ export const dictAudio = async (file) => {
       const b = Buffer.from(await r.arrayBuffer());
       if (!b.length || b.length > 1_500_000) continue;
       const v = { t: /\.mp3$/i.test(u) ? "audio/mpeg" : /\.wav$/i.test(u) ? "audio/wav" : "audio/ogg", a: b.toString("base64") };
-      _au.set(f, v); if (_au.size > 50) _au.delete(_au.keys().next().value);
+      _au.set(f, v);
       return v;
     } catch {}
   }

@@ -89,7 +89,7 @@ export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNe
 export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
 const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
 const measSearch = async (q, type) => {
-  const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/search?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
+  const r = await fetch(`${selfUrl("/api/search")}?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) return { status: r.status };
   return { status: 200, j: await r.json() };
 };

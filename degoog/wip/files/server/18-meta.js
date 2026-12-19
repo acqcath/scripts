@@ -5,8 +5,8 @@
 
 const MT_ENGINE = /video|youtube|crossref|openalex|pubmed|semantic|arxiv|europe.?pmc|(?:^|[-_ ])core(?:[-_ ]|$)/i;
 const MT_MAX = 4000, MT_BIG = 3_000_000;
-const MTV = new Map(); // video address key -> { ch, t }
-const MTS = new Map(); // paper title key -> { j, y, c }
+const MTV = new Lru(MT_MAX); // video address key -> { ch, t }
+const MTS = new Lru(MT_MAX); // paper title key -> { j, y, c }
 const MTN = {}; // status: engine -> { n: results seen, d: with data, shape? }
 
 const mtEnt = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -44,7 +44,6 @@ const mtVid = (url, ch, when) => {
   if (c) o.ch = c;
   if (t) o.t = t;
   MTV.set(k, o);
-  if (MTV.size > MT_MAX) MTV.delete(MTV.keys().next().value);
 };
 const mtPaper = (title, journal, year, cites) => {
   const k = mtTitleKey(Array.isArray(title) ? title[0] : title);
@@ -58,7 +57,6 @@ const mtPaper = (title, journal, year, cites) => {
   if (Number.isFinite(c) && c >= 0 && (o.c == null || c > o.c)) o.c = c;
   if (!o.j && !o.y && o.c == null) return;
   MTS.set(k, o);
-  if (MTS.size > MT_MAX) MTS.delete(MTS.keys().next().value);
 };
 const mtJson = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const mtArr = (x) => (Array.isArray(x) ? x : []);

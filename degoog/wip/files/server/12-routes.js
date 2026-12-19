@@ -283,7 +283,7 @@ export const routes = [
     method: "get",
     path: "/needs",
     async handler(req) {
-      const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300), n = await needsFor(q);
+      const q = qOf(new URL(req.url).searchParams), n = await needsFor(q);
       if (!n) return jsonOut({ n: null });
       if (!SHOW_LEARN()) return jsonOut({ n: { ...n, cut: cutNow() } });
       const ar = layoutArms(n, q); // F6: each rule that would act is on or off for this search by its own A/B record
@@ -295,7 +295,7 @@ export const routes = [
     // A link opened from the results (M5): {q, k: block kind} -> {ok}
     method: "get",
     path: "/seen",
-    async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(String(p.get("q") || "").trim().slice(0, 300), String(p.get("k") || "")) }); },
+    async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(qOf(p), String(p.get("k") || "")) }); },
   },
   {
     // Answer card in a shape (M4): body {q, k: steps|compare|timeline|chart, r: [{t, s, u}]} -> {a: shaped answer or null}
@@ -354,7 +354,7 @@ export const routes = [
     path: "/fix",
     async handler(req) {
       const u = new URL(req.url);
-      const q = (u.searchParams.get("q") || "").slice(0, 200);
+      const q = qOf(u.searchParams);
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
@@ -374,7 +374,7 @@ export const routes = [
     method: "get",
     path: "/qs",
     async handler(req) {
-      const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
+      const q = qOf(new URL(req.url).searchParams);
       let qs = [], sc = null;
       try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
       // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
@@ -394,7 +394,7 @@ export const routes = [
       if (!relayPathOk(path)) return new Response("bad path", { status: 400 });
       const post = j.method === "POST";
       try {
-        const r = await fetch(`http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`, { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
+        const r = await fetch(selfUrl(path), { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
         return jsonOut({ status: r.status, type: r.headers.get("content-type") || "", text: await r.text() });
       } catch (e) {
         return new Response(JSON.stringify({ status: 502, type: "text/plain", text: String(e) }), { headers: { "Content-Type": "application/json" } });
@@ -441,7 +441,7 @@ export const routes = [
     path: "/product",
     // Product panel (M6): ?q=search&u=top result addresses (| separated, at most 6) -> {v: merged product or null}
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").trim().slice(0, 300);
+      const sp = new URL(req.url).searchParams, q = qOf(sp);
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
@@ -482,7 +482,7 @@ export const routes = [
     method: "get",
     path: "/rel",
     async handler(req) {
-      const g = await relBundle((new URL(req.url).searchParams.get("q") || "").slice(0, 300));
+      const g = await relBundle(qOf(new URL(req.url).searchParams));
       return jsonOut({ r: g ? g.u.map((u, i) => [u, g.rel[i]]).filter((x) => typeof x[1] === "number") : null });
     },
   },
@@ -498,7 +498,7 @@ export const routes = [
     method: "get",
     path: "/kp",
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100), id = sp.get("id") || "";
+      const sp = new URL(req.url).searchParams, q = qOf(sp), id = sp.get("id") || "";
       return jsonOut({ kp: id ? await kpById(id) : await kpBundle(q, () => kpFor(q)) });
     },
   },
@@ -519,7 +519,7 @@ export const routes = [
     method: "get",
     path: "/ctx",
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100);
+      const sp = new URL(req.url).searchParams, q = qOf(sp);
       let p = []; try { p = JSON.parse(sp.get("p") || "[]"); } catch {}
       p = Array.isArray(p) ? p.map((x) => String(x || "").slice(0, 200)).filter(Boolean).slice(0, 16) : [];
       const kp = q && p.length ? await kpFor(q) : null;
@@ -530,7 +530,7 @@ export const routes = [
     method: "get",
     path: "/sports",
     async handler(req) {
-      const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 100);
+      const q = qOf(new URL(req.url).searchParams);
       return jsonOut({ g: await sportsFor(q) });
     },
   },
@@ -665,7 +665,7 @@ export const routes = [
     // M4: a page you kept twice for these words, for the search box's suggestions while you type them (on only)
     method: "get",
     path: "/refind",
-    handler: (req) => jsonOut(persRefind(new URL(req.url).searchParams.get("q") || "")),
+    handler: (req) => jsonOut(persRefind(qOf(new URL(req.url).searchParams))),
   },
   {
     // Personalized results (M1): a result opened / back on the results, from the page; kept only when it's on
@@ -688,7 +688,7 @@ export const routes = [
     // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
-    async handler(req) { const b = await bodyOf(req); const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
+    async handler(req) { const b = await bodyOf(req); const q = qOf(new URL(req.url).searchParams); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
   },
   {
     // Page-load timings from the page (milliseconds only), last 60 kept in perf.json for the installer's self-check

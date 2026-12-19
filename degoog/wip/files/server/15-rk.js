@@ -23,7 +23,7 @@ const RKL = 13;
 const rkNew = () => ({ nav: Array(RKL).fill(0), item: Array(RKL).fill(0), info: Array(RKL).fill(0) });
 // per kind: [0 n, 1 spN, 2 sp, 3 dg, 4 dgSp, 5 vote, 6 bingN, 7 bing, 8 pgN, 9 pg, 10 box, 11 pgDg, 12 hid]
 export const RK = rkNew(), RKP = rkNew();
-const RKC = new Map(); // normalized search -> {k, key, dg, t}: what the page's report is checked against (last 40, 10 min)
+const RKC = new Lru(40); // normalized search -> {k, key, dg, t}: what the page's report is checked against (last 40, 10 min)
 const rkKey = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^(www|m)\./, "") + x.pathname.replace(/\/$/, "")).toLowerCase(); } catch { return ""; } };
 const rkWiki = (u) => { try { const x = new URL(u); return /(^|\.)wikipedia\.org$/i.test(x.hostname) && x.pathname.startsWith("/wiki/") ? decodeURIComponent(x.pathname.slice(6)) : ""; } catch { return ""; } };
 const rkHost = (u) => { try { return "@" + new URL(u).hostname.replace(/^(www|m)\./, "").toLowerCase(); } catch { return ""; } };
@@ -72,7 +72,6 @@ export const rkAdd = (result, query, params, pre, pk) => {
   if (bing.length >= 3) { C[6]++; if (top3(bing, t)) C[7]++; }
   if (pk !== "probe") {
     RKC.set(rkNorm(q), { k: t.k, key: t.key, dg, t: Date.now() });
-    if (RKC.size > 40) RKC.delete(RKC.keys().next().value);
   }
   try { ctrSave(); } catch {}
 };
