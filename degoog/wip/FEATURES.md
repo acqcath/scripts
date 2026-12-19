@@ -166,6 +166,13 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 
 ## Reports and self-checks
 
+### 20b. Result types gallery (task 147)
+- Does: Settings > Result types opens a page showing every kind the Web tab draws (folds, sitelinks, boxes, rows, AI answer, cards, At a glance) with made-up results, each inside a results page and alone at the same size.
+- Always true: it is degoog's real page and our real page code (only the searches and plugin answers are samples); nothing is searched, sent or kept (storage writes stay in the page); every kind shows whatever the Settings switches say.
+- Where: `files/demo.js :: ` `files/server/22-demo.js :: galleryPage` `files/inline.js :: demoGate`
+- Guard: `test/gallery.test.js :: is drawn from its sample pack` `test/gallery.test.js :: the page lists every sample pack`
+- Gap: none
+
 ### 21. Flags (what's wrong with these results?)
 - Does: the ⚑ sends a report with the screen as text and a drawn picture; a "fixed" note shows once when degoog is next opened.
 - Always true: no count and no send link; a report is sent at once and survives a restart (outbox); a fixed note is told once, wherever opened first; signed feed posts verify.

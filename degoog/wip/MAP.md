@@ -626,7 +626,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :150
   - `globalThis.__ctStatusSoon` :151
 
-## server/12-routes.js (696 lines)
+## server/12-routes.js (703 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -673,17 +673,18 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/aiimg` :477
   - route `/seo` :487
   - route `/history` :498
-  - route `/import` :508
-  - route `/delete` :514
-  - route `/refind` :520
-  - route `/rec` :526
-  - route `/prefs` :531
-  - route `/spd` :537
-  - route `/rkp` :543
-  - route `/perf` :549
-  - route `/learn` :565
-  - route `/yt` :578
-  - route `/hd` :588
+  - route `/gallery` :504
+  - route `/import` :514
+  - route `/delete` :520
+  - route `/refind` :526
+  - route `/rec` :532
+  - route `/prefs` :537
+  - route `/spd` :543
+  - route `/rkp` :549
+  - route `/perf` :555
+  - route `/learn` :571
+  - route `/yt` :584
+  - route `/hd` :594
 
 ## server/13-eval.js (215 lines)
   - `_evalUrls` :23
@@ -859,6 +860,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `l134Run` :77
   - `l134Kick` :90
   - `l134Status` :95
+
+## server/22-demo.js (39 lines)
+  - `galleryPage` :14
+  - `set` :36
 
 ## page/01-base.js (305 lines)
   - `bridgeReq` :3
@@ -1567,9 +1572,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `each` :14
   - `cand` :24
 
-## inline.js (290 lines)
+## inline.js (295 lines)
   - `put` :12
-  - `cssTag` :110
+  - `cssTag` :115
 
 ## safeoff.js (150 lines)
   - `wikiHits` :45
@@ -1588,6 +1593,8 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 ## bridge.js (29 lines)
   - `decode` :9
   - `call` :11
+
+## demo.js (221 lines)
 
 ## custom.css (1519 lines)
 - Catppuccin Mocha colors :1
