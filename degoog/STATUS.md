@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 01:39 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 01:44 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -10,7 +10,6 @@ Nothing.
 
 - Task 120: AUDIT FIX 11/11, the rest: U11, P3, reproduce-then-fix the medium-confidence list under section 2, docs…. Started Sat 01:39 ET, done by about Sat 01:56 ET.
 - Task 138: [audit] ctl.sh + PC feed: flag a dead PC job. Dec 11-19 job.ps1 failed to parse (line 264 missing ')', fixed…. Started Sat 01:23 ET, done by about Sat 01:40 ET.
-- Task 128: Task 122 follow-up: can At a Glance and AI Summary go off? Probe in a headless run of the real degoog page…. Started Sat 01:22 ET, done by about Sat 01:40 ET.
 
 ## Queued next
 
@@ -34,13 +33,13 @@ Nothing.
 ## Shipped (newest first)
 
 - Sat 01:40 ET · v368 · task 82: feed v368 spd.pred web|pc n67, web|phone n54: (a) no class has mRate>=0.9 with shMean>8 (pc num 1/0px, long 1/5px; phone name 0.85/47px, its shMean counts unpredicted offsets, tPred 13/43); (b) top…
+- Sat 01:38 ET · v370 · task 128: At a Glance off in safeoff.js: real-degoog headless probe on vs off kept #at-a-glance, our cards and store slots in it; dropped its per-search page fetch. AI Summary stays on: settings already ours…
 - Sat 01:31 ET · v369 · task 119: B10: one gen.list checked by build.py, silent duplicate sameness check dropped (check.sh render-same runs it, M2 was already check.sh); U10: build.py bundles core/answers rules with bun build instead…
 - Fri 17:20 ET · v368 · task 136: cost $0.47 sonnet-5-5, 18 req, 40% before first edit
 - Fri 17:04 ET · v367 · task 135: PC probe for task 134: server/21-llm134.js + setup.sh loop, feed probe.m134; Inkling 2 Mini and Qwen4-35B-A3B on the 20 recorded prompts; task 134 now waits on probe.m134.st=done
 - Fri 16:58 ET · v366 · task 118: U12: palette literals to tokens, one source-line rule, --ct-desc-pc/phone merged into --ct-b, one primary pill, glance extra rows marked in JS; P5 measured: custom.css 146549 -> 146190 B, minified…
 - Fri 12:20 ET · v365 · task 117: dead lane's conflicts resolved; U8 part: one resultUrl(el) replaces 17 copies, qRaw()/curQ() replace 11 location-q parses; behaviour unchanged, 374 pass
 - Fri 14:58 ET · v364 · task 130: cost $0.78 sonnet-5-5, 39 req, 26% before first edit
-- Fri 14:42 ET · v363 · task 123: own OpenAI-compatible AI client as Settings fields aiBase/aiModel/aiKey/aiTimeout, no thinking, replaces reading ai-summary's provider code; panel/prompt/installer-off split to task 132
 
 ## PC
 
