@@ -32,67 +32,30 @@ print('custom.min.css', len(_c), 'chars')
 # CT_FIXED so the installed version can tell you once that your report's fix is in
 import json
 fixed = json.load(open('files/fixed.json', encoding='utf-8')) if os.path.exists('files/fixed.json') else {}
-# The server asks the glance card's data with the results (v140), for the same names the page asks: answers.js's own
-# kpQuery and its word lists, copied in (one source of truth)
-_a = open('files/answers.js', encoding='utf-8').read()
-_m = re.search(r'^const KP_NOT = .*?^export const kpQuery = .*?^};\n', _a, re.M | re.S)
-assert _m, 'kpQuery not found in answers.js'
-kpq = _m.group(0)
-# Anti-SEO verdict (v156): core.js's own seoSure/seoVerdict, copied in so the page tests and the server share one rule
-_c = open('files/core.js', encoding='utf-8').read()
-_v = re.search(r'^export const seoSure = .*?\n^export const seoVerdict = .*?\n^export const betaGrid = .*?\n^export const betaAbove = .*?\n^export const betaGreater = .*?\n^export const betaDraw = .*?\n^export const median = .*?\n^export const quantile = .*?\n', _c, re.M | re.S)
-assert _v, 'seoVerdict not found in core.js'
-kpq += _v.group(0)
-_tf = re.search(r'^export const txtFold = .*?\n^export const txtWords = .*?\n', _c, re.M | re.S)
-assert _tf, 'txtFold not found in core.js'
-kpq = _tf.group(0) + kpq
-# Personalized order (M3): answers.js's "same meaning" word rule (a re-search in other words), copied in
-_w = re.search(r'^const MEAN_STOP = .*?\n^const meanFold = .*?\n^const meanWords = .*?\n', _a, re.M | re.S)
-_s = re.search(r'^export const sameMeaning = .*?^};\n', _a, re.M | re.S)
-assert _w and _s, 'sameMeaning not found in answers.js'
-kpq += _w.group(0) + _s.group(0)
-# v194: the card's thing read from the results (kpFromResults) and Wikipedia's primary-topic test (prim), copied in
-_r = re.search(r'^const KP_SITE = .*?^export const kpFromResults = .*?^};\n', _a, re.M | re.S)
-_p = re.search(r'^const prim = .*?\n', _a, re.M)
-assert _r and _p, 'kpFromResults/prim not found in answers.js'
-kpq += _r.group(0) + _p.group(0)
-# M6: the hand lists and listKinds, copied in for the side-by-side with the model's reading (server/06)
-_k = [re.search(r'^(?:export )?const %s = .*?\n' % n, _c, re.M) for n in ('FORUM_SITE', 'PAYWALL_SITES', 'SCHOLAR', 'SHOP', 'COMMERCE', 'PUZZLE', 'SOCIAL')]
-_l = re.search(r'^const kindHost = .*?^export const listKinds = .*?^};\n', _c, re.M | re.S)
-assert all(_k) and _l, 'listKinds not found in core.js'
-kpq += ''.join(x.group(0) for x in _k) + _l.group(0)
-# v207 (task 14): the site-search rule (navName/navDist), copied in for the ranking check (server/15-rk)
-_n = re.search(r'^export const navName = .*?^};\n^const lev = .*?^};\n^export const navDist = .*?^};\n', _c, re.M | re.S)
-assert _n, 'navName not found in core.js'
-kpq += _n.group(0)
-# task 88: the page's anti-SEO signs (core seoSigns: copies, stale "best 20XX" lists, the model's mass-produced verdict)
-# copied in, so the server applies anti-SEO once in its order (server/11 leadScore) and the page never reorders
-_g = [re.search(p, _c, re.M | re.S) for p in (r'^export const regDomain = .*?^};\n', r'^const MON = .*?\n', r'^const DATE_RE = .*?\n', r'^export const cleanSnippet = .*?^};\n', r'^export const titleKey = .*?\n\n', r'^const staleBest = .*?^};\n', r'^const PAPER_HOST = .*?\n', r'^const snipWords = .*?^};\n', r'^const overlap = .*?\n', r'^export const seoSigns = .*?^};\n')]
-assert all(_g), 'seoSigns parts not found in core.js'
-kpq += ''.join(x.group(0) for x in _g)
-# v216 (task 17): the dictionary rule (dictAsk/dictOff), copied in: server/11 drops dictionary pages for every tab
-_d = re.search(r'^export const DICT_SITE = .*?^export const dictOff = .*?^};\n', _c, re.M | re.S)
-assert _d, 'dictOff not found in core.js'
-kpq += _d.group(0)
-# v218 (task 21): the fixed fields per kind (CARD_KINDS/kindFacts), copied in: the server counts fills and tells the model
-# the same fields the page shows
-_f = re.search(r'^export const CARD_KINDS = .*?^export const kindFacts = .*?^};\n', _a, re.M | re.S)
-assert _f, 'CARD_KINDS/kindFacts not found in answers.js'
-kpq += _f.group(0)
-# v247 (task 56): chipText (+CHIP_MAX), copied in: the Images/Videos/News search carries the default pill's meaning
-_t = re.search(r'^const CHIP_MAX = .*?\n^export const chipText = .*?^};\n', _a, re.M | re.S)
-assert _t, 'chipText not found in answers.js'
-kpq += _t.group(0)
-# v256 (task 58): the question-frame words and the answer-page test (relWords..answers), copied in: server/11
-# answerFirst puts a "why is it called X" question's answer pages above the generic pages about X
-_q = re.search(r'^const relToks = .*?^export const answers = .*?^};\n', _c, re.M | re.S)
-_q0 = re.search(r'^const REL_STOP = .*?\n', _c, re.M)
-assert _q and _q0, 'REL_STOP / relToks..answers not found in core.js'
-kpq += _q0.group(0) + _q.group(0)
-# v282 (task 42): the AI answer's size rule (aiSize), copied in: the server tells the model the size the page reserved
-_z = re.search(r'^const AI_STEPS = .*?^export const aiSize = .*?^};\n', _c, re.M | re.S)
-assert _z, 'aiSize not found in core.js'
-kpq += _z.group(0)
+# The rules the server shares with the page (audit M10, task 119): `bun build` bundles these core.js/answers.js exports
+# with every helper they call (no hand-kept regex excerpts: a renamed or newly called helper is picked up by itself), wrapped
+# in one scope so only these names reach the server's modules (exported too: the tests import them from index.js). A name the server uses from core/answers goes in this list
+# (and gets `export` in its file); bun fails the build if a name is missing.
+SHARED = {
+    'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost listKinds '
+               'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly answerAsk answers aiSize',
+    'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText',
+}
+_entry = 'files/.shared-entry.js'
+open(_entry, 'w', encoding='utf-8').write(''.join(f'export {{ {", ".join(v.split())} }} from "./{f}";\n' for f, v in SHARED.items()))
+try:
+    with tempfile.TemporaryDirectory() as _d:
+        _r = subprocess.run(['bun', 'build', _entry, '--format=esm', '--target=bun', '--outfile', _d + '/s.js'], capture_output=True, text=True)
+        assert _r.returncode == 0, 'bun build of the shared rules failed:\n' + _r.stdout + _r.stderr
+        _b = open(_d + '/s.js', encoding='utf-8').read()
+finally:
+    os.remove(_entry)
+_x = re.search(r'^export \{([^}]*)\};\s*$', _b, re.M)
+assert _x, 'bun output has no export block'
+_pairs = [p.strip().split(' as ') for p in _x.group(1).split(',') if p.strip()]
+_ret = ', '.join(p[0] if len(p) == 1 else f'{p[1]}: {p[0]}' for p in _pairs)
+_b = re.sub(r'^// @bun\n', '', _b[:_x.start()])
+kpq = ('export const { ' + ', '.join(p[-1] for p in _pairs) + ' } = (() => {\n' + _b.rstrip('\n') + '\nreturn { ' + _ret + ' };\n})();\n')
 server = ('// clean-titles server plugin: GENERATED by build.py from files/server/NN-*.js (edit those, not this file)\n'
           + f'const CT_FIXED = {json.dumps(fixed, sort_keys=True)};\n' + kpq + cat('server'))
 open('files/index.js', 'w', encoding='utf-8').write(server)
@@ -156,3 +119,8 @@ try:
         _sp.Popen(['sh', 'lane.sh', 'beat'], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, start_new_session=True)
 except Exception:
     pass
+# audit M1 (task 119): gen.list is the ONE list of generated files (release.sh settles rebase conflicts in them by rebuilding,
+# lane.sh resume leaves them out). Every file this script writes must be on it, so a new output can't drift off the list.
+_gen = open('gen.list', encoding='utf-8').read().split()
+_miss = [p for p in re.findall(r"^\s*open\('([^']+)', 'w'", open(__file__, encoding='utf-8').read(), re.M) if not p.startswith('files/.') and 'degoog/wip/' + p not in _gen]
+assert not _miss, f'gen.list lacks generated file(s) {_miss}: add them (degoog/wip/<path>)'

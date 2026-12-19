@@ -39,7 +39,7 @@ R=acqcath/scripts; STALE=30
 gd=$(git rev-parse --absolute-git-dir) || exit 1; cf="$gd/lane-claim"; nf="$gd/lane-note"
 tf="$gd/lane-task"; sf="$gd/lane-split"; chf="$gd/lane-changed"   # v215: task text at claim/ack, split tasks, last seen change
 top=$(git rev-parse --show-toplevel)
-GEN="degoog/wip/MAP.md degoog/wip/files/index.js degoog/wip/files/ct-page.js degoog/install.ps1"
+GEN=$(cat "$top/degoog/wip/gen.list" 2>/dev/null)   # audit M1: the one generated-files list (build.py checks it)
 now=$(date -u +%s)
 mins() { t=$(date -u -d "$1" +%s 2>/dev/null) || { echo 999; return; }; echo $(( (now - t) / 60 )); }
 fetch_main() { git fetch -q --depth=1 origin main 2>/dev/null || git fetch -q origin main || exit 1; ms=$(git rev-parse FETCH_HEAD); }
@@ -112,11 +112,13 @@ next_task() {
     echo "${f%%:*}"; return 0
   done
 }
-# task 61: merge PR $1 (branch $2); 0 = merged and main's merge commit holds this checkout's version of files $3
+# task 61: merge PR $1 (branch $2); 0 = merged (msha = main's merge commit). The one PR merge of lane.sh (add, note, claim;
+# audit M11). A merged head branch is deleted by GitHub ("Automatically delete head branches" is on: audit M12); a PR that
+# did not merge is closed and its branch delete tried (cloud chats may be refused: harmless).
 merge_pr() {
   mr=$(gh api -X PUT "repos/$R/pulls/$1/merge" -f merge_method=squash --jq '"\(.merged) \(.sha)"' 2>/dev/null) || { sleep 8; mr=$(gh api -X PUT "repos/$R/pulls/$1/merge" -f merge_method=squash --jq '"\(.merged) \(.sha)"' 2>/dev/null); }
   case "$mr" in "true "?*) ;; *) gh api -X PATCH "repos/$R/pulls/$1" -f state=closed >/dev/null 2>&1; gh api -X DELETE "repos/$R/git/refs/heads/$2" >/dev/null 2>&1; return 1;; esac
-  gh api -X DELETE "repos/$R/git/refs/heads/$2" >/dev/null 2>&1; msha=${mr#true }; return 0
+  msha=${mr#true }; return 0
 }
 # task 61: the next free task number on main: above every "N. " task and every "task N" NEXT.md names
 next_free() { git show "$ms:degoog/wip/NEXT.md" | { grep -oE '^[0-9]{1,3}\. |[Tt]asks? [0-9]{1,3}\b' || true; } | grep -oE '[0-9]+' | sort -n | tail -1 | awk '{print $1+1} END{if(NR==0)print 1}'; }
@@ -189,13 +191,10 @@ claim)
   rm -rf "$tmp"
   git -c push.negotiate=true push -q origin "$c:refs/heads/$br" 2>/dev/null || { echo "lane: claim push failed (push access? add_repo first)"; exit 1; }
   pr=$(gh api "repos/$R/pulls" -f title="degoog NEXT: claim task $n" -f head="$br" -f base=main -f body="Claim (lane.sh)." --jq .number) || exit 1
-  ok=$(gh api -X PUT "repos/$R/pulls/$pr/merge" -f merge_method=squash --jq .merged 2>/dev/null) || { sleep 8; ok=$(gh api -X PUT "repos/$R/pulls/$pr/merge" -f merge_method=squash --jq .merged 2>/dev/null); }
-  if [ "$ok" != true ]; then
+  if ! merge_pr "$pr" "$br"; then
     # another chat's claim merged first (same line changed): theirs wins
-    gh api -X PATCH "repos/$R/pulls/$pr" -f state=closed >/dev/null 2>&1; gh api -X DELETE "repos/$R/git/refs/heads/$br" >/dev/null 2>&1
     echo "lane: another chat claimed task $n at the same time: stop, change nothing"; exit 9
   fi
-  gh api -X DELETE "repos/$R/git/refs/heads/$br" >/dev/null 2>&1
   printf '%s|%s\n' "$n" "$stamp" > "$cf"; rm -f "$nf.lines" "$sf" "$chf"
   git show "$ms:degoog/wip/NEXT.md" | sed -n 's/^\([0-9]*\)\. .*/\1/p' > "$gd/lane-nums"   # task 61: ack split takes only newer tasks
   task_text "$n" > "$tf"   # v215: what this lane works on; check/save/release compare main's text with it
