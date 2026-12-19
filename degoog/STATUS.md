@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 01:55 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 01:57 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,13 +8,13 @@ Nothing.
 
 ## Running now
 
+- Task 127: AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…. Started Sat 01:57 ET, done by about Sat 02:13 ET.
 - Task 132: AI Summary panel replacement (task 123 part 2; v363 shipped our own OpenAI-compatible client in Settings:…. Started Sat 01:45 ET, done by about Sat 02:01 ET.
 
 ## Queued next
 
 - **all** · task 139 (ready): Reports that reached an already-shipped reports chat (rule 000; searches left out, ids below go in…
 - **all** · task 140 (ready): More reports that reached the already-shipped chat session_01F1Z6BAf4CApk3D3wwtWCQi (see task 139 (h);…
-- **audit** · task 127 (ready): AUDIT FIX 5b/11, cleanup rest: R5 (answers.js snippet picker block etc), R6 (custom.css dead classes), R7…
 - **audit** · task 129 (ready): AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…
 - **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
 - **audit** · task 141 (ready): AUDIT FIX 10b (rest of task 119, which shipped M1 M4 M10 M11 M12 M18 M20 M21): M19 one three-route reader…
@@ -42,7 +42,7 @@ Nothing.
 
 ## PC
 
-Last status post Sat 01:50 ET, version v371.
+Last status post Sat 01:56 ET, version v372.
 
 ## Measurements
 
