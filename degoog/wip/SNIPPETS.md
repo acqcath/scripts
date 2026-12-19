@@ -27,7 +27,7 @@ How to use this page: build exactly what it shows. Section C/D/E of the 2026-12-
 
 2026-12-05 (Alex, word for word): "no i think what we decided was that it would be at the bottom of the page and would only show if there were too few results. what the fuck happened to that"
 => Folded results never appear mid-list (no per-batch rows). The folded row sits at the bottom of the page and shows only when there are too few results: when endless scroll reaches the real end (the engines have no more pages), the row "n folded · off-topic, duplicates" appears there; one tap restores them in place. While more pages keep loading, it never shows.
-(Built today, v189: unrelated results fold at each batch's end under "N unrelated results", HANDOFF.md "Relevance (17:5x)". The build changes that to the rule above.)
+(Built today, v189: unrelated results fold at each batch's end under "N unrelated results", HANDOFF.md "Relevance (17:5x)" (cut: `git show 8feb427:degoog/wip/HANDOFF.md`). The build changes that to the rule above.)
 
 2026-12-07 (Alex, word for word, v206 screenshots of `something` at ~870 and ~1270 px): "i cant lie this shit is still ugly as fuck"; on Related searches (`something borrowed blooms`): "not sure if i really need this or whether its in a helpful place"; 06:4x (phone, `ecoflow river3`): "all of the snippets look ugly as hell. and does it really need to say at a glance every time"
 => Built v210 (NEXT task 13): the top box has no header (no "At a glance"/"From ..." label; screen readers keep it), no Wikipedia paragraph and no summary that only repeats the facts; facts are one aligned list (labels capitalized, filler words like "currently" out of values); the what-it-is line is Wikidata's description made short ("Song by George Harrison"); meaning and related chips fade at the side that has more instead of being cut mid-word; Related searches = one compact row at the end of page 1 (kept or dropped from status `rel`, GATE v210); dictionary pages fold unless the search asks about the word (a one-word search no longer counts as asking); only result titles are link blue; list tabs centre the column on wide windows.
@@ -462,7 +462,7 @@ Alex (2026-12-10): "also maybe 1200 should be 1.2k instead smth like that. 10348
 - Counts on source lines (citations, forum comments): under 1,000 as is; 1,000-9,999 one decimal ("1.2k", "2k" not "2.0k"); 10,000+ whole thousands ("10k"); millions "1.4M".
 - Mockups: phone tab row is a swipe row (upstream #results-tabs overflow-x:auto), ⚑ and gear sit in the header, not in the tab row.
 
-2026-12-10: Round 3 APPROVED (Alex: "i loike it. just implement everything now and make sure its fast as fuck"). Build brief: wip/ROUND3-BUILD.md.
+2026-12-10: Round 3 APPROVED (Alex: "i loike it. just implement everything now and make sure its fast as fuck"). Build brief: wip/ROUND3-BUILD.md (cut: `git show b5ded46:degoog/wip/ROUND3-BUILD.md`).
 
 ## Round 4 (2026-12-10): top box rethink, APPROVED by Alex 2026-12-10 with the changes in 4.5 below (NEXT task 74; boards = artifact "Top box round 4", link at the end of this section)
 Alex, word for word: "keep rethinking the snippet seriously. it needs to be better and right now theyre not all answering what i actually need from them"; "idk why the AI thing is 4 lines"; "speed and reliability and best results, accurate, well sourced, relevant, something i actually want to know".

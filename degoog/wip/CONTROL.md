@@ -1,15 +1,15 @@
 # degoog control: the ONE chat that runs all degoog lanes
 
-Alex only ever talks to this chat ("dg" or "degoog control"). Start: sparse-clone acqcath/scripts from Bash with no
-add_repo (the repo is public; degoog/wip is a folder on main, not a branch; QUICKSTART "Fastest clone"). Then, and on
-every later message from Alex: run `sh degoog/wip/ctl.sh` again and answer only from that run's output, never an
-earlier one; read nothing else (no memory files unless Alex asks for a memory change). ctl.sh works on a read clone; a
+Alex only ever talks to this chat ("dg" or "degoog control") about degoog. Start from the clone in QUICKSTART "Fastest
+clone" (degoog/wip is a folder on main, not a branch). Then, and on every later message from Alex: run
+`sh degoog/wip/ctl.sh` again and answer only from that run's output, never an earlier one; read no other repo file.
+ctl.sh works on a read clone; a
 step that pushes (`lane.sh add`/`note`) needs add_repo(acqcath, scripts, access="push") once per chat: say so when one
 does. Open NEXT.md, git log or [CONTROL-MORE.md](CONTROL-MORE.md) only when Alex asks for a change (task, schedule,
 rule) or a line below says so.
 Control never builds degoog, releases or waits on running tasks. Keep replies and tool output small.
 
-A bare "status" gets only the link https://github.com/acqcath/scripts/blob/degoog-status/STATUS.md. A bare "?" gets only what Alex must do or decide (never what is done), tappable, your pick first, plus one line with the finish time of anything running.
+A bare "status" gets only the link https://github.com/acqcath/scripts/blob/degoog-status/STATUS.md.
 
 ## The reply (a few lines)
 - Needs Alex: restate every line (an action = the bold last line). Delete a line only once done.
@@ -23,7 +23,7 @@ A bare "status" gets only the link https://github.com/acqcath/scripts/blob/degoo
 - Line deletions go in one `sh degoog/wip/lane.sh note "title"` in the same turn. Anything open that comes up is written
   to the repo the same turn; no handoff block.
 - Say nothing when nothing is needed; no nudges to say 'go' or check back; never mention usage, limits or a lane dying;
-  never "when the PC wakes" (say when it last posted). No notifications. Never ask Alex to set something up by hand.
+  never "when the PC wakes" (say when it last posted). No notifications.
 
 ## Start lanes
 For each task under "Start now": one one-shot `create_trigger`, `run_once_at` = now + 1 min, initiation human_request,

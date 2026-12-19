@@ -32,18 +32,6 @@ Read first: PRINCIPLES.md, SNIPPETS.md (his earlier decisions).
   important". Opened "N from facebook.com" fold shows both "Hide 1 from facebook.com" and "Show less" (same job): one
   control per action, everywhere something folds or expands. Design quality outranks shipping anything.
 
-## How we design (Alex, 2026-12-07; replaces the earlier approval gate and visual-only test)
-Alex: "i also want u to just make the best choice. the real emphasis is that the way u design things (not just visually,
-this is a super important distinction) plays a much larger role for bigger stuff and a smaller role in bug fixing"
-**Design is deciding how a thing should work** (what it does, when and why, how it behaves and fails, how it's built, and
-how it looks). **Its weight grows with how much the decision shapes the result and how costly a wrong one is.**
-- Big (new feature, an area that feels bad, something many parts rest on): start from what Alex is trying to do, compare
-  real alternatives incl. removing it, think through edge cases and how it fits everything else, probe the shakiest
-  assumption (GATE.md), then build.
-- Small (bug, typo, minor tweak): fix the real cause, check it fits the rest, ship.
-- A bug that comes from a bad design is design work, sized to the design, not the symptom.
-Make the best choice yourself and build it; no approval step. Alex judges the result and their feedback revises it.
-
 ## Decided (v229, 2026-12-08; Claude's calls, Alex: "make the best calls, and build them")
 - Top box shows a card only when the search names its subject (core namesIt: most of the search's words are in the card, or all of the card name's words are in the search, or each holds half of the other). No "its page is about the search" fallback (that is how the goggles paper got in).
 - The glance "word" card (dictionary-like) only when the search asks what a word means.
