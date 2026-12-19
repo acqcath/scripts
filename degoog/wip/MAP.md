@@ -328,7 +328,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `gspBacked` :783
   - `meantSwap` :812
 
-## server/08-vision.js (205 lines)
+## server/08-vision.js (222 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -341,19 +341,20 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `ctxWalk` :108
   - `ctxFor` :116
   - `meanScores` :130
-  - `bodyOf` :145
-  - `selfUrl` :149
-  - `qOf` :151
-  - `jsonOut` :152
-  - `stripT` :159
-  - `sentences` :160
-  - `doiPrefixOf` :164
-  - `doihLoad` :170
-  - `doihSave` :171
-  - `doiLanding` :172
-  - `doiHostAsk` :178
-  - `favFor` :192
-  - `doiNames` :196
+  - `meanNear` :147
+  - `bodyOf` :162
+  - `selfUrl` :166
+  - `qOf` :168
+  - `jsonOut` :169
+  - `stripT` :176
+  - `sentences` :177
+  - `doiPrefixOf` :181
+  - `doihLoad` :187
+  - `doihSave` :188
+  - `doiLanding` :189
+  - `doiHostAsk` :195
+  - `favFor` :209
+  - `doiNames` :213
 
 ## server/09-flags.js (351 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -529,7 +530,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `aiwPoll` :167
   - `aiwStatus` :174
 
-## server/11-rank.js (709 lines)
+## server/11-rank.js (739 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -579,23 +580,25 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `engStatus` :487
   - `ctResults` :493
   - `ctResults0` :498
-  - `kpMake` :554
-  - `kpbPut` :564
-  - `kpbPend` :569
-  - `kpbOpen` :574
-  - `kpBundle` :577
-  - `meanSeed` :588
-  - `meanKey` :589
-  - `meanFor` :590
-  - `meanQual` :605
-  - `globalThis.__ctQ` :619
-  - `globalThis.__ctPre` :622
-  - `fixWith` :638
-  - `prbPut` :650
-  - `prodBundle` :651
-  - `prodWith` :656
-  - `relBundle` :670
-  - `rankPart` :676
+  - `meanDrop` :562
+  - `meanCut` :575
+  - `kpMake` :584
+  - `kpbPut` :594
+  - `kpbPend` :599
+  - `kpbOpen` :604
+  - `kpBundle` :607
+  - `meanSeed` :618
+  - `meanKey` :619
+  - `meanFor` :620
+  - `meanQual` :635
+  - `globalThis.__ctQ` :649
+  - `globalThis.__ctPre` :652
+  - `fixWith` :668
+  - `prbPut` :680
+  - `prodBundle` :681
+  - `prodWith` :686
+  - `relBundle` :700
+  - `rankPart` :706
 
 ## server/12-routes.js (842 lines)
   - `statusNow` :7
@@ -1328,7 +1331,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :776
   - `aiSize` :786
 
-## answers.js (1554 lines)
+## answers.js (1580 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :2
   - `fmtNum` :11
   - `exact` :24
@@ -1444,28 +1447,29 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `prim` :1252
   - `chipText` :1257
   - `meaningSwitch` :1272
-  - `sameMeaning` :1303
-  - `meaningTyped` :1315
-  - `meaningRow` :1319
-  - `visualQ` :1334
-  - `deeplUrl` :1339
-  - `answer` :1349
-  - `qaStem` :1361
-  - `qaAbout` :1362
-- **Right expectations before anything loads (task 76)** :1369
-  - `predClass` :1377
-  - `predPick` :1387
-  - `dictQuery` :1421
-  - `pkgQuery` :1445
-  - `pkgAgo` :1459
-  - `pkgAnswer` :1461
-  - `fltQuery` :1479
-  - `fltMs` :1495
-  - `fltClock` :1497
-  - `fltLate` :1498
-  - `fltAnswer` :1500
-  - `recipesAnswer` :1532
-  - `dictAnswer` :1542
+  - `meanOther` :1308
+  - `sameMeaning` :1329
+  - `meaningTyped` :1341
+  - `meaningRow` :1345
+  - `visualQ` :1360
+  - `deeplUrl` :1365
+  - `answer` :1375
+  - `qaStem` :1387
+  - `qaAbout` :1388
+- **Right expectations before anything loads (task 76)** :1395
+  - `predClass` :1403
+  - `predPick` :1413
+  - `dictQuery` :1447
+  - `pkgQuery` :1471
+  - `pkgAgo` :1485
+  - `pkgAnswer` :1487
+  - `fltQuery` :1505
+  - `fltMs` :1521
+  - `fltClock` :1523
+  - `fltLate` :1524
+  - `fltAnswer` :1526
+  - `recipesAnswer` :1558
+  - `dictAnswer` :1568
 
 ## ctcheck.js (245 lines)
   - `row` :8

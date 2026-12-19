@@ -1,5 +1,5 @@
-// clean-titles v376
-const CT_VER = "v376";
+// clean-titles v377
+const CT_VER = "v377";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2092,6 +2092,32 @@ const meaningSwitch = (q, alts, texts, ms) => {
   if (scored) chips.sort((x, y) => y.sc - x.sc);
   return chips.length >= 2 ? chips : null;
 };
+// ⚑ 1797665350225 (Alex 2026-12-19, "hello": "the search should be already on the default meaning ... adeles thing
+// shouldnt show up ... unless i actually click the appropriate pill"): while the plain search (= the default pill) is
+// on, a result that is ANOTHER pill's meaning is dropped; tapping that pill is the way to it. Two signals must agree:
+// its meaning vector is closest to that other meaning (`near[i]`, server/08 meanNear; null = /embed down: words alone)
+// AND it names that meaning's own words (description, label, chip; minus the search's and any word two meanings share)
+// and none of the default's. A result about none of the meanings (a magazine called Hello) names no one's own words
+// and stays. Default = the row's first pill (meaningRow: highest share, ties = Wikipedia's primary topic, then order).
+// Returns the indexes of `texts` to drop.
+const meanOther = (q, alts, ms, texts, near) => {
+  const out = new Set();
+  if (!Array.isArray(alts) || alts.length < 2 || !ms || !alts.every((a) => typeof ms[a.id] === "number")) return out;
+  const qw = meanWords(q);
+  const sets = alts.map((a) => { const w = meanWords(`${a.desc || ""} ${a.label || ""} ${chipText(a)}`); for (const x of qw) w.delete(x); return w; });
+  const count = new Map();
+  for (const w of sets) for (const x of w) count.set(x, (count.get(x) || 0) + 1);
+  const own = sets.map((w) => [...w].filter((x) => count.get(x) === 1));
+  const def = alts.map((a, i) => i).sort((i, j) => ms[alts[j].id] - ms[alts[i].id] || prim(alts[j]) - prim(alts[i]) || i - j)[0];
+  (texts || []).forEach((t, i) => {
+    const w = meanWords(t), hit = own.map((ws) => ws.some((x) => w.has(x)));
+    if (hit[def]) return;
+    const n = near && typeof near[i] === "number" ? near[i] : -1;
+    const other = n >= 0 ? (n !== def && hit[n]) : hit.filter(Boolean).length === 1;
+    if (other) out.add(i);
+  });
+  return out;
+};
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
 // the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
 // again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
@@ -2347,7 +2373,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses

@@ -142,6 +142,23 @@ export const meanScores = async (kp, rs) => {
   const pri = al.map((a) => (prim(a) ? 1 : 0)), tot = docs.length + pri.reduce((x, y) => x + y, 0);
   return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
 };
+// ⚑ 1797665350225: for each text, the index of the meaning its vector is closest to (the same texts per meaning as
+// meanScores, so the already-embedded ones come from memory); null when /embed is down or slower than `ms`
+export const meanNear = async (kp, texts, ms = 1500) => {
+  const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
+  if (!alts || alts.length < 2 || !texts.length) return null;
+  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
+  const mt = alts.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const e = await embFor([...mt, ...texts], ms);
+  if (!e || e.slice(0, mt.length).some((x) => !x)) return null;
+  const mv = e.slice(0, mt.length).map(f16);
+  return e.slice(mt.length).map((x) => {
+    if (!x) return null;
+    const d = f16(x); let b = 0, bs = -Infinity;
+    mv.forEach((m, i) => { const s = dot(d, m); if (s > bs) { bs = s; b = i; } });
+    return b;
+  });
+};
 const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
 // audit U5 (SB30, SB38; task 129): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
 // first Q_MAX characters, the same cut the results hook keys its bundles by (11-rank: slice(0, 300)), so /kp and the

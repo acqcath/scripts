@@ -39,7 +39,7 @@ fixed = json.load(open('files/fixed.json', encoding='utf-8')) if os.path.exists(
 SHARED = {
     'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost listKinds '
                'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly answerAsk answers aiSize',
-    'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText',
+    'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText meanOther',
 }
 _entry = 'files/.shared-entry.js'
 open(_entry, 'w', encoding='utf-8').write(''.join(f'export {{ {", ".join(v.split())} }} from "./{f}";\n' for f, v in SHARED.items()))
