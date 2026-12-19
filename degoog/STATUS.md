@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 09:03 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 09:20 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 PC last posted Sat 09:01 ET, version v379.
 
@@ -10,7 +10,7 @@ Nothing.
 
 ## Running now
 
-- Task 140: More reports that reached the already-shipped chat session_01F1Z6BAf4CApk3D3wwtWCQi (see task 139 (h);…. Started Sat 09:02 ET, done by about Sat 09:11 ET.
+Nothing running.
 
 ## Queued next
 
@@ -29,6 +29,7 @@ Nothing.
 
 ## Shipped (newest first)
 
+- Sat 09:10 ET · v380 · task 140: (a) ⚑ chips one radio choice, Brainstorm default, server flagCats one value (stale page: both/none = fix); (b) CT.redditTitle one rule for rows and tiles, tiles show 'reddit.com · r/x', CT.fixQuotes;…
 - Sat 08:34 ET · v379 · task 139: (a) every 'more' control one quiet 13px gray text + chevron (folds, AI Show more, shaped answer's Show more now under its text: no overlap li/button); a result with sitelinks keeps its leftovers as…
 - Sat 02:43 ET · v378 · task 133: U6 core 'Dates in words' dayDiff/relDate/ageShort/ageLong; pkgAgo, spDay, answers' own dayDiff and page ago on it: news/forum dates now read like snippet and video dates, pkg '8 weeks' -> '1 month';…
 - Sat 02:35 ET · v377 · reports (⚑ 1797665350225 "hello" default pill showed Adele…: default meaning pill is a real filter: another pill's results drop on every tab and endless-scroll page when their meaning vector is closest to it AND they name its own words; unrelated results stay;…
@@ -36,7 +37,6 @@ Nothing.
 - Sat 02:07 ET · v375 · task 144: STATUS.md: dead-PC-job / no-post line atop Needs you + PC last post time and version under Updated; one shared check status.job_dead, ctl.py words it
 - Sat 02:03 ET · v374 · task 127: R5: answers.js quote pickers featuredSnippet/leadSnippet/snipMarks/storePage + meaningPick/meaningOrder/kpLine, core varietyOrder/doiPublisher/upsValid/isbnValid/questionStyle/capSites, server/08…
 - Sat 01:54 ET · v373 · task 132: AI spot = our own streamed /aiw box, ai-summary off by safeoff, aiStatus reads only our model; the task's "sources row" not built: SNIPPETS D3 Alex "just have sources"; first-words/fail now counted…
-- Sat 01:51 ET · v372 · task 120: P3: net() byte cap before reading, typo suggestions 2 s budget + shared in-flight + 10 min empty cache + DuckDuckGo backoff, 2-letter typo search 150-290 -> ~15 ms and 'restraunt' now gets…
 
 ## PC
 
