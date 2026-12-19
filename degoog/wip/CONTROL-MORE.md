@@ -27,7 +27,7 @@ Usage limits (2026-12-10: a scheduled control run at the reset had to create lan
   restarted like an unclaimed task, the new chat's `lane.sh claim` takes it over. ctl.sh already applies this.
 - The PC's own notes (status feed `needsPc`: sign-in, watcher, AI down, failed lane start) leave by themselves once the
   PC sees the cause gone (`Clear-Note`): fix the cause, don't edit a file.
-- degoog/STATUS.md (GitHub rebuilds it on every push to main, zero tokens) is the same picture without a Claude reply.
+- STATUS.md on the `degoog-status` branch (GitHub rebuilds it on every push to main, zero tokens; task 143: off main) is the same picture without a Claude reply.
 
 ## Feed key (moved from CONTROL.md, size cap)
 The PC's status feed is public, so ctl.sh shows only posts signed by the PC's pinned key (FEED-PUB.md, task 111). If ctl.sh

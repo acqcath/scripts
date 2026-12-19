@@ -735,17 +735,15 @@ export const meantFrom = (q, rs, common = meantCommon) => {
 };
 // ===== Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe) =====
 // Read from the Startpage answer degoog already fetches through WARP (server/18 hands it over): no new request, no new
-// party, never a Google suggest endpoint. Startpage's answer layout isn't documented (and Startpage can't be reached
-// from the build sandbox), so the reader looks for a spelling node by name (spell / correct / did you mean: a key, or a
-// block's display_type) anywhere except inside the result lists, and keeps only a search close to the typed one (same
-// words but 1-3 changed, each close in letters or sound, or the same letters spaced differently). Status `typo`:
-// gn = Startpage page-1 answers read, g = with Google's correction, gk = where it was found (key names only, never
-// text: the feed is public), gsw = searches switched on it.
+// party, never a Google suggest endpoint. SA22 (task 143): the live feed (v353: g 5 of gn 100) found it in one place
+// only, render.presenter.regions.mainline, the block whose display_type starts "spellsuggest" (the guessing walk over
+// every key is gone). Its text fields are read and only a search close to the typed one is kept (same words but 1-3
+// changed, each close in letters or sound, or the same letters spaced differently). Status `typo`: gn = Startpage
+// page-1 answers read, g = with Google's correction, gk = the block's display_type, gsw = searches switched on it.
 // Evidence, never alone (gspBacked): Google corrects AND the results back the corrected words AND they don't use the
 // typed word. Never a word the web knows as typed: everyday words, words kept with "Search instead", words the results use.
 const GSP = new Lru(300); // norm(the search Startpage got) -> { to, t }
 const GSP_MS = 10 * 60000;
-const GSP_KEY = /spell|correct|did_?you_?mean|autocorrect/i;
 const GSP_TXT = /^(?:query|text|q|term|value|title|suggestion|corrected\w*|spelling\w*|display\w*|label|html)$/i;
 const gspOk = (qn, s) => {
   const t = norm(String(s).replace(/<[^>]*>/g, " ").replace(/&(?:\w+|#\d+);/g, " ").replace(/[^\p{L}\p{N}' -]+/gu, " "));
@@ -764,28 +762,18 @@ const gspOk = (qn, s) => {
 };
 export const gspFrom = (j, q) => {
   const qn = norm(q);
-  if (!qn || !j || typeof j !== "object") return null;
-  const found = [];
-  let n = 0;
-  const strs = (o, d, out) => {
+  const main = qn && j && j.render && j.render.presenter && j.render.presenter.regions && j.render.presenter.regions.mainline;
+  const blk = Array.isArray(main) && main.find((b) => b && typeof b.display_type === "string" && /^spellsuggest/i.test(b.display_type));
+  if (!blk) return null;
+  const out = [];
+  const strs = (o, d) => {
     if (d > 4 || out.length > 20) return;
     if (typeof o === "string") out.push(o);
-    else if (Array.isArray(o)) o.slice(0, 10).forEach((x) => strs(x, d + 1, out));
-    else if (o && typeof o === "object") for (const k of Object.keys(o).slice(0, 30)) if (typeof o[k] === "object" || GSP_TXT.test(k) || GSP_KEY.test(k)) strs(o[k], d + 1, out);
+    else if (Array.isArray(o)) o.slice(0, 10).forEach((x) => strs(x, d + 1));
+    else if (o && typeof o === "object") for (const k of Object.keys(o).slice(0, 30)) if (k !== "display_type" && (typeof o[k] === "object" || GSP_TXT.test(k))) strs(o[k], d + 1);
   };
-  const take = (o, at) => { const out = []; strs(o, 0, out); for (const x of out) found.push([x, at]); };
-  const walk = (o, d, path) => {
-    if (!o || typeof o !== "object" || d > 8 || ++n > 20000) return;
-    if (Array.isArray(o)) { for (const x of o.slice(0, 60)) walk(x, d + 1, path); return; }
-    if (typeof o.display_type === "string" && GSP_KEY.test(o.display_type)) { take(o, `${path}[${o.display_type.slice(0, 30)}]`); return; }
-    for (const k of Object.keys(o).slice(0, 80)) {
-      if (k === "results" && typeof o.display_type === "string") continue; // result text is never a spelling
-      if (GSP_KEY.test(k)) take(o[k], `${path}.${k}`);
-      else walk(o[k], d + 1, `${path}.${k}`);
-    }
-  };
-  walk(j, 0, "");
-  for (const [x, at] of found) { const to = gspOk(qn, x); if (to) return { to, at: at.replace(/[^\w.[\]-]/g, "").slice(0, 80) }; }
+  strs(blk, 0);
+  for (const x of out) { const to = gspOk(qn, x); if (to) return { to, at: blk.display_type.replace(/[^\w-]/g, "").slice(0, 40) }; }
   return null;
 };
 // server/18's Startpage (web, page 1) wrapper: the search as Startpage got it and its parsed answer

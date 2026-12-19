@@ -460,10 +460,10 @@ test("flag: the server saves a report sent twice only once, with the time it was
   const list = JSON.parse(fs.readFileSync(`${dir}/flags.json`, "utf8")).list.filter((f) => f.q === "once only");
   expect(list.length).toBe(1); expect(list[0].t).toBe(at);
 });
-test("flag: a Prefer/Lower/Hide tap while degoog is down is kept and saved by itself", async () => {
+test("flag: a Hide tap while degoog is down is kept and saved by itself", async () => {
   const url = "https://degoog.local/search?q=nike%20shoes", sent = [];
   const tap = async (win) => {
-    win.document.getElementById("results-list").insertAdjacentHTML("beforeend", '<div class="result-actions" data-host="nike.com"><div class="result-actions-menu"><div class="ct-seg"><button class="ct-seg-b" data-ct-site="lower">Lower</button></div></div></div>');
+    win.document.getElementById("results-list").insertAdjacentHTML("beforeend", '<div class="result-actions" data-host="nike.com"><div class="result-actions-menu"><div class="ct-seg"><button class="ct-seg-b" data-ct-site="hide">Hide</button></div></div></div>');
     win.document.querySelector(".ct-seg-b").click();
     await new Promise((r) => setTimeout(r, 30));
   };
@@ -472,7 +472,7 @@ test("flag: a Prefer/Lower/Hide tap while degoog is down is kept and saved by it
   await tap(a);
   expect(a.document.querySelector(".ct-seg-note")).toBe(null);
   const kept = a.localStorage.getItem("ct-outbox");
-  expect(JSON.parse(kept)[0].d).toEqual({ site: "nike.com", pref: "lower", was: false });
+  expect(JSON.parse(kept)[0].d).toEqual({ site: "nike.com", pref: "hide", was: false });
   await a.happyDOM.close();
   const b = new Window({ url });
   b.localStorage.setItem("ct-outbox", kept);

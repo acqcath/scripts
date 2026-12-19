@@ -2,7 +2,7 @@
 // ===== Site choices, People also ask, and search Tools =====
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
 // ===== Sites: Show / Hide, one rounded group in each result's menu =====
-// Stored in degoog's own block list (core SITE_SCORE), through degoog's Settings routes with your Settings sign-in, so
+// Stored in degoog's own block list, through degoog's Settings routes with your Settings sign-in, so
 // degoog applies it on the server on every tab. Task 88 (Alex 2026-12-11, ranking rework): your side is Hide only.
 // Prefer and Lower left the menu and the order; entries saved before stay in degoog's score list, unapplied
 // (reversible), and show here as Show.
@@ -77,7 +77,8 @@ const saveSite = async (site, pref, wasHidden) => {
       const w = await settingsFetch("/api/settings/field", { key: "domainBlockList", value: CT.unblockText(j.domainBlockList || "", site) });
       if (!w.ok) return bad(w);
     }
-    const r = await settingsFetch("/api/settings/domain-action", pref === "hide" ? { kind: "block", source: site } : { kind: "score", source: site, score: CT.SITE_SCORE[pref] });
+    if (pref !== "hide") return ""; // Show = the block line goes; a score line saved before task 88 stays as it was
+    const r = await settingsFetch("/api/settings/domain-action", { kind: "block", source: site });
     return r.ok ? "" : bad(r);
   } catch { return null; }
 };

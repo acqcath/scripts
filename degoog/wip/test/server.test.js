@@ -51,7 +51,7 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   cmd.configure({ sites: edited });
   await srv._sitesIdle();
   expect(lists.domainBlockList).toBe("/.*\\.spam\\..*/\nwww.example.org\nw3schools.com");
-  expect(lists.domainScoreList).toBe("wikipedia.org|40");
+  expect(lists.domainScoreList).toBe("wikipedia.org|40\nw3schools.com|-15"); // SA2: Hide/Show leave old score lines as they were
   expect(JSON.parse(stored["clean-titles-command"].sites).map((r) => r.site)).toEqual(["w3schools.com", "www.example.org"]);
   // A change made from a result's menu (lists changed elsewhere) reaches Settings through /sites, and a start-up
   // afterwards with the old stored rows would be stale -- but rows were refreshed, so nothing is undone
@@ -72,7 +72,9 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   cmd.configure({ sites: "{not json" });
   await srv._sitesIdle();
   expect(writes.length).toBe(n);
-  expect(srv.applySites("a.com\n", "b.com|5\n", { "b.com": "normal", "c.com": "lower" })).toEqual({ block: "a.com", score: "c.com|-40" });
+  expect(srv.applySites("a.com\n", "b.com|5\n", { "b.com": "normal", "c.com": "lower" })).toEqual({ block: "a.com\n", score: "c.com|-40" });
+  // SA2: Show (hide -> normal) edits the block list only; a score line saved before task 88 stays
+  expect(srv.applySites("a.com\nb.com", "a.com|40\nb.com|-15", { "a.com": "show", "c.com": "hide" })).toEqual({ block: "b.com\nc.com", score: "a.com|40\nb.com|-15" });
 });
 
 test("server: anti-SEO lowers a site with signs on most of 5+ searches; your choice wins and stops it", async () => {
@@ -1354,32 +1356,6 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
   expect(B._ll.indexOf(Math.max(...B._ll))).toBeGreaterThan(0);
   const u = { seen: 0, hits: 0 }; for (let i = 0; i < 20; i++) srv.seoStep(B, u, i >= 8);
   expect(srv.seoIs(B, u)).toBe(true);
-  // Page kinds: queued after a search, read at idle, never while a search is in flight (v183: no SEO judgment)
-  srv._seoReset();
-  const calls = [];
-  srv._setVis("http://fake");
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url, o) => { if (String(url).endsWith("/health")) return new Response("{}"); const b = JSON.parse(o.body); calls.push(b); return new Response(JSON.stringify({ s: b.docs.map((d) => (d.includes("farm") ? 0.9 : 0.1)) })); };
-  try {
-    const res = () => ({ results: [{ url: "https://farm.io/a", title: "Best x", snippet: "buy now" }, { url: "https://ok.org/b", title: "X explained", snippet: "how it works" }, { url: "https://p.io/i.jpg", title: "pic", snippet: "s", visual: true }] });
-    expect(srv.seoQueue(res())).toBe(2);
-    srv.seoBusy(1);
-    await srv.seoDrain();
-    expect(calls.length).toBe(0);
-    srv.seoBusy(-1);
-    await srv.seoDrain();
-    // M6's 7 kind calls (one per kind) for the same 2 results, no SEO call
-    expect(calls.length).toBe(7);
-    expect(calls.every((c) => c.docs.length === 2 && !/SEO/.test(c.tasks[0]))).toBe(true);
-    expect(srv.kindStatus().judged).toBe(2);
-    expect(Object.keys(srv.kindOf("https://farm.io/a")).sort()).toEqual(["forum", "news", "paper", "paywall", "puzzle", "shop", "social"]);
-    // side-by-side counts: "buy now"/"Best x" is COMMERCE by the list; the fake model says yes to farm.io for every kind
-    expect(srv.kindStatus().shop).toMatch(/^\d+\/\d+\/\d+$/);
-    expect(srv.listKinds("www.nytimes.com", "x")).toMatchObject({ paywall: true, paper: false });
-    expect(srv.listKinds("old.reddit.com", "x").forum).toBe(true);
-    expect(srv.seoMark).toBeUndefined();
-    expect(srv.seoQueue(res())).toBe(0);
-  } finally { globalThis.fetch = realFetch; srv._setVis("http://ct-vision:8077"); srv._seoReset(); }
   // Quick backs: a site you keep leaving quickly, more than your rate at its Google position predicts
   const L = [];
   let tm = 1e12;
@@ -1534,11 +1510,8 @@ test("v185: listed sites move down 8 places (task 88: once, on the server); no G
   const n = { results: [r("spam.com", null), r("x.org", null), r("y.org", null)] };
   expect(ix.googleLead(n)).toBe(false);
   expect(n.results.map((x) => x.url)).toEqual(["https://x.org/", "https://y.org/", "https://spam.com/"]);
-  // the base-rate arithmetic from the saved benchmark sites
-  fs4.mkdirSync(`${dir}/eval-data`); fs4.writeFileSync(`${dir}/eval-data/seo-bench-v2.json`, JSON.stringify({ i: 300, rows: [["spam.com", 1], ...Array.from({ length: 60 }, (_, i) => [`s${i}.org`, 0])] }));
-  expect(ix.seoListBase()).toEqual({ sites: "1/61", needLR: 1140, maxLR: 10 });
   expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1, 0, 0, 0, 0], moved: 4 });
-  ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
+  ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0;
 });
 
 test("v189: what you meant is read from the results; niche words the results use stay; Search instead keeps it", async () => {
@@ -1907,4 +1880,13 @@ test("server task 139: site: operator honored, Wikipedia asked directly", async 
   expect(await siteOnly(r3, "paris site:nowhere.example", {}, async () => ({ status: 0 }))).toBe(false);
   expect(r3.results.length).toBe(2);
   expect(await siteOnly({ results: travel.slice() }, "paris", {})).toBe(false);
+});
+
+test("task 143: nat counts the optional degoog card extensions installed next to the plugin (names only)", async () => {
+  const srv = await import("../files/index.js");
+  const fs5 = require("fs"), os5 = require("os"), path5 = require("path");
+  const root = fs5.mkdtempSync(path5.join(os5.tmpdir(), "ct-nat-"));
+  for (const d of ["clean-titles", "degoog-org-official-extensions-weather-command", "math-slot", "speedtest", "timer-command"]) fs5.mkdirSync(`${root}/${d}`);
+  expect(srv.natCards(`${root}/clean-titles`)).toEqual({ n: 2, ext: "degoog-org-official-extensions-weather-command,math-slot" });
+  expect(srv.natCards(`${root}/missing/x`)).toBe(null);
 });

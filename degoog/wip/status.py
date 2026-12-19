@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Zero-token status page (NEXT task 66): writes degoog/STATUS.md from NEXT.md, git and the status feed.
-Run by .github/workflows/degoog-status.yml on every push to main (no Claude involved). Stdlib only.
+"""Zero-token status page (NEXT task 66): writes STATUS.md from NEXT.md, git and the status feed.
+Run by .github/workflows/degoog-status.yml on every push to main (no Claude involved), which publishes it on the
+`degoog-status` branch (task 143: no longer committed to main). Stdlib only.
   python3 degoog/wip/status.py [--out FILE] [--no-net]   (from the repo root; needs git history for the ETA)"""
 import json, os, re, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +14,7 @@ NEXT = f"{ROOT}/degoog/wip/NEXT.md"
 TOPIC = "degoog-ct-status-8ad2948359f5"
 FEED = f"https://ntfy.sh/{TOPIC}/json?poll=1&since=12h"
 # task 65: lane chats get 403 on ntfy.sh, so the PC's probe measurements (probe.m75, m95, on the main topic or the
-# -stats parts) are copied here; a lane reads them in STATUS.md "## Measurements" after its claim PR regenerates it.
+# -stats parts) are copied here (STATUS.md "## Measurements"); lanes can also read the feed directly (ntfy.sh is allowed).
 STATS = "https://ntfy.sh/degoog-ct-status-8ad2948359f5-stats/json?poll=1&since=12h"
 ET = ZoneInfo("America/New_York")
 STALE = 30 * 60

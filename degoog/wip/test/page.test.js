@@ -260,7 +260,7 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   }
 });
 
-(HAS_RECS ? test : test.skip)("page: site choices in the result menu: one group of four, saved in degoog's lists, applied on the page", async () => {
+(HAS_RECS ? test : test.skip)("page: site choices in the result menu: Show / Hide, saved in degoog's block list, applied on the page", async () => {
   const calls = [];
   const lists = { domainBlockList: "example.org\nyoutube.com", domainScoreList: "" };
   const settings = (url, body, headers) => { calls.push([url, body, headers && headers["x-settings-token"]]); return url.endsWith("/general") ? { json: lists } : { json: { ok: true } }; };
@@ -269,8 +269,8 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   expect(errors).toEqual([]);
   const yt = [...document.querySelectorAll("#results-list .result-item")].find((el) => /youtube\.com/.test(el.querySelector(".result-actions")?.dataset.host || ""));
   const seg = yt.querySelector(".result-actions-menu .ct-seg");
-  expect([...seg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Prefer", "Normal", "Lower", "Hide"]);
-  expect(seg.querySelector('[aria-pressed="true"]').textContent).toBe("Normal");
+  expect([...seg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Show", "Hide"]);
+  expect(seg.querySelector('[aria-pressed="true"]').textContent).toBe("Show");
   // Hide: degoog's block list gets the site (not the subdomain); its results leave this page
   seg.querySelector('[data-ct-site="hide"]').click();
   await new Promise((r) => setTimeout(r, 20));
@@ -278,17 +278,16 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   const ytRows = [...document.querySelectorAll("#results-list .result-item")].filter((el) => /youtube\.com/.test(el.querySelector(".result-actions")?.dataset.host || ""));
   expect(ytRows.every((el) => el.style.display === "none")).toBe(true);
   expect(JSON.parse(win.localStorage.getItem("ct-sites"))["youtube.com"]).toBe("hide");
-  // Back to Prefer: the block line goes (other lines kept), then a +score line
+  // Back to Show: the block line goes (other lines kept); no score line is written (an old one stays)
   calls.length = 0;
-  seg.querySelector('[data-ct-site="prefer"]').click();
+  seg.querySelector('[data-ct-site="normal"]').click();
   await new Promise((r) => setTimeout(r, 20));
-  expect(calls.map((c) => c[0])).toEqual(["/api/settings/general", "/api/settings/field", "/api/settings/domain-action"]);
+  expect(calls.map((c) => c[0])).toEqual(["/api/settings/general", "/api/settings/field"]);
   expect(calls[1][1]).toEqual({ key: "domainBlockList", value: "example.org" });
-  expect(calls[2][1]).toEqual({ kind: "score", source: "youtube.com", score: 40 });
   // Not signed in to Settings: nothing changes, the menu says why
   const b = await run("how to reset airpods", { settings: () => ({ status: 401 }) });
   const s2 = b.document.querySelector(".result-actions-menu .ct-seg");
-  s2.querySelector('[data-ct-site="lower"]').click();
+  s2.querySelector('[data-ct-site="hide"]').click();
   await new Promise((r) => setTimeout(r, 20));
   expect(s2.parentElement.querySelector(".ct-seg-note").textContent).toBe("Sign in to Settings first");
   expect(b.win.localStorage.getItem("ct-sites")).toBeNull();

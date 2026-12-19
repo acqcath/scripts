@@ -74,27 +74,14 @@ export const seoReport = (raw) => queueSites(async () => {
   fs.writeFileSync(autoFile(), JSON.stringify(A));
   if ((Object.keys(delta).length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
 });
-// v183: the reranker's per-result SEO judgment is gone (CUTS.md): it never said yes on live results and the benchmark
-// (300 public searches, 6 listed sites of 4,353) had too few labels to calibrate it. The idle drain now only reads
-// page kinds (M6, shadow). SEO_BUSY: nothing idle runs while a search is being answered.
+// v183: the reranker's per-result SEO judgment is gone (CUTS.md). Task 143 (SA20): the idle page-kind shadow (M6:
+// 7 /rank calls per 32 results, counts only in status `kind`) went too; the kind question stays with 13-eval's public
+// labeled set. SEO_BUSY: nothing idle (lists, eval, probes) runs while a search is being answered.
 let SEO_BUSY = 0;
-const seoDoc = (r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return `${String(r.title || "").slice(0, 200)}\n${h}\n${String(r.snippet || "").replace(/\s+/g, " ").slice(0, 400)}`; };
-export const seoQueue = (result) => kindQueue(result);
 export const seoBusy = (d) => { SEO_BUSY = Math.max(0, SEO_BUSY + d); };
-let SEO_RUN = null;
-export const seoDrain = () => {
-  if (SEO_RUN || SEO_BUSY || !KINDQ.length) return SEO_RUN;
-  SEO_RUN = (async () => { while (KINDQ.length && !SEO_BUSY) if (!(await kindStep())) break; })().catch(() => {}).finally(() => { SEO_RUN = null; });
-  return SEO_RUN;
-};
 export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)], lists: seoListStatus() }; };
-// ===== M6: page understanding, beside the hand lists (shadow: the lists still decide) =====
-// Each result (title, site, snippet: what degoog has) is read by the reranker once per address at idle, the same way
-// as the SEO judgment: is it a research paper, a news report, a forum discussion, a shop or buying page, puzzle
-// answers, a social media post, behind a paywall? Kept in memory only. Nothing changes what you see yet: for every
-// judged result the matching hand list's answer (core listKinds: SCHOLAR, SHOP+COMMERCE, PUZZLE, SOCIAL, FORUM_SITE,
-// PAYWALL_SITES) is compared with the model's, and the status feed shows the counts (both / list only / model only).
-// A list is replaced only after a comparison on public labeled data says the model wins (PERSONAL.md M6 notes).
+export const _seoReset = () => { SEO_BUSY = 0; };
+// The page kinds 13-eval scores on its public labeled sets (the hand lists stay until a set says the model wins)
 const KINDS = {
   paper: "a scholarly research paper or academic publication",
   news: "a news report about a recent event",
@@ -104,36 +91,6 @@ const KINDS = {
   social: "a social media post",
   paywall: "an article that needs a paid subscription to read",
 };
-const KINDJ = new Lru(20000);
-let KINDQ = [];
-export const KIND_N = { judged: 0, cmp: {} };
-export const kindQueue = (result) => {
-  const add = [];
-  for (const r of (result && Array.isArray(result.results) ? result.results : [])) if (r && r.url && !r.visual && r.title && r.snippet && !KINDJ.has(r.url) && !KINDQ.some((x) => x.url === r.url)) add.push({ url: r.url, doc: seoDoc(r), title: String(r.title) });
-  KINDQ.push(...add);
-  if (KINDQ.length > 400) KINDQ = KINDQ.slice(-400);
-  return add.length;
-};
-const kindStep = async () => {
-  const batch = KINDQ.slice(0, 32), out = batch.map(() => ({}));
-  for (const [k, d] of Object.entries(KINDS)) {
-    if (SEO_BUSY) return false;
-    const j = await vis("/rank", { q: d, docs: batch.map((x) => x.doc), tasks: batch.map(() => `Judge whether this search result is ${d}`) }, 4000);
-    if (!(j && Array.isArray(j.s) && j.s.length === batch.length)) return false; // busy or down: the next search tries again
-    batch.forEach((x, i) => { out[i][k] = kindYes(k, +j.s[i]); }); // v183: the eval's cut (CORE's web base rate)
-  }
-  KINDQ.splice(0, batch.length);
-  batch.forEach((x, i) => {
-    KINDJ.set(x.url, out[i]); KIND_N.judged++;
-    let h = ""; try { h = new URL(x.url).hostname; } catch {}
-    const L = listKinds(h, x.title);
-    for (const k of Object.keys(L)) { const c = KIND_N.cmp[k] || (KIND_N.cmp[k] = [0, 0, 0]); if (L[k] && out[i][k]) c[0]++; else if (L[k]) c[1]++; else if (out[i][k]) c[2]++; }
-  });
-  return true;
-};
-export const kindOf = (u) => KINDJ.get(u) || null;
-export const kindStatus = () => ({ judged: KIND_N.judged, ...Object.fromEntries(Object.entries(KIND_N.cmp).map(([k, c]) => [k, c.join("/")])) });
-export const _seoReset = () => { KINDJ.clear(); KINDQ = []; KIND_N.judged = 0; KIND_N.cmp = {}; SEO_BUSY = 0; };
 // Personalized results turned off (or never on, after the v157 upgrade): sites this lowered go back to Normal
 // (your own choices stay), and the counts are deleted
 export const seoGiveBack = () => queueSites(async () => {
@@ -166,7 +123,7 @@ export const seoGiveBack = () => queueSites(async () => {
 // never lowered by a list (server/11 leadScore).
 // Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
 // 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
-// normal sites can show more than ~1,500. The PC re-checks that arithmetic on the current lists (`seoListBase`).
+// normal sites can show more than ~1,500. (The re-check of that arithmetic on each refresh, seoListBase, went in task 143.)
 export const SEO_LIST_URLS = [
   "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
   "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
@@ -193,7 +150,7 @@ export const seoRules = (text) => {
   }
   return out;
 };
-export const SEOL = { by: null, map: new Map(), pic: new Map(), n: 0, at: 0, moved: 0, base: null };
+export const SEOL = { by: null, map: new Map(), pic: new Map(), n: 0, at: 0, moved: 0 };
 const seoPath = (path, p) => {
   const [head, ...rest] = p.split("*");
   if (!path.startsWith(head)) return false;
@@ -236,28 +193,12 @@ export const seoListRefresh = async () => {
   SEOL.at = Date.now();
   if (changed) seoListBuild();
   try { fs.writeFileSync(seoListFile(), JSON.stringify({ v: SEO_PARSE, by: SEOL.by, at: SEOL.at })); } catch {}
-  seoListBase();
   return changed;
-};
-// The arithmetic behind not building a learned score, on data: the sites the v178-v182 benchmark saw in 300 public
-// searches (eval-data/seo-bench-v*.json rows [host, ...], kept on the PC), how many are on the lists now, the
-// likelihood ratio 95% precision needs at that base rate, and the most a held-out half of the other sites could
-// certify with no false positive (rule of three).
-export const seoListBase = () => {
-  let hosts = null;
-  try {
-    const dd = `${DIR}/eval-data`, f = fs.readdirSync(dd).filter((x) => /^seo-bench-v\d+\.json$/.test(x)).sort().pop();
-    if (f) { const j = JSON.parse(fs.readFileSync(`${dd}/${f}`, "utf8")); hosts = new Set((Array.isArray(j.rows) ? j.rows : []).map((r) => String(r[0] || "")).filter(Boolean)); }
-  } catch {}
-  if (!hosts || !hosts.size) { SEOL.base = null; return null; }
-  const k = [...hosts].filter((h) => seoListed(h)).length, n = hosts.size, half = Math.floor((n - k) / 2);
-  SEOL.base = { sites: `${k}/${n}`, needLR: k ? Math.round((19 * (n - k)) / k) : null, maxLR: Math.floor(half / 3) };
-  return SEOL.base;
 };
 let _seolT = null;
 const seoSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 export const seoListSchedule = () => {
-  seoListRead(); seoListBase();
+  seoListRead();
   const run = async () => {
     _seolT = null;
     while (SEO_BUSY || Date.now() - LAST_SEARCH < 15000) await seoSleep(15000); // at idle: never while a search runs
@@ -268,4 +209,4 @@ export const seoListSchedule = () => {
   const due = SEOL.at ? Math.max(60000, SEOL.at + 86400000 - Date.now()) : 60000;
   _seolT = setTimeout(run, Math.min(due, 86400000)); if (_seolT.unref) _seolT.unref();
 };
-export const seoListStatus = () => { seoListRead(); return { n: SEOL.n, rules: SEOL.rules || 0, per: SEO_LIST_URLS.map((u) => ((SEOL.by[u] && SEOL.by[u].list) || []).length), at: SEOL.at ? new Date(SEOL.at).toISOString() : "", moved: SEOL.moved, ...(SEOL.base ? { base: SEOL.base } : {}) }; };
+export const seoListStatus = () => { seoListRead(); return { n: SEOL.n, rules: SEOL.rules || 0, per: SEO_LIST_URLS.map((u) => ((SEOL.by[u] && SEOL.by[u].list) || []).length), at: SEOL.at ? new Date(SEOL.at).toISOString() : "", moved: SEOL.moved }; };
