@@ -13,7 +13,7 @@ test("package searches: registry or install command; ordinary words don't", () =
 test("package card: waiting, found, not found, no reply", () => {
   const pq = A.pkgQuery("npm react");
   expect(A.pkgAnswer(pq, undefined)).toMatchObject({ wait: true, value: "", cmd: "npm install react", label: "react · npm" });
-  expect(A.pkgAnswer(pq, { p: { n: "react", v: "19.3.1", t: "2026-10-14T16:47:15Z", lic: "MIT", dl: 290415869, dlDays: 7, repo: "https://github.com/react/react" } }, now)).toMatchObject({ ok: true, value: "19.3.1", when: "released 8 weeks ago", lic: "MIT", dl: "290,415,869", dlK: "Weekly downloads" });
+  expect(A.pkgAnswer(pq, { p: { n: "react", v: "19.3.1", t: "2026-10-14T16:47:15Z", lic: "MIT", dl: 290415869, dlDays: 7, repo: "https://github.com/react/react" } }, now)).toMatchObject({ ok: true, value: "19.3.1", when: "released 1 month ago", lic: "MIT", dl: "290,415,869", dlK: "Weekly downloads" });
   expect(A.pkgAnswer(pq, { p: { nf: true } })).toMatchObject({ ok: false, value: "Not found" });
   expect(A.pkgAnswer(pq, null)).toMatchObject({ ok: false, value: "No reply" });
 });

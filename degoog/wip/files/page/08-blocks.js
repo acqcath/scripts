@@ -37,17 +37,8 @@ const when = (t) => {
   const d = Date.parse(t);
   return isNaN(d) ? null : { t: d, exact: false };
 };
-const ago = (w) => {
-  if (!w) return "";
-  const s = (Date.now() - w.t) / 1000;
-  if (w.exact) return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : `${Math.round(s / 3600)} hours ago`;
-  const d = new Date(w.t), day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - day.getTime()) / 864e5);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(days > 300 ? { year: "numeric" } : {}) });
-};
+// One wording with core (audit U6): an exact stamp reads like a video's age ("3 hr ago"), a day like a snippet date
+const ago = (w) => (!w ? "" : w.exact ? CT.ageShort(w.t) : CT.relDate(w.t));
 const fresh = (w) => !!w && Date.now() - w.t < (w.exact ? 2 : 3) * 864e5;
 // "Looks like news": 3+ different sites with an exact "N minutes/hours ago" stamp from the last 24 h. Measured on the
 // 50 recorded web searches: only steelers and taylor swift pass. v49's rule (2+ sites dated within 2-3 days) also
@@ -81,7 +72,7 @@ const info = (el) => {
   let r = null;
   const a = el.querySelector("a.result-title");
   try {
-    const u = new URL(a.href), h = u.hostname.replace(/^(www|m|old)\./, "");
+    const u = new URL(a.href), h = hostOf(u);
     // The date: degoog's own (if row cleanup hasn't run), else the one cleanup moved to the source line (raw text kept)
     const p = el.querySelector(".result-snippet"), dEl = (p && p.querySelector(".result-date")) || el.querySelector(".result-url-row .ct-date");
     const raw = (a.textContent || "").replace(/\s+/g, " ").trim();
@@ -256,8 +247,8 @@ const rkReport = (key) => {
   setTimeout(() => {
     try {
       if (searchId() !== key || !webTab) return;
-      const q = new URLSearchParams(location.search).get("q") || "", list = document.getElementById("results-list");
-      if (!q || !list || Number(new URLSearchParams(location.search).get("page") || 1) > 1) return;
+      const q = qRaw(), list = document.getElementById("results-list");
+      if (!q || !list || pageOf() > 1) return;
       const h = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display === "none").slice(0, 30).map((el) => { const x = el.querySelector("a.result-title"); return x ? x.href : ""; }).filter(Boolean); // v211: results the page hid (cap, copies)
       bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list), h })).catch(() => {});
     } catch {}
@@ -282,7 +273,7 @@ const groups = () => {
   // the Discussions box (v173): the first result that isn't a thread or a video leads, the thread joins the box or,
   // alone, goes right under that result. First paint only; Google's order otherwise stays as it is.
   let lead = null;
-  if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(new URLSearchParams(location.search).get("q") || "")) {
+  if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(qRaw())) {
     const alt = rows.find((r) => shown(r.el) && !r.forum && !r.video);
     if (alt) { lead = top; top = alt; }
   }
@@ -371,7 +362,7 @@ const groups = () => {
     const j = ready(name, key);
     return (j && j.results || []).map((x) => {
       let u; try { u = new URL(x.url); } catch { return null; }
-      const h = u.hostname.replace(/^(www|m|old)\./, "");
+      const h = hostOf(u);
       return { u, h, href: x.url, title: cleanTitle(String(x.title || ""), x.url) || String(x.title || ""), snippet: String(x.snippet || ""), fav: favOf(h, x.favicon || ""),
         w: x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null, ai: typeof x.ctRel === "number" ? x.ctRel : undefined, forum: forumOf(u, h) };
     }).filter((r) => r && r.title && relOk(r.title, r.href));
@@ -409,7 +400,7 @@ const groups = () => {
     const at = j && place(CT.boxWorth(fmt, (j.results || []).map((x) => x && x.ctRel), "image"), fmt && fmt.image);
     const t = j && [...list.querySelectorAll(".result-item")].find(shown);
     const th = visThr();
-    const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg((() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })())).slice(0, 12) : [];
+    const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg(hostOf(x.url))).slice(0, 12) : [];
     // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
     // v229 (DESIGN.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
     // the row shows only when the search's needs say pictures help and they're worth the results they push down; no
@@ -455,7 +446,7 @@ const groups = () => {
     const ns = bShare("news");
     if (ns == null && !hot(rows)) return;
     G.news = true;
-    const q = new URLSearchParams(location.search).get("q") || "";
+    const q = qRaw();
     if (!q) return;
     newsy.add(qHash(q));
     const j = ready("news", key);
@@ -464,7 +455,7 @@ const groups = () => {
     const seen = new Set();
     const items = (j.results || []).map((x) => {
       let u; try { u = new URL(x.url); } catch { return null; }
-      const h = u.hostname.replace(/^(www|m)\./, "");
+      const h = hostOf(u);
       const rel = /(\d+)\s+(minute|hour|day)s?\s+ago/i.exec(x.snippet || "");
       const w = rel ? when(rel[0]) : x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null;
       return { h, href: x.url, title: cleanTitle(String(x.title || ""), x.url) || String(x.title || ""), w, thumb: x.thumbnail || "", fav: favOf(h, x.favicon || ""), ai: x.ctRel };

@@ -104,9 +104,7 @@ const shapeBody = (a, rs) => {
 
 // The Both sides panel (M4 contested check) was replaced by the top box's contested format (v188, Alex: verdict first,
 // "Mostly no · 5 of 7 results", then For / Against): server glanceFor / glanceParse.
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-ai-more");
-  if (!b) return;
+onClick(".ct-ai-more", (e, b) => {
   const g = document.getElementById("at-a-glance");
   AIS.open = true;
   if (g) aiPass(g, AIS.key); // a shaped answer opens in place
@@ -252,9 +250,8 @@ const fxLoad = (box) => {
   };
   bridge("fxh", { f: c.from, t: c.to, r }).then((j) => done(j && Array.isArray(j.pts) && j.pts.length > 1 ? j.pts : null), () => done(null));
 };
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-fx-chips .ct-stk-chip");
-  const box = b && b.closest(".ct-ans");
+onClick(".ct-fx-chips .ct-stk-chip", (e, b) => {
+  const box = b.closest(".ct-ans");
   if (!box || !box._cv) return;
   e.preventDefault(); e.stopPropagation();
   box._fxR = b.dataset.r;
@@ -319,8 +316,8 @@ const cvEdit = (box, swap) => {
 };
 document.addEventListener("input", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-n") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
 document.addEventListener("change", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-sel") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-cv-swap"), box = b && b.closest(".ct-ans");
+onClick(".ct-cv-swap", (e, b) => {
+  const box = b.closest(".ct-ans");
   if (!box || !box._cv) return;
   e.preventDefault(); e.stopPropagation();
   cvEdit(box, true);
@@ -373,7 +370,7 @@ const rcpBody = (box, a) => {
     const row = mk(x ? "a" : "div", `ct-rcp-r${x ? "" : " ct-rcp-ph"}`), ic = mk("span", "ct-rcp-i");
     if (x) {
       row.href = x.u; row.rel = "noopener"; row.dataset.u = x.u; row.title = x.n;
-      const h = (() => { try { return new URL(x.u).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+      const h = hostOf(x.u);
       const el = res.find((r) => litKey(resultUrl(r)) === litKey(x.u));
       const to = el && el.querySelector("a.result-title"); if (to && to.target) row.target = to.target;
       const src = favOf(h, (el && el.querySelector("img.result-favicon")?.src) || "");
@@ -387,9 +384,7 @@ const rcpBody = (box, a) => {
   box.classList.toggle("ct-rcp-wait", !!a.wait);
   box.append(list);
 };
-document.addEventListener("click", (e) => {
-  const r = e.target.closest && e.target.closest("a.ct-rcp-r");
-  if (!r) return;
+onClick("a.ct-rcp-r", (e, r) => {
   litUrls(r.dataset.u).forEach((x) => { x.classList.remove("ct-lit"); void x.offsetWidth; x.classList.add("ct-lit"); setTimeout(() => x.classList.remove("ct-lit"), 2200); });
 });
 // The card for the results being drawn: the list when it came with them, its waiting rows while the server is still
@@ -415,8 +410,8 @@ const rcpFirst = (key, q) => {
   return wait;
 };
 const DICTAU = new Map();
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-dict-mo, .ct-dict-play"), box = b && b.closest(".ct-ans[data-kind=dict]");
+onClick(".ct-dict-mo, .ct-dict-play", (e, b) => {
+  const box = b.closest(".ct-ans[data-kind=dict]");
   if (!box) return;
   e.preventDefault(); e.stopPropagation();
   if (b.classList.contains("ct-dict-mo")) {
@@ -487,9 +482,8 @@ const wxBody = (box, label, a) => {
   box.append(wk);
 };
 // The unit button: °F <-> °C, kept on this device; the card is redrawn in place at the same size
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-wx-unit");
-  const box = b && b.closest(".ct-ans[data-kind=wx]");
+onClick(".ct-wx-unit", (e, b) => {
+  const box = b.closest(".ct-ans[data-kind=wx]");
   if (!box || !box._wx || !box._wx.raw) return;
   e.preventDefault(); e.stopPropagation();
   try { localStorage.setItem("ct-wx-unit", box._wx.unit === "F" ? "C" : "F"); } catch {}
@@ -648,9 +642,8 @@ const stkBody = (box, label, a) => {
 };
 // A range chip: that range's points from the server (once per card), redrawn in place; the price row shows the
 // change over that range
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-stk-chip");
-  const box = b && b.closest(".ct-ans[data-kind=stk]");
+onClick(".ct-stk-chip", (e, b) => {
+  const box = b.closest(".ct-ans[data-kind=stk]");
   if (!box || !box._stk || !box._stk.raw) return;
   e.preventDefault(); e.stopPropagation();
   const a0 = box._stk, r = b.dataset.r, key = searchId();
@@ -1275,9 +1268,8 @@ document.addEventListener("submit", (e) => {
   inp.value = "";
   aiwFollow(f.closest(".ct-aiw"), v);
 });
-document.addEventListener("click", (e) => {
-  const t = e.target && e.target.closest ? e.target : null;
-  const mo = t && t.closest(".ct-aiw-more");
+onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
+  const mo = t.closest(".ct-aiw-more");
   if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); mo.textContent = w.classList.contains("ct-aiw-open") ? "Show less" : "Show more"; aiwFit(w); } return; }
   if (t && t.closest(".ct-aiw")) return; // the answer box's own taps (follow-up field, Load again) do nothing else
   const b = t && t.closest(".ct-snip-ai");
@@ -1306,11 +1298,11 @@ const endOf = (el) => {
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
-  const key = searchId();
+  const key = searchId(), page = pageOf(key);
   if (ansFor !== key) {
     ansFor = key;
-    let q = "", page = 1;
-    try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
+    let q = "";
+    try { q = (keyURL(key).searchParams.get("q") || "").trim(); } catch {}
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
     // a package named by its registry or install command: our card, not the plain link one ("express npm": only once
     // the registry has it, below)
@@ -1332,9 +1324,7 @@ const ansPass = () => {
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
     if (!ansVal && CT.pkgQuery(q)) { const a = pkgVal(key, q); if (a && a.ok) ansVal = a; }
     if (!ansVal && SHOW.flt && CT.fltQuery(q)) { const a = fltVal(key, q); if (a && (a.ok || !a.nf)) ansVal = a; }
-    let rpg = 1;
-    try { rpg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
-    if (!ansVal && webTab && rpg <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
+    if (!ansVal && webTab && page <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
     if (!ansVal && !(j && j.cycles) && !(w && w.d) && !(cm && cm.c)) {
       // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size
       const wx = early.get("wx");
@@ -1353,14 +1343,12 @@ const ansPass = () => {
     }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
-    let pg = 1;
-    try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
-    if (!ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
+    if (!ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && page <= 1
       && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }
@@ -1410,8 +1398,7 @@ const onlyPass = () => {
   if (!rows.length) return;
   onlyKey = key;
   document.querySelectorAll(".ct-only").forEach((x) => x.remove());
-  let page = 1;
-  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+  const page = pageOf(key);
   const q = curQ();
   if (page > 1) return;
   const d = CT.onlyLine(q, rows.map((x) => siteOf(rowHost(x))));

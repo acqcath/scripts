@@ -8,6 +8,8 @@
 // on-topic come back. Cards wait for their score (at most 0.9 s: only the picture's placeholder shows, no title) before they show; the
 // score decides only for cards still waiting, never moves one already shown (v132).
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
+// The page a picture came from: by its address as drawn, as the engine gave it, or its fallback (audit U5/U8)
+const imgPage = (im) => { const raw = im?.getAttribute("src") || ""; return IMGU.get(raw) || IMGU.get(origOf(raw)) || IMGU.get(im?.dataset.fallback || "") || ""; };
 // Off for this page when the AI doesn't answer, and for 10 min in this browser (no waiting on a missing AI)
 let VISON = (() => { try { return Date.now() - Number(localStorage.getItem("ct-visoff") || 0) > 600000; } catch { return true; } })();
 const VS = { key: "", p: new Map(), w: new Map(), q: [] }; // w: scores asked for and not back yet (url -> promise)
@@ -88,8 +90,8 @@ const mediaRel = (el, kind, text, title) => {
   if (!CT.relJudgeable(q0)) return;
   const r = { title: text, snippet: "" };
   // the answer AI's score for this card's page (server ranks Images and Videos too since v199; inline.js keeps it)
-  const im = el.querySelector("img"), src = im?.getAttribute("src") || "";
-  const pg = IMGU.get(src) || IMGU.get(origOf(src)) || IMGU.get(im?.dataset.fallback || "") || "";
+  const im = el.querySelector("img");
+  const pg = imgPage(im);
   const ai = pg ? AIW.get(aiKey(pg)) : null;
   if (ai) { R.bn = (R.bn || 0) + 1; if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); } }
   const tw = (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length;
@@ -154,9 +156,8 @@ addEventListener("scroll", () => { for (const k of ["image", "video"]) if (MR[k]
 // Unsolved-search learning (M5): which kind of block a link you open sat in goes to the server (its own private
 // log; no address is sent). Layout only: it nudges block shares for searches with the same needs profile.
 const SEEN_KIND = [[".ct-forum", "forums"], [".ct-paper", "papers"], [".ct-news", "news"], [".ct-video", "video"], [".ct-site", "web"], [".ct-imgs", "image"], [".ct-kp", "info"], [".ct-ans, .ct-ai, #at-a-glance", "answer"], [".result-item", "web"]];
-document.addEventListener("click", (e) => {
-  const a = e.target?.closest?.("a[href]");
-  if (!a || !/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
+onClick("a[href]", (e, a) => {
+  if (!/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
   const hit = SEEN_KIND.find(([sel]) => a.closest(sel));
   if (hit && PERS) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
 }, true);
@@ -209,8 +210,7 @@ if (PERS) {
     });
   };
 }
-document.addEventListener("click", (e) => {
-  if (!e.target?.closest?.("#media-preview-img")) return;
+onClick("#media-preview-img", (e) => {
   const a = document.querySelector("#media-preview-info .media-preview-link");
   if (!a || !a.href) return;
   e.preventDefault(); e.stopPropagation();
@@ -289,7 +289,7 @@ const relOk = (title, url) => { readQuery(); let q0 = ""; q0 = qRaw(); return !C
 const VST = { key: "", seen: new Map(), heads: [], ch: new Map() };
 const vidInfo = (el) => {
   const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), fb = im?.dataset.fallback || "";
-  const page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(fb) || "";
+  const page = imgPage(im);
   const W = globalThis.__ctCHW, ch = (W && (W.get(raw) || W.get(o) || W.get(fb) || (page && W.get(aiKey(page))))) || "";
   const id = (page && CT.ytVid(page)) || /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(o)?.[1] || "";
   return { id, ch };
@@ -371,7 +371,7 @@ const IST = { key: "", seen: new Set() };
 const imgDup = (el, text) => {
   const key = searchId();
   if (IST.key !== key) Object.assign(IST, { key, seen: new Set() });
-  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(im?.dataset.fallback || "") || "";
+  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), page = imgPage(im);
   const t = CT.titleKey(text);
   const ks = [o && `i:${o}`, page && t && `p:${aiKey(page)}|${t}`].filter(Boolean);
   if (ks.some((k) => IST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
@@ -392,12 +392,12 @@ const card = (el, isImage) => {
   let text = t && t.textContent || "";
   const raw0 = text.replace(/\s+/g, " ").trim();
   if (t && !text.trim()) {
-    const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
+    const im = el.querySelector("img"), pg = imgPage(im);
     const alt = (im?.getAttribute("alt") || "").replace(/\s+/g, " ").trim(), pk = pg && aiKey(pg);
     const st = (alt && /[\p{L}\p{N}]/u.test(alt) && alt.toLowerCase() !== host && alt) || (pk && PGT.get(pk)) || (pg && slugTitle(pg)) || bareTitle(host);
     if (st) { t.textContent = text = st; if (im && !im.alt) im.alt = st; }
   }
-  if (t && raw0) { const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || "")); if (pg) PGT.set(aiKey(pg), raw0); }
+  if (t && raw0) { const im = el.querySelector("img"), pg = imgPage(im); if (pg) PGT.set(aiKey(pg), raw0); }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   mediaSeen();
@@ -416,7 +416,7 @@ const card = (el, isImage) => {
   // showed a title: tidying the title, e.g. one that was only the site's name, left no letters): the page's address
   // words first, else the title as it came
   if (t && raw0 && !/[\p{L}\p{N}]/u.test(t.textContent)) {
-    const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
+    const im = el.querySelector("img"), pg = imgPage(im);
     t.textContent = (pg && slugTitle(pg)) || raw0;
   }
 };

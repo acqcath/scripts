@@ -95,6 +95,30 @@ const tabRescue = () => {
   }, true);
 };
 
+// One pass list for the first run (muts = null) and every DOM change (audit U30). Order matters: cards are drawn "in
+// the same pass" as the results. when: "init" = first run only, "obs" = DOM changes only, "node" = fn(el) on the
+// whole page at first, then on each added element; none = both.
+const PASSES = [
+  ["tabrescue", tabRescue, "init"], ["fixed", fixedNote, "init"],
+  ["query", readQuery], ["early", earlyStart], ["answer", ansPass], ["list", listPass], ["tabs", tabPass], ["rel", relPass], ["cardcheck", cardCheck],
+  ["scan", scan, "node"], ["thumbs", thumbLoad, "node"], ["skeleton", skel, "node"], ["usage", noUsage, "node"],
+  ["extras", extras], ["groups", groups], ["forums", forumPass], ["folds", foldPass], ["foldend", ufCheck], ["ask", paa], ["tools", tools], ["tabsee", tabSee], ["flag", flagBtn],
+  ["gap", topGap, "init"], ["gap", (muts) => { if (!gapSkip(muts)) gapSoon(); }, "obs"],
+  ["tabkeep", tabKeep], ["enter", enterPass], ["card", glance],
+  ["kp", kpPass], ["vs", vsPass], ["only", onlyPass], ["mean", meanPass], ["stars", starsPass], ["preview", previewPass, "obs"], ["prod", productPass],
+  ["drawn", markDrawn], ["skellearn", skelLearn, "obs"],
+  ["ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); }, "obs"],
+];
+const runPasses = (muts) => {
+  for (const [name, f, when] of PASSES) {
+    if (when === (muts ? "init" : "obs")) continue;
+    if (when === "node") {
+      if (!muts) safe(name, () => f(document.body));
+      else for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) safe(name, () => f(n));
+    } else safe(name, () => (when === "obs" ? f(muts) : f()));
+  }
+};
+
 const init = () => {
   // iOS zooms the page into any text box under 16px on focus; maximum-scale=1 stops that (iOS still allows
   // pinch zoom), so boxes can use the page's text size. iOS only: elsewhere it would block pinch zoom.
@@ -102,38 +126,11 @@ const init = () => {
     const vp = document.querySelector('meta[name="viewport"]');
     if (vp && !/maximum-scale/.test(vp.content)) vp.content += ", maximum-scale=1";
   }
-  safe("tabrescue", tabRescue);
-  safe("fixed", fixedNote);
-  safe("query", readQuery);
-  safe("early", earlyStart);
-  safe("usage", () => noUsage(document.body));
-  safe("card", glance);
-  safe("answer", ansPass);
-  safe("list", listPass);
-  safe("tabs", tabPass);
-  safe("rel", relPass);
-  safe("cardcheck", cardCheck);
-  safe("scan", () => scan(document.body));
-  safe("thumbs", () => thumbLoad(document.body));
-  safe("skeleton", () => skel(document.body));
-  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
-  safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
-  safe("drawn", markDrawn);
-  // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
+  runPasses(null);
+  // Runs right after degoog inserts results and before the screen updates; node passes only look inside what was added
   new MutationObserver((muts) => {
     passReset();
-    safe("query", readQuery);
-    safe("early", earlyStart);
-    safe("answer", ansPass);
-    safe("list", listPass);
-    safe("tabs", tabPass);
-    safe("rel", relPass);
-    safe("cardcheck", cardCheck);
-    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
-    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); if (!gapSkip(muts)) gapSoon(); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
-    safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
-    safe("drawn", markDrawn); safe("skellearn", skelLearn);
-    safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
+    runPasses(muts);
   }).observe(document.body, { childList: true, subtree: true });
   // The gap is measured again whenever something above the results changes size without a DOM change (a box
   // hidden by a style, a picture or font arriving, a card filling in place) and when scrolling ends at the top (iOS

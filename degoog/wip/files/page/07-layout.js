@@ -185,8 +185,7 @@ const skelLearn = () => {
   const rows = [...list.children].filter((e) => e.classList.contains("result-item") && e.style.display !== "none" && !e.classList.contains("ct-grouped"));
   if (imgs.length < 6 && rows.length < 3) return;
   skelFor = key;
-  const later = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 600);
-  later(() => {
+  idle(() => {
     if (searchId() !== key) return;
     const w = list.clientWidth;
     if (!w) return;
@@ -205,7 +204,7 @@ const skelLearn = () => {
       shapes.push(s);
     }
     skelPut(skelKey(w), { rows: shapes });
-  });
+  }, 2000, 600);
 };
 // A standard result row for a width with nothing measured yet (the list's text column is at most 44rem, custom.css)
 const skelDefRows = (w) => {
