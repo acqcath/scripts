@@ -7,6 +7,8 @@ import path from "node:path";
 
 const file = process.env.CT_PCJOB || path.join(import.meta.dir, "..", "..", "autoupdate-job.ps1");
 const src = fs.readFileSync(file, "utf8");
+// task 141 (audit M19): the job's repo reader lives in pc-lib.ps1, dot-sourced by the job
+const lib = fs.readFileSync(process.env.CT_PCLIB || path.join(import.meta.dir, "..", "..", "pc-lib.ps1"), "utf8");
 const watcher = src.slice(src.indexOf("$watcher = @'"), src.indexOf("\n'@", src.indexOf("$watcher = @'")));
 // a function's body: from its "function X" line to the next top-level "function " or "try {" line
 const body = (txt, name) => {
@@ -33,7 +35,7 @@ test("main's commit: git ls-remote, else GitHub's API", () => {
 });
 
 test("every read of main has three routes: raw, git, GitHub's API", () => {
-  for (const [txt, name] of [[watcher, "Fetch"], [src, "Read-Main"]]) {
+  for (const [txt, name] of [[watcher, "Fetch"], [lib, "Read-Main"]]) {
     const b = body(txt, name);
     expect(b, name).toMatch(/raw\.githubusercontent\.com/);
     expect(b, name).toMatch(/fetch -q --depth 1 origin \$ref/);
@@ -43,6 +45,21 @@ test("every read of main has three routes: raw, git, GitHub's API", () => {
   expect(body(src, "Get-NextMd")).toMatch(/Read-Main 'degoog\/wip\/NEXT\.md'/);
   expect(src).toMatch(/Read-Main 'degoog\/install\.ps1'/);
   expect(src).not.toMatch(/Invoke-WebRequest "https:\/\/raw\.githubusercontent\.com[^"]*(NEXT\.md|install\.ps1)"/);
+});
+
+test("task 141 (audit M19): one reader: the job dot-sources pc-lib.ps1, the watcher fetches it with the job, no copy left in the job", () => {
+  expect(src).toMatch(/^try \{ \. \$libF \}/m);
+  expect(body(watcher, "Get-Files")).toMatch(/Fetch 'degoog\/pc-lib\.ps1' \$ref \$lib/);
+  for (const f of ["Read-Main", "Git-Out", "Repo-Dir", "Http-Text", "Job-Git"]) expect(new RegExp(`^function ${f}[ (]`, "m").test(src), f).toBe(false);
+  // the sparse clone is made in one place only (pc-lib Repo-Dir; the watcher's Fetch is its own on purpose)
+  expect((src.replace(watcher, "").match(/clone -q --depth 1/g) || []).length).toBe(0);
+  expect((lib.match(/clone -q --depth 1/g) || []).length).toBe(1);
+});
+
+test("task 141 (audit M22): bridge calls run the plugin folder's bridge.js in place, no script written/copied per call", () => {
+  expect(src).not.toMatch(/\/tmp\/ct-(flags|status)\.js|TEMP 'ct-(flags|status)\.js'/);
+  expect(body(src, "Bridge")).toMatch(/\/app\/data\/plugins\/clean-titles\/bridge\.js/);
+  expect(body(src, "PostStatus")).toMatch(/Bridge \$c status/);
 });
 
 test("Start-Lanes: every early return and its error path write a feed line", () => {

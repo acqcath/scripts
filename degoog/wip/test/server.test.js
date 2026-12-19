@@ -660,12 +660,12 @@ test("server: DOI prefixes, trending words, slow rank kept for the next request"
   expect(srv.doiPrefixOf("https://example.com/10.9999/abc")).toBe("");
   expect(srv.trendWords(["Main_Page", "Special:Search", "Kalimba", "Taylor_Swift", "AI", "2026_in_film", "Dune_(2021_film)"]).sort()).toEqual(["ai", "dune", "film", "kalimba", "swift", "taylor"].sort());
   // Fake network: Crossref answers at once; ct-vision answers after 2.2 s (longer than the 1.6 s wait)
-  const real = globalThis.fetch; let ranks = 0;
+  const real = globalThis.fetch; let ranks = 0, rankAt = 0;
   globalThis.fetch = async (url) => {
     const u = String(url);
     if (u === "https://doi.org/10.9999/x.1") return new Response("", { status: 302, headers: { location: "https://press.acme.org/article/x1" } });
     if (u.startsWith("https://press.acme.org/")) return new Response("<html>paper</html>", { status: 200 });
-    if (u.includes("/rank")) { ranks++; await new Promise((r) => setTimeout(r, 2200)); return new Response(JSON.stringify({ s: [0.9, 0.1], ms: 2200 })); }
+    if (u.includes("/rank")) { ranks++; await new Promise((r) => setTimeout(r, 2200)); rankAt = Date.now(); return new Response(JSON.stringify({ s: [0.9, 0.1], ms: 2200 })); }
     return new Response("", { status: 404 });
   };
   srv._setVis("http://ct-vision:8077"); // an earlier test's search may have marked ct-vision down (M2 vectors)
@@ -677,7 +677,9 @@ test("server: DOI prefixes, trending words, slow rank kept for the next request"
     expect(a.results[0].ctPub).toBe("press.acme.org"); // the site the DOI leads to (v121)
     expect(a.ctPub).toBe(1);
     expect(a.ctAi).toBeUndefined(); // too slow for this response...
-    await new Promise((r) => setTimeout(r, 1000));
+    // task 141 (audit tests 9): until the slow answer is in (was a fixed 1 s), plus a tick for the server to keep it
+    for (let t0 = Date.now(); !rankAt && Date.now() - t0 < 3000;) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 20));
     const b = mk(); await globalThis.__ctResults(b, "kalimba physics", { type: "science" });
     expect(b.ctAi).toBe(1); // ...but kept, so the same results one request later have it at once
     expect(b.results[0].ctRel).toBe(0.9);

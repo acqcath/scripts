@@ -5,6 +5,10 @@ import { test, expect } from "bun:test";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import { Window } from "happy-dom";
+// task 141 (audit tests 9: ~10 s of this file was fixed sleeps): wait for the state the test needs, not a set time;
+// gives up after `max` (longer than any old sleep), and the expect after it then fails as before. Waits that check
+// something does NOT happen stay fixed sleeps.
+const until = async (ok, max = 4000) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < max) await new Promise((r) => setTimeout(r, 10)); };
 const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
 const HAS_RECS = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
 const REC = HAS_RECS ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
@@ -101,6 +105,7 @@ const run = async (q, opts = {}) => {
   globalThis.__ctCHW = win.__ctCHW = new Map(opts.chw || []); // video address / thumbnail -> channel from the server (v164)
   globalThis.__ctIMGU = win.__ctIMGU = new Map((opts.res || []).filter((r) => r.thumbnail).map((r) => [r.thumbnail, r.url]));
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\n}`)(scope);
+  for (const k of Object.keys(opts.globals || {})) delete globalThis[k]; // read at load: never leaks into the next test
   const fire = (nodes) => { for (const m of mos) m.cb([{ type: "childList", addedNodes: nodes }], m); };
   const res = opts.res || REC.searches.find((x) => x.q === q && (opts.type ? x.type === opts.type : !x.type || x.type === "web")).results;
   // The page script starts at page load, before any results (as in degoog: results come from a later fetch)
@@ -358,7 +363,7 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   const cards = [...document.querySelectorAll(".image-card")];
   const hidden = cards.filter((c) => c.style.display === "none").map((c) => c.querySelector(".image-source").textContent).sort();
   expect(hidden).toEqual(["es.eporner.com", "ge.xhamster.desi"]);
-  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
+  await until(() => document.querySelector(".ct-fold-img .ct-fold-b")); // v199: the row waits for endless scroll to run out
   const b = document.querySelector(".ct-fold-img .ct-fold-b");
   expect(b.textContent).toContain("2 folded · off-topic");
   b.click();
@@ -374,7 +379,7 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   const { document, errors } = await run("sensors graphic transparent", { type: "videos", res });
   const hidden = [...document.querySelectorAll(".video-card")].filter((c) => c.style.display === "none").map((c) => c.querySelector(".video-source").textContent);
   expect(hidden).toEqual(["xvideos.com"]);
-  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
+  await until(() => document.querySelector(".ct-fold-img .ct-fold-b")); // v199: the row waits for endless scroll to run out
   expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 folded · off-topic");
   expect(errors).toEqual([]);
 });
@@ -419,7 +424,7 @@ const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
   expect(cards.filter((c) => c.style.display === "none").map(src)).toEqual(["spam.com"]); // its title says kalimba, its picture doesn't
   expect(cards.find((c) => src(c) === "d.com").style.display).toBe(""); // words rule folded it, the AI sees a kalimba
   expect(cards.some((c) => c.classList.contains("ct-vpend"))).toBe(false);
-  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
+  await until(() => document.querySelector(".ct-fold-img .ct-fold-b")); // v199: the row waits for endless scroll to run out
   expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 folded · off-topic");
   cards[0].classList.add("selected");
   const panel = document.createElement("div");
@@ -788,14 +793,14 @@ test("page: a tab tapped before degoog can take it is tapped again until it take
   document.body.append(bar);
   const [web, img] = bar.querySelectorAll(".results-tab");
   let taps = 0; const t0 = Date.now();
-  // degoog ignores taps for the first ~700 ms (no current search yet), then takes them and marks the tab active
-  img.addEventListener("click", () => { taps++; if (Date.now() - t0 > 700) { web.classList.remove("active"); img.classList.add("active"); } });
+  // degoog ignores taps for the first ~200 ms (no current search yet), then takes them and marks the tab active
+  img.addEventListener("click", () => { taps++; if (Date.now() - t0 > 200) { web.classList.remove("active"); img.classList.add("active"); } });
   img.click();
-  await new Promise((r) => setTimeout(r, 1700));
+  await until(() => img.classList.contains("active") && taps >= 2);
   expect(img.classList.contains("active")).toBe(true);
   expect(taps).toBeGreaterThanOrEqual(2);
   const n = taps;
-  await new Promise((r) => setTimeout(r, 1000));
+  await new Promise((r) => setTimeout(r, 600)); // > one 450 ms repeat
   expect(taps).toBe(n); // stopped once taken
 });
 
@@ -1039,14 +1044,14 @@ test("unrelated results fold even when the first batch had no shared search word
   expect(shown).toContain("Thing 25");
   // v199: no row mid-list; one row at the very bottom once endless scroll ran out (no "more" line here: 600 ms)
   expect(document.querySelector(".ct-fold-unrel")).toBe(null);
-  await new Promise((r) => setTimeout(r, 700));
+  await until(() => document.querySelector(".ct-fold-end"));
   const end = document.querySelector(".ct-fold-end");
   expect(end.textContent).toContain("13 folded · off-topic");
   expect(document.getElementById("results-list").lastElementChild).toBe(end);
 });
 test("Forums never folds unrelated threads (the user, v142)", async () => {
   const res = offTopicRes("qzxqz"), aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { visible, document } = await run("qzxqz", { res, aiw, type: "forums" });
+  const { visible, document } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw, type: "forums" });
   const shown = visible.map((e) => e.querySelector("a.result-title").textContent);
   expect(shown.filter((t) => /insurance/i.test(t)).length).toBe(10);
   expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).not.toContain("unrelated");
@@ -1056,9 +1061,9 @@ test("Forums never folds unrelated threads (the user, v142)", async () => {
 test("a result naming nothing of the search folds despite an AI yes and two engines", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 14].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { visible, document } = await run("qzxqz", { res, aiw });
+  const { visible, document } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
   expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["Thing 0", "Thing 4", "Thing 5"]);
-  await new Promise((r) => setTimeout(r, 700));
+  await until(() => document.querySelector(".ct-fold-end"));
   expect(document.querySelector(".ct-fold-end").textContent).toContain("1 folded · off-topic");
 });
 
@@ -1113,8 +1118,8 @@ test("People also ask answers are in the rows before any tap", async () => {
 test("the bottom folded row opens in place and folds back", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { document } = await run("qzxqz", { res, aiw });
-  await new Promise((r) => setTimeout(r, 700));
+  const { document } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
+  await until(() => document.querySelector(".ct-fold-end"));
   const row = document.querySelector(".ct-fold-end"), b = row.querySelector(".ct-fold-b");
   const hidden = () => [...document.querySelectorAll("#results-list > .result-item")].filter((e) => /insurance/i.test(e.textContent) && e.style.display === "none").length;
   const order = () => [...document.querySelectorAll("#results-list > .result-item")].map((e) => e.querySelector("a.result-title").textContent);
@@ -1134,15 +1139,15 @@ test("the bottom folded row opens in place and folds back", async () => {
 test("the folded row waits for endless scroll to run out", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { document, fire } = await run("qzxqz", { res, aiw });
+  const { document, fire } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
   const sen = document.createElement("div"); sen.className = "degoog-infinite";
   document.getElementById("results-list").after(sen);
   fire([sen]);
-  await new Promise((r) => setTimeout(r, 700));
+  await new Promise((r) => setTimeout(r, 200)); // > CT_UF_MS + its timer: the row would be up by now without the line
   fire([]);
   expect(document.querySelector(".ct-fold-end")).toBe(null);
   sen.remove(); fire([]);
-  await new Promise((r) => setTimeout(r, 700));
+  await until(() => document.querySelector(".ct-fold-end"));
   expect(document.querySelector(".ct-fold-end").textContent).toContain("2 folded");
 });
 // v199 (a): a site's extra results become its own box when they fit the search well (worth the result the box pushes
@@ -1611,8 +1616,8 @@ test("task 41: a tapped product fact lights the result pages it came from", asyn
 test("v221: a pass with nothing new leaves the folded row alone (no redraw loop)", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { document, fire } = await run("qzxqz", { res, aiw });
-  await new Promise((r) => setTimeout(r, 700));
+  const { document, fire } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
+  await until(() => document.querySelector(".ct-fold-end .ct-fold-b"));
   const b = document.querySelector(".ct-fold-end .ct-fold-b"), words = b.firstChild;
   const x = document.createElement("div"); document.getElementById("results-list").parentElement.append(x);
   fire([x]); fire([x]);
@@ -1705,7 +1710,7 @@ test("weather: a forecast slower than the results fills its reserved slot; none 
   const { document } = await run("pittsburgh weather", { res, engines: 5, bridge: { wx: { data: { w: wxW() }, delay: 120 } } });
   await new Promise((r) => setTimeout(r, 20));
   expect(document.querySelector("#at-a-glance > .ct-ans[data-kind=wx].ct-wx-wait .ct-wx-ph")).toBeTruthy();
-  await new Promise((r) => setTimeout(r, 200));
+  await until(() => !document.querySelector("#at-a-glance > .ct-ans[data-kind=wx].ct-wx-wait"));
   const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]");
   expect(c.classList.contains("ct-wx-wait")).toBe(false);
   expect(c.querySelectorAll(".ct-wx-day").length).toBe(7);
@@ -1758,7 +1763,7 @@ test("stocks: a quote slower than the results fills its reserved slot; none for 
   const { document } = await run("$AAPL", { res, engines: 5, bridge: { stk: { data: { s: stkS() }, delay: 120 } } });
   await new Promise((r) => setTimeout(r, 20));
   expect(document.querySelector("#at-a-glance > .ct-ans[data-kind=stk].ct-stk-wait .ct-stk-ph")).toBeTruthy();
-  await new Promise((r) => setTimeout(r, 200));
+  await until(() => !document.querySelector("#at-a-glance > .ct-ans[data-kind=stk].ct-stk-wait"));
   const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=stk]");
   expect(c.classList.contains("ct-stk-wait")).toBe(false);
   expect(c.querySelector(".ct-stk-v").textContent).toBe("232.15");

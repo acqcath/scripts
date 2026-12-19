@@ -106,6 +106,8 @@ const ufRow = (st, cls) => {
   return row;
 };
 // List tabs (Web, Forums, News, Science): run in every pass and once more after the 600 ms wait
+// how long the results must stay still before the folded row shows (a test sets CT_UF_MS, like CT_SLOT_MS)
+const UF_MS = globalThis.CT_UF_MS || 600;
 const ufCheck = () => {
   const key = searchId();
   if (UF.key !== key) { UF.row?.remove(); Object.assign(UF, ufNew(key)); }
@@ -115,8 +117,8 @@ const ufCheck = () => {
   if (!UF.out.length) { UF.row?.remove(); UF.row = null; return; }
   if (document.querySelector(".degoog-infinite")) { UF.since = 0; if (UF.row && !UF.open) { UF.row.remove(); UF.row = null; } return; }
   const now = performance.now();
-  if (!UF.since) { UF.since = now; setTimeout(() => { try { ufCheck(); } catch {} }, 650); return; }
-  if (now - UF.since < 600) return;
+  if (!UF.since) { UF.since = now; setTimeout(() => { try { ufCheck(); } catch {} }, UF_MS + 50); return; }
+  if (now - UF.since < UF_MS) return;
   if (!UF.row) UF.row = ufRow(UF); else UF.lab();
   if (list.lastElementChild !== UF.row) list.append(UF.row);
 };

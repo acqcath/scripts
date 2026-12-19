@@ -190,31 +190,42 @@ function CostRetire($id, $n) {
   if ($last -gt $bar) { return "last report cost $([math]::Round($last, 2)) USD, a fresh chat's first report $([math]::Round($bar, 2)) USD" }
   return $null
 }
+# task 141 (audit M22): every bridge call goes through bridge.js in the plugin folder (the installer puts it there), run
+# in place: one docker exec per call (was write a script, docker cp, exec, rm: ct-flags.js / ct-status.js, each with its
+# own entity decode). $qs is URL-encoded by the caller (no " or \: Windows PowerShell mangles those in arguments).
+# Missing (the install that puts it there hasn't run yet): copied once from main through Read-Main, then asked again.
+# Returns stdout (the answer's JSON) as text; .err holds stderr lines for the log.
+function Bridge($c, $route, $qs = '') {
+  $bj = '/app/data/plugins/clean-titles/bridge.js'
+  try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} # no console in a hidden job: fine
+  for ($try = 0; $try -lt 2; $try++) {
+    $all = @(if ($qs) { docker exec $c bun $bj $route $qs 2>&1 } else { docker exec $c bun $bj $route 2>&1 })
+    $out = ($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
+    $err = ($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | Out-String)
+    if ($try -eq 0 -and ($err + $out) -match 'Module not found|Cannot find module|ENOENT') {
+      $b = Read-Main 'degoog/wip/files/bridge.js'
+      if (-not $b) { break }
+      $tf = Join-Path $env:TEMP 'ct-bridge.js'; [IO.File]::WriteAllText($tf, $b, (New-Object Text.UTF8Encoding $false))
+      docker cp $tf "${c}:$bj" 2>&1 | Out-Null; Remove-Item -Force $tf -ErrorAction SilentlyContinue
+      Log "$(Get-Date -Format s) bridge.js was not in the plugin folder yet: copied from main"
+      continue
+    }
+    break
+  }
+  [pscustomobject]@{ out = $out; err = $err }
+}
 function SendReportsCore {
-  $js = Join-Path $env:TEMP 'ct-flags.js'
   # every failure is logged AND shown on degoog's /status (job.failed), so a check from the phone or Mac sees it (v106);
   # no " or \ in it: Windows PowerShell mangles those in arguments to programs
-  $why = { param($t) Log $t; if ($c) { docker exec $c bun /tmp/ct-flags.js why (($t -replace '["\\]', "'") -replace '\s+', ' ') 2>&1 | Out-Null } }
+  $why = { param($t) Log $t; if ($c) { $null = Bridge $c flags ('why=' + [uri]::EscapeDataString(([string]$t -replace '\s+', ' '))) } }
   try {
     $c = Get-Degoog
     if (-not $c) { Log "$(Get-Date -Format s) reports check: no degoog container found (engine $(if ($ctPodman) { 'podman' } else { 'docker' }))"; return }
-    [IO.File]::WriteAllText($js, @'
-const port = process.env.DEGOOG_PORT || 4444;
-const q = process.argv[2] === "why" ? `!cleantitles bridge flags why=${encodeURIComponent(process.argv.slice(3).join(" "))}` : process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}&cost=${process.argv[5] || ""}` : "!cleantitles bridge flags prompt=1";
-const r = await fetch(`http://127.0.0.1:${port}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
-const j = await r.json();
-// degoog may escape quotes too: decode every entity it can produce (live-test.ps1 does the same); no html = say why
-if (typeof j.html !== "string") { process.stdout.write(JSON.stringify({ err: `http ${r.status}: ${JSON.stringify(j).slice(0, 200)}` })); process.exit(0); }
-process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
-'@)
-    docker cp $js "${c}:/tmp/ct-flags.js" | Out-Null
-    try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} # no console in a hidden job: fine
     # stdout is the reply; stderr (engine warnings, bun errors) kept apart so it can't spoil the JSON, logged on failure
-    $all = @(docker exec $c bun /tmp/ct-flags.js 2>&1)
-    $raw = ($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
+    $br = Bridge $c flags 'prompt=1'; $raw = $br.out
     $w = $null; try { $w = $raw | ConvertFrom-Json -ErrorAction Stop } catch {}
     # every way out says why in job.txt (a silent return left 6 reports waiting with nothing logged, v104)
-    if (-not $w) { & $why "$(Get-Date -Format s) reports check: unreadable reply from the server: $(Short $raw) | $(Short ($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | Out-String))"; return }
+    if (-not $w) { & $why "$(Get-Date -Format s) reports check: unreadable reply from the server: $(Short $raw) | $(Short $br.err)"; return }
     if ($w.err) { & $why "$(Get-Date -Format s) reports check: server said $($w.err)"; return }
     if (-not $w.n -or -not $w.send) { return } # nothing waiting: the normal case, no line
     Log "$(Get-Date -Format s) $($w.n) report(s) waiting: sending"
@@ -242,9 +253,8 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       }
       if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { & $why "$(Get-Date -Format s) reports waiting: git or claude not installed yet"; return }
     }
-    $repo = Join-Path $dir 'repo'
-    if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
-    git -C $repo pull -q --ff-only 2>&1 | Out-Null
+    # audit M19: the one sparse clone (pc-lib.ps1 Repo-Dir), not a third copy of its creation
+    $repo = Join-Path $dir 'repo'; try { $repo = Repo-Dir; $null = Git-Out "-C `"$repo`" pull -q --ff-only" } catch { Log "$(Get-Date -Format s) reports: repo update failed: $(Short $_.Exception.Message)" }
     $id = if (Test-Path $sessF) { (Get-Content $sessF -Raw).Trim() } else { '' }
     # the session Claude names in the repo (degoog/reports-session.txt, a session id already public in commit lines; only
     # the signed-in account can send to it) always wins over the PC's own copy, so Claude can move reports to a new chat (v108)
@@ -289,7 +299,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
       # the send's cost goes to /status (job.cost; job.chars = its prompt size, known to the server)
       $cArg = if ($null -ne $r.cost) { $r.cost.ToString([Globalization.CultureInfo]::InvariantCulture) } else { '' }
-      $mk = (docker exec $c bun /tmp/ct-flags.js sent $ids $iss $cArg 2>&1 | Out-String)
+      $mk = (Bridge $c flags "sent=1&ids=$ids&issue=$iss&cost=$cArg").out
       "$(Get-Date -Format s) sent $($w.n) report(s) to $id" | Set-Content -Path $stamp
       $n0 = if ($cnt[0] -eq $id) { [int]$cnt[1] } else { 0 }; Set-Content -Path $cntF -Value "$id $($n0 + 1)"
       if ($null -ne $r.cost) {
@@ -299,7 +309,7 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
         if ($n0 -eq 0) { $fc = @(if (Test-Path $freshF) { Get-Content $freshF | Where-Object { $_.Trim() } }) + $cs; Set-Content -Path $freshF -Value ($fc | Select-Object -Last 10) }
       }
       # read back: what was sent must no longer be waiting on the server
-      $left = $null; try { $left = (docker exec $c bun /tmp/ct-flags.js 2>$null | Out-String) | ConvertFrom-Json -ErrorAction Stop } catch {}
+      $left = $null; try { $left = (Bridge $c flags 'prompt=1').out | ConvertFrom-Json -ErrorAction Stop } catch {}
       $still = if ($left -and $left.ids) { @(([string]$left.ids -split ',') | Where-Object { $_ -and (",$ids," -like "*,$_,*") }) } else { @() }
       if ($still.Count -or -not $left) { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id but the server still lists $($still.Count) as waiting; mark reply: $(Short $mk)" }
       else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id"; Clear-Note 'send'; Clear-Note 'session'; Clear-Note 'signin' }
@@ -336,9 +346,6 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     }
   } catch {
     & $why "reports check failed $(Get-Date -Format s): $($_.Exception.Message)"
-  } finally {
-    Remove-Item -Force $js -ErrorAction SilentlyContinue
-    if ($c) { docker exec $c rm -f /tmp/ct-flags.js 2>&1 | Out-Null }
   }
 }
 # Log that never grows without end
@@ -488,7 +495,7 @@ $watcher = @'
 # which returns only when something happens: a release was pushed (ntfy ping from the repo's GitHub Action, then
 # confirmed with git), a ⚑ was saved, or the job asked to run again at a set time. Installs wait until degoog has had
 # 15 s without a search and no game or other full-screen app is running. Log: watcher.txt next to this file.
-$d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $j = Join-Path $d 'job.ps1'; $wjs = Join-Path $d 'ct-wait.js'
+$d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $j = Join-Path $d 'job.ps1'; $wjs = Join-Path $d 'ct-wait.js'; $lib = Join-Path $d 'pc-lib.ps1'
 # Podman once degoog/to-podman.ps1 moved this PC (its marker file): every docker call below goes to podman.exe
 # ($ENG too: First-Line starts the program itself, which a PowerShell function can't redirect)
 $ENG = 'docker'
@@ -572,9 +579,11 @@ function Get-Files($sha) {
   # no git yet (the job installs it): main itself
   $ref = if ($sha) { $sha } else { 'main' }
   $have = if (Test-Path "$j.sha") { (Get-Content "$j.sha" -Raw).Trim() } else { '' }
-  if (-not $sha -or $have -ne $sha -or -not (Test-Path $j) -or -not (Test-Path $wjs)) {
+  if (-not $sha -or $have -ne $sha -or -not (Test-Path $j) -or -not (Test-Path $wjs) -or -not (Test-Path $lib)) {
     $a = Fetch 'degoog/autoupdate-job.ps1' $ref $j
     $b = Fetch 'degoog/wip/files/ct-wait.js' $ref $wjs
+    # task 141: the job's repo reader (it dot-sources pc-lib.ps1), same commit; its .sha tells the job it is current
+    if (Fetch 'degoog/pc-lib.ps1' $ref $lib) { Set-Content -Path "$lib.sha" -Value $ref }
     if ($a -and $b) { Set-Content -Path "$j.sha" -Value $ref }
   }
 }
@@ -723,56 +732,19 @@ function Setup-Watcher {
     Clear-Note 'watcher'
   } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "the PC's update watcher couldn't be set up, so releases won't install. Say 'fix the watcher' in the degoog control chat." 'watcher' }
 }
-# NEXT task 45: one file of main (at CT_MAIN's commit, else main by name) by three routes, so one failing route can't
-# stop installs or lanes again (2026-12-08: v229 never installed and lanes went silent for hours while the job ran):
-# raw.githubusercontent (rate-limited per internet address, and the campus address is shared), then git (the sparse
-# clone in repo\, which Start-Lanes also uses), then GitHub's API. $null when all three fail; $script:readWhy says why.
-function Http-Text($url, $accept, $timeout) {
-  $req = [Net.HttpWebRequest]::Create($url); $req.UserAgent = 'degoog-clean-titles-updater'; $req.Timeout = $timeout * 1000; $req.ReadWriteTimeout = $timeout * 1000
-  if ($accept) { $req.Accept = $accept }
-  $res = $req.GetResponse(); try { $sr = New-Object IO.StreamReader($res.GetResponseStream(), [Text.Encoding]::UTF8); $b = $sr.ReadToEnd(); $sr.Close() } finally { $res.Close() }
-  if (-not $b) { throw 'empty answer' }
-  $b
+# task 141 (audit M19): the repo reader (Read-Main, Git-Out, Repo-Dir, Git-Exe, Http-Text) lives in pc-lib.ps1, which the
+# watcher fetches with this job at the same commit. Started by hand or by an older watcher: fetched here (raw, else API).
+$libF = Join-Path $dir 'pc-lib.ps1'; $libRef = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
+$libHave = if (Test-Path "$libF.sha") { (Get-Content "$libF.sha" -Raw).Trim() } else { '' }
+if (-not (Test-Path $libF) -or -not $env:CT_MAIN -or $libHave -ne $libRef) {
+  foreach ($u in "https://raw.githubusercontent.com/acqcath/scripts/$libRef/degoog/pc-lib.ps1", "https://api.github.com/repos/acqcath/scripts/contents/degoog/pc-lib.ps1?ref=$libRef") {
+    try {
+      $lb = [string](Invoke-RestMethod $u -Headers @{ Accept = 'application/vnd.github.raw'; 'User-Agent' = 'degoog-clean-titles-updater' } -UseBasicParsing -TimeoutSec 30)
+      if ($lb -match 'function Read-Main') { [IO.File]::WriteAllText($libF, $lb, (New-Object Text.UTF8Encoding $true)); Set-Content -Path "$libF.sha" -Value $libRef; break }
+    } catch { Log "$(Get-Date -Format s) pc-lib.ps1 from $(([uri]$u).Host) failed: $($_.Exception.Message)" }
+  }
 }
-function Job-Git {
-  $g = (Get-Command git -ErrorAction SilentlyContinue).Source
-  foreach ($p in @("$env:ProgramFiles\Git\cmd\git.exe", (Join-Path $dir 'mingit\cmd\git.exe'))) { if (-not $g -and (Test-Path $p)) { $g = $p } }
-  $g
-}
-# git with its output read as UTF-8 bytes (PowerShell's own pipe decodes with the console's code page and would mangle
-# ⚑ and the like in install.ps1); throws with git's own error text
-function Git-Out($argline, $sec = 120) {
-  $g = Job-Git; if (-not $g) { throw 'git not found' }
-  $psi = New-Object Diagnostics.ProcessStartInfo $g, $argline
-  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
-  $psi.StandardOutputEncoding = [Text.Encoding]::UTF8; $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
-  $p = [Diagnostics.Process]::Start($psi); $eT = $p.StandardError.ReadToEndAsync(); $o = $p.StandardOutput.ReadToEnd()
-  if (-not $p.WaitForExit($sec * 1000)) { try { $p.Kill() } catch {}; throw 'git timed out' }
-  if ($p.ExitCode -ne 0) { throw "git exit $($p.ExitCode): $(Short $eT.Result)" }
-  $o
-}
-function Repo-Dir {
-  $repo = Join-Path $dir 'repo'
-  if (-not (Test-Path (Join-Path $repo '.git'))) { $null = Git-Out "clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts `"$repo`"" 300; $null = Git-Out "-C `"$repo`" sparse-checkout set degoog" }
-  $repo
-}
-$script:readWhy = ''
-function Read-Main($path, $timeout = 30) {
-  $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
-  $errs = @()
-  try { return (Http-Text "https://raw.githubusercontent.com/acqcath/scripts/$ref/$path" '*/*' $timeout) } catch { $errs += "raw: $(Short $_.Exception.Message)" }
-  try {
-    $repo = Repo-Dir
-    $null = Git-Out "-C `"$repo`" -c credential.helper= fetch -q --depth 1 origin $ref"
-    $b = Git-Out "-C `"$repo`" show FETCH_HEAD:$path"
-    if ($b) { Log "$(Get-Date -Format s) read $path through git ($($errs -join '; '))"; return $b.TrimStart([char]0xFEFF) }
-    $errs += 'git: empty'
-  } catch { $errs += "git: $(Short $_.Exception.Message)" }
-  try { $b = Http-Text "https://api.github.com/repos/acqcath/scripts/contents/$($path)?ref=$ref" 'application/vnd.github.raw' $timeout; Log "$(Get-Date -Format s) read $path through GitHub's API ($($errs -join '; '))"; return $b } catch { $errs += "api: $(Short $_.Exception.Message)" }
-  $script:readWhy = $errs -join '; '
-  Log "$(Get-Date -Format s) $path unreadable by every route: $($script:readWhy)"
-  $null
-}
+try { . $libF } catch { Log "$(Get-Date -Format s) pc-lib.ps1 could not be loaded: $($_.Exception.Message)" }
 # NEXT.md at main's commit, read once per job run (Push-Needs and Start-Lanes share it); '' when it can't be read
 $script:nextMd = $null
 function Get-NextMd {
@@ -820,15 +792,7 @@ function PostStatus {
   try {
     $c = Get-Degoog
     if (-not $c) { return }
-    $js = Join-Path $env:TEMP 'ct-status.js'
-    [IO.File]::WriteAllText($js, @'
-const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: "!cleantitles bridge status push=1" }) });
-const j = await r.json().catch(() => ({}));
-process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : JSON.stringify({ ok: false, why: `http ${r.status}` }));
-'@)
-    docker cp $js "${c}:/tmp/ct-status.js" | Out-Null; Remove-Item -Force $js -ErrorAction SilentlyContinue
-    $raw = (@(docker exec $c bun /tmp/ct-status.js 2>&1) | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
-    docker exec $c rm -f /tmp/ct-status.js 2>&1 | Out-Null
+    $raw = (Bridge $c status 'push=1').out
     $s = $null; try { $s = $raw | ConvertFrom-Json -ErrorAction Stop } catch {}
     if (-not $s) { Log "$(Get-Date -Format s) status post: unreadable reply: $(Short $raw)"; return }
     if ($s.ok -or -not $s.txt) { return }
@@ -890,7 +854,7 @@ function Met-Waits {
 }
 function Start-Lanes {
   try {
-    if (-not ((Job-Git) -and (Get-Command claude -ErrorAction SilentlyContinue))) { Stop-Log 'lanes' "none started: $(if (-not (Job-Git)) { 'git' } else { 'the Claude CLI' }) not found on the PC (PATH $(Short $env:Path))"; return }
+    if (-not ((Git-Exe) -and (Get-Command claude -ErrorAction SilentlyContinue))) { Stop-Log 'lanes' "none started: $(if (-not (Git-Exe)) { 'git' } else { 'the Claude CLI' }) not found on the PC (PATH $(Short $env:Path))"; return }
     $nowU = (Get-Date).ToUniversalTime()
     if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { Wake-At $hu; Lane-Log "lanes held: a usage limit, until $($hu.ToString('s')) (the job wakes itself then)"; return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
     $md = Get-NextMd; if (-not $md) { Wake-At (Get-Date).AddMinutes(10); Stop-Log 'lanes' "none started: NEXT.md unreadable at $(if ($env:CT_MAIN) { $env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length)) } else { 'main' }) ($($script:readWhy)); next try in 10 min"; return }

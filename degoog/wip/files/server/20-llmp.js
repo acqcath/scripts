@@ -132,7 +132,7 @@ export const llpRun = async () => {
     try {
       LLP.st = "wait llama";
       let up = "";
-      for (let k = 0; k * 2000 < 15 * 60000; k++) { up = llpRead("up"); if (up.startsWith(`${id} `)) break; up = ""; await llpSleep(2000); }
+      for (let k = 0; k * 2000 < 15 * 60000; k++) { up = llpRead("up"); if (up.startsWith(`${id} `)) break; up = ""; await llpSleep(Math.min(2000, LLP_POLL)); } // (tests: poll 20 ms)
       if (!up.startsWith(`${id} ok`)) { LLP.err = (up ? up.slice(id.length + 1) : "llama.cpp did not start in 15 min").slice(0, 300); LLP.runs = 3; break; }
       LLP.st = "ll"; LLP.img = up.split(" ")[2] || "";
       for (const r of LLP.rec) {
@@ -143,7 +143,7 @@ export const llpRun = async () => {
       }
     } finally {
       llpWrite("end", id);
-      for (let k = 0; k < 60 && (await llpHealth(`${LLP_URL}/health`, 1500)); k++) await llpSleep(2000); // llama.cpp gone
+      for (let k = 0; k < 60 && (await llpHealth(`${LLP_URL}/health`, 1500)); k++) await llpSleep(Math.min(2000, LLP_POLL)); // llama.cpp gone
       await vis("/chat/park", { on: 0 }, 10000);
       llpSave();
     }
