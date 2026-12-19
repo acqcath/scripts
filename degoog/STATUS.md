@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 02:12 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 02:14 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -8,13 +8,13 @@ Nothing.
 
 ## Running now
 
+- Task 129: AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…. Started Sat 02:13 ET, done by about Sat 02:22 ET.
 - Task 144: [pcjob] STATUS.md shows the dead-PC warning too (Alex 2026-12-19 uses the status page instead of asking…. Started Sat 02:05 ET, done by about Sat 02:13 ET.
 
 ## Queued next
 
 - **all** · task 139 (ready): Reports that reached an already-shipped reports chat (rule 000; searches left out, ids below go in…
 - **all** · task 140 (ready): More reports that reached the already-shipped chat session_01F1Z6BAf4CApk3D3wwtWCQi (see task 139 (h);…
-- **audit** · task 129 (ready): AUDIT FIX 6b/11 (rest of 115): U1 one bounded memo/cache helper (audit/PLAN.md U1 + evidence), U5 leftovers…
 - **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
 - **audit** · task 141 (ready): AUDIT FIX 10b (rest of task 119, which shipped M1 M4 M10 M11 M12 M18 M20 M21): M19 one three-route reader…
 - **audit** · task 142 (ready): AUDIT FIX 11b/11 (split from task 120, after task 127's removals land, as PLAN.md U11 says 'do after…
@@ -42,7 +42,7 @@ Nothing.
 
 ## PC
 
-Last status post Sat 02:02 ET, version v373.
+Last status post Sat 02:12 ET, version v374.
 
 ## Measurements
 
