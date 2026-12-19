@@ -41,6 +41,7 @@ The GitHub-triggered routine was dropped (CONTROL.md, 2026-12-09); `lane.sh clai
 
 ## Speed and card fields
 - Feed `spd` = device waits and server parts [p50, p90], real searches only (history: NOTES.md "Speed"). degoog caches `/public/*.js` top level only; our `/public/*` rule in inline.js covers folders.
+- Skeleton vs engine wait (task 82, feed v368): request -> skeleton on screen p50 4 ms PC (p90 6), 15 ms phone (p90 22) vs engine wait `spd.srv` web e p50 502 ms (p90 1102): the predicted page is up ~0.5 s before any engine answers. Predicted top box (kind 0/1/2 + height) is measured only, not drawn: right 0.82 PC / 0.81 phone, height off 39 px PC (< the 0.9 rule).
 - Top-box card fields per kind: files/answers.js `CARD_KINDS` (details: NOTES.md "Card fields").
 
 ## Every degoog chat, first: Flags
