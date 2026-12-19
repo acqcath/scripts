@@ -119,3 +119,8 @@ try:
         _sp.Popen(['sh', 'lane.sh', 'beat'], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, start_new_session=True)
 except Exception:
     pass
+# audit M1 (task 119): gen.list is the ONE list of generated files (release.sh settles rebase conflicts in them by rebuilding,
+# lane.sh resume leaves them out). Every file this script writes must be on it, so a new output can't drift off the list.
+_gen = open('gen.list', encoding='utf-8').read().split()
+_miss = [p for p in re.findall(r"^\s*open\('([^']+)', 'w'", open(__file__, encoding='utf-8').read(), re.M) if not p.startswith('files/.') and 'degoog/wip/' + p not in _gen]
+assert not _miss, f'gen.list lacks generated file(s) {_miss}: add them (degoog/wip/<path>)'
