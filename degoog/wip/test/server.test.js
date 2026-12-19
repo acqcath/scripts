@@ -1563,6 +1563,13 @@ test("v189: what you meant is read from the results; niche words the results use
   expect(srv.forceFix("kelpery", "kelpify")).toBe(false); // 2 letters off
   expect(srv.forceFix("restraunt near me", "restaurant near me")).toBe(false); // 2 off: the results switch it (meantSwap)
   expect(srv.forceFix("blorpie", "blorpey")).toBe(false);
+  // task 140 (d): fewer words is forced only when a half is no word ("blen der"); two real words joined, or a word
+  // dropped, are only offered
+  srv._typoSet({ best: 900000, blender: 300000, sun: 900000, day: 900000, sunday: 900000, shoes: 500000, red: 900000, bull: 400000, drink: 500000 }, {});
+  expect(srv.forceFix("best blen der", "best blender")).toBe(true);
+  expect(srv.forceFix("sun day shoes", "sunday shoes")).toBe(false);
+  expect(srv.forceFix("red bull drink", "red drink")).toBe(false);
+  srv._typoSet(null);
   // the hook runs the search again as meant; Search instead (KEPT) stops it
   const asked = [];
   const hs = async (p) => { asked.push(p.query); return { results: Array.from({ length: 5 }, (_, i) => R(`x${i}`, "", `https://n${i}.example`)) }; };

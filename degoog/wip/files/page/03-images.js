@@ -407,9 +407,18 @@ const card = (el, isImage) => {
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
   mediaRel(el, "image", `https://${host}/ ${text}`, text);
   visQueue(el);
-  if (src && host !== raw) src.textContent = host;
+  if (src && host !== raw && !src.querySelector(".ct-rsub")) src.textContent = host;
   if (t && host) {
-    const out = cleanTitle(text, `https://${host}/`);
+    let out = cleanTitle(text, `https://${host}/`);
+    // A Reddit card (task 140 (b)): the post's own words as the title, its community on the source line ("reddit.com ·
+    // r/pics"), as a tile has no room for "Title : r/pics"; Reddit's own page name ("Reddit - Dive into anything")
+    // gives way to the post address's words
+    if (/(^|\.)(reddit\.com|redd\.it)$/.test(host)) {
+      const r = CT.redditTitle(text), pg = imgPage(el.querySelector("img"));
+      const own = r.title || (pg && slugTitle(pg)) || "";
+      if (own) out = CT.fixQuotes(CT.joinBroken(CT.tidyTitle(own), `https://${host}/`));
+      if (r.sub && src && !src.querySelector(".ct-rsub")) { const b = document.createElement("span"); b.className = "ct-rsub"; b.textContent = ` · r/${r.sub}`; src.append(b); }
+    }
     if (out && out !== text) { t.title = text.trim(); t.textContent = out; }
   }
   // Never a card without a title when the picture has one (v118: some cards showed only their site while the preview

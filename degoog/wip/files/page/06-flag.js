@@ -503,14 +503,21 @@ const flagBox = (btn) => {
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Report a problem");
   const chips = mk("div", "ct-flag-cats", "");
-  chips.setAttribute("role", "group");
+  // task 140: one exclusive choice (radio-style), Brainstorm by default; picking one unpicks the other
+  chips.setAttribute("role", "radiogroup");
   chips.setAttribute("aria-label", "What should happen with this report?");
   for (const [id, name] of CT.FLAG_CATS) {
     const c = mk("button", "ct-flag-cat", name);
-    c.type = "button"; c.dataset.cat = id; c.setAttribute("aria-pressed", "false");
-    c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true"));
+    c.type = "button"; c.dataset.cat = id; c.setAttribute("role", "radio");
+    c.addEventListener("click", () => flagPick(chips, id));
+    c.addEventListener("keydown", (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+      e.preventDefault(); const all = [...chips.children], i = (all.indexOf(c) + d + all.length) % all.length;
+      flagPick(chips, all[i].dataset.cat); all[i].focus();
+    });
     chips.append(c);
   }
+  flagPick(chips, CT.FLAG_CATS[0][0]);
   const l = mk("label", "", "");
   const t = document.createElement("textarea");
   t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
@@ -522,11 +529,11 @@ const flagBox = (btn) => {
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
   const was = drafts()[dk];
-  if (was) { t.value = String(was.note || ""); for (const c of was.cats || []) chips.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true"); }
+  if (was) { t.value = String(was.note || ""); flagPick(chips, flagCatOf(was.cats)); }
   let sent = false;
   keep = () => {
-    const m = drafts(), cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value;
-    if (sent || (!note.trim() && !cats.length)) delete m[dk]; else m[dk] = { note, cats };
+    const m = drafts(), cats = flagPicked(chips), note = t.value;
+    if (sent || (!note.trim() && cats[0] === CT.FLAG_CATS[0][0])) delete m[dk]; else m[dk] = { note, cats };
     const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete m[k];
     try { sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
   };
@@ -560,7 +567,7 @@ const flagBox = (btn) => {
     e.preventDefault(); e.stopPropagation();
     if (save.disabled) return;
     save.disabled = true;
-    const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
+    const cats = flagPicked(chips), note = t.value.trim();
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
     // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
@@ -592,6 +599,11 @@ const flagBox = (btn) => {
   if (!TOUCH.matches) t.focus();
 };
 // A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
+// ⚑ chips are one choice (task 140): flagPick marks one, flagPicked reads it as the one-value cats list the server keeps,
+// flagCatOf reads a draft's cats (old two-value drafts: Fix now wins, as the server does)
+const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) { const on = c.dataset.cat === id; c.setAttribute("aria-checked", on ? "true" : "false"); c.tabIndex = on ? 0 : -1; } };
+const flagPicked = (chips) => { const c = chips.querySelector('[aria-checked="true"]'); return [c ? c.dataset.cat : CT.FLAG_CATS[0][0]]; };
+const flagCatOf = (cats) => { const a = Array.isArray(cats) ? cats.map(String) : []; return a.includes("fix") ? "fix" : CT.FLAG_CATS[0][0]; };
 const flagRefused = (body) => {
   let d; try { d = JSON.parse(body); } catch { return; }
   const dk = String(d.q || "").trim().toLowerCase(), btn = document.getElementById("ct-flag");
@@ -604,7 +616,7 @@ const flagRefused = (body) => {
   const b = document.getElementById("ct-flagbox");
   if (!b) return;
   b.querySelector("textarea").value = d.note || "";
-  for (const c of d.cats || []) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
+  flagPick(b.querySelector(".ct-flag-cats"), flagCatOf(d.cats));
   const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
 };
 // ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====

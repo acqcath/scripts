@@ -551,6 +551,7 @@ const check = (q) => {
 };
 // Sure enough to change the search before searching (else offered as "Did you mean", and the results decide)
 export const forceFix = (qn, fix) => {
+  load();
   const qw = qn.split(" "), bw = fix.split(" ");
   const mash = (x) => x.length >= 4 && !/[aeiouy]/.test(x) && !WORDS.has(x) && !isName(x);
   // v189 ⚑ "grookeie pokemon" -> "froakie pokemon": one suggestion 3 letters off isn't a clear slip; a word changed by
@@ -560,6 +561,22 @@ export const forceFix = (qn, fix) => {
   // is offered ("Did you mean") and the results decide: meantSwap switches only when they're about the other word
   const far = (x, y) => !y || dist(x, y) > 1 || !slip(x, y);
   const unsure = qw.length === bw.length && qw.some((x, i) => x !== bw[i] && !/\d/.test(x) && (mash(x) || far(x, bw[i]) || (x.length <= 5 && (x.length !== bw[i].length || !slip(x, bw[i])))));
+  // Task 140 (d) ⚑ ("for real we gotta rethink the autocorrect thing": a right search lost a word): fewer words was
+  // always forced. Now a join is forced only when a half is no word at all ("blen der" -> "blender"); two real words
+  // or names ("sun day", a brand's two words) are only offered, and a word gone with no join to explain it never forces.
+  if (bw.length < qw.length) {
+    const real = (x) => WORDS.has(x) || isName(x) || (learned.w[x] || 0) >= 2 || !!learned.keep[x];
+    let i = 0, j = 0;
+    while (i < qw.length) {
+      const x = qw[i], y = qw[i + 1], z = bw[j];
+      if (z === undefined) return false; // a word dropped with nothing in its place
+      if (x === z) { i++; j++; continue; }
+      if (y !== undefined && dist(x + y, z) <= 1) { if (real(x) && real(y)) return false; i += 2; j++; continue; }
+      if (slip(x, z)) { i++; j++; continue; } // a typo fixed beside the join
+      return false;
+    }
+    return j === bw.length;
+  }
   return !unsure;
 };
 const check0 = async (q) => {
@@ -573,7 +590,16 @@ const check0 = async (q) => {
     // Second look: Bing's suggestions for the fixed search often finish the job ("the weather tommorow" -> "the weather tomorrow")
     if (b && b.split(" ").some((x) => !/\d/.test(x) && !WORDS.has(x) && (learned.w[x] || 0) < 2)) { const b2 = bingFix(b, (await suggestions(b)).map(norm).filter(Boolean)); if (b2) b = b2; }
     if (b) r = { fix: b, words: [], via: "bing-suggest" };
-    else { r = localFix(qn, new Set(sl.flatMap((s) => s.split(" ")))); r.via = "local"; }
+    else {
+      r = localFix(qn, new Set(sl.flatMap((s) => s.split(" ")))); r.via = "local";
+      // Task 140 (d): a word the web knows as a search of its own (a brand, a product) is never rewritten by the word
+      // lists before searching: the change is only offered ("Did you mean"), and the results decide (meantSwap)
+      if (r.fix) {
+        const fw = new Set(r.fix.split(" ")), gone = qn.split(" ").filter((w) => w.length >= 3 && !/\d/.test(w) && !fw.has(w)).slice(0, 3);
+        const known = await Promise.all(gone.map((w) => sugFor(w, suggestions).catch(() => 0)));
+        if (known.some((n) => n > 0)) r = { fix: null, words: r.words || [], dym: r.fix, via: "local" };
+      }
+    }
     try { r = await slipFix(qn, r, sl); } catch {}
   }
   // Sure enough to change the search only for clear slips. A short word changed by an added or missing letter

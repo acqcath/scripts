@@ -94,7 +94,8 @@ test("flag: a fixed report is told once, wherever degoog is opened first", () =>
 
 test("⚑ categories and context: server and page agree, junk dropped", () => {
   expect(SC).toEqual(C.FLAG_CATS);
-  expect(sCats(["fix", "x", "fix", "brainstorm", "order"])).toEqual(["fix", "brainstorm"]); // task 100: two toggles; old chip ids dropped
+  expect(sCats(["fix", "x", "fix", "brainstorm", "order"])).toEqual(["fix"]); // task 140: one value; a stale page's two picks count as Fix now
+  expect(sCats(["brainstorm", "order"])).toEqual(["brainstorm"]); expect(sCats([])).toEqual(["fix"]); // old "none = fix now"
   expect(C.FLAG_CATS.map((c) => c[1])).toEqual(["Brainstorm", "Fix now"]);
   expect(sCats(null)).toEqual([]);
   const raw = { vw: 390.4, vh: 844, dpr: 3, phone: 1, load: { page: 812.6, results: "1500", bad: "x" }, boxes: [{ box: "results-list > result-item", n: 10 }, { box: "" }] };
