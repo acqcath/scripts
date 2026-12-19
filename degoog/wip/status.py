@@ -93,6 +93,23 @@ def live_claims(tlist):
             res.setdefault(int(m.group(1)), int(p[1]))
     return res
 
+JOB_STALE = 12 * 3600
+
+def job_dead(b, post_ts):
+    """task 138/144, shared by ctl.py and STATUS.md: the newest PC-job stamp in a signed post (job.at = its last
+    needs.json write, UTC; job.lanes lines, PC local time) more than 12 h older than the post = dead job (Dec 11-19:
+    job.ps1 failed to parse for 8 days while degoog kept posting). None = alive, else (since_ts or None, why)."""
+    j = b.get("job") if isinstance(b, dict) and isinstance(b.get("job"), dict) else {}
+    ts = []
+    try: ts.append(datetime.fromisoformat(str(j.get("at", ""))[:19] + "+00:00").timestamp())
+    except ValueError: pass
+    for l in j.get("lanes") or []:
+        m = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)", str(l))
+        if m: ts.append(datetime.fromisoformat(m.group(1)).replace(tzinfo=ET).timestamp())
+    if ts and post_ts - max(ts) <= JOB_STALE: return None
+    if not ts: return None, "the post has no PC-job stamp (job.at, job.lanes)"
+    return max(ts), f"its newest stamp ({et(max(ts))}) is {round((post_ts - max(ts)) / 3600)} h older than the post"
+
 def raw_msgs(url):
     raw = urllib.request.urlopen(url, timeout=20).read().decode().strip().splitlines()
     return [e for e in (json.loads(x) for x in raw if x.strip()) if e.get("event") == "message"]
@@ -126,7 +143,7 @@ def feed(no_net):
         evs = msgs(FEED, TOPIC)
         if not evs: return {}
         t, body = evs[-1]
-        f = {"time": t, "ver": body.get("ver"), "needsPc": body.get("needsPc")}
+        f = {"time": t, "ver": body.get("ver"), "needsPc": body.get("needsPc"), "dead": job_dead(body, t)}
         try: st = msgs(STATS, TOPIC + "-stats")
         except Exception: st = []
         f["meas"] = meas([b for _, b in sorted(evs + st, key=lambda x: x[0])])
@@ -141,7 +158,20 @@ def build(no_net=False):
     opens = tasks(sec.get("Open", []))
     area_of = lambda t: (re.search(r"\[area: ([^\]]+)\]", t) or [0, "other"])[1]
     L = ["# degoog status", "", f"Updated {et(time.time())} (made by GitHub on every push to main, no Claude, zero tokens).", ""]
+    f = feed(no_net)
     need = [l[2:] for k in ("Needs Alex", "Answers for Alex") for l in sec.get(k, []) if l.startswith("- ")]
+    # task 144: the PC's last post under the Updated line, and a dead PC job / silent PC on top of Needs you
+    if f is None: pass
+    elif f.get("err"): L += ["PC: status feed could not be read just now.", ""]
+    elif not f:
+        L += ["PC: no signed post in the last 12 hours.", ""]
+        need.insert(0, "The PC has stopped posting: no signed status post in the last 12 hours (PC off, asleep, or degoog not running). Check the PC.")
+    else:
+        L += [f"PC last posted {et(f['time'])}" + (f", version {f['ver']}." if f.get("ver") else "."), ""]
+        if f.get("dead"):
+            since, why = f["dead"]
+            need.insert(0, ("The PC job stopped" + (f" since {et(since)}" if since else "") + f": {why}. degoog still runs, but no "
+                            "installs or lanes start. Check the PC job's last run (scheduled task off or erroring)."))
     L += ["## Needs you", ""]
     if need:
         for l in need: L.append(f"- {plain(l, 400)}")
@@ -174,7 +204,6 @@ def build(no_net=False):
         L.append(f"- {et(ts)} · {v} · {plain(who, 60)}: {plain(note, 200)}")
     if not done: L.append("Nothing yet.")
     L += ["", "## PC", ""]
-    f = feed(no_net)
     if f is None: L.append("Not checked.")
     elif f.get("err"): L.append("Status feed could not be read just now.")
     elif not f: L.append("No post on the status feed in the last 12 hours.")

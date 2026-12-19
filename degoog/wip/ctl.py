@@ -61,22 +61,11 @@ def plan(opens, live, med, recent, now):
         queued.append(row(n, a, end, t))
     return running, start, queued, waiting
 
-JOB_STALE = 12 * 3600
-
 def job_stale(b, post_ts):
-    """task 138 (Dec 11-19: the PC job failed to parse for 8 days while degoog kept posting): the newest PC-job stamp in a
-    post (job.at = its last needs.json write; job.lanes lines, PC local time) more than 12 h older than the post = dead job."""
-    from datetime import datetime
-    j = b.get("job") if isinstance(b.get("job"), dict) else {}
-    ts = []
-    try: ts.append(datetime.fromisoformat(str(j.get("at", ""))[:19] + "+00:00").timestamp())
-    except ValueError: pass
-    for l in j.get("lanes") or []:
-        m = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)", str(l))
-        if m: ts.append(datetime.fromisoformat(m.group(1)).replace(tzinfo=S.ET).timestamp())
-    if ts and post_ts - max(ts) <= JOB_STALE: return None
-    why = f"its newest stamp ({S.et(max(ts))}) is {round((post_ts - max(ts)) / 3600)} h older than the post" if ts else "the post has no PC-job stamp (job.at, job.lanes)"
-    return (f"!! PC JOB LOOKS DEAD: {why}; degoog runs but no installs, lanes or needs reach it. Check the job's last-run on the PC "
+    """task 138: the dead-PC-job line for Needs Alex; the check itself is status.job_dead (task 144: one copy)."""
+    d = S.job_dead(b, post_ts)
+    if not d: return None
+    return (f"!! PC JOB LOOKS DEAD: {d[1]}; degoog runs but no installs, lanes or needs reach it. Check the job's last-run on the PC "
             "(parse error? scheduled task off?); if no lane can fix it now, add a Needs Alex line in NEXT.md")
 
 def pc():
