@@ -71,3 +71,45 @@ test("typo: two-letters-off words are found in a full-size dictionary within the
   expect(performance.now() - t).toBeLessThan(200);
   _typoSet(null);
 });
+
+// Task 149 (Alex 2026-12-19, autocorrect rethink option 1): a typed search is replaced before searching only on a
+// strong signal (the suggestion engines agree, or after searching: almost no results); else "Did you mean" only
+test("typo task 149: a fix replaces the search only when the engines back it or the typed search found almost nothing", async () => {
+  const S = await import("../files/index.js");
+  _typoSet(W, P);
+  const sug = {};
+  S._typoSug((q) => sug[q] || []);
+  try {
+    // word-list fix the engines know as a search: still fixed before searching ('teh news')
+    sug["the news"] = ["the news today", "the news"];
+    expect(await S._typoCheck("teh news")).toMatchObject({ fix: "the news", via: "local" });
+    // the engines' own suggestion is the fix: fixed
+    S._typoSug((q) => sug[q] || []);
+    sug["teh news"] = ["the news", "the news today"];
+    expect((await S._typoCheck("teh news")).fix).toBe("the news");
+    // a word-list fix the engines don't back: searched as typed, offered only
+    delete sug["teh news"]; delete sug["the news"];
+    S._typoSug((q) => sug[q] || []);
+    const r = await S._typoCheck("teh news");
+    expect(r.fix).toBe(null);
+    expect(r.dym).toBe("the news");
+    // a search the engines know as typed (a brand) is never rewritten
+    sug["fonetic alphabet"] = ["fonetic alphabet shop"];
+    expect(await S._typoCheck("fonetic alphabet")).toMatchObject({ fix: null });
+    // after searching: the typed search found (almost) nothing -> searched as meant
+    const asked = [];
+    const hs = async (p) => { asked.push(p.query); return { results: Array.from({ length: 6 }, (_, i) => ({ title: `News ${i}`, snippet: "", url: `https://n${i}.example` })) }; };
+    const few = { results: [] };
+    await S.meantSwap(few, "teh news", { type: "web" }, hs);
+    expect(asked).toEqual(["the news"]);
+    expect(few.ctMeant).toEqual({ q: "teh news", to: "the news" });
+    expect(few.results.length).toBe(6);
+    // plenty of results for the typed search: it stays as typed ("Did you mean" only)
+    S._typoSug((q) => sug[q] || []);
+    asked.length = 0;
+    const many = { results: Array.from({ length: 8 }, (_, i) => ({ title: `Teh ${i}`, snippet: "teh", url: `https://t${i}.example` })) };
+    await S.meantSwap(many, "teh news", { type: "web" }, hs);
+    expect(asked).toEqual([]);
+    expect(many.ctMeant).toBe(undefined);
+  } finally { S._typoSug(null); _typoSet(null); }
+});
