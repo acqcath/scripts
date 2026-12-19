@@ -235,6 +235,8 @@ const snapTake = (state) => {
     if (!seenRect(e, r)) continue; // task 60: scrolled out of a sideways row (tiles "at x -72") isn't on screen
     const cs = getComputedStyle(e);
     if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
+    // task 139 (f): a screen-reader-only label (1x1 box, clipped on purpose: .ct-ai-label) is not drawn, so not "cut off"
+    if ((r.width <= 1 && r.height <= 1) || /inset\(50%\)/.test(cs.clipPath) || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(cs.clip)) continue;
     const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
     const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
     if (!txt && !media && !boxy) continue;

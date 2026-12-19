@@ -145,7 +145,7 @@ function Limit-Until($t) {
 $newSessPrompt = 'Standing session for degoog clean-titles flag reports. Reports from the user''s update job arrive here as later messages; handle each one as degoog/wip/QUICKSTART.md says under Flags. Nothing to do yet: reply only with the word ready.'
 function New-ReportsSession($repo) {
   $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'new-session-prompt.txt'; $of = Join-Path $dir 'new-session-id.txt'
-  $take = { if (Test-Path $of) { $i = (Get-Content $of -Raw).Trim(); Remove-Item $of; if ($i -match "^$sessRe$") { Set-Content -Path $sessF -Value $i; Log "$(Get-Date -Format s) reports session created: $i"; Clear-Note 'session'; Clear-Note 'signin'; return $i } } }
+  $take = { if (Test-Path $of) { $i = (Get-Content $of -Raw).Trim(); Remove-Item $of; if ($i -match "^$sessRe$") { Set-Content -Path $sessF -Value $i; $mf = Join-Path $dir 'reports-session-made.txt'; Set-Content -Path $mf -Value (@(if (Test-Path $mf) { Get-Content $mf | Where-Object { $_.Trim() } }) + $i | Select-Object -Last 50); Log "$(Get-Date -Format s) reports session created: $i"; Clear-Note 'session'; Clear-Note 'signin'; return $i } } }
   $got = & $take; if ($got) { return $got }   # e.g. from a start window of an old version (v202 and before)
   # v130: no time guard (it held a long reports chat for up to 20 h); v204: no visible window either, so nothing to
   # wait for: each wake that needs a session tries once, hidden. A hidden start that lost its id may leave one idle
@@ -267,6 +267,11 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
     # task 121: a chat that shipped its one release (release.sh stamps degoog/shipped/<id>) is retired before a send, never sent to
     $shipped = $id -match "^$sessRe$" -and (Test-Path (Join-Path $repo ('degoog\shipped\' + ($id -replace '^(session_|cse_)', ''))))
     $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
+    # task 139 (h): reports went to an old chat (it shipped v351 before shipped/ stamps existed) while reports-session.txt
+    # named another. The PC's own copy is sent to only when it IS the repo's session or one this PC started itself
+    # (reports-session-made.txt); any other id is retired here, never sent to
+    $madeF = Join-Path $dir 'reports-session-made.txt'; $made = if (Test-Path $madeF) { @(Get-Content $madeF | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { @() }
+    if (-not $shipped -and $id -match "^$sessRe$" -and $id -ne $rot -and $made -notcontains $id) { $shipped = $true; Lane-Log "reports session $id is neither reports-session.txt's nor started by this PC: retired, not sent to" }
     if ($id -match "^$sessRe$" -and ($shipped -or $rotNew -or ($cnt[0] -eq $id -and ([int]$cnt[1] -ge 30 -or ($costWhy = CostRetire $id ([int]$cnt[1])))))) {
       if ($retired -notcontains $id) { Set-Content -Path $retF -Value (@($retired) + $id | Select-Object -Last 50) }; $retired += $id  # capped at 50 ids (task 46)
       Lane-Log "reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($shipped) { 'it shipped its release' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"

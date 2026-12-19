@@ -104,13 +104,24 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
   ];
   // One at a time (Wikidata asks for no parallel bursts), and a FAIL says why (the server's reason for that kind)
   const KIND = { wd: "wd", kp: "kp", sports: "sports", qv: "qv" };
+  // Task 139 (g): an upstream that says it is busy (Wikidata's cirrussearch-too-busy-error, http 429/503, "rate limit") is not
+  // degoog broken: retry once after a pause, then SKIP with the reason instead of FAIL.
+  const BUSY = /too[- ]busy|\b429\b|\b503\b|rate.?limit|too many requests|maxlag|overloaded/i;
+  const why = async (k) => { if (!KIND[k]) return ""; const w = await bridge("why"); return (w.j && w.j.why && w.j.why[KIND[k]]) || ""; };
   for (const [name, f, ok] of checks) {
-    const g = await f();
-    let v = false; try { v = !!ok(g.j); } catch {}
-    let note = ms(g);
     const k = (/bridge\("(\w+)"/.exec(String(f)) || [])[1];
+    let g = await f();
+    let v = false; try { v = !!ok(g.j); } catch {}
+    let r = !v && g.j ? await why(k) : "";
+    if (!v && BUSY.test(r + " " + JSON.stringify(g.j || "").slice(0, 2000))) {
+      await sleep(8000);
+      g = await f(); try { v = !!ok(g.j); } catch { v = false; }
+      r = !v && g.j ? await why(k) : "";
+      if (!v && BUSY.test(r + " " + JSON.stringify(g.j || "").slice(0, 2000))) { row(name, "SKIP", `${ms(g)}, upstream busy twice: ${r.slice(0, 120)}`); continue; }
+    }
+    let note = ms(g);
     if (!v && !g.j) note += ", no answer from the plugin";
-    else if (!v && KIND[k]) { const w = await bridge("why"); const r = w.j && w.j.why && w.j.why[KIND[k]]; if (r) note += `, ${r}`; }
+    else if (!v && r) note += `, ${r}`;
     row(name, v, note);
   }
 
@@ -166,6 +177,22 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
     const a = tryTwice(UA || STOCK), b = ask(STOCK);
     const which = !UA ? "none installed" : UA === STOCK ? "stock" : /acqcath\/scripts/.test(UA) ? "contact-URL" : /degoog-clean-titles/.test(UA) ? "ours" : "other";
     rows.push([`Wikipedia API via WARP (engine's agent: ${which})`, a.ok ? "PASS" : "FAIL", `${a.s}; stock agent: ${b.s}`]);
+    // Task 139 (d): the Wikipedia engine reads NONE every run while this API row passes. Its own code, called here
+    // directly (plain fetch, no degoog in between): results + what each answer was (http, type, first bytes). Results
+    // here but NONE above = degoog's side (its engine id, transport or cache), not Wikipedia; none here = the reply says why.
+    try {
+      const D = process.env.DEGOOG_ENGINES_DIR || `${process.env.DEGOOG_DATA_DIR || "/app/data"}/engines`;
+      const dir = fs.readdirSync(D).find((d) => /(?:^|-)wikipedia$/i.test(d));
+      if (dir) {
+        const seen = [];
+        const fetchW = async (u, init) => { const r = await fetch(u, { ...init, signal: AbortSignal.timeout(8000) }); try { const t = await r.clone().text(); seen.push(`http ${r.status} ${(r.headers.get("content-type") || "").split(";")[0]} "${t.slice(0, 60).replace(/\s+/g, " ")}"`); } catch {} return r; };
+        const E = (await import(`${D}/${dir}/index.js`)).default;
+        const t0 = Date.now();
+        const out = await new E().executeSearch("pittsburgh steelers", 1, undefined, { fetch: fetchW, sentinel: () => {}, lang: "en" }).catch((e) => { seen.push(`threw: ${String(e && e.message || e).slice(0, 80)}`); return []; });
+        const n = Array.isArray(out) ? out.length : 0;
+        rows.push([`Wikipedia engine's own code, direct (folder ${dir}, id ${dir.toLowerCase()}-engine)`, n > 0 ? "PASS" : "FAIL", `${n} results, ${Date.now() - t0} ms; ${seen.join(" | ").slice(0, 220)}`]);
+      }
+    } catch (e) { rows.push(["Wikipedia engine's own code, direct", "SKIP", String(e && e.message || e).slice(0, 120)]); }
   }
   // Image AI (ct-vision next to degoog): running on the GPU?, how fast, and what it would fold on a test image search
   {

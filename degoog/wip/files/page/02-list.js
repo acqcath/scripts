@@ -337,17 +337,21 @@ const foldPass = () => {
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
     // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
     // signals, not a fixed rule (siteBox)
-    const boxed = f.sim ? null : siteBox(f, els);
+    // Task 139 (a) ⚑ "why are there 2 appearances" (a shop-name search): a result that already shows its site's other
+    // pages as sitelinks is that site's entry; a "More from <shop>" box or a "N more from <shop>" pill with the shop's
+    // icon under it read as the shop a second time. Its leftovers become a plain "N more pages" line inside that entry.
+    const own = !f.sim && !!f.after.querySelector(".ct-sl");
+    const boxed = f.sim || own ? null : siteBox(f, els);
     if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
-    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
+    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : own ? `${els.length} more page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
     const b = mk("button", "ct-fold-b", label);
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
     b.append(mk("span", "ct-chev", "⌄"));
     // the site's own icon leads the pill (the one its first result already loaded; put first by CSS order, so the
     // label stays the button's first child, which the toggles rewrite)
-    const fav = !f.sim && f.after.querySelector("img.result-favicon")?.getAttribute("src");
+    const fav = !f.sim && !own && f.after.querySelector("img.result-favicon")?.getAttribute("src");
     if (fav) { const ic = mk("img", "ct-fold-ic"); ic.alt = ""; ic.src = fav; ic.onerror = () => ic.remove(); b.append(ic); }
     row.append(b);
     f.after.after(row);
@@ -367,7 +371,7 @@ const foldPass = () => {
       if (open) {
         els.forEach((el) => { el.style.display = ""; delete el.dataset.ctCap; delete el.dataset.ctSim; el.classList.add("ct-sub"); fadeIn(el); });
         els[els.length - 1].after(less);
-        b.firstChild.textContent = `Hide ${els.length} from ${f.label || f.site}`;
+        b.firstChild.textContent = own ? `Hide ${els.length} page${els.length > 1 ? "s" : ""}` : `Hide ${els.length} from ${f.label || f.site}`;
         b.querySelector(".ct-chev").classList.add("ct-chev-up");
         // one button is enough while the top one can stay on screen: "Show less" only for a list taller than the screen
         if (less.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= innerHeight) less.remove();

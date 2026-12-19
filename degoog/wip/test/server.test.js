@@ -1876,3 +1876,26 @@ test("⚑ 1797665350225: the default meaning pill filters: another pill's result
   expect(result.results.map((r) => r.title)).toEqual(["ZORBEL magazine", "Zorbel is a greeting"]);
   expect(await srv.meanDrop("zorbel Quillan song", rs, null, null, near)).toBeFalsy();
 });
+
+// Task 139 (d): a site: search keeps only the named site's pages; Wikipedia is asked directly when the engines gave few
+import { siteOnly, siteOf } from "../files/index.js";
+test("server task 139: site: operator honored, Wikipedia asked directly", async () => {
+  expect(siteOf("paris site:wikipedia.org")).toBe("wikipedia.org");
+  expect(siteOf("site:https://www.Example.com/x paris")).toBe("example.com");
+  const travel = [{ title: "Paris trip", url: "https://travel.example/paris", score: 3 }, { title: "Paris hotels", url: "https://hotels.example/p", score: 2 }];
+  const wiki = JSON.stringify({ query: { search: [{ title: "Paris", snippet: "<span>Paris</span> is the capital" }, { title: "Paris Commune", snippet: "x" }] } });
+  const r = { results: travel.slice() };
+  let asked = "";
+  expect(await siteOnly(r, "paris site:wikipedia.org", {}, async (u) => { asked = u; return { status: 200, text: wiki }; })).toBe(true);
+  expect(asked).toContain("srsearch=paris&");
+  expect(r.results.map((x) => x.url)).toEqual(["https://en.wikipedia.org/wiki/Paris", "https://en.wikipedia.org/wiki/Paris_Commune"]);
+  expect(r.results[0].snippet).toBe("Paris is the capital");
+  // another site: only its pages; none at all -> unchanged
+  const r2 = { results: [...travel, { title: "Paris", url: "https://www.example.com/paris", score: 1 }] };
+  expect(await siteOnly(r2, "paris site:example.com", {}, async () => ({ status: 0 }))).toBe(true);
+  expect(r2.results.length).toBe(1);
+  const r3 = { results: travel.slice() };
+  expect(await siteOnly(r3, "paris site:nowhere.example", {}, async () => ({ status: 0 }))).toBe(false);
+  expect(r3.results.length).toBe(2);
+  expect(await siteOnly({ results: travel.slice() }, "paris", {})).toBe(false);
+});

@@ -299,7 +299,7 @@ const earlyStart = () => {
         // Forums, Top stories, papers (M2): fetched only when the block could beat the last result on the first
         // screen (share x a perfect fit > the server's measured cutoff, core blockGo)
         const go = (k) => CT.blockGo(CT.blockShare(f, e.data && e.data.b, k), e.data && e.data.cut);
-        if (SHOW.forum !== false && go("forums")) typeGo("forums", "forums");
+        if (SHOW.forum !== false && go("forums") && CT.forumsAsked(e.data)) typeGo("forums", "forums"); // task 139 (b): no box, no fetch
         if (SHOW.news !== false && go("news")) typeGo("news", "news");
         if (SHOW.papers !== false && go("papers")) typeGo("papers", "science");
       }, () => { e.data = null; });
