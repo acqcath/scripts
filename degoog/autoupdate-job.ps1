@@ -11,6 +11,13 @@ $log = Join-Path $dir 'last-run.txt'
 # Container engine: Podman once degoog/to-podman.ps1 moved this PC (its marker file), else Docker; every docker call below goes through this
 $ctPodman = (Test-Path (Join-Path $env:LOCALAPPDATA 'clean-titles\engine-podman.txt')) -and [bool](Get-Command podman.exe -ErrorAction SilentlyContinue)
 if ($ctPodman) { function docker { & podman.exe @args } }
+# audit M18 (task 119): the degoog container in ONE engine call (the volume filter install.ps1 uses: name or mount point),
+# the old per-container inspect scan (N+1 calls) only when the filter finds nothing. Not cached: an install recreates it.
+function Get-Degoog {
+  $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
+  if (-not $c) { $c = docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 }
+  $c
+}
 # No toasts, no notifications (Alex 2026-12-07, NEXT task 8, v202). Something only Alex can do becomes a PC note
 # (needs-pc.txt: key<TAB>UTC<TAB>text, one per key); Push-Needs hands it to degoog with NEXT.md's "## Needs Alex"
 # lines, shown as a note at the top of Web until Clear-Note drops it (its cause is gone).
@@ -36,7 +43,7 @@ function Clear-Note($pat) {
 # "Fix in Claude" with it filled in; an all-PASS update clears it
 function Issue($text) {
   try {
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if (-not $c) { return }
     # the same problem again (an hourly retry) keeps the old file, so it isn't sent again
     if ($text) { $old = (docker exec $c cat /app/data/plugins/clean-titles/update-issue.txt 2>$null | Select-Object -Skip 1 -First 1); if ($old -and ([string]$old).Trim() -eq ($text -split "`n")[0].Trim()) { return } }
@@ -72,17 +79,21 @@ $q = [IO.File]::ReadAllText($promptFile)
 $a = @('--cloud', ('"' + $q + '"')); if ($model) { $a = @('--model', $model) + $a }   # lanes only (NEXT task 22)
 if ($perm) { $a = @('--permission-mode', $perm) + $a }   # lanes only (task 45): nobody is there to approve a command
 $p = Start-Process claude -ArgumentList $a -NoNewWindow -PassThru
+# the console's text (audit M21, task 119: one helper for the id loop and the hold; the hold's copy joined rows differently):
+# rows back into lines, a full-width row was wrapped, so it joins the next one without a break
+function Screen-Text {
+  $r = $Host.UI.RawUI; $w = $r.BufferSize.Width; $h = [Math]::Min($r.BufferSize.Height, $r.CursorPosition.Y + 60)
+  $cells = $r.GetBufferContents((New-Object Management.Automation.Host.Rectangle 0, 0, ($w - 1), ($h - 1)))
+  $sb = New-Object Text.StringBuilder
+  for ($y = 0; $y -lt $h; $y++) { $row = -join (0..($w - 1) | ForEach-Object { $cells[$y, $_].Character }); [void]$sb.Append($row.TrimEnd()); if ($row[$w - 1] -eq ' ') { [void]$sb.Append("`n") } }
+  $sb.ToString()
+}
 $re = '(session_[A-Za-z0-9]{16,}|cse_[A-Za-z0-9]{16,})'
 $end = (Get-Date).AddSeconds([int]$waitSec); $id = $null
 while (-not $id -and (Get-Date) -lt $end) {
   Start-Sleep -Seconds 2
   try {
-    $r = $Host.UI.RawUI; $w = $r.BufferSize.Width; $h = [Math]::Min($r.BufferSize.Height, $r.CursorPosition.Y + 60)
-    $cells = $r.GetBufferContents((New-Object Management.Automation.Host.Rectangle 0, 0, ($w - 1), ($h - 1)))
-    # rows back into lines: a full-width row was wrapped, so it joins the next one without a break
-    $sb = New-Object Text.StringBuilder
-    for ($y = 0; $y -lt $h; $y++) { $row = -join (0..($w - 1) | ForEach-Object { $cells[$y, $_].Character }); [void]$sb.Append($row.TrimEnd()); if ($row[$w - 1] -eq ' ') { [void]$sb.Append("`n") } }
-    $t = $sb.ToString()
+    $t = Screen-Text
     if ($t -match $re) { $id = $Matches[1] }
   } catch {}
   if ($p.HasExited -and -not $id) { Start-Sleep -Seconds 1; if ($p.HasExited) { $end = (Get-Date).AddSeconds(3) } }
@@ -93,7 +104,7 @@ while (-not $id -and (Get-Date) -lt $end) {
 if ($id -and [int]$hold -gt 0) {
   $end = (Get-Date).AddSeconds([int]$hold)
   while (-not $p.HasExited -and (Get-Date) -lt $end) { Start-Sleep -Seconds 3 }
-  try { $r = $Host.UI.RawUI; $w = $r.BufferSize.Width; $h = [Math]::Min($r.BufferSize.Height, $r.CursorPosition.Y + 60); $cells = $r.GetBufferContents((New-Object Management.Automation.Host.Rectangle 0, 0, ($w - 1), ($h - 1))); $sb = New-Object Text.StringBuilder; for ($y = 0; $y -lt $h; $y++) { [void]$sb.Append((-join (0..($w - 1) | ForEach-Object { $cells[$y, $_].Character })).TrimEnd() + ' ') }; $t = $sb.ToString() } catch {}
+  try { $t = Screen-Text } catch {}
   $t = ($t -replace '\s+', ' ').Trim(); if ($t.Length -gt 1500) { $t = $t.Substring($t.Length - 1500) }; Set-Content -LiteralPath "$outFile.screen" -Value $t
 }
 if ($id) { Set-Content -LiteralPath $outFile -Value $id }
@@ -185,7 +196,7 @@ function SendReportsCore {
   # no " or \ in it: Windows PowerShell mangles those in arguments to programs
   $why = { param($t) Log $t; if ($c) { docker exec $c bun /tmp/ct-flags.js why (($t -replace '["\\]', "'") -replace '\s+', ' ') 2>&1 | Out-Null } }
   try {
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if (-not $c) { Log "$(Get-Date -Format s) reports check: no degoog container found (engine $(if ($ctPodman) { 'podman' } else { 'docker' }))"; return }
     [IO.File]::WriteAllText($js, @'
 const port = process.env.DEGOOG_PORT || 4444;
@@ -294,12 +305,10 @@ process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/
       # report or retry blindly. The reports wait and go by themselves when the limit resets (the time the CLI gives:
       # "...|<unix seconds>" or "resets 5pm"; none given = try again in an hour); the session is kept (not retired)
       # and the user hears it once per reset time, with when.
-      if ($r.text -match 'usage limit|hit your limit|limit reached|limit will reset|resets? (?:at )?\d') {
-        $when = $null
-        if ($r.text -match '\|(\d{10})\b') { $when = [DateTimeOffset]::FromUnixTimeSeconds([long]$Matches[1]).LocalDateTime }
-        elseif ($r.text -match 'resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)') { $h = [int]$Matches[1] % 12; if ($Matches[3] -eq 'pm') { $h += 12 }; $when = (Get-Date).Date.AddHours($h).AddMinutes([int]('0' + $Matches[2])); if ($when -le (Get-Date)) { $when = $when.AddDays(1) } }
-        if (-not $when -or $when -le (Get-Date) -or $when -gt (Get-Date).AddDays(8)) { $when = (Get-Date).AddHours(1) }
-        $when = $when.AddMinutes(1)
+      # audit M20 (task 119): the same $usageRe and Limit-Until as a lane start (this copy lacked rate-limit/429/overloaded/
+      # quota, so a rate-limited send counted as a failure and after 6 h became a Needs Alex note)
+      if ($r.text -match $usageRe) {
+        $when = Limit-Until $r.text
         # the earliest wake wins (an install retry due sooner keeps its time; the send happens on that run anyway)
         Wake-At $when
         Log "$(Get-Date -Format s) usage limit: $($w.n) report(s) wait until $($when.ToString('s'))"
@@ -577,7 +586,10 @@ try { Add-Type -Namespace Ct -Name Quns -MemberDefinition '[DllImport("shell32.d
 function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) } catch { return $false } }
 function Wait-NotBusy { $n = 0; while (Busy) { if ($n++ -eq 0) { WLog 'a full-screen app is running: the install waits for it to close' }; Start-Sleep -Seconds 60 }; return ($n -gt 0) }
 function Container {
-  try { docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 } catch { $null }
+  # audit M18: one call (volume filter), the inspect scan only as fallback (same as the job's Get-Degoog; this is a string, so its own copy)
+  try { $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
+    if (-not $c) { $c = docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 }
+    $c } catch { $null }
 }
 # Runs a program and returns its first line of output (blocks until it prints one or ends)
 function First-Line($exe, $argline) {
@@ -784,7 +796,7 @@ function Push-Needs {
     $pl = Join-Path $dir 'podman-start.txt'
     if ((Test-Path $pl) -and ((Get-Content $pl -Raw) -match 'failed: (\S.*)')) { Notify "after the PC started, $($Matches[1].Trim()) didn't come up. Say 'podman start failed' in the degoog control chat." 'podman' } else { Clear-Note 'podman' }
     $pc = @(); if (Test-Path $pcNeedsF) { $pc = @(Get-Content $pcNeedsF -Encoding UTF8 | Where-Object { $_ } | ForEach-Object { $p = $_ -split "`t", 3; if ($p.Count -eq 3) { "$($p[1]) $($p[2])" } }) }
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if (-not $c) { return }
     $f = Join-Path $env:TEMP 'ct-needs.json'
     $ll = @(); if (Test-Path $laneLogF) { $ll = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ } | Select-Object -Last 8 | ForEach-Object { "$_" }) }   # v219: job.lanes on the feed
@@ -801,7 +813,7 @@ function Push-Needs {
 # reasons (v111: v108-v110 installed and the feed stayed silent, with nothing logged anywhere)
 function PostStatus {
   try {
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if (-not $c) { return }
     $js = Join-Path $env:TEMP 'ct-status.js'
     [IO.File]::WriteAllText($js, @'
@@ -868,7 +880,7 @@ function Lane-BeatMin($n, $nowU) {
 function Wake-At($when) { $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }; if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when } }
 # the waiting tasks the server says are met (pc.json `met`)
 function Met-Waits {
-  try { $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1; if ($c) { $j = (docker exec $c cat /app/data/plugins/clean-titles/pc.json 2>$null | Out-String) | ConvertFrom-Json; return @($j.met | ForEach-Object { "$_" }) } } catch {}
+  try { $c = Get-Degoog; if ($c) { $j = (docker exec $c cat /app/data/plugins/clean-titles/pc.json 2>$null | Out-String) | ConvertFrom-Json; return @($j.met | ForEach-Object { "$_" }) } } catch {}
   @()
 }
 function Start-Lanes {
@@ -973,8 +985,7 @@ function Start-Lanes {
       if ($why -eq 'usage') {
         # silent (Alex never hears about usage): no starts until the limit lifts, and the job wakes itself then
         $when = Limit-Until $script:limitText; Set-Content -Path $laneHoldF -Value $when.ToString('s')
-        $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
-        if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when }
+        Wake-At $when   # audit M20: was a copy of Wake-At's body
         Lane-Log "lane start for task $($k.n) hit a usage limit: lanes wait until $($when.ToString('s'))"; $skip.Add("$($k.n)+ held (usage)"); break
       }
       Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tfail`t"
@@ -1043,7 +1054,7 @@ try {
     if ($age -lt $wait) { NextRun ([datetime]$t[2]).AddMinutes($wait); Stop-Log 'install' "installer $sha installed; the AI part isn't up yet: self-check again in $([int]($wait - $age)) min"; SendReports; return }
     # self-check only, from the installer already downloaded (no reinstall, no degoog restart)
     $m = [regex]::Match($code, "WriteAllText\(`"\`$env:TEMP\\ct-check\.js`", @'\r?\n([\s\S]*?)\r?\n'@\)")
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if ($m.Success -and $c) {
       $f = Join-Path $env:TEMP 'ct-check.js'; [IO.File]::WriteAllText($f, $m.Groups[1].Value)
       docker cp $f "${c}:/tmp/ct-check.js" | Out-Null
