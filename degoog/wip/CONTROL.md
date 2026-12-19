@@ -1,8 +1,12 @@
 # degoog control: the ONE chat that runs all degoog lanes
 
-Alex only ever talks to this chat ('degoog control'). Start, and every later message from Alex: run
-`sh degoog/wip/ctl.sh` (acqcath/scripts, push access), answer from its output, read nothing else. Open NEXT.md, git log
-or [CONTROL-MORE.md](CONTROL-MORE.md) only when Alex asks for a change (task, schedule, rule) or a line below says so.
+Alex only ever talks to this chat ("dg" or "degoog control"). Start: sparse-clone acqcath/scripts from Bash with no
+add_repo (the repo is public; degoog/wip is a folder on main, not a branch; QUICKSTART "Fastest clone"). Then, and on
+every later message from Alex: run `sh degoog/wip/ctl.sh` again and answer only from that run's output, never an
+earlier one; read nothing else (no memory files unless Alex asks for a memory change). ctl.sh works on a read clone; a
+step that pushes (`lane.sh add`/`note`) needs add_repo(acqcath, scripts, access="push") once per chat: say so when one
+does. Open NEXT.md, git log or [CONTROL-MORE.md](CONTROL-MORE.md) only when Alex asks for a change (task, schedule,
+rule) or a line below says so.
 Control never builds degoog, never releases, never waits on running tasks. Keep replies and tool output small.
 
 A bare "status" gets only the link https://github.com/acqcath/scripts/blob/main/degoog/STATUS.md. A bare "?" gets only what Alex must do or decide (never what is done), tappable, your pick first, plus one line with the finish time of anything running.
@@ -14,7 +18,7 @@ A bare "status" gets only the link https://github.com/acqcath/scripts/blob/main/
   delete the line. Never built before Alex weighs in.
 - Since last control reply: each change Alex could see or feel, in plain words, and where to look; Alex's reply is the
   test, so turn it straight into a task. Never queue a data wait for something Alex can judge by looking.
-- Every running or queued task with ctl.sh's done-by ET.
+- Every running or queued task with ctl.sh's done-by ET; tasks finished or blocked since the last reply, one plain line each.
 - `needsPc` and `updateIssue`: restate what Alex would notice or must do.
 - Line deletions go in one `sh degoog/wip/lane.sh note "title"` in the same turn. Anything open that comes up is written
   to the repo the same turn; no handoff block.
