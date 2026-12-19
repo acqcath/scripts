@@ -5,7 +5,7 @@
 let PSL0;
 const PSL = () => (PSL0 !== undefined ? PSL0 : (PSL0 = typeof window.CT_PSL === "string" && window.CT_PSL ? CT.pslParse(window.CT_PSL) : null));
 // Parsed while the page waits for degoog's first results (idle time), not in the first results pass (~5-13 ms there)
-(window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50))(() => { try { PSL(); } catch {} });
+idle(() => { try { PSL(); } catch {} });
 // Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}), refreshed from the server on
 // each page load. degoog already applied them on the server; the page hides those sites on later endless-scroll pages
 // too. Task 88: stored Prefer/Lower entries are ignored (order is the server's alone).
@@ -56,7 +56,7 @@ const tabPass = () => {
     const a = el.querySelector("a.result-title");
     if (!a) continue;
     let h = "";
-    try { h = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
+    h = hostOf(resultUrl(el));
     const t = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
     const was = TP.titles.get(`${h}|${t}`);
     if (was && was !== el && was.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
@@ -145,7 +145,7 @@ const relLate = (fresh) => {
   if (RL.key === key || curType() !== "web" || fresh.some((el) => AIW.has(aiKey(resultUrl(el))))) return;
   RL.key = key;
   let q = ""; q = qRaw();
-  if (!q || new URL(location.href).searchParams.get("page") > 1) return;
+  if (!q || pageOf() > 1) return;
   bridge("rel", { q }).then((j) => {
     if (searchId() !== key || !j || !Array.isArray(j.r)) return;
     for (const [u, p] of j.r) if (typeof p === "number") AIW.set(aiKey(u), { p, best: null });
@@ -229,7 +229,7 @@ const forumPass = () => {
     if (FP.seen.has(el)) continue;
     FP.seen.add(el);
     let u = null; try { u = new URL(resultUrl(el)); } catch { continue; }
-    const h = u.hostname.replace(/^www\./, ""), c = forumName(u, h) || h;
+    const h = hostOf(u), c = forumName(u, h) || h;
     const g = FP.groups.get(c);
     if (!g || !g.first.isConnected) { FP.groups.set(c, { first: el, last: el, els: [], shown: 0, row: null, b: null }); continue; }
     el.style.display = "none"; el.dataset.ctCap = "1";
@@ -512,7 +512,7 @@ const row = (el) => {
   // Link line: just the site name, like Google on phones (the full address shows on hover)
   const cite = el.querySelector(".result-cite");
   let site = "";
-  try { site = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
+  site = hostOf(resultUrl(el));
   // Forum threads (any tab): the community is the source ("r/Jersey", "Stack Overflow"), not repeated in the title,
   // and Reddit's "Archived post. New comments cannot be posted..." filler is dropped from the description
   // doi.org links: the site the DOI leads to and that site's icon (server, v121), like any other result; the address

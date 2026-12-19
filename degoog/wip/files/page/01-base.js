@@ -174,6 +174,29 @@ const sameSearch = (k) => searchId() === k;
 const qRaw = () => { try { return new URL(location.href).searchParams.get("q") || ""; } catch { return ""; } };
 const curQ = () => qRaw().trim();
 // ONE result-URL read (data attr set by the server, else the title link)
+// Page number of a results key or address (default: this page's); 1 when absent or unreadable (audit U8)
+// A result address's site, one strip rule everywhere: www., m. (mobile) and old. are the same site (audit U14/U8)
+const hostOf = (u) => { try { return (u instanceof URL ? u : new URL(u)).hostname.toLowerCase().replace(/^(?:www|m|old)\./, ""); } catch { return ""; } };
+// This search with other words (and extra address fields), from this page or a results key: the page number and
+// the spelling-fix markers go (audit U4/U8)
+const goTo = (text, extra, base = location.href) => {
+  const u = keyURL(base);
+  u.searchParams.set("q", text);
+  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
+  for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
+  return u.toString();
+};
+// f in idle time, at the latest after ms; late = the wait where the browser has no idle callback (audit U8)
+const idle = (f, ms = 1500, late = 50) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, late));
+const pageOf = (k = location.href) => { try { return Number(keyURL(k).searchParams.get("page") || 1) || 1; } catch { return 1; } };
+// One click listener for the page's own buttons (audit U26): onClick(selector, fn) calls fn(e, el) with the
+// clicked element's closest match, in the order the handlers were added
+const CLICKS = [];
+const onClick = (sel, fn) => { CLICKS.push([sel, fn]); };
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (t) for (const [sel, fn] of CLICKS) { const el = t.closest(sel); if (el) fn(e, el); }
+});
 const resultUrl = (el) => (el && (el.dataset.resultUrl || el.querySelector?.("a.result-title")?.href)) || "";
 const shaped = (q = curQ()) => SHOW.plain !== false && !!(CT.shapeOf(q) || CT.filterSite(q) || /(?:^|\s)site:\S/i.test(q));
 
@@ -201,7 +224,7 @@ const cleanTitle0 = (raw, href) => {
     const title = String(raw ?? "").replace(/\s+/g, " ").trim();
     if (!title) return raw;
     let host = "";
-    try { host = new URL(href).hostname.toLowerCase().replace(/^www\./, ""); } catch {}
+    host = hostOf(href);
     let t = title.replace(/\s*[|–—·-]\s*(\.\.\.|…)$/, "").trim() || title;
     if (/(^|\.)reddit\.com$/.test(host)) {
       let m = t.match(/^r\/([\w-]+) on Reddit\s*[:\-–—]\s*(.+)$/i);

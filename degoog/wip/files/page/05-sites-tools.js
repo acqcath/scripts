@@ -1,11 +1,5 @@
 // ----- page/05-sites-tools.js: site choices menu, People also ask, Tools (advanced search) -----
 // ===== Site choices, People also ask, and search Tools =====
-const goTo = (text) => {
-  const u = new URL(location.href);
-  u.searchParams.set("q", text);
-  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
-  return u.toString();
-};
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
 // ===== Sites: Show / Hide, one rounded group in each result's menu =====
 // Stored in degoog's own block list (core SITE_SCORE), through degoog's Settings routes with your Settings sign-in, so
@@ -46,9 +40,7 @@ const siteItems = (el) => {
 };
 // Tap: a new tab opens at once (so the browser allows it) and goes to the copy the server found: archive.today first
 // for paywalled sites, else the Wayback Machine, else Ghostarchive; none -> archive.today's save page
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest(".ct-arch:not(.ct-qv-b)");
-  if (!b) return;
+onClick(".ct-arch:not(.ct-qv-b)", async (e, b) => {
   e.preventDefault();
   e.stopPropagation();
   const el = b.closest(".result-item");
@@ -89,9 +81,7 @@ const saveSite = async (site, pref, wasHidden) => {
     return r.ok ? "" : bad(r);
   } catch { return null; }
 };
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest(".ct-seg-b");
-  if (!b) return;
+onClick(".ct-seg-b", async (e, b) => {
   e.preventDefault();
   e.stopPropagation();
   const wrap = b.closest(".result-actions"), menu = b.closest(".result-actions-menu"), seg = b.closest(".ct-seg");
@@ -162,8 +152,9 @@ const paa = () => {
   const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none");
   if (rows.length < 4) return;
   const key = (paaFor = searchId());
-  let q = "", page = 1;
-  try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
+  let q = "";
+  try { q = (keyURL(key).searchParams.get("q") || "").trim(); } catch {}
+  const page = pageOf(key);
   const old = document.getElementById("ct-qa");
   if (old) old.remove();
   paaBox = null;
@@ -266,7 +257,7 @@ const paa = () => {
             src.className = "ct-qa-src";
             src.href = top.url;
             let host = "";
-            try { host = new URL(top.url).hostname.replace(/^www\./, ""); } catch {}
+            host = hostOf(top.url);
             const ic = document.createElement("span");
             ic.className = "ct-qa-ic";
             if (top.favicon) { const im = document.createElement("img"); im.src = top.favicon; im.alt = ""; im.onerror = () => { im.remove(); ic.textContent = (host[0] || "").toUpperCase(); }; ic.append(im); } else ic.textContent = (host[0] || "").toUpperCase();
@@ -287,8 +278,7 @@ const paa = () => {
       }
       // Every answer is asked for as soon as the box is drawn, in the background (after the page's own work, one
       // after another so the questions' searches don't all hit the engines at once)
-      const idle = (f) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
-      idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()));
+      idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()), 400);
       paaBox = fadeIn(box);
       paaPut(box);
     })(ready("qs", key));

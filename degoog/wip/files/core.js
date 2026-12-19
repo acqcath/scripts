@@ -489,18 +489,6 @@ export const shortCount = (n) => {
   if (Math.round(n / 1000) < 1000) return `${Math.round(n / 1000)}k`;
   return `${Math.round(n / 100000) / 10}M`;
 };
-// A video's upload age, short ("2 yr ago")
-export const ageShort = (t, now = Date.now()) => {
-  const s = (now - t) / 1000;
-  if (!t || !(s > -86400)) return "";
-  const d = s / 86400;
-  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min ago`;
-  if (d < 1) return `${Math.floor(s / 3600)} hr ago`;
-  if (d < 7) return Math.floor(d) === 1 ? "1 day ago" : `${Math.floor(d)} days ago`;
-  if (d < 30) return `${Math.floor(d / 7)} wk ago`;
-  if (d < 365) return `${Math.min(11, Math.floor(d / 30.44))} mo ago`;
-  return `${Math.max(1, Math.floor(d / 365.25))} yr ago`;
-};
 // The counters a Reddit / Hacker News description starts with ("r/x · 12 votes · 84 comments · text",
 // "5 points • 3 comments • by a"): the comment count and how many characters to cut. forum = the result shows its
 // community; without it only the "points then comments" form counts (an article may start "3 comments")
@@ -513,17 +501,38 @@ export const commentCut = (text, forum = true) => {
 export const commentLabel = (n) => `${shortCount(n)} comment${+n === 1 ? "" : "s"}`;
 // A paper's year and citations ("2019 · 1.2k cit."), either left off when unknown
 export const sciBits = (s) => (s ? [s.y ? String(s.y) : "", s.c != null ? `${shortCount(s.c)} cit.` : ""].filter(Boolean).join(" · ") : "");
+// ===== Dates in words: one section for every card and row (audit U6) =====
+// Calendar days from t to now on this device's clock (1 = yesterday, -1 = tomorrow)
+export const dayDiff = (t, now = Date.now()) => {
+  const day = (x) => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); };
+  return Math.round((day(now) - day(t)) / 864e5);
+};
 // "yesterday", "3 days ago" within about a week; otherwise the exact date. now injectable for tests
 export const relDate = (d, now = Date.now()) => {
-  const t = d instanceof Date ? d.getTime() : Date.parse(d);
+  const t = d instanceof Date ? d.getTime() : typeof d === "number" ? d : Date.parse(d);
   if (!Number.isFinite(t)) return "";
-  const day = (x) => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); };
-  const days = Math.round((day(now) - day(t)) / 864e5);
+  const days = dayDiff(t, now);
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
   if (days > 1 && days <= 6) return `${days} days ago`;
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
+// Time since t as [count, unit]: min, hr, day, wk, mo, yr; null when unknown or more than a day ahead
+const agePart = (t, now) => {
+  const s = (now - t) / 1000;
+  if (!t || !(s > -86400)) return null;
+  const d = s / 86400;
+  if (s < 3600) return [Math.max(1, Math.floor(s / 60)), "min"];
+  if (d < 1) return [Math.floor(s / 3600), "hr"];
+  if (d < 7) return [Math.max(1, Math.floor(d)), "day"];
+  if (d < 30) return [Math.floor(d / 7), "wk"];
+  if (d < 365) return [Math.min(11, Math.floor(d / 30.44)), "mo"];
+  return [Math.max(1, Math.floor(d / 365.25)), "yr"];
+};
+const AGE_WORD = { min: "minute", hr: "hour", day: "day", wk: "week", mo: "month", yr: "year" };
+// Short ("2 yr ago", "3 days ago") for rows; long ("2 years ago") for sentences
+export const ageShort = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${p[1]}${p[1] === "day" && p[0] !== 1 ? "s" : ""} ago` : ""; };
+export const ageLong = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : ""; };
 
 // ===== Patterns ("paste anything") =====
 // CMU course numbers: "15-213" always looks like a course; bare "15213" only when that course exists

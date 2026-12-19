@@ -518,3 +518,12 @@ test("aiSize: Steps for how-tos, Short for facts, Medium for explanations, overv
   expect(k("cardamom")).toBe("medium");
   expect(k("ecoflow river3")).toBe("medium");
 });
+
+test("audit U6: one date wording (dayDiff, relDate, ageShort, ageLong)", () => {
+  const now = new Date(2026, 10, 22, 9, 0).getTime();
+  expect([new Date(2026, 10, 22, 0, 5), new Date(2026, 10, 21, 23, 59), new Date(2026, 10, 23, 8, 0)].map((d) => C.dayDiff(d, now))).toEqual([0, 1, -1]);
+  expect(C.relDate(now - 3 * 864e5, now)).toBe("3 days ago"); // a number works like a date
+  expect([36e5 * 5, 864e5, 864e5 * 3, 864e5 * 10, 864e5 * 100, 864e5 * 800].map((d) => C.ageLong(now - d, now))).toEqual(["5 hours ago", "1 day ago", "3 days ago", "1 week ago", "3 months ago", "2 years ago"]);
+  expect([36e5 * 5, 864e5, 864e5 * 3].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr ago", "1 day ago", "3 days ago"]);
+  expect(C.ageLong(0, now)).toBe("");
+});

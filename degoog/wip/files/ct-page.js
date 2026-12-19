@@ -1,5 +1,5 @@
-// clean-titles v377
-const CT_VER = "v377";
+// clean-titles v378
+const CT_VER = "v378";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -492,18 +492,6 @@ const shortCount = (n) => {
   if (Math.round(n / 1000) < 1000) return `${Math.round(n / 1000)}k`;
   return `${Math.round(n / 100000) / 10}M`;
 };
-// A video's upload age, short ("2 yr ago")
-const ageShort = (t, now = Date.now()) => {
-  const s = (now - t) / 1000;
-  if (!t || !(s > -86400)) return "";
-  const d = s / 86400;
-  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min ago`;
-  if (d < 1) return `${Math.floor(s / 3600)} hr ago`;
-  if (d < 7) return Math.floor(d) === 1 ? "1 day ago" : `${Math.floor(d)} days ago`;
-  if (d < 30) return `${Math.floor(d / 7)} wk ago`;
-  if (d < 365) return `${Math.min(11, Math.floor(d / 30.44))} mo ago`;
-  return `${Math.max(1, Math.floor(d / 365.25))} yr ago`;
-};
 // The counters a Reddit / Hacker News description starts with ("r/x · 12 votes · 84 comments · text",
 // "5 points • 3 comments • by a"): the comment count and how many characters to cut. forum = the result shows its
 // community; without it only the "points then comments" form counts (an article may start "3 comments")
@@ -516,17 +504,38 @@ const commentCut = (text, forum = true) => {
 const commentLabel = (n) => `${shortCount(n)} comment${+n === 1 ? "" : "s"}`;
 // A paper's year and citations ("2019 · 1.2k cit."), either left off when unknown
 const sciBits = (s) => (s ? [s.y ? String(s.y) : "", s.c != null ? `${shortCount(s.c)} cit.` : ""].filter(Boolean).join(" · ") : "");
+// ===== Dates in words: one section for every card and row (audit U6) =====
+// Calendar days from t to now on this device's clock (1 = yesterday, -1 = tomorrow)
+const dayDiff = (t, now = Date.now()) => {
+  const day = (x) => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); };
+  return Math.round((day(now) - day(t)) / 864e5);
+};
 // "yesterday", "3 days ago" within about a week; otherwise the exact date. now injectable for tests
 const relDate = (d, now = Date.now()) => {
-  const t = d instanceof Date ? d.getTime() : Date.parse(d);
+  const t = d instanceof Date ? d.getTime() : typeof d === "number" ? d : Date.parse(d);
   if (!Number.isFinite(t)) return "";
-  const day = (x) => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); };
-  const days = Math.round((day(now) - day(t)) / 864e5);
+  const days = dayDiff(t, now);
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
   if (days > 1 && days <= 6) return `${days} days ago`;
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
+// Time since t as [count, unit]: min, hr, day, wk, mo, yr; null when unknown or more than a day ahead
+const agePart = (t, now) => {
+  const s = (now - t) / 1000;
+  if (!t || !(s > -86400)) return null;
+  const d = s / 86400;
+  if (s < 3600) return [Math.max(1, Math.floor(s / 60)), "min"];
+  if (d < 1) return [Math.floor(s / 3600), "hr"];
+  if (d < 7) return [Math.max(1, Math.floor(d)), "day"];
+  if (d < 30) return [Math.floor(d / 7), "wk"];
+  if (d < 365) return [Math.min(11, Math.floor(d / 30.44)), "mo"];
+  return [Math.max(1, Math.floor(d / 365.25)), "yr"];
+};
+const AGE_WORD = { min: "minute", hr: "hour", day: "day", wk: "week", mo: "month", yr: "year" };
+// Short ("2 yr ago", "3 days ago") for rows; long ("2 years ago") for sentences
+const ageShort = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${p[1]}${p[1] === "day" && p[0] !== 1 ? "s" : ""} ago` : ""; };
+const ageLong = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : ""; };
 
 // ===== Patterns ("paste anything") =====
 // CMU course numbers: "15-213" always looks like a course; bare "15213" only when that course exists
@@ -1081,7 +1090,6 @@ const HOLIDAYS = {
   "labor day": [(y) => nthWeekday(y, 8, 1, 1), "Labor Day"], "memorial day": [(y) => { const d = new Date(y, 5, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }, "Memorial Day"],
 };
 const longDate = (d) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-const dayDiff = (a, b) => Math.round((day0(b) - day0(a)) / 864e5);
 const realDay = (y, mo, d, yy) => { const x = new Date(y, mo, d); return x.getMonth() === mo && x.getDate() === d ? { d: x, y: yy } : null; }; // "feb 31" would roll into March: reject
 const parseDay = (s, now) => {
   let m;
@@ -1162,7 +1170,6 @@ const NOT_REPO = /^(?:and\/or|he\/him|she\/her|they\/them|km\/h|m\/s|w\/o|n\/a|2
 // FlightAware 404s on IATA numbers ("AA100"): its live URL wants the ICAO airline code ("AAL100")
 const ICAO = Object.fromEntries("AA:AAL UA:UAL DL:DAL WN:SWA B6:JBU AS:ASA NK:NKS F9:FFT HA:HAL G4:AAY SY:SCX AC:ACA WS:WJA BA:BAW VS:VIR AF:AFR KL:KLM LH:DLH LX:SWR OS:AUA SN:BEL SK:SAS AY:FIN EI:EIN IB:IBE VY:VLG FR:RYR U2:EZY AZ:ITY TP:TAP TK:THY EK:UAE QR:QTR EY:ETD SV:SVA MS:MSR ET:ETH QF:QFA NZ:ANZ VA:VOZ Y4:VOI FI:ICE JQ:JST NH:ANA JL:JAL KE:KAL OZ:AAR CI:CAL BR:EVA CX:CPA SQ:SIA MH:MAS TG:THA GA:GIA VN:HVN AI:AIC 6E:IGO AM:AMX AV:AVA LA:LAN CM:CMP LO:LOT W6:WZZ DY:NOZ CA:CCA MU:CES CZ:CSN".split(" ").map((x) => x.split(":")));
 const fltUrl = (code, n) => `https://www.flightaware.com/live/flight/${ICAO[String(code).toUpperCase()] || String(code).toUpperCase()}${n}`;
-const AIRLINES = new Set("AA UA DL WN B6 AS NK F9 HA G4 SY AC WS BA VS AF KL LH LX OS SN SK AY EI IB VY FR U2 AZ TP TK EK QR EY SV MS ET QF NZ VA JQ NH JL KE OZ CI BR CX SQ MH TG GA VN AI 6E AM AV LA CM".split(" "));
 const pattern = (q) => {
   const raw = String(q).trim();
   const s = raw.replace(/\s+/g, " ");
@@ -1189,15 +1196,9 @@ const pattern = (q) => {
     const c = hexColor(`#${m[1]}`);
     return { kind: "pattern", label: "Color", value: c.hex, detail: `${c.rgb} · ${c.hsl}`, copy: c.hex, swatch: c.hex };
   }
-  // Packages and repositories
-  if ((m = /^(?:pip(?:3)? install|pip|pypi)\s+([a-z0-9][a-z0-9._-]{0,80})$/i.exec(s))) return res("Python package", `${m[1]} on PyPI`, `https://pypi.org/project/${m[1]}/`, `pip install ${m[1]}`, `pip install ${m[1]}`);
-  if ((m = /^(?:npm (?:install|i)|npm)\s+((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213})$/i.exec(s))) return res("npm package", `${m[1]} on npm`, `https://www.npmjs.com/package/${m[1]}`, `npm install ${m[1]}`, `npm install ${m[1]}`);
+  // Repositories (packages are the package card: pkgQuery; audit U7)
   if ((m = /^(?:https?:\/\/github\.com\/)?([a-z\d][a-z\d-]{1,38})\/([\w.-]{2,100})$/i.exec(s)) && !/^\d+\/\d+$/.test(s) && !NOT_REPO.test(s)) return res("GitHub repository", `${m[1]}/${m[2]} on GitHub`, `https://github.com/${m[1]}/${m[2]}`, "github.com", `${m[1]}/${m[2]}`);
-  // Flights ("UA 123", "dl1234"): with the word "flight"/"status", or a big airline's code alone ("rx 7800" is a GPU)
-  if ((m = /^(?:flight\s+)?([a-z]{2}|[a-z]\d|\d[a-z])\s?(\d{1,4})(?:\s+(?:flight|status|flight status))?$/i.exec(s)) && (/flight|status/i.test(s) || AIRLINES.has(m[1].toUpperCase()))) {
-    const code = `${m[1].toUpperCase()}${m[2]}`;
-    return res("Flight", `Flight ${m[1].toUpperCase()} ${m[2]} status`, fltUrl(m[1], m[2]), "FlightAware", code);
-  }
+  // Flights are the flight card (fltQuery; audit U7)
   // Stock tickers ("$AAPL") are the stock card now (Round 5, task 85: stkQuery, server /stk)
   return null;
 };
@@ -1520,10 +1521,9 @@ const cmuAnswer = (c, course, fces) => {
 // (tonight / last night) or one starting in the next 16 h (today): the two scores in value size, records under the
 // names, line score; "team" = no game today: Last and Next rows (opponent, result or date + TV) and the standing.
 const spDay = (t, now, time) => {
-  const d = new Date(t), n = new Date(now);
-  const same = (x, y) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+  const d = new Date(t), dd = dayDiff(d, now);
   const tm = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  const day = same(d, n) ? "Today" : same(d, new Date(now + 86400000)) ? "Tomorrow" : same(d, new Date(now - 86400000)) ? "Yesterday" : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const day = dd === 0 ? "Today" : dd === -1 ? "Tomorrow" : dd === 1 ? "Yesterday" : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   return time ? `${day} ${tm}` : day;
 };
 const spDash = (x) => String(x || "").replace(/-/g, "–");
@@ -2277,7 +2277,7 @@ const pkgQuery = (q) => {
   return null;
 };
 const PKG_SITE = { npm: ["npm", (n) => `https://www.npmjs.com/package/${n}`], pypi: ["PyPI", (n) => `https://pypi.org/project/${n}/`], crates: ["crates.io", (n) => `https://crates.io/crates/${n}`] };
-const pkgAgo = (t, now) => { const d = (now - Date.parse(t)) / 86400000; const u = (n, w) => `released ${n} ${w}${n === 1 ? "" : "s"} ago`; return !Number.isFinite(d) ? "" : d < 1 ? "released today" : d < 2 ? "released yesterday" : d < 14 ? u(Math.floor(d), "day") : d < 60 ? u(Math.floor(d / 7), "week") : d < 730 ? u(Math.floor(d / 30.4), "month") : u(Math.floor(d / 365), "year"); };
+const pkgAgo = (t, now) => { const x = Date.parse(t), d = dayDiff(x, now); return !Number.isFinite(x) ? "" : d <= 0 ? "released today" : d === 1 ? "released yesterday" : `released ${ageLong(x, now)}`; };
 // d: the server's reply { p } ; undefined = still coming (the card at its final size, install command already there)
 const pkgAnswer = (pq, d, now = Date.now()) => {
   if (!pq) return null;
@@ -2295,7 +2295,8 @@ const pkgAnswer = (pq, d, now = Date.now()) => {
 // Round 5 flight card (task 85): a flight number. soft = the number alone ("UA 123"): the card shows only when the
 // provider knows it by the time the results draw. Bare codes are only ones that don't name something else.
 const FLT_AIR = { united: "UA", american: "AA", "american airlines": "AA", delta: "DL", southwest: "WN", jetblue: "B6", alaska: "AS", spirit: "NK", frontier: "F9", hawaiian: "HA", allegiant: "G4", "sun country": "SY", "air canada": "AC", westjet: "WS", "british airways": "BA", lufthansa: "LH", "air france": "AF", klm: "KL", iberia: "IB", ryanair: "FR", easyjet: "U2", "aer lingus": "EI", swiss: "LX", "turkish airlines": "TK", emirates: "EK", "qatar airways": "QR", qatar: "QR", etihad: "EY", "singapore airlines": "SQ", "cathay pacific": "CX", ana: "NH", "japan airlines": "JL", "korean air": "KE", qantas: "QF", "air new zealand": "NZ", aeromexico: "AM", volaris: "Y4", "virgin atlantic": "VS", icelandair: "FI" };
-const FLT_CODES = new Set([...Object.values(FLT_AIR), "SN", "OS", "SK", "AY", "TP", "AZ", "LO", "VY", "W6", "DY", "OZ", "CA", "MU", "CZ", "LA", "AV", "CM"]);
+// One airline table: every code FlightAware knows by its ICAO name (fltUrl) is a flight code (audit U7)
+const FLT_CODES = new Set([...Object.keys(ICAO), ...Object.values(FLT_AIR)]);
 const FLT_BARE = new Set("UA AA DL WN B6 NK F9 G4 BA LH AF KL LX QR EK EY CX QF VS".split(" "));
 const fltQuery = (q) => {
   const bare = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -2373,7 +2374,7 @@ const dictAnswer = (d, mode = "def") => {
   };
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, ageShort, commentCut, commentLabel, sciBits, relDate, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, SITE_SCORE, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, listKinds, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -2551,6 +2552,29 @@ const sameSearch = (k) => searchId() === k;
 const qRaw = () => { try { return new URL(location.href).searchParams.get("q") || ""; } catch { return ""; } };
 const curQ = () => qRaw().trim();
 // ONE result-URL read (data attr set by the server, else the title link)
+// Page number of a results key or address (default: this page's); 1 when absent or unreadable (audit U8)
+// A result address's site, one strip rule everywhere: www., m. (mobile) and old. are the same site (audit U14/U8)
+const hostOf = (u) => { try { return (u instanceof URL ? u : new URL(u)).hostname.toLowerCase().replace(/^(?:www|m|old)\./, ""); } catch { return ""; } };
+// This search with other words (and extra address fields), from this page or a results key: the page number and
+// the spelling-fix markers go (audit U4/U8)
+const goTo = (text, extra, base = location.href) => {
+  const u = keyURL(base);
+  u.searchParams.set("q", text);
+  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
+  for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
+  return u.toString();
+};
+// f in idle time, at the latest after ms; late = the wait where the browser has no idle callback (audit U8)
+const idle = (f, ms = 1500, late = 50) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, late));
+const pageOf = (k = location.href) => { try { return Number(keyURL(k).searchParams.get("page") || 1) || 1; } catch { return 1; } };
+// One click listener for the page's own buttons (audit U26): onClick(selector, fn) calls fn(e, el) with the
+// clicked element's closest match, in the order the handlers were added
+const CLICKS = [];
+const onClick = (sel, fn) => { CLICKS.push([sel, fn]); };
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (t) for (const [sel, fn] of CLICKS) { const el = t.closest(sel); if (el) fn(e, el); }
+});
 const resultUrl = (el) => (el && (el.dataset.resultUrl || el.querySelector?.("a.result-title")?.href)) || "";
 const shaped = (q = curQ()) => SHOW.plain !== false && !!(CT.shapeOf(q) || CT.filterSite(q) || /(?:^|\s)site:\S/i.test(q));
 
@@ -2578,7 +2602,7 @@ const cleanTitle0 = (raw, href) => {
     const title = String(raw ?? "").replace(/\s+/g, " ").trim();
     if (!title) return raw;
     let host = "";
-    try { host = new URL(href).hostname.toLowerCase().replace(/^www\./, ""); } catch {}
+    host = hostOf(href);
     let t = title.replace(/\s*[|–—·-]\s*(\.\.\.|…)$/, "").trim() || title;
     if (/(^|\.)reddit\.com$/.test(host)) {
       let m = t.match(/^r\/([\w-]+) on Reddit\s*[:\-–—]\s*(.+)$/i);
@@ -2646,7 +2670,7 @@ const junk = (el) => {
 let PSL0;
 const PSL = () => (PSL0 !== undefined ? PSL0 : (PSL0 = typeof window.CT_PSL === "string" && window.CT_PSL ? CT.pslParse(window.CT_PSL) : null));
 // Parsed while the page waits for degoog's first results (idle time), not in the first results pass (~5-13 ms there)
-(window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50))(() => { try { PSL(); } catch {} });
+idle(() => { try { PSL(); } catch {} });
 // Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}), refreshed from the server on
 // each page load. degoog already applied them on the server; the page hides those sites on later endless-scroll pages
 // too. Task 88: stored Prefer/Lower entries are ignored (order is the server's alone).
@@ -2697,7 +2721,7 @@ const tabPass = () => {
     const a = el.querySelector("a.result-title");
     if (!a) continue;
     let h = "";
-    try { h = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
+    h = hostOf(resultUrl(el));
     const t = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
     const was = TP.titles.get(`${h}|${t}`);
     if (was && was !== el && was.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
@@ -2786,7 +2810,7 @@ const relLate = (fresh) => {
   if (RL.key === key || curType() !== "web" || fresh.some((el) => AIW.has(aiKey(resultUrl(el))))) return;
   RL.key = key;
   let q = ""; q = qRaw();
-  if (!q || new URL(location.href).searchParams.get("page") > 1) return;
+  if (!q || pageOf() > 1) return;
   bridge("rel", { q }).then((j) => {
     if (searchId() !== key || !j || !Array.isArray(j.r)) return;
     for (const [u, p] of j.r) if (typeof p === "number") AIW.set(aiKey(u), { p, best: null });
@@ -2870,7 +2894,7 @@ const forumPass = () => {
     if (FP.seen.has(el)) continue;
     FP.seen.add(el);
     let u = null; try { u = new URL(resultUrl(el)); } catch { continue; }
-    const h = u.hostname.replace(/^www\./, ""), c = forumName(u, h) || h;
+    const h = hostOf(u), c = forumName(u, h) || h;
     const g = FP.groups.get(c);
     if (!g || !g.first.isConnected) { FP.groups.set(c, { first: el, last: el, els: [], shown: 0, row: null, b: null }); continue; }
     el.style.display = "none"; el.dataset.ctCap = "1";
@@ -3153,7 +3177,7 @@ const row = (el) => {
   // Link line: just the site name, like Google on phones (the full address shows on hover)
   const cite = el.querySelector(".result-cite");
   let site = "";
-  try { site = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
+  site = hostOf(resultUrl(el));
   // Forum threads (any tab): the community is the source ("r/Jersey", "Stack Overflow"), not repeated in the title,
   // and Reddit's "Archived post. New comments cannot be posted..." filler is dropped from the description
   // doi.org links: the site the DOI leads to and that site's icon (server, v121), like any other result; the address
@@ -3253,6 +3277,8 @@ const aiImg = (host) => { if (!AIIMG || !host) return false; for (let h = host; 
 // on-topic come back. Cards wait for their score (at most 0.9 s: only the picture's placeholder shows, no title) before they show; the
 // score decides only for cards still waiting, never moves one already shown (v132).
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
+// The page a picture came from: by its address as drawn, as the engine gave it, or its fallback (audit U5/U8)
+const imgPage = (im) => { const raw = im?.getAttribute("src") || ""; return IMGU.get(raw) || IMGU.get(origOf(raw)) || IMGU.get(im?.dataset.fallback || "") || ""; };
 // Off for this page when the AI doesn't answer, and for 10 min in this browser (no waiting on a missing AI)
 let VISON = (() => { try { return Date.now() - Number(localStorage.getItem("ct-visoff") || 0) > 600000; } catch { return true; } })();
 const VS = { key: "", p: new Map(), w: new Map(), q: [] }; // w: scores asked for and not back yet (url -> promise)
@@ -3333,8 +3359,8 @@ const mediaRel = (el, kind, text, title) => {
   if (!CT.relJudgeable(q0)) return;
   const r = { title: text, snippet: "" };
   // the answer AI's score for this card's page (server ranks Images and Videos too since v199; inline.js keeps it)
-  const im = el.querySelector("img"), src = im?.getAttribute("src") || "";
-  const pg = IMGU.get(src) || IMGU.get(origOf(src)) || IMGU.get(im?.dataset.fallback || "") || "";
+  const im = el.querySelector("img");
+  const pg = imgPage(im);
   const ai = pg ? AIW.get(aiKey(pg)) : null;
   if (ai) { R.bn = (R.bn || 0) + 1; if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); } }
   const tw = (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length;
@@ -3399,9 +3425,8 @@ addEventListener("scroll", () => { for (const k of ["image", "video"]) if (MR[k]
 // Unsolved-search learning (M5): which kind of block a link you open sat in goes to the server (its own private
 // log; no address is sent). Layout only: it nudges block shares for searches with the same needs profile.
 const SEEN_KIND = [[".ct-forum", "forums"], [".ct-paper", "papers"], [".ct-news", "news"], [".ct-video", "video"], [".ct-site", "web"], [".ct-imgs", "image"], [".ct-kp", "info"], [".ct-ans, .ct-ai, #at-a-glance", "answer"], [".result-item", "web"]];
-document.addEventListener("click", (e) => {
-  const a = e.target?.closest?.("a[href]");
-  if (!a || !/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
+onClick("a[href]", (e, a) => {
+  if (!/^https?:/.test(a.href) || !a.closest("#results-list, #at-a-glance") || !webTab) return;
   const hit = SEEN_KIND.find(([sel]) => a.closest(sel));
   if (hit && PERS) bridge("seen", { q: curQ(), k: hit[1] }, "").catch(() => {});
 }, true);
@@ -3454,8 +3479,7 @@ if (PERS) {
     });
   };
 }
-document.addEventListener("click", (e) => {
-  if (!e.target?.closest?.("#media-preview-img")) return;
+onClick("#media-preview-img", (e) => {
   const a = document.querySelector("#media-preview-info .media-preview-link");
   if (!a || !a.href) return;
   e.preventDefault(); e.stopPropagation();
@@ -3534,7 +3558,7 @@ const relOk = (title, url) => { readQuery(); let q0 = ""; q0 = qRaw(); return !C
 const VST = { key: "", seen: new Map(), heads: [], ch: new Map() };
 const vidInfo = (el) => {
   const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), fb = im?.dataset.fallback || "";
-  const page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(fb) || "";
+  const page = imgPage(im);
   const W = globalThis.__ctCHW, ch = (W && (W.get(raw) || W.get(o) || W.get(fb) || (page && W.get(aiKey(page))))) || "";
   const id = (page && CT.ytVid(page)) || /(?:ytimg\.com|youtube\.com)\/(?:vi|vi_webp)\/([\w-]{11})\//.exec(o)?.[1] || "";
   return { id, ch };
@@ -3616,7 +3640,7 @@ const IST = { key: "", seen: new Set() };
 const imgDup = (el, text) => {
   const key = searchId();
   if (IST.key !== key) Object.assign(IST, { key, seen: new Set() });
-  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), page = IMGU.get(raw) || IMGU.get(o) || IMGU.get(im?.dataset.fallback || "") || "";
+  const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), page = imgPage(im);
   const t = CT.titleKey(text);
   const ks = [o && `i:${o}`, page && t && `p:${aiKey(page)}|${t}`].filter(Boolean);
   if (ks.some((k) => IST.seen.has(k))) { el.style.display = "none"; el.dataset.ctDup = "1"; return true; }
@@ -3637,12 +3661,12 @@ const card = (el, isImage) => {
   let text = t && t.textContent || "";
   const raw0 = text.replace(/\s+/g, " ").trim();
   if (t && !text.trim()) {
-    const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
+    const im = el.querySelector("img"), pg = imgPage(im);
     const alt = (im?.getAttribute("alt") || "").replace(/\s+/g, " ").trim(), pk = pg && aiKey(pg);
     const st = (alt && /[\p{L}\p{N}]/u.test(alt) && alt.toLowerCase() !== host && alt) || (pk && PGT.get(pk)) || (pg && slugTitle(pg)) || bareTitle(host);
     if (st) { t.textContent = text = st; if (im && !im.alt) im.alt = st; }
   }
-  if (t && raw0) { const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || "")); if (pg) PGT.set(aiKey(pg), raw0); }
+  if (t && raw0) { const im = el.querySelector("img"), pg = imgPage(im); if (pg) PGT.set(aiKey(pg), raw0); }
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   mediaSeen();
@@ -3661,7 +3685,7 @@ const card = (el, isImage) => {
   // showed a title: tidying the title, e.g. one that was only the site's name, left no letters): the page's address
   // words first, else the title as it came
   if (t && raw0 && !/[\p{L}\p{N}]/u.test(t.textContent)) {
-    const im = el.querySelector("img"), pg = IMGU.get(im?.dataset.fallback || "") || IMGU.get(origOf(im?.getAttribute("src") || ""));
+    const im = el.querySelector("img"), pg = imgPage(im);
     t.textContent = (pg && slugTitle(pg)) || raw0;
   }
 };
@@ -3958,9 +3982,9 @@ const earlyStart = () => {
   if (u.searchParams.get("type") === "images" && !q.startsWith("!")) visualSeen.add(qHash(q));
   tabAdd(q); // (v232: the meaning shown is the meanings row's, not guessed from this tab's earlier searches: M2b's ctx ask is gone)
   // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
-  const fixW = webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!");
+  const fixW = webTab && pageOf(key) <= 1 && !q.startsWith("!");
   ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
-  if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
+  if (fixW) {
     ask("qs", key, { q });
     // Versions / support (endoflife.date): only the product name is sent; drawn with the results if in hand by then
     const eq = SHOW.ans !== false && CT.eolQuery(q);
@@ -4046,7 +4070,7 @@ const earlyStart = () => {
   }
   // Other tabs: the same Wikidata answer, for the meaning switcher only (cached on the server for 12 h, so a search
   // already made on Web costs nothing more)
-  else if (Number(u.searchParams.get("page") || 1) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
+  else if (pageOf(key) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
 };
 
 // Typo fix line above the results (Web tab), and learning from your results
@@ -4077,13 +4101,7 @@ const extras = () => {
     from = (u.searchParams.get("ct_from") || "").trim();
   } catch {}
   if (!q) return;
-  const go = (text, extra) => {
-    const u = keyURL(key);
-    u.searchParams.set("q", text);
-    for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
-    for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
-    return u.toString();
-  };
+  const go = (text, extra) => goTo(text, extra, key);
   // What this page's results say: titles, descriptions and site addresses of the first 10 shown
   // (every tab: result rows, image and video cards; v133)
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);
@@ -4183,12 +4201,6 @@ const extras = () => {
 
 // ----- page/05-sites-tools.js: site choices menu, People also ask, Tools (advanced search) -----
 // ===== Site choices, People also ask, and search Tools =====
-const goTo = (text) => {
-  const u = new URL(location.href);
-  u.searchParams.set("q", text);
-  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
-  return u.toString();
-};
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
 // ===== Sites: Show / Hide, one rounded group in each result's menu =====
 // Stored in degoog's own block list (core SITE_SCORE), through degoog's Settings routes with your Settings sign-in, so
@@ -4229,9 +4241,7 @@ const siteItems = (el) => {
 };
 // Tap: a new tab opens at once (so the browser allows it) and goes to the copy the server found: archive.today first
 // for paywalled sites, else the Wayback Machine, else Ghostarchive; none -> archive.today's save page
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest(".ct-arch:not(.ct-qv-b)");
-  if (!b) return;
+onClick(".ct-arch:not(.ct-qv-b)", async (e, b) => {
   e.preventDefault();
   e.stopPropagation();
   const el = b.closest(".result-item");
@@ -4272,9 +4282,7 @@ const saveSite = async (site, pref, wasHidden) => {
     return r.ok ? "" : bad(r);
   } catch { return null; }
 };
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest(".ct-seg-b");
-  if (!b) return;
+onClick(".ct-seg-b", async (e, b) => {
   e.preventDefault();
   e.stopPropagation();
   const wrap = b.closest(".result-actions"), menu = b.closest(".result-actions-menu"), seg = b.closest(".ct-seg");
@@ -4345,8 +4353,9 @@ const paa = () => {
   const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none");
   if (rows.length < 4) return;
   const key = (paaFor = searchId());
-  let q = "", page = 1;
-  try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
+  let q = "";
+  try { q = (keyURL(key).searchParams.get("q") || "").trim(); } catch {}
+  const page = pageOf(key);
   const old = document.getElementById("ct-qa");
   if (old) old.remove();
   paaBox = null;
@@ -4449,7 +4458,7 @@ const paa = () => {
             src.className = "ct-qa-src";
             src.href = top.url;
             let host = "";
-            try { host = new URL(top.url).hostname.replace(/^www\./, ""); } catch {}
+            host = hostOf(top.url);
             const ic = document.createElement("span");
             ic.className = "ct-qa-ic";
             if (top.favicon) { const im = document.createElement("img"); im.src = top.favicon; im.alt = ""; im.onerror = () => { im.remove(); ic.textContent = (host[0] || "").toUpperCase(); }; ic.append(im); } else ic.textContent = (host[0] || "").toUpperCase();
@@ -4470,8 +4479,7 @@ const paa = () => {
       }
       // Every answer is asked for as soon as the box is drawn, in the background (after the page's own work, one
       // after another so the questions' searches don't all hit the engines at once)
-      const idle = (f) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 50));
-      idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()));
+      idle(() => items.reduce((pr, [d, text, fill]) => pr.then(() => get(text).then(own(text)).then((top) => { if (sameSearch(key)) fill(top); })), Promise.resolve()), 400);
       paaBox = fadeIn(box);
       paaPut(box);
     })(ready("qs", key));
@@ -5457,8 +5465,7 @@ const skelLearn = () => {
   const rows = [...list.children].filter((e) => e.classList.contains("result-item") && e.style.display !== "none" && !e.classList.contains("ct-grouped"));
   if (imgs.length < 6 && rows.length < 3) return;
   skelFor = key;
-  const later = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 600);
-  later(() => {
+  idle(() => {
     if (searchId() !== key) return;
     const w = list.clientWidth;
     if (!w) return;
@@ -5477,7 +5484,7 @@ const skelLearn = () => {
       shapes.push(s);
     }
     skelPut(skelKey(w), { rows: shapes });
-  });
+  }, 2000, 600);
 };
 // A standard result row for a width with nothing measured yet (the list's text column is at most 44rem, custom.css)
 const skelDefRows = (w) => {
@@ -5676,17 +5683,8 @@ const when = (t) => {
   const d = Date.parse(t);
   return isNaN(d) ? null : { t: d, exact: false };
 };
-const ago = (w) => {
-  if (!w) return "";
-  const s = (Date.now() - w.t) / 1000;
-  if (w.exact) return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : `${Math.round(s / 3600)} hours ago`;
-  const d = new Date(w.t), day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - day.getTime()) / 864e5);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(days > 300 ? { year: "numeric" } : {}) });
-};
+// One wording with core (audit U6): an exact stamp reads like a video's age ("3 hr ago"), a day like a snippet date
+const ago = (w) => (!w ? "" : w.exact ? CT.ageShort(w.t) : CT.relDate(w.t));
 const fresh = (w) => !!w && Date.now() - w.t < (w.exact ? 2 : 3) * 864e5;
 // "Looks like news": 3+ different sites with an exact "N minutes/hours ago" stamp from the last 24 h. Measured on the
 // 50 recorded web searches: only steelers and taylor swift pass. v49's rule (2+ sites dated within 2-3 days) also
@@ -5720,7 +5718,7 @@ const info = (el) => {
   let r = null;
   const a = el.querySelector("a.result-title");
   try {
-    const u = new URL(a.href), h = u.hostname.replace(/^(www|m|old)\./, "");
+    const u = new URL(a.href), h = hostOf(u);
     // The date: degoog's own (if row cleanup hasn't run), else the one cleanup moved to the source line (raw text kept)
     const p = el.querySelector(".result-snippet"), dEl = (p && p.querySelector(".result-date")) || el.querySelector(".result-url-row .ct-date");
     const raw = (a.textContent || "").replace(/\s+/g, " ").trim();
@@ -5895,8 +5893,8 @@ const rkReport = (key) => {
   setTimeout(() => {
     try {
       if (searchId() !== key || !webTab) return;
-      const q = new URLSearchParams(location.search).get("q") || "", list = document.getElementById("results-list");
-      if (!q || !list || Number(new URLSearchParams(location.search).get("page") || 1) > 1) return;
+      const q = qRaw(), list = document.getElementById("results-list");
+      if (!q || !list || pageOf() > 1) return;
       const h = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display === "none").slice(0, 30).map((el) => { const x = el.querySelector("a.result-title"); return x ? x.href : ""; }).filter(Boolean); // v211: results the page hid (cap, copies)
       bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list), h })).catch(() => {});
     } catch {}
@@ -5921,7 +5919,7 @@ const groups = () => {
   // the Discussions box (v173): the first result that isn't a thread or a video leads, the thread joins the box or,
   // alone, goes right under that result. First paint only; Google's order otherwise stays as it is.
   let lead = null;
-  if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(new URLSearchParams(location.search).get("q") || "")) {
+  if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(qRaw())) {
     const alt = rows.find((r) => shown(r.el) && !r.forum && !r.video);
     if (alt) { lead = top; top = alt; }
   }
@@ -6010,7 +6008,7 @@ const groups = () => {
     const j = ready(name, key);
     return (j && j.results || []).map((x) => {
       let u; try { u = new URL(x.url); } catch { return null; }
-      const h = u.hostname.replace(/^(www|m|old)\./, "");
+      const h = hostOf(u);
       return { u, h, href: x.url, title: cleanTitle(String(x.title || ""), x.url) || String(x.title || ""), snippet: String(x.snippet || ""), fav: favOf(h, x.favicon || ""),
         w: x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null, ai: typeof x.ctRel === "number" ? x.ctRel : undefined, forum: forumOf(u, h) };
     }).filter((r) => r && r.title && relOk(r.title, r.href));
@@ -6048,7 +6046,7 @@ const groups = () => {
     const at = j && place(CT.boxWorth(fmt, (j.results || []).map((x) => x && x.ctRel), "image"), fmt && fmt.image);
     const t = j && [...list.querySelectorAll(".result-item")].find(shown);
     const th = visThr();
-    const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg((() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })())).slice(0, 12) : [];
+    const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg(hostOf(x.url))).slice(0, 12) : [];
     // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
     // v229 (DESIGN.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
     // the row shows only when the search's needs say pictures help and they're worth the results they push down; no
@@ -6094,7 +6092,7 @@ const groups = () => {
     const ns = bShare("news");
     if (ns == null && !hot(rows)) return;
     G.news = true;
-    const q = new URLSearchParams(location.search).get("q") || "";
+    const q = qRaw();
     if (!q) return;
     newsy.add(qHash(q));
     const j = ready("news", key);
@@ -6103,7 +6101,7 @@ const groups = () => {
     const seen = new Set();
     const items = (j.results || []).map((x) => {
       let u; try { u = new URL(x.url); } catch { return null; }
-      const h = u.hostname.replace(/^(www|m)\./, "");
+      const h = hostOf(u);
       const rel = /(\d+)\s+(minute|hour|day)s?\s+ago/i.exec(x.snippet || "");
       const w = rel ? when(rel[0]) : x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null;
       return { h, href: x.url, title: cleanTitle(String(x.title || ""), x.url) || String(x.title || ""), w, thumb: x.thumbnail || "", fav: favOf(h, x.favicon || ""), ai: x.ctRel };
@@ -6232,9 +6230,7 @@ const shapeBody = (a, rs) => {
 
 // The Both sides panel (M4 contested check) was replaced by the top box's contested format (v188, Alex: verdict first,
 // "Mostly no · 5 of 7 results", then For / Against): server glanceFor / glanceParse.
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-ai-more");
-  if (!b) return;
+onClick(".ct-ai-more", (e, b) => {
   const g = document.getElementById("at-a-glance");
   AIS.open = true;
   if (g) aiPass(g, AIS.key); // a shaped answer opens in place
@@ -6380,9 +6376,8 @@ const fxLoad = (box) => {
   };
   bridge("fxh", { f: c.from, t: c.to, r }).then((j) => done(j && Array.isArray(j.pts) && j.pts.length > 1 ? j.pts : null), () => done(null));
 };
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-fx-chips .ct-stk-chip");
-  const box = b && b.closest(".ct-ans");
+onClick(".ct-fx-chips .ct-stk-chip", (e, b) => {
+  const box = b.closest(".ct-ans");
   if (!box || !box._cv) return;
   e.preventDefault(); e.stopPropagation();
   box._fxR = b.dataset.r;
@@ -6447,8 +6442,8 @@ const cvEdit = (box, swap) => {
 };
 document.addEventListener("input", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-n") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
 document.addEventListener("change", (e) => { const box = e.target.closest && e.target.closest(".ct-ans .ct-cv-sel") && e.target.closest(".ct-ans"); if (box && box._cv) cvEdit(box); });
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-cv-swap"), box = b && b.closest(".ct-ans");
+onClick(".ct-cv-swap", (e, b) => {
+  const box = b.closest(".ct-ans");
   if (!box || !box._cv) return;
   e.preventDefault(); e.stopPropagation();
   cvEdit(box, true);
@@ -6501,7 +6496,7 @@ const rcpBody = (box, a) => {
     const row = mk(x ? "a" : "div", `ct-rcp-r${x ? "" : " ct-rcp-ph"}`), ic = mk("span", "ct-rcp-i");
     if (x) {
       row.href = x.u; row.rel = "noopener"; row.dataset.u = x.u; row.title = x.n;
-      const h = (() => { try { return new URL(x.u).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+      const h = hostOf(x.u);
       const el = res.find((r) => litKey(resultUrl(r)) === litKey(x.u));
       const to = el && el.querySelector("a.result-title"); if (to && to.target) row.target = to.target;
       const src = favOf(h, (el && el.querySelector("img.result-favicon")?.src) || "");
@@ -6515,9 +6510,7 @@ const rcpBody = (box, a) => {
   box.classList.toggle("ct-rcp-wait", !!a.wait);
   box.append(list);
 };
-document.addEventListener("click", (e) => {
-  const r = e.target.closest && e.target.closest("a.ct-rcp-r");
-  if (!r) return;
+onClick("a.ct-rcp-r", (e, r) => {
   litUrls(r.dataset.u).forEach((x) => { x.classList.remove("ct-lit"); void x.offsetWidth; x.classList.add("ct-lit"); setTimeout(() => x.classList.remove("ct-lit"), 2200); });
 });
 // The card for the results being drawn: the list when it came with them, its waiting rows while the server is still
@@ -6543,8 +6536,8 @@ const rcpFirst = (key, q) => {
   return wait;
 };
 const DICTAU = new Map();
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-dict-mo, .ct-dict-play"), box = b && b.closest(".ct-ans[data-kind=dict]");
+onClick(".ct-dict-mo, .ct-dict-play", (e, b) => {
+  const box = b.closest(".ct-ans[data-kind=dict]");
   if (!box) return;
   e.preventDefault(); e.stopPropagation();
   if (b.classList.contains("ct-dict-mo")) {
@@ -6615,9 +6608,8 @@ const wxBody = (box, label, a) => {
   box.append(wk);
 };
 // The unit button: °F <-> °C, kept on this device; the card is redrawn in place at the same size
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-wx-unit");
-  const box = b && b.closest(".ct-ans[data-kind=wx]");
+onClick(".ct-wx-unit", (e, b) => {
+  const box = b.closest(".ct-ans[data-kind=wx]");
   if (!box || !box._wx || !box._wx.raw) return;
   e.preventDefault(); e.stopPropagation();
   try { localStorage.setItem("ct-wx-unit", box._wx.unit === "F" ? "C" : "F"); } catch {}
@@ -6776,9 +6768,8 @@ const stkBody = (box, label, a) => {
 };
 // A range chip: that range's points from the server (once per card), redrawn in place; the price row shows the
 // change over that range
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest(".ct-stk-chip");
-  const box = b && b.closest(".ct-ans[data-kind=stk]");
+onClick(".ct-stk-chip", (e, b) => {
+  const box = b.closest(".ct-ans[data-kind=stk]");
   if (!box || !box._stk || !box._stk.raw) return;
   e.preventDefault(); e.stopPropagation();
   const a0 = box._stk, r = b.dataset.r, key = searchId();
@@ -7403,9 +7394,8 @@ document.addEventListener("submit", (e) => {
   inp.value = "";
   aiwFollow(f.closest(".ct-aiw"), v);
 });
-document.addEventListener("click", (e) => {
-  const t = e.target && e.target.closest ? e.target : null;
-  const mo = t && t.closest(".ct-aiw-more");
+onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
+  const mo = t.closest(".ct-aiw-more");
   if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); mo.textContent = w.classList.contains("ct-aiw-open") ? "Show less" : "Show more"; aiwFit(w); } return; }
   if (t && t.closest(".ct-aiw")) return; // the answer box's own taps (follow-up field, Load again) do nothing else
   const b = t && t.closest(".ct-snip-ai");
@@ -7434,11 +7424,11 @@ const endOf = (el) => {
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
-  const key = searchId();
+  const key = searchId(), page = pageOf(key);
   if (ansFor !== key) {
     ansFor = key;
-    let q = "", page = 1;
-    try { const u = keyURL(key); q = (u.searchParams.get("q") || "").trim(); page = Number(u.searchParams.get("page") || 1); } catch {}
+    let q = "";
+    try { q = (keyURL(key).searchParams.get("q") || "").trim(); } catch {}
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
     // a package named by its registry or install command: our card, not the plain link one ("express npm": only once
     // the registry has it, below)
@@ -7460,9 +7450,7 @@ const ansPass = () => {
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
     if (!ansVal && CT.pkgQuery(q)) { const a = pkgVal(key, q); if (a && a.ok) ansVal = a; }
     if (!ansVal && SHOW.flt && CT.fltQuery(q)) { const a = fltVal(key, q); if (a && (a.ok || !a.nf)) ansVal = a; }
-    let rpg = 1;
-    try { rpg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
-    if (!ansVal && webTab && rpg <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
+    if (!ansVal && webTab && page <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
     if (!ansVal && !(j && j.cycles) && !(w && w.d) && !(cm && cm.c)) {
       // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size
       const wx = early.get("wx");
@@ -7481,14 +7469,12 @@ const ansPass = () => {
     }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
-    let pg = 1;
-    try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
     // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
     const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
-    if (!ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && pg <= 1
+    if (!ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && page <= 1
       && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }
@@ -7538,8 +7524,7 @@ const onlyPass = () => {
   if (!rows.length) return;
   onlyKey = key;
   document.querySelectorAll(".ct-only").forEach((x) => x.remove());
-  let page = 1;
-  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+  const page = pageOf(key);
   const q = curQ();
   if (page > 1) return;
   const d = CT.onlyLine(q, rows.map((x) => siteOf(rowHost(x))));
@@ -7590,9 +7575,7 @@ const qvBox = (v) => {
   v.text.slice(0, 3).forEach((t) => box.append(mk("p", "ct-qv-p", t)));
   return box;
 };
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest(".ct-qv-b");
-  if (!b) return;
+onClick(".ct-qv-b", async (e, b) => {
   e.preventDefault();
   e.stopPropagation();
   const el = b.closest(".result-item");
@@ -7632,8 +7615,7 @@ const starsPass = () => {
   const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped")).slice(0, 6);
   if (!rows.length) return;
   starsKey = key;
-  let page = 1;
-  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+  const page = pageOf(key);
   if (page > 1 || !starsWanted(curQ())) return;
   const ask = [];
   for (const el of rows) {
@@ -7949,7 +7931,7 @@ const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.s
 const prodEarly = (key) => {
   try {
     const u = keyURL(key), w = globalThis.__ctPRW;
-    if (!w || Number(u.searchParams.get("page") || 1) > 1) return undefined;
+    if (!w || pageOf(key) > 1) return undefined;
     const q = (u.searchParams.get("q") || "").trim(), j = w.get(q.toLowerCase());
     return j && !shaped(q) ? prodCard(j, q) || undefined : undefined;
   } catch { return undefined; }
@@ -7966,7 +7948,7 @@ const productPass = () => {
       const nd = ready("needs", key);
       if (nd === undefined || !list.querySelector(".result-item")) return;
       PD.asked = true;
-      let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+      const pg = pageOf(key);
       if (pg > 1 || shaped()) { PD.done = true; return; }
       const rs = topRes(6), q = curQ();
       bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {
@@ -8135,6 +8117,30 @@ const tabRescue = () => {
   }, true);
 };
 
+// One pass list for the first run (muts = null) and every DOM change (audit U30). Order matters: cards are drawn "in
+// the same pass" as the results. when: "init" = first run only, "obs" = DOM changes only, "node" = fn(el) on the
+// whole page at first, then on each added element; none = both.
+const PASSES = [
+  ["tabrescue", tabRescue, "init"], ["fixed", fixedNote, "init"],
+  ["query", readQuery], ["early", earlyStart], ["answer", ansPass], ["list", listPass], ["tabs", tabPass], ["rel", relPass], ["cardcheck", cardCheck],
+  ["scan", scan, "node"], ["thumbs", thumbLoad, "node"], ["skeleton", skel, "node"], ["usage", noUsage, "node"],
+  ["extras", extras], ["groups", groups], ["forums", forumPass], ["folds", foldPass], ["foldend", ufCheck], ["ask", paa], ["tools", tools], ["tabsee", tabSee], ["flag", flagBtn],
+  ["gap", topGap, "init"], ["gap", (muts) => { if (!gapSkip(muts)) gapSoon(); }, "obs"],
+  ["tabkeep", tabKeep], ["enter", enterPass], ["card", glance],
+  ["kp", kpPass], ["vs", vsPass], ["only", onlyPass], ["mean", meanPass], ["stars", starsPass], ["preview", previewPass, "obs"], ["prod", productPass],
+  ["drawn", markDrawn], ["skellearn", skelLearn, "obs"],
+  ["ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); }, "obs"],
+];
+const runPasses = (muts) => {
+  for (const [name, f, when] of PASSES) {
+    if (when === (muts ? "init" : "obs")) continue;
+    if (when === "node") {
+      if (!muts) safe(name, () => f(document.body));
+      else for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) safe(name, () => f(n));
+    } else safe(name, () => (when === "obs" ? f(muts) : f()));
+  }
+};
+
 const init = () => {
   // iOS zooms the page into any text box under 16px on focus; maximum-scale=1 stops that (iOS still allows
   // pinch zoom), so boxes can use the page's text size. iOS only: elsewhere it would block pinch zoom.
@@ -8142,38 +8148,11 @@ const init = () => {
     const vp = document.querySelector('meta[name="viewport"]');
     if (vp && !/maximum-scale/.test(vp.content)) vp.content += ", maximum-scale=1";
   }
-  safe("tabrescue", tabRescue);
-  safe("fixed", fixedNote);
-  safe("query", readQuery);
-  safe("early", earlyStart);
-  safe("usage", () => noUsage(document.body));
-  safe("card", glance);
-  safe("answer", ansPass);
-  safe("list", listPass);
-  safe("tabs", tabPass);
-  safe("rel", relPass);
-  safe("cardcheck", cardCheck);
-  safe("scan", () => scan(document.body));
-  safe("thumbs", () => thumbLoad(document.body));
-  safe("skeleton", () => skel(document.body));
-  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
-  safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
-  safe("drawn", markDrawn);
-  // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
+  runPasses(null);
+  // Runs right after degoog inserts results and before the screen updates; node passes only look inside what was added
   new MutationObserver((muts) => {
     passReset();
-    safe("query", readQuery);
-    safe("early", earlyStart);
-    safe("answer", ansPass);
-    safe("list", listPass);
-    safe("tabs", tabPass);
-    safe("rel", relPass);
-    safe("cardcheck", cardCheck);
-    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
-    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); if (!gapSkip(muts)) gapSoon(); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
-    safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
-    safe("drawn", markDrawn); safe("skellearn", skelLearn);
-    safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
+    runPasses(muts);
   }).observe(document.body, { childList: true, subtree: true });
   // The gap is measured again whenever something above the results changes size without a DOM change (a box
   // hidden by a style, a picture or font arriving, a card filling in place) and when scrolling ends at the top (iOS

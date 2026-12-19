@@ -34,9 +34,7 @@ const qvBox = (v) => {
   v.text.slice(0, 3).forEach((t) => box.append(mk("p", "ct-qv-p", t)));
   return box;
 };
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest(".ct-qv-b");
-  if (!b) return;
+onClick(".ct-qv-b", async (e, b) => {
   e.preventDefault();
   e.stopPropagation();
   const el = b.closest(".result-item");
@@ -76,8 +74,7 @@ const starsPass = () => {
   const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped")).slice(0, 6);
   if (!rows.length) return;
   starsKey = key;
-  let page = 1;
-  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+  const page = pageOf(key);
   if (page > 1 || !starsWanted(curQ())) return;
   const ask = [];
   for (const el of rows) {
@@ -393,7 +390,7 @@ const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.s
 const prodEarly = (key) => {
   try {
     const u = keyURL(key), w = globalThis.__ctPRW;
-    if (!w || Number(u.searchParams.get("page") || 1) > 1) return undefined;
+    if (!w || pageOf(key) > 1) return undefined;
     const q = (u.searchParams.get("q") || "").trim(), j = w.get(q.toLowerCase());
     return j && !shaped(q) ? prodCard(j, q) || undefined : undefined;
   } catch { return undefined; }
@@ -410,7 +407,7 @@ const productPass = () => {
       const nd = ready("needs", key);
       if (nd === undefined || !list.querySelector(".result-item")) return;
       PD.asked = true;
-      let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+      const pg = pageOf(key);
       if (pg > 1 || shaped()) { PD.done = true; return; }
       const rs = topRes(6), q = curQ();
       bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {

@@ -221,9 +221,9 @@ const earlyStart = () => {
   if (u.searchParams.get("type") === "images" && !q.startsWith("!")) visualSeen.add(qHash(q));
   tabAdd(q); // (v232: the meaning shown is the meanings row's, not guessed from this tab's earlier searches: M2b's ctx ask is gone)
   // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
-  const fixW = webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!");
+  const fixW = webTab && pageOf(key) <= 1 && !q.startsWith("!");
   ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
-  if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
+  if (fixW) {
     ask("qs", key, { q });
     // Versions / support (endoflife.date): only the product name is sent; drawn with the results if in hand by then
     const eq = SHOW.ans !== false && CT.eolQuery(q);
@@ -309,7 +309,7 @@ const earlyStart = () => {
   }
   // Other tabs: the same Wikidata answer, for the meaning switcher only (cached on the server for 12 h, so a search
   // already made on Web costs nothing more)
-  else if (Number(u.searchParams.get("page") || 1) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
+  else if (pageOf(key) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
 };
 
 // Typo fix line above the results (Web tab), and learning from your results
@@ -340,13 +340,7 @@ const extras = () => {
     from = (u.searchParams.get("ct_from") || "").trim();
   } catch {}
   if (!q) return;
-  const go = (text, extra) => {
-    const u = keyURL(key);
-    u.searchParams.set("q", text);
-    for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
-    for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
-    return u.toString();
-  };
+  const go = (text, extra) => goTo(text, extra, key);
   // What this page's results say: titles, descriptions and site addresses of the first 10 shown
   // (every tab: result rows, image and video cards; v133)
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);

@@ -59,11 +59,16 @@ test("answers: patterns with checksums; look-alikes get nothing", () => {
   expect(v("256.1.1.1")).toBe(null);
   expect(A.answer("#ff8800", now)).toMatchObject({ value: "#FF8800", swatch: "#FF8800", detail: "rgb(255, 136, 0) · hsl(32, 100%, 50%)" });
   expect(v("c0ffee")).toBe(null);
-  expect(A.answer("pip requests", now).href).toBe("https://pypi.org/project/requests/");
-  expect(A.answer("npm lodash", now).href).toBe("https://www.npmjs.com/package/lodash");
+  // packages and flights are their own live cards (audit U7): no second pattern card for the same words
+  for (const q of ["pip requests", "npm lodash", "npm install lodash", "UA 123", "flight dl 1234"]) expect([q, v(q)]).toEqual([q, null]);
+  expect(A.pkgQuery("pip requests")).toBeTruthy();
+  expect(A.pkgQuery("npm lodash")).toBeTruthy();
+  expect(A.fltQuery("UA 123")).toMatchObject({ n: "UA123" });
+  expect(A.fltQuery("flight dl 1234")).toMatchObject({ n: "DL1234", soft: false });
+  expect(A.fltQuery("flight ci 5")).toMatchObject({ n: "CI5" }); // a code only the ICAO table had
   expect(A.answer("facebook/react", now).href).toBe("https://github.com/facebook/react");
   for (const q of ["km/h", "and/or", "24/7", "rx 7800", "gt 710", "ps 5", "fedex", "123456789012"]) expect([q, v(q)]).toEqual([q, null]);
-  expect(A.answer("UA 123", now).href).toBe("https://www.flightaware.com/live/flight/UAL123");
+  expect(A.fltUrl("UA", 123)).toBe("https://www.flightaware.com/live/flight/UAL123");
   expect(A.answer("fedex 123456789012", now).label).toBe("FedEx tracking number");
   expect(A.answer("TBA123456789012", now).label).toBe("Amazon tracking number");
   expect(A.answer("9400111899223197428490", now).label).toBe("USPS tracking number");

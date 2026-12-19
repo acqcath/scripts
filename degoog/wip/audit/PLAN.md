@@ -59,9 +59,9 @@ Ordered by size of the win. Check test/ for each (tests that pin them go with th
 - U3 One text normaliser `fold`/`words` (11 variants in answers.js alone plus core/page/server) (shared 9, 25; page U24). M
 - U4 One Beta/binomial module (seoSure, betaAbove, betaGreater, betaDraw), one median/percentile (cutMedian, median, pct), one PRNG (shared 2, 4; SB36, SB37). S
 - U5 Server routes: `jsonOut` + `bodyOf(req)` + `selfUrl()` instead of 20+ inline `new Response(JSON.stringify(...))` and 13 `req.json()` try/catch; one q-length rule (SB30, SB33, SB38). S
-- U6 One relative-date/duration formatter (core relDate/dateLabel/ageShort, answers dayText/pkgAgo/spDay, page `ago`) (shared 24, page U15). M
-- U7 One airline table (ICAO vs FLT_AIR), one package-command route (pattern vs pkgQuery), one Wikidata fact path (wdFor vs kpCard) (shared 21, 22; SA5). M
-- U8 Page helpers: `resultUrl(el)` (14 copies), `curQ()` (15 copies), `page()` parse (10+), `idle()`, `imgPage()`, `hostOf()` with one strip rule, one `goTo`, one pass list for init and observer, one click delegator (page U1-U30). M
+- U6 One relative-date/duration formatter (core relDate/dateLabel/ageShort, answers dayText/pkgAgo/spDay, page `ago`) (shared 24, page U15). M DONE v378 (task 133).
+- U7 One airline table (ICAO vs FLT_AIR), one package-command route (pattern vs pkgQuery), one Wikidata fact path (wdFor vs kpCard) (shared 21, 22; SA5). M DONE v378 (task 133).
+- U8 Page helpers: `resultUrl(el)` (14 copies), `curQ()` (15 copies), `page()` parse (10+), `idle()`, `imgPage()`, `hostOf()` with one strip rule, one `goTo`, one pass list for init and observer, one click delegator (page U1-U30). M DONE v378 (task 133).
 - U9 PC job: `Get-Degoog`, one three-route file reader shared between watcher and job (pc-lib.ps1), one usage-limit parser, one bridge.js (M18-M22). M
 - U10 Build: replace build.py's 14 regex excerpts with `bun build` from an entry that imports core/answers (M10); one merge routine in lane.sh/release.sh (M11); GitHub "delete head branches" setting instead of failing deletes (M12). M
 - U11 Files by job: 09-flags (5 modules in one), 10-needs (the whole personalized recorder in the file named "needs"), status feed inside 12-routes, 09-answers.js 1,492 lines/15 features, answers.js 11 sections, custom.css as append-only patches with 699 `!important` (SA27, SB41, SB42, page U27, shared 31-32). L, do after removals
