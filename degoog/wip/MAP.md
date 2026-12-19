@@ -1115,9 +1115,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `shapeAsk` :6
   - `shapeBody` :21
 
-## page/09c-card.js (82 lines)
+## page/09c-card.js (83 lines)
   - `ansCard` :2
-  - `fitLine` :74
+  - `fitLine` :75
 
 ## page/09d-convert.js (145 lines)
 - **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :2
@@ -1221,6 +1221,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## page/09o-only.js (28 lines)
   - `onlyPass` :6
+
+## page/09p-chance.js (36 lines)
+  - `chRnd` :5
+  - `chRoll` :10
+  - `chBody` :15
 
 ## page/10-panels.js (482 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1545,6 +1550,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `recipesAnswer` :140
   - `dictAnswer` :150
 
+## answers/12-chance.js (21 lines)
+  - `chance` :5
+
 ## ctcheck.js (286 lines)
   - `row` :8
   - `parse` :9
@@ -1581,7 +1589,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `decode` :9
   - `call` :11
 
-## custom.css (1509 lines)
+## custom.css (1519 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1670,66 +1678,67 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - ===== Dictionary card (Round 5 5 :878
 - Round 5 "Top recipes" (task 85) :903
 - ===== Weather card (Round 5 5 :922
-- ===== Stock card (Round 5 5 :969
-- ===== Converter card (Round 5 5 :1019
-- Knowledge panel (spec 3) :1048
-- Glance card (v104) :1056
-- Same-shape results (spec 8) :1077
-- "Only reddit :1079
-- "Open archived copy" :1082
-- Images row (spec 12) :1086
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :1088
-- Quick view :1098
-- Meaning switcher (v105) :1111
-- the glance card's meanings (v135) :1117
-- Ask AI in the glance card (v140) :1119
-- ✦ in place (Round 2 rule 13, task 41) :1128
-- Site icons are back (user, 2026-11-23) :1151
-- Menu lines are tap targets :1154
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1157
-- Line breaks, the middle ground (v146 ⚑) :1170
-- Phones :1181
-- Image/video preview :1187
-- Preview (v108, every tab with one, phone and PC) :1191
-- PC :1196
-- Image AI :1200
-- v132 :1202
-- ===== M4 :1207
-- CJK opening bracket first in a title or snippet :1231
-- Loading placeholders in the shape of what comes (script :1235
-- v258 (task 50, ⚑ 1796781129661 :1238
-- v237 ⚑ "loading screens not unified across all tabs" :1246
-- A picture tile's frame until its picture arrives (v269 :1256
-- v249 (task 55; Alex :1258
-- "Fixed" note (page/06 fixedNote) :1266
-- The tab row and the Tools fields under it always sit above the results for taps :1277
-- v161 :1280
-- v187 ⚑ (the user :1285
-- Settings page (v206, NEXT task 12) :1291
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1296
-- Top box :1299
-- v288 (task 24) :1309
-- task 85 :1312
-- Facts :1325
-- AI spot :1334
-- Meaning chips :1339
-- Box headings ("More from <site>", Discussions, Videos :1346
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1352
-- v212 (SNIPPETS 2026-12-06 picks) :1360
-- v222 :1365
-- ===== v229 (DESIGN :1372
-- headings :1381
-- titles :1383
-- the name line :1386
-- body :1389
-- meta :1393
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1396
-- v282 (task 42, SNIPPETS 4 :1442
-- Round 5 package card (task 85) :1445
-- Round 5 flight card (task 85) :1462
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1483
-- Task 139 (e) ⚑ "AI request failed" on a site :1503
-- (task 139 a) the quiet Show more has no fill :1507
+- ===== Chance card (task 148; Alex 2026-12-19) :957
+- ===== Stock card (Round 5 5 :979
+- ===== Converter card (Round 5 5 :1029
+- Knowledge panel (spec 3) :1058
+- Glance card (v104) :1066
+- Same-shape results (spec 8) :1087
+- "Only reddit :1089
+- "Open archived copy" :1092
+- Images row (spec 12) :1096
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :1098
+- Quick view :1108
+- Meaning switcher (v105) :1121
+- the glance card's meanings (v135) :1127
+- Ask AI in the glance card (v140) :1129
+- ✦ in place (Round 2 rule 13, task 41) :1138
+- Site icons are back (user, 2026-11-23) :1161
+- Menu lines are tap targets :1164
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1167
+- Line breaks, the middle ground (v146 ⚑) :1180
+- Phones :1191
+- Image/video preview :1197
+- Preview (v108, every tab with one, phone and PC) :1201
+- PC :1206
+- Image AI :1210
+- v132 :1212
+- ===== M4 :1217
+- CJK opening bracket first in a title or snippet :1241
+- Loading placeholders in the shape of what comes (script :1245
+- v258 (task 50, ⚑ 1796781129661 :1248
+- v237 ⚑ "loading screens not unified across all tabs" :1256
+- A picture tile's frame until its picture arrives (v269 :1266
+- v249 (task 55; Alex :1268
+- "Fixed" note (page/06 fixedNote) :1276
+- The tab row and the Tools fields under it always sit above the results for taps :1287
+- v161 :1290
+- v187 ⚑ (the user :1295
+- Settings page (v206, NEXT task 12) :1301
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1306
+- Top box :1309
+- v288 (task 24) :1319
+- task 85 :1322
+- Facts :1335
+- AI spot :1344
+- Meaning chips :1349
+- Box headings ("More from <site>", Discussions, Videos :1356
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1362
+- v212 (SNIPPETS 2026-12-06 picks) :1370
+- v222 :1375
+- ===== v229 (DESIGN :1382
+- headings :1391
+- titles :1393
+- the name line :1396
+- body :1399
+- meta :1403
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1406
+- v282 (task 42, SNIPPETS 4 :1452
+- Round 5 package card (task 85) :1455
+- Round 5 flight card (task 85) :1472
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1493
+- Task 139 (e) ⚑ "AI request failed" on a site :1513
+- (task 139 a) the quiet Show more has no fill :1517
 
 ## vision/app.py (449 lines)
   - `load` :23
