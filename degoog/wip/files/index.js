@@ -732,7 +732,6 @@ var sameMeaning = (q, prev) => {
   return [...s].every((x) => l.has(x));
 };
 var DEEPL_TO = new Set(["ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "he", "hu", "id", "it", "ja", "ko", "lt", "lv", "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "th", "tr", "uk", "vi", "zh"]);
-var SNIP_STOP = new Set("why come a an the of to in on at for by from with and or is are was were be been do does did can could will would how what whats who whos when where which many much long tall old far big deep high heavy fast often there it its this that these those you your i me my we our they them he she his her".split(" "));
 var QA_STOP = new Set("the and for with that this from your you my his her its our their they them about into over than then there what when where which while who why how are was were does did can could should would will have has had been being not too very so it is am be do of in on at to by or an a me i we us get got feel feels".split(" "));
 var PKG_NAME = "((?:@[a-z0-9][a-z0-9._-]*\\/)?[a-z0-9][a-z0-9._-]{0,100})";
 var PKG_PATS = [
@@ -3943,7 +3942,7 @@ export const interceptor = {
   },
 };
 
-// ----- server/08-vision.js: ct-vision (GPU reranker + image AI) calls, jsonOut, DOI publisher names -----
+// ----- server/08-vision.js: ct-vision (GPU reranker + image AI) calls, jsonOut, DOI landing sites -----
 // Image AI (ct-vision container next to degoog, SigLIP 2 on the GPU): how well each image shows the search, and which
 // images look alike. Down or missing -> null, and the page just keeps its word rule.
 let VIS = process.env.CT_VISION_URL || "http://ct-vision:8077";
@@ -4099,28 +4098,9 @@ const AIC = new Map();
 const stripT = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
 const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // v150: no headings / layout fragments ("4 Learning Disjunctions .")
 const QLIKE = /\?\s*$|^(?:what|whats|what's|how|who|whom|whose|when|where|why|which|is|are|was|were|can|could|does|do|did|should|will|would)\b/i;
-// doi.org results show the publisher, not "doi.org": the page knows ~40 big publishers by DOI prefix; any other prefix
-// is looked up here in Crossref's prefix list (10.xxxx -> owner name), once per prefix, kept in doi-prefixes.json
-// (prefix and name only) and added to the results (ctPub) before they leave the server, so it is there at first paint.
-const DOIP = new Map(), DOI_MISS = new Map();
-let doiLoaded = false;
-const doiLoad = () => { if (doiLoaded) return; doiLoaded = true; try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(`${DIR}/doi-prefixes.json`, "utf8")))) if (typeof v === "string" && v) DOIP.set(k, v); } catch {} };
-const doiSave = () => { try { fs.writeFileSync(`${DIR}/doi-prefixes.json.tmp`, JSON.stringify(Object.fromEntries(DOIP))); fs.renameSync(`${DIR}/doi-prefixes.json.tmp`, `${DIR}/doi-prefixes.json`); } catch {} };
-export const doiNice = (n) => {
-  let t = String(n || "").replace(/\s+/g, " ").trim();
-  const a = /\(([A-Z][A-Za-z0-9&.-]{1,9})\)\s*$/.exec(t);
-  if (a) return a[1];
-  t = t.replace(/\s*\([^)]*\)\s*$/, "").replace(/[,\s]+(?:B\.?V\.?|Ltd\.?|Limited|Inc\.?|LLC|L\.L\.C\.|GmbH|AG|S\.?A\.?|Co\.?|Corp\.?|Corporation|Verlag)$/i, "").trim();
-  return t.slice(0, 40);
-};
+// doi.org results: the DOI prefix (10.xxxx) of a doi.org link
+const DOI_MISS = new Map();
 export const doiPrefixOf = (url) => { try { const u = new URL(url); if (!/^(?:dx\.)?doi\.org$/.test(u.hostname.replace(/^www\./, ""))) return ""; const m = /^\/(10\.\d{4,9})\//.exec(decodeURIComponent(u.pathname)); return m ? m[1] : ""; } catch { return ""; } };
-const doiAsk = async (p) => {
-  if (DOIP.has(p) || (DOI_MISS.get(p) || 0) > Date.now()) return;
-  const r = await net(`https://api.crossref.org/prefixes/${encodeURIComponent(p)}`, { timeout: 4000, accept: "application/json", headers: WD_UA });
-  let name = "";
-  try { name = doiNice(JSON.parse(r.text).message.name); } catch {}
-  if (name) { DOIP.set(p, name); doiSave(); } else DOI_MISS.set(p, Date.now() + 3600000);
-};
 // v121: the address a DOI leads to (sciencedirect.com, onlinelibrary.wiley.com…) with that site's icon, instead of a
 // publisher name with doi.org's icon: each DOI prefix's landing site is found once (doi.org's redirects followed, plus
 // a page that redirects by meta refresh or a "redirectURL" field), kept in doi-hosts.json (prefix and site only).

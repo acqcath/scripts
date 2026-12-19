@@ -324,7 +324,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `gspBacked` :785
   - `meantSwap` :814
 
-## server/08-vision.js (219 lines)
+## server/08-vision.js (200 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -341,17 +341,13 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `jsonOut` :147
   - `stripT` :154
   - `sentences` :155
-  - `doiLoad` :162
-  - `doiSave` :163
-  - `doiNice` :164
-  - `doiPrefixOf` :171
-  - `doiAsk` :172
-  - `doihLoad` :184
-  - `doihSave` :185
-  - `doiLanding` :186
-  - `doiHostAsk` :192
-  - `favFor` :206
-  - `doiNames` :210
+  - `doiPrefixOf` :159
+  - `doihLoad` :165
+  - `doihSave` :166
+  - `doiLanding` :167
+  - `doiHostAsk` :173
+  - `favFor` :187
+  - `doiNames` :191
 
 ## server/09-flags.js (351 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
@@ -1212,7 +1208,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `init` :98
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :153
 
-## core.js (841 lines)
+## core.js (793 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1227,114 +1223,107 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `dedupe` :151
   - `addAlt` :157
   - `altLabels` :159
-- **Site cap: 2 per site, the rest folded** :173
-  - `namedSites` :175
-  - `siteNamed` :184
-  - `capSites` :185
-- **One page of results, planned before paint** :197
-  - `listCtx` :201
-- **Site searches ("asura scans", "asurascaxs")** :202
-  - `navName` :207
-  - `lev` :215
-  - `navDist` :225
-- **Same-shape results (spec 8)** :232
-  - `shapeOf` :235
-  - `filterSite` :239
-  - `onlyLine` :248
-  - `onlyQuery` :250
-  - `hostOf` :251
-  - `acctOf` :257
-  - `planPage` :261
-  - `txtFold` :330
-  - `txtWords` :331
-  - `plainWords` :332
-  - `copyKey` :333
-  - `within` :334
-  - `sameCopy` :335
-  - `bag` :339
-  - `jaccard` :340
-  - `vidWords` :346
-  - `contentAsk` :351
-  - `vidSimilar` :352
-  - `varietyOrder` :353
-- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :367
-  - `unblockText` :372
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :377
-  - `staleBest` :382
-  - `snipWords` :390
-  - `overlap` :397
-  - `seoSigns` :401
-  - `seoSure` :426
-  - `seoVerdict` :427
-  - `betaGrid` :429
-  - `betaAbove` :430
-  - `betaGreater` :431
-  - `betaDraw` :432
-  - `median` :434
-  - `quantile` :435
-- **Paywall tag** :437
-  - `paywalled` :442
-- **Snippet cleanup** :444
-  - `cleanSnippet` :448
-  - `doiPublisher` :458
-  - `joinBroken` :469
-  - `tidyText` :481
-  - `dateLabel` :509
-- **Round 3 source lines (task 44)** :515
-  - `shortCount` :517
-  - `ageShort` :525
-  - `commentCut` :539
-  - `commentLabel` :545
-  - `sciBits` :547
-  - `relDate` :549
-- **Patterns ("paste anything")** :560
-  - `upsValid` :562
-  - `isbnValid` :569
-  - `cmuCourse` :576
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :588
-  - `tabLow` :598
-  - `kindHost` :611
-  - `kindSet` :612
-  - `listKinds` :613
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :618
-- **Dictionary pages: dropped unless the search asks about the word** :623
-  - `dictAsk` :638
-  - `dictOff` :640
-  - `relToks` :647
-  - `qToks` :655
-  - `relWords` :657
-  - `relIdent` :662
-  - `relHit` :663
-  - `matchShare` :664
-  - `qOnly` :671
-  - `answerAsk` :682
-  - `answers` :683
-  - `namesIt` :692
-  - `relJudgeable` :699
-  - `relCore` :703
-  - `related` :710
-  - `mediaWeak` :716
-  - `mediaWeakFold` :721
-  - `topicToks` :727
-  - `topicOf` :728
-  - `tidyTitle` :740
-  - `fmtShares` :750
-  - `boxWorth` :751
-  - `blockPick` :760
-  - `boxSpot` :774
-  - `boxAt` :775
-  - `blockGo` :781
-  - `blockShare` :784
-- **M4: answer shape and contested check, from the needs call** :785
-  - `shapePick` :787
-  - `questionStyle` :794
-  - `prodShow` :798
-  - `resultsSubject` :803
-  - `cardOff` :818
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :824
-  - `aiSize` :834
+- **Site cap (planPage): 2 per site, the rest folded; lifted for a site the search names ("site:x", "reddit", "apple support")** :173
+  - `namedSites` :174
+  - `siteNamed` :183
+- **One page of results, planned before paint** :185
+  - `listCtx` :189
+- **Site searches ("asura scans", "asurascaxs")** :190
+  - `navName` :195
+  - `lev` :203
+  - `navDist` :213
+- **Same-shape results (spec 8)** :220
+  - `shapeOf` :223
+  - `filterSite` :227
+  - `onlyLine` :236
+  - `onlyQuery` :238
+  - `hostOf` :239
+  - `acctOf` :245
+  - `planPage` :249
+  - `txtFold` :318
+  - `txtWords` :319
+  - `plainWords` :320
+  - `copyKey` :321
+  - `within` :322
+  - `sameCopy` :323
+  - `jaccard` :329
+  - `vidWords` :330
+  - `contentAsk` :335
+  - `vidSimilar` :336
+- **Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists** :338
+  - `unblockText` :343
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :348
+  - `staleBest` :353
+  - `snipWords` :361
+  - `overlap` :368
+  - `seoSigns` :372
+  - `seoSure` :397
+  - `seoVerdict` :398
+  - `betaGrid` :400
+  - `betaAbove` :401
+  - `betaGreater` :402
+  - `betaDraw` :403
+  - `median` :405
+  - `quantile` :406
+- **Paywall tag** :408
+  - `paywalled` :413
+- **Snippet cleanup** :415
+  - `cleanSnippet` :419
+  - `joinBroken` :437
+  - `tidyText` :449
+  - `dateLabel` :477
+- **Round 3 source lines (task 44)** :483
+  - `shortCount` :485
+  - `ageShort` :493
+  - `commentCut` :507
+  - `commentLabel` :513
+  - `sciBits` :515
+  - `relDate` :517
+- **Patterns ("paste anything")** :528
+  - `cmuCourse` :530
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :542
+  - `tabLow` :552
+  - `kindHost` :565
+  - `kindSet` :566
+  - `listKinds` :567
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :572
+- **Dictionary pages: dropped unless the search asks about the word** :577
+  - `dictAsk` :592
+  - `dictOff` :594
+  - `relToks` :601
+  - `qToks` :609
+  - `relWords` :611
+  - `relIdent` :616
+  - `relHit` :617
+  - `matchShare` :618
+  - `qOnly` :625
+  - `answerAsk` :636
+  - `answers` :637
+  - `namesIt` :646
+  - `relJudgeable` :653
+  - `relCore` :657
+  - `related` :664
+  - `mediaWeak` :670
+  - `mediaWeakFold` :675
+  - `topicToks` :681
+  - `topicOf` :682
+  - `tidyTitle` :694
+  - `fmtShares` :704
+  - `boxWorth` :705
+  - `blockPick` :714
+  - `boxSpot` :728
+  - `boxAt` :729
+  - `blockGo` :735
+  - `blockShare` :738
+- **M4: answer shape and contested check, from the needs call** :739
+  - `shapePick` :741
+  - `prodShow` :750
+  - `resultsSubject` :755
+  - `cardOff` :770
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :776
+  - `aiSize` :786
 
-## answers.js (1765 lines)
+## answers.js (1554 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :2
   - `fmtNum` :11
   - `exact` :24
@@ -1420,77 +1409,58 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `kpAgree` :937
   - `kpEnc` :964
   - `kpFromResults` :970
-  - `kpLine` :988
-  - `cardKind` :1024
-  - `kindKey` :1043
-  - `askedField` :1050
-  - `kindFacts` :1057
-  - `glanceFacts` :1075
-  - `capFirst` :1076
-  - `shortWhat` :1080
-  - `glWords` :1092
-  - `glanceExtra` :1094
-  - `glanceTwo` :1095
-  - `glanceClean` :1096
-  - `vsQuery` :1105
-  - `cmpNum` :1115
-  - `kpCompare` :1125
-  - `cmpRows` :1131
-  - `prodCompare` :1142
-  - `lyWords` :1153
-  - `songAct` :1154
-  - `svcLinks` :1177
-  - `kpTrust` :1202
-  - `kpGlance` :1203
-  - `glMoney` :1209
-  - `prodGlance` :1211
-  - `srcGlance` :1228
-  - `ldGlance` :1233
-  - `meanFold` :1250
-  - `meanWords` :1251
-  - `prim` :1254
-  - `chipText` :1259
-  - `meaningSwitch` :1274
-  - `meaningPick` :1305
-  - `sameMeaning` :1317
-  - `meaningOrder` :1324
-  - `meaningTyped` :1330
-  - `meaningRow` :1334
-  - `visualQ` :1349
-  - `deeplUrl` :1354
-  - `answer` :1364
-- **Featured snippet (spec 2): fact and how-to wording only, from a result's own snippet** :1371
-  - `snipStem` :1382
-  - `snipQuery` :1383
-  - `snipMarks` :1393
-  - `snipSentences` :1418
-  - `wholeSentence` :1443
-  - `HAS_NUM` :1451
-  - `HAS_DATE` :1452
-  - `mentions` :1453
-  - `snipBlocked` :1455
-  - `snipMore` :1472
-  - `featuredSnippetAI` :1484
-  - `featuredSnippet` :1499
-  - `snipOk` :1537
-  - `storePage` :1544
-  - `leadSnippet` :1551
-  - `qaStem` :1572
-  - `qaAbout` :1573
-- **Right expectations before anything loads (task 76)** :1580
-  - `predClass` :1588
-  - `predPick` :1598
-  - `dictQuery` :1632
-  - `pkgQuery` :1656
-  - `pkgAgo` :1670
-  - `pkgAnswer` :1672
-  - `fltQuery` :1690
-  - `fltMs` :1706
-  - `fltClock` :1708
-  - `fltLate` :1709
-  - `fltAnswer` :1711
-  - `recipesAnswer` :1743
-  - `dictAnswer` :1753
+  - `cardKind` :1022
+  - `kindKey` :1041
+  - `askedField` :1048
+  - `kindFacts` :1055
+  - `glanceFacts` :1073
+  - `capFirst` :1074
+  - `shortWhat` :1078
+  - `glWords` :1090
+  - `glanceExtra` :1092
+  - `glanceTwo` :1093
+  - `glanceClean` :1094
+  - `vsQuery` :1103
+  - `cmpNum` :1113
+  - `kpCompare` :1123
+  - `cmpRows` :1129
+  - `prodCompare` :1140
+  - `lyWords` :1151
+  - `songAct` :1152
+  - `svcLinks` :1175
+  - `kpTrust` :1200
+  - `kpGlance` :1201
+  - `glMoney` :1207
+  - `prodGlance` :1209
+  - `srcGlance` :1226
+  - `ldGlance` :1231
+  - `meanFold` :1248
+  - `meanWords` :1249
+  - `prim` :1252
+  - `chipText` :1257
+  - `meaningSwitch` :1272
+  - `sameMeaning` :1303
+  - `meaningTyped` :1315
+  - `meaningRow` :1319
+  - `visualQ` :1334
+  - `deeplUrl` :1339
+  - `answer` :1349
+  - `qaStem` :1361
+  - `qaAbout` :1362
+- **Right expectations before anything loads (task 76)** :1369
+  - `predClass` :1377
+  - `predPick` :1387
+  - `dictQuery` :1421
+  - `pkgQuery` :1445
+  - `pkgAgo` :1459
+  - `pkgAnswer` :1461
+  - `fltQuery` :1479
+  - `fltMs` :1495
+  - `fltClock` :1497
+  - `fltLate` :1498
+  - `fltAnswer` :1500
+  - `recipesAnswer` :1532
+  - `dictAnswer` :1542
 
 ## ctcheck.js (245 lines)
   - `row` :8
@@ -1522,7 +1492,7 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
   - `sock` :33
   - `listen` :46
 
-## custom.css (1519 lines)
+## custom.css (1506 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1600,76 +1570,76 @@ Server = files/server/NN-*.js (built into files/index.js), page = files/page/NN-
 - v226 (task 18; Alex v187 :746
 - Featured snippet :760
 - v150 :762
-- v161 ⚑ snippet card :771
-- v178 ⚑ (a tap on its edge missed it) :783
-- v188 top-box formats (design canvas "degoog snippet formats") :793
-- v191 ⚑ (393 px iPhone :801
-- Round 2 rule 5 (task 41) :820
-- ===== AI spot :837
-- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :849
-- CMU card details :852
-- ===== Sports card (Round 5 5 :859
-- Task 69 iv :897
-- ===== Dictionary card (Round 5 5 :908
-- Round 5 "Top recipes" (task 85) :933
-- ===== Weather card (Round 5 5 :952
-- ===== Stock card (Round 5 5 :999
-- ===== Converter card (Round 5 5 :1049
-- Knowledge panel (spec 3) :1078
-- Glance card (v104) :1086
-- Same-shape results (spec 8) :1107
-- "Only reddit :1109
-- "Open archived copy" :1112
-- Images row (spec 12) :1116
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :1118
-- Quick view :1128
-- Meaning switcher (v105) :1141
-- the glance card's meanings (v135) :1147
-- Ask AI in the glance card (v140) :1149
-- ✦ in place (Round 2 rule 13, task 41) :1159
-- Site icons are back (user, 2026-11-23) :1182
-- Menu lines are tap targets :1185
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1188
-- Line breaks, the middle ground (v146 ⚑) :1201
-- Phones :1212
-- Image/video preview :1218
-- Preview (v108, every tab with one, phone and PC) :1222
-- PC :1227
-- Image AI :1231
-- v132 :1233
-- ===== M4 :1238
-- CJK opening bracket first in a title or snippet :1265
-- Loading placeholders in the shape of what comes (script :1269
-- v258 (task 50, ⚑ 1796781129661 :1272
-- v237 ⚑ "loading screens not unified across all tabs" :1280
-- A picture tile's frame until its picture arrives (v269 :1290
-- v249 (task 55; Alex :1292
-- "Fixed" note (page/06 fixedNote) :1300
-- The tab row and the Tools fields under it always sit above the results for taps :1311
-- v161 :1314
-- v187 ⚑ (the user :1319
-- Settings page (v206, NEXT task 12) :1325
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1330
-- Top box :1333
-- v288 (task 24) :1343
-- task 85 :1346
-- Facts :1359
-- AI spot :1368
-- Meaning chips :1373
-- Box headings ("More from <site>", Discussions, Videos :1380
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1386
-- v212 (SNIPPETS 2026-12-06 picks) :1394
-- v222 :1399
-- ===== v229 (DESIGN :1406
-- headings :1415
-- titles :1417
-- the name line :1420
-- body :1423
-- meta :1427
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1430
-- v282 (task 42, SNIPPETS 4 :1478
-- Round 5 package card (task 85) :1481
-- Round 5 flight card (task 85) :1498
+- v161 ⚑ snippet card :767
+- v178 ⚑ (a tap on its edge missed it) :777
+- v188 top-box formats (design canvas "degoog snippet formats") :784
+- v191 ⚑ (393 px iPhone :792
+- Round 2 rule 5 (task 41) :811
+- ===== AI spot :828
+- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :840
+- CMU card details :843
+- ===== Sports card (Round 5 5 :850
+- Task 69 iv :888
+- ===== Dictionary card (Round 5 5 :899
+- Round 5 "Top recipes" (task 85) :924
+- ===== Weather card (Round 5 5 :943
+- ===== Stock card (Round 5 5 :990
+- ===== Converter card (Round 5 5 :1040
+- Knowledge panel (spec 3) :1069
+- Glance card (v104) :1077
+- Same-shape results (spec 8) :1098
+- "Only reddit :1100
+- "Open archived copy" :1103
+- Images row (spec 12) :1107
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :1109
+- Quick view :1119
+- Meaning switcher (v105) :1132
+- the glance card's meanings (v135) :1138
+- Ask AI in the glance card (v140) :1140
+- ✦ in place (Round 2 rule 13, task 41) :1149
+- Site icons are back (user, 2026-11-23) :1172
+- Menu lines are tap targets :1175
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1178
+- Line breaks, the middle ground (v146 ⚑) :1191
+- Phones :1202
+- Image/video preview :1208
+- Preview (v108, every tab with one, phone and PC) :1212
+- PC :1217
+- Image AI :1221
+- v132 :1223
+- ===== M4 :1228
+- CJK opening bracket first in a title or snippet :1252
+- Loading placeholders in the shape of what comes (script :1256
+- v258 (task 50, ⚑ 1796781129661 :1259
+- v237 ⚑ "loading screens not unified across all tabs" :1267
+- A picture tile's frame until its picture arrives (v269 :1277
+- v249 (task 55; Alex :1279
+- "Fixed" note (page/06 fixedNote) :1287
+- The tab row and the Tools fields under it always sit above the results for taps :1298
+- v161 :1301
+- v187 ⚑ (the user :1306
+- Settings page (v206, NEXT task 12) :1312
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1317
+- Top box :1320
+- v288 (task 24) :1330
+- task 85 :1333
+- Facts :1346
+- AI spot :1355
+- Meaning chips :1360
+- Box headings ("More from <site>", Discussions, Videos :1367
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1373
+- v212 (SNIPPETS 2026-12-06 picks) :1381
+- v222 :1386
+- ===== v229 (DESIGN :1393
+- headings :1402
+- titles :1404
+- the name line :1407
+- body :1410
+- meta :1414
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1417
+- v282 (task 42, SNIPPETS 4 :1465
+- Round 5 package card (task 85) :1468
+- Round 5 flight card (task 85) :1485
 
 ## vision/app.py (449 lines)
   - `load` :23

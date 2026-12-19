@@ -1,7 +1,5 @@
 // Local answer card (files/answers.js): every kind, plus things that must NOT get a card
 import { test, expect } from "bun:test";
-import { existsSync as __ex } from "node:fs";
-const HAS_RECS = __ex(new URL("../rec/ct-recordings.json.gz", import.meta.url)); // recordings are private: kept with the user, not in the repo
 import * as A from "../files/answers.js";
 const now = Date.parse("2026-11-23T10:00:00"); // a Monday
 const v = (q) => { const r = A.answer(q, now); return r && (r.value || r.title); };
@@ -156,7 +154,6 @@ test("knowledge panel: which searches ask, and the same-article check", () => {
   expect(A.kpMatch("Jaguar", ["https://www.britannica.com/animal/jaguar-mammal", "https://en.wikipedia.org/wiki/Jaguar_Cars"]).ok).toBe(false);
   expect(A.kpMatch("Spider-Man", ["https://en.wikipedia.org/wiki/Spider-Man%3A_Homecoming", "not a url"]).ok).toBe(false);
   expect(A.kpMatch("", urls).ok).toBe(false);
-  expect(A.kpLine([{ k: "Born", v: "Dec 13, 1989" }, { k: "Occupation", v: "singer, songwriter" }])).toEqual(["Born Dec 13, 1989", "Occupation singer, songwriter"]);
 });
 
 test("!deepl: DeepL translator link, optional target language", () => {
@@ -186,12 +183,6 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   const mixed = A.meaningSwitch("python", py, [...lang, "Ball python care: the snake that curls into a ball"]);
   expect(mixed.map((c) => [c.q, c.cur])).toEqual([["python general-purpose programming language", false], ["python genus of reptiles", false], ["python family of snakes", false]]);
   expect(A.meaningSwitch("python", py.slice(0, 1), lang)).toBeNull(); // one meaning: nothing to switch
-  // v135: the card's meaning = the one the results are about (cov), the user's pick first; row: shown one first
-  const ch = [{ id: "Q1", cov: 0 }, { id: "Q2", cov: 3 }, { id: "Q3", cov: 3 }, { id: "Q4", cov: 9 }];
-  expect(A.meaningPick(ch, (id) => id !== "Q4", "").id).toBe("Q2"); // Q4 has no card in hand; tie -> Wikidata order
-  expect(A.meaningPick(ch, () => true, "Q1").id).toBe("Q1");
-  expect(A.meaningPick([{ id: "Q1", cov: 0 }], () => true, "")).toBeNull();
-  expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q4", "Q2", "Q1"]);
   expect(A.meaningSwitch("python", py, [])).toHaveLength(3); // no results read yet: the row, nothing marked
 });
 
@@ -201,19 +192,8 @@ test("meaning switcher v193: Wikipedia's primary topic shown when results cover 
   const texts = ["Ada Vell | Biography, Songs, Death", "Ada Vell - Songs & Life", "Ada Vell was an American singer", "Ada Vell greatest songs"];
   const ch = A.meaningSwitch("ada vell", alts, texts);
   expect(ch.map((c) => [c.text, c.prim])).toEqual([["American singer and actor", true], ["Kip Lorn song", false]]);
-  expect(A.meaningPick(ch, () => true, "").id).toBe("Q1");
-  expect(A.meaningPick(ch, () => true, "Q2").id).toBe("Q2"); // your own pick still wins
-  expect(A.meaningOrder(ch, "").map((c) => c.id)).toEqual(["Q1", "Q2"]);
 });
 
-(HAS_RECS ? test : test.skip)("featured snippet: per-model how-tos get none (airpods), sentence cleanup", async () => {
-  const zlib = await import("zlib");
-  const fs = await import("fs");
-  const rows = (s) => s.results.map((r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return { title: r.title, href: r.url, h, snippet: r.snippet }; });
-  const old = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL("../rec/ct-recordings.json.gz", import.meta.url))));
-  expect(A.featuredSnippet("how to reset airpods", rows(old.searches.find((s) => s.q === "how to reset airpods")))).toBeNull();
-  expect(A.snipSentences("Jun 29, 2011 ... So there are two ways to skin a cat : alive or dead. ... @x How many?")).toEqual(["So there are two ways to skin a cat: alive or dead."]);
-});
 
 test("knowledge panel: product searches (model numbers, specs/price/release date words) and official-site backing", () => {
   for (const [q, s] of [["iphone 15 pro specs", "iphone 15 pro"], ["ps5 price", "ps5"], ["galaxy s24 release date", "galaxy s24"], ["macbook pro m1", "macbook pro m1"], ["rtx 4090 discontinued", "rtx 4090"], ["sony a7iv", "sony a7iv"]]) expect([q, A.kpQuery(q)]).toEqual([q, s]);
@@ -231,15 +211,6 @@ test("people also ask: an answer must be about the question's own words, not its
   expect(A.QA_LEAD.test("why") && !A.QA_LEAD.test("nose")).toBe(true);
 });
 
-test("featured snippet: why-questions count as questions; a fact must cover everything asked", async () => {
-  const A = await import("../files/answers.js");
-  expect(A.snipQuery("why are they called jaguar cars").subj).toEqual(["called", "jaguar", "car"]);
-  expect(A.snipQuery("how does a heat pump work")).not.toBe(null);
-  const r = [{ title: "Where does the name jaguar come from?", h: "reddit.com", href: "https://reddit.com/x", snippet: "The jaguar is a large cat species and the only living member of the genus Panthera native to the Americas. It is…" }];
-  expect(A.featuredSnippet("what are jaguar cars", r)).toBe(null);
-  r.push({ title: "Jaguar cars", h: "example.com", href: "https://example.com/j", snippet: "Jaguar is a British luxury car brand that makes sports cars, saloons and electric SUVs." });
-  expect(A.featuredSnippet("what are jaguar cars", r).h).toBe("example.com");
-});
 
 test("glance: facts in the source's/kind's order whatever the search adds (v220); kp action is the official site", () => {
   const facts = [{ k: "Founded", v: "2003" }, { k: "CEO", v: "Elon Musk" }, { k: "Headquarters", v: "Austin, Texas" }, { k: "Founders", v: "Martin Eberhard" }, { k: "Employees", v: "140,000" }];
@@ -270,21 +241,6 @@ test("meaning chips: Wikipedia's bracketed names", () => {
   expect(c[1].q).toBe("discord Edwards album");
 });
 
-// v150 ⚑: a section heading pulled from a PDF is not a sentence; a short pick brings the next sentences of its page
-import { wholeSentence, snipMore, featuredSnippetAI as fsAI } from "../files/answers.js";
-test("snippet: whole sentences only, and the following sentences fill the spot", () => {
-  expect(wholeSentence("3 Learning Monotone Rules .")).toBe(false);
-  expect(wholeSentence("Chapter 2 Kernel Methods And Margins.")).toBe(false);
-  expect(wholeSentence("Paris is the capital of France.")).toBe(true);
-  const snippet = "This part is harder to compute. 3 Learning Monotone Rules . A monotone rule only uses positive literals. It can be learned online with few mistakes.";
-  const rs = [{ title: "Lecture 3: Online Learning", href: "https://uni.example.edu/l3.pdf", h: "uni.example.edu", snippet, best: { s: "3 Learning Monotone Rules .", p: 0.95 } }];
-  expect(fsAI("monotone rules learning", rs)).toBeNull(); // the heading never takes the spot: the AI summary does
-  rs[0].best = { s: "A monotone rule only uses positive literals.", p: 0.95 };
-  const f = fsAI("monotone rules learning", rs);
-  expect(f.text).toBe("A monotone rule only uses positive literals.");
-  expect(f.more).toEqual(["It can be learned online with few mistakes."]);
-  expect(snipMore(snippet, "nothing like it")).toEqual([]);
-});
 
 test("M2b: sameMeaning = a re-search in other words (one's words inside the other's), not the same words again", () => {
   expect(A.sameMeaning("sort a list in python descending", "python sort list")).toBe(true);
@@ -293,39 +249,8 @@ test("M2b: sameMeaning = a re-search in other words (one's words inside the othe
   expect(A.sameMeaning("the", "python")).toBe(false);
 });
 
-// v161 ⚑: a snippet for any wording
-test("leadSnippet: any wording, skips I/you lines and store calls to action", () => {
-  const rs = [
-    { href: "https://f.example.org/1", h: "f.example.org", title: "Help with zorbel", snippet: "I think it's just a word for hello." },
-    { href: "https://m.example.com/z", h: "m.example.com", title: "Zorbel", snippet: "Listen to Zorbel on Example Music." },
-    { href: "https://d.example.com/z", h: "d.example.com", title: "ZORBEL meaning", snippet: "The meaning of ZORBEL is a small round counter from old games. More here." },
-  ];
-  expect(A.leadSnippet("zorbel", rs)?.href).toBe("https://d.example.com/z");
-  expect(A.leadSnippet("zorbel", rs.slice(0, 2))).toBeNull();
-  // the AI's pick at the lower bar wins when the AI scored these results
-  const ai = rs.map((r, i) => (i === 2 ? { ...r, best: { s: "The meaning of ZORBEL is a small round counter from old games.", p: 0.4 } } : r));
-  expect(A.leadSnippet("zorbel", ai)?.p).toBe(0.4);
-});
 
-// v182 ⚑: a store's listing page is sales copy, never the snippet's source (reviews, guides, forums still are)
-test("storePage: store hosts, listing addresses and listing-count titles", () => {
-  expect(A.storePage({ href: "https://www.amazon.com/widgets/s?k=widgets", h: "amazon.com", title: "Widgets" })).toBe(true);
-  expect(A.storePage({ href: "https://www.homedepot.com/b/Widgets/N-5yc1v", title: "Widget Kits" })).toBe(true);
-  expect(A.storePage({ href: "https://shop.example.com/collections/widgets", title: "Widgets" })).toBe(true);
-  expect(A.storePage({ href: "https://www.example.com/widgets", title: "25+ Widgets for sale" })).toBe(true);
-  expect(A.storePage({ href: "https://www.example-news.com/reviews/best-widgets", title: "Best widgets: tested and reviewed" })).toBe(false);
-  expect(A.storePage({ href: "https://www.reddit.com/r/widgets/comments/abc/which_widget", title: "Which widget?" })).toBe(false);
-});
 
-test("snipMarks (v184): search words and the asked-for number/date/price in bold, nothing else", () => {
-  const b = (q, t) => A.snipMarks(q, t).filter((x) => x[1]).map((x) => x[0]);
-  expect(b("how tall is the eiffel tower", "The Eiffel Tower is 330 metres (1,083 ft) tall.")).toEqual(["Eiffel Tower", "330 metres"]);
-  expect(b("when was the iphone released", "The first iPhone was released on June 29, 2007 by Apple.")).toEqual(["iPhone", "released", "June 29, 2007"]);
-  expect(b("how much does a tesla cost", "The Model 3 starts at $38,990 in the US.")).toEqual(["$38,990"]);
-  expect(b("python list comprehension", "A list comprehension builds a list.")).toEqual(["list comprehension", "list"]);
-  expect(A.snipMarks("!g x", "text")).toEqual([["text", false]]);
-  for (const [q, t] of [["how old is the earth", "Earth is about 4.54 billion years old."], ["x", "no match here"]]) expect(A.snipMarks(q, t).map((x) => x[0]).join("")).toBe(t);
-});
 
 // v232 (SNIPPETS Round 2 rule 1, Alex 2026-12-08: "it should always be pill at the top", "no All", "the disambiguation
 // is for the whole search", "default to first meaning"): one row, no "All" pill, the first meaning = the plain search and
@@ -411,9 +336,6 @@ test("meaning switcher v194: description chips shortened to fit, /embed shares p
   const ms = { Q1: 0.25, Q2: 0.625, Q3: 0.125 };
   const ch = A.meaningSwitch("brelt", alts, texts, ms);
   expect(ch.map((c) => [c.id, c.text, c.cur])).toEqual([["Q2", "band", true], ["Q1", "town in Zarnovia", false], ["Q3", "game", false]]);
-  expect(A.meaningPick(ch, () => true, "").id).toBe("Q2"); // the primary topic is only a prior: the results decide
-  expect(A.meaningPick(ch, () => true, "Q3").id).toBe("Q3"); // your own pick still wins
-  expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q2", "Q1"]);
   // no majority: nothing marked
   expect(A.meaningSwitch("brelt", alts, texts, { Q1: 0.4, Q2: 0.4, Q3: 0.2 }).some((c) => c.cur)).toBe(false);
   // /embed down (no shares, or one missing): the old word rule

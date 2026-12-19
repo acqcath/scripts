@@ -763,10 +763,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    sentences of the same page (page/09 snipFit), a long first sentence is clamped */
 .ct-ans-text.ct-snip { max-height: calc(var(--ct-lines, 6) * 24px); overflow: hidden; }
 .ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-lines, 6); line-clamp: var(--ct-lines, 6); }
-.ct-ans-src { display: inline-block; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-link); text-decoration: none; overflow-wrap: anywhere; }
-.ct-ans-src:visited { color: var(--text-link-visited); }
-.ct-ans-src:hover { text-decoration: underline; }
-@media (max-width: 767px) and (pointer: coarse) { .ct-ans-src { min-height: 44px; display: flex; align-items: center; } }
 .ct-ans-title:hover { text-decoration: underline; }
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
    122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
@@ -776,19 +772,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip-open .ct-ans-text.ct-snip { max-height: none !important; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
 .ct-snip-aion:not(.ct-snip-load) .ct-snip.ct-clamp { cursor: pointer; }
-.ct-snip.ct-ai-wait, .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; }
+.ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; }
 .ct-snip .ct-ai-line { flex: none; margin: 7px 0; } /* one waiting line = one 24 px text line */
-.ct-snip-foot { display: flex; align-items: center; gap: 12px; height: 28px; }
-.ct-snip-foot .ct-ans-src { flex: 1 1 auto; min-width: 0; min-height: 0; margin: 0; display: block; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v178 ⚑ (a tap on its edge missed it): one width for every label (✦ AI / Info / Snippet / Hide AI), so it never
    moves under the finger, and an 8px hit area around it on every pointer */
 .ct-snip-ai { position: relative; box-sizing: border-box; min-width: 84px; text-align: center; flex: none; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: var(--bg-light); color: var(--text-primary); font-size: 13px; line-height: 28px; cursor: pointer; white-space: nowrap; }
 .ct-snip-ai[aria-pressed="true"] { color: var(--text-link); }
 .ct-snip-ai::after { content: ""; position: absolute; inset: -8px; }
 .ct-info-n { font-weight: 600; color: var(--text-link); text-decoration: none; }
-.ct-info-f { color: var(--text-primary); display: inline-block; max-width: 100%; margin-left: 0.3em; } /* v186: a fact moves to the next line whole, never split */
-.ct-info-f[hidden] { display: none; }
-.ct-info-f > b { font-weight: 600; }
 .ct-info-k { color: var(--text-secondary); }
 /* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
    grid cells or list items that page/09 snipFit hides from the end; the picture floats right and goes first */
@@ -1154,7 +1145,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-gl-qt { font-size: 15px; line-height: 22px; color: var(--text-primary); overflow-wrap: anywhere; text-wrap-style: pretty; }
 .ct-gl-qa[aria-busy] .ct-gl-qt { display: flex; flex-direction: column; justify-content: space-around; height: 44px; }
 .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 60%; }
-.ct-gl-qerr { color: var(--text-secondary); }
 .ct-gl-askf { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 /* ✦ in place (Round 2 rule 13, task 41): the card body swaps to the AI answer; name line and spot stay */
 .ct-gl-aiv { display: none; }
@@ -1258,9 +1248,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sh-src { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 .ct-sh-src a { color: var(--text-link) !important; text-decoration: none; }
 .ct-sh-src a:hover { text-decoration: underline; }
-.ct-sides-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.ct-sides-claim { font-size: 15px; line-height: 22px; color: var(--text-primary); }
-@media (max-width: 767px) { .ct-sides-cols { grid-template-columns: 1fr; gap: 12px; } }
 
 /* CJK opening bracket first in a title or snippet: pulled back by its built-in blank half (script.js hang) */
 .ct-hang { margin-left: -0.5em; }
