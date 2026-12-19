@@ -1,6 +1,6 @@
 # degoog status
 
-Updated Sat 02:02 ET (made by GitHub on every push to main, no Claude, zero tokens).
+Updated Sat 02:03 ET (made by GitHub on every push to main, no Claude, zero tokens).
 
 ## Needs you
 
@@ -18,6 +18,7 @@ Nothing.
 - **audit** · task 133 (ready): AUDIT FIX 8b/11, leftovers of task 117 (v363 did U3, U4 and U6's dayText; v365 did U8's resultUrl/qRaw/curQ):…
 - **audit** · task 141 (ready): AUDIT FIX 10b (rest of task 119, which shipped M1 M4 M10 M11 M12 M18 M20 M21): M19 one three-route reader…
 - **audit** · task 142 (ready): AUDIT FIX 11b/11 (split from task 120, after task 127's removals land, as PLAN.md U11 says 'do after…
+- **audit** · task 143 (ready): AUDIT FIX 5c/11 (rest of task 127; v374 shipped R5 answers.js snippet pickers + meaningPick/kpLine + core…
 - **other** · task 4 (waiting): Report cost trims: v197 puts the last send's cost and prompt size on the status feed (`job.cost`,…
 - **pcjob** · task 32 (waiting): Leftover of
 - **pcjob** · task 137 (waiting): Task 136 leftover: the PC job's Start-Lanes only SKIPS a [needs: pc] task (v366: counted as waiting). It…
@@ -41,7 +42,7 @@ Nothing.
 
 ## PC
 
-Last status post Sat 01:56 ET, version v372.
+Last status post Sat 02:02 ET, version v373.
 
 ## Measurements
 
