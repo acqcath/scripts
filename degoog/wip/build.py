@@ -55,7 +55,7 @@ SHARED = {
     'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost '
                'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly answerAsk answers aiSize namesIt prodShow FLAG_KINDS pubStamp',
     'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText meanOther '
-                  'kpMatch kpAgree kpGlance kpCompare kpSongAsk vsQuery cardKind glanceClean meaningSwitch meaningRow prodGlance srcGlance ldGlance',
+                  'kpMatch kpAgree kpGlance kpCompare kpSongAsk vsQuery cardKind cardGood glanceClean meaningSwitch meaningRow prodGlance srcGlance ldGlance',
 }
 _entry = 'files/.shared-entry.js'
 open(_entry, 'w', encoding='utf-8').write(''.join(f'export {{ {", ".join(v.split())} }} from "./{f}";\n' for f, v in SHARED.items()))

@@ -872,7 +872,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `l134Say` :132
   - `l134Status` :160
 
-## server/21b-samples.js (195 lines)
+## server/21b-samples.js (197 lines)
   - `_smSet` :25
   - `smFile` :26
   - `smLoad` :27
@@ -882,20 +882,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smHas` :37
   - `smLeft` :39
   - `smCard` :43
-  - `smOne` :69
-  - `smCapture` :87
-  - `smFacts` :105
-  - `smMsgs` :106
-  - `smDrops` :113
-  - `smPut` :118
-  - `smModel` :125
-  - `smBase` :141
-  - `smCount` :161
-  - `smFull` :162
-  - `smState` :164
-  - `smStatus` :170
-  - `smParts` :175
-  - `smPost` :182
+  - `smOne` :71
+  - `smCapture` :89
+  - `smFacts` :107
+  - `smMsgs` :108
+  - `smDrops` :115
+  - `smPut` :120
+  - `smModel` :127
+  - `smBase` :143
+  - `smCount` :163
+  - `smFull` :164
+  - `smState` :166
+  - `smStatus` :172
+  - `smParts` :177
+  - `smPost` :184
 
 ## server/21c-reads.js (337 lines)
   - `rdParse` :224
@@ -1300,7 +1300,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `chRoll` :10
   - `chBody` :15
 
-## page/10-panels.js (490 lines)
+## page/10-panels.js (500 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :68
@@ -1320,15 +1320,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glanceCard` :192
   - `askOpen` :222
   - `glanceOn` :289
-  - `kpPass` :295
-  - `vsSide` :358
-  - `vsProd` :362
-  - `vsPass` :367
-  - `prodAbout` :388
-  - `prodCard` :396
-  - `prodEarly` :398
-  - `productPass` :406
-  - `sideRow` :454
+  - `cardWhy` :296
+  - `kpPass` :297
+  - `vsSide` :364
+  - `vsProd` :368
+  - `vsPass` :373
+  - `prodAbout` :394
+  - `prodCard` :406
+  - `prodEarly` :408
+  - `productPass` :416
+  - `sideRow` :464
 
 ## page/11-init.js (194 lines)
   - `tabKind` :2
@@ -1560,7 +1561,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :189
   - `stkAnswer` :191
 
-## answers/08-kp-glance.js (360 lines)
+## answers/08-kp-glance.js (409 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
@@ -1579,20 +1580,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glanceExtra` :211
   - `glanceTwo` :212
   - `glanceClean` :213
-  - `vsQuery` :222
-  - `cmpNum` :232
-  - `kpCompare` :242
-  - `cmpRows` :248
-  - `prodCompare` :259
-  - `lyWords` :270
-  - `songAct` :271
-  - `svcLinks` :294
-  - `kpTrust` :319
-  - `kpGlance` :320
-  - `glMoney` :326
-  - `prodGlance` :328
-  - `srcGlance` :345
-  - `ldGlance` :350
+  - `cardAsks` :254
+  - `cardGood` :260
+  - `vsQuery` :271
+  - `cmpNum` :281
+  - `kpCompare` :291
+  - `cmpRows` :297
+  - `prodCompare` :308
+  - `lyWords` :319
+  - `songAct` :320
+  - `svcLinks` :343
+  - `kpTrust` :368
+  - `kpGlance` :369
+  - `glMoney` :375
+  - `prodGlance` :377
+  - `srcGlance` :394
+  - `ldGlance` :399
 
 ## answers/09-meaning.js (156 lines)
   - `meanFold` :9

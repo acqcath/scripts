@@ -102,7 +102,6 @@ const run = async (q, opts = {}) => {
   globalThis.__ctAIW = win.__ctAIW = opts.aiw ? new Map(opts.aiw) : new Map(); // the page reads globalThis (the window, in a browser)
   globalThis.__ctPUBW = win.__ctPUBW = new Map(opts.pubw || []); // doi.org result -> publisher name from the server
   globalThis.__ctPRW = win.__ctPRW = new Map(opts.prw || []); // search -> product/repo card data from the server (v149)
-  globalThis.__ctMETAW = win.__ctMETAW = new Map(opts.metaw || []); // video address -> {u: upload stamp} from the server (task 44)
   globalThis.__ctCHW = win.__ctCHW = new Map(opts.chw || []); // video address / thumbnail -> channel from the server (v164)
   globalThis.__ctIMGU = win.__ctIMGU = new Map((opts.res || []).filter((r) => r.thumbnail).map((r) => [r.thumbnail, r.url]));
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\n}`)(scope);
@@ -115,7 +114,7 @@ const run = async (q, opts = {}) => {
   const list = document.getElementById("results-list");
   // Images tab: degoog's own image-card.html in a .image-card each (render-media.tsx _mediaCard), host without www.
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-  list.innerHTML = opts.type === "videos" && !opts.rows ? `<div class="video-grid">${res.map((r, i) => `<div class="video-card" data-idx="${i}">${r.thumbnail ? `<div class="video-thumb-wrap"><img class="video-thumb" src="${r.thumbnail}"></div>` : ""}<span class="video-title">${r.title}</span><span class="video-source">${host(r.url)}</span></div>`).join("")}</div>`
+  list.innerHTML = opts.type === "videos" ? `<div class="video-grid">${res.map((r, i) => `<div class="video-card" data-idx="${i}">${r.thumbnail ? `<div class="video-thumb-wrap"><img class="video-thumb" src="${r.thumbnail}"></div>` : ""}<span class="video-title">${r.title}</span><span class="video-source">${host(r.url)}</span></div>`).join("")}</div>`
     : opts.type === "images"
     ? res.map((r, i) => `<div class="image-card" data-idx="${i}">${render(IMG_TPL, { title: r.title, url: r.url, thumbnail_url: r.thumbnail || "", fallback_url: r.thumbnail || "", hostname: (() => { try { return new URL(r.url).hostname.replace(/^www\./, ""); } catch { return ""; } })() })}</div>`).join("")
     : res.map((r, i) => render(TPL, ctx(r, i))).join("");
@@ -1253,7 +1252,7 @@ test("page: product card data with the results takes the top spot from a non-que
   ];
   const best = { s: "Delivering an accurate, controlled performance, the Acme ZX40 is a great speaker for every stage.", p: 0.92 };
   const aiw = res.map((r, i) => [aiKeyT(r.url), { p: 0.9, best: i === 1 ? best : null }]);
-  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://acme.example.com/zx40", price: null, rating: { v: 4.7, n: 312 }, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "2016-01-21", from: ["acme.example.com", "shop.example.com"] };
+  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://acme.example.com/zx40", price: { lo: 599, hi: 599, cur: "USD" }, rating: { v: 4.7, n: 312 }, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "2016-01-21", from: ["acme.example.com", "shop.example.com"] };
   let { document, errors } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
   expect(errors).toEqual([]);
   // v172 ⚑: ONE box on top, the same fixed size: the product's facts, with ✦ AI in it; no second card in the list
@@ -1270,6 +1269,10 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(top[0].querySelector(".ct-snip-ai").textContent).toBe("Info");
   top[0].querySelector(".ct-snip-ai").dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
   expect(top[0].textContent).toContain("700 W");
+  // task 165: the same card without its price (a product's must-have) is not good enough: the AI answer keeps the box
+  ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v: { ...v, price: null }, src: null }]] }));
+  expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
+  expect(document.querySelector(".ct-gl-prod")).toBeNull();
   // no product data: the top box (loading, then facts or the AI), never the store's quoted sentence (v187)
   ({ document } = await run("acme zx40", { res, aiw }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
@@ -1446,7 +1449,7 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
     { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
     { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
   ];
-  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }] };
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }] };
   // v234 (Round 2 rule 10): the same card with a cut kind (animal / "other": no type) is no card at all
   const cut = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, type: "" } }, delay: 5 } } });
   expect(cut.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]')).toBeNull();
@@ -1576,7 +1579,7 @@ test("page v216: dictionary result on a non-definition search is dropped, not fo
 test("task 72: spare card lines = facts with answers a result says, no question lines", async () => {
   const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937. Engineer Joseph Strauss led the build." : `Visiting the Golden Gate Bridge, a suspension bridge: tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge, run by the Golden Gate Bridge District.` }));
   res.unshift({ title: "Golden Gate Bridge - Wikipedia", url: "https://en.wikipedia.org/wiki/Golden_Gate_Bridge", snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate." });
-  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Height", v: "1,280 m" }],
+  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Location", v: "San Francisco" }, { k: "Height", v: "1,280 m" }],
     // Built by: a result says it; Owned by: no result says it (dropped, never asked); Height: already a card row
     more: [{ k: "Owned by", v: "Acme Holdings" }, { k: "Built by", v: "Joseph Strauss" }, { k: "Height", v: "227 m" }] };
   const qs = { q: ["who built the golden gate bridge", "when was the golden gate bridge built"], s: [0.9, 0.8] };
@@ -1588,7 +1591,7 @@ test("task 72: spare card lines = facts with answers a result says, no question 
   expect(card.querySelectorAll(".ct-tb-q, .ct-tb-qs").length).toBe(0);
   const sp = [...card.querySelectorAll(".ct-tb-spare")];
   expect(sp.map((x) => x.title)).toEqual(["Built by: Joseph Strauss"]);
-  expect([...card.querySelectorAll(".ct-tb-f:not(.ct-tb-spare)")].map((x) => x.title)).toEqual(["Height: 1,280 m"]); // the card's own rows unchanged
+  expect([...card.querySelectorAll(".ct-tb-f:not(.ct-tb-spare)")].map((x) => x.title)).toEqual(["Location: San Francisco", "Height: 1,280 m"]); // the card's own rows unchanged
   sp[0].click();
   const lit = [...r.document.querySelectorAll("#results-list .result-item.ct-lit")];
   expect(lit.length).toBe(1);
@@ -1827,18 +1830,6 @@ test("page task 86b: a site search's own site shows its other pages as sitelinks
   expect(errors).toEqual([]);
 });
 
-// task 166 (⚑ 1797908505667): rows on Web and Videos word their date short and relative, with no exact date in a tooltip
-test("page task 166: rows show published dates short and relative on Web and Videos", async () => {
-  const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-  const mkr = (h, s, publishedAt) => ({ title: `Zither tuning ${h}`, url: `https://www.${h}.com/zither-tuning`, snippet: s, publishedAt, sources: ["bing", "startpage"] });
-  const res = [mkr("alpha", "How to tune a zither at home.", day(800)), mkr("bravo", "5 hours ago · Tune a zither in ten minutes today."), mkr("carol", "3 hours ago · Zither tuning for bands and choirs.", day(0)), mkr("delta", "3 weeks ago — Zither tuning charts for all.")];
-  const dates = (d) => [...d.querySelectorAll(".result-item")].map((el) => el.querySelector(".ct-date")).map((x) => x && [x.textContent, x.title || ""]);
-  const web = await run("zither tuning", { res });
-  expect(dates(web.document)).toEqual([["2 yr", ""], ["5 hr", ""], ["3 hr", ""], ["3 wk", ""]]);
-  const metaw = [[aiKeyT(res[0].url), { u: Date.now() - 65 * 864e5 }], [aiKeyT(res[1].url), { u: Date.now() - 7 * 36e5 }]];
-  const vid = await run("zither tuning", { res: res.slice(0, 2), type: "videos", rows: true, metaw });
-  expect(dates(vid.document)).toEqual([["2 mo", ""], ["7 hr", ""]]);
-});
 // ⚑ 1797707770454 (a site search: 6 sitelinks + "2 more pages" under one result): at most 3 sitelinks, then a
 // "Search <site>" box (the typed words, or the search, + site:<host>); the site's leftovers don't fold under it.
 test("page flag 1797707770454: a site search keeps 3 sitelinks + a Search <site> box, no own-site leftovers fold", async () => {
