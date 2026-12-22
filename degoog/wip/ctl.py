@@ -33,7 +33,7 @@ def shipped(log_lines, old_lines):
         out.append(cut(f"{S.et(ts)} {cut(who, 40)}: {kind} {v.group(0) if v else ''} {cut(note, 220)}", 320))
     return out
 
-def plan(opens, live, states, rows, recent, now):
+def plan(opens, live, states, rows, recent, now, paused=False):
     """running / start now / queued behind an area / waiting. `live` = {task: claim time}; one live lane per area,
     area `all` runs alone (lane.sh next_task); `recent` = tasks a Lane log line < 15 min old names (PC may start them).
     Times: est.py on measured runs; None = unknown, and so is everything queued behind it."""
@@ -42,13 +42,14 @@ def plan(opens, live, states, rows, recent, now):
     row = lambda n, a, when, t: f"{n} [{a}] {when}: {cut(S.plain(t, 50), 50)}"
     by = lambda end, tail="": f"done by about {S.et(end)}{tail}" if end else "finish time unknown"
     late = lambda xs: None if None in xs else max(xs, default=now)
+    takes = lambda t: f"takes about {max(1, round(g / 60))} min once started" if (g := E.guess(E.klass(t), rows)) else "takes unknown time"   # task 156: no clock time
     after = lambda start, t: start + g if start and (g := E.guess(E.klass(t), rows)) else None
     for n, t in opens:
         if n in live:
             a = area(t); st = states[n]; x = E.estimate(st, now, rows)
             busy.add(a); free_at.setdefault(a, []).append(x and x["end"])
             running.append(row(n, a, E.words(st, now, rows), t))
-    held = []
+    held, planned = [], set()   # planned: areas busy only because a not yet running task is queued there
     for n, t in opens:
         if n in live: continue
         if "[wait:" in t: waiting.append(str(n)); continue
@@ -56,14 +57,21 @@ def plan(opens, live, states, rows, recent, now):
         a = area(t)
         if "all" in busy or (a == "all" and busy) or (a != "-" and a in busy): held.append((n, a, t)); continue
         end = after(now, t)
-        busy.add(a); free_at.setdefault(a, []).append(end)
+        busy.add(a); planned.add(a); free_at.setdefault(a, []).append(end)
+        if paused:
+            if n in recent: queued.append(row(n, a, takes(t), t) + " (just named startable: the PC may be starting it, leave it)")
+            else: start.append(row(n, a, takes(t), t))
+            continue
         if n in recent: queued.append(row(n, a, by(end), t) + " (just named startable: the PC may be starting it, leave it)")
         else: start.append(row(n, a, by(end, " if started now"), t))
     for n, a, t in held:   # starts when its area frees
         block = late(sum(free_at.values(), []) if a == "all" else free_at.get(a, []) + free_at.get("all", []))
         end = after(block, t)
         free_at.setdefault(a, []).append(end)
-        queued.append(row(n, a, by(end), t))
+        # behind a task that is not running yet (or paused): how long only, never a clock time
+        behind = paused or bool(planned) if a == "all" else paused or a in planned or "all" in planned
+        queued.append(row(n, a, takes(t) if behind else by(end), t))
+        if behind: planned.add(a)
     return running, start, queued, waiting
 
 def job_stale(b, post_ts):
@@ -131,10 +139,10 @@ def main():
     texts = dict(opens); states = {n: S.lane_state(n, texts[n], c) for n, c in live.items()}
     recent = {int(x) for ts, _, _, rest, _ in log if ts and now - ts < 15 * 60 and "next:" in rest
               for x in re.findall(r"\d+", rest.split("next:")[-1].split("(")[0])}
-    running, start, queued, waiting = plan(opens, live, states, rows, recent, now)
+    pz = git("show", "origin/main:degoog/wip/PAUSED.md")
+    running, start, queued, waiting = plan(opens, live, states, rows, recent, now, paused=not pz.returncode)
     out += [f"## Running ({E.score(rows)})"] + (running or ["none"])
     # task 150: degoog/wip/PAUSED.md on main = nothing starts (the PC job and this chat); 'run' deletes it
-    pz = git("show", "origin/main:degoog/wip/PAUSED.md")
     if not pz.returncode:
         out.insert(0, f"PAUSED since {cut(pz.stdout.strip().splitlines()[0] if pz.stdout.strip() else '?', 80)}: no lane starts, reports wait. Alex's 'run' resumes")
         queued, start = start + queued, []
