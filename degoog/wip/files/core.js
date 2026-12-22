@@ -469,14 +469,9 @@ export const tidyText = (s0, ctx) => {
   });
   return t;
 };
-// Label for a date found in a snippet or given by the engine: relative ones stay as written, absolute ones go
-// through relDate
-export const dateLabel = (raw, now = Date.now()) => {
-  const s = String(raw || "").trim();
-  if (!s) return "";
-  if (/ago$|^(?:today|yesterday)$/i.test(s)) return s.toLowerCase();
-  return relDate(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s, now) || s;
-};
+// Label for a published date found in a snippet or given by the engine ("3 hours ago", "Nov 20, 2026", "2026-11-20"),
+// in the one row wording (ageShort); text that is no date stays as written
+export const dateLabel = (raw, now = Date.now()) => ageShort(pubStamp(raw, now), now) || String(raw || "").trim();
 // ===== Round 3 source lines (task 44) =====
 // Counts: under 1,000 as is; to 9,999 one decimal without ".0"; from 10,000 whole thousands; then millions
 export const shortCount = (n) => {
@@ -504,7 +499,8 @@ export const dayDiff = (t, now = Date.now()) => {
   const day = (x) => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); };
   return Math.round((day(now) - day(t)) / 864e5);
 };
-// "yesterday", "3 days ago" within about a week; otherwise the exact date. now injectable for tests
+// For dates that are the answer (releases, end of support) or still ahead: "yesterday", "3 days ago" within about a
+// week, otherwise the exact date. Published dates on rows and cards use ageShort. now injectable for tests
 export const relDate = (d, now = Date.now()) => {
   const t = d instanceof Date ? d.getTime() : typeof d === "number" ? d : Date.parse(d);
   if (!Number.isFinite(t)) return "";
@@ -514,22 +510,46 @@ export const relDate = (d, now = Date.now()) => {
   if (days > 1 && days <= 6) return `${days} days ago`;
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
-// Time since t as [count, unit]: min, hr, day, wk, mo, yr; null when unknown or more than a day ahead
+// When something was published, as ms (0 = not a date). A source that gives only the day gets noon UTC of that day:
+// agePart reads a stamp at exactly noon or midnight UTC as "day only", so no hour is ever invented
+const AGO_MS = { s: 1e3, mi: 6e4, h: 36e5, d: 864e5, w: 6048e5, mo: 2629800e3, y: 31557600e3 };
+const dayOnly = (t) => t % 432e5 === 0;
+const localDay = (t) => { const d = new Date(t); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime(); };
+const dayStamp = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+export const pubStamp = (raw, now = Date.now()) => {
+  const s = String(raw || "").replace(/·/g, " ").trim();
+  const m = /(\d+)\s*(s|mi|h|d|w|mo|y)(?:ec(?:ond)?|n(?:ute)?|(?:ou)?r|ay|(?:ee)?k|nth|(?:ea)?r)?s?\.?\s+ago\b/i.exec(s);
+  if (m) return now - Number(m[1]) * AGO_MS[m[2].toLowerCase()];
+  if (/^today$/i.test(s)) return dayStamp(new Date(now));
+  if (/^yesterday$/i.test(s)) { const y = new Date(now); y.setDate(y.getDate() - 1); return dayStamp(y); }
+  const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.exec(s);
+  const t = Date.parse(iso ? `${iso[1]}T12:00:00Z` : s);
+  return !Number.isFinite(t) ? 0 : iso || /\d:\d/.test(s) ? t : dayStamp(new Date(t));
+};
+// Time since t as [count, unit]: min, hr, day, wk, mo, yr ([0, "day"] = today, day-only stamps); null when unknown or
+// ahead of now (up to an hour ahead is a clock that is off: 1 min)
 const agePart = (t, now) => {
-  const s = (now - t) / 1000;
-  if (!t || !(s > -86400)) return null;
-  const d = s / 86400;
-  if (s < 3600) return [Math.max(1, Math.floor(s / 60)), "min"];
-  if (d < 1) return [Math.floor(s / 3600), "hr"];
-  if (d < 7) return [Math.max(1, Math.floor(d)), "day"];
-  if (d < 30) return [Math.floor(d / 7), "wk"];
-  if (d < 365) return [Math.min(11, Math.floor(d / 30.44)), "mo"];
-  return [Math.max(1, Math.floor(d / 365.25)), "yr"];
+  if (!t) return null;
+  let ms = now - t;
+  if (dayOnly(t)) {
+    const n = dayDiff(localDay(t), now);
+    if (n < 1) return n ? null : [0, "day"];
+    ms = n * 864e5;
+  }
+  if (!(ms > -36e5)) return null;
+  const n = (unit) => Math.max(1, Math.floor(ms / unit));
+  if (ms < 36e5) return [n(6e4), "min"];
+  if (ms < 864e5) return [n(36e5), "hr"];
+  if (ms < 7 * 864e5) return [n(864e5), "day"];
+  if (ms < 30 * 864e5) return [n(6048e5), "wk"];
+  if (ms < 365 * 864e5) return [Math.min(11, n(AGO_MS.mo)), "mo"];
+  return [n(AGO_MS.y), "yr"];
 };
 const AGE_WORD = { min: "minute", hr: "hour", day: "day", wk: "week", mo: "month", yr: "year" };
-// Short ("2 yr ago", "3 days ago") for rows; long ("2 years ago") for sentences
-export const ageShort = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${p[1]}${p[1] === "day" && p[0] !== 1 ? "s" : ""} ago` : ""; };
-export const ageLong = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : ""; };
+// The one wording of a published date on every row and card, any tab: "5 hr", "3 days", "3 wk", "8 mo", "2 yr"; "today"
+// when only the day is known; a date still ahead stays the exact date. Long ("2 years ago") is for sentences
+export const ageShort = (t, now = Date.now()) => { const p = agePart(t, now); return !p ? (t ? relDate(dayOnly(t) ? localDay(t) : t, now) : "") : p[0] ? `${p[0]} ${p[1]}${p[1] === "day" && p[0] !== 1 ? "s" : ""}` : "today"; };
+export const ageLong = (t, now = Date.now()) => { const p = agePart(t, now); return !p ? "" : p[0] ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : "today"; };
 
 // ===== Patterns ("paste anything") =====
 // CMU course numbers: "15-213" always looks like a course; bare "15213" only when that course exists

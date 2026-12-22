@@ -121,10 +121,10 @@ test("no public suffix list: host minus www, never a bare suffix", () => {
 });
 test("date labels: relative kept, absolute within a week relative, else exact", () => {
   const now = Date.parse("2026-11-23T12:00:00");
-  expect(C.dateLabel("3 days ago", now)).toBe("3 days ago");
-  expect(C.dateLabel("Nov 22, 2026", now)).toBe("yesterday");
-  expect(C.dateLabel("2026-11-20", now)).toBe("3 days ago");
-  expect(C.dateLabel("Feb 1, 2022", now)).toBe("Feb 1, 2022");
+  expect(C.dateLabel("3 days ago", now)).toBe("3 days");
+  expect(C.dateLabel("Nov 22, 2026", now)).toBe("1 day");
+  expect(C.dateLabel("2026-11-20", now)).toBe("3 days");
+  expect(C.dateLabel("Feb 1, 2022", now)).toBe("4 yr");
   expect(C.dateLabel("", now)).toBe("");
 });
 
@@ -523,8 +523,32 @@ test("audit U6: one date wording (dayDiff, relDate, ageShort, ageLong)", () => {
   expect([new Date(2026, 10, 22, 0, 5), new Date(2026, 10, 21, 23, 59), new Date(2026, 10, 23, 8, 0)].map((d) => C.dayDiff(d, now))).toEqual([0, 1, -1]);
   expect(C.relDate(now - 3 * 864e5, now)).toBe("3 days ago"); // a number works like a date
   expect([36e5 * 5, 864e5, 864e5 * 3, 864e5 * 10, 864e5 * 100, 864e5 * 800].map((d) => C.ageLong(now - d, now))).toEqual(["5 hours ago", "1 day ago", "3 days ago", "1 week ago", "3 months ago", "2 years ago"]);
-  expect([36e5 * 5, 864e5, 864e5 * 3].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr ago", "1 day ago", "3 days ago"]);
+  expect([36e5 * 5, 864e5, 864e5 * 3].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr", "1 day", "3 days"]);
   expect(C.ageLong(0, now)).toBe("");
+});
+
+// Task 166 (⚑ 1797908505667): published dates on rows and cards are short and relative, one rule
+test("task 166: published dates, every edge", () => {
+  const now = new Date(2026, 10, 22, 9, 7, 3).getTime(), M = 6e4, H = 36e5, D = 864e5, MO = 2629800e3, Y = 31557600e3;
+  const at = (ms) => C.ageShort(now - ms, now);
+  expect([0, M, 59 * M, H - 1, H, D - 1, D, 2 * D, 7 * D - 1, 7 * D, 30 * D - 1, 30 * D, 2 * MO, 365 * D - 1, 365 * D, 2 * Y - 1, 2 * Y].map(at))
+    .toEqual(["1 min", "1 min", "59 min", "59 min", "1 hr", "23 hr", "1 day", "2 days", "6 days", "1 wk", "4 wk", "1 mo", "2 mo", "11 mo", "1 yr", "1 yr", "2 yr"]);
+  // what an engine wrote keeps its count
+  expect(["30 seconds ago", "5 minutes ago", "45 mins ago", "3 hours ago", "2 hr. ago", "1 day ago", "3 weeks ago", "1 month ago", "2 months ago", "11 months ago", "1 year ago", "Streamed 2 years ago"].map((s) => C.dateLabel(s, now)))
+    .toEqual(["1 min", "5 min", "45 min", "3 hr", "2 hr", "1 day", "3 wk", "1 mo", "2 mo", "11 mo", "1 yr", "2 yr"]);
+  // only the day is known: today or whole days, never an hour, at any time of the day
+  for (const h of [0, 9, 23]) {
+    const n = new Date(2026, 10, 22, h, 30).getTime();
+    expect(["Nov 22, 2026", "2026-11-22", "2026-11-22T00:00:00Z", "2026-11-22T00:00:00", "today", "22 Nov 2026", "11/22/2026"].map((s) => C.dateLabel(s, n))).toEqual(Array(7).fill("today"));
+    expect(["Nov 21, 2026", "2026-11-21", "yesterday"].map((s) => C.dateLabel(s, n))).toEqual(["1 day", "1 day", "1 day"]);
+    expect(C.ageShort(Date.UTC(2026, 10, 19), n)).toBe("3 days"); // a midnight stamp is a day too
+  }
+  expect(C.dateLabel(new Date(now - 5 * H).toISOString(), now)).toBe("5 hr"); // a real time gives hours
+  // still ahead: the exact date; a clock a few minutes off: just published; no date: as written, or nothing
+  expect(["Nov 23, 2026", "Dec 30, 2026"].map((s) => C.dateLabel(s, now))).toEqual(["Nov 23, 2026", "Dec 30, 2026"]);
+  expect(at(-5 * M)).toBe("1 min");
+  expect(at(-3 * D)).toBe("Nov 25, 2026");
+  expect([C.dateLabel("Spring sale", now), C.ageShort(0, now), C.pubStamp("", now)]).toEqual(["Spring sale", "", 0]);
 });
 
 // Task 139 (b): the Discussions box's one rule; (c): crossposts share one key

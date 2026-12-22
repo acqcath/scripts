@@ -31,8 +31,8 @@ test("video engines: channel and age by address", async () => {
   await run("YouTube", "https://www.youtube.com/results?search_query=x", yt, []);
   const r = applied(["https://youtu.be/AAAAAAAAAAA", "https://vimeo.com/12345", "https://www.youtube.com/watch?v=BBBBBBBBBBB", "https://www.youtube.com/watch?v=CCCCCCCCCCC", "https://www.youtube.com/watch?v=DDDDDDDDDDD", "https://vimeo.com/999"].map((url) => ({ url })), "videos");
   expect(r.map((x) => x.ctCh || "")).toEqual(["Chan Cooks", "Edge Lab", "DDG Chan", "SP Chan", "YT & Co", ""]);
-  expect(r.map((x) => C.ageShort(x.ctUp || 0)).slice(0, 5).every((a) => /ago$/.test(a))).toBe(true);
-  expect(C.ageShort(r[0].ctUp)).toBe("2 yr ago");
+  expect(r.map((x) => C.ageShort(x.ctUp || 0)).slice(0, 5).every((a) => /^\d+ (?:mo|yr)$/.test(a))).toBe(true);
+  expect(C.ageShort(r[0].ctUp)).toBe("2 yr");
   expect(r[5].ctUp).toBeUndefined();
 });
 
@@ -116,8 +116,8 @@ test("the results hook reads degoog's searchType: Videos drops pages, an empty F
 
 test("counts, ages, comment counters", () => {
   expect([850, 1000, 1234, 2000, 9999, 10400, 999600, 1400000].map(C.shortCount)).toEqual(["850", "1k", "1.2k", "2k", "10k", "10k", "1M", "1.4M"]);
-  const now = Date.UTC(2026, 11, 10);
-  expect([3600e3 * 5, 864e5 * 3, 864e5 * 100, 864e5 * 800].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr ago", "3 days ago", "3 mo ago", "2 yr ago"]);
+  const now = Date.UTC(2026, 11, 10, 15, 20);
+  expect([3600e3 * 5, 864e5 * 3, 864e5 * 100, 864e5 * 800].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr", "3 days", "3 mo", "2 yr"]);
   const a = "r/ProtonMail · 12 votes · 84 comments · I moved my mail";
   expect(C.commentCut(a).n).toBe(84);
   expect(a.slice(C.commentCut(a).len)).toBe("I moved my mail");

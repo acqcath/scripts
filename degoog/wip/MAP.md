@@ -787,44 +787,44 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `_thFetch` :104
   - `_thReset` :105
 
-## server/18-meta.js (285 lines)
+## server/18-meta.js (281 lines)
   - `mtText` :13
   - `mtVidKey` :18
   - `mtTitleKey` :23
   - `mtWhen` :27
-  - `mtVid` :38
-  - `mtPaper` :48
-  - `mtJson` :61
-  - `mtArr` :62
-  - `mtJsStr` :63
-  - `mtBing` :66
-  - `mtBrave` :85
-  - `mtDdg` :94
-  - `mtStartpage` :95
-  - `mtYoutube` :103
-  - `mtEuropepmc` :112
-  - `mtOpenalex` :113
-  - `mtSemantic` :114
-  - `mtCrossref` :118
-  - `mtCore` :119
-  - `mtTag` :120
-  - `mtArxiv` :121
-  - `mtPubmed` :122
-  - `mtParse` :135
-  - `mtShape` :146
-  - `mtMeta` :157
-  - `mtCount` :162
-  - `MT_SPWEB` :172
-  - `mtGsp` :173
-  - `mtWrap` :181
-  - `mtHook` :211
-  - `mtApply` :219
-  - `mtStatus` :229
-  - `mtType` :232
-  - `mtVideoSite` :236
-  - `mtIsVideo` :242
-  - `mtVideosOnly` :243
-  - `mtFill` :261
+  - `mtVid` :34
+  - `mtPaper` :44
+  - `mtJson` :57
+  - `mtArr` :58
+  - `mtJsStr` :59
+  - `mtBing` :62
+  - `mtBrave` :81
+  - `mtDdg` :90
+  - `mtStartpage` :91
+  - `mtYoutube` :99
+  - `mtEuropepmc` :108
+  - `mtOpenalex` :109
+  - `mtSemantic` :110
+  - `mtCrossref` :114
+  - `mtCore` :115
+  - `mtTag` :116
+  - `mtArxiv` :117
+  - `mtPubmed` :118
+  - `mtParse` :131
+  - `mtShape` :142
+  - `mtMeta` :153
+  - `mtCount` :158
+  - `MT_SPWEB` :168
+  - `mtGsp` :169
+  - `mtWrap` :177
+  - `mtHook` :207
+  - `mtApply` :215
+  - `mtStatus` :225
+  - `mtType` :228
+  - `mtVideoSite` :232
+  - `mtIsVideo` :238
+  - `mtVideosOnly` :239
+  - `mtFill` :257
 
 ## server/19-same.js (51 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
@@ -1137,38 +1137,38 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `thumbLoad` :404
   - `noUsage` :416
 
-## page/08-blocks.js (509 lines)
+## page/08-blocks.js (501 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
   - `VIDEO_URL` :28
   - `forumName` :32
   - `when` :45
-  - `ago` :54
-  - `fresh` :55
-  - `hot` :59
-  - `qHash` :64
-  - `hashStore` :65
-  - `info` :83
-  - `mk` :106
-  - `favImg` :107
-  - `moreBtn` :114
-  - `scroller` :123
-  - `imFrame` :137
-  - `section` :138
-  - `forumRow` :141
-  - `siteName` :157
-  - `videoCard` :158
-  - `storyCard` :183
-  - `vidBoxStack` :195
-  - `used` :222
-  - `shown` :223
-  - `fmtNow` :227
-  - `isBox` :228
-  - `placeAt` :229
-  - `rkSlots` :247
-  - `rkReport` :257
-  - `groups` :270
+  - `ago` :46
+  - `fresh` :47
+  - `hot` :51
+  - `qHash` :56
+  - `hashStore` :57
+  - `info` :75
+  - `mk` :98
+  - `favImg` :99
+  - `moreBtn` :106
+  - `scroller` :115
+  - `imFrame` :129
+  - `section` :130
+  - `forumRow` :133
+  - `siteName` :149
+  - `videoCard` :150
+  - `storyCard` :175
+  - `vidBoxStack` :187
+  - `used` :214
+  - `shown` :215
+  - `fmtNow` :219
+  - `isBox` :220
+  - `placeAt` :221
+  - `rkSlots` :239
+  - `rkReport` :249
+  - `groups` :262
 
 ## page/09a-ai-spot.js (67 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
@@ -1342,7 +1342,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :122
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :150
 
-## core.js (842 lines)
+## core.js (862 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1406,62 +1406,66 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `joinBroken` :434
   - `tidyText` :446
   - `dateLabel` :474
-- **Round 3 source lines (task 44)** :480
-  - `shortCount` :482
-  - `commentCut` :492
-  - `commentLabel` :498
-  - `sciBits` :500
-- **Dates in words: one section for every card and row (audit U6)** :501
-  - `dayDiff` :503
-  - `relDate` :508
-  - `agePart` :518
-  - `ageShort` :531
-  - `ageLong` :532
-- **Patterns ("paste anything")** :534
-  - `cmuCourse` :536
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :548
-  - `tabLow` :558
-  - `kindHost` :570
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :572
-- **Dictionary pages: dropped unless the search asks about the word** :577
-  - `dictAsk` :592
-  - `dictOff` :594
-  - `relToks` :601
-  - `qToks` :609
-  - `relWords` :611
-  - `relIdent` :616
-  - `relHit` :617
-  - `matchShare` :618
-  - `qOnly` :625
-  - `answerAsk` :636
-  - `answers` :637
-  - `namesIt` :646
-  - `relJudgeable` :653
-  - `relCore` :657
-  - `related` :664
-  - `mediaWeak` :670
-  - `mediaWeakFold` :675
-  - `topicToks` :681
-  - `topicOf` :682
-  - `redditTitle` :699
-  - `fixQuotes` :710
-  - `tidyTitle` :717
-  - `fmtShares` :731
-  - `boxWorth` :732
-  - `blockPick` :741
-  - `boxSpot` :755
-  - `boxAt` :756
-  - `blockGo` :762
-  - `threadKey` :768
-  - `forumsAsked` :780
-  - `blockShare` :787
-- **M4: answer shape and contested check, from the needs call** :788
-  - `shapePick` :790
-  - `prodShow` :799
-  - `resultsSubject` :804
-  - `cardOff` :819
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :825
-  - `aiSize` :835
+- **Round 3 source lines (task 44)** :475
+  - `shortCount` :477
+  - `commentCut` :487
+  - `commentLabel` :493
+  - `sciBits` :495
+- **Dates in words: one section for every card and row (audit U6)** :496
+  - `dayDiff` :498
+  - `relDate` :504
+  - `dayOnly` :516
+  - `localDay` :517
+  - `dayStamp` :518
+  - `pubStamp` :519
+  - `agePart` :531
+  - `ageShort` :551
+  - `ageLong` :552
+- **Patterns ("paste anything")** :554
+  - `cmuCourse` :556
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :568
+  - `tabLow` :578
+  - `kindHost` :590
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :592
+- **Dictionary pages: dropped unless the search asks about the word** :597
+  - `dictAsk` :612
+  - `dictOff` :614
+  - `relToks` :621
+  - `qToks` :629
+  - `relWords` :631
+  - `relIdent` :636
+  - `relHit` :637
+  - `matchShare` :638
+  - `qOnly` :645
+  - `answerAsk` :656
+  - `answers` :657
+  - `namesIt` :666
+  - `relJudgeable` :673
+  - `relCore` :677
+  - `related` :684
+  - `mediaWeak` :690
+  - `mediaWeakFold` :695
+  - `topicToks` :701
+  - `topicOf` :702
+  - `redditTitle` :719
+  - `fixQuotes` :730
+  - `tidyTitle` :737
+  - `fmtShares` :751
+  - `boxWorth` :752
+  - `blockPick` :761
+  - `boxSpot` :775
+  - `boxAt` :776
+  - `blockGo` :782
+  - `threadKey` :788
+  - `forumsAsked` :800
+  - `blockShare` :807
+- **M4: answer shape and contested check, from the needs call** :808
+  - `shapePick` :810
+  - `prodShow` :819
+  - `resultsSubject` :824
+  - `cardOff` :839
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :845
+  - `aiSize` :855
 
 ## answers/01-math.js (102 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3

@@ -560,7 +560,7 @@ const row = (el) => {
   // the date (degoog's own first, else the one from the text) moves to the source line, after the site name
   const p0 = el.querySelector(".result-snippet");
   if (p0) {
-    let dRaw = "";
+    let dRaw = "", hrs = "";
     const rd = p0.querySelector(".result-date");
     if (rd) { dRaw = (rd.textContent || "").trim(); rd.remove(); }
     // Forums (task 44): the comment count moves from the description to the source line ("r/x · 84 comments")
@@ -575,12 +575,12 @@ const row = (el) => {
     }
     let n0 = p0.firstChild;
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
-    if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; n0.data = c.text; }
+    if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; else if (/^\d+ (?:s|mi|h)\w* ago$/i.test(c.date)) hrs = c.date; n0.data = c.text; }
     // Same stray-space fix in every text piece of the description (bold words stay bold)
     const ctxU = resultUrl(el);
     for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
-    const label = dRaw ? CT.dateLabel(dRaw) : "";
+    const label = dRaw ? CT.dateLabel(hrs || dRaw) : ""; // degoog gives only the day: the text's own "3 hours ago" says more
     // never two dates: a paper's year is already there
     if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; (el.querySelector(".result-url-row .ct-com") || cite).after(d); }
     hang(p0);

@@ -102,6 +102,7 @@ const run = async (q, opts = {}) => {
   globalThis.__ctAIW = win.__ctAIW = opts.aiw ? new Map(opts.aiw) : new Map(); // the page reads globalThis (the window, in a browser)
   globalThis.__ctPUBW = win.__ctPUBW = new Map(opts.pubw || []); // doi.org result -> publisher name from the server
   globalThis.__ctPRW = win.__ctPRW = new Map(opts.prw || []); // search -> product/repo card data from the server (v149)
+  globalThis.__ctMETAW = win.__ctMETAW = new Map(opts.metaw || []); // video address -> {u: upload stamp} from the server (task 44)
   globalThis.__ctCHW = win.__ctCHW = new Map(opts.chw || []); // video address / thumbnail -> channel from the server (v164)
   globalThis.__ctIMGU = win.__ctIMGU = new Map((opts.res || []).filter((r) => r.thumbnail).map((r) => [r.thumbnail, r.url]));
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\n}`)(scope);
@@ -114,7 +115,7 @@ const run = async (q, opts = {}) => {
   const list = document.getElementById("results-list");
   // Images tab: degoog's own image-card.html in a .image-card each (render-media.tsx _mediaCard), host without www.
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-  list.innerHTML = opts.type === "videos" ? `<div class="video-grid">${res.map((r, i) => `<div class="video-card" data-idx="${i}">${r.thumbnail ? `<div class="video-thumb-wrap"><img class="video-thumb" src="${r.thumbnail}"></div>` : ""}<span class="video-title">${r.title}</span><span class="video-source">${host(r.url)}</span></div>`).join("")}</div>`
+  list.innerHTML = opts.type === "videos" && !opts.rows ? `<div class="video-grid">${res.map((r, i) => `<div class="video-card" data-idx="${i}">${r.thumbnail ? `<div class="video-thumb-wrap"><img class="video-thumb" src="${r.thumbnail}"></div>` : ""}<span class="video-title">${r.title}</span><span class="video-source">${host(r.url)}</span></div>`).join("")}</div>`
     : opts.type === "images"
     ? res.map((r, i) => `<div class="image-card" data-idx="${i}">${render(IMG_TPL, { title: r.title, url: r.url, thumbnail_url: r.thumbnail || "", fallback_url: r.thumbnail || "", hostname: (() => { try { return new URL(r.url).hostname.replace(/^www\./, ""); } catch { return ""; } })() })}</div>`).join("")
     : res.map((r, i) => render(TPL, ctx(r, i))).join("");
@@ -1826,6 +1827,18 @@ test("page task 86b: a site search's own site shows its other pages as sitelinks
   expect(errors).toEqual([]);
 });
 
+// task 166 (⚑ 1797908505667): rows on Web and Videos word their date short and relative, with no exact date in a tooltip
+test("page task 166: rows show published dates short and relative on Web and Videos", async () => {
+  const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const mkr = (h, s, publishedAt) => ({ title: `Zither tuning ${h}`, url: `https://www.${h}.com/zither-tuning`, snippet: s, publishedAt, sources: ["bing", "startpage"] });
+  const res = [mkr("alpha", "How to tune a zither at home.", day(800)), mkr("bravo", "5 hours ago · Tune a zither in ten minutes today."), mkr("carol", "3 hours ago · Zither tuning for bands and choirs.", day(0)), mkr("delta", "3 weeks ago — Zither tuning charts for all.")];
+  const dates = (d) => [...d.querySelectorAll(".result-item")].map((el) => el.querySelector(".ct-date")).map((x) => x && [x.textContent, x.title || ""]);
+  const web = await run("zither tuning", { res });
+  expect(dates(web.document)).toEqual([["2 yr", ""], ["5 hr", ""], ["3 hr", ""], ["3 wk", ""]]);
+  const metaw = [[aiKeyT(res[0].url), { u: Date.now() - 65 * 864e5 }], [aiKeyT(res[1].url), { u: Date.now() - 7 * 36e5 }]];
+  const vid = await run("zither tuning", { res: res.slice(0, 2), type: "videos", rows: true, metaw });
+  expect(dates(vid.document)).toEqual([["2 mo", ""], ["7 hr", ""]]);
+});
 // ⚑ 1797707770454 (a site search: 6 sitelinks + "2 more pages" under one result): at most 3 sitelinks, then a
 // "Search <site>" box (the typed words, or the search, + site:<host>); the site's leftovers don't fold under it.
 test("page flag 1797707770454: a site search keeps 3 sitelinks + a Search <site> box, no own-site leftovers fold", async () => {
