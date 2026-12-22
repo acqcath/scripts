@@ -39,3 +39,4 @@ or sign-in prompts); a needed human step is a PC note worded so it can be done f
 
 When the guard blocks something, do what its message says; never work around it (no other release route, no editing the
 guard to pass). A rule that keeps failing gets fixed in the guard, at its source.
+
