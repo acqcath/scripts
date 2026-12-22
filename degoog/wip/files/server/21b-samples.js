@@ -59,12 +59,14 @@ export const smCard = (q, results, kp0, prod, vs) => {
     if (!kp || !kp.title || !kp.name || !cardKind(kp.type)) return null;
     const song = kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || ""), shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
     const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : kpAgree(kp, top5, q));
-    return agree && namesIt(q, `${kp.name} ${kp.desc || ""}`, "") ? kpGlance(kp, q, []) : null;
+    if (!agree || !namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return null;
+    const g = kpGlance(kp, q, []);
+    return cardGood(g, q) ? null : g; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);
   if (kpc) return kpc;
   const j = prod || {}, p = j.src && j.src.name ? srcGlance(j.src, q) : prodShow(j.v) ? prodGlance(j.v, q) : j.ld ? ldGlance(j.ld, q) : null;
-  return p && namesIt(q, p.name, `${p.link || ""} ${p.what || ""}`) ? out(j.src && j.src.name ? "src" : prodShow(j.v) ? "product" : "ld", p) : null;
+  return p && namesIt(q, p.name, `${p.link || ""} ${p.what || ""}`) && !cardGood(p, q) ? out(j.src && j.src.name ? "src" : prodShow(j.v) ? "product" : "ld", p) : null;
 };
 const smOne = async (q) => {
   probeMark(q);

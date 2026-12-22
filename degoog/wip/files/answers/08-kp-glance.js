@@ -216,6 +216,55 @@ export const glanceClean = (g) => {
   const facts = g.facts.filter((f) => { const v = glWords(f && f.v); return !(v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `)); }).slice(0, GLANCE_ROWS * 2);
   return facts.length === g.facts.length && facts.every((f, i) => f === g.facts[i]) ? g : { ...g, facts };
 };
+// task 165 (SNIPPETS 2026-12-22, Alex: "if the snippets are terrible then it should be ai ... proactive stuff to make
+// sure the snippet is just good"): a card that is about the right thing (kpAgree / namesIt) is drawn only when it is
+// also GOOD; else the AI answer keeps the box. Decided from the card's data and the search alone, in the pass that
+// draws (page/10 kpPass / productPass, server smCard), so nothing swaps later. Two checks:
+// (2) it holds what the search asks for: a search naming a field (CARD_ASK: "price", "how tall", "hours"...) needs
+//     that field on the card (a row, or a spare fact it carries: g.more). The card's own name and what-it-is words are
+//     taken out of the search first ("The Price Is Right", "Ice Age", "Thriller album" ask nothing).
+// (3) it holds what people look its kind up for (CARD_MUST: every group needs one of its fields), whatever is easy to
+//     fill: a product without its price, a business without its hours and address is not worth the box.
+// Counted on the card's facts before glanceClean (a value the name line already says is still on the card).
+// A kind with no entry (repo / package / paper cards) gets only check (2).
+export const CARD_MUST = {
+  person: [["Born"]], place: [["Population"]], company: [["Headquarters", "CEO"]], structure: [["Location"]],
+  film: [["Released"], ["Director", "Length", "Ratings"]], show: [["First aired"], ["Network", "Seasons"]],
+  song: [["Artist"]], album: [["Artist"], ["Released"]], book: [["Author"]], game: [["Released"], ["Platforms", "Made by"]],
+  band: [["Origin", "Genre"]], software: [["Runs on", "Latest version", "Price"]], medication: [["Used for"]],
+  product: [["Price"]], recipe: [["Total time"]], business: [["Hours"], ["Address"]],
+};
+// search words -> the fields that answer them (any one). A field no card carries ("Net worth") = always the AI.
+const CARD_ASK = [
+  [/ (?:price|prices|cost|costs|how much|msrp) /, ["Price"]], [/ (?:weight|weigh|weighs|how heavy) /, ["Weight"]],
+  [/ (?:height|how tall|how high) /, ["Height"]], [/ (?:hours|opening times?|closing times?|open now|open today|when does .* (?:open|close)) /, ["Hours"]],
+  [/ (?:population|how many people) /, ["Population"]], [/ (?:age|how old|birthday|date of birth|when was .* born) /, ["Born"]],
+  [/ (?:runtime|run time|how long|length|duration) /, ["Length", "Total time"]], [/ (?:calories|kcal) /, ["Calories"]],
+  [/ (?:ceo|who runs) /, ["CEO"]], [/ (?:address|where is|where are|located|location) /, ["Address", "Location", "Headquarters", "Country", "Origin"]],
+  [/ (?:phone number|telephone|contact number) /, ["Phone"]], [/ (?:release date|released|release|come out|came out) /, ["Released", "First aired", "Published", "Opened"]],
+  [/ (?:rating|ratings|reviews?|imdb|rotten tomatoes) /, ["Rating", "Ratings"]], [/ (?:who wrote|author|written by) /, ["Author", "Written by"]],
+  [/ (?:who directed|director) /, ["Director"]], [/ (?:seasons|episodes) /, ["Seasons"]], [/ (?:headquarters|hq|headquartered) /, ["Headquarters"]],
+  [/ (?:founded|when was .* (?:formed|started)) /, ["Founded", "Formed"]], [/ (?:area|how big|square miles|sq mi|km2) /, ["Area"]],
+  [/ (?:battery|battery life) /, ["Battery"]], [/ (?:screen size|display) /, ["Display"]], [/ (?:storage|capacity) /, ["Storage"]],
+  [/ (?:ram|memory) /, ["Memory"]], [/ (?:processor|cpu|chipset) /, ["Processor"]], [/ (?:latest version|version) /, ["Latest version"]],
+  [/ (?:architect|who designed) /, ["Architect"]], [/ (?:who (?:stars|starred|plays|played|is in)|cast) /, ["Starring"]],
+  [/ (?:capital) /, ["Capital"]], [/ (?:spouse|wife|husband|married) /, ["Spouse"]], [/ (?:members) /, ["Members"]],
+  [/ (?:net worth|salary|dosage|dose) /, ["Net worth"]],
+];
+export const cardAsks = (q, g) => {
+  const own = new Set(txtWords(`${(g && g.name) || ""} ${(g && g.what) || ""}`));
+  const s = ` ${txtWords(q).filter((w) => !own.has(w)).join(" ")} `;
+  return s.length < 3 ? [] : CARD_ASK.filter(([re]) => re.test(s)).map(([, ls]) => ls);
+};
+// "" = good, else why not (for the feed and the tests): "asks Price" / "no Hours"
+export const cardGood = (g, q, kind0) => {
+  if (!g || !g.name) return "no card";
+  const has = new Set([...(g.facts || []), ...(Array.isArray(g.more) ? g.more : [])].filter((f) => f && f.k && f.v).map((f) => f.k));
+  for (const ls of cardAsks(q, g)) if (!ls.some((l) => has.has(l))) return `asks ${ls[0]}`;
+  const kind = cardKind(kind0 || g.kind || (/\bproduct$/.test(g.what || "") ? "product" : ""));
+  for (const grp of CARD_MUST[kind] || []) if (!grp.some((l) => has.has(l))) return `no ${grp[0]}`;
+  return "";
+};
 // Round 2 rule 5 (task 41, "the two thing comparison looks trash"): "X vs Y" -> two names, each one a card name
 // (CT.kpQuery: no question/task words), or null. The compare card is drawn from the two things' own cards (kpFor),
 // never from a model-written table.

@@ -292,6 +292,8 @@ const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
 // decides the same way.
 let kpLateKey = "";
+// task 165: the last card turned down for not being good, per search (headless checks, the report box): {key, from, name, why}
+const cardWhy = (key, from, g, why) => { globalThis.__ctCardWhy = { key, from, name: (g && g.name) || "", kind: (g && g.kind) || "", why }; };
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
@@ -335,12 +337,16 @@ const kpPass = () => {
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   // v288 (task 24): a song card's Lyrics action targets a lyrics page among these results (CT.songAct)
   const res = rows.filter((r) => r.style.display !== "none").map((r) => { const t = r.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
-  if (late) { if (infoTop(CT.kpGlance(kp, q, res), "kp")) spdMark("kpLate"); return; }
+  // task 165: right AND good (CT.cardGood: holds the field the search asks for and its kind's must-haves), else the AI
+  // answer keeps the box (decided here, in the pass that draws: nothing swaps later)
+  const gl = CT.kpGlance(kp, q, res), bad = CT.cardGood(gl, q);
+  if (bad) { cardWhy(key, "kp", gl, bad); return; }
+  if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
-  const put = infoTop(CT.kpGlance(kp, q, res), "kp");
-  if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q, res), "kp"));
+  const put = infoTop(gl, "kp");
+  if (!put) list.prepend(glanceCard(gl, "kp"));
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
@@ -390,7 +396,11 @@ const prodAbout = (d, q0) => {
   const q = meantQ(q0);
   // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
-  return CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`) ? d : null;
+  if (!CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`)) return null;
+  // task 165: about it AND good (CT.cardGood), else no card: the AI answer keeps the box
+  const bad = CT.cardGood(d, q);
+  if (bad) { cardWhy(searchId(), "prod", d, bad); return null; }
+  return d;
 };
 // v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
 const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q);
