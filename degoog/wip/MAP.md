@@ -735,7 +735,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (236 lines)
+## server/16-probe.js (237 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -761,7 +761,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `m89Status` :204
   - `probeKick` :213
   - `progStatus` :221
-  - `probeStatus` :235
+  - `probeStatus` :236
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -829,44 +829,37 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctHedge` :49
   - `hedgeStatus` :50
 
-## server/20-llmp.js (185 lines)
-- **llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335)** :2
-  - `_llpSet` :22
-  - `llpBase` :30
-  - `llpRead` :31
-  - `llpWrite` :32
-  - `llpLoad` :33
-  - `llpSave` :39
-  - `llpRec` :41
-  - `llpJob` :50
-  - `llpCheck` :52
-  - `llpHf` :58
-  - `llpAsk` :68
-  - `llpLl` :93
-  - `llpSleep` :97
-  - `llpIdle` :98
-  - `llpWaitIdle` :99
-  - `llpHealth` :100
-  - `llpRun` :101
-  - `llpKick` :160
-  - `llpSum` :165
-  - `llpVerdict` :174
-  - `llpStatus` :180
+## server/20-llmp.js (77 lines)
+  - `llpBase` :8
+  - `llpLoad` :9
+  - `llpSave` :15
+  - `llpRec` :17
+  - `llpJob` :26
+  - `llpCheck` :28
+  - `llpAsk` :36
+  - `llpLl` :61
+  - `llpSleep` :65
+  - `llpIdle` :66
+  - `llpWaitIdle` :67
+  - `llpHealth` :68
+  - `llpSum` :69
 
-## server/21-llm134.js (139 lines)
-  - `_l134Set` :15
-  - `l134Base` :26
-  - `l134Read` :27
-  - `l134Write` :28
-  - `l134Beat` :29
-  - `l134Load` :30
-  - `l134Save` :45
-  - `l134Row` :46
-  - `l134Model` :48
-  - `l134Over` :103
-  - `l134Run` :104
-  - `l134Kick` :120
-  - `l134Status` :128
+## server/21-llm134.js (171 lines)
+  - `_l134Set` :16
+  - `l134Base` :27
+  - `l134Read` :28
+  - `l134Write` :29
+  - `l134Beat` :30
+  - `l134Load` :31
+  - `l134Save` :46
+  - `l134Row` :47
+  - `l134Model` :49
+  - `l134Over` :105
+  - `l134Rest` :106
+  - `l134Run` :107
+  - `l134Kick` :125
+  - `l134Say` :132
+  - `l134Status` :160
 
 ## server/21b-samples.js (195 lines)
   - `_smSet` :25
@@ -892,6 +885,30 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smStatus` :170
   - `smParts` :175
   - `smPost` :182
+
+## server/21c-reads.js (337 lines)
+  - `rdParse` :224
+  - `_rdSet` :235
+  - `rdMsgs` :249
+  - `rdFile` :254
+  - `rdLoad` :255
+  - `rdSave` :261
+  - `rdFront` :262
+  - `rdOwes` :263
+  - `rdLeft` :264
+  - `rdWhy` :267
+  - `rdUntil` :269
+  - `rdPaused` :275
+  - `rdModel` :285
+  - `rdNorm` :301
+  - `rdScore` :303
+  - `rdRow` :310
+  - `rdMiss` :320
+  - `rdFull` :325
+  - `rdState` :327
+  - `rdStatus` :333
+  - `rdProg` :334
+  - `rdOut` :336
 
 ## server/22-demo.js (39 lines)
   - `galleryPage` :14

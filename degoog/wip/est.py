@@ -103,7 +103,8 @@ def probes(prog, posted, now):
         except (TypeError, ValueError): continue
         end = posted + (n - d) * (posted - since / 1000) / (d - start) if d > start and posted > since / 1000 else 0
         out.append(f"{k}: {d} of {n} at {hm(posted)}, " + (f"done by {hm(end)}" if end > now else "finish time unknown"))
-    return out
+    say = prog.get("say") if isinstance(prog, dict) else None   # v393: what each bigger model does or waits for
+    return out + [f"{m}: {t}" for m, t in (say if isinstance(say, dict) else {}).items()]
 
 def stalls(start, root=None):
     """[[at, kind, s]] from this chat's own transcript: silent gaps that were not a running tool call"""
