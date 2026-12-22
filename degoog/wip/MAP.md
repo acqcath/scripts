@@ -248,7 +248,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (884 lines)
+## server/07-typo.js (887 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -319,7 +319,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `_gspClear` :805
   - `gspWhy` :807
   - `gspBacked` :810
-  - `meantSwap` :839
+  - `meantSwap` :842
 
 ## server/08-vision.js (222 lines)
   - `_setVis` :6

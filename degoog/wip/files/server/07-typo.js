@@ -830,7 +830,10 @@ export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
     if (common(a[i])) { out.why = `common:${a[i].slice(0, 20)}`; return null; } // a word the web knows as typed stays
     const tn = has(a[i]), cn = has(b[i]);
     out.why = `t${tn}c${cn}`;
-    if (tn > 1 || cn < 3 || cn < 3 * tn) { out.why += `:${a[i].slice(0, 20)}`; return null; }
+    // task 84 (m75 v2): a common misspelling sits on a few pages too (recieve t3c6): up to 3 of 10 typed, if the
+    // corrected word is on at least twice as many. Never with the corrected word on few pages (restraunt t0c1,
+    // dyabeetus t8c0 stay refused)
+    if (tn > 3 || cn < 3 || cn < 2 * tn) { out.why += `:${a[i].slice(0, 20)}`; return null; }
   }
   return changed ? b.join(" ") : null;
 };
