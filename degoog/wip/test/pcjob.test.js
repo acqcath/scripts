@@ -208,3 +208,26 @@ test("task 150: PAUSED.md on main skips lanes and reports; only a 404 unpauses",
   expect(r).toMatch(/lane\/report skipped: paused/);
   expect(r).toMatch(/else \{ SendReportsCore; Start-Lanes \}/);
 });
+
+// task 137: a [needs: pc] task is no longer only skipped: once its own [wait:] is met the PC runs it itself (headless
+// `claude -p`, its own clone, the lane prompt, claim checked like any lane), one at a time, never a cloud start.
+test("task 137: needs-pc tasks run on the PC, not in the cloud", () => {
+  const b = body(src, "Start-Lanes");
+  expect(b).not.toMatch(/-or \(\$t -match '\\\[needs:\\s\*pc'\)\)/);
+  expect(b).toMatch(/pc = \$t -match '\\\[needs:\\s\*pc'/);
+  const pcAt = b.indexOf("if ($k.pc) {"), cloudAt = b.indexOf("$ps1 = Join-Path $dir 'new-session.ps1'");
+  expect(pcAt).toBeGreaterThan(0);
+  expect(pcAt).toBeLessThan(cloudAt);
+  expect(b).toMatch(/Start-PcLane \$k\.n \$model/);
+  expect(b).toMatch(/PC lane busy/);
+  expect(b).toMatch(/\$lastOk\[0\]\.id -like 'pc:\*'/);
+  const s = body(src, "Start-PcLane");
+  expect(s).toMatch(/-p --permission-mode auto --model \$model/);
+  expect(s).toMatch(/Lane-Prompt \$n/);
+  expect(s).toMatch(/lane-repo/);
+  expect(s).toMatch(/-WindowStyle Hidden/);
+  const e = body(src, "PcLane-Env");
+  expect(e).toMatch(/GCM_INTERACTIVE = 'never'/);
+  expect(e).toMatch(/GIT_TERMINAL_PROMPT = '0'/);
+  expect(body(src, "PcLane-Live")).toMatch(/TotalHours -ge 6/);
+});

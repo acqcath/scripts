@@ -852,6 +852,110 @@ function Met-Waits {
   try { $c = Get-Degoog; if ($c) { $j = (docker exec $c cat /app/data/plugins/clean-titles/pc.json 2>$null | Out-String) | ConvertFrom-Json; return @($j.met | ForEach-Object { "$_" }) } } catch {}
   @()
 }
+# task 137: a [needs: pc] task (search engines, the feed, the GPU: what no cloud chat reaches) runs HERE, once its own
+# [wait:] is met: headless `claude -p` in its own clone (lane-repo, never the reader's sparse clone), the same lane
+# prompt, claimed through lane.sh like any lane (the same 'ok' -> claimed/noclaim lines, id pc:<pid>). One at a time,
+# stopped after 6 h. Its tools are portable copies in tools\ (no installer, no UAC, nothing on screen): Git's bash,
+# gh, python3, bun. GitHub write access: GH_TOKEN, gh-token.txt, gh's own sign-in, or the git credential store
+# (never prompted). Only a missing token needs Alex: a PC note; anything else is a job.lanes line and a retry.
+$pcLaneF = Join-Path $dir 'lane-pc.txt'   # pid, task, start (o) of the running PC lane
+$toolsD = Join-Path $dir 'tools'
+function PcLane-Live {
+  if (-not (Test-Path $pcLaneF)) { return $null }
+  $p = (Get-Content $pcLaneF -Raw).Trim() -split "`t"; $proc = $null
+  try { $proc = Get-Process -Id ([int]$p[0]) -ErrorAction Stop } catch {}
+  $at = [datetime]::MinValue; try { $at = [datetime]::Parse($p[2], [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime() } catch {}
+  # a reused pid is not our lane: it must have started within 2 min of the recorded start
+  if (-not $proc -or $proc.HasExited -or [math]::Abs(($proc.StartTime.ToUniversalTime() - $at).TotalMinutes) -gt 2) { Remove-Item $pcLaneF -ErrorAction SilentlyContinue; return $null }
+  if (((Get-Date).ToUniversalTime() - $at).TotalHours -ge 6) { & taskkill.exe /T /F /PID $p[0] 2>&1 | Out-Null; Remove-Item $pcLaneF -ErrorAction SilentlyContinue; Lane-Log "pc lane: task $($p[1]) ran 6 h: stopped"; return $null }
+  [pscustomobject]@{ n = $p[1]; pid = $p[0] }
+}
+# a program's output, no window, at most $sec s ($null when it failed or timed out)
+function Run-Quiet($exe, $argline, $stdin = $null, $sec = 30) {
+  try {
+    $psi = New-Object Diagnostics.ProcessStartInfo $exe, $argline
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true; $psi.CreateNoWindow = $true
+    foreach ($kv in @{ GIT_TERMINAL_PROMPT = '0'; GCM_INTERACTIVE = 'never'; GH_PROMPT_DISABLED = '1' }.GetEnumerator()) { $psi.EnvironmentVariables[$kv.Key] = $kv.Value }
+    $p = [Diagnostics.Process]::Start($psi); if ($stdin) { $p.StandardInput.Write($stdin) }; $p.StandardInput.Close()
+    $eT = $p.StandardError.ReadToEndAsync(); $oT = $p.StandardOutput.ReadToEndAsync()
+    if (-not $p.WaitForExit($sec * 1000)) { try { $p.Kill() } catch {}; return $null }
+    if ($p.ExitCode -ne 0) { return $null }; return $oT.Result
+  } catch { return $null }
+}
+# a portable tool from its GitHub release into tools\<name> (tried at most every 6 h); the exe's path or $null
+function Get-Tool($name, $exeRel, $repo, $assetRe) {
+  $d = Join-Path $toolsD $name; $exe = Join-Path $d $exeRel
+  if (Test-Path $exe) { return $exe }
+  $mk = Join-Path $toolsD "$name.try"
+  if ((Test-Path $mk) -and ((Get-Date) - (Get-Item $mk).LastWriteTime).TotalHours -lt 6) { return $null }
+  try {
+    New-Item -ItemType Directory -Force -Path $toolsD | Out-Null; Set-Content -Path $mk -Value (Get-Date -Format s)
+    $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 30
+    $a = @($rel.assets | Where-Object { $_.name -match $assetRe }) | Select-Object -First 1
+    if (-not $a) { throw "no asset like $assetRe in $repo's latest release" }
+    $f = Join-Path $toolsD $a.name; Invoke-WebRequest $a.browser_download_url -OutFile $f -UseBasicParsing -TimeoutSec 600
+    Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
+    if ($a.name -like '*.7z.exe') { $x = Start-Process $f -ArgumentList '-y', "-o`"$d`"" -WindowStyle Hidden -PassThru; if (-not $x.WaitForExit(600000)) { try { $x.Kill() } catch {} } }
+    elseif ($a.name -like '*.tar.gz') { New-Item -ItemType Directory -Force -Path $d | Out-Null; & tar.exe -xzf $f -C $d 2>&1 | Out-Null }
+    else { Expand-Archive -LiteralPath $f -DestinationPath $d -Force }
+    Remove-Item $f -ErrorAction SilentlyContinue
+    if (-not (Test-Path $exe)) { $hit = Get-ChildItem $d -Recurse -Filter (Split-Path $exeRel -Leaf) -ErrorAction SilentlyContinue | Select-Object -First 1; if ($hit) { return $hit.FullName } }
+    if (Test-Path $exe) { Remove-Item $mk -ErrorAction SilentlyContinue; return $exe }
+  } catch { Log "$(Get-Date -Format s) pc lane: $name download failed: $(Short $_.Exception.Message)" }
+  $null
+}
+# what a PC lane needs, or why it can't run: @{ why; env (name -> value); claude }
+function PcLane-Env {
+  $e = @{}
+  $g = Git-Exe; $bash = $null
+  if ($g) { $gr = Split-Path (Split-Path $g); foreach ($c in 'bin\bash.exe', 'usr\bin\bash.exe') { if (-not $bash -and (Test-Path (Join-Path $gr $c))) { $bash = Join-Path $gr $c } } }
+  if (-not $bash) { $bash = Get-Tool 'git' 'bin\bash.exe' 'git-for-windows/git' '^PortableGit-.*-64-bit\.7z\.exe$' }
+  if (-not $bash) { return @{ why = "no bash (Git for Windows): downloading it" } }
+  $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source; if (-not $gh -and (Test-Path "$env:ProgramFiles\GitHub CLI\gh.exe")) { $gh = "$env:ProgramFiles\GitHub CLI\gh.exe" }
+  if (-not $gh) { $gh = Get-Tool 'gh' 'bin\gh.exe' 'cli/cli' '_windows_amd64\.zip$' }
+  $bun = (Get-Command bun -ErrorAction SilentlyContinue).Source; if (-not $bun -and (Test-Path "$env:USERPROFILE\.bun\bin\bun.exe")) { $bun = "$env:USERPROFILE\.bun\bin\bun.exe" }
+  if (-not $bun) { $bun = Get-Tool 'bun' 'bun-windows-x64\bun.exe' 'oven-sh/bun' '^bun-windows-x64\.zip$' }
+  # python3: one that really runs (Windows' Store alias only prints a hint), else python/py through a python3 shim
+  $py = $null; foreach ($c in 'python3', 'python', 'py') { $s = (Get-Command $c -ErrorAction SilentlyContinue).Source; if (-not $py -and $s -and $null -ne (Run-Quiet $s '-c "import sys; print(sys.version_info[0])"' $null 20)) { $py = $s } }
+  if (-not $py) { $py = Get-Tool 'python' 'python\python.exe' 'astral-sh/python-build-standalone' '^cpython-3\.12\.\d+\+\d+-x86_64-pc-windows-msvc-install_only\.tar\.gz$' }
+  $miss = @(@{ gh = $gh; bun = $bun; python3 = $py }.GetEnumerator() | Where-Object { -not $_.Value } | ForEach-Object { $_.Key })
+  if ($miss.Count) { return @{ why = "no $($miss -join ', ') yet: downloading (retried every 6 h)" } }
+  $bin = Join-Path $toolsD 'bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null
+  [IO.File]::WriteAllText((Join-Path $bin 'python3'), "#!/bin/sh`nexec `"$($py -replace '\\', '/')`" `"`$@`"`n")
+  # GitHub write access, never a prompt
+  $tok = $env:GH_TOKEN; $tf = Join-Path $dir 'gh-token.txt'
+  if (-not $tok -and (Test-Path $tf)) { $tok = (Get-Content $tf -Raw).Trim() }
+  if (-not $tok) { $o = Run-Quiet $gh 'auth token' $null 20; if ($o) { $tok = $o.Trim() } }
+  if (-not $tok -and $g) { $o = Run-Quiet $g 'credential fill' "protocol=https`nhost=github.com`n`n" 20; if ($o -match '(?m)^password=(.+)$') { $tok = $Matches[1].Trim() } }
+  if (-not $tok) { return @{ why = 'no GitHub token'; token = $true } }
+  $e.GH_TOKEN = $tok; $e.GIT_TERMINAL_PROMPT = '0'; $e.GCM_INTERACTIVE = 'never'; $e.GH_PROMPT_DISABLED = '1'
+  $e.CLAUDE_CODE_GIT_BASH_PATH = $bash
+  # git asks gh (which reads GH_TOKEN) for github.com, never the credential manager's window
+  $e.GIT_CONFIG_COUNT = '2'; $e.GIT_CONFIG_KEY_0 = 'credential.https://github.com.helper'; $e.GIT_CONFIG_VALUE_0 = ''
+  $e.GIT_CONFIG_KEY_1 = 'credential.https://github.com.helper'; $e.GIT_CONFIG_VALUE_1 = "!'$($gh -replace '\\', '/')' auth git-credential"
+  $e.Path = (@($bin, (Split-Path $gh), (Split-Path $bun), (Split-Path $py), (Split-Path $bash)) -join ';') + ";$env:Path"
+  $cl = (Get-Command claude -ErrorAction SilentlyContinue).Source
+  @{ why = ''; env = $e; claude = $cl }
+}
+# starts task $n's lane on this PC; its pc:<pid> id, or '' with $script:pcWhy set
+function Start-PcLane($n, $model) {
+  $script:pcWhy = ''
+  $v = PcLane-Env
+  if ($v.why) { $script:pcWhy = $v.why; if ($v.token) { Notify "the PC can't run degoog task $n (it needs the PC): GitHub isn't signed in there. Put a GitHub token with write access to acqcath/scripts in %LOCALAPPDATA%\clean-titles\gh-token.txt on the PC (Remote Desktop, or a dg chat attached to the PC)." 'pclane' }; return '' }
+  Clear-Note 'pclane'
+  $lr = Join-Path $dir 'lane-repo'
+  if (-not (Test-Path (Join-Path $lr '.git'))) { try { $null = Git-Out "clone -q --depth 30 --filter=blob:none https://github.com/acqcath/scripts `"$lr`"" 600 } catch { $script:pcWhy = "clone failed: $(Short $_.Exception.Message)"; return '' } }
+  $pf = Join-Path $dir 'lane-pc-prompt.txt'; [IO.File]::WriteAllText($pf, (Lane-Prompt $n))
+  $out = Join-Path $dir 'lane-pc-out.txt'
+  # a hidden console of its own (cmd /c), so it outlives this job run (stopped after 30 min)
+  $cmd = "`"`"$($v.claude)`" -p --permission-mode auto --model $model --output-format json < `"$pf`" > `"$out`" 2>&1`""
+  $old = @{}; foreach ($k in $v.env.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $v.env[$k], 'Process') }
+  try { $p = Start-Process cmd.exe -ArgumentList '/d', '/c', $cmd -WorkingDirectory $lr -WindowStyle Hidden -PassThru }
+  catch { $script:pcWhy = "start failed: $(Short $_.Exception.Message)"; return '' }
+  finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k], 'Process') } }
+  Set-Content -Path $pcLaneF -Value "$($p.Id)`t$n`t$($p.StartTime.ToUniversalTime().ToString('o'))"
+  "pc:$($p.Id)"
+}
 function Start-Lanes {
   try {
     if (-not ((Git-Exe) -and (Get-Command claude -ErrorAction SilentlyContinue))) { Stop-Log 'lanes' "none started: $(if (-not (Git-Exe)) { 'git' } else { 'the Claude CLI' }) not found on the PC (PATH $(Short $env:Path))"; return }
@@ -865,7 +969,7 @@ function Start-Lanes {
     # task 45: lanes-started.txt had no limit; only its last day is read (the 6 h note's first failure at most a few
     # days back), so lines older than 7 days go
     if ($done.Count -and @($done | Where-Object { ($nowU - $_.at).TotalDays -ge 7 }).Count) { try { Set-Content -Path $laneF -Value @(Get-Content $laneF | Where-Object { $q = ($_ -split "`t")[0]; try { ($nowU - [datetime]::Parse($q, $inv, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()).TotalDays -lt 7 } catch { $false } }) } catch {} }
-    $met = @(Met-Waits)
+    $met = @(Met-Waits); $pcRun = PcLane-Live
     $nc = New-Object System.Collections.Generic.List[datetime]   # task 71: this wake's noclaims
     $tasks = @([regex]::Matches($open, '(?m)^(\d+)\.\s+(.*)$') | ForEach-Object {
       $t = $_.Groups[2].Value; $claimM = $null
@@ -889,16 +993,17 @@ function Start-Lanes {
           Lane-Log "lane claimed: task $nm, $([math]::Max(0, [int]($since - $claimM))) min after its start"; Clear-Note ([WildcardPattern]::Escape("lane:$key"))
         } elseif ($since -ge $claimWait) {
           Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$key`tnoclaim`t$($lastOk[0].id)"
-          $r = $null; try { $r = Send-ToSession $lastOk[0].id (Lane-Prompt $nm) 120000 } catch { $r = @{ ok = $false; text = $_.Exception.Message } }
+          $r = $null; if ($lastOk[0].id -like 'pc:*') { $r = @{ ok = $false; text = "a PC lane: $(Short (Get-Content (Join-Path $dir 'lane-pc-out.txt') -Raw -ErrorAction SilentlyContinue))" } }
+          else { try { $r = Send-ToSession $lastOk[0].id (Lane-Prompt $nm) 120000 } catch { $r = @{ ok = $false; text = $_.Exception.Message } } }
           Lane-Log "lane start failed: task $nm, chat $($lastOk[0].id) never claimed in $([int]$since) min; prompt sent to it again (CLI: $(if ($r.ok) { 'ok' } else { Short $r.text })); a new chat in 31 min if it still hasn't"
           $mine = @($mine) + [pscustomobject]@{ at = $nowU; key = $key; how = 'noclaim'; id = $lastOk[0].id }; $nc.Add($nowU)
         } else { $left = [math]::Max($left, $claimWait - $since) }
       }
-      $live = $left -gt 0
+      $live = $left -gt 0; if ($pcRun -and $pcRun.n -eq $nm) { $live = $true; $left = [math]::Max($left, 30) }
       # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
       if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true; $left = 30 - $bm } }
       $area = if ($t -match '\[area:\s*([^\]]+?)\s*\]') { $Matches[1].ToLower() } else { '' }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = ((($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value)) -or ($t -match '\[needs:\s*pc')); left = $left; claimed = $null -ne $claimM; cm = $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
+      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = (($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value)); pc = $t -match '\[needs:\s*pc'; left = $left; claimed = $null -ne $claimM; cm = $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
     })
     # a failed start's note goes once its task is running, waits or left the list
     if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
@@ -926,14 +1031,22 @@ function Start-Lanes {
       $lastFail = @($k.mine | Where-Object { $_.how -in 'fail', 'noclaim' } | Sort-Object at | Select-Object -Last 1)
       if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { Wake-At (Get-Date).AddMinutes(31 - ($nowU - $lastFail[0].at).TotalMinutes); $skip.Add("$($k.n) failed $([int]($nowU - $lastFail[0].at).TotalMinutes) min ago"); continue }
       if ($stallAt.Count) { Wake-At $stallAt[0].AddHours(5).ToLocalTime().AddMinutes(1); $skip.Add("$($k.n) held (chats queued since $($stallAt[0].ToString('HH:mm')) UTC: usage limit)"); continue }
+      # NEXT task 22 (tokens): a task marked [small] gets Sonnet (half Opus's price) the first time; one that did not
+      # finish (its tests failed, it died) and every other task gets Opus
+      $model = if ($k.small -and -not @($k.mine | Where-Object { $_.how -eq 'claimed' }).Count) { 'sonnet' } else { 'opus' }
+      # task 137: a [needs: pc] task never starts in the cloud: this PC runs it (one at a time)
+      if ($k.pc) {
+        if ($pcRun) { $skip.Add("$($k.n) needs the PC: PC lane busy (task $($pcRun.n))"); continue }
+        $id = Start-PcLane $k.n $model
+        if (-not $id) { Wake-At (Get-Date).AddMinutes(31); $skip.Add("$($k.n) needs the PC: $script:pcWhy"); continue }
+        Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tok`t$id"
+        Lane-Log "lane started on the PC: task $($k.n) ($model) as $id; claim check in $claimWait min"; $started.Add($k.n); $busy.Add($k.area); $pcRun = PcLane-Live; Wake-At (Get-Date).AddMinutes($claimWait + 1); continue
+      }
       $repo = Join-Path $dir 'repo'
       if (-not (Test-Path (Join-Path $repo '.git'))) { $repo = Repo-Dir }
       $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
       Remove-Item $of, "$of.screen" -ErrorAction SilentlyContinue
       [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, (Lane-Prompt $k.n))
-      # NEXT task 22 (tokens): a task marked [small] gets Sonnet (half Opus's price) the first time; one that did not
-      # finish (its tests failed, it died) and every other task gets Opus
-      $model = if ($k.small -and -not @($k.mine | Where-Object { $_.how -eq 'claimed' }).Count) { 'sonnet' } else { 'opus' }
       # task 45: --permission-mode auto (a scheduled chat has nobody to approve its first command); a CLI that refuses
       # the flag gets one plain start right after (its screen names the option), logged
       $perm = 'auto'
