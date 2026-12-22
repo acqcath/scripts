@@ -1,5 +1,5 @@
-// clean-titles v401
-const CT_VER = "v401";
+// clean-titles v402
+const CT_VER = "v402";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5141,8 +5141,8 @@ const flagBox = (btn) => {
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
   // A tap outside the box while typing is the keyboard's Done (v146 ⚑): handled where the finger goes down, so the
   // keyboard goes away at once and nothing under the finger (a link, a result) reacts; the box stays open
-  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
-  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
+  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
+  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
   const place = () => {
     const b = document.getElementById("ct-flagbox");
     if (!b) return;
@@ -5213,8 +5213,10 @@ const flagBox = (btn) => {
   };
   const save = mk("button", "", "Send");
   save.type = "submit";
-  // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
-  // a tap anywhere else in the box only puts the keyboard away, nothing else happens
+  // Typing on the phone: every button in the box works on the first tap (⚑ 1797708068601: a category or × first only
+  // put the keyboard away, then needed a second tap). The tap keeps the note focused, so nothing moves under the
+  // finger: Send sends, a kind pill or Fix now is set with the keyboard still up, × closes. A tap on the box's empty space
+  // only puts the keyboard away.
   box.addEventListener("pointerdown", (e) => {
     // a tap just outside the note (its edge, the gap around it) goes to the note (v135: a tap 3 px under it was lost)
     if (!typing() && e.target !== t && !e.target.closest?.("button, a, input, textarea")) {
@@ -5224,7 +5226,9 @@ const flagBox = (btn) => {
     }
     if (!typing() || e.target === t) return;
     e.preventDefault();
-    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit(); }
+    const b = e.target.closest?.("button, .ct-flag-fix");
+    if (b === save) { if (!save.disabled) box.requestSubmit(); }
+    else if (b) { const x = b.classList.contains("ct-flag-x"); if (x) t.blur(); flagEat = -1e9; b.click(); if (!x && t.isConnected && document.activeElement !== t) t.focus(); }
     else t.blur();
     flagEat = performance.now();
   });
@@ -5462,7 +5466,7 @@ const topGap = () => {
   // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
   // under the header and the tabs. Only the first showing one can be the highest.
   first(lay.querySelectorAll("#results-list > :not(.result-item)"));
-  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  for (const e of [...lay.querySelectorAll("#ct-fix, #results-main > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
     if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
@@ -5658,6 +5662,14 @@ const skelHeld = (g) => {
   if (!g.ctHeld) { g.ctHeld = 1; setTimeout(() => { if (g.isConnected && !g.dataset.ctSkel) { g.ctOut = 1; skel(g); } }, 400); }
   return true;
 };
+// The width the screen really has: on a touch screen never more than the screen itself (the layout can be ~980 wide
+// while an iPhone page is still loading); elsewhere the window's
+const COARSE = matchMedia("(pointer: coarse)"); // not TOUCH: that one also asks for a narrow layout
+const devW = () => {
+  let s = Infinity;
+  try { if (COARSE.matches && screen.width > 0) s = matchMedia("(orientation: landscape)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); } catch {}
+  return Math.min(innerWidth || s, s, document.documentElement.clientWidth || Infinity);
+};
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
 const skel = (root) => {
   for (const g of root.matches?.(".skeleton-results, .skeleton-image-grid") ? [root] : root.querySelectorAll?.(".skeleton-results, .skeleton-image-grid") || []) {
@@ -5672,7 +5684,11 @@ const skel = (root) => {
       // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
       // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
       // whatever width the placeholder measured before the page settled
-      const cols = innerWidth <= 520 ? 2 : PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
+      // ⚑ 1797708068601 (iPhone, v383: "still starts as 4 columns instead of 2 while loading"): while an iPhone page is
+      // still loading, the page can be laid out wider than the screen (innerWidth and the placeholder's own width read
+      // ~980), so every width read here said desktop. The screen's real width (devW) decides, never the early layout.
+      const dw = devW(), cw = Math.min(w, dw);
+      const cols = dw <= 520 ? 2 : PHONE.matches || dw <= 800 || cw <= 800 ? 3 : cw <= 1100 ? 4 : cw <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
       const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
@@ -5727,7 +5743,7 @@ const skel = (root) => {
 // meanings row came (0/1), top = the first result's offset in the list (px). The skeleton uses a value only when
 // CT.predPick finds PRED_RATE agreement; the search's report (page/04 spdSend -> /spd) carries predicted vs final, so
 // the feed's spd.pred gives the match rate per class and the mean shift in px. Only the class and numbers are sent.
-const PRED = "ct-pred";
+const PRED = "ct-pred2"; // v402: the meanings row left the list (above the box), so older tops counted it
 const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{}") || {}; } catch { return {}; } };
 const predK = (cls) => `${curType()}|${PHONE.matches ? "p" : "d"}|${cls}`;
 let SKP = null; // this search's skeleton: what it predicted
@@ -5750,7 +5766,7 @@ const predFinal = (q) => {
   if (s.cols) { out.pcol = s.cols; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
   const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
   if (!r) return out;
-  const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = list.querySelector(".ct-mean") ? 1 : 0;
+  const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = document.querySelector(".ct-mean") ? 1 : 0;
   // task 82 (b): the top box measured the same way, predicted only, not drawn yet: 0 none / 1 card / 2 AI answer + its height
   const g = document.getElementById("at-a-glance"), gr = g && g.getClientRects().length ? g.getBoundingClientRect() : null;
   const fbh = gr && gr.height >= 8 ? Math.round(gr.height) : 0, fb = !fbh ? 0 : g.querySelector(".ct-aiw, .ct-ans") ? 2 : 1;
@@ -7409,7 +7425,7 @@ document.addEventListener("touchend", (e) => {
   if (swX == null || !e.changedTouches.length) return;
   const dx = e.changedTouches[0].clientX - swX, dy = e.changedTouches[0].clientY - swY; swX = null;
   if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-  const row = document.querySelector("#results-list > .ct-mean");
+  const row = document.querySelector(".ct-mean");
   if (!row) return;
   const cs = [...row.children], at = cs.findIndex((x) => x.classList.contains("ct-mean-cur")), nx = cs[at + (dx < 0 ? 1 : -1)];
   if (at < 0 || !nx || nx.tagName !== "A") return;
@@ -7995,7 +8011,11 @@ const meanPass = () => {
   }
   meanKey = key;
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  if (row) list.prepend(meanRow(row));
+  if (!row) return;
+  // ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
+  // the typo line too (#results-main's first box), not into the results list under them
+  const main = document.getElementById("results-main"), r = meanRow(row);
+  if (main && main.contains(list)) main.prepend(r); else list.prepend(r);
 };
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====

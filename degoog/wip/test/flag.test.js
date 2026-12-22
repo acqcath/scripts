@@ -79,6 +79,30 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   expect(ev.defaultPrevented).toBe(true);
   expect(saved.length).toBe(2); expect(saved[1].note).toBe("second one"); expect(saved[1].cats).toEqual(["fix"]); expect("kind" in saved[1]).toBe(false); expect(saved[1].shots).toBe(2); // no kind = everything
   expect(document.getElementById("ct-flagbox")).toBe(null);
+  // ⚑ 1797708068601: typing on the phone, every button works on the first tap (a category used to only put the
+  // keyboard away); the note keeps focus while a category is picked, × closes in one tap
+  flag.click();
+  const box3 = document.getElementById("ct-flagbox"), ta3 = box3.querySelector("textarea");
+  ta3.focus();
+  expect(document.activeElement).toBe(ta3);
+  const pick = box3.querySelector('[data-kind="looks"]');
+  expect(pick.getAttribute("aria-pressed")).toBe("false");
+  const pd = new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+  pick.dispatchEvent(pd);
+  expect(pd.defaultPrevented).toBe(true);
+  expect(pick.getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement && document.activeElement.tagName).toBe("TEXTAREA");
+  pick.click(); // the tap's own click afterwards is eaten, never a second toggle
+  expect(pick.getAttribute("aria-pressed")).toBe("true");
+  // Fix now (a checkbox in a label): one tap sets it, keyboard stays
+  const fx = box3.querySelector(".ct-flag-fix input");
+  expect(fx.checked).toBe(false);
+  fx.dispatchEvent(new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+  expect(fx.checked).toBe(true);
+  expect(document.activeElement && document.activeElement.tagName).toBe("TEXTAREA");
+  ta3.focus();
+  box3.querySelector(".ct-flag-x").dispatchEvent(new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+  expect(document.getElementById("ct-flagbox")).toBe(null);
   await win.happyDOM.close();
 });
 

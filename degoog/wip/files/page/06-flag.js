@@ -464,8 +464,8 @@ const flagBox = (btn) => {
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
   // A tap outside the box while typing is the keyboard's Done (v146 ⚑): handled where the finger goes down, so the
   // keyboard goes away at once and nothing under the finger (a link, a result) reacts; the box stays open
-  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
-  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
+  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
+  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
   const place = () => {
     const b = document.getElementById("ct-flagbox");
     if (!b) return;
@@ -536,8 +536,10 @@ const flagBox = (btn) => {
   };
   const save = mk("button", "", "Send");
   save.type = "submit";
-  // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
-  // a tap anywhere else in the box only puts the keyboard away, nothing else happens
+  // Typing on the phone: every button in the box works on the first tap (⚑ 1797708068601: a category or × first only
+  // put the keyboard away, then needed a second tap). The tap keeps the note focused, so nothing moves under the
+  // finger: Send sends, a kind pill or Fix now is set with the keyboard still up, × closes. A tap on the box's empty space
+  // only puts the keyboard away.
   box.addEventListener("pointerdown", (e) => {
     // a tap just outside the note (its edge, the gap around it) goes to the note (v135: a tap 3 px under it was lost)
     if (!typing() && e.target !== t && !e.target.closest?.("button, a, input, textarea")) {
@@ -547,7 +549,9 @@ const flagBox = (btn) => {
     }
     if (!typing() || e.target === t) return;
     e.preventDefault();
-    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit(); }
+    const b = e.target.closest?.("button, .ct-flag-fix");
+    if (b === save) { if (!save.disabled) box.requestSubmit(); }
+    else if (b) { const x = b.classList.contains("ct-flag-x"); if (x) t.blur(); flagEat = -1e9; b.click(); if (!x && t.isConnected && document.activeElement !== t) t.focus(); }
     else t.blur();
     flagEat = performance.now();
   });

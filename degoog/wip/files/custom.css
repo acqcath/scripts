@@ -221,6 +221,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   #results-layout:not(.media-mode) #at-a-glance { order: 1; }
   /* "Showing results for" first, above the answer card too (as on phones and Google) */
   #results-layout:not(.media-mode) #results-main > #ct-fix { order: 1; }
+  #results-layout:not(.media-mode) #results-main > .ct-mean { order: 0; } /* the pills: right under the tabs, above every box */
   #results-layout:not(.media-mode) #sidebar-col {
     grid-column: 1; order: 0; width: auto !important;
     margin: 16px 0 0 -16px !important; max-width: calc(44rem + 16px) !important;
@@ -240,6 +241,8 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   #results-layout.media-mode, #results-layout.media-mode #results-main { padding-inline: 0 !important; margin-inline: 0 !important; max-width: none !important; width: 100% !important; box-sizing: border-box !important; }
   :is(.image-grid, .skeleton-image-grid) { gap: 4px !important; padding: 8px 8px 24px !important; margin: 0 !important; width: 100% !important; box-sizing: border-box !important; }
   .image-column { gap: 10px !important; }
+  /* ⚑ 1797708227452: the pills start at the same 16px edge as the tabs above them (Images' page has no side margin) */
+  #results-layout.media-mode .ct-mean { padding-inline: 16px; scroll-padding-inline: 16px; }
   .image-thumb-wrap { background: var(--bg-light) !important; }
   :is(.image-card, .ct-skimg) { border-radius: 0 !important; overflow: visible !important; }
   .image-thumb-wrap { border-radius: 8px !important; overflow: hidden !important; }
@@ -1131,7 +1134,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .result-url-row .ct-stars-l { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 /* Meaning switcher (v105): one row of chips at the top of the results, the same on every tab, phone and PC. One
    line always (its height is known before it's drawn): more chips than fit scroll sideways, never wrap or cut. */
-#results-list > .ct-mean { grid-column: 1 / -1; }
+:is(#results-list, #results-main) > .ct-mean { grid-column: 1 / -1; }
 .ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 0; }
 .ct-mean::-webkit-scrollbar { display: none; }
 .ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }

@@ -151,7 +151,11 @@ const meanPass = () => {
   }
   meanKey = key;
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  if (row) list.prepend(meanRow(row));
+  if (!row) return;
+  // ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
+  // the typo line too (#results-main's first box), not into the results list under them
+  const main = document.getElementById("results-main"), r = meanRow(row);
+  if (main && main.contains(list)) main.prepend(r); else list.prepend(r);
 };
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====
