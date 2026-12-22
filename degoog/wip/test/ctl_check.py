@@ -11,9 +11,13 @@ opens = [(1, "[claimed x] [area: control] a"), (2, "[area: all] b"), (3, "[area:
 rows = [{"t": i, "v": f"v{i}", "c": "normal", "s": 0, "e": 3600 + i, "rel": 200} for i in range(8)]
 st = {"s": now, "c": "normal", "ev": []}
 run, start, queued, waiting = ctl.plan(opens, {1: now}, {1: st}, rows, {7}, now)
-assert all("done by" in r for r in run + start + queued), (run, start, queued)
+assert all("done by" in r for r in run + start), (run, start)
+# task 156: behind a task that is not running yet = how long only, no clock time
+assert all("done by" not in r and "takes about" in r for r in queued if r.split()[0] in "24"), queued
+assert all("done by" not in r and "takes about" in r for r in sum(ctl.plan(opens, {1: now}, {1: st}, rows, set(), now, paused=True)[1:3], [])), "paused"
+assert all("takes unknown" in r for r in sum(ctl.plan(opens, {1: now}, {1: st}, [], set(), now, paused=True)[1:3], []))
 none = ctl.plan(opens, {1: now}, {1: st}, [], {7}, now)   # no history: no time anywhere, never a default (Alex 2026-12-21)
-assert none[:3] and all("finish time unknown" in r and "done by" not in r for x in none[:3] for r in x), none
+assert none[:3] and all(("finish time unknown" in r or "takes unknown" in r) and "done by" not in r for x in none[:3] for r in x), none
 ids = lambda rows: [int(r.split()[0]) for r in rows]
 assert ids(run) == [1] and ids(start) == [3], (run, start)   # a held `all` task blocks nobody
 assert sorted(ids(queued)) == [2, 4, 6, 7] and waiting == ["5"], (queued, waiting)
