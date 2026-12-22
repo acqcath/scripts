@@ -42,7 +42,7 @@ const BG = { headers: { "X-CT-BG": "1" } };
 // The answer AI's verdicts ride along in degoog's own search answers (ctRel per result, ctBest = its best sentence):
 // read here, before degoog draws the results, so relevance and the featured snippet use them in the same pass
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
-const PUBW = globalThis.__ctPUBW || (globalThis.__ctPUBW = new Map()); // doi.org result -> publisher name (server, Crossref)
+const PUBW = globalThis.__ctPUBW || (globalThis.__ctPUBW = new Map()); // doi.org result -> publisher site (server: doi.org's redirect)
 const aiKey = (u) => { try { const x = new URL(u, location.href); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search).toLowerCase(); } catch { return String(u || ""); } };
 // v238 ⚑ (1796796725414 "pictures take long to load", the image half of task 40): the Images tab's answer is read as it
 // arrives, before degoog draws the grid. The first screen's thumbnails start downloading now at high priority (the

@@ -269,8 +269,16 @@ const part = (fn) => { const rs = []; const rw = (name, ok, note = "") => rs.pus
     let n = 0;
     for (let i = 0; i < 12 && !n; i++) { try { n = (JSON.parse(fs.readFileSync(`${DIR}/ai-images.json`, "utf8")).list || []).length; } catch {} if (!n) await sleep(5000); }
     row("AI-image blocklist (Images tab)", n >= 300, n ? `${n} sites` : "");
-    // DOI publisher names (Crossref prefix list) and trending names (Wikipedia's most-read articles; first refresh ~2 min after start)
-    try { const r = await fetch("https://api.crossref.org/prefixes/10.1016", { headers: { Accept: "application/json", "User-Agent": "degoog-clean-titles/51 (+https://github.com/degoog-org/degoog)" }, signal: AbortSignal.timeout(8000) }); const j = await r.json(); row("DOI publisher names (Crossref)", /elsevier/i.test(String(j.message && j.message.name)), String(j.message && j.message.name || r.status)); } catch (e) { row("DOI publisher names (Crossref)", false, String(e.message || e).slice(0, 60)); }
+    // DOI publisher sites, then trending names (Wikipedia's most-read articles; first refresh ~2 min after start)
+    // v121 moved DOI names off Crossref: the server follows doi.org's redirect to the publisher's site (server/08 doiHostAsk,
+    // kept in doi-hosts.json). This row checks that route, not Crossref (2026-12-22 updateIssue: the old Crossref row
+    // failed on a Crossref timeout although nothing degoog uses was down). One retry: a single slow answer isn't a fault.
+    let doiOk = false, doiNote = "";
+    for (let i = 0; i < 2 && !doiOk; i++) {
+      try { const r = await fetch("https://doi.org/10.1016/j.cell.2006.07.024", { redirect: "manual", headers: { "User-Agent": "degoog-clean-titles" }, signal: AbortSignal.timeout(8000) }); const loc = r.headers.get("location") || ""; doiOk = r.status >= 300 && r.status < 400 && /^https?:\/\//.test(loc); doiNote = doiOk ? `-> ${new URL(loc).hostname}` : `status ${r.status}`; } catch (e) { doiNote = String(e.message || e).slice(0, 60); }
+    }
+    let dh = 0; try { dh = Object.keys(JSON.parse(fs.readFileSync(`${DIR}/doi-hosts.json`, "utf8"))).length; } catch {}
+    row("DOI publisher sites (doi.org)", doiOk, `${doiNote}${dh ? `; ${dh} prefixes known` : ""}`);
     let tn = 0;
     for (let i = 0; i < 30 && !tn; i++) { try { tn = (JSON.parse(fs.readFileSync(`${DIR}/trend.json`, "utf8")).w || []).length; } catch {} if (!tn) await sleep(5000); }
     row("Trending names (Wikipedia)", tn >= 100, tn ? `${tn} words` : "no trend.json after 150 s");
