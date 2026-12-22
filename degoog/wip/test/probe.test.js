@@ -58,37 +58,6 @@ test("meas: m75 runs once, saved per search; a down search stops it and says why
   expect(n).toBe(m);
   S._measReset();
 });
-// task 89: m89 rebuilds the orders with and without relLead / answerFirst from one real answer (made-up results here)
-const m89R = (host, sp, rel, snippet = "", e = sp) => ({ url: `https://${host}/p`, title: host, snippet, ctPos: { startpage: sp }, ctE: e, ctRel: rel });
-test("m89: the reranker's term is judged by the fixed label, not by its own score", () => {
-  const up = { results: [m89R("a.example", 0, 0.1), m89R("b.example", 1, 0.1), m89R("c.example", 2, 0.1), m89R("d.example", 3, 0.99, "the default is 5432"), m89R("e.example", 4, 0.1)].reverse() };
-  const w = S.measRel("default port for postgresql", up, /\b5432\b/);
-  expect(w.s).toBe("wt g0.4 e0.4 r1.1 a0.4");
-  expect(w.row).toContain("d.example:3:3:0.99*");
-  const down = { results: [m89R("docs.x.example", 0, 0.1), m89R("b.example", 1, 0.99), m89R("c.example", 2, 0.99), m89R("d.example", 3, 0.99), m89R("e.example", 4, 0.99)] };
-  expect(S.measRel("x docs", down, "@x.example").s.slice(0, 2)).toBe("lt");
-  expect(S.measRel("x docs", { results: down.results.map(({ ctRel, ...r }) => r) }, "@x.example")).toBe(null);
-  // a "why" search: answerFirst on its own
-  const why = { results: [m89R("a.example", 0, 0.5, "sky pictures"), m89R("b.example", 1, 0.5, "blue sky quotes"), m89R("c.example", 2, 0.5, "sky news"), m89R("d.example", 3, 0.5, "the sky is blue because air scatters light")] };
-  expect(S.measRel("why is the sky blue", why, /\bscatter/i).s.slice(0, 2)).toBe("tw");
-});
-test("m89: runs after m75, asks once more when the scores were late, posts done + changed searches under the feed's cut", async () => {
-  S._probeSet({ idle: 0, gap: 0 }); S._measReset();
-  const asked = {};
-  await S.measRun(async (q) => {
-    asked[q] = (asked[q] || 0) + 1;
-    const rs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => m89R(`averagelongsitename${i}.example`, i, i === 5 ? 0.99 : 0.1, i === 5 ? "5432 206 429" : ""));
-    return { status: 200, j: { results: asked[q] === 1 && q === "default port for postgresql" ? rs.map(({ ctRel, ...r }) => r) : rs } };
-  });
-  expect(asked["default port for postgresql"]).toBe(2);
-  const st = S.probeStatus();
-  expect(st.m89.st).toBe("done"); expect(st.m89.n).toBe(S.MEAS.m89.q.length); expect(st.m89.norel).toBe(0);
-  expect(st.m89.rel).toBe("3/0");
-  expect(st.m89r1).toContain("|");
-  for (const k in st) if (/^m89/.test(k)) expect(JSON.stringify(st[k]).length).toBeLessThan(1850);
-  expect(new Set(S.MEAS.m89.q.map((q) => q.slice(0, 18))).size).toBe(S.MEAS.m89.q.length);
-  S._measReset();
-});
 // v392 (task 155): each unfinished measuring job posts done/total + what this server saw since when; a number that isn't
 // known is left out, never 0 or a default
 test("prog: done/total per unfinished job, a restarted job counts from its new start", () => {

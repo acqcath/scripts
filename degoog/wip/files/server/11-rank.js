@@ -151,6 +151,7 @@ const dictDrop = (result, query) => {
 // a dictionary page: it matched the wording, not the thing. (b) a "why ..." question (or "what is X named after"): the
 // pages whose snippet states the answer ("named after", "because", "the name came from") and name the thing move
 // above the others, keeping Google's order among themselves and among the rest. Pictures stay first. Status `qa`.
+// Task 152: probe m89 had it 2 wins / 6 losses on fixed labels, but replay row task 58 (a complaint) needs it: Needs Alex.
 export const QAN = { drop: 0, moved: 0 };
 export const qOnlyDrop = (result, query) => {
   if (!result || !Array.isArray(result.results)) return;
@@ -222,7 +223,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); try { relLead(result, jq); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -345,7 +346,7 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
 // Google's order; the other engines' results only fill in after them, in degoog's order. Pictures stay first as degoog
 // has them, and a search Google didn't answer keeps degoog's order (both without site rules since task 88). The answer AI folds off-topic results (page relPass);
-// the reranker's score moves results only through relLead's term below (audit SB52: this said it never reorders).
+// the reranker's score moves nothing (relLead removed by task 152: probe m89, 11 wins vs 15 losses on fixed labels).
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
 // v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
@@ -359,7 +360,7 @@ const LEAD = { n: 0, led: 0 };
 // wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
 // deleted. Kept although the replay can't judge them (Alex 06:55 UTC: anti-SEO "never be dropped"; a push the replay
 // never exercises is no proof): anti-SEO (public lists, sites auto-Lowered from your searches, this page's own signs:
-// copies, stale "best 20XX" lists, the model's mass-produced verdict), applied ONCE here, and the reranker term (relLead).
+// copies, stale "best 20XX" lists, the model's mass-produced verdict), applied ONCE here.
 // Order = Google's own positions; results Google didn't rank follow in degoog's merge order WITHOUT site rules
 // (ctBase, the score before your stored Prefer/Lower: those are kept in degoog's list but no longer applied).
 // Hide is degoog's own filter. Pictures stay first. ONE place decides order: here; the page never reorders.
@@ -432,34 +433,6 @@ export const googleLead = (result, q = "", tab = "web") => {
   if (ks.some((x) => x.nav) && after !== before) NAVL.n++;
   if (after !== before) SEOL.moved += ks.filter((x) => x.listed).length;
   return ks.some((x) => x.g != null);
-};
-// v301 (NEXT task 86 slice 2c, GATE v301): the reranker enters the one score as a per-search RELATIVE term. Raw ctRel sat at
-// 0.97-1.0 on 30/30 'desmos' results, so the odds scale (logit) is used and each result is judged against the median of
-// its own search: +-RELW positions at most (full at 2 logits from the median); a search whose scores span < 1 logit
-// (saturated, nothing to tell apart) or with < 4 scored results is left alone. Runs after ctResults, on leadScore's e.
-export const RELW = 5;
-export const RELD = { n: 0, moved: 0 };
-const logit = (p) => { const c = Math.min(0.9999, Math.max(0.0001, p)); return Math.log(c / (1 - c)); };
-export const relLead = (result, query = "") => {
-  const rs = result && result.results;
-  if (!Array.isArray(rs) || rs.length < 4) return false;
-  const sc = rs.filter((r) => r && !r.visual && typeof r.ctRel === "number" && typeof r.ctE === "number");
-  if (sc.length < 4) return false;
-  const ls = sc.map((r) => logit(r.ctRel)).sort((a, b) => a - b);
-  if (ls[ls.length - 1] - ls[0] < 1) return false;
-  const med = ls[Math.floor(ls.length / 2)];
-  RELD.n++;
-  const d = (r) => Math.max(-1, Math.min(1, (logit(r.ctRel) - med) / 2));
-  const ix = new Map(rs.map((r, i) => [r, i]));
-  const set = new Set(sc);
-  const e = (r) => (set.has(r) ? r.ctE - RELW * d(r) : typeof r.ctE === "number" ? r.ctE : ix.get(r));
-  const before = rs.map((r) => r.url).join("\n");
-  const out = rs.slice().sort((a, b) => Number(!!b.visual) - Number(!!a.visual) || e(a) - e(b) || ix.get(a) - ix.get(b));
-  for (const r of sc) if (Math.abs(d(r)) >= 0.5) r.ctWhy = `${r.ctWhy ? r.ctWhy + "," : ""}${d(r) > 0 ? "rel+" : "rel-"}`;
-  result.results = out;
-  const moved = out.map((r) => r.url).join("\n") !== before;
-  if (moved) { RELD.moved++; try { answerFirst(result, query); } catch {} }
-  return moved;
 };
 export const NAVL = { n: 0 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
