@@ -750,7 +750,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (144 lines)
+## server/16-probe.js (146 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -759,21 +759,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ctrSnap` :32
   - `ctrPut` :33
   - `ctrApply` :34
-  - `ctrWrite` :45
-  - `ctrSave` :47
-  - `ctrLoad` :48
-  - `prSleep` :51
-  - `prIdle` :52
-  - `measTypo` :81
-  - `measNew` :87
-  - `_measReset` :89
-  - `measPut` :90
-  - `measSearch` :91
-  - `measRun` :96
-  - `measStatus` :113
-  - `probeKick` :119
-  - `progStatus` :127
-  - `probeStatus` :143
+  - `ctrWrite` :46
+  - `ctrSave` :48
+  - `ctrLoad` :49
+  - `prSleep` :52
+  - `prIdle` :53
+  - `measTypo` :82
+  - `measNew` :88
+  - `_measReset` :90
+  - `measPut` :91
+  - `measSearch` :92
+  - `measRun` :97
+  - `measStatus` :114
+  - `probeKick` :120
+  - `progStatus` :128
+  - `probeStatus` :145
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -873,7 +873,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `l134Say` :132
   - `l134Status` :160
 
-## server/21b-samples.js (197 lines)
+## server/21b-samples.js (205 lines)
   - `_smSet` :25
   - `smFile` :26
   - `smLoad` :27
@@ -882,21 +882,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smAsks` :36
   - `smHas` :37
   - `smLeft` :39
-  - `smCard` :43
-  - `smOne` :71
-  - `smCapture` :89
-  - `smFacts` :107
-  - `smMsgs` :108
-  - `smDrops` :115
-  - `smPut` :120
-  - `smModel` :127
-  - `smBase` :143
-  - `smCount` :163
-  - `smFull` :164
-  - `smState` :166
-  - `smStatus` :172
-  - `smParts` :177
-  - `smPost` :184
+  - `smCard` :44
+  - `smLook` :75
+  - `smOne` :88
+  - `smCapture` :97
+  - `smFacts` :115
+  - `smMsgs` :116
+  - `smDrops` :123
+  - `smPut` :128
+  - `smModel` :135
+  - `smBase` :151
+  - `smCount` :171
+  - `smFull` :172
+  - `smState` :174
+  - `smStatus` :180
+  - `smParts` :185
+  - `smPost` :192
 
 ## server/21c-reads.js (337 lines)
   - `rdParse` :224
@@ -921,6 +922,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdStatus` :333
   - `rdProg` :334
   - `rdOut` :336
+
+## server/21d-exam.js (290 lines)
+  - `cxParse` :216
+  - `_cxSet` :228
+  - `cxSnap` :229
+  - `cxPut` :230
+  - `cxOf` :231
+  - `cxWrong` :232
+  - `cxOff` :234
+  - `cxSend` :236
+  - `cxCode` :239
+  - `cxOne` :246
+  - `cxDue` :250
+  - `cxRun` :251
+  - `cxProg` :275
+  - `cxStatus` :276
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1581,7 +1598,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :189
   - `stkAnswer` :191
 
-## answers/08-kp-glance.js (409 lines)
+## answers/08-kp-glance.js (414 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
@@ -1601,21 +1618,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glanceTwo` :212
   - `glanceClean` :213
   - `cardAsks` :254
-  - `cardGood` :260
-  - `vsQuery` :271
-  - `cmpNum` :281
-  - `kpCompare` :291
-  - `cmpRows` :297
-  - `prodCompare` :308
-  - `lyWords` :319
-  - `songAct` :320
-  - `svcLinks` :343
-  - `kpTrust` :368
-  - `kpGlance` :369
-  - `glMoney` :375
-  - `prodGlance` :377
-  - `srcGlance` :394
-  - `ldGlance` :399
+  - `glanceKind` :261
+  - `cardGood` :264
+  - `vsQuery` :276
+  - `cmpNum` :286
+  - `kpCompare` :296
+  - `cmpRows` :302
+  - `prodCompare` :313
+  - `lyWords` :324
+  - `songAct` :325
+  - `svcLinks` :348
+  - `kpTrust` :373
+  - `kpGlance` :374
+  - `glMoney` :380
+  - `prodGlance` :382
+  - `srcGlance` :399
+  - `ldGlance` :404
 
 ## answers/09-meaning.js (156 lines)
   - `meanFold` :9

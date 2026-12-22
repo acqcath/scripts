@@ -303,10 +303,10 @@ export const routes = [
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
       // task 69: the results hook's run for this search when there is one (prodBundle), so the card is the same either way
-      return jsonOut(await prodBundle(q, async () => {
+      return jsonOut(cxSend(await prodBundle(q, async () => {
         const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
         return { v, src, ld: ldFor(q) }; // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
-      }));
+      })));
     },
   },
   {
@@ -356,7 +356,7 @@ export const routes = [
     path: "/kp",
     async handler(req) {
       const sp = new URL(req.url).searchParams, q = qOf(sp), id = sp.get("id") || "";
-      return jsonOut({ kp: id ? await kpById(id) : await kpBundle(q, () => kpFor(q)) });
+      return jsonOut({ kp: cxSend(id ? await kpById(id) : await kpBundle(q, () => kpFor(q))) });
     },
   },
   {

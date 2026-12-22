@@ -40,13 +40,15 @@ export const smLeft = (m) => { smLoad(); return smReady() ? smAsks().filter(([q,
 
 // ----- the card the page would show for this answer -----
 // The page's own rules, on data (page/10 kpPass, vsPass, productPass): change them there, change them here.
-export const smCard = (q, results, kp0, prod, vs) => {
+// o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
+export const smCard = (q, results, kp0, prod, vs, o = {}) => {
+  const good = (g) => { const why = cardGood(g, q, "", o.off); if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
   const rs = (results || []).filter((r) => r && r.url), urls = rs.map((r) => r.url), text = rs.map((r) => `${stripT(r.title || "")} ${stripT(r.snippet || "")}`);
   const top5 = rs.slice(0, 5).map((r, i) => ({ url: r.url, text: text[i] }));
-  const out = (from, g) => { const c = g && glanceClean(g); return c && c.name && c.facts && c.facts.length ? { from, name: c.name, what: c.what || "", facts: c.facts.map((f) => [f.k, String(f.v)]) } : null; };
+  const out = (from, g) => { const c = g && glanceClean(g); return c && c.name && c.facts && c.facts.length ? { from, kind: glanceKind(g), name: c.name, what: c.what || "", facts: c.facts.map((f) => [f.k, String(f.v)]) } : null; };
   if (vsQuery(q)) {
     const c = vs && vs[0] && vs[1] ? kpCompare(vs[0], vs[1]) : null;
-    return c && vs.every((k) => kpAgree(k, top5, "")) ? { from: "vs", name: `${c.cols[0]} vs ${c.cols[1]}`, what: c.kind, facts: c.rows.map(([k, x, y]) => [k, `${c.cols[0]}: ${x}; ${c.cols[1]}: ${y}`]) } : null;
+    return c && vs.every((k) => kpAgree(k, top5, "")) ? { from: "vs", kind: c.kind, name: `${c.cols[0]} vs ${c.cols[1]}`, what: c.kind, facts: c.rows.map(([k, x, y]) => [k, `${c.cols[0]}: ${x}; ${c.cols[1]}: ${y}`]) } : null;
   }
   const kpg = (() => {
     if (!kp0) return null;
@@ -61,29 +63,35 @@ export const smCard = (q, results, kp0, prod, vs) => {
     const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : kpAgree(kp, top5, q));
     if (!agree || !namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return null;
     const g = kpGlance(kp, q, []);
-    return cardGood(g, q) ? null : g; // task 165: the page's own "good" check
+    return good(g) ? g : null; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);
   if (kpc) return kpc;
+  if (shapeOf(q) || filterSite(q)) return null; // productPass: a search of its own shape (recipe, site...) has no such card
   const j = prod || {}, p = j.src && j.src.name ? srcGlance(j.src, q) : prodShow(j.v) ? prodGlance(j.v, q) : j.ld ? ldGlance(j.ld, q) : null;
-  return p && namesIt(q, p.name, `${p.link || ""} ${p.what || ""}`) && !cardGood(p, q) ? out(j.src && j.src.name ? "src" : prodShow(j.v) ? "product" : "ld", p) : null;
+  return p && namesIt(q, p.name, `${p.link || ""} ${p.what || ""}`) && good(p) ? out(j.src && j.src.name ? "src" : prodShow(j.v) ? "product" : "ld", p) : null;
 };
-const smOne = async (q) => {
+// one public search on the PC, with the data its card is made from (task 170's exam uses it too)
+export const smLook = async (q) => {
   probeMark(q);
   const got = await (SM_SEARCH || measSearch)(q, "web");
   const all = got && got.status === 200 && got.j && Array.isArray(got.j.results) ? got.j.results : null;
   if (!all || all.length < 2) throw new Error(`search answered ${got ? got.status : 0}, ${all ? all.length : 0} results`);
-  // the very results today's box was asked with (the hook's own job), else the first 6 of the answer
-  const job = AIW.get(`${q}||`);
-  const rs = job && job.rs && job.rs.length ? job.rs : resIn({ r: all.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
   const vq = vsQuery(q);
   const [kp, prod, vs] = await Promise.all([
     vq ? null : kpBundle(q, () => kpFor(q)).catch(() => null),
     vq ? null : prodBundle(q, async () => got.j.ctProd || null).catch(() => null),
     vq ? Promise.all(vq.map((x) => kpFor(x).catch(() => null))) : null,
   ]);
+  return { all, kp, prod, vs };
+};
+const smOne = async (q) => {
+  const { all, kp, prod, vs } = await smLook(q);
+  // the very results today's box was asked with (the hook's own job), else the first 6 of the answer
+  const job = AIW.get(`${q}||`);
+  const rs = job && job.rs && job.rs.length ? job.rs : resIn({ r: all.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
   let card = null;
-  try { card = smCard(q, all, kp, prod, vs); } catch (e) { SM.err = `card: ${String((e && e.message) || e).slice(0, 80)}`; }
+  try { card = smCard(q, all, kp, prod, vs, { off: cxOff() }); } catch (e) { SM.err = `card: ${String((e && e.message) || e).slice(0, 80)}`; }
   SM.sets[q] = { rs: rs.map((r) => ({ t: r.t, s: r.s, u: r.u })), size: aiSize(q).k, card };
 };
 export const smCapture = async () => {
