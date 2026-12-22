@@ -27,6 +27,14 @@ test("speed: the hook's parts and the page's timings become p50/p90 per tab and 
   expect(S.quantile([], 0.5)).toBe(null);
 });
 
+test("speed (task 157): page start -> placeholder p50/p90, loads with none, and in-hand switches that still drew one", () => {
+  S.spdPage({ ty: "sk", dev: "pc", first: 900, load: 1600, ph: 120 });
+  S.spdPage({ ty: "sk", dev: "pc", first: 900, load: 1700, nph: 1 });
+  S.spdPage({ ty: "sk", dev: "pc", first: 80, hit: 1, hph: 0 });
+  S.spdPage({ ty: "sk", dev: "pc", first: 80, hit: 1, hph: 1 });
+  expect(S.spdStatus().pg["sk|pc"]).toMatchObject({ n: 4, hit: 2, hph: 1, nph: 1, ph: [120, 120] });
+});
+
 test("speed: the page's product ask joins the results hook's run for the same search instead of reading its pages again", async () => {
   let reads = 0;
   const prod = `<title>Quorvex Lamp 9</title><script type="application/ld+json">${JSON.stringify({ "@type": "Product", name: "Quorvex Lamp 9", brand: "Quorvex", offers: { price: "49.00", priceCurrency: "USD" } })}</script>`;

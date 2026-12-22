@@ -24,6 +24,9 @@ const cardCache = new Map();
 // a card that comes after that is kept for next time but not shown on this page
 let drawnFor = "";
 const markDrawn = () => {
+  // task 157: the first-paint copy goes once anything but a placeholder is in the list (results, an error, "no results")
+  const L = document.getElementById("results-list");
+  if (L && L.firstElementChild && !L.querySelector(".skeleton-results:not(.skeleton-results--more), .skeleton-image-grid")) sk0Drop();
   if (!document.querySelector("#results-list .result-item, #results-list .image-card, #results-list .video-card")) return;
   const k = searchId();
   if (drawnFor !== k) { drawnFor = k; spdMark("first"); }
@@ -42,7 +45,7 @@ const spdSend = () => {
   SPD.sent = true; clearTimeout(SPD.to);
   const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
   const th = spdTh();
-  const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, hph: t && t.hit && skShown === SPD.key ? 1 : 0, ph: SPD.nav && globalThis.__ctSK0 ? r(globalThis.__ctSK0) : null, nph: SPD.nav && !globalThis.__ctSK0 ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
   try { Object.assign(b, predFinal(SPD.q)); } catch {} // task 76: the skeleton's prediction vs the final page
   bridge("spd", {}, JSON.stringify(b)).catch(() => {});
 };

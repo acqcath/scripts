@@ -94,7 +94,11 @@ export const spdPage = (b) => {
   if (b.kpLate) o.kpLate++;
   if (b.noBox) o.noBox++;
   if (b.load != null) spdPush(o, "load", +b.load);
-  if (b.hit) { o.hit++; } else { for (const f of ["first", "box", "net", "e", "h", "kb"]) if (b[f] != null) spdPush(o, f, +b[f]); }
+  // task 157: ph = page start -> placeholder on screen (address-bar searches; the early listener's replay), nph = such
+  // searches with none (nothing kept yet for this tab and width), hph = switches with results in hand that drew one (0)
+  if (b.ph != null) spdPush(o, "ph", +b.ph);
+  if (b.nph) o.nph = (o.nph || 0) + 1;
+  if (b.hit) { o.hit++; if (b.hph) o.hph = (o.hph || 0) + 1; } else { for (const f of ["first", "box", "net", "e", "h", "kb"]) if (b[f] != null) spdPush(o, f, +b[f]); }
   spdPred(k, b);
   if (b.th != null) spdPush(o, "th", +b.th); // v243 (task 40): first screen's thumbnails, this search's p50 (cached searches too)
   try { ctrSave(); } catch {}

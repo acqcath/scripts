@@ -546,7 +546,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :168
   - `aiwStatus` :175
 
-## server/11-rank.js (749 lines)
+## server/11-rank.js (753 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -561,62 +561,62 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `spdPush` :79
   - `spdHook` :80
   - `spdPage` :89
-  - `spdPred` :108
-  - `predSum` :123
-  - `spdSum` :129
-  - `spdStatus` :130
-  - `rankSample` :136
-  - `rankWait` :137
-  - `dictDrop` :141
-  - `qOnlyDrop` :156
-  - `answerFirst` :162
-  - `globalThis.__ctResults` :174
-- **Video channels (v164)** :247
-  - `ytId` :255
-  - `chOf` :265
-  - `chWith` :278
-  - `chFor` :289
-- **Thin Web results look wider (v160)** :295
-  - `relaxQ` :304
-  - `aiOnTopic` :312
-  - `widen` :313
-- **Google's order leads (v153)** :343
-  - `queryIntent` :373
-  - `leadHost` :382
-  - `engPos` :383
-  - `siteName` :385
-  - `leadScore` :386
-  - `googleLead` :424
-  - `leadStatus` :438
-- **Engine health from your own searches (v152)** :440
-  - `engFailing` :446
-  - `engAdd` :447
-  - `engStatus` :461
-  - `ctResults` :467
-  - `siteOf` :479
-  - `onSite` :480
-  - `wikiSearch` :481
-  - `siteOnly` :487
-  - `ctResults0` :506
-  - `meanDrop` :572
-  - `meanCut` :585
-  - `kpMake` :594
-  - `kpbPut` :604
-  - `kpbPend` :609
-  - `kpbOpen` :614
-  - `kpBundle` :617
-  - `meanSeed` :628
-  - `meanKey` :629
-  - `meanFor` :630
-  - `meanQual` :645
-  - `globalThis.__ctQ` :659
-  - `globalThis.__ctPre` :662
-  - `fixWith` :678
-  - `prbPut` :690
-  - `prodBundle` :691
-  - `prodWith` :696
-  - `relBundle` :710
-  - `rankPart` :716
+  - `spdPred` :112
+  - `predSum` :127
+  - `spdSum` :133
+  - `spdStatus` :134
+  - `rankSample` :140
+  - `rankWait` :141
+  - `dictDrop` :145
+  - `qOnlyDrop` :160
+  - `answerFirst` :166
+  - `globalThis.__ctResults` :178
+- **Video channels (v164)** :251
+  - `ytId` :259
+  - `chOf` :269
+  - `chWith` :282
+  - `chFor` :293
+- **Thin Web results look wider (v160)** :299
+  - `relaxQ` :308
+  - `aiOnTopic` :316
+  - `widen` :317
+- **Google's order leads (v153)** :347
+  - `queryIntent` :377
+  - `leadHost` :386
+  - `engPos` :387
+  - `siteName` :389
+  - `leadScore` :390
+  - `googleLead` :428
+  - `leadStatus` :442
+- **Engine health from your own searches (v152)** :444
+  - `engFailing` :450
+  - `engAdd` :451
+  - `engStatus` :465
+  - `ctResults` :471
+  - `siteOf` :483
+  - `onSite` :484
+  - `wikiSearch` :485
+  - `siteOnly` :491
+  - `ctResults0` :510
+  - `meanDrop` :576
+  - `meanCut` :589
+  - `kpMake` :598
+  - `kpbPut` :608
+  - `kpbPend` :613
+  - `kpbOpen` :618
+  - `kpBundle` :621
+  - `meanSeed` :632
+  - `meanKey` :633
+  - `meanFor` :634
+  - `meanQual` :649
+  - `globalThis.__ctQ` :663
+  - `globalThis.__ctPre` :666
+  - `fixWith` :682
+  - `prbPut` :694
+  - `prodBundle` :695
+  - `prodWith` :700
+  - `relBundle` :714
+  - `rankPart` :720
 
 ## server/12-feed.js (153 lines)
 - **Status feed (v106)** :2
@@ -1024,27 +1024,27 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :472
   - `scan` :481
 
-## page/04-early.js (441 lines)
+## page/04-early.js (444 lines)
   - `bangFor` :5
   - `markDrawn` :26
-- **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :31
-  - `spdSend` :40
-  - `spdTh` :52
-  - `spdBoxBusy` :62
-  - `spdMark` :63
-  - `cmdShown` :86
-  - `glance` :87
-  - `cardCheck` :126
-  - `ask` :183
-  - `kpWith` :190
-  - `fixWith` :194
-  - `imPre` :198
-  - `ready` :205
-  - `earlyStart` :207
-  - `nearWord` :316
-  - `lower` :327
-  - `wordsOf` :328
-  - `extras` :330
+- **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :34
+  - `spdSend` :43
+  - `spdTh` :55
+  - `spdBoxBusy` :65
+  - `spdMark` :66
+  - `cmdShown` :89
+  - `glance` :90
+  - `cardCheck` :129
+  - `ask` :186
+  - `kpWith` :193
+  - `fixWith` :197
+  - `imPre` :201
+  - `ready` :208
+  - `earlyStart` :210
+  - `nearWord` :319
+  - `lower` :330
+  - `wordsOf` :331
+  - `extras` :333
 
 ## page/05-sites-tools.js (364 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1104,7 +1104,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctLog` :727
   - `globalThis.__ctRecBugs` :728
 
-## page/07-layout.js (367 lines)
+## page/07-layout.js (412 lines)
   - `topGap` :5
   - `gapSoon` :99
   - `gapSkip` :108
@@ -1118,17 +1118,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `skelShape` :150
   - `skelLearn` :179
   - `skelDefRows` :210
-  - `skel` :215
-- **Right expectations before anything loads (task 76; GATE.md v284)** :275
-  - `predGet` :281
-  - `predK` :282
-  - `predNote` :284
-  - `predTop` :285
-  - `predFinal` :294
-  - `frameAR` :320
-  - `picLoad` :325
-  - `thumbLoad` :347
-  - `noUsage` :359
+  - `sk0Key` :220
+  - `sk0Drop` :221
+  - `sk0Rec` :224
+  - `sk0Put` :225
+  - `skelHeld` :249
+  - `skel` :257
+- **Right expectations before anything loads (task 76; GATE.md v284)** :320
+  - `predGet` :326
+  - `predK` :327
+  - `predNote` :329
+  - `predTop` :330
+  - `predFinal` :339
+  - `frameAR` :365
+  - `picLoad` :370
+  - `thumbLoad` :392
+  - `noUsage` :404
 
 ## page/08-blocks.js (491 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
@@ -1631,9 +1636,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `each` :14
   - `cand` :24
 
-## inline.js (295 lines)
+## inline.js (300 lines)
   - `put` :12
-  - `cssTag` :115
+  - `cssTag` :120
 
 ## safeoff.js (150 lines)
   - `wikiHits` :45
@@ -1655,7 +1660,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (221 lines)
 
-## custom.css (1523 lines)
+## custom.css (1528 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1774,37 +1779,38 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Loading placeholders in the shape of what comes (script :1247
 - v258 (task 50, ⚑ 1796781129661 :1250
 - v237 ⚑ "loading screens not unified across all tabs" :1258
-- A picture tile's frame until its picture arrives (v269 :1268
-- v249 (task 55; Alex :1270
-- "Fixed" note (page/06 fixedNote) :1278
-- The tab row and the Tools fields under it always sit above the results for taps :1289
-- v161 :1292
-- v187 ⚑ (the user :1297
-- Settings page (v206, NEXT task 12) :1303
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1308
-- Top box :1311
-- v288 (task 24) :1321
-- task 85 :1324
-- Facts :1337
-- AI spot :1346
-- Meaning chips :1351
-- Box headings ("More from <site>", Discussions, Videos :1358
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1364
-- v212 (SNIPPETS 2026-12-06 picks) :1372
-- v222 :1377
-- ===== v229 (DESIGN :1384
-- headings :1393
-- titles :1395
-- the name line :1398
-- body :1401
-- meta :1405
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1408
-- v282 (task 42, SNIPPETS 4 :1456
-- Round 5 package card (task 85) :1459
-- Round 5 flight card (task 85) :1476
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1497
-- Task 139 (e) ⚑ "AI request failed" on a site :1517
-- (task 139 a) the quiet Show more has no fill :1521
+- Task 157 :1266
+- A picture tile's frame until its picture arrives (v269 :1273
+- v249 (task 55; Alex :1275
+- "Fixed" note (page/06 fixedNote) :1283
+- The tab row and the Tools fields under it always sit above the results for taps :1294
+- v161 :1297
+- v187 ⚑ (the user :1302
+- Settings page (v206, NEXT task 12) :1308
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1313
+- Top box :1316
+- v288 (task 24) :1326
+- task 85 :1329
+- Facts :1342
+- AI spot :1351
+- Meaning chips :1356
+- Box headings ("More from <site>", Discussions, Videos :1363
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1369
+- v212 (SNIPPETS 2026-12-06 picks) :1377
+- v222 :1382
+- ===== v229 (DESIGN :1389
+- headings :1398
+- titles :1400
+- the name line :1403
+- body :1406
+- meta :1410
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1413
+- v282 (task 42, SNIPPETS 4 :1461
+- Round 5 package card (task 85) :1464
+- Round 5 flight card (task 85) :1481
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1502
+- Task 139 (e) ⚑ "AI request failed" on a site :1522
+- (task 139 a) the quiet Show more has no fill :1526
 
 ## vision/app.py (449 lines)
   - `load` :23

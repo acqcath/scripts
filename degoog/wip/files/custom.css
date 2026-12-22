@@ -1263,6 +1263,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   background: linear-gradient(90deg, var(--bg-light) 25%, var(--bg-hover) 50%, var(--bg-light) 75%) !important;
   background-size: 200% 100% !important; animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
+/* Task 157: one sweep phase for a placeholder and its replay (--ct-skd = the document's time at the draw), so the
+   first-paint copy and the page's own one shimmer as one; #ct-sk0 = that copy (inline.js early listener), over the
+   page where the placeholder will be, out of the flow: nothing moves when it goes */
+:is(.ct-skb, .ct-skb-in, .ct-skt) { animation-delay: var(--ct-skd, 0s); }
+#ct-sk0 { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { :is(.ct-skb, .ct-skb-in, .ct-skt, .ct-ai-line, .skeleton-line) { animation: none; } }
 img.ct-ld { opacity: 0 !important; }
 /* A picture tile's frame until its picture arrives (v269: dropped on load, everywhere): the expected shape, picture whole inside */

@@ -1,5 +1,5 @@
-// clean-titles v399
-const CT_VER = "v399";
+// clean-titles v400
+const CT_VER = "v400";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3892,6 +3892,9 @@ const cardCache = new Map();
 // a card that comes after that is kept for next time but not shown on this page
 let drawnFor = "";
 const markDrawn = () => {
+  // task 157: the first-paint copy goes once anything but a placeholder is in the list (results, an error, "no results")
+  const L = document.getElementById("results-list");
+  if (L && L.firstElementChild && !L.querySelector(".skeleton-results:not(.skeleton-results--more), .skeleton-image-grid")) sk0Drop();
   if (!document.querySelector("#results-list .result-item, #results-list .image-card, #results-list .video-card")) return;
   const k = searchId();
   if (drawnFor !== k) { drawnFor = k; spdMark("first"); }
@@ -3910,7 +3913,7 @@ const spdSend = () => {
   SPD.sent = true; clearTimeout(SPD.to);
   const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
   const th = spdTh();
-  const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, hph: t && t.hit && skShown === SPD.key ? 1 : 0, ph: SPD.nav && globalThis.__ctSK0 ? r(globalThis.__ctSK0) : null, nph: SPD.nav && !globalThis.__ctSK0 ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
   try { Object.assign(b, predFinal(SPD.q)); } catch {} // task 76: the skeleton's prediction vs the final page
   bridge("spd", {}, JSON.stringify(b)).catch(() => {});
 };
@@ -5610,11 +5613,56 @@ const skelDefRows = (w) => {
   const c = Math.min(w, 704);
   return [{ h: 106, gap: 24, ut: 2, top: 0, b: [[0, 3, 16, 16, 8], [24, 6, Math.round(c * 0.2), 10, 4], [0, 32, Math.round(c * 0.68), 15, 4], [0, 64, Math.round(c * 0.96), 10, 4], [0, 86, Math.round(c * 0.74), 10, 4]] }];
 };
+// Task 157 (⚑ 1797713370864, Alex 2026-12-21): placeholders at the address bar's first paint, none on a switch whose
+// results are in hand. (1) Each drawn placeholder's boxes, where they sit on the page (first 1.2 screens), are kept per
+// tab|phone/PC|window width: the early listener (inline.js, top of <head>) replays them over the page at its first
+// paint, ~0.5 s before degoog's own script starts the search; absolutely placed, so nothing moves, and dropped as soon as
+// the real placeholder (or a result) is drawn here. Its paint time goes to the speed report (spd ph).
+const SK0 = "ct-skel0";
+const sk0Key = () => `${curType()}|${PHONE.matches ? "p" : "d"}|${innerWidth}`; // the exact window width: boxes are where they sat
+const sk0Drop = () => document.getElementById("ct-sk0")?.remove();
+// Read where it settled (what's above the list, e.g. the tab row's Tools fields or the top box's lines, comes in the
+// same moments): in the frame it's drawn and again 250 ms on, the later read winning
+const sk0Rec = (g) => { requestAnimationFrame(() => sk0Put(g)); setTimeout(() => sk0Put(g), 250); };
+const sk0Put = (g) => {
+  if (!g.isConnected || !g.dataset.ctSkel) return;
+  const out = [], H = innerHeight * 1.2;
+  for (const e of g.querySelectorAll(".ct-skb, .ct-skb-in, .ct-skt")) {
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.top > H) continue;
+    out.push([r.left + scrollX, r.top + scrollY, r.width, r.height, Math.min(r.height / 2, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0)].map((v) => Math.round(v * 10) / 10));
+    if (out.length >= 160) break;
+  }
+  if (out.length < 3) return;
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(SK0) || "{}") || {}; } catch {}
+  const k = sk0Key();
+  delete all[k];
+  all[k] = { b: out };
+  const ks = Object.keys(all);
+  for (const x of ks.slice(0, Math.max(0, ks.length - 12))) delete all[x];
+  try { localStorage.setItem(SK0, JSON.stringify(all)); } catch {}
+};
+// (2) A tab switch whose results are already in hand (the early listener's answer for this search and tab,
+// __ctHas): no placeholder at all; degoog's own stays invisible for the few ms until the results replace it (never
+// another tab's results, Alex 2026-12-21). Safety: not replaced within 400 ms = drawn after all.
+// (3) Not in hand: this tab's own placeholder at once (below), in the same frame degoog clears the old results.
+let skShown = "";
+const skelHeld = (g) => {
+  if (g.ctOut) return false;
+  const has = globalThis.__ctHas;
+  if (typeof has !== "function" || !has(curQ(), curType(), pageOf())) return false;
+  if (!g.ctHeld) { g.ctHeld = 1; setTimeout(() => { if (g.isConnected && !g.dataset.ctSkel) { g.ctOut = 1; skel(g); } }, 400); }
+  return true;
+};
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
 const skel = (root) => {
   for (const g of root.matches?.(".skeleton-results, .skeleton-image-grid") ? [root] : root.querySelectorAll?.(".skeleton-results, .skeleton-image-grid") || []) {
     if (g.dataset.ctSkel) continue;
+    if (!g.classList.contains("skeleton-results--more") && skelHeld(g)) continue;
     g.dataset.ctSkel = "1";
+    if (!g.classList.contains("skeleton-results--more")) { skShown = searchId(); g.style.setProperty("--ct-skd", `${-(performance.now() % 1600)}ms`); sk0Rec(g); }
+    sk0Drop();
     const w = g.clientWidth || document.getElementById("results-list")?.clientWidth || innerWidth;
     const t = skelGet()[skelKey(w)];
     if (g.classList.contains("skeleton-image-grid")) {
