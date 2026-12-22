@@ -1,4 +1,3 @@
-{"t":90,"v":"v330","c":"small","m":"sonnet-5-5","s":1796973559,"e":1796973915,"rel":193}
 {"t":87,"v":"v332","c":"normal","m":"opus-5-5","s":1796974422,"e":1796974877,"rel":193}
 {"t":92,"v":"v333","c":"normal","m":"sonnet-5-5","s":1796974329,"e":1796975250,"rel":237}
 {"t":91,"v":"v334","c":"normal","m":"sonnet-5-5","s":1796975351,"e":1796975998,"rel":397}
@@ -58,3 +57,4 @@
 {"t":137,"v":"v395","c":"normal","m":"opus-5-5","s":1797919949,"e":1797920503,"rel":239,"waits":[[1797920499,"another release",51]],"e0":17.0,"chk":1,"says":[[25.0,1.8]],"half":8.3,"why":"work took 4 min, usually 15 min"}
 {"t":156,"v":"v396","c":"small","m":"sonnet-5-5","s":1797920356,"e":1797920933,"rel":228,"waits":[],"e0":5.9,"chk":2,"says":[],"half":null,"why":"no stage stands out"}
 {"t":153,"v":"v397","c":"normal","m":"opus-5-5","s":1797919960,"e":1797921247,"rel":228,"waits":[],"e0":17.0,"chk":3,"says":[[25.0,15.3],[8.0,13.3]],"half":16.9,"why":"work took 18 min, usually 14 min; 2 failed release tries, check.sh failed 0x"}
+{"t":164,"v":"v398","c":"normal","m":"opus-5-5","s":1797919974,"e":1797921571,"rel":228,"waits":[],"e0":17.0,"chk":3,"says":[[60.0,21.1],[35.0,18.8]],"half":28.3,"why":"work took 23 min, usually 15 min; 3 failed release tries, check.sh failed 0x"}
