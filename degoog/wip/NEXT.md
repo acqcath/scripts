@@ -16,7 +16,7 @@
    (d) A kind's card shows only when the page-1 results clearly agree on the thing and its kind (most of the top 5 are about that same thing; titles/JSON-LD) AND the search names it (core namesIt); not clear -> the AI answer (task 42), never a guess.
    (e) Filled from structured data first (page JSON-LD/Wikidata), then the model reading the top results with every value checked against a page; may arrive after the results; failed sources retried with backoff; if both fail the slot shows the AI answer, so it is never empty and never another thing. Test: dbr10 and dbr12 show the same fields; the perfume search shows a product card; "golden gate height" leads with the height; a recorded set of 30 searches gets zero cards about another thing.
 137. [area: pcjob] Task 136 leftover: the PC job's Start-Lanes only SKIPS a needs-pc-tagged task (v366: counted as waiting). It should also RUN it on the PC itself (headless claude in the repo clone, same lane prompt, claim via lane.sh) once its prerequisites are met; build with a parse check, then drop the wait. Task 126 is the first needs-pc-tagged task. Parse check: `sh pscheck.sh` (task 138) does it here.
-32. [small] [area: pcjob] (parse check: `sh pscheck.sh`, task 138) Leftover of
+32. [claimed 2026-12-22 01:50:27] [small] [area: pcjob] (parse check: `sh pscheck.sh`, task 138) Leftover of
    task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
    there and in setup-autoupdate.ps1 that say notes show on degoog's page.
