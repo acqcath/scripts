@@ -1,5 +1,5 @@
-// clean-titles v412
-const CT_VER = "v412";
+// clean-titles v413
+const CT_VER = "v413";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -663,15 +663,6 @@ const qOnly = (q, text) => {
   if (!words.length || matchShare(words, text) > 0) return false;
   const frame = new Set(t.filter((w) => Q_FRAME.has(w) && w.length >= 3));
   return relToks(text).some((w) => frame.has(w));
-};
-// task 58 (b): a "why ..." / "what is <thing> named after" question's answer pages: the snippet states the answer ("named after",
-// "because", "the name came from") and names the thing. Server/11 answerFirst moves them above the generic pages.
-const ANS_WHY = /\b(?:because|named (?:after|for|by)|was named|is named|name (?:came|comes|was|is) from|the name (?:came|comes|derives|was|refers)|derives? (?:from|its)|derived from|comes from|came from|stands for|short for|so called|so-called|called (?:it|that) because|due to|the reason|origin of)\b/i;
-const answerAsk = (q) => { const t = relToks(q); return t.length >= 3 && (t[0] === "why" || (/^(?:what|whats|how)$/.test(t[0]) && t.some((w) => /^(?:called|named|name|stand|stands|origin)$/.test(w)))); };
-const answers = (q, title, snippet) => {
-  if (!answerAsk(q)) return false;
-  const words = relWords(q);
-  return words.length > 0 && matchShare(words, `${title || ""} ${snippet || ""}`) > 0 && ANS_WHY.test(String(snippet || ""));
 };
 // v229 (DESIGN.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
 // specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
@@ -2552,7 +2543,7 @@ const chance = (q) => {
   return null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses

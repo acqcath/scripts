@@ -661,15 +661,6 @@ export const qOnly = (q, text) => {
   const frame = new Set(t.filter((w) => Q_FRAME.has(w) && w.length >= 3));
   return relToks(text).some((w) => frame.has(w));
 };
-// task 58 (b): a "why ..." / "what is <thing> named after" question's answer pages: the snippet states the answer ("named after",
-// "because", "the name came from") and names the thing. Server/11 answerFirst moves them above the generic pages.
-const ANS_WHY = /\b(?:because|named (?:after|for|by)|was named|is named|name (?:came|comes|was|is) from|the name (?:came|comes|derives|was|refers)|derives? (?:from|its)|derived from|comes from|came from|stands for|short for|so called|so-called|called (?:it|that) because|due to|the reason|origin of)\b/i;
-export const answerAsk = (q) => { const t = relToks(q); return t.length >= 3 && (t[0] === "why" || (/^(?:what|whats|how)$/.test(t[0]) && t.some((w) => /^(?:called|named|name|stand|stands|origin)$/.test(w)))); };
-export const answers = (q, title, snippet) => {
-  if (!answerAsk(q)) return false;
-  const words = relWords(q);
-  return words.length > 0 && matchShare(words, `${title || ""} ${snippet || ""}`) > 0 && ANS_WHY.test(String(snippet || ""));
-};
 // v229 (DESIGN.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
 // specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
 // other ("dbr10 review" / "Yamaha DBR10"). A word or two in common is not naming it ("wearing sports goggles uncomfy"

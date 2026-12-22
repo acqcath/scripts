@@ -1629,7 +1629,7 @@ test("server: Images/Videos/News carry the default meaning pill's words (task 56
   expect(globalThis.__ctQ("something", { type: "images" })).toBe("something Beatles song");
 });
 
-test("v256 task 58: question-frame-only results dropped on every tab; answer pages before generic ones", async () => {
+test("v256 task 58: question-frame-only results dropped on every tab; the rest keep their order (task 169)", async () => {
   const srv = await import("../files/index.js");
   const q = "why is it called zorblex";
   const mk = (url, title, snippet, extra = {}) => ({ url, title, snippet, ...extra });
@@ -1645,9 +1645,7 @@ test("v256 task 58: question-frame-only results dropped on every tab; answer pag
   srv.qOnlyDrop(result, q);
   expect(result.results.length).toBe(4);
   expect(srv.QAN.drop).toBe(before + 2);
-  expect(srv.answerFirst(result, q)).toBe(true);
-  expect(result.results.map((r) => r.url)).toEqual(["https://en.wikipedia.org/wiki/Zorblex", "https://faq.example/zorblex-name", "https://zorblex.com/", "https://blog.example/what-is-zorblex"]);
-  expect(srv.answerFirst({ results: result.results.slice() }, "zorblex")).toBe(false);
+  expect(result.results.map((r) => r.url)).toEqual(["https://zorblex.com/", "https://blog.example/what-is-zorblex", "https://en.wikipedia.org/wiki/Zorblex", "https://faq.example/zorblex-name"]);
 });
 
 // v262 ⚑ (phone Images: no "Did you mean" where Web had one): the typo answer rides with the results on every tab,

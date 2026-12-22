@@ -31,7 +31,7 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Gap: none
 
 ### 4. Result order (Google's order leads)
-- Does: Google's (Startpage's) order leads; Prefer/Lower and a few leads (named site, answer pages) move results in tiers.
+- Does: Google's (Startpage's) order leads; Prefer/Lower and a few leads (named site) move results in tiers.
 - Always true: Prefer is bounded by leadScore; a nav site beats a Prefer; forum threads keep Google's order; the same input gives the same page.
 - Where: `files/server/11-rank.js :: googleLead` `files/server/19-same.js :: `
 - Guard: `test/server.test.js :: leadScore bounds Prefer` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run`
