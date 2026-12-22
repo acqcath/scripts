@@ -1824,6 +1824,29 @@ test("page task 86b: a site search's own site shows its other pages as sitelinks
   expect(errors).toEqual([]);
 });
 
+// ⚑ 1797707770454 (a site search: 6 sitelinks + "2 more pages" under one result): at most 3 sitelinks, then a
+// "Search <site>" box (the typed words, or the search, + site:<host>); the site's leftovers don't fold under it.
+test("page flag 1797707770454: a site search keeps 3 sitelinks + a Search <site> box, no own-site leftovers fold", async () => {
+  const mkr = (u, t, s) => ({ title: t, url: u, snippet: s, sources: ["bing", "startpage"] });
+  const pages = ["calculator", "scientific", "geometry", "matrix", "fourfunction", "testing", "practice", "art"];
+  const res = [mkr("https://www.desmos.com/", "Desmos | Let's learn together.", "Free graphing calculator and math tools."),
+    mkr("https://www.reddit.com/r/math/comments/abc/desmos_is_great/", "Desmos is great : r/math", "Thread about desmos."),
+    ...pages.map((p) => mkr(`https://www.desmos.com/${p}`, `Desmos | ${p[0].toUpperCase()}${p.slice(1)} page`, `The ${p} tool from desmos.`))];
+  const aiw = res.map((r) => [aiKeyT(r.url), { p: 0.97, best: null }]);
+  const { document, win, errors } = await run("desmos", { res, aiw });
+  expect([...document.querySelectorAll(".ct-sl .ct-sl-i")].map((a) => new URL(a.href).pathname)).toEqual(["/calculator", "/scientific", "/geometry"]);
+  const f = document.querySelector(".ct-sl .ct-slq");
+  expect(f).toBeTruthy();
+  expect(f.querySelector("input").placeholder).toBe("Search desmos.com");
+  expect([...document.querySelectorAll(".ct-fold")].map((x) => x.textContent).join(" ")).not.toMatch(/more page/);
+  let went = "";
+  Object.defineProperty(win, "location", { configurable: true, value: new Proxy({ href: "http://x/search?q=desmos" }, { set: (o, k, v) => { if (k === "href") went = v; o[k] = v; return true; } }) });
+  f.querySelector("input").value = "graph";
+  f.dispatchEvent(new win.Event("submit", { cancelable: true, bubbles: true }));
+  expect(new URL(went, "http://x").searchParams.get("q")).toBe("graph site:desmos.com");
+  expect(errors).toEqual([]);
+});
+
 // Round 5 dictionary card (task 85): our card from /dict on a search that asks about the word (only the word sent);
 // degoog's define plugin isn't asked while ours is coming or in hand; ours has none -> degoog's card, as before.
 const dictD = () => ({ w: "ephemeral", ipa: "/ɪˈfɛm(ə)ɹəl/", au: "En-us-ephemeral.ogg", syn: ["transient", "fleeting"],

@@ -1,5 +1,5 @@
-// clean-titles v400
-const CT_VER = "v400";
+// clean-titles v401
+const CT_VER = "v401";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3100,10 +3100,13 @@ const foldPass = () => {
     // pages as sitelinks is that site's entry; a "More from <shop>" box or a "N more from <shop>" pill with the shop's
     // icon under it read as the shop a second time. Its leftovers become a plain "N more pages" line inside that entry.
     const own = !f.sim && !!f.after.querySelector(".ct-sl");
+    // ⚑ 1797707770454: an entry with a "Search <site>" box reaches the rest of its own site from there, so that site's
+    // leftovers stay out (no "N more pages" under it); other sites folded under it (look-alikes) still fold
+    if (own && f.site !== "~alike" && f.after.querySelector(".ct-slq")) continue;
     const boxed = f.sim || own ? null : siteBox(f, els);
     if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
-    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : own ? `${els.length} more page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
+    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : own ? (f.site === "~alike" ? `${els.length} similar site${els.length > 1 ? "s" : ""}` : `${els.length} more page${els.length > 1 ? "s" : ""}`) : `${els.length} more from ${f.label || f.site}`;
     const b = mk("button", "ct-fold-b", label);
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
@@ -5814,6 +5817,19 @@ const noUsage = (root) => {
 // ----- page/08-blocks.js: sitelinks, forums, videos, top stories -----
 // Each step runs on its own: one error can't stop the others (errors go to the browser console)
 // ===== Sitelinks, Discussions and forums, Videos, Top stories =====
+// "Search <site>" under a site search's sitelinks: the typed words (or the search itself) + site:<host>, a normal search
+const slSearch = (host) => {
+  const f = mk("form", "ct-slq"); f.setAttribute("role", "search");
+  const i = mk("input", "ct-slq-in"); i.type = "search"; i.name = "ct-slq"; i.placeholder = `Search ${host}`; i.setAttribute("aria-label", `Search ${host}`); i.enterKeyHint = "search";
+  const b = mk("button", "ct-slq-go"); b.type = "submit"; b.setAttribute("aria-label", "Search"); b.append(mk("span", "ct-slq-ic"));
+  f.append(i, b);
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = `${i.value.trim() || curQ()} site:${host}`;
+    try { const u = new URL(location.href); u.searchParams.set("q", q); u.searchParams.delete("page"); location.href = u.pathname + u.search; } catch { location.href = `?q=${encodeURIComponent(q)}`; }
+  });
+  return f;
+};
 // Built from the results already on the page (endless-scroll pages too), so they cost nothing: nothing is shown twice,
 // nothing is lost (the per-site limit hides extra pages; these put them back to use), and each box sits where its
 // best result ranked. Only Top stories asks for more, and only when the results themselves look like news.
@@ -6107,6 +6123,7 @@ const groups = () => {
   // check against the result below: the AI scored all 30 'desmos' results 0.97-1.0, so "fits better than what it
   // pushes down" dropped them and the site's pages became one "N more from desmos.com" line. They are what a site
   // search asks for. Pages the answer AI folded as off-topic stay out.
+  const SL_MAX = 3;
   const navS = LP && LP.key === key && LP.ctx && LP.ctx.navSite;
   const onNav = (r) => !!navS && !!r && (r.h === navS || r.h.endsWith(`.${navS}`));
   const navRow = navS ? rows.find((r) => shown(r.el) && onNav(r) && !r.video && !r.forum && !r.el.dataset.ctUnrel) : null;
@@ -6115,10 +6132,13 @@ const groups = () => {
   if (SHOW.sl && !slH.video && !slH.forum && !painted(G.sl || slH.el)) {
     const base = slH.href.split("#")[0];
     const same = rows.filter((r) => r !== slH && (navRow ? onNav(r) && !r.el.dataset.ctUnrel : r.h === slH.h) && !used(r.el) && !r.video && !r.forum && r.href.split("#")[0] !== base);
-    const have = G.sl ? G.sl.children.length : 0;
-    // each sitelink is worth its place only if it fits better than the result it pushes down (no AI: up to 4)
+    const have = G.sl ? G.sl.querySelectorAll(".ct-sl-i").length : 0;
+    // each sitelink is worth its place only if it fits better than the result it pushes down (no AI: up to SL_MAX)
+    // ⚑ 1797707770454 ('dkms': 6 sitelinks + 2 more under one result, "keep three and then have a thing where it
+    // searches just based on that website alone"): at most 3 everywhere; a site search also gets a "Search <site>" box
+    // under them (Bing's and Google's sitelinks search box), which reaches the rest of the site's pages
     const below = rows.find((r) => r !== slH && shown(r.el) && !same.includes(r));
-    const keep = !same.length ? [] : navRow ? same.slice(0, Math.max(0, 6 - have)) : CT.blockPick(same, 1, below && typeof below.ai === "number" ? below.ai : null, 4 - have, 0);
+    const keep = !same.length ? [] : navRow ? same.slice(0, Math.max(0, SL_MAX - have)) : CT.blockPick(same, 1, below && typeof below.ai === "number" ? below.ai : null, SL_MAX - have, 0);
     if (keep.length && (G.sl || keep.length >= 2)) {
       if (!G.sl) { G.sl = fadeIn(mk("div", "ct-sl")); slH.el.querySelector(".result-body")?.append(G.sl); }
       const brand = slH.title.split(/\s[-|·:–—]\s/).pop();
@@ -6127,9 +6147,10 @@ const groups = () => {
         const t = r.title.split(/\s[-|·:–—]\s/).filter((x) => x !== brand).join(" - ") || r.title;
         a.append(mk("span", "ct-sl-t", t));
         if (r.snippet) a.append(mk("span", "ct-sl-d", r.snippet));
-        G.sl.append(a);
+        (G.sl.querySelector(".ct-slq") ? G.sl.querySelector(".ct-slq").before(a) : G.sl.append(a));
         r.el.classList.add("ct-grouped");
       }
+      if (navRow && !G.sl.querySelector(".ct-slq") && !/(^|\s)site:/i.test(curQ())) G.sl.append(slSearch(navS));
     }
   }
   // 2+ of a kind become one box, placed where the first of them ranked (the top result stays a normal result, but a

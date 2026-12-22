@@ -6,6 +6,7 @@ still had it: `git show <ref>:degoog/wip/files/<file>`, or revert the cutting co
 
 | Cut in | What it did | Why | Restore from |
 |---|---|---|---|
+| v401 | Sitelinks up to 6 on a site search (4 otherwise), and that site's leftover pages as an "N more pages" line inside its entry | ⚑ 1797707770454: too many under one result; now 3 + a "Search <site>" box that reaches the rest | d84d0d5 files/page/08-blocks.js (`6 - have`, `4 - have`), files/page/02-list.js `own` fold |
 | v222 | One fixed top-box height (152 px card, 176 px AI spot), so results always started at the same spot | it left blank space under short answers (Alex: "why does the snippet format allow blank space") | 4162d9d files/custom.css; page/09-answers.js |
 | v222 | "AI summary unavailable" / "AI not ready yet" left in the top box when nothing could be shown (still said after your own ✦ tap on a facts card) | nothing to show = no box | 4162d9d page/09-answers.js `snipAI`, custom.css `.ct-ai-err` |
 | v218 | Probe searches (v205): 48 fixed public searches a day run on the server at idle, counted apart (`blk.pr`, `rk.pr`) so data waits didn't need Alex's searching | GATE v205 kill signal: probe and real rates 31 points apart (`blk.altP` 6/13 vs 5/33); the waits they fed are closed | set `PROBE_DAY` back to 48 in files/server/16-probe.js |
