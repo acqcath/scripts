@@ -88,6 +88,22 @@ def bs_rows(bs):
     return [cut(f"?? ⚑{x.get('id')}" + (f" [{x['kind']}]" if x.get("kind") else "") + ": " + (str(x.get("note") or "").strip() or "(no note)"), 340)
             for x in (bs if isinstance(bs, list) else []) if isinstance(x, dict)]
 
+# Task 168: reports a reports chat could not finish (blocked, no answer, no trace 60 min after the send) come in the feed's
+# `st` (id, kind, note only). Each not yet queued (no ⚑id in NEXT.md) or handled (no key in fixed.json, both at main)
+# prints with the lane.sh add line control runs; the task is [needs: pc] so the lane reads the full report through the
+# PC (degoog's flags store there), never through a public post.
+def st_rows(st, next_txt="", fixed_txt=""):
+    out = []
+    for x in (st if isinstance(st, list) else []):
+        if not isinstance(x, dict) or not str(x.get("id", "")).isdigit(): continue
+        i = str(x["id"])
+        if re.search(rf"⚑{i}(?!\d)", next_txt or "") or re.search(rf'"{i}"\s*:', fixed_txt or ""): continue
+        note = re.sub(r"[\"`$\\]", "'", " ".join(str(x.get("note") or "").split()))[:200] or "(no note)"
+        kind = f" [{x['kind']}]" if re.fullmatch(r"[a-z]{1,12}", str(x.get("kind") or "")) else ""
+        out.append(f"!? ⚑{i}{kind}: {note} -> sh degoog/wip/lane.sh add \"[needs: pc] ⚑{i}{kind} stuck report: {note}. "
+                   f"Full report: on the PC (degoog's flags store), never a public post; handled = {i} in files/fixed.json\"")
+    return out
+
 def pc():
     # task 111 (audit B2): the feed is public, so only posts signed by the PC's pinned key (FEED-PUB.md) are believed
     try:
@@ -113,6 +129,7 @@ def pc():
            "updateIssue: " + (cut(str(b.get("issue")), 300) if b.get("issue") else "none")]
     if b.get("post"): out.append("post: " + cut(str(b["post"]), 200))
     out += bs_rows(b.get("bs"))
+    out += st_rows(b.get("st"), git("show", "origin/main:degoog/wip/NEXT.md").stdout, git("show", "origin/main:degoog/wip/files/fixed.json").stdout)
     out += ["measuring job " + p for p in E.probes(b.get("prog"), posts[-1][0], time.time())]
     d = job_stale(b, posts[-1][0])
     return ([d] if d else []) + out
@@ -136,6 +153,9 @@ def main():
         if k == "Needs Alex": rows = [l for l in pcl if l.startswith("!! ")] + rows   # task 138: a dead PC job shows on top
         if k == "Brainstorm for Alex": rows = [l[3:] for l in pcl if l.startswith("?? ")] + rows   # task 153: from the feed
         out += [f"## {k}"] + (rows or ["none"])
+        if k == "Needs Alex":
+            st = [l[3:] for l in pcl if l.startswith("!? ")]
+            if st: out += ["## Stuck reports: add as tasks now"] + st
     now, log = time.time(), S.lane_log(sec.get("Lane log", []))
     opens = S.tasks(sec.get("Open", []))
     alive = S.live_claims(opens)
@@ -160,7 +180,7 @@ def main():
     if waiting: out.append("Waiting on data: " + ", ".join(waiting))
     out += ["## Since last control reply" + (" (no mark yet: newest only)" if old is None else "")]
     out += shipped(sec.get("Lane log", []), old) or ["nothing"]
-    out += ["## PC"] + [l for l in pcl if not l.startswith("?? ")]
+    out += ["## PC"] + [l for l in pcl if not l.startswith(("?? ", "!? "))]
     print("\n".join(out))
     if not peek and head:
         p = git("push", "-q", "origin", f"{head}:refs/heads/{SEEN}")

@@ -231,3 +231,30 @@ test("task 137: needs-pc tasks run on the PC, not in the cloud", () => {
   expect(e).toMatch(/GIT_TERMINAL_PROMPT = '0'/);
   expect(body(src, "PcLane-Live")).toMatch(/TotalHours -ge 6/);
 });
+
+// task 168: a reports chat never raises a card and its work is never dropped: blocked / no answer / no trace after
+// 60 min = its ids go to control (server ?stuck=, feed st) and the chat is retired; nothing changes a permission mode
+test("stuck reports go to control and retire the chat, never a card", () => {
+  const core = body(src, "SendReportsCore"), send = body(src, "Send-ToSession");
+  expect(send).toMatch(/reply = .*\$j\.result/);
+  expect(send).toMatch(/killed = \[bool\]\$killed/);
+  expect(core).toMatch(/Check-Pending \$c/);
+  // checked before the "nothing waiting" return, so a quiet day still finds old sends
+  expect(core.indexOf("Check-Pending $c")).toBeLessThan(core.indexOf("if (-not $w.n -or -not $w.send) { return }"));
+  expect(core).toMatch(/if \(\$r\.killed\) \{ [^\n]*sent=1[^\n]*Mark-Stuck \$c \$ids \$id/);
+  expect(core).toMatch(/\$r\.reply -match '\^\\W\*blocked'\) \{ [^\n]*Mark-Stuck \$c \$ids \$id/);
+  expect(core).toMatch(/Add-Content -Path \$pendF -Value "\$\(\[DateTimeOffset\]::UtcNow\.ToUnixTimeSeconds\(\)\) \$id \$ids"; Wake-At \(Get-Date\)\.AddMinutes\(61\)/);
+  const cp = body(src, "Check-Pending");
+  expect(cp).toMatch(/-lt 3600/);
+  expect(cp).toMatch(/Read-Main 'degoog\/wip\/files\/fixed\.json'/);
+  expect(cp).toMatch(/Get-NextMd/);
+  expect(cp).toMatch(/if \(\$null -eq \$u\) \{ \$keep \+= \$l; continue \}/); // main unreadable: never marked stuck blind
+  const ms = body(src, "Mark-Stuck");
+  expect(ms).toMatch(/Bridge \$c flags "stuck=\$ids"/);
+  expect(ms).toMatch(/Retire-Reports \$sid/);
+  expect(body(src, "Retire-Reports")).toMatch(/reports-session-retired\.txt/);
+  const ui = body(src, "Untraced-Ids");
+  expect(ui).toMatch(/fixed\.json|\$fixedTxt -notmatch/);
+  expect(ui).toMatch(/\$nextTxt -notmatch "⚑\$_\(\?!\\d\)"/);
+  for (const t of [cp, ms, ui, body(src, "Retire-Reports"), send, body(src, "New-ReportsSession")]) expect(t).not.toMatch(/permission-mode|dangerously|add_repo/i);
+});

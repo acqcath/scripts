@@ -66,5 +66,12 @@ bs = ctl.bs_rows([{"id": 17, "kind": "looks", "note": "logo  too big"}, {"id": 1
 assert bs == ["?? ⚑17 [looks]: logo too big", "?? ⚑18: (no note)"], bs
 assert ctl.bs_rows(None) == [] and len(ctl.bs_rows([{"id": 1, "note": "x" * 900}])[0]) <= 340
 
+# task 168: stuck reports (feed `st`) print with the lane.sh add line, until queued (⚑id in NEXT.md) or handled (fixed.json)
+st = ctl.st_rows([{"id": 21, "kind": "looks", "note": 'logo "big" $x'}, {"id": 22, "note": ""}, {"id": 23}, {"id": "x"}, "junk"],
+                 "- 24. [needs: pc] ⚑23 stuck report", '{"22": "-"}')
+assert len(st) == 1 and st[0].startswith("!? ⚑21 [looks]: logo 'big' 'x -> sh degoog/wip/lane.sh add \"[needs: pc] ⚑21 [looks] stuck report"), st
+assert st[0].count('"') == 2 and "fixed.json" in st[0], st
+assert ctl.st_rows([{"id": 2}], "⚑21", "")[0].startswith("!? ⚑2: (no note)") and ctl.st_rows(None) == []
+
 assert os.path.getsize(os.path.join(here, "..", "CONTROL.md")) < 3500, "CONTROL.md grew: move detail to CONTROL-MORE.md"
 print("ctl ok")

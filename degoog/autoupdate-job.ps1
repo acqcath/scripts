@@ -173,7 +173,8 @@ function Send-ToSession($id, $text, $waitMs = 1200000) {
   $j = $null; foreach ($l in ($res -split "`n")) { if ($l.Trim().StartsWith('{')) { try { $j = $l | ConvertFrom-Json } catch {} } }
   # claude -p --output-format json ends with {type: result, is_error: false, ...}; ok kept for other outputs
   $cost = $null; if ($j -and $null -ne $j.total_cost_usd) { try { $cost = [double]$j.total_cost_usd } catch {} }
-  return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim(); cost = $cost }
+  # task 168: reply = the chat's final words ('blocked: push' = it could not finish), killed = no answer in time
+  return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim(); cost = $cost; reply = $(if ($j -and $null -ne $j.result) { [string]$j.result } else { '' }); killed = [bool]$killed }
 }
 function Short($t) { $t = ([string]$t).Trim() -replace '\s+', ' '; if ($t.Length -gt 240) { $t.Substring(0, 240) + '...' } elseif ($t) { $t } else { '(empty)' } }
 # Fresh chat or carry on (see SendReportsCore): $null = keep the session, else why it goes. $n = sends so far to $id.
@@ -214,6 +215,46 @@ function Bridge($c, $route, $qs = '') {
   }
   [pscustomobject]@{ out = $out; err = $err }
 }
+# Task 168 (Alex 2026-12-22: a reports chat "better not ask ... it better not just give up either"): a reports chat never
+# raises a card (QUICKSTART "Push access") and its work is never dropped. A send whose chat ends 'blocked...', gives no
+# answer in time, or leaves no trace of its ids 60 min later (no key in files/fixed.json, no ⚑id in NEXT.md, both read
+# at main) = those ids are stuck: marked on the server (?stuck=, feed `st`: id, kind, note only), shown by ctl.sh as
+# "Stuck reports: add as tasks now", and the chat is retired so the next report gets a fresh one. Never a permission
+# mode change or a way around a card. reports-pending.txt: one line per good send, "<unix s> <session> <ids>".
+$pendF = Join-Path $dir 'reports-pending.txt'
+# ids (comma list) with no trace in fixed.json's text or NEXT.md's text, as a comma list ('' = all traced);
+# $null = a file unreadable (decided on a later wake)
+function Untraced-Ids($ids, $fixedTxt, $nextTxt) {
+  if ($null -eq $fixedTxt -or $null -eq $nextTxt) { return $null }
+  [string]((@(([string]$ids -split ',') | Where-Object { $_ -match '^\d+$' -and $fixedTxt -notmatch "`"$_`"\s*:" -and $nextTxt -notmatch "⚑$_(?!\d)" })) -join ',')
+}
+function Retire-Reports($sid) {
+  if ($sid -notmatch "^$sessRe$") { return }
+  $rf0 = Join-Path $dir 'reports-session-retired.txt'
+  $r0 = @(if (Test-Path $rf0) { Get-Content $rf0 | ForEach-Object { $_.Trim() } | Where-Object { $_ } })
+  if ($r0 -notcontains $sid) { Set-Content -Path $rf0 -Value (@($r0) + $sid | Select-Object -Last 50) }
+  if ((Test-Path $sessF) -and (Get-Content $sessF -Raw).Trim() -eq $sid) { Remove-Item $sessF -ErrorAction SilentlyContinue }
+}
+function Mark-Stuck($c, $ids, $sid, $why) {
+  $ids = (@(([string]$ids) -split ',') | Where-Object { $_ -match '^\d+$' -and $_ -ne '0' }) -join ','
+  if (-not $ids) { return }
+  $null = Bridge $c flags "stuck=$ids"
+  Retire-Reports $sid
+  Lane-Log "reports $ids stuck ($why) in $sid`: sent to control (feed st), chat retired"
+}
+function Check-Pending($c) {
+  if (-not (Test-Path $pendF)) { return }
+  $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); $keep = @(); $fx = $null; $nx = $null; $read = $false
+  foreach ($l in @(Get-Content $pendF | Where-Object { $_.Trim() })) {
+    $p = $l.Trim() -split ' '
+    if ($p.Count -lt 3 -or $now - [long]$p[0] -lt 3600) { if ($p.Count -ge 3) { $keep += $l; Wake-At ([DateTimeOffset]::FromUnixTimeSeconds([long]$p[0] + 3660).LocalDateTime) }; continue }
+    if (-not $read) { $fx = Read-Main 'degoog/wip/files/fixed.json'; $nx = Get-NextMd; if ($nx -eq '') { $nx = $null }; $read = $true }
+    $u = Untraced-Ids $p[2] $fx $nx
+    if ($null -eq $u) { $keep += $l; continue }   # main unreadable now: looked at again on the next wake
+    if ($u) { Mark-Stuck $c $u $p[1] 'no trace in fixed.json or NEXT.md 60 min after the send' }
+  }
+  if ($keep.Count) { Set-Content -Path $pendF -Value $keep } else { Remove-Item $pendF -ErrorAction SilentlyContinue }
+}
 function SendReportsCore {
   # every failure is logged AND shown on degoog's /status (job.failed), so a check from the phone or Mac sees it (v106);
   # no " or \ in it: Windows PowerShell mangles those in arguments to programs
@@ -221,6 +262,7 @@ function SendReportsCore {
   try {
     $c = Get-Degoog
     if (-not $c) { Log "$(Get-Date -Format s) reports check: no degoog container found (engine $(if ($ctPodman) { 'podman' } else { 'docker' }))"; return }
+    try { Check-Pending $c } catch { Log "$(Get-Date -Format s) stuck-reports check: $($_.Exception.Message)" }
     # stdout is the reply; stderr (engine warnings, bun errors) kept apart so it can't spoil the JSON, logged on failure
     $br = Bridge $c flags 'prompt=1'; $raw = $br.out
     $w = $null; try { $w = $raw | ConvertFrom-Json -ErrorAction Stop } catch {}
@@ -294,9 +336,13 @@ function SendReportsCore {
     $r = Send-ToSession $id $w.prompt
     # archived or deleted session: start a new standing one and send there
     if (-not $r.ok -and $r.text -match 'not found|archived') { Set-Content -Path $deadF -Value $id; Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
+    # only what this prompt carried is marked sent (a ⚑ saved meanwhile, or one left out to fit, goes next)
+    $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
+    # task 168: no answer in time = the chat may still be stuck on something: its ids go to control, it is retired
+    if ($r.killed) { $null = Bridge $c flags "sent=1&ids=$ids&issue=$iss&cost="; Mark-Stuck $c $ids $id 'no answer in 20 min'; return }
     if ($r.ok) {
-      # only what this prompt carried is marked sent (a ⚑ saved meanwhile, or one left out to fit, goes next)
-      $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
+      if ($r.reply -match '^\W*blocked') { $null = Bridge $c flags "sent=1&ids=$ids&issue=$iss&cost="; Mark-Stuck $c $ids $id "final reply: $(Short $r.reply)"; return }
+      if ($ids -ne '0') { Add-Content -Path $pendF -Value "$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) $id $ids"; Wake-At (Get-Date).AddMinutes(61) }
       # the send's cost goes to /status (job.cost; job.chars = its prompt size, known to the server)
       $cArg = if ($null -ne $r.cost) { $r.cost.ToString([Globalization.CultureInfo]::InvariantCulture) } else { '' }
       $mk = (Bridge $c flags "sent=1&ids=$ids&issue=$iss&cost=$cArg").out
