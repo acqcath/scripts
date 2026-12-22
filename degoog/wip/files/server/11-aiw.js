@@ -109,6 +109,8 @@ const aiwRun = async (job) => {
     else {
       job.why = r.why;
       if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
+      // v404: model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
+      else if (r.why === "http 503" && job.mine && !job.w503 && !a) { job.w503 = true; const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + 1; if (await visChatReady()) { k--; job.retry = false; } else rw[r.why] = (rw[r.why] || 0) + 1; }
       else if (job.mine) { // v332 (task 87): why asks fail (v331 feed: retry on 31 of 70 answers, reasons unknown)
         const w = r.why === "AbortError" ? (r.got ? "stall" : "nofirst") : String(r.why || "?").slice(0, 24), rw = aiwS().rw;
         rw[w] = (rw[w] || 0) + 1;

@@ -146,3 +146,25 @@ test("aiwWhy: a number is not grounded by a longer number containing it (U2)", (
   expect(S.aiwWhy("It has 30 rooms.", hay)).toBe("n:30");
   expect(S.aiwWhy("It was built in 2030.", hay)).toBe("");
 });
+
+test("aiw v404: /chat 503 (model loading or parked) = wait for the model, unpark it, then answer (never Couldn't write)", async () => {
+  let health = 0, unpark = 0, chats = 0;
+  const srv = Bun.serve({ port: 0, async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/health") { health++; return Response.json({ chat_state: health < 3 ? "parked" : "ok" }); }
+    if (u.pathname === "/chat/park") { unpark++; return Response.json({ chat_state: "loading" }); }
+    chats++;
+    if (chats <= 2) return Response.json({ error: "chat parked" }, { status: 503 });
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ start(c) { c.enqueue(enc.encode(JSON.stringify({ d: "The Golden Gate Bridge opened in 1937." }) + "\n")); c.enqueue(enc.encode(JSON.stringify({ end: 1, model: "fake" }) + "\n")); c.close(); } }));
+  } });
+  S._setVis(`http://localhost:${srv.port}`);
+  const b = { q: "golden gate bridge opening year parked", r: rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.x).toBeFalsy();
+  expect(p.t).toContain("1937");
+  expect(unpark).toBe(1);
+  srv.stop(true);
+  S._setVis("http://ct-vision:8077");
+}, 15000);
