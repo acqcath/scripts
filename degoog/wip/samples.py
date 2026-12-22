@@ -3,16 +3,17 @@ signed posts on the -stats topic (kept 12 h, posted again every 11 h for a week)
   python3 samples.py            status line + every search: its card and each model's two answers
   python3 samples.py mercury    the searches holding that word, with the 6 results the models saw
   python3 samples.py --reads    task 162: how well each bigger model read the ~200 fixed searches, and every miss (server/21c-reads.js)
+  python3 samples.py --means    task 158: 12 multi-meaning names, each real result with its closest meaning (server/21d-means.js; add a name for one, --json for every cosine)
   python3 samples.py --json     the raw data
 a = today's box prompt, b = the glance prompt (with the card's checked facts). "dropped" = what the box's check would hide."""
 import base64, gzip, json, sys
 import status as S
 
-def sets(posts):
+def sets(posts, key="sm"):
     """newest complete set of parts among [(ts, body)], or None"""
     by = {}
     for _, b in posts:
-        if isinstance(b, dict) and b.get("sm") and b.get("z"): by.setdefault((b["sm"], b["of"]), {})[b["i"]] = b["z"]
+        if isinstance(b, dict) and b.get(key) and b.get("z"): by.setdefault((b[key], b["of"]), {})[b["i"]] = b["z"]
     for (sm, of), p in sorted(by.items(), reverse=True):
         if len(p) == of: return json.loads(gzip.decompress(base64.b64decode("".join(p[i] for i in range(1, of + 1)))))
     return None
@@ -45,8 +46,23 @@ def reads(d):
         L += [f"- [{w}] {q} -> key: {s} ({k}); said: {x}" for q, s, k, x, w in sorted(r["miss"], key=lambda m: "BROKE" not in m[4])]
     return "\n".join(L)
 
+def means(d, only=""):
+    L = [f"meanings {d['at'][:16]} UTC; per result: tab, WOULD DROP = today's filter; then, for today's instruction (a) and the task one (b): closest meaning (or name / kind), its cosine x 1000, the gap to the next meaning"]
+    for q, s in d["sets"].items():
+        if only and only != q: continue
+        n, m = len(s["alts"]), [f"m{i}" for i in range(len(s["alts"]))] + ["name"] + ["kind: " + k for k in d["kinds"]]
+        L += ["", f"## {q}  (vectors {s['ms']} ms)"] + [f"  m{i} {c} = {w} ({t})" for i, (_, t, w, c) in enumerate(s["alts"])]
+        def top(v):
+            o = sorted(range(len(v)), key=lambda i: -v[i]); b = sorted(v[:n], reverse=True)
+            return f"{m[o[0]]} {v[o[0]]}, best m{v.index(b[0])} {b[0]} gap {b[0] - b[1]}"
+        L += [f"- {r['k']}{' WOULD DROP' if r.get('x') else ''} a[{top(s['a'][i])}] b[{top(s['b'][i])}] {r['t']} | {r['s']} | {r['u']}" for i, r in enumerate(s["rs"])]
+    return "\n".join(L)
+
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if a[:1] == ["--means"]:
+        d = sets(S.msgs(S.STATS, S.TOPIC + "-stats"), "mn")
+        sys.exit(print(json.dumps(d) if a[1:] == ["--json"] else means(d, " ".join(a[1:]))) if d else "no complete set in the last 12 h (state: probe.m158 on the feed)")
     d = sets(S.msgs(S.STATS, S.TOPIC + "-stats"))
     if not d: sys.exit("no complete set of samples in the last 12 h (state: probe.m154 on the feed: python3 status.py, or the feed line in QUICKSTART 'Fast paths')")
     print(json.dumps(d) if a[:1] == ["--json"] else reads(d) if a[:1] == ["--reads"] else show(d, " ".join(a)))

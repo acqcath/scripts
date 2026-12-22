@@ -105,8 +105,8 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 ### 13. Meaning switcher
 - Does: a row at the top of every tab to switch between meanings of an ambiguous search.
 - Always true: items are named exactly the search and have an English Wikipedia article; after a tap the same row stays.
-- Where: `files/page/04-early.js :: ` `files/answers/09-meaning.js :: `
-- Guard: `test/page.test.js :: meaning switcher at the top on every tab` `test/server.test.js :: meaning switcher data`
+- Where: `files/page/04-early.js :: ` `files/answers/09-meaning.js :: ` `files/server/21d-means.js :: MN_Q`
+- Guard: `test/page.test.js :: meaning switcher at the top on every tab` `test/server.test.js :: meaning switcher data` `test/means.test.js :: m158`
 - Gap: none
 
 ## Tabs
