@@ -5,6 +5,8 @@
 #   build    build.py rebuilds the generated files (files/index.js, ct-page*.js, MAP.md) + patch_installer.py (install.ps1)
 #   tests    bun test (every test/*.test.js). Skips are counted: only the ones that need Alex's private rec/ may skip, and the
 #            count is printed; any other skip, or a skip total that differs from the rec-only tests, fails (audit M4: silent skips)
+#            --isolate: every test file starts clean (GitHub reads the files in another order; gallery.test.js left state that
+#            failed three page tests there and hid here, 2026-12-22)
 #   checks   test/lane_check.sh, release_check.sh, lanecost_check.py, ctl_check.py, est_check.py  (chat_check/embed_check need torch + a model stack: they stay manual, QUICKSTART)
 #   consist  test/consistency_check.py: a comment/doc naming a removed function or route, a route with no caller
 #   render   headless phone 390 + PC 1280: Web with every answer-card kind (python software card, steps, best, place,
@@ -42,7 +44,7 @@ r2() { hl tabs env CT_CASES="python|how to reset airpods" CT_TABS="forums|news|s
 r3() { hl same env CT_SAME=1 CT_CASES="python|pittsburgh steelers" CT_TABS="web|forums"; }
 
 # ---- the slow stages run side by side (4 cores): tests, three headless runs, the quick checks
-( stage tests sh -c 'bun test 2>&1 | tee "$0/bun.out" | tail -40; grep -q "^ *0 fail" "$0/bun.out" || exit 1
+( stage tests sh -c 'bun test --isolate 2>&1 | tee "$0/bun.out" | tail -40; grep -q "^ *0 fail" "$0/bun.out" || exit 1
   sk=$(sed -n "s/^ *\([0-9][0-9]*\) skip.*/\1/p" "$0/bun.out" | tail -1); sk=${sk:-0}
   rec=$(grep -h "HAS_RECS ? test : test.skip" test/*.test.js | wc -l); [ -d rec ] && rec=0
   echo "skips: $sk (only the $rec tests that need the private rec/ may skip)"

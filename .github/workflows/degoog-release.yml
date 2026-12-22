@@ -1,0 +1,109 @@
+# The one release route for degoog (replacement plan, step 1). A chat or the PC only opens a pull request from a branch
+# named task/... or system/...; this builds it on main as it is now, runs every check, gives it the next version number and
+# puts it on main. One at a time. It costs no tokens and nobody can skip it.
+#   Title: "fix: ..." / "add: ..." must bring a test that FAILS on main and passes on the branch; "tidy: ..." (removals,
+#   docs, renames) needs none.   A report fixed by it: "<id>": "next" in files/fixed.json (the number is filled in here).
+#   Result: merged = the PR gets "Released vNNN" and closes; refused = it stays open with the reason as a comment.
+#   task/... may not change the release machinery (LOCKED below); system/... may; .github changes never go through here.
+# pull_request_target = this file always comes from main, never from the branch it judges. The check job runs the
+# branch's code with a read-only token; the merge job holds the write token and runs none of the branch's code.
+name: degoog release
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+concurrency: { group: degoog-release, queue: max }
+permissions: {}
+env:
+  HEAD: ${{ github.event.pull_request.head.sha }}
+  BRANCH: ${{ github.event.pull_request.head.ref }}
+  TITLE: ${{ github.event.pull_request.title }}
+  PR: ${{ github.event.pull_request.number }}
+  LOCKED: ^(\.github/|\.claude/|CLAUDE\.md$|degoog/(autoupdate-job|pc-lib|setup-autoupdate)\.ps1$|degoog/wip/(check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|release\.sh|lane\.sh|hooks/))
+jobs:
+  check:
+    if: github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.event.pull_request.head.ref, 'task/') || startsWith(github.event.pull_request.head.ref, 'system/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: read }
+    outputs: { v: "${{ steps.go.outputs.v }}", base: "${{ steps.go.outputs.base }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0, filter: "blob:none" }
+      - id: go
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$RUNNER_TEMP/out; mkdir -p "$out"; log=$RUNNER_TEMP/log
+          die() { { echo "$1"; [ ! -s "$log" ] || { echo; tail -n 40 "$log" | cut -c1-240; }; } | tee "$out/why.txt"; exit 1; }
+          trap '[ -s "$out/why.txt" ] || echo "stopped at line $LINENO of the check job (see its log)" > "$out/why.txt"' ERR
+          git config --global user.name degoog-release; git config --global user.email degoog-release@users.noreply.github.com
+          case "$TITLE" in "fix: "*|"add: "*) test=1;; "tidy: "*) test=;; *) die 'The title must start with "fix: ", "add: " or "tidy: ".';; esac
+          base=$(git rev-parse HEAD); echo "base=$base" >> "$GITHUB_OUTPUT"
+          git fetch -q origin "$HEAD"
+          lock=$LOCKED; case "$BRANCH" in system/*) lock='^\.github/';; esac
+          bad=$(git diff --name-only "$base...$HEAD" | grep -E "$lock" || true)
+          [ -z "$bad" ] || die "This branch may not change: $(echo $bad)"
+          # on top of main as it is now; generated files always come from the rebuild below
+          if ! git merge -q --squash "$HEAD" >"$log" 2>&1; then
+            for f in $(git diff --name-only --diff-filter=U); do
+              grep -qxF "$f" degoog/wip/gen.list || die "Conflicts with main in $f."
+              git checkout -q --ours -- "$f"; git add -- "$f"
+            done
+          fi
+          : > "$log"
+          git diff --cached --quiet && die "Nothing differs from main."
+          old=$(git show "$base:degoog/install.ps1" | sed -n 's|^// clean-titles v\([0-9]*\)$|\1|p' | head -1); v=v$((old + 1)); echo "v=$v" >> "$GITHUB_OUTPUT"
+          sed -i "s/\": \"next\"/\": \"$v\"/" degoog/wip/files/fixed.json
+          npm i -g bun@1.5.0 >/dev/null 2>&1; bun --version
+          tests=$(git diff --cached --name-only --diff-filter=AMR -- 'degoog/wip/test/*.test.js')
+          cd degoog/wip; bun install >/dev/null 2>&1
+          sh pscheck.sh >"$log" 2>&1 || die "A .ps1 file does not parse."
+          sh check.sh "$v" 2>&1 | tee "$log" || die "The release check failed."
+          cd ../..
+          if [ -n "$test" ]; then
+            [ -n "$tests" ] || die 'A "fix" or "add" needs a new or changed test in degoog/wip/test/.'
+            git worktree add -q "$RUNNER_TEMP/old" "$base"
+            for f in $tests; do cp "$f" "$RUNNER_TEMP/old/$f"; done
+            : > "$log"
+            if (cd "$RUNNER_TEMP/old/degoog/wip" && bun install && CT_VERSION=v$old python3 build.py && bun test --isolate $(printf '%s\n' $tests | sed 's|^degoog/wip/|./|')) >"$log" 2>&1; then die "The new test already passes on main, so it proves nothing."; fi
+            grep -qE '^ *[1-9][0-9]* fail' "$log" || die "The new test could not run on main."
+            echo "the new test fails on main (v$old) and passes here"; grep -E '^\(fail\)|^ *[0-9]+ (pass|fail)' "$log" | head -20
+          fi
+          git add -A; git diff --cached --binary "$base" > "$out/change.patch"; git diff --cached --stat "$base" | tail -15
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: out, path: "${{ runner.temp }}/out", retention-days: 7 }
+  merge:
+    needs: check
+    if: always() && needs.check.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0, filter: "blob:none" }
+      - uses: actions/download-artifact@v8
+        with: { name: out, path: "${{ runner.temp }}/out" }
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OK: ${{ needs.check.result }}
+          V: ${{ needs.check.outputs.v }}
+          BASE: ${{ needs.check.outputs.base }}
+        run: |
+          set -euo pipefail
+          out=$RUNNER_TEMP/out
+          say() { gh pr comment "$PR" --body-file -; }
+          no() { { echo "**Not released.** $1"; [ ! -s "$out/why.txt" ] || { echo; echo '```'; cat "$out/why.txt"; echo '```'; }; } | say; exit 1; }
+          [ "$OK" = success ] || no ""
+          moved=$(git diff --name-only "$BASE" HEAD | grep -v '\.md$' || true)
+          [ -z "$moved" ] || no "main changed meanwhile ($(echo $moved | cut -c1-300)). Close and reopen this to try again."
+          git apply --index "$out/change.patch" || no "main's notes changed in the same place meanwhile. Close and reopen this to try again."
+          lock=$LOCKED; case "$BRANCH" in system/*) lock='^\.github/';; esac
+          bad=$(git diff --cached --name-only | grep -E "$lock" || true); [ -z "$bad" ] || no "The built change touches: $(echo $bad)"
+          git config user.name degoog-release; git config user.email degoog-release@users.noreply.github.com
+          git commit -q -m "$V: ${TITLE#*: } (#$PR)"
+          git push -q origin HEAD:main || no "The push to main was refused. Close and reopen this to try again."
+          curl -fsS -m 30 --retry 3 -d main https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q >/dev/null || echo "::warning::the PC was not woken; it installs $V at its next wake"
+          echo "Released $V ($(git rev-parse --short HEAD))." | say
+          gh pr close "$PR" --delete-branch
