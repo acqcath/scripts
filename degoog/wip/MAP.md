@@ -1268,17 +1268,18 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `snipAIWas` :284
   - `snipAI` :285
 
-## page/09m-ai-answer.js (185 lines)
+## page/09m-ai-answer.js (238 lines)
 - **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :2
-  - `aiwBlocks` :14
-  - `aiwDraw` :27
-  - `aiwWords` :48
-  - `aiwFit` :49
-  - `aiwBox` :57
-  - `aiwAsk` :82
-  - `aiwFail` :100
-  - `aiwOn` :112
-  - `aiwFollow` :146
+  - `aiwRun` :20
+  - `aiwBlocks` :36
+  - `aiwDraw` :51
+  - `aiwWords` :72
+  - `aiwFit` :73
+  - `aiwBox` :91
+  - `aiwAsk` :118
+  - `aiwFail` :136
+  - `aiwOn` :148
+  - `aiwFollow` :193
 
 ## page/09n-place.js (104 lines)
   - `endOf` :7
@@ -1659,7 +1660,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (221 lines)
 
-## custom.css (1521 lines)
+## custom.css (1523 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1803,12 +1804,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - body :1401
 - meta :1405
 - ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1408
-- v282 (task 42, SNIPPETS 4 :1454
-- Round 5 package card (task 85) :1457
-- Round 5 flight card (task 85) :1474
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1495
-- Task 139 (e) ⚑ "AI request failed" on a site :1515
-- (task 139 a) the quiet Show more has no fill :1519
+- v282 (task 42, SNIPPETS 4 :1456
+- Round 5 package card (task 85) :1459
+- Round 5 flight card (task 85) :1476
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1497
+- Task 139 (e) ⚑ "AI request failed" on a site :1517
+- (task 139 a) the quiet Show more has no fill :1521
 
 ## vision/app.py (449 lines)
   - `load` :23
