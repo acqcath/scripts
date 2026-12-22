@@ -73,7 +73,7 @@ Order: 5 with 1, then 3, then 2, then 4.
 - Biggest risk: The Check becomes one more pile of word rules. Guard: it may only act on what the person typed or an exam row.
 - "Kind of page" is the weak part of 1: it is judgement, not proof. It ships last, from task 159's measurements, or not at all.
 - 1 can't see inside pages: snippets only. Reading the top pages would be better but adds ~756 ms (product reads, p50): only for quoted phrases, after paint, to mark, never to reorder.
-- Remove: answerFirst (task 169), widen and the one-word rule once 1 and 2 beat them. No new knobs.
+- Remove: widen and the one-word rule once 1 and 2 beat them. No new knobs.
 
 ### What degoog can't fix
 It has no index. A page neither engine has, blocks by engines, made-up reviews that read well, wrong hours nobody corrected. Closest: say it plainly, one rescue index, archive, the business's own site.

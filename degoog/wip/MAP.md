@@ -550,7 +550,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :170
   - `aiwStatus` :177
 
-## server/11-rank.js (756 lines)
+## server/11-rank.js (741 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -572,55 +572,54 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rankSample` :140
   - `rankWait` :141
   - `dictDrop` :145
-  - `qOnlyDrop` :160
-  - `answerFirst` :166
-  - `globalThis.__ctResults` :178
-- **Video channels (v164)** :252
-  - `ytId` :260
-  - `chOf` :270
-  - `chWith` :283
-  - `chFor` :294
-- **Thin Web results look wider (v160)** :300
-  - `relaxQ` :309
-  - `aiOnTopic` :317
-  - `widen` :318
-- **Google's order leads (v153)** :348
-  - `queryIntent` :378
-  - `leadHost` :387
-  - `engPos` :388
-  - `siteName` :390
-  - `leadScore` :391
-  - `googleLead` :429
-  - `leadStatus` :443
-- **Engine health from your own searches (v152)** :445
-  - `engFailing` :451
-  - `engAdd` :452
-  - `engStatus` :466
-  - `ctResults` :472
-  - `siteOf` :484
-  - `onSite` :485
-  - `wikiSearch` :486
-  - `siteOnly` :492
-  - `ctResults0` :511
-  - `meanDrop` :577
-  - `meanCut` :592
-  - `kpMake` :601
-  - `kpbPut` :611
-  - `kpbPend` :616
-  - `kpbOpen` :621
-  - `kpBundle` :624
-  - `meanSeed` :635
-  - `meanKey` :636
-  - `meanFor` :637
-  - `meanQual` :652
-  - `globalThis.__ctQ` :666
-  - `globalThis.__ctPre` :669
-  - `fixWith` :685
-  - `prbPut` :697
-  - `prodBundle` :698
-  - `prodWith` :703
-  - `relBundle` :717
-  - `rankPart` :723
+  - `qOnlyDrop` :158
+  - `globalThis.__ctResults` :164
+- **Video channels (v164)** :237
+  - `ytId` :245
+  - `chOf` :255
+  - `chWith` :268
+  - `chFor` :279
+- **Thin Web results look wider (v160)** :285
+  - `relaxQ` :294
+  - `aiOnTopic` :302
+  - `widen` :303
+- **Google's order leads (v153)** :333
+  - `queryIntent` :363
+  - `leadHost` :372
+  - `engPos` :373
+  - `siteName` :375
+  - `leadScore` :376
+  - `googleLead` :414
+  - `leadStatus` :428
+- **Engine health from your own searches (v152)** :430
+  - `engFailing` :436
+  - `engAdd` :437
+  - `engStatus` :451
+  - `ctResults` :457
+  - `siteOf` :469
+  - `onSite` :470
+  - `wikiSearch` :471
+  - `siteOnly` :477
+  - `ctResults0` :496
+  - `meanDrop` :562
+  - `meanCut` :577
+  - `kpMake` :586
+  - `kpbPut` :596
+  - `kpbPend` :601
+  - `kpbOpen` :606
+  - `kpBundle` :609
+  - `meanSeed` :620
+  - `meanKey` :621
+  - `meanFor` :622
+  - `meanQual` :637
+  - `globalThis.__ctQ` :651
+  - `globalThis.__ctPre` :654
+  - `fixWith` :670
+  - `prbPut` :682
+  - `prodBundle` :683
+  - `prodWith` :688
+  - `relBundle` :702
+  - `rankPart` :708
 
 ## server/12-feed.js (153 lines)
 - **Status feed (v106)** :2
@@ -1402,7 +1401,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :122
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :150
 
-## core.js (893 lines)
+## core.js (884 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1498,37 +1497,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `relHit` :648
   - `matchShare` :649
   - `qOnly` :656
-  - `answerAsk` :667
-  - `answers` :668
-  - `namesIt` :677
-  - `relJudgeable` :684
-  - `relCore` :688
-  - `related` :695
-  - `mediaWeak` :701
-  - `mediaWeakFold` :706
-  - `topicToks` :712
-  - `topicOf` :713
-  - `mainTopic` :729
-  - `relThin` :738
-  - `redditTitle` :750
-  - `fixQuotes` :761
-  - `tidyTitle` :768
-  - `fmtShares` :782
-  - `boxWorth` :783
-  - `blockPick` :792
-  - `boxSpot` :806
-  - `boxAt` :807
-  - `blockGo` :813
-  - `threadKey` :819
-  - `forumsAsked` :831
-  - `blockShare` :838
-- **M4: answer shape and contested check, from the needs call** :839
-  - `shapePick` :841
-  - `prodShow` :850
-  - `resultsSubject` :855
-  - `cardOff` :870
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :876
-  - `aiSize` :886
+  - `namesIt` :668
+  - `relJudgeable` :675
+  - `relCore` :679
+  - `related` :686
+  - `mediaWeak` :692
+  - `mediaWeakFold` :697
+  - `topicToks` :703
+  - `topicOf` :704
+  - `mainTopic` :720
+  - `relThin` :729
+  - `redditTitle` :741
+  - `fixQuotes` :752
+  - `tidyTitle` :759
+  - `fmtShares` :773
+  - `boxWorth` :774
+  - `blockPick` :783
+  - `boxSpot` :797
+  - `boxAt` :798
+  - `blockGo` :804
+  - `threadKey` :810
+  - `forumsAsked` :822
+  - `blockShare` :829
+- **M4: answer shape and contested check, from the needs call** :830
+  - `shapePick` :832
+  - `prodShow` :841
+  - `resultsSubject` :846
+  - `cardOff` :861
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :867
+  - `aiSize` :877
 
 ## answers/01-math.js (102 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
