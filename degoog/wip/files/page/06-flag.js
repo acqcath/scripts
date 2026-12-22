@@ -502,22 +502,19 @@ const flagBox = (btn) => {
   box.id = "ct-flagbox"; box.ctClose = close;
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Report a problem");
+  // task 153: one optional choice, what kind of problem it is (tap the picked one again = none = everything goes)
   const chips = mk("div", "ct-flag-cats", "");
-  // task 140: one exclusive choice (radio-style), Brainstorm by default; picking one unpicks the other
-  chips.setAttribute("role", "radiogroup");
-  chips.setAttribute("aria-label", "What should happen with this report?");
-  for (const [id, name] of CT.FLAG_CATS) {
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", "What kind of problem? (optional)");
+  for (const [id, name] of CT.FLAG_KINDS) {
     const c = mk("button", "ct-flag-cat", name);
-    c.type = "button"; c.dataset.cat = id; c.setAttribute("role", "radio");
-    c.addEventListener("click", () => flagPick(chips, id));
-    c.addEventListener("keydown", (e) => {
-      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
-      e.preventDefault(); const all = [...chips.children], i = (all.indexOf(c) + d + all.length) % all.length;
-      flagPick(chips, all[i].dataset.cat); all[i].focus();
-    });
+    c.type = "button"; c.dataset.kind = id; c.setAttribute("aria-pressed", "false");
+    c.addEventListener("click", () => flagPick(chips, c.getAttribute("aria-pressed") === "true" ? "" : id));
     chips.append(c);
   }
-  flagPick(chips, CT.FLAG_CATS[0][0]);
+  // task 153: Fix now = sent to Claude at once; off (the default) = it waits for the control chat, no Claude run
+  const fixL = mk("label", "ct-flag-fix", ""), fix = document.createElement("input");
+  fix.type = "checkbox"; fixL.append(fix, document.createTextNode("Fix now"));
   const l = mk("label", "", "");
   const t = document.createElement("textarea");
   t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
@@ -529,11 +526,11 @@ const flagBox = (btn) => {
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
   const was = drafts()[dk];
-  if (was) { t.value = String(was.note || ""); flagPick(chips, flagCatOf(was.cats)); }
+  if (was) { t.value = String(was.note || ""); flagPick(chips, was.kind); fix.checked = flagCatOf(was.cats) === "fix"; }
   let sent = false;
   keep = () => {
-    const m = drafts(), cats = flagPicked(chips), note = t.value;
-    if (sent || (!note.trim() && cats[0] === CT.FLAG_CATS[0][0])) delete m[dk]; else m[dk] = { note, cats };
+    const m = drafts(), cats = [fix.checked ? "fix" : "brainstorm"], kind = flagPicked(chips), note = t.value;
+    if (sent || (!note.trim() && !fix.checked && !kind)) delete m[dk]; else m[dk] = { note, cats, kind };
     const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete m[k];
     try { sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
   };
@@ -557,7 +554,7 @@ const flagBox = (btn) => {
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
   // no version text in the row (task 36): the report carries it (ctx.ver)
-  acts.append(save, st);
+  acts.append(save, fixL, st);
   const head = mk("div", "ct-flag-top", "");
   const x = mk("button", "ct-flag-x", "×");
   x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", close);
@@ -567,18 +564,18 @@ const flagBox = (btn) => {
     e.preventDefault(); e.stopPropagation();
     if (save.disabled) return;
     save.disabled = true;
-    const cats = flagPicked(chips), note = t.value.trim();
+    const cats = [fix.checked ? "fix" : "brainstorm"], kind = flagPicked(chips), note = t.value.trim(), pics = !kind || kind === "looks";
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
     // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
     const shot1 = shotStart("open");
     const cid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: 2 });
+    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, ...(kind ? { kind } : {}), note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: pics ? 2 : 0 });
     // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
     // until degoog answers. The box only comes back if degoog refuses it. The pictures follow once drawn.
     sent = true; t.blur(); close();
     outAdd("flag", body); outFlush();
-    shotSend(cid, [shot0, shot1]);
+    if (pics) shotSend(cid, [shot0, shot1]);
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -599,16 +596,16 @@ const flagBox = (btn) => {
   if (!TOUCH.matches) t.focus();
 };
 // A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
-// ⚑ chips are one choice (task 140): flagPick marks one, flagPicked reads it as the one-value cats list the server keeps,
-// flagCatOf reads a draft's cats (old two-value drafts: Fix now wins, as the server does)
-const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) { const on = c.dataset.cat === id; c.setAttribute("aria-checked", on ? "true" : "false"); c.tabIndex = on ? 0 : -1; } };
-const flagPicked = (chips) => { const c = chips.querySelector('[aria-checked="true"]'); return [c ? c.dataset.cat : CT.FLAG_CATS[0][0]]; };
-const flagCatOf = (cats) => { const a = Array.isArray(cats) ? cats.map(String) : []; return a.includes("fix") ? "fix" : CT.FLAG_CATS[0][0]; };
+// ⚑ kind pills (task 153): at most one pressed; flagPick presses one ("" = none), flagPicked reads it ("" = none),
+// flagCatOf reads a draft's or refused report's cats (old two-value drafts: Fix now wins, as the server does)
+const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) c.setAttribute("aria-pressed", id && c.dataset.kind === id ? "true" : "false"); };
+const flagPicked = (chips) => { const c = chips.querySelector('[aria-pressed="true"]'); return c ? c.dataset.kind : ""; };
+const flagCatOf = (cats) => { const a = Array.isArray(cats) ? cats.map(String) : []; return a.includes("fix") ? "fix" : "brainstorm"; };
 const flagRefused = (body) => {
   let d; try { d = JSON.parse(body); } catch { return; }
   const dk = String(d.q || "").trim().toLowerCase(), btn = document.getElementById("ct-flag");
   if (!btn || String(curQ() || "").trim().toLowerCase() !== dk) {
-    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
+    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats, kind: d.kind }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
     return;
   }
   if (document.getElementById("ct-flagbox")) return;
@@ -616,7 +613,7 @@ const flagRefused = (body) => {
   const b = document.getElementById("ct-flagbox");
   if (!b) return;
   b.querySelector("textarea").value = d.note || "";
-  flagPick(b.querySelector(".ct-flag-cats"), flagCatOf(d.cats));
+  flagPick(b.querySelector(".ct-flag-cats"), d.kind); b.querySelector(".ct-flag-fix input").checked = flagCatOf(d.cats) === "fix";
   const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
 };
 // ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====

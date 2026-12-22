@@ -61,5 +61,10 @@ S.feed = lambda no_net: {"time": post, "ver": "v400", "dead": None}
 assert "PC job stopped" not in S.build() and "stopped posting" not in S.build()
 S.feed = _feed
 
+# task 153: the feed's waiting brainstorm reports (id, kind, note only) become "Brainstorm for Alex" rows
+bs = ctl.bs_rows([{"id": 17, "kind": "looks", "note": "logo  too big"}, {"id": 18, "note": ""}, "junk"])
+assert bs == ["?? ⚑17 [looks]: logo too big", "?? ⚑18: (no note)"], bs
+assert ctl.bs_rows(None) == [] and len(ctl.bs_rows([{"id": 1, "note": "x" * 900}])[0]) <= 340
+
 assert os.path.getsize(os.path.join(here, "..", "CONTROL.md")) < 3500, "CONTROL.md grew: move detail to CONTROL-MORE.md"
 print("ctl ok")

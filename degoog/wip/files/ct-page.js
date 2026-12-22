@@ -1,5 +1,5 @@
-// clean-titles v396
-const CT_VER = "v396";
+// clean-titles v397
+const CT_VER = "v397";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -722,7 +722,11 @@ const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 140: one exclusive choice (radio), the first is the default
+// task 153: not drawn any more (the box has a plain "Fix now" checkbox: checked = "fix", unchecked = "brainstorm")
+const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]];
+// task 153: the box's one optional pill row, what kind of problem it is; it decides what the report carries (server
+// flagKindTrim). None picked = everything, as before.
+const FLAG_KINDS = [["looks", "Looks"], ["results", "Results"], ["loading", "Loading or broken"]];
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its
@@ -2443,7 +2447,7 @@ const chance = (q) => {
   return null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -5169,22 +5173,19 @@ const flagBox = (btn) => {
   box.id = "ct-flagbox"; box.ctClose = close;
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Report a problem");
+  // task 153: one optional choice, what kind of problem it is (tap the picked one again = none = everything goes)
   const chips = mk("div", "ct-flag-cats", "");
-  // task 140: one exclusive choice (radio-style), Brainstorm by default; picking one unpicks the other
-  chips.setAttribute("role", "radiogroup");
-  chips.setAttribute("aria-label", "What should happen with this report?");
-  for (const [id, name] of CT.FLAG_CATS) {
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", "What kind of problem? (optional)");
+  for (const [id, name] of CT.FLAG_KINDS) {
     const c = mk("button", "ct-flag-cat", name);
-    c.type = "button"; c.dataset.cat = id; c.setAttribute("role", "radio");
-    c.addEventListener("click", () => flagPick(chips, id));
-    c.addEventListener("keydown", (e) => {
-      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
-      e.preventDefault(); const all = [...chips.children], i = (all.indexOf(c) + d + all.length) % all.length;
-      flagPick(chips, all[i].dataset.cat); all[i].focus();
-    });
+    c.type = "button"; c.dataset.kind = id; c.setAttribute("aria-pressed", "false");
+    c.addEventListener("click", () => flagPick(chips, c.getAttribute("aria-pressed") === "true" ? "" : id));
     chips.append(c);
   }
-  flagPick(chips, CT.FLAG_CATS[0][0]);
+  // task 153: Fix now = sent to Claude at once; off (the default) = it waits for the control chat, no Claude run
+  const fixL = mk("label", "ct-flag-fix", ""), fix = document.createElement("input");
+  fix.type = "checkbox"; fixL.append(fix, document.createTextNode("Fix now"));
   const l = mk("label", "", "");
   const t = document.createElement("textarea");
   t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
@@ -5196,11 +5197,11 @@ const flagBox = (btn) => {
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
   const was = drafts()[dk];
-  if (was) { t.value = String(was.note || ""); flagPick(chips, flagCatOf(was.cats)); }
+  if (was) { t.value = String(was.note || ""); flagPick(chips, was.kind); fix.checked = flagCatOf(was.cats) === "fix"; }
   let sent = false;
   keep = () => {
-    const m = drafts(), cats = flagPicked(chips), note = t.value;
-    if (sent || (!note.trim() && cats[0] === CT.FLAG_CATS[0][0])) delete m[dk]; else m[dk] = { note, cats };
+    const m = drafts(), cats = [fix.checked ? "fix" : "brainstorm"], kind = flagPicked(chips), note = t.value;
+    if (sent || (!note.trim() && !fix.checked && !kind)) delete m[dk]; else m[dk] = { note, cats, kind };
     const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete m[k];
     try { sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
   };
@@ -5224,7 +5225,7 @@ const flagBox = (btn) => {
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
   // no version text in the row (task 36): the report carries it (ctx.ver)
-  acts.append(save, st);
+  acts.append(save, fixL, st);
   const head = mk("div", "ct-flag-top", "");
   const x = mk("button", "ct-flag-x", "×");
   x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", close);
@@ -5234,18 +5235,18 @@ const flagBox = (btn) => {
     e.preventDefault(); e.stopPropagation();
     if (save.disabled) return;
     save.disabled = true;
-    const cats = flagPicked(chips), note = t.value.trim();
+    const cats = [fix.checked ? "fix" : "brainstorm"], kind = flagPicked(chips), note = t.value.trim(), pics = !kind || kind === "looks";
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
     // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
     const shot1 = shotStart("open");
     const cid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: 2 });
+    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, ...(kind ? { kind } : {}), note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: pics ? 2 : 0 });
     // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
     // until degoog answers. The box only comes back if degoog refuses it. The pictures follow once drawn.
     sent = true; t.blur(); close();
     outAdd("flag", body); outFlush();
-    shotSend(cid, [shot0, shot1]);
+    if (pics) shotSend(cid, [shot0, shot1]);
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -5266,16 +5267,16 @@ const flagBox = (btn) => {
   if (!TOUCH.matches) t.focus();
 };
 // A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
-// ⚑ chips are one choice (task 140): flagPick marks one, flagPicked reads it as the one-value cats list the server keeps,
-// flagCatOf reads a draft's cats (old two-value drafts: Fix now wins, as the server does)
-const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) { const on = c.dataset.cat === id; c.setAttribute("aria-checked", on ? "true" : "false"); c.tabIndex = on ? 0 : -1; } };
-const flagPicked = (chips) => { const c = chips.querySelector('[aria-checked="true"]'); return [c ? c.dataset.cat : CT.FLAG_CATS[0][0]]; };
-const flagCatOf = (cats) => { const a = Array.isArray(cats) ? cats.map(String) : []; return a.includes("fix") ? "fix" : CT.FLAG_CATS[0][0]; };
+// ⚑ kind pills (task 153): at most one pressed; flagPick presses one ("" = none), flagPicked reads it ("" = none),
+// flagCatOf reads a draft's or refused report's cats (old two-value drafts: Fix now wins, as the server does)
+const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) c.setAttribute("aria-pressed", id && c.dataset.kind === id ? "true" : "false"); };
+const flagPicked = (chips) => { const c = chips.querySelector('[aria-pressed="true"]'); return c ? c.dataset.kind : ""; };
+const flagCatOf = (cats) => { const a = Array.isArray(cats) ? cats.map(String) : []; return a.includes("fix") ? "fix" : "brainstorm"; };
 const flagRefused = (body) => {
   let d; try { d = JSON.parse(body); } catch { return; }
   const dk = String(d.q || "").trim().toLowerCase(), btn = document.getElementById("ct-flag");
   if (!btn || String(curQ() || "").trim().toLowerCase() !== dk) {
-    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
+    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats, kind: d.kind }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
     return;
   }
   if (document.getElementById("ct-flagbox")) return;
@@ -5283,7 +5284,7 @@ const flagRefused = (body) => {
   const b = document.getElementById("ct-flagbox");
   if (!b) return;
   b.querySelector("textarea").value = d.note || "";
-  flagPick(b.querySelector(".ct-flag-cats"), flagCatOf(d.cats));
+  flagPick(b.querySelector(".ct-flag-cats"), d.kind); b.querySelector(".ct-flag-fix input").checked = flagCatOf(d.cats) === "fix";
   const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
 };
 // ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====

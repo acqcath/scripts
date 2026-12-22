@@ -39,14 +39,38 @@ export const issueCut = (text, max = 3000) => {
 };
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
-const flagOpen = () => readFlags().list.filter((f) => !f.handed && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
+// Task 153: only Fix now reports are sent to Claude. One saved with Fix now unchecked (cats ["brainstorm"]) waits for
+// the control chat instead (flagBrainstorm -> the status feed's `bs` -> ctl.sh "Brainstorm for Alex"), no Claude run.
+export const flagParked = (f) => { const c = (f && f.cats) || []; return c.includes("brainstorm") && !c.includes("fix"); };
+const flagOpen = () => readFlags().list.filter((f) => !f.handed && !flagParked(f) && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
 const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 140: one exclusive choice, Brainstorm the default
+// task 153: no longer drawn as chips: the box's "Fix now" checkbox sends ["fix"] when checked, ["brainstorm"] (= waits for
+// the control chat) when not; the ids stay so stored reports and stale pages keep working
+export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]];
 // One value, kept as a one-item list so stored reports keep one shape (old reports may hold both: readers print what is there).
 // A stale page that still sends both, or none (the old "none = fix now"), counts as Fix now.
 export const flagCats = (a) => { const v = (Array.isArray(a) ? a : []).map(String); return [v.includes("fix") || (Array.isArray(a) && !v.includes("brainstorm")) ? "fix" : v.includes("brainstorm") ? "brainstorm" : null].filter(Boolean); };
+// Task 153: what kind of problem (the box's optional pill, core.js FLAG_KINDS) decides what the report carries:
+// looks = pictures + layout snapshots, results = the result list + why-notes (no pictures), loading = timings, event log,
+// errors; none (or a stale page that sends none) = everything, as before. Applied to the stored report (rec) in place.
+export const flagKind = (k) => (FLAG_KINDS.some((x) => x[0] === k) ? k : "");
+export const flagKindTrim = (rec, kind) => {
+  const k = flagKind(kind), c = rec.ctx;
+  if (!k) return rec;
+  rec.kind = k;
+  const drop = (...ks) => ks.forEach((x) => delete rec[x]), cdrop = (...ks) => c && ks.forEach((x) => delete c[x]);
+  if (k === "looks") { drop("top", "page", "unshown", "srvWhy", "log"); cdrop("why", "load", "passes", "batches"); }
+  if (k === "results") { drop("snap", "log", "shotsWant"); cdrop("load", "passes", "batches", "boxes"); }
+  if (k === "loading") { drop("top", "page", "glance", "unshown", "shotsWant"); cdrop("why", "boxes"); for (const x of rec.snap || []) delete x.items; }
+  return rec;
+};
+// Waiting brainstorm reports for the control chat, newest first: note text + id + kind only (the feed is public:
+// never the search, the results or anything else from the report). Gone once handled (CT_FIXED) or 30 days old.
+export const flagBrainstorm = (list, fixed, now = Date.now(), n = 6) => (list || [])
+  .filter((f) => flagParked(f) && !f.handed && !f.told && !(fixed && fixed[String(f.id)]) && now - (+f.t || 0) < 30 * 864e5)
+  .slice(-n).reverse().map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
 // Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
 const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
 // The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved
@@ -122,7 +146,7 @@ export const flagPick = (flags, issue, max = 30000) => {
     const full = snip || i === fl.length - 1, page = full ? (f.page || []).map((l) => String(l).replace(/https?:\/\/(?:www\.)?/g, "")) : [];
     const inPage = (t) => !!t && page.some((l) => l.includes(String(t).slice(0, 60)));
     const o = { id: f.id, at: new Date(f.t).toISOString().slice(0, 16) + "Z", q: f.q, tab: f.type };
-    if (f.note) o.note = f.note; if ((f.cats || []).length) o.cats = f.cats;
+    if (f.note) o.note = f.note; if ((f.cats || []).length) o.cats = f.cats; if (f.kind) o.kind = f.kind;
     if (f.links && f.links.length) o.shots = f.links;
     if (f.glance && f.glance.length) o.glance = f.glance; if (f.unshown && Object.keys(f.unshown).length) o.unshown = f.unshown; if (f.srvWhy && Object.keys(f.srvWhy).length) o.srvWhy = f.srvWhy;
     const cx = ctxC(f.ctx); if (cx) o.ctx = cx;
@@ -165,4 +189,5 @@ export const fixedNews = (list, fixed, now = Date.now()) => {
 };
 // A report is cleared from the server once it was handled and that release is installed (told above), so recorded
 // searches don't pile up; still waiting, or sent but not handled yet, stays
-export const flagPrune = (list) => (list || []).filter((f) => !f.told);
+// (task 153: a brainstorm report nobody took up goes after 30 days, the same time it leaves the feed)
+export const flagPrune = (list, now = Date.now()) => (list || []).filter((f) => !f.told && !(flagParked(f) && now - (+f.t || 0) >= 30 * 864e5));

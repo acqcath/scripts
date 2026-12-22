@@ -15,6 +15,7 @@ export const shotPart = (F, b, now = Date.now()) => {
   const cid = String((b && b.cid) || "").slice(0, 40), state = b && b.state === "open" ? "open" : "closed";
   const f = cid && F.list.find((x) => x.cid === cid);
   if (!f) return "no report";
+  if (f.kind === "results" || f.kind === "loading") return "done"; // task 153: these kinds carry no pictures
   f.shots = f.shots || {};
   if (f.shots[state]) return "done";
   const ms = Number.isFinite(+b.ms) ? Math.max(0, Math.min(60000, Math.round(+b.ms))) : null;

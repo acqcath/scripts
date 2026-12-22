@@ -365,7 +365,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiClSet` :15
   - `aiSummaryAsk` :23
 
-## server/09a-flags.js (169 lines)
+## server/09a-flags.js (194 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -374,37 +374,41 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `saveFlags` :25
   - `flagIssue` :26
   - `issueCut` :30
-  - `flagOpen` :42
-  - `flagCats` :49
-  - `flagWhyClean` :51
-  - `flagSrvWhy` :53
-  - `flagGlanceClean` :55
-  - `flagUnshownClean` :56
-  - `flagCtxClean` :59
-  - `flagSnapClean` :71
-  - `flagLogClean` :79
-  - `flagUrl` :103
-  - `flagPick` :104
-  - `flagPrompt` :148
-  - `flagCount` :149
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :150
-  - `flagDue` :152
-  - `fixedNews` :155
-  - `flagPrune` :168
+  - `flagParked` :44
+  - `flagOpen` :45
+  - `flagCats` :54
+  - `flagKind` :58
+  - `flagKindTrim` :59
+  - `flagBrainstorm` :71
+  - `flagWhyClean` :75
+  - `flagSrvWhy` :77
+  - `flagGlanceClean` :79
+  - `flagUnshownClean` :80
+  - `flagCtxClean` :83
+  - `flagSnapClean` :95
+  - `flagLogClean` :103
+  - `flagUrl` :127
+  - `flagPick` :128
+  - `flagPrompt` :172
+  - `flagCount` :173
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :174
+  - `flagDue` :176
+  - `fixedNews` :179
+  - `flagPrune` :193
 
-## server/09b-shots.js (91 lines)
+## server/09b-shots.js (92 lines)
 - **Pictures of the screen (NEXT task 36, v236)** :2
   - `shotDir` :7
   - `shotFile` :8
   - `flagReady` :10
   - `shotPart` :14
-  - `shotPrune` :38
-  - `shotTopic` :50
-  - `shotSeal` :51
-  - `shotOpen` :55
-  - `shotLinks` :61
-  - `ntfyUsed` :81
-  - `shotPut` :82
+  - `shotPrune` :39
+  - `shotTopic` :51
+  - `shotSeal` :52
+  - `shotOpen` :56
+  - `shotLinks` :62
+  - `ntfyUsed` :82
+  - `shotPut` :83
 
 ## server/09c-pcwake.js (61 lines)
 - **The PC job's wake: needs.json notes and waits, pc.json, the socket** :2
@@ -635,65 +639,65 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :150
   - `globalThis.__ctStatusSoon` :151
 
-## server/12-routes.js (703 lines)
+## server/12-routes.js (704 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
   - route `/flag` :25
-  - route `/flagshot` :56
-  - route `/flags` :68
-  - route `/fixednews` :103
-  - route `/vis` :114
-  - route `/status` :126
-  - route `/needs` :137
-  - route `/seen` :150
-  - route `/shape` :156
-  - route `/askai` :162
-  - route `/aiw` :170
-  - route `/speed` :176
-  - route `/cut` :182
-  - route `/rank` :188
-  - route `/near` :198
-  - route `/fix` :207
-  - route `/qs` :228
-  - route `/relay` :242
-  - route `/sites` :262
-  - route `/why` :280
-  - route `/wd` :285
-  - route `/product` :294
-  - route `/qv` :310
-  - route `/qvs` :318
-  - route `/arch` :327
-  - route `/rel` :336
-  - route `/ch` :345
-  - route `/kp` :352
-  - route `/kpvs` :362
-  - route `/ctx` :373
-  - route `/sports` :384
-  - route `/wx` :393
-  - route `/pkg` :402
-  - route `/flt` :411
-  - route `/dict` :420
-  - route `/dicta` :429
-  - route `/fxh` :438
-  - route `/stk` :451
-  - route `/cmu` :459
-  - route `/eol` :467
-  - route `/aiimg` :477
-  - route `/seo` :487
-  - route `/history` :498
-  - route `/gallery` :504
-  - route `/import` :514
-  - route `/delete` :520
-  - route `/refind` :526
-  - route `/rec` :532
-  - route `/prefs` :537
-  - route `/spd` :543
-  - route `/rkp` :549
-  - route `/perf` :555
-  - route `/learn` :571
-  - route `/yt` :584
-  - route `/hd` :594
+  - route `/flagshot` :57
+  - route `/flags` :69
+  - route `/fixednews` :104
+  - route `/vis` :115
+  - route `/status` :127
+  - route `/needs` :138
+  - route `/seen` :151
+  - route `/shape` :157
+  - route `/askai` :163
+  - route `/aiw` :171
+  - route `/speed` :177
+  - route `/cut` :183
+  - route `/rank` :189
+  - route `/near` :199
+  - route `/fix` :208
+  - route `/qs` :229
+  - route `/relay` :243
+  - route `/sites` :263
+  - route `/why` :281
+  - route `/wd` :286
+  - route `/product` :295
+  - route `/qv` :311
+  - route `/qvs` :319
+  - route `/arch` :328
+  - route `/rel` :337
+  - route `/ch` :346
+  - route `/kp` :353
+  - route `/kpvs` :363
+  - route `/ctx` :374
+  - route `/sports` :385
+  - route `/wx` :394
+  - route `/pkg` :403
+  - route `/flt` :412
+  - route `/dict` :421
+  - route `/dicta` :430
+  - route `/fxh` :439
+  - route `/stk` :452
+  - route `/cmu` :460
+  - route `/eol` :468
+  - route `/aiimg` :478
+  - route `/seo` :488
+  - route `/history` :499
+  - route `/gallery` :505
+  - route `/import` :515
+  - route `/delete` :521
+  - route `/refind` :527
+  - route `/rec` :533
+  - route `/prefs` :538
+  - route `/spd` :544
+  - route `/rkp` :550
+  - route `/perf` :556
+  - route `/learn` :572
+  - route `/yt` :585
+  - route `/hd` :595
 
 ## server/13-eval.js (215 lines)
   - `_evalUrls` :23
@@ -1063,7 +1067,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tabSee` :303
   - `tools` :310
 
-## page/06-flag.js (732 lines)
+## page/06-flag.js (729 lines)
   - `flagPage` :8
   - `flagTop` :26
   - `flagGlance` :41
@@ -1084,26 +1088,26 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `shotSend` :423
   - `curType` :435
   - `flagBox` :437
-  - `flagPick` :604
-  - `flagPicked` :605
-  - `flagCatOf` :606
-  - `flagRefused` :607
-- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :622
-  - `outStored` :628
-  - `outAll` :629
-  - `outSave` :630
-  - `outAdd` :632
-  - `outDrop` :637
-  - `post` :643
-  - `outFlush` :650
-  - `outNow` :669
-  - `flagPlace` :673
-  - `flagBtn` :688
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :705
-  - `fixedNote` :709
-  - `globalThis.__ctSnap` :729
-  - `globalThis.__ctLog` :730
-  - `globalThis.__ctRecBugs` :731
+  - `flagPick` :601
+  - `flagPicked` :602
+  - `flagCatOf` :603
+  - `flagRefused` :604
+- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :619
+  - `outStored` :625
+  - `outAll` :626
+  - `outSave` :627
+  - `outAdd` :629
+  - `outDrop` :634
+  - `post` :640
+  - `outFlush` :647
+  - `outNow` :666
+  - `flagPlace` :670
+  - `flagBtn` :685
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :702
+  - `fixedNote` :706
+  - `globalThis.__ctSnap` :726
+  - `globalThis.__ctLog` :727
+  - `globalThis.__ctRecBugs` :728
 
 ## page/07-layout.js (367 lines)
   - `topGap` :5
@@ -1334,7 +1338,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :122
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :150
 
-## core.js (838 lines)
+## core.js (842 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1438,22 +1442,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `redditTitle` :699
   - `fixQuotes` :710
   - `tidyTitle` :717
-  - `fmtShares` :727
-  - `boxWorth` :728
-  - `blockPick` :737
-  - `boxSpot` :751
-  - `boxAt` :752
-  - `blockGo` :758
-  - `threadKey` :764
-  - `forumsAsked` :776
-  - `blockShare` :783
-- **M4: answer shape and contested check, from the needs call** :784
-  - `shapePick` :786
-  - `prodShow` :795
-  - `resultsSubject` :800
-  - `cardOff` :815
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :821
-  - `aiSize` :831
+  - `fmtShares` :731
+  - `boxWorth` :732
+  - `blockPick` :741
+  - `boxSpot` :755
+  - `boxAt` :756
+  - `blockGo` :762
+  - `threadKey` :768
+  - `forumsAsked` :780
+  - `blockShare` :787
+- **M4: answer shape and contested check, from the needs call** :788
+  - `shapePick` :790
+  - `prodShow` :799
+  - `resultsSubject` :804
+  - `cardOff` :819
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :825
+  - `aiSize` :835
 
 ## answers/01-math.js (102 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
@@ -1655,7 +1659,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (221 lines)
 
-## custom.css (1519 lines)
+## custom.css (1521 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1726,85 +1730,85 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Tools :656
 - ⚑ Flag :663
 - eight short choices in an even two-column grid, the same on phone and PC (v117) :685
-- Phone (touch) :695
-- ===== Answer card (local answers) :724
-- v226 (task 18; Alex v187 :727
-- Featured snippet :741
-- v150 :743
-- v161 ⚑ snippet card :748
-- v178 ⚑ (a tap on its edge missed it) :758
-- v188 top-box formats (design canvas "degoog snippet formats") :765
-- v191 ⚑ (393 px iPhone :772
-- Round 2 rule 5 (task 41) :791
-- ===== AI spot :808
-- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :819
-- CMU card details :822
-- ===== Sports card (Round 5 5 :829
-- Task 69 iv :867
-- ===== Dictionary card (Round 5 5 :878
-- Round 5 "Top recipes" (task 85) :903
-- ===== Weather card (Round 5 5 :922
-- ===== Chance card (task 148; Alex 2026-12-19) :957
-- ===== Stock card (Round 5 5 :979
-- ===== Converter card (Round 5 5 :1029
-- Knowledge panel (spec 3) :1058
-- Glance card (v104) :1066
-- Same-shape results (spec 8) :1087
-- "Only reddit :1089
-- "Open archived copy" :1092
-- Images row (spec 12) :1096
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :1098
-- Quick view :1108
-- Meaning switcher (v105) :1121
-- the glance card's meanings (v135) :1127
-- Ask AI in the glance card (v140) :1129
-- ✦ in place (Round 2 rule 13, task 41) :1138
-- Site icons are back (user, 2026-11-23) :1161
-- Menu lines are tap targets :1164
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1167
-- Line breaks, the middle ground (v146 ⚑) :1180
-- Phones :1191
-- Image/video preview :1197
-- Preview (v108, every tab with one, phone and PC) :1201
-- PC :1206
-- Image AI :1210
-- v132 :1212
-- ===== M4 :1217
-- CJK opening bracket first in a title or snippet :1241
-- Loading placeholders in the shape of what comes (script :1245
-- v258 (task 50, ⚑ 1796781129661 :1248
-- v237 ⚑ "loading screens not unified across all tabs" :1256
-- A picture tile's frame until its picture arrives (v269 :1266
-- v249 (task 55; Alex :1268
-- "Fixed" note (page/06 fixedNote) :1276
-- The tab row and the Tools fields under it always sit above the results for taps :1287
-- v161 :1290
-- v187 ⚑ (the user :1295
-- Settings page (v206, NEXT task 12) :1301
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1306
-- Top box :1309
-- v288 (task 24) :1319
-- task 85 :1322
-- Facts :1335
-- AI spot :1344
-- Meaning chips :1349
-- Box headings ("More from <site>", Discussions, Videos :1356
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1362
-- v212 (SNIPPETS 2026-12-06 picks) :1370
-- v222 :1375
-- ===== v229 (DESIGN :1382
-- headings :1391
-- titles :1393
-- the name line :1396
-- body :1399
-- meta :1403
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1406
-- v282 (task 42, SNIPPETS 4 :1452
-- Round 5 package card (task 85) :1455
-- Round 5 flight card (task 85) :1472
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1493
-- Task 139 (e) ⚑ "AI request failed" on a site :1513
-- (task 139 a) the quiet Show more has no fill :1517
+- Phone (touch) :697
+- ===== Answer card (local answers) :726
+- v226 (task 18; Alex v187 :729
+- Featured snippet :743
+- v150 :745
+- v161 ⚑ snippet card :750
+- v178 ⚑ (a tap on its edge missed it) :760
+- v188 top-box formats (design canvas "degoog snippet formats") :767
+- v191 ⚑ (393 px iPhone :774
+- Round 2 rule 5 (task 41) :793
+- ===== AI spot :810
+- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :821
+- CMU card details :824
+- ===== Sports card (Round 5 5 :831
+- Task 69 iv :869
+- ===== Dictionary card (Round 5 5 :880
+- Round 5 "Top recipes" (task 85) :905
+- ===== Weather card (Round 5 5 :924
+- ===== Chance card (task 148; Alex 2026-12-19) :959
+- ===== Stock card (Round 5 5 :981
+- ===== Converter card (Round 5 5 :1031
+- Knowledge panel (spec 3) :1060
+- Glance card (v104) :1068
+- Same-shape results (spec 8) :1089
+- "Only reddit :1091
+- "Open archived copy" :1094
+- Images row (spec 12) :1098
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :1100
+- Quick view :1110
+- Meaning switcher (v105) :1123
+- the glance card's meanings (v135) :1129
+- Ask AI in the glance card (v140) :1131
+- ✦ in place (Round 2 rule 13, task 41) :1140
+- Site icons are back (user, 2026-11-23) :1163
+- Menu lines are tap targets :1166
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1169
+- Line breaks, the middle ground (v146 ⚑) :1182
+- Phones :1193
+- Image/video preview :1199
+- Preview (v108, every tab with one, phone and PC) :1203
+- PC :1208
+- Image AI :1212
+- v132 :1214
+- ===== M4 :1219
+- CJK opening bracket first in a title or snippet :1243
+- Loading placeholders in the shape of what comes (script :1247
+- v258 (task 50, ⚑ 1796781129661 :1250
+- v237 ⚑ "loading screens not unified across all tabs" :1258
+- A picture tile's frame until its picture arrives (v269 :1268
+- v249 (task 55; Alex :1270
+- "Fixed" note (page/06 fixedNote) :1278
+- The tab row and the Tools fields under it always sit above the results for taps :1289
+- v161 :1292
+- v187 ⚑ (the user :1297
+- Settings page (v206, NEXT task 12) :1303
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1308
+- Top box :1311
+- v288 (task 24) :1321
+- task 85 :1324
+- Facts :1337
+- AI spot :1346
+- Meaning chips :1351
+- Box headings ("More from <site>", Discussions, Videos :1358
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1364
+- v212 (SNIPPETS 2026-12-06 picks) :1372
+- v222 :1377
+- ===== v229 (DESIGN :1384
+- headings :1393
+- titles :1395
+- the name line :1398
+- body :1401
+- meta :1405
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1408
+- v282 (task 42, SNIPPETS 4 :1454
+- Round 5 package card (task 85) :1457
+- Round 5 flight card (task 85) :1474
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1495
+- Task 139 (e) ⚑ "AI request failed" on a site :1515
+- (task 139 a) the quiet Show more has no fill :1519
 
 ## vision/app.py (449 lines)
   - `load` :23

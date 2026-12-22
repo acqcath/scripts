@@ -683,12 +683,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #ct-flagbox textarea::placeholder { color: var(--text-secondary); opacity: .8; }
 #ct-flagbox textarea:focus { border-color: var(--primary); }
 /* eight short choices in an even two-column grid, the same on phone and PC (v117) */
-.ct-flag-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.ct-flag-cat { font: inherit; font-size: 13px; line-height: 18px; padding: 6px 12px; min-height: 32px; text-align: center; border-radius: 999px; border: 1px solid var(--border-light); background: none; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.ct-flag-cats { display: flex; gap: 6px; } /* task 153: three pills sized to their words (Loading or broken is the long one), filling the row */
+.ct-flag-cat { font: inherit; font-size: 13px; line-height: 18px; padding: 6px 12px; min-height: 32px; flex: 1 1 auto; min-width: 0; text-align: center; border-radius: 999px; border: 1px solid var(--border-light); background: none; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-flag-cat:hover { color: var(--text-primary); }
-.ct-flag-cat[aria-checked="true"] { background: rgba(205, 214, 244, .14); border-color: var(--primary); color: var(--text-primary); }
+.ct-flag-cat[aria-pressed="true"] { background: rgba(205, 214, 244, .14); border-color: var(--primary); color: var(--text-primary); }
 .ct-flag-cat:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .ct-flag-st:empty { display: none; }
+#ct-flagbox .ct-flag-fix { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-secondary); cursor: pointer; min-height: 32px; } /* task 153 */
+.ct-flag-fix input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
 .ct-flag-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 #ct-flagbox .ct-flag-acts button, #ct-adv button { font: 600 13.5px system-ui, sans-serif; padding: 8px 20px; border: 0; border-radius: 999px; background: var(--primary); color: var(--ct-ink); cursor: pointer; } /* U12: the one primary pill */
 #ct-flagbox .ct-flag-acts button:disabled { opacity: .6; cursor: default; }
@@ -698,7 +700,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
      below its bottom edge, so whatever Safari shows between Send and the keyboard (its address bar area) is the
      sheet, never a strip of page (v109) */
   #ct-flagbox { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: none; overflow: visible; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); gap: 14px; }
-  .ct-flag-cat { min-height: 36px; padding: 8px 14px; }
+  .ct-flag-cat { min-height: 36px; padding: 8px 10px; }
   /* typing: the note takes all the room between the choices and Send, and Send sits right above the keyboard, so there
      is no empty band anywhere (v117) */
   #ct-flagbox.ct-kb { padding-bottom: 12px; border-radius: 0; border-width: 0; grid-template-rows: auto auto minmax(0, 1fr) auto; align-content: stretch; box-shadow: 0 0 0 100vmax var(--bg); }

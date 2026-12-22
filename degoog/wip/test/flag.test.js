@@ -47,14 +47,19 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   expect(flag.textContent).toBe("⚑"); // no waiting count (user asked)
   flag.click();
   const box = document.getElementById("ct-flagbox");
-  expect(box.querySelectorAll(".ct-flag-cat").length).toBe(C.FLAG_CATS.length);
+  expect(box.querySelectorAll(".ct-flag-cat").length).toBe(C.FLAG_KINDS.length); // task 153: the kind pills, none pressed
+  expect(box.querySelectorAll('.ct-flag-cat[aria-pressed="true"]').length).toBe(0);
+  expect(box.textContent.toLowerCase().includes("brainstorm")).toBe(false); // nothing on screen mentions brainstorm
+  const fixBox = box.querySelector(".ct-flag-acts .ct-flag-fix input[type=checkbox]");
+  expect(fixBox.checked).toBe(false); expect(box.querySelector(".ct-flag-fix").textContent).toBe("Fix now"); // beside Send, off
   expect(box.querySelector(".ct-flag-ver")).toBe(null); // v236: no version text in the row
   expect(box.querySelector(".ct-flag-acts").textContent.includes("clean-titles")).toBe(false);
-  box.querySelector('[data-cat="brainstorm"]').click();
+  box.querySelector('[data-kind="looks"]').click(); box.querySelector('[data-kind="results"]').click(); // one choice: the last
+  expect([...box.querySelectorAll('.ct-flag-cat[aria-pressed="true"]')].map((x) => x.dataset.kind)).toEqual(["results"]);
   box.querySelector("textarea").value = "nike.com should be first";
   box.dispatchEvent(new win.Event("submit", { cancelable: true }));
   await new Promise((r) => setTimeout(r, 30));
-  expect(saved[0].q).toBe("nike shoes"); expect(saved[0].note).toBe("nike.com should be first"); expect(saved[0].cats).toEqual(["brainstorm"]); expect(Array.isArray(saved[0].glance)).toBe(true); expect(typeof saved[0].unshown).toBe("object");
+  expect(saved[0].q).toBe("nike shoes"); expect(saved[0].note).toBe("nike.com should be first"); expect(saved[0].cats).toEqual(["brainstorm"]); expect(saved[0].kind).toBe("results"); expect(saved[0].shots).toBe(0); // unchecked = waits; results: no pictures expect(Array.isArray(saved[0].glance)).toBe(true); expect(typeof saved[0].unshown).toBe("object");
   expect(saved[0].ctx && typeof saved[0].ctx.vw).toBe("number"); expect(Array.isArray(saved[0].ctx.boxes)).toBe(true); expect(saved[0].ctx.load).toBeTruthy(); expect(typeof saved[0].ctx.passes).toBe("object");
   expect(document.getElementById("ct-flagbox")).toBe(null); // closed the moment Send is tapped expect(saved[0].top[0].url).toBe("https://www.nike.com/");
   expect(box.querySelector("a")).toBe(null); // no manual send link: the PC job sends by itself
@@ -66,12 +71,13 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   expect(box2.querySelector(".ct-flag-acts button").textContent).toBe("Send");
   const ta = box2.querySelector("textarea");
   expect(ta.getAttribute("enterkeyhint")).toBe("send");
+  box2.querySelector(".ct-flag-fix input").checked = true; // Fix now
   ta.value = "second one";
   const ev = new win.KeyboardEvent("keydown", { key: "Enter", cancelable: true, bubbles: true });
   ta.dispatchEvent(ev);
   await new Promise((r) => setTimeout(r, 30));
   expect(ev.defaultPrevented).toBe(true);
-  expect(saved.length).toBe(2); expect(saved[1].note).toBe("second one");
+  expect(saved.length).toBe(2); expect(saved[1].note).toBe("second one"); expect(saved[1].cats).toEqual(["fix"]); expect("kind" in saved[1]).toBe(false); expect(saved[1].shots).toBe(2); // no kind = everything
   expect(document.getElementById("ct-flagbox")).toBe(null);
   await win.happyDOM.close();
 });
@@ -96,7 +102,8 @@ test("⚑ categories and context: server and page agree, junk dropped", () => {
   expect(SC).toEqual(C.FLAG_CATS);
   expect(sCats(["fix", "x", "fix", "brainstorm", "order"])).toEqual(["fix"]); // task 140: one value; a stale page's two picks count as Fix now
   expect(sCats(["brainstorm", "order"])).toEqual(["brainstorm"]); expect(sCats([])).toEqual(["fix"]); // old "none = fix now"
-  expect(C.FLAG_CATS.map((c) => c[1])).toEqual(["Brainstorm", "Fix now"]);
+  expect(C.FLAG_CATS.map((c) => c[0])).toEqual(["brainstorm", "fix"]); // ids kept for stored reports and stale pages
+  expect(C.FLAG_KINDS.map((c) => c[1])).toEqual(["Looks", "Results", "Loading or broken"]);
   expect(sCats(null)).toEqual([]);
   const raw = { vw: 390.4, vh: 844, dpr: 3, phone: 1, load: { page: 812.6, results: "1500", bad: "x" }, boxes: [{ box: "results-list > result-item", n: 10 }, { box: "" }] };
   const want = { ver: "", vw: 390, vh: 844, dpr: 3, phone: true, load: { page: 813, results: 1500 }, boxes: [{ box: "results-list > result-item", n: 10 }], passes: { list: 12 }, batches: 4 };
@@ -612,4 +619,49 @@ test("questions: kept only when they name what was searched (⚑ 1796924592223)"
   expect(qsNames("Is the tool free?", "graph tool")).toBe(false);
   expect(qsNames("why do cats purr loudly at night", "why do cats purr loudly at night sometimes")).toBe(true);
   expect(qsNames("why do cats purr", "why do cats purr loudly at night sometimes")).toBe(false);
+});
+
+// Task 153: the kind decides what a report carries; Fix now unchecked = never sent to Claude, listed for the control chat
+import { flagKindTrim, flagParked, flagBrainstorm, flagPrune, flagKind } from "../files/index.js";
+const full = () => ({ id: 5, t: 1000, q: "secret search", type: "web", cats: ["brainstorm"], note: "logo  too big", shotsWant: 2,
+  ctx: { vw: 390, load: { page: 800 }, passes: { list: 3 }, batches: 2, boxes: [{ box: "a", n: 1 }], why: { kp: "x" } },
+  snap: [{ state: "closed", items: ["div 1,1"], errors: ["boom"] }], log: { ev: [[0, "f", "x"]] }, glance: [{ box: "g", text: "t" }],
+  unshown: { kp: ["photo"] }, srvWhy: { kp: "none" }, page: ["1. Nike https://nike.com"], top: [{ url: "https://nike.com", title: "Nike" }] });
+test("⚑ kind: each kind's payload; none = everything", () => {
+  expect(flagKind("bogus")).toBe(""); expect(flagKindTrim(full(), undefined)).toEqual(full()); // stale page: all, as now
+  const l = flagKindTrim(full(), "looks");
+  expect(l.kind).toBe("looks"); expect(l.snap[0].items).toEqual(["div 1,1"]); expect(l.shotsWant).toBe(2); expect(l.glance.length).toBe(1);
+  for (const k of ["top", "page", "log", "unshown", "srvWhy"]) expect(k in l).toBe(false);
+  expect(l.ctx.load).toBe(undefined); expect(l.ctx.why).toBe(undefined); expect(l.ctx.vw).toBe(390);
+  const r = flagKindTrim(full(), "results");
+  expect(r.top.length).toBe(1); expect(r.page.length).toBe(1); expect(r.ctx.why).toEqual({ kp: "x" }); expect(r.srvWhy).toEqual({ kp: "none" });
+  for (const k of ["snap", "log", "shotsWant"]) expect(k in r).toBe(false); expect(r.ctx.load).toBe(undefined);
+  const g = flagKindTrim(full(), "loading");
+  expect(g.log.ev.length).toBe(1); expect(g.ctx.load).toEqual({ page: 800 }); expect(g.ctx.passes).toEqual({ list: 3 }); expect(g.snap[0].errors).toEqual(["boom"]);
+  expect(g.snap[0].items).toBe(undefined); for (const k of ["top", "page", "glance", "unshown", "shotsWant"]) expect(k in g).toBe(false);
+  expect(flagPrompt([r], "")).toContain('"kind":"results"');
+});
+test("⚑ Fix now unchecked: never sent to Claude; the feed lists note + id only; old reports keep their way", async () => {
+  expect(flagParked(full())).toBe(true); expect(flagParked({ cats: ["fix"] })).toBe(false); expect(flagParked({})).toBe(false); // pre-cats reports: sent
+  expect(sCats(["brainstorm"])).toEqual(["brainstorm"]); expect(sCats(undefined)).toEqual([]);
+  const list = [full(), { ...full(), id: 6, cats: ["fix"] }, { ...full(), id: 7, kind: "looks", note: "" }, { ...full(), id: 8, t: 0 }];
+  const bs = flagBrainstorm(list, { 9: "v1" }, 1000 + 864e5);
+  expect(bs).toEqual([{ id: 8, note: "logo too big" }, { id: 7, kind: "looks", note: "" }, { id: 5, note: "logo too big" }]); // newest first, 6 (Fix now) not
+  expect(flagBrainstorm(list, null, 31 * 864e5).map((x) => x.id)).toEqual([]); // 30 days: gone
+  const txt = JSON.stringify(bs); expect(txt).not.toContain("secret"); expect(txt).not.toContain("nike"); expect(txt).not.toContain("photo");
+  expect(flagBrainstorm(list, { 5: "-" }, 1000).map((x) => x.id)).toEqual([8, 7]); // handled (fixed.json) = gone
+  expect(flagPrune(list, 31 * 864e5).map((x) => x.id)).toEqual([6]); // 30 days unclaimed: dropped; a fix report stays until told
+  // the route: a brainstorm report is saved but the PC job's /flags (and its prompt) never carries it; Fix now is sent
+  process.env.CT_NO_TIMERS = "1";
+  const rt = (p) => srv.routes.find((x) => x.path === p);
+  const req = (body) => new Request("http://l/flag", { method: "POST", body: JSON.stringify(body) });
+  await rt("/flag").handler(req({ q: "zz brainstorm q", cats: ["brainstorm"], kind: "looks", note: "just an idea", cid: "bs153a", shots: 2 }));
+  await rt("/flag").handler(req({ q: "zz fix q", cats: ["fix"], kind: "results", note: "fix it", cid: "bs153b", shots: 2, snap: [{ state: "open" }] }));
+  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
+  const open = (await flags("")).flags;
+  expect(open.some((f) => f.q === "zz fix q")).toBe(true); expect(open.some((f) => f.q === "zz brainstorm q")).toBe(false);
+  const fx = open.find((f) => f.q === "zz fix q"); expect(fx.kind).toBe("results"); expect(fx.shotsWant).toBe(undefined); expect(fx.snap).toBe(undefined);
+  const pr = await flags("prompt=1"); expect(pr.prompt).not.toContain("just an idea");
+  const st = await (await rt("/status").handler(new Request("http://l/status"))).json();
+  expect(st.bs.some((x) => x.note === "just an idea" && x.kind === "looks")).toBe(true); expect(JSON.stringify(st.bs)).not.toContain("zz brainstorm q");
 });
