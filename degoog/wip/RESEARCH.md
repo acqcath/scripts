@@ -47,6 +47,7 @@ check whether Startpage's depth, so endless scroll, changed.
 - Disagreement: rewriting (above); fusion helped in TREC 2025, not in the company deployment.
 
 ## The plan: five overarching pieces
+DECIDED by Alex 2026-12-22: piece 4 is out; no "nothing fits" line and no grey note (touch 2 is out); no extra engine in the Second Try. The rest stands.
 1. **The Check** (rows 1, 3, 5, 7, 8). One reading of the search, by code, before the engines: required words (rarest and code-like first), exact
    phrases, exclusions ("-x", "without x"), limits (version, year, size, price), the kind of page wanted. Every result, box, tab and AI answer is judged by it:
    breaks / holds / can't tell. Breaks = out (excluded word) or folded; holds and can't tell stay in Google's order. Nothing holds = one quiet
