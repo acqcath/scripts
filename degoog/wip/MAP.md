@@ -1624,7 +1624,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 ## answers/12-chance.js (21 lines)
   - `chance` :5
 
-## ctcheck.js (286 lines)
+## ctcheck.js (294 lines)
   - `row` :8
   - `parse` :9
   - `B` :11
