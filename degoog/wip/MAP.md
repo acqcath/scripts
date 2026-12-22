@@ -959,7 +959,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :286
   - `junk` :299
 
-## page/02-list.js (611 lines)
+## page/02-list.js (614 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -980,15 +980,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `listPass` :260
   - `siteBox` :310
   - `foldPass` :333
-  - `canHD` :396
-  - `sizeHint` :408
-  - `lowres` :416
-  - `hdImg` :417
-  - `newsPic` :465
-  - `picKey` :484
-  - `hang` :496
-  - `row` :507
-  - `aiImg` :610
+  - `canHD` :399
+  - `sizeHint` :411
+  - `lowres` :419
+  - `hdImg` :420
+  - `newsPic` :468
+  - `picKey` :487
+  - `hang` :499
+  - `row` :510
+  - `aiImg` :613
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -1135,37 +1135,38 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `thumbLoad` :392
   - `noUsage` :404
 
-## page/08-blocks.js (491 lines)
+## page/08-blocks.js (509 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
-  - `ytId` :8
-  - `VIDEO_URL` :15
-  - `forumName` :19
-  - `when` :32
-  - `ago` :41
-  - `fresh` :42
-  - `hot` :46
-  - `qHash` :51
-  - `hashStore` :52
-  - `info` :70
-  - `mk` :93
-  - `favImg` :94
-  - `moreBtn` :101
-  - `scroller` :110
-  - `imFrame` :124
-  - `section` :125
-  - `forumRow` :128
-  - `siteName` :144
-  - `videoCard` :145
-  - `storyCard` :170
-  - `vidBoxStack` :182
-  - `used` :209
-  - `shown` :210
-  - `fmtNow` :214
-  - `isBox` :215
-  - `placeAt` :216
-  - `rkSlots` :234
-  - `rkReport` :244
-  - `groups` :257
+  - `slSearch` :5
+  - `ytId` :21
+  - `VIDEO_URL` :28
+  - `forumName` :32
+  - `when` :45
+  - `ago` :54
+  - `fresh` :55
+  - `hot` :59
+  - `qHash` :64
+  - `hashStore` :65
+  - `info` :83
+  - `mk` :106
+  - `favImg` :107
+  - `moreBtn` :114
+  - `scroller` :123
+  - `imFrame` :137
+  - `section` :138
+  - `forumRow` :141
+  - `siteName` :157
+  - `videoCard` :158
+  - `storyCard` :183
+  - `vidBoxStack` :195
+  - `used` :222
+  - `shown` :223
+  - `fmtNow` :227
+  - `isBox` :228
+  - `placeAt` :229
+  - `rkSlots` :247
+  - `rkReport` :257
+  - `groups` :270
 
 ## page/09a-ai-spot.js (67 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
@@ -1660,7 +1661,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (221 lines)
 
-## custom.css (1528 lines)
+## custom.css (1537 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1728,89 +1729,89 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Videos and Top stories :609
 - task 60 :632
 - Sitelinks :636
-- Tools :656
-- ⚑ Flag :663
-- eight short choices in an even two-column grid, the same on phone and PC (v117) :685
-- Phone (touch) :697
-- ===== Answer card (local answers) :726
-- v226 (task 18; Alex v187 :729
-- Featured snippet :743
-- v150 :745
-- v161 ⚑ snippet card :750
-- v178 ⚑ (a tap on its edge missed it) :760
-- v188 top-box formats (design canvas "degoog snippet formats") :767
-- v191 ⚑ (393 px iPhone :774
-- Round 2 rule 5 (task 41) :793
-- ===== AI spot :810
-- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :821
-- CMU card details :824
-- ===== Sports card (Round 5 5 :831
-- Task 69 iv :869
-- ===== Dictionary card (Round 5 5 :880
-- Round 5 "Top recipes" (task 85) :905
-- ===== Weather card (Round 5 5 :924
-- ===== Chance card (task 148; Alex 2026-12-19) :959
-- ===== Stock card (Round 5 5 :981
-- ===== Converter card (Round 5 5 :1031
-- Knowledge panel (spec 3) :1060
-- Glance card (v104) :1068
-- Same-shape results (spec 8) :1089
-- "Only reddit :1091
-- "Open archived copy" :1094
-- Images row (spec 12) :1098
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :1100
-- Quick view :1110
-- Meaning switcher (v105) :1123
-- the glance card's meanings (v135) :1129
-- Ask AI in the glance card (v140) :1131
-- ✦ in place (Round 2 rule 13, task 41) :1140
-- Site icons are back (user, 2026-11-23) :1163
-- Menu lines are tap targets :1166
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1169
-- Line breaks, the middle ground (v146 ⚑) :1182
-- Phones :1193
-- Image/video preview :1199
-- Preview (v108, every tab with one, phone and PC) :1203
-- PC :1208
-- Image AI :1212
-- v132 :1214
-- ===== M4 :1219
-- CJK opening bracket first in a title or snippet :1243
-- Loading placeholders in the shape of what comes (script :1247
-- v258 (task 50, ⚑ 1796781129661 :1250
-- v237 ⚑ "loading screens not unified across all tabs" :1258
-- Task 157 :1266
-- A picture tile's frame until its picture arrives (v269 :1273
-- v249 (task 55; Alex :1275
-- "Fixed" note (page/06 fixedNote) :1283
-- The tab row and the Tools fields under it always sit above the results for taps :1294
-- v161 :1297
-- v187 ⚑ (the user :1302
-- Settings page (v206, NEXT task 12) :1308
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1313
-- Top box :1316
-- v288 (task 24) :1326
-- task 85 :1329
-- Facts :1342
-- AI spot :1351
-- Meaning chips :1356
-- Box headings ("More from <site>", Discussions, Videos :1363
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1369
-- v212 (SNIPPETS 2026-12-06 picks) :1377
-- v222 :1382
-- ===== v229 (DESIGN :1389
-- headings :1398
-- titles :1400
-- the name line :1403
-- body :1406
-- meta :1410
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1413
-- v282 (task 42, SNIPPETS 4 :1461
-- Round 5 package card (task 85) :1464
-- Round 5 flight card (task 85) :1481
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1502
-- Task 139 (e) ⚑ "AI request failed" on a site :1522
-- (task 139 a) the quiet Show more has no fill :1526
+- Tools :665
+- ⚑ Flag :672
+- eight short choices in an even two-column grid, the same on phone and PC (v117) :694
+- Phone (touch) :706
+- ===== Answer card (local answers) :735
+- v226 (task 18; Alex v187 :738
+- Featured snippet :752
+- v150 :754
+- v161 ⚑ snippet card :759
+- v178 ⚑ (a tap on its edge missed it) :769
+- v188 top-box formats (design canvas "degoog snippet formats") :776
+- v191 ⚑ (393 px iPhone :783
+- Round 2 rule 5 (task 41) :802
+- ===== AI spot :819
+- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :830
+- CMU card details :833
+- ===== Sports card (Round 5 5 :840
+- Task 69 iv :878
+- ===== Dictionary card (Round 5 5 :889
+- Round 5 "Top recipes" (task 85) :914
+- ===== Weather card (Round 5 5 :933
+- ===== Chance card (task 148; Alex 2026-12-19) :968
+- ===== Stock card (Round 5 5 :990
+- ===== Converter card (Round 5 5 :1040
+- Knowledge panel (spec 3) :1069
+- Glance card (v104) :1077
+- Same-shape results (spec 8) :1098
+- "Only reddit :1100
+- "Open archived copy" :1103
+- Images row (spec 12) :1107
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :1109
+- Quick view :1119
+- Meaning switcher (v105) :1132
+- the glance card's meanings (v135) :1138
+- Ask AI in the glance card (v140) :1140
+- ✦ in place (Round 2 rule 13, task 41) :1149
+- Site icons are back (user, 2026-11-23) :1172
+- Menu lines are tap targets :1175
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1178
+- Line breaks, the middle ground (v146 ⚑) :1191
+- Phones :1202
+- Image/video preview :1208
+- Preview (v108, every tab with one, phone and PC) :1212
+- PC :1217
+- Image AI :1221
+- v132 :1223
+- ===== M4 :1228
+- CJK opening bracket first in a title or snippet :1252
+- Loading placeholders in the shape of what comes (script :1256
+- v258 (task 50, ⚑ 1796781129661 :1259
+- v237 ⚑ "loading screens not unified across all tabs" :1267
+- Task 157 :1275
+- A picture tile's frame until its picture arrives (v269 :1282
+- v249 (task 55; Alex :1284
+- "Fixed" note (page/06 fixedNote) :1292
+- The tab row and the Tools fields under it always sit above the results for taps :1303
+- v161 :1306
+- v187 ⚑ (the user :1311
+- Settings page (v206, NEXT task 12) :1317
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1322
+- Top box :1325
+- v288 (task 24) :1335
+- task 85 :1338
+- Facts :1351
+- AI spot :1360
+- Meaning chips :1365
+- Box headings ("More from <site>", Discussions, Videos :1372
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1378
+- v212 (SNIPPETS 2026-12-06 picks) :1386
+- v222 :1391
+- ===== v229 (DESIGN :1398
+- headings :1407
+- titles :1409
+- the name line :1412
+- body :1415
+- meta :1419
+- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1422
+- v282 (task 42, SNIPPETS 4 :1470
+- Round 5 package card (task 85) :1473
+- Round 5 flight card (task 85) :1490
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1511
+- Task 139 (e) ⚑ "AI request failed" on a site :1531
+- (task 139 a) the quiet Show more has no fill :1535
 
 ## vision/app.py (449 lines)
   - `load` :23

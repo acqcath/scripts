@@ -343,10 +343,13 @@ const foldPass = () => {
     // pages as sitelinks is that site's entry; a "More from <shop>" box or a "N more from <shop>" pill with the shop's
     // icon under it read as the shop a second time. Its leftovers become a plain "N more pages" line inside that entry.
     const own = !f.sim && !!f.after.querySelector(".ct-sl");
+    // ⚑ 1797707770454: an entry with a "Search <site>" box reaches the rest of its own site from there, so that site's
+    // leftovers stay out (no "N more pages" under it); other sites folded under it (look-alikes) still fold
+    if (own && f.site !== "~alike" && f.after.querySelector(".ct-slq")) continue;
     const boxed = f.sim || own ? null : siteBox(f, els);
     if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
-    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : own ? `${els.length} more page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
+    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : own ? (f.site === "~alike" ? `${els.length} similar site${els.length > 1 ? "s" : ""}` : `${els.length} more page${els.length > 1 ? "s" : ""}`) : `${els.length} more from ${f.label || f.site}`;
     const b = mk("button", "ct-fold-b", label);
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
