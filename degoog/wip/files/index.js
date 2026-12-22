@@ -9564,7 +9564,7 @@ export const rdStatus = () => ({ v: RD_V, st: rdState(), n: RD_USE.length, right
 export const rdProg = () => (["done", "failed"].includes(rdState()) ? [0, 0] : L134_MODELS.filter((M) => !l134Over(M.m)).reduce(([d, n], M) => { const all = RD_USE.length + rdFront().length; return [d + all - rdLeft(M.m), n + all]; }, [0, 0]));
 // what smPost sends along with the samples: every complete model's score and its misses (public searches only)
 export const rdOut = () => { rdLoad(); return L134_MODELS.filter((M) => rdFull(M.m)).map((M) => ({ ...rdRow(M.m), miss: rdMiss(M.m) })); };
-// ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? (GATE.md v408) -----
+// ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? (GATE.md v409) -----
 // Why: "each pill shows only its own, the rest in an Other pill" needs a margin measured on real results with the PC's
 // own embed model; no cloud chat can reach either. Fixed public names, never Alex's. Each is asked through the PC's own
 // /api/search, tagged like the m75 probe (never recorded or personalized): Images and Videos first (before Web's shares
