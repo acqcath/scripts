@@ -45,10 +45,10 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Gap: none
 
 ### 6. Thin results, dedupe and snippet cleanup
-- Does: thin Web results look wider (plain words + news); dictionary pages and question-frame-only results are dropped unless the search asks; dates move from the snippet to the source line.
+- Does: thin Web results look wider (plain words + news); dictionary pages and question-frame-only results are dropped unless the search asks; dates move from the snippet to the source line, worded short and relative on every row and card ("5 hr", "3 days", "2 yr"; "today" when only the day is known; a date still ahead stays exact).
 - Always true: nothing unrelated is shown just to fill space; Forums never fold unrelated threads.
 - Where: `files/server/04-pages.js :: ` `files/server/08-vision.js :: `
-- Guard: `test/server.test.js :: thin Web results look wider` `test/server.test.js :: dictionary pages dropped from results unless the search asks` `test/page.test.js :: dates move from the snippet to the source line`
+- Guard: `test/server.test.js :: thin Web results look wider` `test/server.test.js :: dictionary pages dropped from results unless the search asks` `test/page.test.js :: dates move from the snippet to the source line` `test/core.test.js :: task 166: published dates, every edge`
 - Gap: none
 
 ## Top box and answer cards

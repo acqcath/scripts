@@ -41,17 +41,9 @@ const forumName = (u, h) => {
   if (/^(forums?|community|communities|discuss|discussions?|discourse|boards)\./.test(h) || /\/(forums?|threads?)\/[^/]|showthread\.php|viewtopic\.php|\/community\/[^/]+\/(td-p|m-p)\/|\/t\/[^/]+\/\d+/.test(p)) return h;
   return "";
 };
-// Dates: "3 hours ago" is exact; "Nov 20, 2026" only gives the day
-const when = (t) => {
-  t = String(t || "").replace(/·/g, " ").trim();
-  if (!t) return null;
-  const m = /(\d+)\s+(minute|hour|day|week|month)s?\s+ago/i.exec(t);
-  if (m) return { t: Date.now() - Number(m[1]) * { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[m[2].toLowerCase()], exact: /minute|hour/i.test(m[2]) };
-  const d = Date.parse(t);
-  return isNaN(d) ? null : { t: d, exact: false };
-};
-// One wording with core (audit U6): an exact stamp reads like a video's age ("3 hr ago"), a day like a snippet date
-const ago = (w) => (!w ? "" : w.exact ? CT.ageShort(w.t) : CT.relDate(w.t));
+// Dates: "3 hours ago" is exact; "Nov 20, 2026" only gives the day (core pubStamp)
+const when = (t) => { const p = CT.pubStamp(t); return p ? { t: p, exact: /\d\s*(?:s|mi|h)[a-z]*\.?\s+ago\b/i.test(t) } : null; };
+const ago = (w) => (w ? CT.ageShort(w.t) : "");
 const fresh = (w) => !!w && Date.now() - w.t < (w.exact ? 2 : 3) * 864e5;
 // "Looks like news": 3+ different sites with an exact "N minutes/hours ago" stamp from the last 24 h. Measured on the
 // 50 recorded web searches: only steelers and taylor swift pass. v49's rule (2+ sites dated within 2-3 days) also

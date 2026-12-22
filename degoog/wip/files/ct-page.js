@@ -1,5 +1,5 @@
-// clean-titles v405
-const CT_VER = "v405";
+// clean-titles v406
+const CT_VER = "v406";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -472,14 +472,9 @@ const tidyText = (s0, ctx) => {
   });
   return t;
 };
-// Label for a date found in a snippet or given by the engine: relative ones stay as written, absolute ones go
-// through relDate
-const dateLabel = (raw, now = Date.now()) => {
-  const s = String(raw || "").trim();
-  if (!s) return "";
-  if (/ago$|^(?:today|yesterday)$/i.test(s)) return s.toLowerCase();
-  return relDate(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s, now) || s;
-};
+// Label for a published date found in a snippet or given by the engine ("3 hours ago", "Nov 20, 2026", "2026-11-20"),
+// in the one row wording (ageShort); text that is no date stays as written
+const dateLabel = (raw, now = Date.now()) => ageShort(pubStamp(raw, now), now) || String(raw || "").trim();
 // ===== Round 3 source lines (task 44) =====
 // Counts: under 1,000 as is; to 9,999 one decimal without ".0"; from 10,000 whole thousands; then millions
 const shortCount = (n) => {
@@ -507,7 +502,8 @@ const dayDiff = (t, now = Date.now()) => {
   const day = (x) => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); };
   return Math.round((day(now) - day(t)) / 864e5);
 };
-// "yesterday", "3 days ago" within about a week; otherwise the exact date. now injectable for tests
+// For dates that are the answer (releases, end of support) or still ahead: "yesterday", "3 days ago" within about a
+// week, otherwise the exact date. Published dates on rows and cards use ageShort. now injectable for tests
 const relDate = (d, now = Date.now()) => {
   const t = d instanceof Date ? d.getTime() : typeof d === "number" ? d : Date.parse(d);
   if (!Number.isFinite(t)) return "";
@@ -517,22 +513,46 @@ const relDate = (d, now = Date.now()) => {
   if (days > 1 && days <= 6) return `${days} days ago`;
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
-// Time since t as [count, unit]: min, hr, day, wk, mo, yr; null when unknown or more than a day ahead
+// When something was published, as ms (0 = not a date). A source that gives only the day gets noon UTC of that day:
+// agePart reads a stamp at exactly noon or midnight UTC as "day only", so no hour is ever invented
+const AGO_MS = { s: 1e3, mi: 6e4, h: 36e5, d: 864e5, w: 6048e5, mo: 2629800e3, y: 31557600e3 };
+const dayOnly = (t) => t % 432e5 === 0;
+const localDay = (t) => { const d = new Date(t); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime(); };
+const dayStamp = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+const pubStamp = (raw, now = Date.now()) => {
+  const s = String(raw || "").replace(/·/g, " ").trim();
+  const m = /(\d+)\s*(s|mi|h|d|w|mo|y)(?:ec(?:ond)?|n(?:ute)?|(?:ou)?r|ay|(?:ee)?k|nth|(?:ea)?r)?s?\.?\s+ago\b/i.exec(s);
+  if (m) return now - Number(m[1]) * AGO_MS[m[2].toLowerCase()];
+  if (/^today$/i.test(s)) return dayStamp(new Date(now));
+  if (/^yesterday$/i.test(s)) { const y = new Date(now); y.setDate(y.getDate() - 1); return dayStamp(y); }
+  const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.exec(s);
+  const t = Date.parse(iso ? `${iso[1]}T12:00:00Z` : s);
+  return !Number.isFinite(t) ? 0 : iso || /\d:\d/.test(s) ? t : dayStamp(new Date(t));
+};
+// Time since t as [count, unit]: min, hr, day, wk, mo, yr ([0, "day"] = today, day-only stamps); null when unknown or
+// ahead of now (up to an hour ahead is a clock that is off: 1 min)
 const agePart = (t, now) => {
-  const s = (now - t) / 1000;
-  if (!t || !(s > -86400)) return null;
-  const d = s / 86400;
-  if (s < 3600) return [Math.max(1, Math.floor(s / 60)), "min"];
-  if (d < 1) return [Math.floor(s / 3600), "hr"];
-  if (d < 7) return [Math.max(1, Math.floor(d)), "day"];
-  if (d < 30) return [Math.floor(d / 7), "wk"];
-  if (d < 365) return [Math.min(11, Math.floor(d / 30.44)), "mo"];
-  return [Math.max(1, Math.floor(d / 365.25)), "yr"];
+  if (!t) return null;
+  let ms = now - t;
+  if (dayOnly(t)) {
+    const n = dayDiff(localDay(t), now);
+    if (n < 1) return n ? null : [0, "day"];
+    ms = n * 864e5;
+  }
+  if (!(ms > -36e5)) return null;
+  const n = (unit) => Math.max(1, Math.floor(ms / unit));
+  if (ms < 36e5) return [n(6e4), "min"];
+  if (ms < 864e5) return [n(36e5), "hr"];
+  if (ms < 7 * 864e5) return [n(864e5), "day"];
+  if (ms < 30 * 864e5) return [n(6048e5), "wk"];
+  if (ms < 365 * 864e5) return [Math.min(11, n(AGO_MS.mo)), "mo"];
+  return [n(AGO_MS.y), "yr"];
 };
 const AGE_WORD = { min: "minute", hr: "hour", day: "day", wk: "week", mo: "month", yr: "year" };
-// Short ("2 yr ago", "3 days ago") for rows; long ("2 years ago") for sentences
-const ageShort = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${p[1]}${p[1] === "day" && p[0] !== 1 ? "s" : ""} ago` : ""; };
-const ageLong = (t, now = Date.now()) => { const p = agePart(t, now); return p ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : ""; };
+// The one wording of a published date on every row and card, any tab: "5 hr", "3 days", "3 wk", "8 mo", "2 yr"; "today"
+// when only the day is known; a date still ahead stays the exact date. Long ("2 years ago") is for sentences
+const ageShort = (t, now = Date.now()) => { const p = agePart(t, now); return !p ? (t ? relDate(dayOnly(t) ? localDay(t) : t, now) : "") : p[0] ? `${p[0]} ${p[1]}${p[1] === "day" && p[0] !== 1 ? "s" : ""}` : "today"; };
+const ageLong = (t, now = Date.now()) => { const p = agePart(t, now); return !p ? "" : p[0] ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : "today"; };
 
 // ===== Patterns ("paste anything") =====
 // CMU course numbers: "15-213" always looks like a course; bare "15213" only when that course exists
@@ -2447,7 +2467,7 @@ const chance = (q) => {
   return null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, relWords, relIdent, matchShare, qOnly, answerAsk, answers, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3317,7 +3337,7 @@ const row = (el) => {
   // the date (degoog's own first, else the one from the text) moves to the source line, after the site name
   const p0 = el.querySelector(".result-snippet");
   if (p0) {
-    let dRaw = "";
+    let dRaw = "", hrs = "";
     const rd = p0.querySelector(".result-date");
     if (rd) { dRaw = (rd.textContent || "").trim(); rd.remove(); }
     // Forums (task 44): the comment count moves from the description to the source line ("r/x · 84 comments")
@@ -3332,12 +3352,12 @@ const row = (el) => {
     }
     let n0 = p0.firstChild;
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
-    if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; n0.data = c.text; }
+    if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; else if (/^\d+ (?:s|mi|h)\w* ago$/i.test(c.date)) hrs = c.date; n0.data = c.text; }
     // Same stray-space fix in every text piece of the description (bold words stay bold)
     const ctxU = resultUrl(el);
     for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
-    const label = dRaw ? CT.dateLabel(dRaw) : "";
+    const label = dRaw ? CT.dateLabel(hrs || dRaw) : ""; // degoog gives only the day: the text's own "3 hours ago" says more
     // never two dates: a paper's year is already there
     if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; (el.querySelector(".result-url-row .ct-com") || cite).after(d); }
     hang(p0);
@@ -5873,17 +5893,9 @@ const forumName = (u, h) => {
   if (/^(forums?|community|communities|discuss|discussions?|discourse|boards)\./.test(h) || /\/(forums?|threads?)\/[^/]|showthread\.php|viewtopic\.php|\/community\/[^/]+\/(td-p|m-p)\/|\/t\/[^/]+\/\d+/.test(p)) return h;
   return "";
 };
-// Dates: "3 hours ago" is exact; "Nov 20, 2026" only gives the day
-const when = (t) => {
-  t = String(t || "").replace(/·/g, " ").trim();
-  if (!t) return null;
-  const m = /(\d+)\s+(minute|hour|day|week|month)s?\s+ago/i.exec(t);
-  if (m) return { t: Date.now() - Number(m[1]) * { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[m[2].toLowerCase()], exact: /minute|hour/i.test(m[2]) };
-  const d = Date.parse(t);
-  return isNaN(d) ? null : { t: d, exact: false };
-};
-// One wording with core (audit U6): an exact stamp reads like a video's age ("3 hr ago"), a day like a snippet date
-const ago = (w) => (!w ? "" : w.exact ? CT.ageShort(w.t) : CT.relDate(w.t));
+// Dates: "3 hours ago" is exact; "Nov 20, 2026" only gives the day (core pubStamp)
+const when = (t) => { const p = CT.pubStamp(t); return p ? { t: p, exact: /\d\s*(?:s|mi|h)[a-z]*\.?\s+ago\b/i.test(t) } : null; };
+const ago = (w) => (w ? CT.ageShort(w.t) : "");
 const fresh = (w) => !!w && Date.now() - w.t < (w.exact ? 2 : 3) * 864e5;
 // "Looks like news": 3+ different sites with an exact "N minutes/hours ago" stamp from the last 24 h. Measured on the
 // 50 recorded web searches: only steelers and taylor swift pass. v49's rule (2+ sites dated within 2-3 days) also
