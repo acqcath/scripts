@@ -85,4 +85,4 @@
 - 2026-12-22 06:13 UTC task 89: already done v389 (it stayed in NEXT): removed, no build. Fresh read v394: since v327 info dgSp 400/769 vs sp 310/769, nav 38/59 vs 37/59 (kill not met); web hook rank p50/p90 161/389 ms (v389 read 74/538). probe.m89.st=done (rel 11/15, ans 2/6) ; next: 152
 - 2026-12-22 06:16 UTC task 137: done v395 (Start-Lanes runs [needs: pc] tasks on the PC: headless claude -p in lane-repo, portable gh/bun/python/PortableGit, token from gh-token.txt/gh/git credentials, else a pclane PC note) (cost $2.04 opus-5-5, 27 req, 63% before first edit) ; next: 126
 
-- 2026-12-22 06:25 UTC task 156: done v396 (ctl.py plan(): paused or behind a not yet running task = 'takes about N min once started' from est.py guess, 'takes unknown time' with no history, never a clock time; test in ctl_check.py) ; next: none
+- 2026-12-22 06:25 UTC task 156: done v396 (ctl.py plan(): paused or behind a not yet running task = 'takes about N min once started' from est.py guess, 'takes unknown time' with no history, never a clock time; test in ctl_check.py) (cost $0.38 sonnet-5-5, 20 req, 39% before first edit) ; next: none
