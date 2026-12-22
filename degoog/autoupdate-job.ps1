@@ -1,7 +1,7 @@
 ﻿# The update job, run by the watcher ($watcher below; one hidden process started at logon) whenever something happens:
 # a new release, a ⚑ report, or a retry this job asked for (next-run.txt). Fetched at main's exact commit each time, so
 # fixes to it apply by themselves. Installs only when degoog/install.ps1 on main changed. Silent when everything
-# passes; never a notification (v202): what needs Alex becomes a note on degoog's page. Log: %LOCALAPPDATA%\clean-titles\last-run.txt
+# passes; never a notification (v202): what needs Alex becomes a PC note (control chat). Log: %LOCALAPPDATA%\clean-titles\last-run.txt
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
 # NEXT task 45: git and the Claude CLI for EVERY part of the job (before, only SendReportsCore added these, and only
 # when reports waited, so Start-Lanes ran with the watcher's logon PATH and returned silently when it lacked them)
@@ -19,8 +19,8 @@ function Get-Degoog {
   $c
 }
 # No toasts, no notifications (Alex 2026-12-07, NEXT task 8, v202). Something only Alex can do becomes a PC note
-# (needs-pc.txt: key<TAB>UTC<TAB>text, one per key); Push-Needs hands it to degoog with NEXT.md's "## Needs Alex"
-# lines, shown as a note at the top of Web until Clear-Note drops it (its cause is gone).
+# (needs-pc.txt: key<TAB>UTC<TAB>text, one per key); Push-Needs hands it to degoog (the server counts it on the status
+# feed as `needsPc`) until Clear-Note drops it (its cause is gone).
 $pcNeedsF = Join-Path $dir 'needs-pc.txt'
 function Notify($text, $key = 'misc') {
   try {
@@ -66,7 +66,7 @@ function Tail($t) {
 # (`claude -p --cloud <id>`, prompt on stdin, JSON result); only CREATING a cloud session needs a terminal, so that
 # happens inside a headless console (no window), and the id is read off that console. The PC is a headless server
 # Alex never touches (2026-12-07, NEXT task 9, v204): if that fails (sign-in or a question on screen) nothing opens on
-# the PC; the screen's text goes to job.txt and a Needs Alex note on degoog's page says what's needed (Start-Why).
+# the PC; the screen's text goes to job.txt and a PC note (control chat) says what's needed (Start-Why).
 # Git and the Claude CLI are installed by the job itself.
 $sessF = Join-Path $dir 'reports-session.txt'
 $sessRe = '(session_[A-Za-z0-9]{16,}|cse_[A-Za-z0-9]{16,})'
@@ -753,22 +753,15 @@ function Get-NextMd {
   $script:nextMd = if ($null -eq $b) { '' } else { [string]$b }
   $script:nextMd
 }
-# Needs Alex on degoog's page (v202, NEXT task 8; Alex 2026-12-07: no notifications, but it must reach him unasked and
-# never get lost): on every wake (no new timer) the "## Needs Alex" lines of NEXT.md (last good read kept in
-# needs-next.txt) plus the PC notes (Notify) go to degoog as needs.json in the plugin folder; degoog's page shows them
-# as one note at the top of Web on every device until the line leaves NEXT.md / the PC note is cleared. The server
-# counts them on the status feed (`needs`, PC ones in full as `needsPc`). Nothing is toasted.
-$needsNextF = Join-Path $dir 'needs-next.txt'
+# PC notes to degoog (v202, NEXT task 8; task 32: NEXT.md's "## Needs Alex" is no longer read here, the control chat
+# restates it): on every wake (no new timer) the PC notes (Notify), the waiting tasks' "when:" and the lane log go to
+# degoog as needs.json in the plugin folder. Nothing is toasted and nothing is shown on degoog's page.
 function Push-Needs {
   try {
     $md = Get-NextMd
     if ($md) {
-      $sec = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Needs Alex*' }) | Select-Object -First 1
       $script:spend = @([regex]::Matches($md, '(?m)^- .*? done (v\d+)\b.*\(cost (~?\$[\d.]+ [\w.-]+)') | Select-Object -Last 5 | ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value)" })
-      $nl = @(); if ($null -ne $sec) { $nl = @(($sec -split "`r?`n") | Select-Object -Skip 1 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }) }
-      Set-Content -Path $needsNextF -Value $nl -Encoding UTF8
     }
-    $nl = @(); if (Test-Path $needsNextF) { $nl = @(Get-Content $needsNextF -Encoding UTF8 | Where-Object { $_ } | ForEach-Object { "$_" }) }   # plain strings: Get-Content ones serialize as objects
     # podman-start.ps1 (sign-in start) leaves "...; failed: <what>" when containers didn't come up: a note until it's fine
     $pl = Join-Path $dir 'podman-start.txt'
     if ((Test-Path $pl) -and ((Get-Content $pl -Raw) -match 'failed: (\S.*)')) { Notify "after the PC started, $($Matches[1].Trim()) didn't come up. Say 'podman start failed' in the degoog control chat." 'podman' } else { Clear-Note 'podman' }
@@ -780,9 +773,9 @@ function Push-Needs {
     if ($script:spend) { $ll = @($ll | Select-Object -Last 7) + "lane cost: $($script:spend -join '; ')" }   # NEXT task 22
     # task 28: the "when:" of each waiting task, checked by the server against its status (met ones wake this job)
     $waits = @(); if ($md) { $o = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1; $waits = @([regex]::Matches([string]$o, '(?m)^(\d+)\.\s.*\[wait:[^\]]*?\bwhen:\s*([^\]]+?)\s*\]') | ForEach-Object { @{ n = "$($_.Groups[1].Value)"; when = "$($_.Groups[2].Value)" } }) }
-    [IO.File]::WriteAllText($f, (@{ waits = @($waits); next = @($nl); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText($f, (@{ waits = @($waits); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
     docker cp $f "${c}:/app/data/plugins/clean-titles/needs.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
-    Log "$(Get-Date -Format s) needs on degoog: $($nl.Count) from NEXT.md, $($pc.Count) from the PC"
+    Log "$(Get-Date -Format s) needs on degoog: $($pc.Count) from the PC"
   } catch { Log "$(Get-Date -Format s) needs push: $($_.Exception.Message)" }
 }
 # After every job run (each install, each report saved or sent): the server posts its status to the ntfy feed Claude

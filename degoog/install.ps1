@@ -10959,7 +10959,7 @@ if (-not $bad -and -not (& podman.exe ps -q --filter volume=/app/data)) { $bad +
 $vs = Join-Path $env:LOCALAPPDATA 'clean-titles\ct-vision-src'
 if (-not $bad -and (Test-Path "$vs\run.sh")) { $vm = '/mnt/' + $vs.Substring(0, 1).ToLower() + ($vs.Substring(2) -replace '\\', '/'); & podman.exe machine ssh sudo sh "$vm/run.sh" $vm 2>&1 | Out-Null }
 "$(Get-Date -Format s) started; failed: $($bad -join ',')" | Set-Content $l
-# no toast (v202, NEXT task 8): the update job reads this file's "failed:" and puts a Needs Alex note on degoog's page
+# no toast (v202, NEXT task 8): the update job reads this file's "failed:" and puts up a PC note (control chat)
 '@)
   $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
   $v = 'conhost.exe --headless powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $ps1 + '"'
