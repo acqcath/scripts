@@ -81,6 +81,13 @@ def job_stale(b, post_ts):
     return (f"!! PC JOB LOOKS DEAD: {d[1]}; degoog runs but no installs, lanes or needs reach it. Check the job's last-run on the PC "
             "(parse error? scheduled task off?); if no lane can fix it now, add a Needs Alex line in NEXT.md")
 
+# Task 153: reports Alex saved with Fix now unchecked wait on the degoog server (no Claude run); the signed status feed
+# carries their id, kind and note only (`bs`), shown under "Brainstorm for Alex" to talk through. One is cleared by
+# putting its id in files/fixed.json ("-" value when nothing gets built) in the PR that handles it, or after 30 days.
+def bs_rows(bs):
+    return [cut(f"?? ⚑{x.get('id')}" + (f" [{x['kind']}]" if x.get("kind") else "") + ": " + (str(x.get("note") or "").strip() or "(no note)"), 340)
+            for x in (bs if isinstance(bs, list) else []) if isinstance(x, dict)]
+
 def pc():
     # task 111 (audit B2): the feed is public, so only posts signed by the PC's pinned key (FEED-PUB.md) are believed
     try:
@@ -105,6 +112,7 @@ def pc():
            "needsPc: " + (json.dumps(b["needsPc"])[:1500] if b.get("needsPc") else "none"),   # whole: holds the sign-in URL
            "updateIssue: " + (cut(str(b.get("issue")), 300) if b.get("issue") else "none")]
     if b.get("post"): out.append("post: " + cut(str(b["post"]), 200))
+    out += bs_rows(b.get("bs"))
     out += ["measuring job " + p for p in E.probes(b.get("prog"), posts[-1][0], time.time())]
     d = job_stale(b, posts[-1][0])
     return ([d] if d else []) + out
@@ -126,6 +134,7 @@ def main():
     for k, n in (("Needs Alex", 600), ("Answers for Alex", 900), ("Brainstorm for Alex", 1200)):
         rows = [cut(l, n) for l in sec.get(k, []) if l.startswith("- ")]
         if k == "Needs Alex": rows = [l for l in pcl if l.startswith("!! ")] + rows   # task 138: a dead PC job shows on top
+        if k == "Brainstorm for Alex": rows = [l[3:] for l in pcl if l.startswith("?? ")] + rows   # task 153: from the feed
         out += [f"## {k}"] + (rows or ["none"])
     now, log = time.time(), S.lane_log(sec.get("Lane log", []))
     opens = S.tasks(sec.get("Open", []))
@@ -151,7 +160,7 @@ def main():
     if waiting: out.append("Waiting on data: " + ", ".join(waiting))
     out += ["## Since last control reply" + (" (no mark yet: newest only)" if old is None else "")]
     out += shipped(sec.get("Lane log", []), old) or ["nothing"]
-    out += ["## PC"] + pcl
+    out += ["## PC"] + [l for l in pcl if not l.startswith("?? ")]
     print("\n".join(out))
     if not peek and head:
         p = git("push", "-q", "origin", f"{head}:refs/heads/{SEEN}")

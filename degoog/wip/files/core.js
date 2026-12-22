@@ -719,7 +719,11 @@ export const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–�
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 140: one exclusive choice (radio), the first is the default
+// task 153: not drawn any more (the box has a plain "Fix now" checkbox: checked = "fix", unchecked = "brainstorm")
+export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]];
+// task 153: the box's one optional pill row, what kind of problem it is; it decides what the report carries (server
+// flagKindTrim). None picked = everything, as before.
+export const FLAG_KINDS = [["looks", "Looks"], ["results", "Results"], ["loading", "Loading or broken"]];
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its
