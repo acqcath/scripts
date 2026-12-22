@@ -53,8 +53,9 @@ fixed = json.load(open('files/fixed.json', encoding='utf-8')) if os.path.exists(
 # (and gets `export` in its file); bun fails the build if a name is missing.
 SHARED = {
     'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost '
-               'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly answerAsk answers aiSize',
-    'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText meanOther',
+               'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly answerAsk answers aiSize namesIt prodShow',
+    'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText meanOther '
+                  'kpMatch kpAgree kpGlance kpCompare kpSongAsk vsQuery cardKind glanceClean meaningSwitch meaningRow prodGlance srcGlance ldGlance',
 }
 _entry = 'files/.shared-entry.js'
 open(_entry, 'w', encoding='utf-8').write(''.join(f'export {{ {", ".join(v.split())} }} from "./{f}";\n' for f, v in SHARED.items()))

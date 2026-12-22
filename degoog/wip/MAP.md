@@ -828,7 +828,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctHedge` :49
   - `hedgeStatus` :50
 
-## server/20-llmp.js (181 lines)
+## server/20-llmp.js (185 lines)
 - **llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335)** :2
   - `_llpSet` :22
   - `llpBase` :30
@@ -840,30 +840,57 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `llpJob` :50
   - `llpCheck` :52
   - `llpHf` :58
-  - `llpLl` :68
-  - `llpSleep` :93
-  - `llpIdle` :94
-  - `llpWaitIdle` :95
-  - `llpHealth` :96
-  - `llpRun` :97
-  - `llpKick` :156
-  - `llpSum` :161
-  - `llpVerdict` :170
-  - `llpStatus` :176
+  - `llpAsk` :68
+  - `llpLl` :93
+  - `llpSleep` :97
+  - `llpIdle` :98
+  - `llpWaitIdle` :99
+  - `llpHealth` :100
+  - `llpRun` :101
+  - `llpKick` :160
+  - `llpSum` :165
+  - `llpVerdict` :174
+  - `llpStatus` :180
 
-## server/21-llm134.js (113 lines)
-  - `_l134Set` :12
-  - `l134Base` :22
-  - `l134Read` :23
-  - `l134Write` :24
-  - `l134Beat` :25
-  - `l134Load` :26
-  - `l134Save` :32
-  - `l134Row` :33
-  - `l134Model` :35
-  - `l134Run` :81
-  - `l134Kick` :94
-  - `l134Status` :102
+## server/21-llm134.js (139 lines)
+  - `_l134Set` :15
+  - `l134Base` :26
+  - `l134Read` :27
+  - `l134Write` :28
+  - `l134Beat` :29
+  - `l134Load` :30
+  - `l134Save` :45
+  - `l134Row` :46
+  - `l134Model` :48
+  - `l134Over` :103
+  - `l134Run` :104
+  - `l134Kick` :120
+  - `l134Status` :128
+
+## server/21b-samples.js (195 lines)
+  - `_smSet` :25
+  - `smFile` :26
+  - `smLoad` :27
+  - `smSave` :33
+  - `smReady` :35
+  - `smAsks` :36
+  - `smHas` :37
+  - `smLeft` :39
+  - `smCard` :43
+  - `smOne` :69
+  - `smCapture` :87
+  - `smFacts` :105
+  - `smMsgs` :106
+  - `smDrops` :113
+  - `smPut` :118
+  - `smModel` :125
+  - `smBase` :141
+  - `smCount` :161
+  - `smFull` :162
+  - `smState` :164
+  - `smStatus` :170
+  - `smParts` :175
+  - `smPost` :182
 
 ## server/22-demo.js (39 lines)
   - `galleryPage` :14
