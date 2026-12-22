@@ -2025,7 +2025,7 @@ export const isoDur = (d) => {
   const h = Math.floor(mins / 60), r = mins % 60;
   return h ? `${h} hr${r ? ` ${r} min` : ""}` : `${r} min`;
 };
-const ldRating = (o) => { const a = o && ld1(o.aggregateRating); const v = a && Number(a.ratingValue), best = a && Number(a.bestRating || 5); const n = a && Number(a.ratingCount || a.reviewCount || 0); return v > 0 && best > 0 ? { v: Math.round((v / best) * 50) / 10, n: Number.isFinite(n) ? n : 0 } : null; };
+const ldRating = (o) => { const a = o && ld1(o.aggregateRating); const v = a && Number(a.ratingValue), best = a && Number(a.bestRating || (v <= 5 ? 5 : NaN)); /* schema.org: no bestRating = out of 5; a higher value then has no known scale */ const n = a && Number(a.ratingCount || a.reviewCount || 0); return v > 0 && best > 0 ? { v: Math.round((v / best) * 50) / 10, n: Number.isFinite(n) ? n : 0 } : null; };
 const ldSteps = (ins) => {
   const out = [];
   const walk = (x) => {
@@ -2459,10 +2459,10 @@ const num = (n) => Number(n).toLocaleString("en-US");
 export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
   if (!j) return null;
   const F = (k, v) => (v || v === 0 ? [{ k, v: String(v) }] : []);
-  if (kind === "github" && j.full_name) return { name: j.full_name, what: j.description || "GitHub repository", facts: [...F("Stars", num(j.stargazers_count || 0)), ...F("Last update", j.pushed_at && ago(j.pushed_at, now)), ...F("Language", j.language), ...F("License", j.license && j.license.spdx_id !== "NOASSERTION" && j.license.spdx_id)].concat(j.archived ? [{ k: "Status", v: "Archived" }] : []), act: { t: "Open repo", u: j.html_url }, src: { t: "GitHub", u: j.html_url } };
+  if (kind === "github" && j.full_name) return { name: j.full_name, what: j.description || "GitHub repository", facts: [...F("Stars", Number.isFinite(j.stargazers_count) && num(j.stargazers_count)), ...F("Last update", j.pushed_at && ago(j.pushed_at, now)), ...F("Language", j.language), ...F("License", j.license && j.license.spdx_id !== "NOASSERTION" && j.license.spdx_id)].concat(j.archived ? [{ k: "Status", v: "Archived" }] : []), act: { t: "Open repo", u: j.html_url }, src: { t: "GitHub", u: j.html_url } };
   if (kind === "npm" && j.name) return { name: j.name, what: j.description || "npm package", facts: [...F("Latest", j.version), ...F("Weekly downloads", extra.dl != null && num(extra.dl)), ...F("License", typeof j.license === "string" && j.license), ...F("Node", j.engines && j.engines.node)], act: { t: "Install", u: `https://www.npmjs.com/package/${j.name}` }, src: { t: "npm", u: `https://www.npmjs.com/package/${j.name}` } };
   if (kind === "pypi" && j.info && j.info.name) { const i = j.info, rel = (j.urls || [])[0]; return { name: i.name, what: i.summary || "Python package", facts: [...F("Latest", i.version), ...F("Released", rel && rel.upload_time_iso_8601 && ago(rel.upload_time_iso_8601, now)), ...F("Python", i.requires_python), ...F("License", i.license && i.license.length <= 40 && i.license)], act: { t: "Install", u: `https://pypi.org/project/${i.name}/` }, src: { t: "PyPI", u: `https://pypi.org/project/${i.name}/` } }; }
-  if (kind === "paper" && j.title) { const v = j.primary_location && j.primary_location.source && j.primary_location.source.display_name, au = (j.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean); const oa = j.open_access && j.open_access.oa_url; return { name: j.title, what: [au.length ? `${au[0]}${au.length > 1 ? " et al." : ""}` : "", j.publication_year].filter(Boolean).join(", ") || "Paper", facts: [...F("Cited by", num(j.cited_by_count || 0)), ...F("Published in", v), ...F("Open access", j.open_access ? (j.open_access.is_oa ? "Yes" : "No") : "")], act: { t: oa ? "Read free" : "Open paper", u: oa || j.doi || `https://doi.org/${id}` }, src: { t: "OpenAlex", u: j.id || "https://openalex.org" } }; }
+  if (kind === "paper" && j.title) { const v = j.primary_location && j.primary_location.source && j.primary_location.source.display_name, au = (j.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean); const oa = j.open_access && j.open_access.oa_url; return { name: j.title, what: [au.length ? `${au[0]}${au.length > 1 ? " et al." : ""}` : "", j.publication_year].filter(Boolean).join(", ") || "Paper", facts: [...F("Cited by", Number.isFinite(j.cited_by_count) && num(j.cited_by_count)), ...F("Published in", v), ...F("Open access", j.open_access ? (j.open_access.is_oa ? "Yes" : "No") : "")], act: { t: oa ? "Read free" : "Open paper", u: oa || j.doi || `https://doi.org/${id}` }, src: { t: "OpenAlex", u: j.id || "https://openalex.org" } }; }
   return null;
 };
 const _src = new Lru(300);
@@ -3225,7 +3225,7 @@ export const seoReport = (raw) => queueSites(async () => {
 // labeled set. SEO_BUSY: nothing idle (lists, eval, probes) runs while a search is being answered.
 let SEO_BUSY = 0;
 export const seoBusy = (d) => { SEO_BUSY = Math.max(0, SEO_BUSY + d); };
-export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)], lists: seoListStatus() }; };
+export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: (A._ll || []).some((x) => x) ? SEO_RATES[seoRate(A)] : null, lists: seoListStatus() }; };
 export const _seoReset = () => { SEO_BUSY = 0; };
 // The page kinds 13-eval scores on its public labeled sets (the hand lists stay until a set says the model wins)
 const KINDS = {
@@ -6727,7 +6727,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -8124,6 +8124,23 @@ export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
   PRB_RUN = measRun().catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
+};
+// task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
+// `from` were done at `since` (ms), when this process first saw it or after a restart of the job; ctl.py makes the done-by time
+const PROG = {};
+export const progStatus = (now = Date.now(), st = probeStatus()) => {
+  const rows = st.m134.rows.filter((r) => r.st !== "failed"), out = {};
+  const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length], m89: [MEAS_R.m89.n, MEAS.m89.q.length],
+    m95: st.m95.st === "failed" ? [0, 0] : [st.m95.hf.n + st.m95.ll.n, 2 * LLP_N], m134: [rows.reduce((a, r) => a + r.n, 0), rows.length * LLP_N] };
+  const sm = Object.values(st.m154.rows).map((x) => parseInt(x, 10)); // "a/b" = a of b texts
+  all.m154 = ["done", "failed"].includes(st.m154.st) ? [0, 0] : [sm.reduce((a, x) => a + x, 0), Object.values(st.m154.rows).reduce((a, x) => a + Number(String(x).split("/")[1]), 0)];
+  for (const [k, [d, n]] of Object.entries(all)) {
+    if (d >= n) { delete PROG[k]; continue; }
+    if (!PROG[k] || d < PROG[k].d) PROG[k] = { at: now, from: d };
+    PROG[k].d = d;
+    out[k] = [d, n, PROG[k].at, PROG[k].from];
+  }
+  return out;
 };
 export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), ...m89Status(), m95: llpStatus(), m134: l134Status(), m154: smStatus() });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----

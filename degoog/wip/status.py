@@ -2,9 +2,10 @@
 """Zero-token status page (NEXT task 66): writes STATUS.md from NEXT.md, git and the status feed.
 Run by .github/workflows/degoog-status.yml on every push to main (no Claude involved), which publishes it on the
 `degoog-status` branch (task 143: no longer committed to main). Stdlib only.
-  python3 degoog/wip/status.py [--out FILE] [--no-net]   (from the repo root; needs git history for the ETA)"""
+  python3 degoog/wip/status.py [--out FILE] [--no-net]   (from the repo root; times: est.py)"""
 import json, os, re, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import est as E
 import feedverify as FV
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
@@ -18,8 +19,6 @@ FEED = f"https://ntfy.sh/{TOPIC}/json?poll=1&since=12h"
 STATS = "https://ntfy.sh/degoog-ct-status-8ad2948359f5-stats/json?poll=1&since=12h"
 ET = ZoneInfo("America/New_York")
 STALE = 30 * 60
-DEFAULT_RUN = 60 * 60  # when no history gives a median
-REF = "HEAD"  # whose history gives claim times (ctl.py: origin/main)
 
 def sh(*a):
     return subprocess.run(a, capture_output=True, text=True, cwd=ROOT).stdout
@@ -61,25 +60,6 @@ def lane_log(lines):
         if m: res.append((parse_utc(m.group(1)), m.group(2), m.group(3), m.group(4), ln))
     return res
 
-def claim_time(n, before=None):
-    """time of the last `claim task N (` commit on main before `before` (the release); else the NEXT.md `N. [claimed` add"""
-    a = ["git", "log", REF, "--format=%ct", "-E", f"--grep=claim task {n} \\("] + ([f"--before={int(before)}"] if before else [])
-    out = sh(*a).split()
-    if out: return int(out[0])
-    out = sh("git", "log", REF, "--format=%ct", "-S", f"\n{n}. [claimed", "--", "degoog/wip/NEXT.md").split()
-    return int(out[-1]) if out else None
-
-def median_run(log):
-    d = []
-    for ts, who, kind, rest, _ in log[-30:][::-1]:
-        m = re.match(r"task (\d+)", who)
-        if kind == "done" and m and re.search(r"\bv\d+", rest) and ts:
-            c = claim_time(int(m.group(1)), ts)
-            if c and 0 < ts - c < 8 * 3600: d.append(ts - c)
-        if len(d) == 6: break
-    d.sort()
-    return d[len(d) // 2] if d else DEFAULT_RUN
-
 def live_claims(tlist):
     now, res = time.time(), {}
     for n, t in tlist:
@@ -93,6 +73,14 @@ def live_claims(tlist):
         if m and p[1].isdigit() and "released" not in p[2][:60] and now - int(p[1]) < STALE:
             res.setdefault(int(m.group(1)), int(p[1]))
     return res
+
+def lane_state(n, text, since):
+    """what est.py needs of live task n: the `Est: ` line of its last beat (if from this claim), else just its claim time"""
+    r = sh("git", "log", "-1", "--format=%ct%x00%B", f"refs/remotes/lanes/lane-t{n}", "--").split("\0")
+    if len(r) == 2 and int(r[0]) >= since - 5 and (m := re.search(r"^Est: (\{.*\})$", r[1], re.M)):
+        try: st = json.loads(m.group(1)); st["s"] + 0; return st
+        except (ValueError, KeyError, TypeError): pass
+    return {"s": since, "c": E.klass(text), "ev": []}
 
 JOB_STALE = 12 * 3600
 
@@ -144,7 +132,7 @@ def feed(no_net):
         evs = msgs(FEED, TOPIC)
         if not evs: return {}
         t, body = evs[-1]
-        f = {"time": t, "ver": body.get("ver"), "needsPc": body.get("needsPc"), "dead": job_dead(body, t)}
+        f = {"time": t, "ver": body.get("ver"), "needsPc": body.get("needsPc"), "prog": body.get("prog"), "dead": job_dead(body, t)}
         try: st = msgs(STATS, TOPIC + "-stats")
         except Exception: st = []
         f["meas"] = meas([b for _, b in sorted(evs + st, key=lambda x: x[0])])
@@ -180,10 +168,10 @@ def build(no_net=False):
     L += ["", "## Running now", ""]
     live = {n: c for n, c in live_claims(opens).items() if any(k == n for k, _ in opens)}
     if live:
-        med = median_run(log)
+        rows = E.load()
         for n, c in sorted(live.items(), key=lambda x: -x[1]):
             t = next((t for k, t in opens if k == n), "")
-            L.append(f"- Task {n}: {plain(t, 110)}. Started {et(c)}, done by about {et(c + med)}.")
+            L.append(f"- Task {n}: {plain(t, 110)}. Started {et(c)}, {E.words(lane_state(n, t, c), time.time(), rows)} (as of this update).")
     else: L.append("Nothing running.")
     L += ["", "## Queued next", ""]
     q = [(n, t) for n, t in opens if n not in live and "[claimed" not in t]
@@ -211,6 +199,7 @@ def build(no_net=False):
     else:
         L.append(f"Last status post {et(f['time'])}" + (f", version {f['ver']}." if f.get("ver") else "."))
         if f.get("needsPc"): L.append(f"PC note: {plain(json.dumps(f['needsPc']), 300)}")
+        for p in E.probes(f.get("prog"), f["time"], time.time()): L.append(f"Measuring job {p}")
         if f.get("meas"):
             L += ["", "## Measurements", "", "The PC's own probe sets (feed `probe.m*`, for lanes that can't read the feed).", ""]
             for k, v in sorted(f["meas"].items()): L.append(f"- probe.{k}: `{json.dumps(v, separators=(',', ':'))[:1500]}`")

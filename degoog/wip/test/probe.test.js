@@ -89,3 +89,25 @@ test("m89: runs after m75, asks once more when the scores were late, posts done 
   expect(new Set(S.MEAS.m89.q.map((q) => q.slice(0, 18))).size).toBe(S.MEAS.m89.q.length);
   S._measReset();
 });
+// v392 (task 155): each unfinished measuring job posts done/total + what this server saw since when; a number that isn't
+// known is left out, never 0 or a default
+test("prog: done/total per unfinished job, a restarted job counts from its new start", () => {
+  S._measReset();
+  const p = S.progStatus(1000);
+  expect(p.m75).toEqual([0, S.MEAS.m75.q.length, 1000, 0]);
+  S.MEAS_R.m75.n = 3; expect(S.progStatus(5000).m75).toEqual([3, S.MEAS.m75.q.length, 1000, 0]);
+  S.MEAS_R.m75.n = 1; expect(S.progStatus(9000).m75).toEqual([1, S.MEAS.m75.q.length, 9000, 1]);
+  S.MEAS_R.m75.n = S.MEAS.m75.q.length; expect(S.progStatus(9500).m75).toBeUndefined();
+  S._measReset();
+});
+test("no made-up number: GitHub stars, citations, the anti-SEO rate, a price's time", async () => {
+  const keys = (c) => c.facts.map((f) => f.k);
+  expect(keys(S.srcCard("github", "", { full_name: "a/b" }))).not.toContain("Stars");
+  expect(S.srcCard("github", "", { full_name: "a/b", stargazers_count: 0 }).facts[0]).toEqual({ k: "Stars", v: "0" });
+  expect(keys(S.srcCard("paper", "10.1/x", { title: "T" }))).not.toContain("Cited by");
+  const src = fs.readFileSync(path.join(import.meta.dir, "../files/server/04-pages.js"), "utf8");
+  const { ld1, ldRating } = new Function(`const ld1 = (x) => (Array.isArray(x) ? x[0] : x); ${src.match(/const ldRating = .*/)[0]}; return { ld1, ldRating };`)();
+  expect(ldRating({ aggregateRating: { ratingValue: 4.5 } }).v).toBe(4.5);
+  expect(ldRating({ aggregateRating: { ratingValue: 8.7 } })).toBe(null);
+  expect(ldRating({ aggregateRating: { ratingValue: 8, bestRating: 10 } }).v).toBe(4);
+});

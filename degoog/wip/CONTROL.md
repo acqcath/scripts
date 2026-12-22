@@ -18,7 +18,7 @@ A bare "status" gets only the link https://github.com/acqcath/scripts/blob/degoo
   stated is a task. Decided: `lane.sh add` or drop, delete the line. Never built before Alex weighs in.
 - Since last control reply: each change Alex could see or feel, in plain words, and where to look; Alex's reply is the
   test, so turn it straight into a task. Never queue a data wait for something Alex can judge by looking.
-- Every running or queued task with ctl.sh's done-by ET; tasks finished or blocked since the last reply, one plain line each.
+- Every running or queued task with ctl.sh's time as printed (or "unknown"); tasks finished or blocked since the last reply, one plain line each.
 - `needsPc` and `updateIssue`: restate what Alex would notice or must do.
 - Line deletions go in one `sh degoog/wip/lane.sh note "title"` in the same turn. Anything open that comes up is written
   to the repo the same turn; no handoff block.
