@@ -64,6 +64,7 @@ test("prog: done/total per unfinished job, a restarted job counts from its new s
   S._measReset();
   const p = S.progStatus(1000);
   expect(p.m75).toEqual([0, S.MEAS.m75.q.length, 1000, 0]);
+  expect(p.m158).toBeDefined(); // task 158's measurement is on the feed's progress line
   S.MEAS_R.m75.n = 3; expect(S.progStatus(5000).m75).toEqual([3, S.MEAS.m75.q.length, 1000, 0]);
   S.MEAS_R.m75.n = 1; expect(S.progStatus(9000).m75).toEqual([1, S.MEAS.m75.q.length, 9000, 1]);
   S.MEAS_R.m75.n = S.MEAS.m75.q.length; expect(S.progStatus(9500).m75).toBeUndefined();

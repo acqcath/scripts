@@ -343,8 +343,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `dot` :118
   - `ctxWalk` :124
   - `ctxFor` :132
-  - `meanScores` :146
-  - `meanNear` :163
+  - `meanTexts` :147
+  - `meanScores` :148
+  - `meanNear` :164
   - `bodyOf` :178
   - `selfUrl` :182
   - `qOf` :184
@@ -549,7 +550,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :170
   - `aiwStatus` :177
 
-## server/11-rank.js (753 lines)
+## server/11-rank.js (755 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -602,24 +603,24 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `siteOnly` :491
   - `ctResults0` :510
   - `meanDrop` :576
-  - `meanCut` :589
-  - `kpMake` :598
-  - `kpbPut` :608
-  - `kpbPend` :613
-  - `kpbOpen` :618
-  - `kpBundle` :621
-  - `meanSeed` :632
-  - `meanKey` :633
-  - `meanFor` :634
-  - `meanQual` :649
-  - `globalThis.__ctQ` :663
-  - `globalThis.__ctPre` :666
-  - `fixWith` :682
-  - `prbPut` :694
-  - `prodBundle` :695
-  - `prodWith` :700
-  - `relBundle` :714
-  - `rankPart` :720
+  - `meanCut` :591
+  - `kpMake` :600
+  - `kpbPut` :610
+  - `kpbPend` :615
+  - `kpbOpen` :620
+  - `kpBundle` :623
+  - `meanSeed` :634
+  - `meanKey` :635
+  - `meanFor` :636
+  - `meanQual` :651
+  - `globalThis.__ctQ` :665
+  - `globalThis.__ctPre` :668
+  - `fixWith` :684
+  - `prbPut` :696
+  - `prodBundle` :697
+  - `prodWith` :702
+  - `relBundle` :716
+  - `rankPart` :722
 
 ## server/12-feed.js (153 lines)
 - **Status feed (v106)** :2
@@ -749,7 +750,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (143 lines)
+## server/16-probe.js (144 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -772,7 +773,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `measStatus` :113
   - `probeKick` :119
   - `progStatus` :127
-  - `probeStatus` :142
+  - `probeStatus` :143
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -920,6 +921,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdStatus` :333
   - `rdProg` :334
   - `rdOut` :336
+
+## server/21d-means.js (100 lines)
+  - `mnNew` :17
+  - `_mnSet` :19
+  - `mnFile` :20
+  - `mnLoad` :21
+  - `mnSave` :26
+  - `mnQs` :27
+  - `mnLeft` :28
+  - `mnWatch` :30
+  - `mnEmbed` :35
+  - `mnOne` :44
+  - `mnGo` :66
+  - `mnKick` :76
+  - `mnState` :78
+  - `mnStatus` :79
+  - `mnProg` :84
+  - `mnParts` :85
+  - `mnPost` :90
 
 ## server/22-demo.js (39 lines)
   - `galleryPage` :14

@@ -583,7 +583,9 @@ export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
     const nr = await near(v, texts, RANK_WAIT_MS).catch(() => null);
     const off = meanOther(s, v.alts, ms, texts, nr);
-    return off.size ? new Set([...off].map((i) => rs[i])) : null;
+    const gone = [...off].map((i) => rs[i]);
+    if (mnWatch(s, gone)) return null; // task 158's measurement (server/21d): noted, not dropped
+    return off.size ? new Set(gone) : null;
   } catch { return null; }
 };
 export const meanCut = (result, gone) => {

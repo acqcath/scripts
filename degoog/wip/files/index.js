@@ -4647,14 +4647,15 @@ export const ctxFor = async (q, prev, alts) => {
 // top 10 results (title + snippet) get /embed vectors; every result counts for the meaning it is closest to (cosine).
 // Wikipedia's primary topic (answers.js prim) adds one prior count, so it wins only ties and thin evidence. Returns
 // {id: share of (results + prior)}; null when /embed is down or too few results (the page then uses word coverage).
+// what a meaning's vector is made of: "label: description" + the start of its Wikipedia extract when its card is in hand
+const meanTexts = (kp, alts) => alts.map((a) => { const c = (kp.cards && kp.cards[a.id]) || (kp.qid === a.id && kp.title ? kp : null); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
 export const meanScores = async (kp, rs) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2) return null;
   const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
   if (docs.length < 2) return null;
   const al = alts.slice(0, 64 - docs.length);
-  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
-  const mt = al.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const mt = meanTexts(kp, al);
   const e = await embFor([...mt, ...docs]);
   if (!e || e.some((x) => !x)) return null;
   const v = e.map(f16), mv = v.slice(0, al.length), n = al.map(() => 0);
@@ -4667,8 +4668,7 @@ export const meanScores = async (kp, rs) => {
 export const meanNear = async (kp, texts, ms = 1500) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2 || !texts.length) return null;
-  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
-  const mt = alts.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const mt = meanTexts(kp, alts);
   const e = await embFor([...mt, ...texts], ms);
   if (!e || e.slice(0, mt.length).some((x) => !x)) return null;
   const mv = e.slice(0, mt.length).map(f16);
@@ -6837,7 +6837,9 @@ export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
     const nr = await near(v, texts, RANK_WAIT_MS).catch(() => null);
     const off = meanOther(s, v.alts, ms, texts, nr);
-    return off.size ? new Set([...off].map((i) => rs[i])) : null;
+    const gone = [...off].map((i) => rs[i]);
+    if (mnWatch(s, gone)) return null; // task 158's measurement (server/21d): noted, not dropped
+    return off.size ? new Set(gone) : null;
   } catch { return null; }
 };
 export const meanCut = (result, gone) => {
@@ -8326,7 +8328,7 @@ export const measStatus = (id) => {
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = measRun().catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().then(() => { mnKick(); }).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
 // task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
@@ -8338,6 +8340,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const sm = Object.values(st.m154.rows).map((x) => parseInt(x, 10)); // "a/b" = a of b texts
   all.m154 = ["done", "failed"].includes(st.m154.st) ? [0, 0] : [sm.reduce((a, x) => a + x, 0), Object.values(st.m154.rows).reduce((a, x) => a + Number(String(x).split("/")[1]), 0)];
   all.m162 = rdProg();
+  all.m158 = mnProg();
   for (const [k, [d, n]] of Object.entries(all)) {
     if (d >= n) { delete PROG[k]; continue; }
     if (!PROG[k] || d < PROG[k].d) PROG[k] = { at: now, from: d };
@@ -8347,7 +8350,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const say = l134Say(); if (Object.keys(say).length) out.say = say; // what each bigger model waits for (v393)
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m134: l134Status(), m154: smStatus(), m162: rdStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m134: l134Status(), m154: smStatus(), m162: rdStatus(), m158: mnStatus() });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
@@ -9561,6 +9564,105 @@ export const rdStatus = () => ({ v: RD_V, st: rdState(), n: RD_USE.length, right
 export const rdProg = () => (["done", "failed"].includes(rdState()) ? [0, 0] : L134_MODELS.filter((M) => !l134Over(M.m)).reduce(([d, n], M) => { const all = RD_USE.length + rdFront().length; return [d + all - rdLeft(M.m), n + all]; }, [0, 0]));
 // what smPost sends along with the samples: every complete model's score and its misses (public searches only)
 export const rdOut = () => { rdLoad(); return L134_MODELS.filter((M) => rdFull(M.m)).map((M) => ({ ...rdRow(M.m), miss: rdMiss(M.m) })); };
+// ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? (GATE.md v408) -----
+// Why: "each pill shows only its own, the rest in an Other pill" needs a margin measured on real results with the PC's
+// own embed model; no cloud chat can reach either. Fixed public names, never Alex's. Each is asked through the PC's own
+// /api/search, tagged like the m75 probe (never recorded or personalized): Images and Videos first (before Web's shares
+// add the default meaning's words, meanQual), then Web pages 1 and 2. While it is asked nothing is dropped
+// (mnWatch), what today's filter WOULD drop is noted instead: the proof whether it ever fires.
+// Kept in mean-probe.json per name: alts (the meanings), rs (each result: tab, title, snippet, address, x = 1 when today's
+// filter drops it), a / b = cosine x 1000 of each result to every meaning, the bare name, and MN_KIND under the name
+// ("Mercury: a company": what a result of no listed meaning is closest to), with today's instruction / with MN_TASK.
+// Feed: probe.m158 = {v, st, n, docs, drop, ms}; the texts go gzipped in parts on -stats (mnPost), read with
+// `python3 samples.py --means [name]` in degoog/wip.
+const MN_V = 1, MN_TRIES = 3, MN_KEEP = 3 * 86400e3, MN_PART = 3200;
+export const MN_Q = ["mercury", "hello", "something", "python", "jaguar", "phoenix", "saturn", "oasis", "delta", "mustang", "titan", "nirvana"];
+const MN_TABS = [["images", 6], ["videos", 6], ["web", 12], ["web&page=2", 8]];
+export const MN_KIND = ["a company or product brand", "a website, app or software", "a song, album or band", "a film, show, book or game", "a sports team", "a person", "a shop, restaurant or local business", "a school or organization", "a page listing everything with this name"];
+const MN_TASK = "Identify which thing with this name the text is about";
+const mnNew = () => ({ v: MN_V, sets: {}, tries: {}, err: "", end: 0, at: 0 });
+let MN = mnNew(), MN_DIR = "", MN_OPT = {}, MN_SEE = null, MN_RUN = null, MN_POSTING = false;
+export const _mnSet = (o) => { MN_OPT = o || {}; MN_DIR = ""; }; // tests: q, search, embed, gap
+const mnFile = () => `${DIR}/mean-probe.json`;
+const mnLoad = () => {
+  if (MN_DIR === DIR) return;
+  MN_DIR = DIR; MN = mnNew();
+  try { const j = JSON.parse(fs.readFileSync(mnFile(), "utf8")); if (j.v === MN_V) MN = { ...MN, ...j }; } catch {}
+};
+const mnSave = () => { try { fs.writeFileSync(`${mnFile()}.tmp`, JSON.stringify(MN)); fs.renameSync(`${mnFile()}.tmp`, mnFile()); } catch {} };
+const mnQs = () => MN_OPT.q || MN_Q;
+const mnLeft = () => mnQs().filter((q) => !MN.sets[q] && (MN.tries[q] || 0) < MN_TRIES);
+// server/11 meanDrop asks: is this the measurement's own search? Then note what would go and let everything through.
+export const mnWatch = (q, gone) => {
+  if (!MN_SEE || MN_SEE.q !== q) return false;
+  for (const r of gone || []) MN_SEE.gone.add(r.url);
+  return true;
+};
+const mnEmbed = async (texts, task) => {
+  const out = [];
+  for (let i = 0; i < texts.length; i += 64) {
+    const j = await vis("/embed", { q: texts.slice(i, i + 64), ...(task ? { task } : {}) }, 30000);
+    if (!j || !Array.isArray(j.v) || j.v.some((x) => typeof x !== "string")) throw new Error("no vectors");
+    out.push(...j.v.map(f16));
+  }
+  return out;
+};
+const mnOne = async (q) => {
+  const rs = [];
+  MN_SEE = { q, gone: new Set() };
+  try {
+    for (const [tab, n] of MN_TABS) {
+      while (!prIdle()) await prSleep(15000);
+      probeMark(q);
+      const got = await (MN_OPT.search || measSearch)(q, tab), l = got && got.status === 200 && got.j && got.j.results;
+      if (!Array.isArray(l)) throw new Error(`${tab} answered ${got ? got.status : 0}`);
+      for (const r of l.slice(0, n)) rs.push({ k: tab.replace("&page=", ""), t: stripT(r.title).slice(0, 110), s: stripT(r.snippet).slice(0, 150), u: String(r.url || "") });
+      await prSleep(MN_OPT.gap ?? PROBE_GAP);
+    }
+    for (const r of rs) if (MN_SEE.gone.has(r.u)) r.x = 1;
+  } finally { MN_SEE = null; }
+  const kp = await kpFor(q);
+  if (!kp || !Array.isArray(kp.alts) || kp.alts.length < 2) throw new Error("no meanings");
+  if (!rs.length) throw new Error("no results");
+  const name = kp.alts[0].label, ref = [...meanTexts(kp, kp.alts), name, ...MN_KIND.map((k) => `${name}: ${k}`)], docs = rs.map((r) => `${r.t}. ${r.s}`);
+  const sims = async (task) => { const v = await (MN_OPT.embed || mnEmbed)([...ref, ...docs], task), m = v.slice(0, ref.length); return v.slice(ref.length).map((d) => m.map((x) => Math.round(dot(d, x) * 1000))); };
+  const t0 = Date.now(), a = await sims(""), ms = Date.now() - t0;
+  MN.sets[q] = { alts: kp.alts.map((x) => [x.id, x.desc, x.wiki, chipText(x)]), rs: rs.map((r) => ({ ...r, u: r.u.replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) })), a, b: await sims(MN_TASK), ms };
+};
+const mnGo = async () => {
+  mnLoad(); MN.err = "";
+  for (const q of mnLeft()) {
+    try { await mnOne(q); } catch (e) { MN.tries[q] = (MN.tries[q] || 0) + 1; MN.err = `${q}: ${String((e && e.message) || e).slice(0, 80)}`; }
+    if (!mnLeft().length) MN.end = Date.now();
+    mnSave();
+  }
+  await mnPost();
+};
+// rides the eval's wakes after m75 (16-probe probeKick); a name that failed is asked again at the next wake
+export const mnKick = () => (MN_RUN ||= mnGo().catch((e) => { MN.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { MN_RUN = null; }));
+// done = every name answered or given up on AND the texts are out, so a lane started by it finds them
+const mnState = () => { const n = Object.keys(MN.sets).length; return mnLeft().length ? (n ? "run" : "wait") : !n ? "failed" : MN.at ? "done" : "post"; };
+export const mnStatus = () => {
+  mnLoad();
+  const s = Object.values(MN.sets);
+  return { v: MN_V, st: mnState(), n: `${s.length}/${mnQs().length}`, docs: s.reduce((a, x) => a + x.rs.length, 0), drop: s.reduce((a, x) => a + x.rs.filter((r) => r.x).length, 0), ...(s.length ? { ms: median(s.map((x) => x.ms)) } : {}), ...(MN.err ? { err: MN.err } : {}) };
+};
+export const mnProg = () => { mnLoad(); return ["done", "failed"].includes(mnState()) ? [0, 0] : [mnQs().length - mnLeft().length, mnQs().length]; };
+export const mnParts = (now = Date.now()) => {
+  const z = Buffer.from(Bun.gzipSync(Buffer.from(JSON.stringify({ v: MN_V, at: new Date(now).toISOString(), kinds: MN_KIND, sets: MN.sets })), { level: 9 })).toString("base64"), of = Math.ceil(z.length / MN_PART);
+  return Array.from({ length: of }, (_, i) => JSON.stringify({ mn: now, i: i + 1, of, z: z.slice(i * MN_PART, (i + 1) * MN_PART) }));
+};
+// once complete, then again every 11 h for 3 days (ntfy keeps 12 h), inside the feed's own budget like smPost
+export const mnPost = async (now = Date.now(), send = (p) => ntfy(`${STATUS_TOPIC}-stats`, p), real = statusReal) => {
+  mnLoad();
+  if (MN_POSTING || !real() || !["post", "done"].includes(mnState()) || (MN.at && (now - MN.at < 11 * 3600e3 || now - MN.end > MN_KEEP))) return 0;
+  const ps = mnParts(now);
+  if ((NTFY.hit && now - NTFY.hit < QUIET_429) || ntfyUsed(now) + ps.length > FEED_DAY) return 0;
+  MN_POSTING = true;
+  try { for (const p of ps) { await send(p); await prSleep(MN_OPT.gap ?? 1000); } MN.at = now; mnSave(); return ps.length; }
+  catch (e) { MN.err = `post: ${String((e && e.message) || e).slice(0, 80)}`; return 0; } finally { MN_POSTING = false; }
+};
+{ const iv = setInterval(() => { mnPost().catch(() => {}); }, 30 * 60000); if (iv.unref) iv.unref(); }
 // ----- server/22-demo.js: Result-types gallery page (task 147; Alex 2026-12-19: "show them to me and let's tinker") -----
 // Settings > Result types links here. Every kind the Web tab can draw, each twice: live inside a results page, and
 // alone on a blank page at the same size and styling. Both are degoog's real search page with made-up results

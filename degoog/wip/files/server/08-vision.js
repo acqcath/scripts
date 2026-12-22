@@ -143,14 +143,15 @@ export const ctxFor = async (q, prev, alts) => {
 // top 10 results (title + snippet) get /embed vectors; every result counts for the meaning it is closest to (cosine).
 // Wikipedia's primary topic (answers.js prim) adds one prior count, so it wins only ties and thin evidence. Returns
 // {id: share of (results + prior)}; null when /embed is down or too few results (the page then uses word coverage).
+// what a meaning's vector is made of: "label: description" + the start of its Wikipedia extract when its card is in hand
+const meanTexts = (kp, alts) => alts.map((a) => { const c = (kp.cards && kp.cards[a.id]) || (kp.qid === a.id && kp.title ? kp : null); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
 export const meanScores = async (kp, rs) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2) return null;
   const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
   if (docs.length < 2) return null;
   const al = alts.slice(0, 64 - docs.length);
-  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
-  const mt = al.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const mt = meanTexts(kp, al);
   const e = await embFor([...mt, ...docs]);
   if (!e || e.some((x) => !x)) return null;
   const v = e.map(f16), mv = v.slice(0, al.length), n = al.map(() => 0);
@@ -163,8 +164,7 @@ export const meanScores = async (kp, rs) => {
 export const meanNear = async (kp, texts, ms = 1500) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2 || !texts.length) return null;
-  const card = (id) => (kp.cards && kp.cards[id]) || (kp.qid === id && kp.title ? kp : null);
-  const mt = alts.map((a) => { const c = card(a.id); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+  const mt = meanTexts(kp, alts);
   const e = await embFor([...mt, ...texts], ms);
   if (!e || e.slice(0, mt.length).some((x) => !x)) return null;
   const mv = e.slice(0, mt.length).map(f16);
