@@ -1,3 +1,4 @@
+// v393 (task 162): the reading test (21c-reads.js). Fails on v392 (no RD_SET / probe.m162).
 // v391 (task 154): the samples (21b-samples.js), runs that a search or a restart ended. Fails on v390 (no smStatus, runs counted).
 // v367 (task 135, GATE.md v367): task 134 STEP 1's probe. Fails on v365 (no l134Run / probe.m134).
 import { test, expect } from "bun:test";
@@ -10,6 +11,7 @@ const rs = [
   { t: "Bridge towers", s: "The towers are 227 m tall.", u: "https://b.example.com/ggb" },
 ];
 const ANS = "The Golden Gate Bridge opened in 1937. Its main span is 1,280 m long.";
+S._rdSet([]); // the reading test (task 162) has its own tests below
 const BAD = "The Golden Gate Bridge opened in 1937. It was designed by Leon Moisseiff.";
 
 test("l134Run: both models on the 20 recorded prompts, one row each, chat parked around each", async () => {
@@ -63,7 +65,7 @@ test("l134Run: both models on the 20 recorded prompts, one row each, chat parked
   expect(m.rows.map((r) => r.m)).toEqual(["inkling2mini", "qwen4-35b-a3b"]);
   expect(m.rows[0]).toMatchObject({ st: "done", n: 20, dec: 80, s: 40, d: 0, pass: 100, vram: 15000, ram: 9000 });
   expect(m.rows[1]).toMatchObject({ st: "done", n: 20, d: 20, pass: 50 });
-  expect(fs.existsSync(`${base}.alldone`)).toBe(false); // the search was down: the samples are still to come
+  expect(fs.existsSync(`${base}.alldone2`)).toBe(false); // the search was down: the samples are still to come
   expect(m.m154).toBeUndefined(); expect(S.probeStatus().m154).toMatchObject({ st: "search failed", q: "0/16" });
 }, 30000);
 
@@ -122,7 +124,7 @@ test("samples: a measured model (its runs used up by the old count) is loaded fo
   expect(rome).toEqual([false, true, false, true]); // a = today's prompt without the card, b with it
   expect(o.seen).toEqual(["inkling2mini", "qwen4-35b-a3b"]);
   expect(p.m134.rows.map((r) => [r.st, r.n])).toEqual([["done", 20], ["done", 20]]);
-  expect(fs.existsSync(`${dir}/llm-probe-134.alldone`)).toBe(true);
+  expect(fs.existsSync(`${dir}/llm-probe-134.alldone2`)).toBe(true);
   // posted once per finished set, not again before 11 h
   const got = [], now = Date.now(), send = async (x) => { got.push(x); };
   expect(await S.smPost(now, send, () => true)).toBe(got.length);
@@ -171,6 +173,84 @@ test("smCard: the page's card rules on data: agreed kind = its facts; other mean
   expect(S.smCard("sony wh-1000xm5", at("Sony WH-1000XM5"), null, prod, null)).toMatchObject({ from: "product", facts: [["Price", "$399"], ["Rating", "4.6 ★ (120)"]] });
   expect(S.smCard("swimming goggles", at("Sony WH-1000XM5"), null, prod, null)).toBe(null);
 });
+
+// ----- task 162: the reading test (21c-reads.js) -----
+test("reading test set: ~200 public searches, 80+ right as typed, no doubles, known kinds, every key passes its own check", () => {
+  expect(S.RD_SET.length).toBeGreaterThanOrEqual(190);
+  expect(S.RD_SET.filter((r) => r.ok).length).toBeGreaterThanOrEqual(80);
+  expect(new Set(S.RD_SET.map((r) => r.q)).size).toBe(S.RD_SET.length);
+  for (const r of S.RD_SET) {
+    expect([r.q, r.kind.every((k) => S.RD_KINDS.includes(k)), r.mean.every((w) => w && w === w.toLowerCase())]).toEqual([r.q, true, true]);
+    for (const x of r.right) expect([r.q, S.rdScore(r, `${x} | ${r.kind[0]} | ${r.mean[0]}`)]).toMatchObject([r.q, { s: true, broke: false, k: true, m: true }]);
+    if (!r.ok) expect([r.q, S.rdScore(r, "same | topic | x").s]).toEqual([r.q, false]); // "same" is wrong for a mistyped one
+    expect(S.RD_SYS).not.toContain(`Typed: ${r.q}\n`);
+  }
+});
+
+test("rdScore: a changed right search is BROKE; case, accents and punctuation are not a change; no line in the shape = bad, not broke", () => {
+  const r = (q) => S.RD_SET.find((x) => x.q === q);
+  expect(S.rdScore(r("lyft promo code"), "lift promo code | buy | a ride discount")).toMatchObject({ s: false, broke: true, k: true, m: true });
+  expect(S.rdScore(r("chick fil a"), "**Chick-fil-A** | site | the chicken restaurant")).toMatchObject({ s: true, broke: false });
+  expect(S.rdScore(r("asai bowl"), "SEARCH: a\u00e7a\u00ed bowl | How-to | an acai bowl")).toMatchObject({ s: true, k: true });
+  expect(S.rdScore(r("mercury"), "It means the planet.")).toMatchObject({ bad: true, s: false, broke: false });
+});
+
+test("reading test: measured models are loaded for it alone; a search mid-way keeps what is read; paused answers timed; score, feed and samples.py --reads", async () => {
+  const dir = fs.mkdtempSync(`${os.tmpdir()}/l162-`), f = `${dir}/llm-probe-134`;
+  rec20(dir);
+  const done = (m) => ({ m, st: "done", err: "", ll: LL, vram: 1, ram: 1 });
+  fs.writeFileSync(`${f}.json`, JSON.stringify({ cv: 2, rows: { inkling2mini: done("inkling2mini"), "qwen4-35b-a3b": done("qwen4-35b-a3b") }, st: "done", runs: {} }));
+  // the samples are all in, as v391 leaves them (its alldone must not stop this one)
+  const e = { t: "x", f: 1, g: 1, n: 1, d: [] }, all = Object.fromEntries(S.SM_Q.map((q) => [q, { a: e, b: e }]));
+  fs.writeFileSync(`${f}.samples.json`, JSON.stringify({ v: 1, sets: Object.fromEntries(S.SM_Q.map((q) => [q, { rs, size: "short", card: null }])), out: { now: all, inkling2mini: all, "qwen4-35b-a3b": all }, name: "x" }));
+  fs.writeFileSync(`${f}.alldone`, "x\n");
+  S._setDegoog({}, dir);
+  const o = pc(dir), enc = new TextEncoder(), got = [], pick = ["lyft promo code", "how 2 boil eggs", "mercury"].map((q) => S.RD_SET.find((r) => r.q === q));
+  let hit = 0, cut = 0;
+  // llama.cpp with one slot: a box answer streams slowly until it is cancelled, a reading is one line
+  const ll = Bun.serve({ port: 0, async fetch(req) {
+    if (new URL(req.url).pathname === "/health") return o.up ? Response.json({}) : new Response("no", { status: 503 });
+    const m = (await req.json()).messages, q = m[1].content.replace(/^Typed: /, "");
+    const send = (c, x) => c.enqueue(enc.encode(`data: ${JSON.stringify(x)}\n\n`));
+    if (!m[0].content.startsWith("You read what")) {
+      let stop = false;
+      return new Response(new ReadableStream({ async start(c) { try { for (let i = 0; i < 400 && !stop; i++) { send(c, { choices: [{ delta: { content: "word word " } }] }); await new Promise((r) => setTimeout(r, 5)); } if (!stop) c.close(); } catch {} }, cancel() { stop = true; cut++; } }));
+    }
+    got.push(q);
+    if (q === "how 2 boil eggs" && !hit++) S.searchSeen(); // Alex searches: this run ends after this reading
+    const a = { "lyft promo code": "lift promo code | buy | a ride discount", "how 2 boil eggs": "how to boil eggs | howto | boiling eggs", mercury: "same | topic | the planet or the element" }[q];
+    return new Response(new ReadableStream({ start(c) { send(c, { choices: [{ delta: { content: a } }] }); send(c, { choices: [{ delta: {} }], timings: { predicted_n: 12, predicted_per_second: 80 } }); c.close(); } }));
+  } });
+  S._l134Set({ url: `http://localhost:${ll.port}` });
+  S._rdSet(pick);
+  try {
+    expect(S.probeStatus().m162.st).toBe("wait inkling2mini");
+    await S.l134Run();
+    const p = S.probeStatus(), row = p.m162.rows[0];
+    expect(o.seen).toEqual(["inkling2mini", "inkling2mini", "qwen4-35b-a3b"]); // the stopped run went on, nothing read twice
+    expect(got).toEqual([...pick.map((r) => r.q), "lyft promo code", ...pick.map((r) => r.q), "lyft promo code"]); // + the paused one
+    expect(p.m162).toMatchObject({ st: "done", n: 3, right: 2 });
+    expect(row).toMatchObject({ n: "3/3", meant: "2/3", search: "2/3", broke: "1/2", fixed: "1/1", kind: "3/3", shape: "3/3", tok: [12, 12], fn: 1 });
+    expect(row.front[0]).toBeGreaterThan(0); expect(row.back[0]).toBeGreaterThan(row.front[0]);
+    expect(row.err).toBeUndefined(); expect(cut).toBe(4);
+    expect(o.now.length).toBe(0); // no old measurement again
+    expect(JSON.stringify(p.m162).length).toBeLessThan(1700);
+    expect(S.progStatus().m162).toBeUndefined();
+    expect(fs.existsSync(`${f}.alldone2`)).toBe(true);
+    // a restart: everything is there, nothing is asked again
+    const n = got.length, d2 = fs.mkdtempSync(`${os.tmpdir()}/l162b-`);
+    S._setDegoog({}, d2); S.probeStatus(); expect(S.rdLeft("inkling2mini")).toBe(4);
+    S._setDegoog({}, dir); await S.l134Run();
+    expect(got.length).toBe(n); expect(S.probeStatus().m162.st).toBe("done");
+    const posts = [];
+    expect(await S.smPost(Date.now() + 12 * 3600e3, async (x) => { posts.push(x); }, () => true)).toBeGreaterThan(0);
+    fs.writeFileSync(`${dir}/posts.json`, JSON.stringify(posts.map((x) => [1, JSON.parse(x)])));
+    const r = spawnSync("python3", ["-c", `import sys,json; sys.path.insert(0, ${JSON.stringify(`${import.meta.dir}/..`)}); import samples as M; print(M.reads(M.sets(json.load(open(${JSON.stringify(`${dir}/posts.json`)})))))`], { encoding: "utf8" });
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toContain("## inkling2mini: right searches broken 1/2, wrong ones fixed 1/1, meant right 2/3");
+    expect(r.stdout).toContain("- [BROKE] lyft promo code -> key: same (buy/site); said: lift promo code | buy | a ride discount");
+  } finally { o.stop(); ll.stop(true); S._rdSet([]); }
+}, 30000);
 
 // last: its run waits for ever and would go on in the next test's folder
 test("l134Run: no fresh beat from setup.sh's loop = waits (st wait setup) without parking the chat model (task 101)", async () => {

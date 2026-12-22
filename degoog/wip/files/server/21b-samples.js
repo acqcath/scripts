@@ -173,7 +173,7 @@ export const smStatus = () => {
 };
 // the texts as signed messages for -stats: each {sm: <id>, i, of, z: <base64 piece of the gzipped JSON>}
 export const smParts = (now = Date.now()) => {
-  const j = JSON.stringify({ v: SM_V, at: new Date(now).toISOString(), st: smState(), now: SM.name, qs: SM_Q.filter((q) => SM.sets[q]), sets: SM.sets, out: SM.out });
+  const j = JSON.stringify({ v: SM_V, at: new Date(now).toISOString(), st: smState(), now: SM.name, qs: SM_Q.filter((q) => SM.sets[q]), sets: SM.sets, out: SM.out, reads: rdOut() });
   const z = Buffer.from(Bun.gzipSync(Buffer.from(j), { level: 9 })).toString("base64"), of = Math.ceil(z.length / SM_PART);
   return Array.from({ length: of }, (_, i) => JSON.stringify({ sm: now, i: i + 1, of, z: z.slice(i * SM_PART, (i + 1) * SM_PART) }));
 };
@@ -181,7 +181,7 @@ export const smParts = (now = Date.now()) => {
 let SM_POSTING = false;
 export const smPost = async (now = Date.now(), send = (p) => ntfy(`${STATUS_TOPIC}-stats`, p), real = statusReal) => {
   smLoad();
-  const key = ["now", ...L134_MODELS.map((M) => M.m)].filter(smFull).join(",");
+  const key = ["now", ...L134_MODELS.map((M) => M.m)].filter(smFull).concat(L134_MODELS.filter((M) => rdFull(M.m)).map((M) => `r:${M.m}`)).join(",");
   if (!key || SM_POSTING || !real()) return 0;
   if (key !== SM.posted.key) SM.end = now;
   if (key === SM.posted.key && (now - SM.posted.at < SM_AGAIN || now - SM.end > SM_KEEP)) return 0;

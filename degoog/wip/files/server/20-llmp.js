@@ -65,10 +65,11 @@ const llpHf = async (r) => {
 };
 // 3. one prompt on the llama.cpp server: g = request to last token (prompt + writing, like HF's gen), t = tokens,
 // f = ms to the first words, dec = its own decode tokens/s, a = the text, rc = characters it spent thinking (task 154)
-export const llpAsk = async (url, msgs, n) => {
+// o (task 162): signal = cancel it, on = called with the text so far
+export const llpAsk = async (url, msgs, n, o = {}) => {
   const t0 = Date.now();
   let first = 0, a = "", tm = null, chunks = 0, rc = 0, buf = "";
-  const res = await fetch(`${url}/v1/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: n, temperature: 0, stream: true, chat_template_kwargs: { enable_thinking: false } }), signal: AbortSignal.timeout(180000) });
+  const res = await fetch(`${url}/v1/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: n, temperature: 0, stream: true, chat_template_kwargs: { enable_thinking: false } }), signal: o.signal ? AbortSignal.any([o.signal, AbortSignal.timeout(180000)]) : AbortSignal.timeout(180000) });
   if (!res.ok || !res.body) return { why: `http ${res.status}` };
   const rd = res.body.getReader(), dec = new TextDecoder();
   for (;;) {
@@ -83,7 +84,7 @@ export const llpAsk = async (url, msgs, n) => {
       let j = null; try { j = JSON.parse(d); } catch { continue; }
       const dl = (j && j.choices && j.choices[0] && j.choices[0].delta) || {}, c = dl.content;
       if (dl.reasoning_content) rc += dl.reasoning_content.length;
-      if (c) { if (!first) first = Date.now() - t0; a += c; chunks++; }
+      if (c) { if (!first) first = Date.now() - t0; a += c; chunks++; if (o.on) o.on(a); }
       if (j && j.timings) tm = j.timings;
     }
   }

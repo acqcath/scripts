@@ -5,10 +5,11 @@
 // and m95.ll (the 4B on llama.cpp). Starts only when task 95's run is not running (one GPU user at a time).
 // Files (P = llm-probe-134): want.<m> ("repo pattern" per line, from here) + args.<m> (llama-server flags, from here)
 // -> ready.<m> (first .gguf path, all parts downloaded) | err.<m> (setup.sh) -> go ("run m", here, chat parked)
-// -> up ("run ok|fail ...", setup.sh) -> end (run, here) -> mem ("run vramMiB ramMiB" peaks, setup.sh) -> alldone (here).
+// -> up ("run ok|fail ...", setup.sh) -> end (run, here) -> mem ("run vramMiB ramMiB" peaks, setup.sh) -> alldone2 (here).
 // Task 154: while a candidate is up it also writes the samples (21b-samples.js); a measured one is loaded again for those
 // alone. A run that Alex's search, a restart or the time limit ended is not one of the 3: the next run goes on where it
-// stopped (prompts and samples done are kept). `alldone` (here): nothing left to run, setup.sh's loop ends.
+// stopped (prompts and samples done are kept). Task 162: then the reading test (21c-reads.js), the same way.
+// `alldone2` (here): nothing left to run, setup.sh's loop ends.
 // Feed: probe.m134 = {v, st, rec, ref: {hf, ll}, rows: [{m, st, err, n, tps, first, wps, s, d, pass, dec, vram, ram, img, args, file}]}.
 const L134_V = 1;
 let L134_URL = process.env.CT_LLM134_URL || "http://ct-llm-probe134:8080", L134_IDLE = 10 * 60000, L134_POLL = 30000, L134_BEAT = 5 * 60000, L134_MAX = 17 * 60000;
@@ -46,7 +47,7 @@ const l134Save = () => { try { fs.writeFileSync(`${l134Base()}.json.tmp`, JSON.s
 const l134Row = (m) => (L134.rows[m] = L134.rows[m] || { m, st: "", err: "", ll: [], vram: 0, ram: 0, img: "", file: "" });
 // one model: park the chat model, llama.cpp up (setup.sh), the 20 prompts, down, unpark
 const l134Model = async (M, rec) => {
-  const R = l134Row(M.m), todo = () => R.ll.length < LLP_N || smLeft(M.m) > 0, over = () => (L134.runs[M.m] || 0) >= L134_RUNS || (R.cut || 0) >= L134_CUTS;
+  const R = l134Row(M.m), todo = () => R.ll.length < LLP_N || smLeft(M.m) > 0 || rdLeft(M.m) > 0, over = () => (L134.runs[M.m] || 0) >= L134_RUNS || (R.cut || 0) >= L134_CUTS;
   if (R.st === "failed" || !todo()) return;
   if (over()) { if (R.st !== "done") R.st = "failed"; l134Save(); return; }
   const was = R.st === "done";
@@ -86,6 +87,7 @@ const l134Model = async (M, rec) => {
         R.ll.push(x); did++;
       }
       if (!R.err) { R.err = await smModel(M.m, L134_URL, stop, () => { did++; }); if (/^sample /.test(R.err)) fail(); }
+      if (!R.err) { R.err = await rdModel(M.m, L134_URL, stop, () => { did++; }); if (/^read /.test(R.err)) fail(); }
     } finally {
       l134Write("end", id);
       for (let k = 0; k < 90 && (await llpHealth(`${L134_URL}/health`, 1500)); k++) await llpSleep(Math.min(2000, L134_POLL));
@@ -101,9 +103,10 @@ const l134Model = async (M, rec) => {
 };
 // nothing more will come from this model: failed, or its runs are used up
 export const l134Over = (m) => { l134Load(); const R = L134.rows[m] || {}; return R.st === "failed" || (L134.runs[m] || 0) >= L134_RUNS || (R.cut || 0) >= L134_CUTS; };
+const l134Rest = () => [smState(), rdState()].every((s) => s === "done" || s === "failed"); // samples and readings over
 export const l134Run = async () => {
   l134Load(); llpLoad();
-  if (L134.st === "done" && ["done", "failed"].includes(smState())) return;
+  if (L134.st === "done" && l134Rest()) return;
   if (LLP.rec.length < LLP_N) { L134.st = `rec ${LLP.rec.length}/${LLP_N}`; return; }
   for (const M of L134_MODELS) { if (!l134Read(`want.${M.m}`)) l134Write(`want.${M.m}`, M.want.join("\n")); if (!l134Read(`args.${M.m}`)) l134Write(`args.${M.m}`, M.args); l134Row(M.m).args = M.args; }
   let h = null; // a sign-in starts ct-vision with degoog: its chat model gets 20 min to load (the next wake is 6 h away)
@@ -113,7 +116,7 @@ export const l134Run = async () => {
   if (await smCapture()) { await smBase(String(h.chat)); smPost().catch(() => {}); }
   for (const M of L134_MODELS) { L134.st = M.m; await l134Model(M, LLP.rec); }
   L134.st = L134_MODELS.every((M) => l134Row(M.m).st === "done") ? "done" : L134_MODELS.some((M) => ["wait idle", "wait gguf", "wait setup"].includes(l134Row(M.m).st)) ? "waiting" : "failed";
-  if (L134.st !== "waiting" && ["done", "failed"].includes(smState())) l134Write("alldone", new Date().toISOString());
+  if (L134.st !== "waiting" && l134Rest()) l134Write("alldone2", new Date().toISOString());
   l134Save();
 };
 let L134_RUN = null, L134_NEXT = null;
