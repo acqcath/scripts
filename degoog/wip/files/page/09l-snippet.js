@@ -269,7 +269,7 @@ document.addEventListener("touchend", (e) => {
   if (swX == null || !e.changedTouches.length) return;
   const dx = e.changedTouches[0].clientX - swX, dy = e.changedTouches[0].clientY - swY; swX = null;
   if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-  const row = document.querySelector("#results-list > .ct-mean");
+  const row = document.querySelector(".ct-mean");
   if (!row) return;
   const cs = [...row.children], at = cs.findIndex((x) => x.classList.contains("ct-mean-cur")), nx = cs[at + (dx < 0 ? 1 : -1)];
   if (at < 0 || !nx || nx.tagName !== "A") return;

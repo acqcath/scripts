@@ -21,7 +21,7 @@ const { render, ctx } = require("./render.js");
 const run = async (q, opts = {}) => {
   const win = new Window({ url: `https://degoog.local/search?q=${encodeURIComponent(q)}${opts.type ? `&type=${opts.type}` : ""}` });
   const { document } = win;
-  document.body.innerHTML = '<div id="at-a-glance"></div><div id="results-list"></div>';
+  document.body.innerHTML = '<div id="results-main"><div id="at-a-glance"></div><div id="results-list"></div></div>'; // degoog's search.html
   if (!opts.noPsl) win.CT_PSL = PSL;
   if (opts.sites) win.localStorage.setItem("ct-sites", JSON.stringify(opts.sites));
   for (const [k, v] of Object.entries(opts.store || {})) win.localStorage.setItem(k, v);
@@ -743,18 +743,20 @@ test("page: meaning switcher at the top on every tab; after a tap the same row w
   const store = {};
   const calls = [];
   const a = await run("python", { res, engines: 40, calls, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
-  const row = a.document.querySelector("#results-list > .ct-mean");
-  expect(row && row === a.document.getElementById("results-list").firstElementChild).toBe(true);
+  const row = a.document.querySelector("#results-main > .ct-mean");
+  // ⚑ 1797708227452: the row is on top of everything (above the answer box), not inside the results under it
+  expect(row && row === a.document.getElementById("results-main").firstElementChild).toBe(true);
+  expect(row.nextElementSibling.id).toBe("at-a-glance");
   expect([...row.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", true], ["genus of reptiles", false], ["family of snakes", false]]);
   expect(new URL(row.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python genus of reptiles");
   store["ct-mean"] = a.win.sessionStorage.getItem("ct-mean");
   // News tab, same search: the row is there too (same data, asked on that tab)
   const n = await run("python", { res, engines: 40, type: "news", bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
-  expect(n.document.querySelectorAll("#results-list > .ct-mean").length).toBe(1);
+  expect(n.document.querySelectorAll("#results-main > .ct-mean").length).toBe(1);
   // after tapping "snakes" (v232 rule 1: the whole search switched): the same row, no "All", snakes marked, the first
   // pill back to the plain search; the Images tab of that search shows the same row
   const s2 = await run("python family of snakes", { res, session: store });
-  const r2 = s2.document.querySelector("#results-list > .ct-mean");
+  const r2 = s2.document.querySelector("#results-main > .ct-mean");
   expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", false], ["family of snakes", true]]);
   expect(new URL(r2.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python");
   // a search with one meaning: no row
@@ -1660,7 +1662,7 @@ test("header never moves between tabs; Images start at the shared left edge; 2 c
   expect(css).toMatch(/#results-page #results-layout#results-layout\.media-mode \{ padding-inline: var\(--ct-gut\) 1rem !important; \}/);
   const inl = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
   expect(inl).toContain("{upTo:520,columns:2},{upTo:800,columns:3}");
-  expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("innerWidth <= 520 ? 2");
+  expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("dw <= 520 ? 2");
 });
 
 // Task 39 (v267; Alex: "the behavior is consistent that way it doesnt even need to cache"): the top box never depends on
