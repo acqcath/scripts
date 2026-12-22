@@ -19,6 +19,9 @@ echo "ct-vision ready: $TAG"
 # the one below (task 95's), own container ct-llm-probe134 (the plugin runs it only when task 95's run is not running).
 # Files P.*: want.<m> ("repo pattern" lines) + args.<m> -> ready.<m> (first .gguf, every part downloaded) | err.<m> -> go
 # ("run m", chat parked) -> up ("run ok|fail ...") -> end (run) -> mem ("run vramMiB ramMiB", peaks while it ran) -> done.
+# beat: touched every minute by the loop (the plugin parks the chat model only while it is fresh: task 101).
+# Pid of the subshell itself ($! below; $$ inside it was setup.sh's, so an older loop was never stopped: task 101).
+[ -f /tmp/ct-llm-probe134.pid ] && kill "$(cat /tmp/ct-llm-probe134.pid)" 2>/dev/null
 (
 set +e
 IMG=ghcr.io/ggml-org/llama.cpp:server-cuda-b12855
@@ -27,8 +30,6 @@ P=/app/data/plugins/clean-titles/llm-probe-134
 dg() { c=$(docker ps -q --filter volume=/app/data | head -n 1); [ -n "$c" ] && docker exec -i "$c" sh -c "$1"; }
 get() { dg "cat $P.$1 2>/dev/null" 2>/dev/null; }
 put() { printf '%s\n' "$2" | dg "cat > $P.$1"; }
-[ -f /tmp/ct-llm-probe134.pid ] && kill "$(cat /tmp/ct-llm-probe134.pid)" 2>/dev/null
-echo $$ > /tmp/ct-llm-probe134.pid
 [ -n "$(get done)" ] && exit 0
 dl() {
   docker run --rm -e R="$1" -e PAT="$2" --entrypoint sh -v ct-llm-cache:/models "$IMG" -c '
@@ -54,6 +55,7 @@ done
 last=""; k=0
 while [ $k -lt 34560 ]; do
   [ -n "$(get done)" ] && break
+  [ $((k % 12)) -eq 0 ] && put beat "$k"
   g=$(get go)
   if [ -n "$g" ] && [ "$g" != "$last" ]; then
     last=$g; id=${g%% *}; m=${g#* }; st="fail"
@@ -87,6 +89,7 @@ while [ $k -lt 34560 ]; do
   k=$((k + 1)); sleep 5
 done
 ) >/tmp/ct-llm-probe134.log 2>&1 &
+echo $! > /tmp/ct-llm-probe134.pid
 # v335 (task 95, GATE.md v335): the llama.cpp probe, once per probe version. Same chat model as GGUF in llama.cpp's
 # own CUDA server image, run only while the plugin (server/20-llmp.js) has ct-vision's chat model parked, so it
 # measures the setup a real ct-llm would have. Talks to the plugin through files in its folder (P.*): want (GGUF

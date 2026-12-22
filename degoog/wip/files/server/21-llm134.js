@@ -8,8 +8,8 @@
 // -> up ("run ok|fail ...", setup.sh) -> end (run, here) -> mem ("run vramMiB ramMiB" peaks, setup.sh) -> done (here).
 // Feed: probe.m134 = {v, st, rec, ref: {hf, ll}, rows: [{m, st, err, n, tps, first, wps, s, d, pass, dec, vram, ram, img, args, file}]}.
 const L134_V = 1;
-let L134_URL = process.env.CT_LLM134_URL || "http://ct-llm-probe134:8080", L134_IDLE = 10 * 60000, L134_POLL = 30000;
-export const _l134Set = (o) => { ({ url: L134_URL = L134_URL, idle: L134_IDLE = L134_IDLE, poll: L134_POLL = L134_POLL } = o || {}); }; // tests
+let L134_URL = process.env.CT_LLM134_URL || "http://ct-llm-probe134:8080", L134_IDLE = 10 * 60000, L134_POLL = 30000, L134_BEAT = 5 * 60000;
+export const _l134Set = (o) => { ({ url: L134_URL = L134_URL, idle: L134_IDLE = L134_IDLE, poll: L134_POLL = L134_POLL, beat: L134_BEAT = L134_BEAT } = o || {}); }; // tests
 // the candidates: GGUF sources tried in order ("repo pattern": setup.sh lists the repo's files, takes the .gguf paths holding the
 // pattern, all split parts), and llama-server flags. Inkling: issue #32710 garbles output with experts of layers 6-17 on the CPU,
 // so at most 6 layers' experts off the GPU. Qwen4: Unsloth's flags (per-layer token embeddings on the CPU, mmap), thinking off.
@@ -22,6 +22,7 @@ let L134_LOADED = "";
 const l134Base = () => `${DIR}/llm-probe-134`;
 const l134Read = (k) => { try { return fs.readFileSync(`${l134Base()}.${k}`, "utf8").trim(); } catch { return ""; } };
 const l134Write = (k, v) => { try { fs.writeFileSync(`${l134Base()}.${k}`, `${v}\n`); } catch {} };
+const l134Beat = () => { try { return Date.now() - fs.statSync(`${l134Base()}.beat`).mtimeMs < L134_BEAT; } catch { return false; } };
 const l134Load = () => {
   if (L134_LOADED === DIR) return;
   L134_LOADED = DIR;
@@ -43,6 +44,9 @@ const l134Model = async (M, rec) => {
   }
   R.file = l134Read(`ready.${M.m}`).split("\n")[0];
   while (R.ll.length < LLP_N && (L134.runs[M.m] || 0) < 3) {
+    // setup.sh's loop must be alive before the chat model is parked (task 101: probe.m95 burnt its 3 runs on
+    // "did not start in 15 min" because a sign-in had restarted the podman machine and nothing restarted the loop)
+    while (!l134Beat()) { if (R.st !== "wait setup") { R.st = "wait setup"; l134Save(); } await llpSleep(L134_POLL); }
     R.st = "wait idle";
     await llpWaitIdle(L134_IDLE);
     const ls = LAST_SEARCH, id = `${L134_V}-${Date.now()}`;
@@ -82,13 +86,16 @@ export const l134Run = async () => {
   const h = await llpHealth(`${VIS}/health`);
   if (!h || !h.chat) { L134.st = "wait chat model"; return; }
   for (const M of L134_MODELS) { L134.st = M.m; await l134Model(M, LLP.rec); }
-  L134.st = L134_MODELS.every((M) => l134Row(M.m).st === "done") ? "done" : L134_MODELS.some((M) => ["wait idle", "wait gguf"].includes(l134Row(M.m).st)) ? "waiting" : "failed";
+  L134.st = L134_MODELS.every((M) => l134Row(M.m).st === "done") ? "done" : L134_MODELS.some((M) => ["wait idle", "wait gguf", "wait setup"].includes(l134Row(M.m).st)) ? "waiting" : "failed";
   if (L134.st === "done") l134Write("done", new Date().toISOString());
   l134Save();
 };
-let L134_RUN = null;
+let L134_RUN = null, L134_NEXT = null;
 export const l134Kick = () => {
-  if (L134_RUN || (typeof LLP_RUN !== "undefined" && LLP_RUN)) return L134_RUN; // task 95's run first: one GPU user at a time
+  if (L134_RUN) return L134_RUN;
+  // task 95's run first (one GPU user at a time), then this one: llpKick runs in the same wake just before, so LLP_RUN
+  // is always set here and v367's plain return meant m134 never started (task 101)
+  if (typeof LLP_RUN !== "undefined" && LLP_RUN) return (L134_NEXT = L134_NEXT || LLP_RUN.finally(() => { L134_NEXT = null; }).then(() => l134Kick()));
   L134_RUN = l134Run().catch((e) => { L134.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { L134_RUN = null; });
   return L134_RUN;
 };
