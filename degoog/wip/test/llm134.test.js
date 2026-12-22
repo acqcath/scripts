@@ -41,7 +41,7 @@ test("l134Run: both models on the 20 recorded prompts, one row each, chat parked
   } });
   S._setVis(`http://localhost:${vis.port}`);
   S._l134Set({ url: `http://localhost:${ll.port}`, idle: 0, poll: 20 });
-  S._llpSet({ idle: 0, poll: 20 });
+ 
   for (let i = 0; i < 20; i++) S.llpRec({ q: `golden gate bridge ${i}`, rs, size: "short", f: "" });
   const base = `${dir}/llm-probe-134`, seen = [];
   const fake = setInterval(() => {
@@ -55,7 +55,7 @@ test("l134Run: both models on the 20 recorded prompts, one row each, chat parked
     const id = go.split(" ")[0];
     if (id && up && fs.existsSync(`${base}.end`) && fs.readFileSync(`${base}.end`, "utf8").trim() === id) { fs.writeFileSync(`${base}.mem`, `${id} 15000 9000\n`); up = false; }
   }, 10);
-  await S.l134Run();
+  await S.l134Kick(); // the 20th prompt started it
   clearInterval(fake); vis.stop(true); ll.stop(true);
   const m = S.probeStatus().m134;
   expect(seen).toEqual(["inkling2mini", "qwen4-35b-a3b"]);
@@ -98,7 +98,7 @@ const pc = (dir, { onAsk = () => {}, loop = true } = {}) => {
     if (id && rd("end") === id && o.up) { fs.writeFileSync(f("mem"), `${id} 15000 9000\n`); o.up = false; }
   }, 5);
   S._setVis(`http://localhost:${o.vis.port}`);
-  S._l134Set({ url: `http://localhost:${o.ll.port}`, idle: 0, poll: 20 }); S._llpSet({ idle: 0, poll: 20 }); S._probeSet({ idle: 0 }); S._smSet({ search: SRCH, gap: 0 });
+  S._l134Set({ url: `http://localhost:${o.ll.port}`, idle: 0, poll: 20 }); S._probeSet({ idle: 0 }); S._smSet({ search: SRCH, gap: 0 });
   for (const q of [...S.SM_Q, "airpods pro", "sony wf-1000xm5", "lcd", "oled"]) S.kpSeed(q, q === "roman empire" ? ROME : null); // no network
   o.stop = () => { clearInterval(o.iv); o.vis.stop(true); o.ll.stop(true); };
   return o;
@@ -219,6 +219,7 @@ test("reading test: measured models are loaded for it alone; a search mid-way ke
     got.push(q);
     if (q === "how 2 boil eggs" && !hit++) S.searchSeen(); // Alex searches: this run ends after this reading
     const a = { "lyft promo code": "lift promo code | buy | a ride discount", "how 2 boil eggs": "how to boil eggs | howto | boiling eggs", mercury: "same | topic | the planet or the element" }[q];
+    await new Promise((r) => setTimeout(r, 3));
     return new Response(new ReadableStream({ start(c) { send(c, { choices: [{ delta: { content: a } }] }); send(c, { choices: [{ delta: {} }], timings: { predicted_n: 12, predicted_per_second: 80 } }); c.close(); } }));
   } });
   S._l134Set({ url: `http://localhost:${ll.port}` });
@@ -252,6 +253,31 @@ test("reading test: measured models are loaded for it alone; a search mid-way ke
   } finally { o.stop(); ll.stop(true); S._rdSet([]); }
 }, 30000);
 
+test("m95 is retired: its half-done run (20/40) no longer holds the bigger models back, its prompts and 4B row stay; prog says what each waits for", async () => {
+  const dir = fs.mkdtempSync(`${os.tmpdir()}/l162c-`), f = `${dir}/llm-probe-134`;
+  fs.writeFileSync(`${dir}/llm-probe-1.json`, JSON.stringify({ rec: Array.from({ length: 20 }, (_, i) => ({ q: `golden gate bridge ${i}`, rs, size: "short" })), hf: LL, ll: [], st: "wait idle", runs: 0 }));
+  S._setDegoog({}, dir);
+  expect(S.probeStatus().m95).toBeUndefined();
+  expect(S.probeStatus().m134.ref.hf).toMatchObject({ n: 20, tps: [40, 40] });
+  const say = () => S.progStatus().say, at = (k, v) => fs.writeFileSync(`${f}.${k}`, `${v}\n`);
+  expect(S.progStatus().m95).toBeUndefined();
+  expect(say().inkling2mini).toBe("waiting for its download to start");
+  at("dl.inkling2mini", "4100000000 13300000000"); expect(say().inkling2mini).toBe("downloading 4.1 of 13.3 GB");
+  at("dl.inkling2mini", "4100000000 0"); expect(say().inkling2mini).toBe("downloading 4.1 GB, total not known");
+  at("ready.inkling2mini", "a.gguf"); expect(say().inkling2mini).toBe("waiting for qwen4-35b-a3b: waiting for its download to start");
+  at("err.qwen4-35b-a3b", "no GGUF found/downloaded: x"); expect(say()["qwen4-35b-a3b"]).toBe("failed: no GGUF found/downloaded: x");
+  expect(say().inkling2mini).toContain("starts at the next wake");
+  fs.rmSync(`${f}.err.qwen4-35b-a3b`);
+  let mid = null;
+  const o = pc(dir, { onAsk: (x) => { if (x.asks.length === 3) mid = say(); } });
+  await S.l134Kick();
+  o.stop();
+  expect(mid).toEqual({ inkling2mini: "running", "qwen4-35b-a3b": "after inkling2mini" });
+  expect(o.seen).toEqual(["inkling2mini", "qwen4-35b-a3b"]);
+  expect(S.probeStatus().m134.rows.map((r) => r.n)).toEqual([20, 20]);
+  expect(say()).toBeUndefined(); // all done: nothing to say
+}, 30000);
+
 // last: its run waits for ever and would go on in the next test's folder
 test("l134Run: no fresh beat from setup.sh's loop = waits (st wait setup) without parking the chat model (task 101)", async () => {
   const dir = fs.mkdtempSync(`${os.tmpdir()}/l134b-`);
@@ -267,16 +293,17 @@ test("l134Run: no fresh beat from setup.sh's loop = waits (st wait setup) withou
   } });
   S._setVis(`http://localhost:${vis.port}`);
   S._l134Set({ idle: 0, poll: 20 });
-  S._llpSet({ idle: 0, poll: 20 });
+ 
   for (let i = 0; i < 20; i++) S.llpRec({ q: `golden gate bridge ${i}`, rs, size: "short", f: "" });
   const base = `${dir}/llm-probe-134`;
   for (const m of ["inkling2mini", "qwen4-35b-a3b"]) fs.writeFileSync(`${base}.ready.${m}`, `${m}/x.gguf\n`);
   fs.writeFileSync(`${base}.beat`, "0\n");
   fs.utimesSync(`${base}.beat`, new Date(Date.now() - 600000), new Date(Date.now() - 600000)); // 10 min old: loop gone
-  S.l134Run();
+  S.l134Kick();
   await new Promise((r) => setTimeout(r, 300));
   vis.stop(true);
   expect(S.probeStatus().m134.rows[0].st).toBe("wait setup");
+  expect(S.progStatus().say.inkling2mini).toContain("setup.sh) is not running");
   expect(parks).toEqual([]);
   expect(fs.existsSync(`${base}.go`)).toBe(false);
 });

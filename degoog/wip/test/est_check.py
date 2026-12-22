@@ -19,6 +19,7 @@ assert E.probes(None, T, T) == [] and E.probes({"m1": "x"}, T, T) == []
 assert "finish time unknown" in E.probes({"m1": [2, 9, T * 1000, 2]}, T + 60, T + 60)[0]
 assert "finish time unknown" in E.probes({"m1": [3, 4, T * 1000, 2]}, T + 60, T + 9999)[0]   # its own time has passed
 assert "done by" in E.probes({"m1": [3, 9, T * 1000, 2]}, T + 60, T + 61)[0]
+assert E.probes({"say": {"big": "downloading 4.1 of 13.3 GB"}}, T, T) == ["big: downloading 4.1 of 13.3 GB"]
 # the time moves with the clock, the lane's counts and the release, and is never past
 for m in range(0, 40):
     x = E.estimate(st, T + m * 60, rows); assert x is None or T + m * 60 < x["lo"] <= x["end"] <= x["hi"], (m, x)

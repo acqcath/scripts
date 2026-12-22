@@ -1,16 +1,16 @@
 // ----- server/21-llm134.js: task 135's probe for task 134 STEP 1 (GATE.md v367) -----
 // Which shared llama.cpp model (ct-llm) could replace the HF 4B on the box? Two candidates, measured on the PC on the SAME
 // 20 recorded box prompts task 95 kept (LLP.rec, llm-probe-1.json), with SigLIP/embed/reranker resident (only ct-vision's
-// chat model is parked), llama.cpp server-cuda (>= b12801, FA on). Reference rows = task 95's own: m95.hf (the 4B on HF)
-// and m95.ll (the 4B on llama.cpp). Starts only when task 95's run is not running (one GPU user at a time).
+// chat model is parked), llama.cpp server-cuda (>= b12801, FA on). Reference row = task 95's (ref.hf, the 4B on HF).
 // Files (P = llm-probe-134): want.<m> ("repo pattern" per line, from here) + args.<m> (llama-server flags, from here)
+// -> dl.<m> (bytes so far, in all)
 // -> ready.<m> (first .gguf path, all parts downloaded) | err.<m> (setup.sh) -> go ("run m", here, chat parked)
 // -> up ("run ok|fail ...", setup.sh) -> end (run, here) -> mem ("run vramMiB ramMiB" peaks, setup.sh) -> alldone2 (here).
 // Task 154: while a candidate is up it also writes the samples (21b-samples.js); a measured one is loaded again for those
 // alone. A run that Alex's search, a restart or the time limit ended is not one of the 3: the next run goes on where it
 // stopped (prompts and samples done are kept). Task 162: then the reading test (21c-reads.js), the same way.
 // `alldone2` (here): nothing left to run, setup.sh's loop ends.
-// Feed: probe.m134 = {v, st, rec, ref: {hf, ll}, rows: [{m, st, err, n, tps, first, wps, s, d, pass, dec, vram, ram, img, args, file}]}.
+// Feed: probe.m134 = {v, st, rec, ref: {hf}, rows: [{m, st, err, n, tps, first, wps, s, d, pass, dec, vram, ram, img, args, file}]}.
 const L134_V = 1;
 let L134_URL = process.env.CT_LLM134_URL || "http://ct-llm-probe134:8080", L134_IDLE = 10 * 60000, L134_POLL = 30000, L134_BEAT = 5 * 60000, L134_MAX = 17 * 60000;
 export const _l134Set = (o) => { ({ url: L134_URL = L134_URL, idle: L134_IDLE = L134_IDLE, poll: L134_POLL = L134_POLL, beat: L134_BEAT = L134_BEAT, max: L134_MAX = L134_MAX } = o || {}); }; // tests
@@ -109,6 +109,8 @@ export const l134Run = async () => {
   if (L134.st === "done" && l134Rest()) return;
   if (LLP.rec.length < LLP_N) { L134.st = `rec ${LLP.rec.length}/${LLP_N}`; return; }
   for (const M of L134_MODELS) { if (!l134Read(`want.${M.m}`)) l134Write(`want.${M.m}`, M.want.join("\n")); if (!l134Read(`args.${M.m}`)) l134Write(`args.${M.m}`, M.args); l134Row(M.m).args = M.args; }
+  // still parked by a run that is over (task 95's, cut by the update that retired it): only this run parks, so give it back
+  if (((await llpHealth(`${VIS}/health`)) || {}).chat_state === "parked") await vis("/chat/park", { on: 0 }, 10000);
   let h = null; // a sign-in starts ct-vision with degoog: its chat model gets 20 min to load (the next wake is 6 h away)
   for (let k = 0; k < 40 && !((h = await llpHealth(`${VIS}/health`)) && h.chat && h.chat_state !== "loading" && h.chat_state !== "parked"); k++) { L134.st = "wait chat model"; await llpSleep(L134_POLL); }
   if (!h || !h.chat) return;
@@ -119,20 +121,47 @@ export const l134Run = async () => {
   if (L134.st !== "waiting" && l134Rest()) l134Write("alldone2", new Date().toISOString());
   l134Save();
 };
-let L134_RUN = null, L134_NEXT = null;
+let L134_RUN = null;
 export const l134Kick = () => {
   if (L134_RUN) return L134_RUN;
-  // task 95's run first (one GPU user at a time), then this one: llpKick runs in the same wake just before, so LLP_RUN
-  // is always set here and v367's plain return meant m134 never started (task 101)
-  if (typeof LLP_RUN !== "undefined" && LLP_RUN) return (L134_NEXT = L134_NEXT || LLP_RUN.finally(() => { L134_NEXT = null; }).then(() => l134Kick()));
+  L134.err = "";
   L134_RUN = l134Run().catch((e) => { L134.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { L134_RUN = null; });
   return L134_RUN;
 };
+// what each candidate is doing or waiting for, in words (feed prog.say, v393): "no progress" always says why. Done = left out
+export const l134Say = () => {
+  l134Load(); llpLoad();
+  const gb = (b) => (b / 1e9).toFixed(1), out = {};
+  const dl = (m) => { // its download, "" once it is here
+    if (l134Read(`ready.${m}`)) return "";
+    const [g, t] = l134Read(`dl.${m}`).split(" ").map(Number);
+    return g >= 0 && l134Read(`dl.${m}`) ? `downloading ${gb(g)}${t > 0 ? ` of ${gb(t)} GB` : " GB, total not known"}` : "waiting for its download to start";
+  };
+  for (const { m } of L134_MODELS) {
+    const R = L134.rows[m] || { ll: [], st: "" }, e = l134Read(`err.${m}`), why = String(R.err || "").slice(0, 90), last = why ? ` (last run: ${why})` : "";
+    if (R.st === "failed" || (e && !l134Read(`ready.${m}`))) { out[m] = `failed: ${why || e.slice(0, 90) || "why not known"}`; continue; }
+    if (R.ll.length >= LLP_N && smReady() && !smLeft(m) && !rdLeft(m)) continue;
+    if (l134Over(m)) { out[m] = `stopped, no runs left${last}`; continue; }
+    const d = dl(m), o = L134_MODELS.find((x) => x.m !== m && dl(x.m) && !l134Read(`err.${x.m}`));
+    if (d) out[m] = d;
+    else if (R.st === "ll") out[m] = "running";
+    else if (R.st === "parking" || R.st === "wait llama") out[m] = "loading the model";
+    else if (o) out[m] = `waiting for ${o.m}: ${dl(o.m)}`; // setup.sh starts no run before both are here
+    else if (R.st === "wait setup") out[m] = `waiting: the PC's model loop (setup.sh) is not running${last}`;
+    else if (R.st === "wait idle") out[m] = `waiting for ${Math.round(L134_IDLE / 60000)} min without a search${last}`;
+    else if (L134_RUN && L134_MODELS.some((x) => x.m === L134.st)) out[m] = `after ${L134.st}${last}`;
+    else if (LLP.rec.length < LLP_N) out[m] = `waiting for box prompts: ${LLP.rec.length} of ${LLP_N} kept`;
+    else if (L134.err) out[m] = `stopped by an error: ${L134.err}`;
+    else if (L134_RUN) out[m] = L134.st === "wait chat model" ? "waiting for the current model to load" : "waiting for the current model's samples";
+    else out[m] = `starts at the next wake (2 min after a restart, then every 6 h)${last}`;
+  }
+  return out;
+};
 export const l134Status = () => {
   l134Load(); llpLoad();
-  const ref = { hf: llpSum(LLP.hf, false), ll: llpSum(LLP.ll, true) };
+  const ref = { hf: llpSum(LLP.hf, false) };
   const pass = (o) => (o.s ? Math.round((1 - o.d / o.s) * 1000) / 10 : null);
-  ref.hf.pass = pass(ref.hf); ref.ll.pass = pass(ref.ll);
+  ref.hf.pass = pass(ref.hf);
   const rows = L134_MODELS.map((M) => {
     const R = l134Row(M.m), s = llpSum(R.ll, true);
     return { m: M.m, st: R.st || "-", ...(R.err ? { err: R.err } : {}), ...s, pass: pass(s), ...(R.vram ? { vram: R.vram } : {}), ...(R.ram ? { ram: R.ram } : {}), ...(R.img ? { img: R.img } : {}), ...(R.file ? { file: R.file } : {}), args: M.args };

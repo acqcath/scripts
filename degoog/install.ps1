@@ -7767,7 +7767,7 @@ export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
   try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
-  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} try { llpKick(); } catch {} try { l134Kick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); v189: the engine trial runs after the eval (needs its cut), no-op once done
+  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} try { l134Kick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); v189: the engine trial runs after the eval (needs its cut), no-op once done
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
@@ -8137,8 +8137,7 @@ export const probeKick = () => {
 const PROG = {};
 export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const rows = st.m134.rows.filter((r) => r.st !== "failed"), out = {};
-  const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length], m89: [MEAS_R.m89.n, MEAS.m89.q.length],
-    m95: st.m95.st === "failed" ? [0, 0] : [st.m95.hf.n + st.m95.ll.n, 2 * LLP_N], m134: [rows.reduce((a, r) => a + r.n, 0), rows.length * LLP_N] };
+  const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length], m89: [MEAS_R.m89.n, MEAS.m89.q.length], m134: [rows.reduce((a, r) => a + r.n, 0), rows.length * LLP_N] };
   const sm = Object.values(st.m154.rows).map((x) => parseInt(x, 10)); // "a/b" = a of b texts
   all.m154 = ["done", "failed"].includes(st.m154.st) ? [0, 0] : [sm.reduce((a, x) => a + x, 0), Object.values(st.m154.rows).reduce((a, x) => a + Number(String(x).split("/")[1]), 0)];
   all.m162 = rdProg();
@@ -8148,9 +8147,10 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
     PROG[k].d = d;
     out[k] = [d, n, PROG[k].at, PROG[k].from];
   }
+  const say = l134Say(); if (Object.keys(say).length) out.say = say; // what each bigger model waits for (v393)
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), ...m89Status(), m95: llpStatus(), m134: l134Status(), m154: smStatus(), m162: rdStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), ...m89Status(), m134: l134Status(), m154: smStatus(), m162: rdStatus() });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
@@ -8590,46 +8590,22 @@ export const hedge = async (run, tP, frac = 0.6) => {
 };
 globalThis.__ctHedge = hedge;
 export const hedgeStatus = () => { const h = hedgeC(); return h.n ? `${h.hedged}+${h.retried}/${h.n} saved ${h.saved}` : ""; };
-// ----- server/20-llmp.js: task 95's llama.cpp probe (GATE.md v335) -----
-// ===== llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335) =====
-// Why: the AI answer writes ~18 words/s (v331 feed ai.aiw wps p50 18; ~30 tokens/s on HF transformers fp16 with prompt
-// lookup). Route kept as task 95: a llama.cpp server (ct-llm) behind ct-vision's /chat. Before building it, this probe
-// measures it once on the PC, on 20 real box prompts: kill = llama.cpp under 1.5x HF's tokens/s, or its answers fail
-// the sentence check (aiwWhy) more often than HF's on the same prompts.
-// 1. llpRec: the first 20 real box answers (not follow-ups, distinct searches) after install keep their prompt
-//    ({q, results, size}: what aiwMsgs builds the messages from) in llm-probe-<v>.json in the plugin folder.
-// 2. HF pass: each prompt through ct-vision's /chat, streamed at pri 2 (behind every real ask), only while degoog is idle.
-// 3. llama.cpp pass, in the setup a real ct-llm would have (the chat model out of the GPU, llama.cpp in): after 10 min
-//    without a search, /chat/park unloads ct-vision's chat model; setup.sh (files/vision, in the background since the
-//    install) starts llama.cpp's CUDA server image on the GGUF of the same model (Q8_0, downloaded before) as
-//    ct-llm-probe; the 20 prompts go to its OpenAI-style /v1/chat/completions (greedy, streamed); then it is removed and
-//    the chat model loaded again (ct-vision also does that by itself after 20 min). A search meanwhile stops the pass
-//    (its answer sees "chat parked" for ~30 s: retried, then ai-summary); it runs again at the next idle, 3 tries.
-// Files (P = llm-probe-<v>): want (GGUF candidates "repo file", from here) -> ready | err (setup.sh) -> go (run id,
-// here, chat parked) -> up ("id ok <image>" | "id fail ...", setup.sh) -> end (run id, here) -> done (here).
-// Feed: probe.m95 = {v, st, rec, hf, ll, x, kill}: per side n, tps [p50, p90] (tokens / model ms), first [p50, p90] (ms
-// to the first words), wps p50, s/d (sentences / dropped by the check); ll.dec = llama.cpp's own decode tokens/s.
+// ----- server/20-llmp.js: what the model probes share (21-llm134.js, 21b-samples.js, 21c-reads.js) -----
+// Task 95's probe (the 4B on llama.cpp vs HF, GATE.md v335) lived here and was retired in v393 (task 162): Alex dropped the
+// small model. Its file llm-probe-1.json stays: rec = 20 real box prompts ({q, results, size}: what aiwMsgs builds the
+// messages from), hf = the 4B's own measured row on them, the reference of probe.m134.
 const LLP_V = 1, LLP_N = 20;
-let LLP_URL = process.env.CT_LLM_PROBE_URL || "http://ct-llm-probe:8080", LLP_IDLE = 10 * 60000, LLP_POLL = 30000;
-export const _llpSet = (o) => { ({ url: LLP_URL = LLP_URL, idle: LLP_IDLE = LLP_IDLE, poll: LLP_POLL = LLP_POLL } = o || {}); }; // tests
-// the GGUF of each chat model ct-vision may run (load_chat: 4B when the GPU has room, else 1.7B), first found wins
-export const LLP_GGUF = {
-  "Qwen/Qwen3-4B-Instruct-2507": ["unsloth/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q8_0.gguf", "lmstudio-community/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q8_0.gguf"],
-  "Qwen/Qwen3-1.7B": ["unsloth/Qwen3-1.7B-GGUF Qwen3-1.7B-Q8_0.gguf", "Qwen/Qwen3-1.7B-GGUF Qwen3-1.7B-Q8_0.gguf"],
-};
-const LLP = { rec: [], hf: [], ll: [], st: "", err: "", runs: 0, model: "", gpu: "", vram: 0, img: "" };
+const LLP = { rec: [], hf: [] };
 let LLP_LOADED = "";
 const llpBase = () => `${DIR}/llm-probe-${LLP_V}`;
-const llpRead = (k) => { try { return fs.readFileSync(`${llpBase()}.${k}`, "utf8").trim(); } catch { return ""; } };
-const llpWrite = (k, v) => { try { fs.writeFileSync(`${llpBase()}.${k}`, `${v}\n`); } catch {} };
 const llpLoad = () => {
   if (LLP_LOADED === DIR) return;
   LLP_LOADED = DIR;
-  Object.assign(LLP, { rec: [], hf: [], ll: [], st: "", err: "", runs: 0, model: "", gpu: "", vram: 0, img: "" });
+  Object.assign(LLP, { rec: [], hf: [] });
   try { const j = JSON.parse(fs.readFileSync(`${llpBase()}.json`, "utf8")); for (const k of Object.keys(LLP)) if (k in j && typeof j[k] === typeof LLP[k]) LLP[k] = j[k]; } catch {}
 };
 const llpSave = () => { try { fs.writeFileSync(`${llpBase()}.json.tmp`, JSON.stringify(LLP)); fs.renameSync(`${llpBase()}.json.tmp`, `${llpBase()}.json`); } catch {} };
-// 1. a finished real box answer -> its prompt kept (until 20)
+// a finished real box answer -> its prompt kept (until 20)
 export const llpRec = (job) => {
   llpLoad();
   if (LLP.rec.length >= LLP_N || !job || job.f || !job.q || !(job.rs && job.rs.length)) return;
@@ -8637,7 +8613,7 @@ export const llpRec = (job) => {
   if (LLP.rec.some((r) => r.q.toLowerCase() === k)) return;
   LLP.rec.push({ q: job.q, rs: job.rs.map((r) => ({ t: r.t, s: r.s, u: r.u })), size: job.size });
   llpSave();
-  if (LLP.rec.length >= LLP_N) llpKick();
+  if (LLP.rec.length >= LLP_N) l134Kick();
 };
 const llpJob = (r) => ({ q: r.q, rs: r.rs, size: r.size, f: "", h: [], base: "" });
 // sentences of an answer and how many the box's check would drop (the same aiwFeed the box uses)
@@ -8646,16 +8622,7 @@ export const llpCheck = (r, text) => {
   aiwFeed(job, true);
   return { s: job.kept + job.drop, d: job.drop, w: job.shown.split(/\s+/).filter(Boolean).length };
 };
-// 2. one prompt on ct-vision (HF): g = model ms, t = tokens, f = ms to the first words
-const llpHf = async (r) => {
-  const { msgs, n } = aiwMsgs(llpJob(r));
-  let a = "";
-  const x = await visChatStream(msgs, n, (d) => { a += d; }, { pri: 2, firstMs: 180000, ms: 30000 });
-  if (!x.ok) return { why: x.why };
-  const m = x.meta || {};
-  return { g: m.gen, t: m.toks, f: m.first, ...llpCheck(r, a) };
-};
-// 3. one prompt on the llama.cpp server: g = request to last token (prompt + writing, like HF's gen), t = tokens,
+// one prompt on the llama.cpp server: g = request to last token (prompt + writing, like HF's gen), t = tokens,
 // f = ms to the first words, dec = its own decode tokens/s, a = the text, rc = characters it spent thinking (task 154)
 // o (task 162): signal = cancel it, on = called with the text so far
 export const llpAsk = async (url, msgs, n, o = {}) => {
@@ -8683,78 +8650,14 @@ export const llpAsk = async (url, msgs, n, o = {}) => {
   const g = Date.now() - t0;
   return { g, t: (tm && tm.predicted_n) || chunks, f: first, dec: tm && tm.predicted_per_second ? Math.round(tm.predicted_per_second) : null, a, rc };
 };
-export const llpLl = async (r, url = LLP_URL) => {
+export const llpLl = async (r, url) => {
   const { msgs, n } = aiwMsgs(llpJob(r)), { a, rc, ...x } = await llpAsk(url, msgs, n);
   return x.why ? x : { ...x, ...llpCheck(r, a) };
 };
 const llpSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 const llpIdle = (ms) => !SEO_BUSY && Date.now() - LAST_SEARCH >= ms;
-const llpWaitIdle = async (ms) => { while (!llpIdle(ms)) await llpSleep(LLP_POLL); };
+const llpWaitIdle = async (ms) => { while (!llpIdle(ms)) await llpSleep(L134_POLL); };
 const llpHealth = async (u, ms = 3000) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); return r.ok ? await r.json().catch(() => ({})) : null; } catch { return null; } };
-export const llpRun = async () => {
-  llpLoad();
-  if (LLP.st === "done") return;
-  if (LLP.rec.length < LLP_N) { LLP.st = `rec ${LLP.rec.length}/${LLP_N}`; return; }
-  const h = await llpHealth(`${VIS}/health`);
-  if (!h || !h.chat) { LLP.st = "wait chat model"; return; }
-  LLP.model = String(h.chat); LLP.gpu = String(h.gpu || "");
-  const want = LLP_GGUF[LLP.model];
-  if (!want) { LLP.st = "no gguf"; LLP.err = `no GGUF known for ${LLP.model}`; llpSave(); return; }
-  if (!llpRead("want")) llpWrite("want", want.join("\n"));
-  // HF pass (resumes where it stopped; a prompt stopped for a real answer is asked again)
-  LLP.st = "hf";
-  for (let pre = 0; LLP.hf.length < LLP_N;) {
-    await llpWaitIdle(PROBE_IDLE);
-    const x = await llpHf(LLP.rec[LLP.hf.length]);
-    if (x.why) { LLP.err = `hf ${x.why}`; llpSave(); if (x.why === "Preempted" && pre++ < 20) continue; return; }
-    LLP.hf.push(x); LLP.err = ""; llpSave();
-  }
-  // the GGUF downloaded by setup.sh (at most 2 h)
-  LLP.st = "wait gguf";
-  for (let k = 0; !llpRead("ready"); k++) {
-    const e = llpRead("err");
-    if (e) { LLP.st = "setup err"; LLP.err = e.slice(0, 200); llpSave(); return; }
-    if (k * LLP_POLL > 2 * 3600000) { LLP.err = "no GGUF from setup.sh in 2 h"; llpSave(); return; }
-    await llpSleep(LLP_POLL);
-  }
-  while (LLP.ll.length < LLP_N && LLP.runs < 3) {
-    LLP.st = "wait idle";
-    await llpWaitIdle(LLP_IDLE);
-    const ls = LAST_SEARCH, id = `${LLP_V}-${Date.now()}`;
-    LLP.runs++; LLP.ll = []; LLP.st = "parking"; llpSave();
-    const pk = await vis("/chat/park", { on: 1 }, 180000);
-    if (!pk || pk.chat_state !== "parked") { LLP.err = "park failed"; llpSave(); await vis("/chat/park", { on: 0 }, 10000); return; }
-    LLP.vram = Number(pk.vram) || 0;
-    llpWrite("go", id);
-    try {
-      LLP.st = "wait llama";
-      let up = "";
-      for (let k = 0; k * 2000 < 15 * 60000; k++) { up = llpRead("up"); if (up.startsWith(`${id} `)) break; up = ""; await llpSleep(Math.min(2000, LLP_POLL)); } // (tests: poll 20 ms)
-      if (!up.startsWith(`${id} ok`)) { LLP.err = (up ? up.slice(id.length + 1) : "llama.cpp did not start in 15 min").slice(0, 300); LLP.runs = 3; break; }
-      LLP.st = "ll"; LLP.img = up.split(" ")[2] || "";
-      for (const r of LLP.rec) {
-        if (LAST_SEARCH !== ls) { LLP.err = "stopped by a search"; break; }
-        const x = await llpLl(r).catch((e) => ({ why: String((e && e.name) || e).slice(0, 40) }));
-        if (x.why) { LLP.err = `ll ${x.why}`; break; }
-        LLP.ll.push(x);
-      }
-    } finally {
-      llpWrite("end", id);
-      for (let k = 0; k < 60 && (await llpHealth(`${LLP_URL}/health`, 1500)); k++) await llpSleep(Math.min(2000, LLP_POLL)); // llama.cpp gone
-      await vis("/chat/park", { on: 0 }, 10000);
-      llpSave();
-    }
-  }
-  if (LLP.ll.length >= LLP_N) { LLP.st = "done"; LLP.err = ""; llpWrite("done", new Date().toISOString()); }
-  else LLP.st = "failed";
-  llpSave();
-};
-let LLP_RUN = null; // task 135: 21-llm134.js reads it
-export const llpKick = () => {
-  if (LLP_RUN) return LLP_RUN;
-  LLP_RUN = llpRun().catch((e) => { LLP.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { LLP_RUN = null; });
-  return LLP_RUN;
-};
 const llpSum = (xs, ll) => {
   const ok = xs.filter((x) => x && x.g > 0 && x.t > 0);
   const tps = ok.map((x) => (x.t * 1000) / x.g), wps = ok.map((x) => (x.w * 1000) / x.g), f = ok.map((x) => x.f).filter((v) => v > 0);
@@ -8763,31 +8666,19 @@ const llpSum = (xs, ll) => {
   if (ll) o.dec = quantile(ok.map((x) => x.dec).filter((v) => v > 0), 0.5);
   return o;
 };
-// the kill signal, as GATE v335 wrote it: llama.cpp < 1.5x HF tokens/s, or a larger share of dropped sentences
-export const llpVerdict = (hf, ll) => {
-  if (!hf.n || !ll.n || !hf.tps[0]) return null;
-  const x = Math.round((ll.tps[0] / hf.tps[0]) * 100) / 100;
-  const dh = hf.s ? hf.d / hf.s : 0, dl = ll.s ? ll.d / ll.s : 0;
-  return { x, kill: x < 1.5 || dl > dh };
-};
-export const llpStatus = () => {
-  llpLoad();
-  const hf = llpSum(LLP.hf, false), ll = llpSum(LLP.ll, true), v = llpVerdict(hf, ll);
-  return { v: LLP_V, st: LLP.st || `rec ${LLP.rec.length}/${LLP_N}`, rec: LLP.rec.length, ...(LLP.err ? { err: LLP.err } : {}), ...(LLP.model ? { model: LLP.model } : {}), ...(LLP.gpu ? { gpu: LLP.gpu } : {}), ...(LLP.vram ? { vram: LLP.vram } : {}), ...(LLP.img ? { img: LLP.img } : {}), runs: LLP.runs, hf, ll, ...(v || {}) };
-};
 // ----- server/21-llm134.js: task 135's probe for task 134 STEP 1 (GATE.md v367) -----
 // Which shared llama.cpp model (ct-llm) could replace the HF 4B on the box? Two candidates, measured on the PC on the SAME
 // 20 recorded box prompts task 95 kept (LLP.rec, llm-probe-1.json), with SigLIP/embed/reranker resident (only ct-vision's
-// chat model is parked), llama.cpp server-cuda (>= b12801, FA on). Reference rows = task 95's own: m95.hf (the 4B on HF)
-// and m95.ll (the 4B on llama.cpp). Starts only when task 95's run is not running (one GPU user at a time).
+// chat model is parked), llama.cpp server-cuda (>= b12801, FA on). Reference row = task 95's (ref.hf, the 4B on HF).
 // Files (P = llm-probe-134): want.<m> ("repo pattern" per line, from here) + args.<m> (llama-server flags, from here)
+// -> dl.<m> (bytes so far, in all)
 // -> ready.<m> (first .gguf path, all parts downloaded) | err.<m> (setup.sh) -> go ("run m", here, chat parked)
 // -> up ("run ok|fail ...", setup.sh) -> end (run, here) -> mem ("run vramMiB ramMiB" peaks, setup.sh) -> alldone2 (here).
 // Task 154: while a candidate is up it also writes the samples (21b-samples.js); a measured one is loaded again for those
 // alone. A run that Alex's search, a restart or the time limit ended is not one of the 3: the next run goes on where it
 // stopped (prompts and samples done are kept). Task 162: then the reading test (21c-reads.js), the same way.
 // `alldone2` (here): nothing left to run, setup.sh's loop ends.
-// Feed: probe.m134 = {v, st, rec, ref: {hf, ll}, rows: [{m, st, err, n, tps, first, wps, s, d, pass, dec, vram, ram, img, args, file}]}.
+// Feed: probe.m134 = {v, st, rec, ref: {hf}, rows: [{m, st, err, n, tps, first, wps, s, d, pass, dec, vram, ram, img, args, file}]}.
 const L134_V = 1;
 let L134_URL = process.env.CT_LLM134_URL || "http://ct-llm-probe134:8080", L134_IDLE = 10 * 60000, L134_POLL = 30000, L134_BEAT = 5 * 60000, L134_MAX = 17 * 60000;
 export const _l134Set = (o) => { ({ url: L134_URL = L134_URL, idle: L134_IDLE = L134_IDLE, poll: L134_POLL = L134_POLL, beat: L134_BEAT = L134_BEAT, max: L134_MAX = L134_MAX } = o || {}); }; // tests
@@ -8886,6 +8777,8 @@ export const l134Run = async () => {
   if (L134.st === "done" && l134Rest()) return;
   if (LLP.rec.length < LLP_N) { L134.st = `rec ${LLP.rec.length}/${LLP_N}`; return; }
   for (const M of L134_MODELS) { if (!l134Read(`want.${M.m}`)) l134Write(`want.${M.m}`, M.want.join("\n")); if (!l134Read(`args.${M.m}`)) l134Write(`args.${M.m}`, M.args); l134Row(M.m).args = M.args; }
+  // still parked by a run that is over (task 95's, cut by the update that retired it): only this run parks, so give it back
+  if (((await llpHealth(`${VIS}/health`)) || {}).chat_state === "parked") await vis("/chat/park", { on: 0 }, 10000);
   let h = null; // a sign-in starts ct-vision with degoog: its chat model gets 20 min to load (the next wake is 6 h away)
   for (let k = 0; k < 40 && !((h = await llpHealth(`${VIS}/health`)) && h.chat && h.chat_state !== "loading" && h.chat_state !== "parked"); k++) { L134.st = "wait chat model"; await llpSleep(L134_POLL); }
   if (!h || !h.chat) return;
@@ -8896,20 +8789,47 @@ export const l134Run = async () => {
   if (L134.st !== "waiting" && l134Rest()) l134Write("alldone2", new Date().toISOString());
   l134Save();
 };
-let L134_RUN = null, L134_NEXT = null;
+let L134_RUN = null;
 export const l134Kick = () => {
   if (L134_RUN) return L134_RUN;
-  // task 95's run first (one GPU user at a time), then this one: llpKick runs in the same wake just before, so LLP_RUN
-  // is always set here and v367's plain return meant m134 never started (task 101)
-  if (typeof LLP_RUN !== "undefined" && LLP_RUN) return (L134_NEXT = L134_NEXT || LLP_RUN.finally(() => { L134_NEXT = null; }).then(() => l134Kick()));
+  L134.err = "";
   L134_RUN = l134Run().catch((e) => { L134.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { L134_RUN = null; });
   return L134_RUN;
 };
+// what each candidate is doing or waiting for, in words (feed prog.say, v393): "no progress" always says why. Done = left out
+export const l134Say = () => {
+  l134Load(); llpLoad();
+  const gb = (b) => (b / 1e9).toFixed(1), out = {};
+  const dl = (m) => { // its download, "" once it is here
+    if (l134Read(`ready.${m}`)) return "";
+    const [g, t] = l134Read(`dl.${m}`).split(" ").map(Number);
+    return g >= 0 && l134Read(`dl.${m}`) ? `downloading ${gb(g)}${t > 0 ? ` of ${gb(t)} GB` : " GB, total not known"}` : "waiting for its download to start";
+  };
+  for (const { m } of L134_MODELS) {
+    const R = L134.rows[m] || { ll: [], st: "" }, e = l134Read(`err.${m}`), why = String(R.err || "").slice(0, 90), last = why ? ` (last run: ${why})` : "";
+    if (R.st === "failed" || (e && !l134Read(`ready.${m}`))) { out[m] = `failed: ${why || e.slice(0, 90) || "why not known"}`; continue; }
+    if (R.ll.length >= LLP_N && smReady() && !smLeft(m) && !rdLeft(m)) continue;
+    if (l134Over(m)) { out[m] = `stopped, no runs left${last}`; continue; }
+    const d = dl(m), o = L134_MODELS.find((x) => x.m !== m && dl(x.m) && !l134Read(`err.${x.m}`));
+    if (d) out[m] = d;
+    else if (R.st === "ll") out[m] = "running";
+    else if (R.st === "parking" || R.st === "wait llama") out[m] = "loading the model";
+    else if (o) out[m] = `waiting for ${o.m}: ${dl(o.m)}`; // setup.sh starts no run before both are here
+    else if (R.st === "wait setup") out[m] = `waiting: the PC's model loop (setup.sh) is not running${last}`;
+    else if (R.st === "wait idle") out[m] = `waiting for ${Math.round(L134_IDLE / 60000)} min without a search${last}`;
+    else if (L134_RUN && L134_MODELS.some((x) => x.m === L134.st)) out[m] = `after ${L134.st}${last}`;
+    else if (LLP.rec.length < LLP_N) out[m] = `waiting for box prompts: ${LLP.rec.length} of ${LLP_N} kept`;
+    else if (L134.err) out[m] = `stopped by an error: ${L134.err}`;
+    else if (L134_RUN) out[m] = L134.st === "wait chat model" ? "waiting for the current model to load" : "waiting for the current model's samples";
+    else out[m] = `starts at the next wake (2 min after a restart, then every 6 h)${last}`;
+  }
+  return out;
+};
 export const l134Status = () => {
   l134Load(); llpLoad();
-  const ref = { hf: llpSum(LLP.hf, false), ll: llpSum(LLP.ll, true) };
+  const ref = { hf: llpSum(LLP.hf, false) };
   const pass = (o) => (o.s ? Math.round((1 - o.d / o.s) * 1000) / 10 : null);
-  ref.hf.pass = pass(ref.hf); ref.ll.pass = pass(ref.ll);
+  ref.hf.pass = pass(ref.hf);
   const rows = L134_MODELS.map((M) => {
     const R = l134Row(M.m), s = llpSum(R.ll, true);
     return { m: M.m, st: R.st || "-", ...(R.err ? { err: R.err } : {}), ...s, pass: pass(s), ...(R.vram ? { vram: R.vram } : {}), ...(R.ram ? { ram: R.ram } : {}), ...(R.img ? { img: R.img } : {}), ...(R.file ? { file: R.file } : {}), args: M.args };
@@ -10806,14 +10726,15 @@ if [ "$cur" != "$TAG" ] || [ "$(docker inspect -f '{{.State.Running}}' ct-vision
 fi
 for i in $(docker images ct-vision --format '{{.Repository}}:{{.Tag}}'); do [ "$i" = "$TAG" ] || docker rmi "$i" >/dev/null 2>&1 || true; done
 echo "ct-vision ready: $TAG"
-# v367 (task 135, GATE.md v367): task 134 STEP 1's llama.cpp probe (server/21-llm134.js), a background loop of its own beside
-# the one below (task 95's), own container ct-llm-probe134 (the plugin runs it only when task 95's run is not running).
+# v367 (task 135, GATE.md v367): task 134 STEP 1's llama.cpp probe (server/21-llm134.js), a background loop,
+# own container ct-llm-probe134.
 # Files P.*: want.<m> ("repo pattern" lines) + args.<m> -> ready.<m> (first .gguf, every part downloaded) | err.<m> -> go
 # ("run m", chat parked) -> up ("run ok|fail ...") -> end (run) -> mem ("run vramMiB ramMiB", peaks while it ran)
 # -> alldone2 (v393, task 162: the reading test too; an older `alldone` or `done` meant less).
+# dl.<m>: "bytes so far, bytes in all (0 = not known)", every 30 s while it downloads (v393: the feed says so).
 # beat: touched every minute by the loop (the plugin parks the chat model only while it is fresh: task 101).
 # Pid of the subshell itself ($! below; $$ inside it was setup.sh's, so an older loop was never stopped: task 101).
-[ -f /tmp/ct-llm-probe134.pid ] && kill "$(cat /tmp/ct-llm-probe134.pid)" 2>/dev/null
+[ -f /tmp/ct-llm-probe134.pid ] && kill "$(cat /tmp/ct-llm-probe134.pid)" 2>/dev/null || true # (set -e: a stale pid ended this script here, before the loop: v393)
 docker rm -f ct-llm-probe134 >/dev/null 2>&1 || true # one an older loop left running
 (
 set +e
@@ -10829,8 +10750,16 @@ dl() {
     cd /models || exit 1
     L=$(curl -fsSL --retry 3 "https://huggingface.co/api/models/$R/tree/main?recursive=1" | grep -o "\"path\":\"[^\"]*\"" | cut -d\" -f4 | grep "\.gguf$" | grep -v -e mmproj -e dspark | grep -F -- "$PAT" | sort)
     [ -n "$L" ] || exit 2
+    T=0
+    for f in $L; do
+      n=$(curl -fsSLI --retry 3 "https://huggingface.co/$R/resolve/main/$f" | tr -d "\r" | grep -i "^content-length:" | tail -n 1 | tr -dc 0-9)
+      [ -n "$n" ] || { T=0; break; }
+      T=$((T + n))
+    done
+    while :; do G=0; for f in $L; do n=$(stat -c %s "$f" 2>/dev/null || stat -c %s "$f.part" 2>/dev/null); G=$((G + ${n:-0})); done; echo "DL $G $T"; sleep 30; done &
+    W=$!; trap "kill $W 2>/dev/null" EXIT
     for f in $L; do mkdir -p "$(dirname "$f")"; [ -s "$f" ] || { curl -fsSL --retry 3 -C - -o "$f.part" "https://huggingface.co/$R/resolve/main/$f" && mv "$f.part" "$f"; } || exit 3; done
-    echo "FIRST $(echo "$L" | head -n 1)"' 2>/dev/null | sed -n 's/^FIRST //p'
+    echo "FIRST $(echo "$L" | head -n 1)"' 2>/dev/null | while read -r k a b; do case $k in DL) put dl.$m "$a $b";; FIRST) echo "$a";; esac; done
 }
 k=0; w=""
 while [ $k -lt 2880 ]; do w=$(get want.inkling2mini); [ -n "$w" ] && break; [ -n "$(get alldone2)" ] && exit 0; k=$((k + 1)); sleep 60; done
@@ -10884,61 +10813,14 @@ while [ $k -lt 34560 ]; do
 done
 ) >/tmp/ct-llm-probe134.log 2>&1 &
 echo $! > /tmp/ct-llm-probe134.pid
-# v335 (task 95, GATE.md v335): the llama.cpp probe, once per probe version. Same chat model as GGUF in llama.cpp's
-# own CUDA server image, run only while the plugin (server/20-llmp.js) has ct-vision's chat model parked, so it
-# measures the setup a real ct-llm would have. Talks to the plugin through files in its folder (P.*): want (GGUF
-# candidates, "repo file" per line) -> ready / err (here) -> go (run id, chat parked) -> up (here: "id ok|fail ...")
-# -> end (run id: stop it) ... -> done (never again). Waits at most 2 days; a newer setup.sh takes over (pid file).
-set +e
-IMG=ghcr.io/ggml-org/llama.cpp:server-cuda-b12855
-IMG13=ghcr.io/ggml-org/llama.cpp:server-cuda13-b12855
-P=/app/data/plugins/clean-titles/llm-probe-1
-dg() { c=$(docker ps -q --filter volume=/app/data | head -n 1); [ -n "$c" ] && docker exec -i "$c" sh -c "$1"; }
-get() { dg "cat $P.$1 2>/dev/null" 2>/dev/null; }
-put() { printf '%s\n' "$2" | dg "cat > $P.$1"; }
-[ -f /tmp/ct-llm-probe.pid ] && kill "$(cat /tmp/ct-llm-probe.pid)" 2>/dev/null
-echo $$ > /tmp/ct-llm-probe.pid
-[ -n "$(get done)" ] && exit 0
-k=0; w=""
-while [ $k -lt 2880 ]; do w=$(get want); [ -n "$w" ] && break; [ -n "$(get done)" ] && exit 0; k=$((k + 1)); sleep 60; done
-[ -n "$w" ] || exit 0
-docker pull -q "$IMG" >/dev/null 2>&1 || { put err "pull $IMG failed"; exit 0; }
-F=""
-for x in $(printf '%s\n' "$w" | tr ' ' '|'); do
-  r=${x%%|*}; f=${x#*|}
-  if docker run --rm --entrypoint sh -v ct-llm-cache:/models "$IMG" -c "cd /models && { [ -s '$f' ] || { curl -fsSL --retry 3 -o '$f.part' 'https://huggingface.co/$r/resolve/main/$f' && mv '$f.part' '$f'; }; }" >/dev/null 2>&1; then F=$f; break; fi
-done
-[ -n "$F" ] || { put err "download failed: $(printf '%s' "$w" | tr '\n' ';')"; exit 0; }
-put ready "$F"
-last=""; k=0
-while [ $k -lt 34560 ]; do
-  [ -n "$(get done)" ] && break
-  g=$(get go)
-  if [ -n "$g" ] && [ "$g" != "$last" ]; then
-    last=$g; st="fail"
-    for im in "$IMG" "$IMG13"; do
-      docker rm -f ct-llm-probe >/dev/null 2>&1
-      [ "$im" = "$IMG" ] || docker pull -q "$im" >/dev/null 2>&1 || continue
-      docker run -d --name ct-llm-probe --network ct-net --gpus all --memory 6g --cpus 4 -v ct-llm-cache:/models "$im" -m "/models/$F" -ngl 999 -c 8192 -np 1 --host 0.0.0.0 --port 8080 --jinja >/dev/null 2>&1 || { st="fail run $im"; continue; }
-      j=0
-      while [ $j -lt 90 ]; do
-        docker logs ct-llm-probe 2>&1 | grep -q "server is listening" && { st="ok $im"; break; }
-        [ "$(docker inspect -f '{{.State.Running}}' ct-llm-probe 2>/dev/null)" = "true" ] || break
-        j=$((j + 1)); sleep 2
-      done
-      [ "${st%% *}" = "ok" ] && break
-      st="fail $im: $(docker logs --tail 3 ct-llm-probe 2>&1 | tr '\n' ' ' | cut -c1-300)"
-    done
-    put up "$g $st"
-    j=0
-    while [ $j -lt 900 ] && [ "$(get end)" != "$g" ]; do j=$((j + 1)); sleep 2; done
-    docker rm -f ct-llm-probe >/dev/null 2>&1
-  fi
-  k=$((k + 1)); sleep 5
-done
+# Task 95's probe of the small model is gone (v393, task 162: Alex dropped that model): stop a loop an older setup.sh left.
+[ -f /tmp/ct-llm-probe.pid ] && kill "$(cat /tmp/ct-llm-probe.pid)" 2>/dev/null || true
+rm -f /tmp/ct-llm-probe.pid
+docker rm -f ct-llm-probe >/dev/null 2>&1 || true
+wait || true # with Docker this script is its container's main process: its end would take the loop above with it
 
 '@).Replace("`r", ""))
-[IO.File]::WriteAllText("$vd\tag", "6f67a5441a22")
+[IO.File]::WriteAllText("$vd\tag", "c9f99aec6ff0")
 if ($ctPodman) {
 # Faster start after a restart: at sign-in the podman machine starts, the GPU list for containers is refreshed (driver
 # updates), and every container with a restart policy starts again (podman has no always-on daemon to do it)

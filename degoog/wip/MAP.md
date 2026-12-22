@@ -829,31 +829,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctHedge` :49
   - `hedgeStatus` :50
 
-## server/20-llmp.js (186 lines)
-- **llama.cpp vs HF on the same box prompts, measured on the PC (v335, task 95; GATE v335)** :2
-  - `_llpSet` :22
-  - `llpBase` :30
-  - `llpRead` :31
-  - `llpWrite` :32
-  - `llpLoad` :33
-  - `llpSave` :39
-  - `llpRec` :41
-  - `llpJob` :50
-  - `llpCheck` :52
-  - `llpHf` :58
-  - `llpAsk` :69
-  - `llpLl` :94
-  - `llpSleep` :98
-  - `llpIdle` :99
-  - `llpWaitIdle` :100
-  - `llpHealth` :101
-  - `llpRun` :102
-  - `llpKick` :161
-  - `llpSum` :166
-  - `llpVerdict` :175
-  - `llpStatus` :181
+## server/20-llmp.js (77 lines)
+  - `llpBase` :8
+  - `llpLoad` :9
+  - `llpSave` :15
+  - `llpRec` :17
+  - `llpJob` :26
+  - `llpCheck` :28
+  - `llpAsk` :36
+  - `llpLl` :61
+  - `llpSleep` :65
+  - `llpIdle` :66
+  - `llpWaitIdle` :67
+  - `llpHealth` :68
+  - `llpSum` :69
 
-## server/21-llm134.js (142 lines)
+## server/21-llm134.js (171 lines)
   - `_l134Set` :16
   - `l134Base` :27
   - `l134Read` :28
@@ -866,8 +857,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `l134Over` :105
   - `l134Rest` :106
   - `l134Run` :107
-  - `l134Kick` :123
-  - `l134Status` :131
+  - `l134Kick` :125
+  - `l134Say` :132
+  - `l134Status` :160
 
 ## server/21b-samples.js (195 lines)
   - `_smSet` :25

@@ -220,8 +220,7 @@ export const probeKick = () => {
 const PROG = {};
 export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const rows = st.m134.rows.filter((r) => r.st !== "failed"), out = {};
-  const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length], m89: [MEAS_R.m89.n, MEAS.m89.q.length],
-    m95: st.m95.st === "failed" ? [0, 0] : [st.m95.hf.n + st.m95.ll.n, 2 * LLP_N], m134: [rows.reduce((a, r) => a + r.n, 0), rows.length * LLP_N] };
+  const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length], m89: [MEAS_R.m89.n, MEAS.m89.q.length], m134: [rows.reduce((a, r) => a + r.n, 0), rows.length * LLP_N] };
   const sm = Object.values(st.m154.rows).map((x) => parseInt(x, 10)); // "a/b" = a of b texts
   all.m154 = ["done", "failed"].includes(st.m154.st) ? [0, 0] : [sm.reduce((a, x) => a + x, 0), Object.values(st.m154.rows).reduce((a, x) => a + Number(String(x).split("/")[1]), 0)];
   all.m162 = rdProg();
@@ -231,6 +230,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
     PROG[k].d = d;
     out[k] = [d, n, PROG[k].at, PROG[k].from];
   }
+  const say = l134Say(); if (Object.keys(say).length) out.say = say; // what each bigger model waits for (v393)
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), ...m89Status(), m95: llpStatus(), m134: l134Status(), m154: smStatus(), m162: rdStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), ...m89Status(), m134: l134Status(), m154: smStatus(), m162: rdStatus() });
