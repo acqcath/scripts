@@ -54,6 +54,15 @@ test("gspBacked: Google corrects AND the results back it; a word the web knows a
   expect(w("where to by shoes", "where to buy shoes", pc)).toBe("short:by");
   expect(w("sikology degree", "psychology degree", few("biology"))).toMatch(/^t0c0:sikology$/);
   expect(w("sikology degree", "psychology degree", few("psychology"))).toMatch(/^t0c\d+$/);
+  // task 84: counts from probe m75 v2 gb (typed word on tn of the top 10, corrected word on cn)
+  const tc = (typed, meant, tn, cn) => Array.from({ length: 10 }, (_, i) =>
+    R(`page ${i} ${i < tn ? typed : ""} ${i >= 10 - cn ? meant : ""} tracking`, "about it", `https://t${i}.example`));
+  expect(S.gspBacked("recieve tracking", "receive tracking", tc("recieve", "receive", 3, 6), common)).toBe("receive tracking"); // t3c6: now switches
+  expect(S.gspBacked("restraunt tracking", "restaurant tracking", tc("restraunt", "restaurant", 0, 1), common)).toBe(null); // t0c1
+  expect(S.gspBacked("dyabeetus tracking", "diabeetus tracking", tc("dyabeetus", "diabeetus", 8, 0), common)).toBe(null); // t8c0
+  expect(S.gspBacked("sikology tracking", "sociology tracking", tc("sikology", "sociology", 2, 3), common)).toBe(null); // under 2x
+  expect(S.gspBacked("sikology tracking", "sociology tracking", tc("sikology", "sociology", 4, 9), common)).toBe(null); // typed on 4: the web knows it
+  expect(w("dyabeetus tracking", "diabeetus tracking", tc("dyabeetus", "diabeetus", 8, 0))).toBe("t8c0:dyabeetus");
 });
 
 test("Startpage Web is wrapped only to read Google's correction; meantSwap switches on it with the undo line", async () => {
