@@ -1971,3 +1971,42 @@ test("page: the AI spot streams our own answer (/aiw) and never shows ai-summary
   expect(r.errors).toEqual([]);
   r.win.close();
 });
+
+// Task 164 (⚑ 1797825282236 1797749022893 1797732867138): every shape of list the model writes reads as that list; a
+// tap on the follow-up field's rim focuses it; the box doesn't close its rest (moving the field) while the field has focus
+test("task 164: the AI box draws each list shape as a list (lone markers, cut, run-on, numbering kept)", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Router reset guide ${i + 1}`, url: `https://rr${i}.example.com/reset-${i}`, snippet: "Unplug the router, wait, plug it back in." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const shapes = [
+    ["Steps:\n1.\nUnplug it.\n2.\nWait a bit.\n-\nServe warm.", (b) => { expect(b.querySelectorAll(".ct-aiw-ol > li").length).toBe(2); expect(b.querySelector(".ct-aiw-ul > li").textContent).toBe("Serve warm."); expect(b.textContent).not.toMatch(/\d\.\s*$/m); }],
+    ["Steps:\n1. Unplug it.\n2. Wait a bit.\n3.", (b) => { expect(b.querySelectorAll(".ct-aiw-ol > li").length).toBe(2); expect([...b.querySelectorAll(".ct-aiw-p")].map((p) => p.textContent)).toEqual(["Steps:"]); }],
+    ["Do this: 1. Unplug the router. 2. Wait thirty seconds. 3. Plug it back in.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Unplug the router.", "Wait thirty seconds.", "Plug it back in."]); }],
+    ["You will need: - flour - sugar - eggs", (b) => { expect([...b.querySelectorAll(".ct-aiw-ul > li")].map((l) => l.textContent)).toEqual(["flour", "sugar", "eggs"]); }],
+    ["- Eiffel Tower - 330 m tall\n- Louvre - art museum", (b) => { expect(b.querySelectorAll(".ct-aiw-ul > li").length).toBe(2); }],
+    ["It depends.\n1. Open Settings.\n2. Tap About.\nIf that fails, call support.\n3. Restart.", (b) => { const ol = b.querySelectorAll(".ct-aiw-ol"); expect(ol.length).toBe(2); expect(ol[1].querySelector("li").value).toBe(3); }],
+    ["Steps:\n1. Hold the button\nfor ten seconds.\n2. Let go.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Hold the button for ten seconds.", "Let go."]); }],
+    ["Step 1. Unplug it. Step 2. Wait.", (b) => { expect(b.querySelector(".ct-aiw-ol")).toBe(null); }],
+  ];
+  for (const [t, check] of shapes) {
+    const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t, d: 1, x: 0, s: "steps" }, delay: 5 } } });
+    await new Promise((x) => setTimeout(x, 30));
+    expect(a.errors).toEqual([]);
+    const b = a.document.querySelector("#at-a-glance .ct-aiw-text");
+    check(b);
+  }
+});
+
+test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its size while the field has focus", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Router reset guide ${i + 1}`, url: `https://rr${i}.example.com/reset-${i}`, snippet: "Unplug the router, wait, plug it back in." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t: "Unplug it and wait.", d: 1, x: 0, s: "steps" }, delay: 60 } } });
+  const w = a.document.querySelector("#at-a-glance .ct-aiw"), inp = w.querySelector(".ct-aiw-in");
+  w.querySelector(".ct-aiw-ask").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+  expect(a.document.activeElement).toBe(inp);
+  await new Promise((x) => setTimeout(x, 120));
+  expect(w.querySelector(".ct-aiw-text").textContent).toContain("Unplug it");
+  expect(w.classList.contains("ct-aiw-fit")).toBe(false); // the field stays where it was while you're in it
+  inp.blur();
+  await new Promise((x) => setTimeout(x, 10));
+  expect(w.classList.contains("ct-aiw-fit")).toBe(true);
+});

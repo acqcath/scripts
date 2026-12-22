@@ -1,5 +1,5 @@
-// clean-titles v397
-const CT_VER = "v397";
+// clean-titles v398
+const CT_VER = "v398";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7384,15 +7384,39 @@ const snipAI = (box, on) => {
 // 30 s or no model = "Couldn't write an answer yet." with Load again, and it tries again by itself every 15 s (4 times).
 const AIW_LH = 26;
 const AWC = new Map(); // per search words: the finished answer text (a switch back and forth draws it at once)
+// Task 164 (⚑ 1797825282236 lists broken on phone): the model's lists come in many shapes; each is read as the list
+// it is. A marker alone on its line ("1." / "-") takes the next line as its text, and a last one (cut mid-stream) waits
+// for it; a run-on list in one line ("Do this: 1. Unplug. 2. Wait." / "You need: - flour - sugar - eggs") is split
+// into its items; a lowercase line right under an item is that item's wrapped rest; a numbered item keeps its own
+// number (a sentence between steps 2 and 3 doesn't restart the count at 1).
+const AIW_MARK = /^(?:\d{1,2}[.)]|[-•*+])$/;
+const aiwRun = (l) => {
+  // numbered: markers at the line start or after . : ; ! ? ), each one more than the last, at least two
+  const re = /(^|[.:;!?)]\s+)(\d{1,2})[.)]\s+(?=\S)/g, at = [];
+  for (let m; (m = re.exec(l));) { const n = +m[2]; if (!at.length || n === at[at.length - 1].n + 1) at.push({ i: m.index + m[1].length, n }); }
+  if (at.length >= 2) {
+    const head = l.slice(0, at[0].i).trim();
+    return [...(head ? [head] : []), ...at.map((a, j) => l.slice(a.i, j + 1 < at.length ? at[j + 1].i : l.length).trim())];
+  }
+  // bulleted: a line that starts with "- " (2+ more inside: "Name - what it is" stays one item) or "...: - " (1+ more)
+  let head = "", rest = "";
+  const lead = /^[-•*+]\s+(.*)$/.exec(l), colon = lead ? null : /^(.*?:)\s+[-•]\s+(?=\S)(.*)$/.exec(l);
+  if (lead) rest = lead[1]; else if (colon) { head = colon[1]; rest = colon[2]; } else return [l];
+  const parts = rest.split(/\s+[-•]\s+(?=\S)/);
+  if (parts.length < (lead ? 3 : 2)) return [l];
+  return [...(head ? [head] : []), ...parts.map((x) => `- ${x.trim()}`)];
+};
 const aiwBlocks = (t) => {
-  const out = [];
-  for (const raw of String(t || "").split(/\n+/)) {
-    const l = raw.trim();
-    if (!l) continue;
-    const m = /^(\d{1,2})[.)]\s+(.*)$/.exec(l), u = /^[-•*]\s+(.*)$/.exec(l);
+  const out = [], lines = [];
+  for (const raw of String(t || "").split(/\n+/)) { const l = raw.trim(); if (l) lines.push(...aiwRun(l)); }
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (AIW_MARK.test(l)) { if (i + 1 < lines.length) lines[i + 1] = `${l} ${lines[i + 1]}`; continue; }
+    const m = /^(\d{1,2})[.)]\s+(.*)$/.exec(l), u = /^[-•*+]\s+(.*)$/.exec(l);
     const k = m ? "ol" : u ? "ul" : "p", x = m ? m[2] : u ? u[1] : l;
     const last = out[out.length - 1];
-    if (k !== "p" && last && last.k === k) last.items.push(x); else out.push({ k, items: [x] });
+    if (k === "p" && last && last.k !== "p" && /^\p{Ll}/u.test(x)) { last.items[last.items.length - 1] += ` ${x}`; continue; }
+    if (k !== "p" && last && last.k === k) { last.items.push(x); if (m) last.n.push(+m[1]); } else out.push(m ? { k, items: [x], n: [+m[1]] } : { k, items: [x] });
   }
   return out;
 };
@@ -7412,7 +7436,7 @@ const aiwDraw = (el, t, old = 0) => {
   const nodes = aiwBlocks(t).map((b) => {
     if (b.k === "p") { const p = mk("p", "ct-aiw-p"); words(b.items[0], p); return p; }
     const l = mk(b.k, `ct-aiw-${b.k}`);
-    for (const it of b.items) { const li = mk("li", ""); words(it, li); l.append(li); }
+    b.items.forEach((it, i) => { const li = mk("li", ""); if (b.n) li.value = b.n[i]; words(it, li); l.append(li); });
     return l;
   });
   el.replaceChildren(...nodes);
@@ -7422,10 +7446,20 @@ const aiwWords = (t) => (String(t || "").match(/\S+/g) || []).length;
 const aiwFit = (w) => {
   const tx = w.querySelector(".ct-aiw-text"), more = w.querySelector(".ct-aiw-more");
   if (!tx || !more) return;
-  const max = Number(w.dataset.lines || 5) * AIW_LH;
-  const over = tx.scrollHeight > max + 2;
-  more.hidden = !over && !w.classList.contains("ct-aiw-open");
-  tx.classList.toggle("ct-aiw-clip", over && !w.classList.contains("ct-aiw-open")); // the last line fades out under Show more
+  const max = Number(w.dataset.lines || 5) * AIW_LH, open = w.classList.contains("ct-aiw-open");
+  const over = tx.scrollHeight > max + 2, clip = over && !open;
+  if (more.hidden !== (!over && !open)) more.hidden = !over && !open;
+  tx.classList.toggle("ct-aiw-clip", clip); // the last line fades out under Show more
+  if (!clip) return;
+  // Task 164 (⚑ 1797749022893): paragraph and list spacing puts lines off the 26 px grid, so a fixed fade left part of a
+  // line under Show more: the fade ends at the top of the first line that reaches its row (no text under the control)
+  let cut = max - 24;
+  try {
+    const top = tx.getBoundingClientRect().top, rg = document.createRange();
+    for (const n of tx.querySelectorAll(".ct-aiw-p, li")) { rg.selectNodeContents(n); for (const r of rg.getClientRects()) if (r.height && r.bottom - top > max - 24 && r.top - top < cut) cut = r.top - top; }
+  } catch {}
+  const v = `${Math.max(0, Math.round(cut))}px`;
+  if (tx.style.getPropertyValue("--ct-aiw-cut") !== v) tx.style.setProperty("--ct-aiw-cut", v);
 };
 const aiwBox = (lines) => {
   const w = mk("div", "ct-aiw");
@@ -7449,6 +7483,8 @@ const aiwBox = (lines) => {
   const body = mk("div", "ct-aiw-body");
   body.append(tx, more);
   w.append(body, fu, ask);
+  // a new width (phone turned, page reflowed) or a late font changes what fits: Show more and the fade follow
+  if (typeof ResizeObserver === "function") { let lw = 0; new ResizeObserver(() => { if (tx.clientWidth !== lw) { lw = tx.clientWidth; aiwFit(w); } }).observe(tx); }
   return w;
 };
 // Long poll of /aiw for body b, drawing into el; then(text) when done, fail() when there is no answer
@@ -7497,9 +7533,20 @@ const aiwOn = (box, go = true) => {
     if (t) AWC.set(k, t);
     // the answer is whole: the slot closes to what it holds (never taller than its size without your tap)
     const max = Number(w.dataset.lines) * AIW_LH;
-    tx.style.minHeight = `${Math.min(max, Math.max(AIW_LH, tx.scrollHeight))}px`;
-    w.classList.add("ct-aiw-fit");
-    aiwFit(w);
+    // Task 164 (⚑ 1797732867138: PC taps meant for the follow-up field landed on the box): closing the rest moves the
+    // field up, so it waits while the mouse is on the box or the field has focus, and closes once both are gone
+    const close = () => {
+      if (!w.isConnected || w.classList.contains("ct-aiw-fit")) return;
+      const inp = w.querySelector(".ct-aiw-in");
+      if ((matchMedia("(hover: hover)").matches && w.matches(":hover")) || (inp && document.activeElement === inp)) return;
+      w.removeEventListener("mouseleave", close); w.removeEventListener("focusout", later);
+      tx.style.minHeight = `${Math.min(max, Math.max(AIW_LH, tx.scrollHeight))}px`;
+      w.classList.add("ct-aiw-fit");
+      aiwFit(w);
+    };
+    const later = () => setTimeout(close, 0);
+    w.addEventListener("mouseleave", close); w.addEventListener("focusout", later);
+    close();
   };
   if (AWC.has(k)) { aiwDraw(tx, AWC.get(k), 1e9); spdMark("box"); done(AWC.get(k)); return; }
   let tries = 0;
@@ -7541,7 +7588,13 @@ document.addEventListener("submit", (e) => {
 onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
   const mo = t.closest(".ct-aiw-more");
   if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); { const op = w.classList.contains("ct-aiw-open"); mo.replaceChildren(op ? "Show less" : "Show more", mk("span", op ? "ct-chev ct-chev-up" : "ct-chev", "⌄")); } aiwFit(w); } return; }
-  if (t && t.closest(".ct-aiw")) return; // the answer box's own taps (follow-up field, Load again) do nothing else
+  const aw = t && t.closest(".ct-aiw");
+  if (aw) { // the answer box's own taps (follow-up field, Load again) do nothing else
+    // task 164: a tap on the field's rim (its padding, around the ↑) or just above or below it focuses the field
+    const f = aw.querySelector(".ct-aiw-in"), ask = f && f.closest(".ct-aiw-ask");
+    if (f && !t.closest(".ct-aiw-in, button, a, input") && (t.closest(".ct-aiw-ask") || (t === aw && e.clientY >= ask.getBoundingClientRect().top - 12))) f.focus();
+    return;
+  }
   const b = t && t.closest(".ct-snip-ai");
   if (b) { const box = b.closest(".ct-ans"); if (box) { box._tapped = true; setLines(box, 0); snipAI(box, !box.classList.contains("ct-snip-aion")); } return; }
   const cp = t && t.closest(".ct-tb-copy");

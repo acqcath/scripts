@@ -1426,6 +1426,8 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-aiw-text > :first-child::before { content: "\2726\00a0"; color: var(--text-secondary); }
 .ct-aiw-text > .ct-aiw-ol:first-child::before, .ct-aiw-text > .ct-aiw-ul:first-child::before { content: none; }
 .ct-aiw-ol, .ct-aiw-ul { margin: 0 0 10px; padding-left: 24px; }
+.ct-aiw-ol { list-style: decimal outside; }
+.ct-aiw-ul { list-style: disc outside; }
 .ct-aiw-ol:last-child, .ct-aiw-ul:last-child { margin-bottom: 0; }
 .ct-aiw-ol > li, .ct-aiw-ul > li { margin: 2px 0; padding-left: 2px; }
 .ct-aiw-ol > li::marker { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -1517,4 +1519,4 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
    (plain-list searches return before it). It is never shown, by CSS too, whatever runs or not. */
 #at-a-glance .glance-ai, #at-a-glance > :has(.glance-ai):not(.ct-ai, .ct-ans) { display: none !important; }
 /* (task 139 a) the quiet Show more has no fill: the line under it fades out fully, so no letters show through it */
-.ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 52px), transparent calc(100% - 24px)); mask-image: linear-gradient(to bottom, #000 calc(100% - 52px), transparent calc(100% - 24px)); }
+.ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); }
