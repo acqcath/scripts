@@ -15,6 +15,9 @@ top=$(git rev-parse --show-toplevel)
 sid=${CLAUDE_CODE_REMOTE_SESSION_ID:-$CLAUDE_CODE_SESSION_ID}; sid=${sid#session_}; sid=${sid#cse_}
 [ -z "$sid" ] || { mkdir -p "$top/degoog/shipped" && : > "$top/degoog/shipped/$sid"; ls -t "$top/degoog/shipped" | tail -n +61 | while read -r o; do rm -f "$top/degoog/shipped/$o"; done; }
 git add -A -- "$top/degoog" && { git diff --cached --quiet || git commit -q -m "$v: the lane's work (release.sh commits it)"; }
+# task 155: the lane's stage for its done-by time; a release that stops goes back to "work"
+stg() { (cd "$top/degoog/wip" && sh lane.sh stage "$1") >/dev/null 2>&1 || true; }
+stg release; trap 'rc=$?; [ $rc = 0 ] || stg work' EXIT
 dirty() { d=$(git status --porcelain | head -20); [ -z "$d" ] || { echo "release: uncommitted changes outside degoog/ (commit them into this release or drop them, rerun):"; echo "$d"; exit 11; }; }
 dirty
 bad=$(awk '/^## /{on=/^## Open/; next} on && /^[0-9]+\. / && /\[wait:/ && !/\[wait:[^]]*when:[^]]*\]/ {print $1}' "$(git rev-parse --show-toplevel)/degoog/wip/NEXT.md" | tr '\n' ' ')
@@ -60,17 +63,21 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
       GIT_EDITOR=true git rebase --continue >/dev/null 2>&1 && break
     done
   fi
+  t0=$(date +%s)
   (cd "$top/degoog/wip" && CT_VERSION=$v python3 build.py >/dev/null && bun test >/dev/null 2>&1 && python3 patch_installer.py "$v" >/dev/null) || { echo "release: rebuild or tests failed after rebasing onto main"; exit 4; }
   git add -A -- "$top/degoog" && { git diff --cached --quiet || git commit -q -m "$v: rebuilt on main"; }
+  stg "other-release $(( $(date +%s) - t0 ))"   # task 155: kept out of the averages
   echo "release: rebased onto main (another chat merged meanwhile) and rebuilt"
 fi
 # v208 (NEXT task 15): a lane taken over by another chat (it went 30+ min without a sign of life) must not release
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && sh lane.sh beat) || { echo "release: lane.sh says this chat lost its task: stop, release nothing"; exit 9; }
 # NEXT task 22: what this lane cost goes into its Lane log line (feed job.lanes "lane cost:"); never stops a release
 (cd "$(git rev-parse --show-toplevel)/degoog/wip" && python3 lanecost.py --stamp "$v" && { git diff --quiet -- NEXT.md || git commit -q -m "$v: lane cost" -- NEXT.md; }) || true
+# task 155: this run's row in times.jsonl (its last 60 only); written after the rebase, seconds before the push + merge
+(cd "$top/degoog/wip" && python3 est.py finish "$v" && { git diff --quiet -- times.jsonl || git commit -q -m "$v: task time" -- times.jsonl; }) || echo "release: this run's time was not recorded (est.py, above)"
 # task 61: the PR must carry code. Files whose diff vs main is more than notes (*.md) or version numbers; none =
 # the lane's work isn't on this branch (left on a claude/* branch, stashed, or never written): refuse
-codefiles() { for f in $(git diff --name-only "$1" HEAD); do case "$f" in *.md) continue;; esac
+codefiles() { for f in $(git diff --name-only "$1" HEAD); do case "$f" in *.md|degoog/wip/times.jsonl) continue;; esac
   if git diff --numstat "$1" HEAD -- ":(top)$f" | grep -q '^-'; then echo "$f"; continue; fi   # binary
   d=$(git diff -U0 "$1" HEAD -- ":(top)$f" | grep '^[-+]' | grep -v '^+++ \|^--- ' | sed -E 's/v[0-9]+/vN/g')
   # code = a changed line that isn't the same line with only its version number changed

@@ -4,6 +4,7 @@
 import json, os, re, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
+import est as E
 import status as S
 
 SEEN = "control-seen"
@@ -32,17 +33,21 @@ def shipped(log_lines, old_lines):
         out.append(cut(f"{S.et(ts)} {cut(who, 40)}: {kind} {v.group(0) if v else ''} {cut(note, 220)}", 320))
     return out
 
-def plan(opens, live, med, recent, now):
+def plan(opens, live, states, rows, recent, now):
     """running / start now / queued behind an area / waiting. `live` = {task: claim time}; one live lane per area,
-    area `all` runs alone (lane.sh next_task); `recent` = tasks a Lane log line < 15 min old names (PC may start them)."""
+    area `all` runs alone (lane.sh next_task); `recent` = tasks a Lane log line < 15 min old names (PC may start them).
+    Times: est.py on measured runs; None = unknown, and so is everything queued behind it."""
     area = lambda t: (re.search(r"\[area: *([^\] ]+)", t) or [0, "-"])[1]
     free_at, busy, running, start, queued, waiting = {}, set(), [], [], [], []
-    row = lambda n, a, end, t: f"{n} [{a}] done by {S.et(end)}: {cut(S.plain(t, 50), 50)}"
+    row = lambda n, a, when, t: f"{n} [{a}] {when}: {cut(S.plain(t, 50), 50)}"
+    by = lambda end, tail="": f"done by about {S.et(end)}{tail}" if end else "finish time unknown"
+    late = lambda xs: None if None in xs else max(xs, default=now)
+    after = lambda start, t: start + g if start and (g := E.guess(E.klass(t), rows)) else None
     for n, t in opens:
         if n in live:
-            a = area(t); end = max(live[n] + med, now + 5 * 60)
-            busy.add(a); free_at[a] = max(end, free_at.get(a, 0))
-            running.append(row(n, a, end, t))
+            a = area(t); st = states[n]; x = E.estimate(st, now, rows)
+            busy.add(a); free_at.setdefault(a, []).append(x and x["end"])
+            running.append(row(n, a, E.words(st, now, rows), t))
     held = []
     for n, t in opens:
         if n in live: continue
@@ -50,15 +55,15 @@ def plan(opens, live, med, recent, now):
         if re.search(r"\[needs: *pc", t): waiting.append(f"{n} (needs: pc, the PC job runs it)"); continue
         a = area(t)
         if "all" in busy or (a == "all" and busy) or (a != "-" and a in busy): held.append((n, a, t)); continue
-        end = now + 2 * 60 + med
-        busy.add(a); free_at[a] = max(end, free_at.get(a, 0))
-        if n in recent: queued.append(row(n, a, end, t) + " (just named startable: the PC may be starting it, leave it)")
-        else: start.append(row(n, a, end, t))
+        end = after(now, t)
+        busy.add(a); free_at.setdefault(a, []).append(end)
+        if n in recent: queued.append(row(n, a, by(end), t) + " (just named startable: the PC may be starting it, leave it)")
+        else: start.append(row(n, a, by(end, " if started now"), t))
     for n, a, t in held:   # starts when its area frees
-        block = max(free_at.values(), default=now) if a == "all" else max(free_at.get(a, 0), free_at.get("all", 0), now)
-        end = block + 2 * 60 + med
-        free_at[a] = end
-        queued.append(row(n, a, end, t))
+        block = late(sum(free_at.values(), []) if a == "all" else free_at.get(a, []) + free_at.get("all", []))
+        end = after(block, t)
+        free_at.setdefault(a, []).append(end)
+        queued.append(row(n, a, by(end), t))
     return running, start, queued, waiting
 
 def job_stale(b, post_ts):
@@ -88,10 +93,11 @@ def pc():
         return [f"no signed status post in 12 h ({junk} unsigned/forged/stale post(s) ignored)" if junk else "no status post in 12 h"]
     try: b = json.loads(posts[-1][1])
     except Exception: return ["last signed post unreadable"]
-    out = [f"last post {S.et(posts[-1][0])}, ver {b.get('ver')}, flags {b.get('flags')}" + (f" ({junk} unsigned/forged post(s) ignored)" if junk else ""),
+    out = [f"last post {S.et(posts[-1][0])}, ver {b.get('ver') or 'unknown'}, flags {b.get('flags', 'unknown')}" + (f" ({junk} unsigned/forged post(s) ignored)" if junk else ""),
            "needsPc: " + (json.dumps(b["needsPc"])[:1500] if b.get("needsPc") else "none"),   # whole: holds the sign-in URL
            "updateIssue: " + (cut(str(b.get("issue")), 300) if b.get("issue") else "none")]
     if b.get("post"): out.append("post: " + cut(str(b["post"]), 200))
+    out += ["measuring job " + p for p in E.probes(b.get("prog"), posts[-1][0], time.time())]
     d = job_stale(b, posts[-1][0])
     return ([d] if d else []) + out
 
@@ -102,7 +108,6 @@ def main():
     if f.returncode: print("WARNING: fetch failed, this is the local copy: " + cut(f.stderr, 200))
     # lane.sh note edits start from main: bring a clean checkout up to it
     if not git("status", "--porcelain").stdout.strip(): git("merge", "-q", "--ff-only", "origin/main")
-    S.REF = "origin/main"
     head = git("rev-parse", "origin/main").stdout.strip()
     sec = S.sections(git("show", "origin/main:degoog/wip/NEXT.md").stdout)
     old = None
@@ -122,11 +127,12 @@ def main():
         if n in alive:
             m = re.match(r"\[claimed ([^\]]+)\]", t)
             live[n] = (m and S.parse_utc(m.group(1))) or alive[n]
-    med = S.median_run(log)
+    rows = E.load(git("show", "origin/main:degoog/wip/times.jsonl").stdout)
+    texts = dict(opens); states = {n: S.lane_state(n, texts[n], c) for n, c in live.items()}
     recent = {int(x) for ts, _, _, rest, _ in log if ts and now - ts < 15 * 60 and "next:" in rest
               for x in re.findall(r"\d+", rest.split("next:")[-1].split("(")[0])}
-    running, start, queued, waiting = plan(opens, live, med, recent, now)
-    out += [f"## Running (median run {round(med / 60)} min)"] + (running or ["none"])
+    running, start, queued, waiting = plan(opens, live, states, rows, recent, now)
+    out += [f"## Running ({E.score(rows)})"] + (running or ["none"])
     # task 150: degoog/wip/PAUSED.md on main = nothing starts (the PC job and this chat); 'run' deletes it
     pz = git("show", "origin/main:degoog/wip/PAUSED.md")
     if not pz.returncode:

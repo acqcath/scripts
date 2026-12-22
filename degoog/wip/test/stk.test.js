@@ -120,6 +120,8 @@ test("stk card data: which searches, price/change/meta lines, facts, 52-week bar
   expect(b).toMatchObject({ chg: "▼ 17.85 (7.14%)", dir: "down", when: "past month" });
   expect(b.chart.prev).toBe(false);
   // Delayed source and old answers say so; crypto shows the coin, no "at close"
+  // task 155: no price time from the source = said so, never the time it was fetched
+  expect(A.stkAnswer({ ...s, t: 0, sess: null, at: closedAt }, { now: closedAt }).meta).toContain("Price time unknown");
   expect(A.stkAnswer({ ...s, delay: 15 }, { now: closedAt }).src).toBe("Delayed 15 min");
   expect(A.stkAnswer(s, { now: closedAt + 2 * 3600000 }).src).toMatch(/^Yahoo Finance · as of /);
   const c = A.stkAnswer({ ...s, kind: "crypto", type: "crypto", tick: "BTC", name: "Bitcoin", ext: null, vol: null }, { now: closedAt });

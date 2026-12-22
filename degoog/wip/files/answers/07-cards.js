@@ -197,7 +197,8 @@ export const stkAnswer = (s, { r = "1d", rs = null, now = Date.now() } = {}) => 
   const c = stkChg(price, base);
   const crypto = s.kind === "crypto" || s.type === "crypto", index = s.kind === "index" || s.type === "index";
   const tz = crypto ? "" : s.tz;
-  let meta = crypto ? `As of ${stkWhen(s.t || s.at, "", false)}` : s.open ? `As of ${stkWhen(s.t || s.at, tz, false)}` : `At close: ${stkWhen(s.t || (s.sess && s.sess[1]) || s.at, tz, true)}`;
+  const pt = s.t || (!crypto && !s.open && s.sess && s.sess[1]) || 0; // the price's own time, never the time it was fetched (task 155)
+  let meta = !pt ? "Price time unknown" : crypto || s.open ? `As of ${stkWhen(pt, crypto ? "" : tz, false)}` : `At close: ${stkWhen(pt, tz, true)}`;
   if (!crypto && !s.open && s.ext && Number.isFinite(s.ext.price)) { const e = stkChg(s.ext.price, s.price); meta += ` · ${s.ext.label} ${stkNum(s.ext.price)} ${e.t}`; }
   const stale = Number.isFinite(s.at) && now - s.at > 3600000;
   const src = `${s.delay > 0 ? `Delayed ${s.delay} min` : "Yahoo Finance"}${stale ? ` · as of ${stkWhen(s.at, "", false)}` : ""}`;

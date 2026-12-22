@@ -212,7 +212,7 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 
 ### 26. Lane, release and PC job tooling
 - Does: lane claim/save, release.sh (one merged release per session), the PC watcher.
-- Always true: a release carries its code; an edited task is not silently lost; clipboard writes sit in try.
-- Where: `lane.sh :: claim` `release.sh :: ` `ctl.py :: ` `status.py :: ` `lanecost.py :: ` `files/server/09c-pcwake.js :: `
-- Guard: `test/lane_check.sh :: ` `test/release_check.sh :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
+- Always true: a release carries its code; an edited task is not silently lost; clipboard writes sit in try; a time or cost comes from measured runs or reads unknown.
+- Where: `lane.sh :: claim` `release.sh :: ` `ctl.py :: ` `status.py :: ` `est.py :: ` `lanecost.py :: ` `files/server/09c-pcwake.js :: `
+- Guard: `test/lane_check.sh :: ` `test/release_check.sh :: ` `test/est_check.py :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
 - Gap: none

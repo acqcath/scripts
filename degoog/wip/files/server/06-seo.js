@@ -79,7 +79,7 @@ export const seoReport = (raw) => queueSites(async () => {
 // labeled set. SEO_BUSY: nothing idle (lists, eval, probes) runs while a search is being answered.
 let SEO_BUSY = 0;
 export const seoBusy = (d) => { SEO_BUSY = Math.max(0, SEO_BUSY + d); };
-export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: SEO_RATES[seoRate(A)], lists: seoListStatus() }; };
+export const seoStatus = () => { const A = readAuto(); return { on: SEO_ON, lowered: autoList().length, rate: (A._ll || []).some((x) => x) ? SEO_RATES[seoRate(A)] : null, lists: seoListStatus() }; };
 export const _seoReset = () => { SEO_BUSY = 0; };
 // The page kinds 13-eval scores on its public labeled sets (the hand lists stay until a set says the model wins)
 const KINDS = {

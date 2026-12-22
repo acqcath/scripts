@@ -735,7 +735,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (219 lines)
+## server/16-probe.js (236 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -760,7 +760,8 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `measStatus` :198
   - `m89Status` :204
   - `probeKick` :213
-  - `probeStatus` :218
+  - `progStatus` :221
+  - `probeStatus` :235
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -1496,7 +1497,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `hav` :90
   - `wdAnswer` :92
 
-## answers/07-cards.js (214 lines)
+## answers/07-cards.js (215 lines)
   - `pct` :6
   - `prettyName` :7
   - `cmuAgg` :8

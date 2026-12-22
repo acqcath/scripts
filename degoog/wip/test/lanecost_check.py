@@ -15,6 +15,9 @@ with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, "p", "s.jsonl"), "w").write("\n".join(
         [msg("a", "Read", {}), msg("b", "Edit", {"file_path": "/r/degoog/x.js"})]))
     got = L.measure(d)
+    # task 155: no price for a model = unknown, never another model's price
+    open(os.path.join(d, "p", "s.jsonl"), "w").write(msg("a", "Read", {}).replace("sonnet-5-5", "nova-9"))
+    assert L.measure(d) == "cost unknown nova-9, 1 req", L.measure(d)
 assert got == "cost $2.20 sonnet-5-5, 2 req, 50% before first edit", got
 t = "- 2026 task 1: done v9 (x) ; next: 2\n- 2026 task 2: done v90 ; next: none\n"
 s = L.stamp(t, "v9", "cost $1")

@@ -9,9 +9,11 @@
 #                        tasks without the PC"); its claim branch is next-tN-*, which fires that task again for the rest.
 #   sh lane.sh beat      keeps this chat's claim alive: pushes its work in progress to branch lane-tN (build.py runs it
 #                        by itself; release.sh checks it). Exit 9 = another chat took the task over: stop, change nothing.
-#   sh lane.sh save "done: X; next: Y"   after each meaningful step (v209, NEXT task 16): adds the line to this lane's
+#   sh lane.sh save "done: X; next: Y" MIN  (MIN, task 155: minutes until you run release.sh, counted from the steps left;
+#                        est.py corrects it by how far such counts were off before)   after each meaningful step (v209, NEXT task 16): adds the line to this lane's
 #                        resume note and beats now, so a cut-off lane's restart resumes instead of redoing. Put gate
 #                        decisions in it too ("gate: picked route 2, probe ok").
+#   sh lane.sh stage release|work|check|check-ok|check-failed   (task 155) release.sh and check.sh post where the lane is
 #   sh lane.sh check [vNNN]  (v215, NEXT task 23) exit 6 = task N's text on main changed since the claim (Alex edited a
 #                        running task): prints the change. release.sh runs it and refuses; save prints it; beat records it
 #                        for build.py to print. Clear it with ONE of:
@@ -62,6 +64,7 @@ resume() {
   else echo "lane: the dead lane's work applied with conflicts: fix the <<<<<<< marks ('git diff --name-only --diff-filter=U')"; fi
   rm -f "$pf"
   printf '%s\n' "$msg" | sed -n '/^- /p' > "$nf.lines"
+  oldest=$(printf '%s\n' "$msg" | sed -n 's/^Est: //p' | head -1); oldbeat=$(git log -1 --format=%ct "$lc")
   echo "lane: resume note (continue from the last 'next', don't redo what's done):"; sed 's/^/  /' "$nf.lines"
 }
 # the note as the beat commit carries it; Base moves to main once this branch contains it (release.sh's rebase)
@@ -70,7 +73,7 @@ note_msg() {
   if git merge-base --is-ancestor "$ms" HEAD 2>/dev/null; then b=$ms; fi
   [ -n "$b" ] || b=$(git rev-parse HEAD)
   t=$(sed -n 's/^Task: //p' "$nf" 2>/dev/null | head -1); [ -n "$t" ] || t=$(tkey "$line")
-  { echo "Task: $t"; echo "Base: $b"; sed -n '/^- /p' "$nf" 2>/dev/null; } > "$nf.new" && mv "$nf.new" "$nf"
+  { echo "Task: $t"; echo "Base: $b"; [ ! -s "$gd/lane-est" ] || echo "Est: $(cat "$gd/lane-est")"; sed -n '/^- /p' "$nf" 2>/dev/null; } > "$nf.new" && mv "$nf.new" "$nf"
 }
 # task N's whole entry on main (its "N. " line up to the next task, heading or blank line), claim stamp dropped (v215)
 task_text() { git show "$ms:degoog/wip/NEXT.md" 2>/dev/null | awk -v n="$1" '
@@ -198,19 +201,29 @@ claim)
   printf '%s|%s\n' "$n" "$stamp" > "$cf"; rm -f "$nf.lines" "$sf" "$chf"
   git show "$ms:degoog/wip/NEXT.md" | sed -n 's/^\([0-9]*\)\. .*/\1/p' > "$gd/lane-nums"   # task 61: ack split takes only newer tasks
   task_text "$n" > "$tf"   # v215: what this lane works on; check/save/release compare main's text with it
-  resume "$n"
+  oldest=; oldbeat=; resume "$n"
+  case "$line" in *"[small]"*) cls=small;; *) cls=normal;; esac
+  rm -f "$gd/lane-est"; est=$(python3 "$top/degoog/wip/est.py" claim $cls "$oldest" "$oldbeat" 2>&1) || est="lane: est.py failed: $est"
   { echo "Task: $(tkey "$line")"; echo "Base: $(git rev-parse HEAD)"; cat "$nf.lines" 2>/dev/null; } > "$nf"; rm -f "$nf.lines"
   echo "lane: task $n as recorded (if it differs from what you read, this is the one to do):"; sed 's/^/  /' "$tf"
   echo "lane: claimed task $n at $stamp UTC (PR #$pr). After each meaningful step: sh lane.sh save \"done: ..; next: ..\" (builds also beat by themselves)."
+  echo "$est"
   # NEXT task 22 (tokens): this is a lane's reading; whole docs are not (every later request pays for them again)
   awk '/^## /{on=/^## Lane brief/} on' "$top/degoog/wip/QUICKSTART.md"
   ;;
 save)
   [ -f "$cf" ] || { echo "lane: no claim in this checkout (run 'sh lane.sh claim N' first)"; exit 1; }
   echo "- $(date -u '+%m-%d %H:%M') ${2:?note text}" >> "$nf"
+  case "${3:-}" in ''|*[!0-9.]*) echo "lane: saved without your count: next time end save with the minutes until you run release.sh (sh lane.sh save \"..\" 12)";;
+  *) python3 "$top/degoog/wip/est.py" say "$3" || echo "lane: est.py failed (the save itself is fine)";; esac
   sh "$0" beat || exit $?
   sh "$0" check >/dev/null 2>&1 || cat "$chf"   # v215: an edit to the task made while this lane works shows up here
   exit 0
+  ;;
+stage)
+  [ -f "$cf" ] || exit 0
+  python3 "$top/degoog/wip/est.py" stage "${2:?stage}" || echo "lane: est.py failed (stage $2 not recorded)"
+  sh "$0" beat
   ;;
 beat)
   [ -f "$cf" ] || exit 0
@@ -277,7 +290,7 @@ done)
     c=$(GIT_COMMITTER_DATE='2000-01-01T00:00:00Z' git commit-tree "$(git rev-parse 'HEAD^{tree}')" -p HEAD -m "lane t$n: released ${2:-} (lane.sh done)") \
       && git push -q -f origin "$c:refs/heads/lane-t$n" 2>/dev/null
   fi
-  rm -f "$cf" "$nf" "$tf" "$sf" "$chf" "$gd/lane-nums"
+  rm -f "$cf" "$nf" "$tf" "$sf" "$chf" "$gd/lane-nums" "$gd/lane-est"
   ;;
-*) echo "usage: sh lane.sh claim N|next | add \"text\" | note \"title\" | save \"note\" | beat | check [vNNN] | ack covered \"how\" | ack split M | needpc <signal>|run | done vNNN"; exit 1 ;;
+*) echo "usage: sh lane.sh claim N|next | add \"text\" | note \"title\" | save \"note\" MIN | stage NAME | beat | check [vNNN] | ack covered \"how\" | ack split M | needpc <signal>|run | done vNNN"; exit 1 ;;
 esac
