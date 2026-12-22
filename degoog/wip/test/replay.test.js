@@ -9,9 +9,9 @@ const { REPLAY, hits, fresh } = await import("./replay.js");
 
 test("replay: every row's wanted result leads in the server's order", () => {
   const miss = [];
-  for (const row of REPLAY) { const r = fresh(row); S.googleLead(r, row.q); if (!hits(row, r.results)) miss.push(`${row.id}: ${r.results.map((x) => x.url).join(" ")}`); }
+  for (const row of REPLAY) { const r = fresh(row); S.googleLead(r, row.q); S.answerFirst(r, row.q); if (!hits(row, r.results)) miss.push(`${row.id}: ${r.results.map((x) => x.url).join(" ")}`); }
   expect(miss).toEqual([]);
-  expect(REPLAY.length).toBeGreaterThanOrEqual(17);
+  expect(REPLAY.length).toBeGreaterThanOrEqual(18);
 });
 
 test("replay: pushes left = named site + anti-SEO (+ relLead after the reranker); nothing else moves Google's order", () => {
@@ -37,4 +37,16 @@ test("replay: the page plan never reorders (Hide drops, caps fold, order kept)",
   const p = C.planPage(items.map((x) => ({ ...x })), ctx);
   expect(p.shown.map((r) => r.url)).toEqual(items.filter((x) => !/c\.example/.test(x.url)).map((x) => x.url));
   expect(p.hidden.map((r) => r.url)).toEqual(["https://c.example/3"]);
+});
+
+test("replay: answerFirst fires only on its complaint row; the personal order moves nothing without a profile that passed its own replay gate", () => {
+  const fired = [];
+  for (const row of REPLAY) {
+    const r = fresh(row); S.googleLead(r, row.q);
+    const before = r.results.map((x) => x.url);
+    expect(S.persLive(r, row.q, { type: "web", page: 1 })).toBe(null);
+    expect(r.results.map((x) => x.url)).toEqual(before);
+    if (S.answerFirst(r, row.q)) fired.push(row.id);
+  }
+  expect(fired.length).toBe(1); expect(fired[0]).toMatch(/task 58/);
 });

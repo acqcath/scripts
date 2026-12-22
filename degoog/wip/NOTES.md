@@ -140,6 +140,9 @@ the page reported: compare pg with it, not with dg), `hid` (page misses where th
   searches rarely had the named site top 3 in Startpage, often in Bing -> v211 navLead (server/11): the named site
   leads when any engine has it top 3. Page pg 11% unpaired, box 1 -> measured again with pgDg/hid. The info target
   (reranker's best) is only a proxy: every order scores ~33%.
+- 2026-12-22 01:48 UTC (v387 feed; since v207, minus v327's counts in GATE v329): info dgSp 392/748 (52%) vs sp 304/748 (41%), nav 37/58 vs
+  36/58; web hook rank p50/p90 74/538 ms. Info's target = the reranker's own pick, so it favours relLead: probe m89 (server/16) judges
+  relLead and answerFirst by fixed labels instead (feed probe.m89 `rel`/`ans` = wins/losses vs the order without the term).
 - 2026-12-09 ~18:00 (v234 feed, since v207): nav n 99: dg 44/99, dgSp 26/36 vs sp 24/36, bing 23/36, vote 32/99 (dg beats both engines on the same
   searches: navLead stays; the feed has no per-site split, `navLed` is in memory only, 0 after a restart). info n 3202: dg 1204 (38%), vote
   1150 (36%), sp 413/993 (42%), bing 169/1061 (16%); page pg 21/178 (12%) vs pgDg 53/178 (30%): gap 18 pts, `hid` 1 (the site cap is

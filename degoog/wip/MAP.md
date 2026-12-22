@@ -735,7 +735,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (125 lines)
+## server/16-probe.js (219 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -750,14 +750,17 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `prSleep` :51
   - `prIdle` :52
   - `measTypo` :81
-  - `measNew` :87
-  - `_measReset` :89
-  - `measPut` :90
-  - `measSearch` :91
-  - `measRun` :96
-  - `measStatus` :113
-  - `probeKick` :119
-  - `probeStatus` :124
+  - `relOrders` :138
+  - `measRel` :149
+  - `measNew` :165
+  - `_measReset` :167
+  - `measPut` :168
+  - `measSearch` :169
+  - `measRun` :174
+  - `measStatus` :198
+  - `m89Status` :204
+  - `probeKick` :213
+  - `probeStatus` :218
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
