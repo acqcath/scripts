@@ -169,7 +169,7 @@ const relPass = () => {
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
   const words = [...new Set([...qWords, ...CT.relWords(document.querySelector("#ct-fix a")?.textContent || "")])];
   let q0 = "";
-  q0 = qRaw();
+  q0 = meantQ(qRaw());
   if (!CT.relJudgeable(q0)) { fresh.forEach((el) => relPlanned.add(el)); return; }
   // The search's core words: those most of the results share ("dbr12" for "using dbr 12 on a pole"). A result needs
   // one of them, even when it shares a common word ("using") or the answer AI gave it a weak yes

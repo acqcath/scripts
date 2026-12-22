@@ -150,8 +150,9 @@ const aiwRun = async (job) => {
 };
 // b = {q, r: results, f?: follow-up question, h?: [[q, a]] earlier follow-ups, base?: the answer shown} -> the job
 export const aiwJob = (b) => {
-  const q = String((b && b.q) || "").trim().slice(0, 300);
+  let q = String((b && b.q) || "").trim().slice(0, 300);
   if (!q) return null;
+  q = readAs(q) || q; // task 163: asked as meant, by the hook and the page alike (one job)
   const f = String((b && b.f) || "").trim().slice(0, 300);
   const h = (Array.isArray(b.h) ? b.h : []).slice(-4).filter((x) => Array.isArray(x) && x[0] && x[1]).map(([x, y]) => [String(x).slice(0, 300), String(y).slice(0, 800)]);
   const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}`;

@@ -192,16 +192,18 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   const fxP = fixWith(result, query, params, t0).catch(() => {}); // v262: alongside everything below, awaited before the end
   const tm = Date.now();
   try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
-  try { dictDrop(result, query); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
-  try { qOnlyDrop(result, query); } catch {} // v256 (task 58): results sharing only the question's frame leave
+  // Task 163: everything that judges by the search's words judges by the meant ones (nobody writes the typed one)
+  const jq = result.ctMeant ? result.ctMeant.to : query;
+  try { dictDrop(result, jq); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
+  try { qOnlyDrop(result, jq); } catch {} // v256 (task 58): results sharing only the question's frame leave
   const tab = mtType(params); // task 44 (server/18): Videos holds only videos; an empty tab gets the next best thing
   try { mtVideosOnly(result, tab); } catch {}
-  try { if (!pk && !result.results.length) { await mtFill(result, query, params, hs); dictDrop(result, query); } } catch {}
+  try { if (!pk && !result.results.length) { await mtFill(result, jq, params, hs); dictDrop(result, jq); } } catch {}
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
-  try { if (googleLead(result, query, tab)) LEAD.led++; LEAD.n++; } catch {}
-  try { answerFirst(result, query); } catch {} // v256 (task 58): a "why ..." question's answer pages first
+  try { if (googleLead(result, jq, tab)) LEAD.led++; LEAD.n++; } catch {}
+  try { answerFirst(result, jq); } catch {} // v256 (task 58): a "why ..." question's answer pages first
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores).
   // Task 69 (rule 4: personal order from the stored profile + the words only, never timing): the personalized order
   // waits for that ask to settle (embFor's own timeout, no race), so a first load and a reload use the same vector.
@@ -220,11 +222,11 @@ globalThis.__ctResults = async (result, query, params, hs) => {
         aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params); try { relLead(result, query); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, query, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); try { relLead(result, jq); } catch {} const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
-    try { dictDrop(result, query); } catch {} // widen can bring more
+    try { dictDrop(result, jq); } catch {} // widen can bring more
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -489,8 +491,8 @@ export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) =
   ms: median(a.filter((x) => x.ok).map((x) => x.ms)),
   ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
 }]));
-const ctResults = async (result, query, params) => {
-  try { return await ctResults0(result, query, params); } finally {
+const ctResults = async (result, query, params, judge = query) => {
+  try { return await ctResults0(result, query, params, judge); } finally {
     try { const q = String(query || "").trim().slice(0, 300), kn = kpQuery(q); kpbOpen([kn && kn.toLowerCase(), q.toLowerCase()]); } catch {}
   }
 };
@@ -527,10 +529,11 @@ export const siteOnly = async (result, q, params, ask = net) => {
   result.results = keep;
   return true;
 };
-const ctResults0 = async (result, query, params) => {
+// judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key
+const ctResults0 = async (result, query, params, judge = query) => {
   const type = mtType(params);
   if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
-  const q = String(query).trim().slice(0, 300);
+  const typed = String(query).trim().slice(0, 300), q = String(judge).trim().slice(0, 300), same = q === typed, tn = (kpQuery(typed) || typed).toLowerCase();
   if (type === "web") await siteOnly(result, q, params).catch(() => false);
   const rs = result.results.slice(0, 60);
   if (!rs.length || q.startsWith("!")) return;
@@ -558,23 +561,24 @@ const ctResults0 = async (result, query, params) => {
   // the same card and pill order whichever part was quicker (the /kp route alone has no kp.res nor kp.ms).
   const entP = ent ? (ent.wiki ? kpByTitle(ent.wiki) : kpFor(ent.name)).catch(() => null) : Promise.resolve(null);
   const bundle = kn || ent ? Promise.all([vP, entP, msP]).then(([v, rc, ms]) => kpMake(v, rc, ms), () => null) : null;
-  if (bundle) kpbPut([n, kn && kn.toLowerCase(), q.toLowerCase()], bundle);
+  if (bundle) kpbPut([n, kn && kn.toLowerCase(), q.toLowerCase(), tn, typed.toLowerCase()], bundle);
   const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
-  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n, kp }; }), wait()]) : null;
-  const meanW = kn ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
+  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp }; }), wait()]) : null;
+  // (a meant search's lookup starts only now, not before the engines: the results never wait for it)
+  const meanW = kn && same ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
   // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
-  const mdP = Promise.race([meanDrop(q, rs, kn ? vP : null, kn ? msP : null), wait()]);
+  const mdP = !same ? null : Promise.race([meanDrop(q, rs, kn ? vP : null, kn ? msP : null), wait()]);
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
   // reranker already does (they run side by side), a late answer lands in productFor's cache for the page's own ask.
-  const pw = type === "web" && Number((params && params.page) || 1) <= 1 ? prodWith(result, q, rs) : null;
+  const pw = type === "web" && Number((params && params.page) || 1) <= 1 ? prodWith(result, q, rs, publicUrl, typed) : null;
   // v213 (NEXT task 19, Alex: "optimize everything for speed"): the top box's data never holds the results. Whatever
   // the card / product asks have by the time the reranker's part is done rides along (they ran side by side); a later
   // answer lands in their caches, the page's own ask gets it and fills the top box in place (page/10 kpPass late,
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
-  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? String(q || "").trim().toLowerCase() : ""); } finally {
+  try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
     meanCut(result, await mdP); // after the reranker's own reorder, so nothing puts them back
@@ -716,14 +720,14 @@ export const prodBundle = async (q, plain) => {
   if (p) { const j = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(undefined), RANK_RUN_MS); if (t.unref) t.unref(); })]); if (j) return j; }
   return plain();
 };
-export const prodWith = (result, q, rs, check = publicUrl) => {
+export const prodWith = (result, q, rs, check = publicUrl, typed = q) => {
   // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
   const xs = rs.filter((r) => r && /^https?:\/\//.test(r.url || "")).slice(0, 10), us = xs.map((r) => r.url);
   if (!us.length) return null;
   const data = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => ({ v: v || null, src: src || null, ld: ldFor(q) }), () => null);
-  prbPut(q, data);
+  prbPut(typed, data);
   // a recipe search says "nothing" too, so the page never opens its slot for a list that isn't coming (task 85)
-  const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = { n: q.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
+  const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = { n: typed.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 // Task 69 slice 10 (i): the web page 1 search's own rank run, kept per search (RELB, at most 300). A first load whose

@@ -1,5 +1,5 @@
-// clean-titles v393
-const CT_VER = "v393";
+// clean-titles v394
+const CT_VER = "v394";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -2729,13 +2729,15 @@ const cleanTitle0 = (raw, href) => {
 // against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.fixQuotes(CT.joinBroken(o, href)) : o; };
 
-let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
+let href = "", qMeant = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 const readQuery = () => {
-  if (location.href === href) return;
-  href = location.href;
+  // task 163: judged by the search as meant, once the results say what that is
+  const mq = meantQ(qRaw());
+  if (location.href === href && mq === qMeant) return;
+  href = location.href; qMeant = mq;
   try { qIdent = CT.relIdent(new URL(href).searchParams.get("q") || ""); } catch { qIdent = false; }
   try { webTab = !new URL(href).searchParams.get("type"); } catch { webTab = true; }
-  try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
+  try { qWords = CT.relWords(mq); } catch { qWords = []; }
   // v216 (task 17): one rule with the server (core dictAsk); a one-word search doesn't count as asking (v210)
   try { wantsDict = CT.dictAsk(new URL(href).searchParams.get("q") || ""); } catch { wantsDict = true; }
 };
@@ -2920,7 +2922,7 @@ const relPass = () => {
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
   const words = [...new Set([...qWords, ...CT.relWords(document.querySelector("#ct-fix a")?.textContent || "")])];
   let q0 = "";
-  q0 = qRaw();
+  q0 = meantQ(qRaw());
   if (!CT.relJudgeable(q0)) { fresh.forEach((el) => relPlanned.add(el)); return; }
   // The search's core words: those most of the results share ("dbr12" for "using dbr 12 on a pole"). A result needs
   // one of them, even when it shares a common word ("using") or the answer AI gave it a weak yes
@@ -7822,6 +7824,9 @@ const starsPass = () => {
 // (sessionStorage ct-mean: {base, chips}), so a switched search and every tab show the same row with that pill
 // marked. Drawn in the pass that draws the results only (its data comes with them: server ctResults waits for it),
 // never later: it never moves what's on screen. One meaning: no row.
+// Task 163: this search as meant (server/07 meantSwap / readMeant): pills and cards are judged by it, not by a typed
+// word nobody writes. "Search instead" = as typed.
+const meantQ = (q = curQ()) => { try { const m = globalThis.__ctMEANT; return m && m.to && m.q === lower(q) && !new URL(location.href).searchParams.has("ct_keep") ? m.to : q; } catch { return q; } };
 let meanKey = "";
 const MEAN_KEY = "ct-mean";
 const meanRow = (chips) => {
@@ -7858,7 +7863,7 @@ const meanPass = () => {
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   if (!rows.length) return;
-  const q = curQ();
+  const q = meantQ();
   let row = meanKept(q);
   if (!row) {
     const d = ready("kp", key);
@@ -8019,7 +8024,7 @@ const kpPass = () => {
   if (!rows.length) return;
   // Which meaning (v232, rule 1): the meanings row's first pill (the one most of the results are about), the same one
   // the row marks; a switched search ("mercury planet") is its own search with its own card
-  const q = curQ();
+  const q = meantQ();
   const cards = { ...(kp0.cards || {}) };
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
   const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || ""), kp0.ms) : null;
@@ -8097,8 +8102,9 @@ const vsPass = () => {
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
 // v165 ⚑ (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
-const prodAbout = (d, q) => {
+const prodAbout = (d, q0) => {
   if (!d) return null;
+  const q = meantQ(q0);
   // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
   return CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`) ? d : null;
