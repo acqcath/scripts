@@ -225,3 +225,38 @@ Off = degoog's own "disabled" setting (plugin-settings.json, set by files/safeof
 - AI Summary (store slot): KEEP until task 132. Its model/provider settings moved to ours in task 123 (v363, aiBase/aiModel/aiKey/aiTimeout); its panel is still the AI spot's text (page/09-answers AIS), so off now = the spot loses its answer. aiStatus (05-sports) reads its settings only to know whether that panel comes, which is right while it is on.
 Not in Alex's list, untouched: No-JS page.
 
+
+## Settings and engines walk (task 126, 2026-12-22, measured on the PC's degoog)
+Engines (PC lane 2026-12-22, numbers in the task 126 Lane log line): 52 SearX/store candidates x 5 queries per tab; none
+beats the set already on (Bing/Brave/Startpage per tab, + YouTube on Videos, + Hacker News on News). Nothing to build.
+The trial's 51 installs (the 47 ids in data/default-engines.json missing from default-engines.json.t126-bak, plus
+official google-images, google-videos, wikimedia-commons, yandex-visual, all installed 2026-12-22 08:10) are OFF but
+still installed. Uninstall = degoog's own API, one POST each, settings token from POST /api/settings/auth {password}
+(header x-settings-token): SearX `/api/compat/searx/uninstall {code}`, store `/api/store/uninstall {repoUrl, itemPath,
+type:"engine"}` (repoUrl/itemPath from data/repos.json `installed`). The auto-mode classifier refused it in both PC
+lane chats, so it needs a chat Alex approves it in.
+Autocomplete (degoog's own search box; Alex mostly types in the browser bar, which only uses it if its engine entry has
+the suggest URL): NONE installed, /api/suggest returns []. Store providers called directly, 10 typed prefixes each:
+Google 10/10, median 55 ms; Yahoo 10/10, 61 ms; DuckDuckGo 10/10, 91 ms (8 per answer); Qwant 10/10, 132 ms; Bing and
+Brave 0/10 (refuse a plain fetch). First suggestion kept the typed prefix 10/10 on every one that answered. Pick =
+Alex's (each keystroke goes to that provider): NEXT Needs Alex; recommended DuckDuckGo (already our typo source).
+Favicons: only "Site favicon (experimental)" is on (Google and DuckDuckGo disabled). 25 result hosts, cold: Site
+favicon 21/25 real icons, median 294 ms (misses stackoverflow.com, nytimes.com, espn.com, forums.anandtech.com);
+DuckDuckGo 23/25, 41 ms; Google ~25/25, 141 ms. degoog tries enabled providers by priority, so Site favicon first +
+DuckDuckGo below it = 23/25 with DuckDuckGo seeing only hosts whose homepage refused us. degoog's favicon store keeps
+found icons 30 days, so speed only matters on a host's first view. Fallback on/off = Alex's (NEXT Needs Alex).
+Settings (stored values; anything not listed is degoog's default), verdicts:
+- Search options: streaming OFF (decided), endless scroll ON (installer), languages en ON, autocomplete debounce 150 ms
+  (default 300; only the search box): keep all.
+- Domain lists: block list (wikipedia.org) ON, score ON with Alex's own 43 lines (stock-photo sites -300, set
+  2026-12-03), replace OFF: keep. NOTE: install.ps1 ~1293 says score lines "change no order: degoog adds them only with
+  domainScoreEnabled, which the install leaves off": on this install it is ON, so anti-SEO "lower" lines DO move results.
+- Privacy: block client leaks ON: keep (the browser never contacts result sites). Image proxy local/allow list default.
+- Proxy: OFF with socks5h://ct-warp:1080 filled in: keep (engines pick their transport per engine; installer rules).
+- Compat layers: SearX ON (the science engines + YouTube use it), 4get OFF (its source moved host, nothing to run),
+  SearXNG API format OFF (nothing here calls degoog as SearXNG): keep.
+- Degoog Indexer: OFF (default): keep. It re-serves results from past searches; with no history it adds nothing, and
+  judging it needs weeks of on-time, not a lane. No-JS page OFF, honeypot ON (defaults): keep. Rate limits OFF: keep
+  (private server behind Tailscale). Logos ON, favicon store ON (defaults): keep. Custom CSS in the box (decided).
+- Transports: per engine (installer: curl-fallback, Brave curl-impersonate, Wikipedia fetch): see the engine rules in
+  files/safeoff.js. Store: no theme (decided); plugins = task 122.
