@@ -71,6 +71,14 @@ export const flagKindTrim = (rec, kind) => {
 export const flagBrainstorm = (list, fixed, now = Date.now(), n = 6) => (list || [])
   .filter((f) => flagParked(f) && !f.handed && !f.told && !(fixed && fixed[String(f.id)]) && now - (+f.t || 0) < 30 * 864e5)
   .slice(-n).reverse().map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
+// Task 168: reports a chat could not finish (final reply "blocked", no answer in time, or no trace in fixed.json/NEXT.md
+// 60 min after the send: the PC job decides, ?stuck=ids marks them) go to the control chat as the feed's `st`: id, kind,
+// note only (public feed), until a release lists the id in CT_FIXED. Never dropped by age: control queues each as a task.
+export const flagStuck = (list, fixed, n = 10) => (list || [])
+  .filter((f) => f.stuck && !f.told && !(fixed && fixed[String(f.id)]))
+  .slice(-n).map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
+// marks them sent too (handed), so a stuck report is never sent to another chat: control queues it instead
+export const flagMarkStuck = (list, ids, now = Date.now()) => { let n = 0; for (const f of list || []) if (ids.has(+f.id) && !f.stuck) { f.stuck = now; f.handed = f.handed || now; n++; } return n; };
 // Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
 const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
 // The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved

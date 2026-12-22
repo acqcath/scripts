@@ -140,7 +140,7 @@ add)
     GIT_INDEX_FILE="$tmp/idx" git read-tree "$ms" && GIT_INDEX_FILE="$tmp/idx" git update-index --cacheinfo "100644,$blob,degoog/wip/NEXT.md" \
       && tree=$(GIT_INDEX_FILE="$tmp/idx" git write-tree) && c=$(git commit-tree "$tree" -p "$ms" -m "degoog NEXT: task $n (lane.sh add)") || { rm -rf "$tmp"; echo "lane: could not build the add commit"; exit 1; }
     rm -rf "$tmp"
-    git -c push.negotiate=true push -q origin "$c:refs/heads/$br" 2>/dev/null || { echo "lane: add push failed (push access? add_repo first)"; exit 1; }
+    git -c push.negotiate=true push -q origin "$c:refs/heads/$br" 2>/dev/null || { echo "lane: add push failed (push refused: never add_repo in a PC-started chat; finish the work, final reply `blocked: push` + what is done, the PC hands it to control)"; exit 1; }
     pr=$(gh api "repos/$R/pulls" -f title="degoog NEXT: task $n" -f head="$br" -f base=main -f body="New task (lane.sh add)." --jq .number) || exit 1
     if merge_pr "$pr" "$br"; then echo "lane: added task $n (PR #$pr)"; echo "$n"; exit 0; fi
     echo "lane: main moved while adding (try $try): retrying with a fresh number"
@@ -159,7 +159,7 @@ note)
     [ -z "$code" ] || { echo "lane: note takes *.md only; code ships with release.sh ($(echo $code)). Blocked lane: 'sh lane.sh beat' (keeps the code on lane-tN), 'git stash', rerun."; exit 8; }
     python3 "$top/degoog/wip/hooks/guard.py" --next "$top/degoog/wip/NEXT.md" || exit 2
     br="note-$(date -u +%m%d-%H%M%S)"
-    git -c push.negotiate=true push -q origin "HEAD:refs/heads/$br" 2>/dev/null || { echo "lane: note push failed (push access? add_repo first)"; exit 1; }
+    git -c push.negotiate=true push -q origin "HEAD:refs/heads/$br" 2>/dev/null || { echo "lane: note push failed (push refused: never add_repo in a PC-started chat; finish the work, final reply `blocked: push` + what is done, the PC hands it to control)"; exit 1; }
     pr=$(gh api "repos/$R/pulls" -f title="$title" -f head="$br" -f base=main -f body="Notes (lane.sh note)." --jq .number) || exit 1
     if merge_pr "$pr" "$br"; then
       git fetch -q --depth=1 origin "$msha" 2>/dev/null || true
@@ -192,7 +192,7 @@ claim)
   GIT_INDEX_FILE="$tmp/idx" git read-tree "$ms" && GIT_INDEX_FILE="$tmp/idx" git update-index --cacheinfo "100644,$blob,degoog/wip/NEXT.md" \
     && tree=$(GIT_INDEX_FILE="$tmp/idx" git write-tree) && c=$(git commit-tree "$tree" -p "$ms" -m "degoog NEXT: claim task $n") || { rm -rf "$tmp"; echo "lane: could not build the claim commit"; exit 1; }
   rm -rf "$tmp"
-  git -c push.negotiate=true push -q origin "$c:refs/heads/$br" 2>/dev/null || { echo "lane: claim push failed (push access? add_repo first)"; exit 1; }
+  git -c push.negotiate=true push -q origin "$c:refs/heads/$br" 2>/dev/null || { echo "lane: claim push failed (push refused: never add_repo in a PC-started chat; finish the work, final reply `blocked: push` + what is done, the PC hands it to control)"; exit 1; }
   pr=$(gh api "repos/$R/pulls" -f title="degoog NEXT: claim task $n" -f head="$br" -f base=main -f body="Claim (lane.sh)." --jq .number) || exit 1
   if ! merge_pr "$pr" "$br"; then
     # another chat's claim merged first (same line changed): theirs wins

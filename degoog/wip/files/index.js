@@ -4782,6 +4782,14 @@ export const flagKindTrim = (rec, kind) => {
 export const flagBrainstorm = (list, fixed, now = Date.now(), n = 6) => (list || [])
   .filter((f) => flagParked(f) && !f.handed && !f.told && !(fixed && fixed[String(f.id)]) && now - (+f.t || 0) < 30 * 864e5)
   .slice(-n).reverse().map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
+// Task 168: reports a chat could not finish (final reply "blocked", no answer in time, or no trace in fixed.json/NEXT.md
+// 60 min after the send: the PC job decides, ?stuck=ids marks them) go to the control chat as the feed's `st`: id, kind,
+// note only (public feed), until a release lists the id in CT_FIXED. Never dropped by age: control queues each as a task.
+export const flagStuck = (list, fixed, n = 10) => (list || [])
+  .filter((f) => f.stuck && !f.told && !(fixed && fixed[String(f.id)]))
+  .slice(-n).map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
+// marks them sent too (handed), so a stuck report is never sent to another chat: control queues it instead
+export const flagMarkStuck = (list, ids, now = Date.now()) => { let n = 0; for (const f of list || []) if (ids.has(+f.id) && !f.stuck) { f.stuck = now; f.handed = f.handed || now; n++; } return n; };
 // Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
 const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
 // The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved
@@ -6944,7 +6952,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), st: flagStuck(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -6956,7 +6964,7 @@ const STATUS_ERR = { why: "", at: 0 };
 // under it (`more` names the keys there), at most every 30 min.
 const STATUS_MAX = 3700; // + the "#sig" line (task 111: ~170 bytes) stays under ntfy's 4096
 const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
-const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "post", "needsPc", "job", "timing"];
+const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "bs", "st", "issue", "post", "needsPc", "job", "timing"];
 export const statusSplit = (st) => {
   const core = {}, rest = [];
   const keys = [...STATUS_FIRST.filter((k) => k in st), ...Object.keys(st).filter((k) => !STATUS_FIRST.includes(k)).sort((a, b) => bytes(st[a] ?? null) - bytes(st[b] ?? null))];
@@ -7031,7 +7039,7 @@ const ntfy = async (topic, payload) => {
 // at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 60 min (a force =
 // only "post if changed or > 1 h old"); -stats every 6 h; task 59: gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
 // not at 00:00 UTC), the reason stays on /status and the PC is told not to post it from Windows either (same IP, same quota).
-const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "needsPc"]; // bs (task 153): a new brainstorm report posts at once
+const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "bs", "st", "issue", "needsPc"]; // st (task 168): stuck reports post at once too; // bs (task 153): a new brainstorm report posts at once
 const STATUS_GAP = 60 * 60e3; // task 59: was 20 min (72 a day)
 export const statusKey = (txt) => { try { const o = JSON.parse(txt); return JSON.stringify(STATUS_NOW.map((k) => o[k] ?? null)); } catch { return txt; } };
 export const statusWhen = (now, s) => {
@@ -7154,6 +7162,9 @@ export const routes = [
       // The PC job's reason a send failed (v106): shown on /status, so a check from any device sees it (no PC log)
       const why = new URL(req.url).searchParams.get("why");
       if (why !== null) { FLAG_JOB.why = String(why).slice(0, 300); FLAG_JOB.whyAt = Date.now(); statusSoon(); return jsonOut({ ok: true }); }
+      // task 168: the PC job's stuck mark (a reports chat that could not finish): to the control chat via the feed's st
+      const stuck = new URL(req.url).searchParams.get("stuck");
+      if (stuck !== null) { const F = readFlags(), n = flagMarkStuck(F.list, new Set(String(stuck).split(",").filter(Boolean).map(Number))); if (n) { saveFlags(); statusSoon(); } return jsonOut({ ok: true, n }); }
       if (new URL(req.url).searchParams.get("sent") === "1") {
         // only what the prompt carried (ids=..., issue=1): a ⚑ saved while it was being sent, or one left out to fit,
         // stays waiting for the next send; no ids = an old job: everything
