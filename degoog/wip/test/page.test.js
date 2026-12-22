@@ -1273,6 +1273,11 @@ test("page: product card data with the results takes the top spot from a non-que
   ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v: { ...v, price: null }, src: null }]] }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
+  // task 170: the card exam turned product cards off (server/21d cxOff, on the card data): the AI keeps the box; another kind off = no change
+  ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null, off: ["product"] }]] }));
+  expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
+  ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null, off: ["song"] }]] }));
+  expect(document.querySelector("#at-a-glance > .ct-ans")?.dataset.kind).toBe("info");
   // no product data: the top box (loading, then facts or the AI), never the store's quoted sentence (v187)
   ({ document } = await run("acme zx40", { res, aiw }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");

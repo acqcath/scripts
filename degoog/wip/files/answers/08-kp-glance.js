@@ -256,12 +256,17 @@ export const cardAsks = (q, g) => {
   const s = ` ${txtWords(q).filter((w) => !own.has(w)).join(" ")} `;
   return s.length < 3 ? [] : CARD_ASK.filter(([re]) => re.test(s)).map(([, ls]) => ls);
 };
-// "" = good, else why not (for the feed and the tests): "asks Price" / "no Hours"
-export const cardGood = (g, q, kind0) => {
+// The kind of a card, repo / package / paper cards (srcGlance, no CARD_KINDS kind) included
+const SRC_KIND = { GitHub: "repo", npm: "package", PyPI: "package", OpenAlex: "paper" };
+export const glanceKind = (g, kind0) => cardKind(kind0 || (g && g.kind)) || (g && g.src && SRC_KIND[g.src.t]) || (/\bproduct$/.test((g && g.what) || "") ? "product" : "");
+// "" = good, else why not (for the feed and the tests): "asks Price" / "no Hours" / "off song"
+// off (task 170): the kinds the PC's card exam saw a wrong card of (server/21d cxOff, on the card data): none is drawn
+export const cardGood = (g, q, kind0, off) => {
   if (!g || !g.name) return "no card";
   const has = new Set([...(g.facts || []), ...(Array.isArray(g.more) ? g.more : [])].filter((f) => f && f.k && f.v).map((f) => f.k));
   for (const ls of cardAsks(q, g)) if (!ls.some((l) => has.has(l))) return `asks ${ls[0]}`;
-  const kind = cardKind(kind0 || g.kind || (/\bproduct$/.test(g.what || "") ? "product" : ""));
+  const kind = glanceKind(g, kind0);
+  if (Array.isArray(off) && off.includes(kind)) return `off ${kind}`;
   for (const grp of CARD_MUST[kind] || []) if (!grp.some((l) => has.has(l))) return `no ${grp[0]}`;
   return "";
 };

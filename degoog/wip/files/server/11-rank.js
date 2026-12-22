@@ -540,7 +540,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   const bundle = kn || ent ? Promise.all([vP, entP, msP]).then(([v, rc, ms]) => kpMake(v, rc, ms), () => null) : null;
   if (bundle) kpbPut([n, kn && kn.toLowerCase(), q.toLowerCase(), tn, typed.toLowerCase()], bundle);
   const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
-  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp }; }), wait()]) : null;
+  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: cxSend(kp) }; }), wait()]) : null;
   // (a meant search's lookup starts only now, not before the engines: the results never wait for it)
   const meanW = kn && same ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
   // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
@@ -706,7 +706,7 @@ export const prodWith = (result, q, rs, check = publicUrl, typed = q) => {
   const data = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => ({ v: v || null, src: src || null, ld: ldFor(q) }), () => null);
   prbPut(typed, data);
   // a recipe search says "nothing" too, so the page never opens its slot for a list that isn't coming (task 85)
-  const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = { n: typed.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }; });
+  const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = cxSend({ n: typed.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }); });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
 // Task 69 slice 10 (i): the web page 1 search's own rank run, kept per search (RELB, at most 300). A first load whose

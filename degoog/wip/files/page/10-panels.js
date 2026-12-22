@@ -339,7 +339,7 @@ const kpPass = () => {
   const res = rows.filter((r) => r.style.display !== "none").map((r) => { const t = r.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
   // task 165: right AND good (CT.cardGood: holds the field the search asks for and its kind's must-haves), else the AI
   // answer keeps the box (decided here, in the pass that draws: nothing swaps later)
-  const gl = CT.kpGlance(kp, q, res), bad = CT.cardGood(gl, q);
+  const gl = CT.kpGlance(kp, q, res), bad = CT.cardGood(gl, q, "", kp0.off);
   if (bad) { cardWhy(key, "kp", gl, bad); return; }
   if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
@@ -391,19 +391,19 @@ const vsPass = () => {
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
 // v165 ⚑ (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
-const prodAbout = (d, q0) => {
+const prodAbout = (d, q0, off) => {
   if (!d) return null;
   const q = meantQ(q0);
   // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
   if (!CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`)) return null;
   // task 165: about it AND good (CT.cardGood), else no card: the AI answer keeps the box
-  const bad = CT.cardGood(d, q);
+  const bad = CT.cardGood(d, q, "", off);
   if (bad) { cardWhy(searchId(), "prod", d, bad); return null; }
   return d;
 };
 // v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
-const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q);
+const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q, j && j.off);
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {
