@@ -282,13 +282,15 @@ const cleanTitle0 = (raw, href) => {
 // against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.fixQuotes(CT.joinBroken(o, href)) : o; };
 
-let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
+let href = "", qMeant = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 const readQuery = () => {
-  if (location.href === href) return;
-  href = location.href;
+  // task 163: judged by the search as meant, once the results say what that is
+  const mq = meantQ(qRaw());
+  if (location.href === href && mq === qMeant) return;
+  href = location.href; qMeant = mq;
   try { qIdent = CT.relIdent(new URL(href).searchParams.get("q") || ""); } catch { qIdent = false; }
   try { webTab = !new URL(href).searchParams.get("type"); } catch { webTab = true; }
-  try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
+  try { qWords = CT.relWords(mq); } catch { qWords = []; }
   // v216 (task 17): one rule with the server (core dictAsk); a one-word search doesn't count as asking (v210)
   try { wantsDict = CT.dictAsk(new URL(href).searchParams.get("q") || ""); } catch { wantsDict = true; }
 };

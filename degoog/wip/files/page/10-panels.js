@@ -103,6 +103,9 @@ const starsPass = () => {
 // (sessionStorage ct-mean: {base, chips}), so a switched search and every tab show the same row with that pill
 // marked. Drawn in the pass that draws the results only (its data comes with them: server ctResults waits for it),
 // never later: it never moves what's on screen. One meaning: no row.
+// Task 163: this search as meant (server/07 meantSwap / readMeant): pills and cards are judged by it, not by a typed
+// word nobody writes. "Search instead" = as typed.
+const meantQ = (q = curQ()) => { try { const m = globalThis.__ctMEANT; return m && m.to && m.q === lower(q) && !new URL(location.href).searchParams.has("ct_keep") ? m.to : q; } catch { return q; } };
 let meanKey = "";
 const MEAN_KEY = "ct-mean";
 const meanRow = (chips) => {
@@ -139,7 +142,7 @@ const meanPass = () => {
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   if (!rows.length) return;
-  const q = curQ();
+  const q = meantQ();
   let row = meanKept(q);
   if (!row) {
     const d = ready("kp", key);
@@ -300,7 +303,7 @@ const kpPass = () => {
   if (!rows.length) return;
   // Which meaning (v232, rule 1): the meanings row's first pill (the one most of the results are about), the same one
   // the row marks; a switched search ("mercury planet") is its own search with its own card
-  const q = curQ();
+  const q = meantQ();
   const cards = { ...(kp0.cards || {}) };
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
   const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || ""), kp0.ms) : null;
@@ -378,8 +381,9 @@ const vsPass = () => {
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
 // v165 ⚑ (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
-const prodAbout = (d, q) => {
+const prodAbout = (d, q0) => {
   if (!d) return null;
+  const q = meantQ(q0);
   // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
   return CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`) ? d : null;

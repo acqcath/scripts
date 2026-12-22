@@ -429,6 +429,9 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
     (their/there, loose/lose, by/buy, form/from...: the whole search scored by word pairs, offered only when the
     suggestion engines know the swapped search, never forced), then the results (v189). "Search instead" with
     Personalized results on keeps that word from every opinion; a tapped fix is automatic from then on.
+    v394 (task 163): a word no list knows gets all its readings at once (missing spaces x spelling x plural/-ing form,
+    server/07 `readings`), and the results decide (`readMeant`): none holds the typed word, most hold one reading = that
+    is what was meant, on every tab, for folds, pills, card and AI answer, with no second search. Names stay.
     Rejected: neural/LLM corrector (latency, invents words), query-log learning (no logs).
 - One meaning: No pill row on any tab.
 - Dictionary search not asked for: Dictionary pages never appear.

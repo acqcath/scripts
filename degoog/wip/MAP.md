@@ -248,7 +248,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (887 lines)
+## server/07-typo.js (1059 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -264,62 +264,71 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `toks` :61
   - `typoFade` :65
   - `save` :76
-  - `hasFile` :95
-  - `ensureData` :97
-  - `load` :110
-  - `_typoSet` :135
-  - `_localFix` :141
-  - `learn` :143
-  - `keep` :165
-  - `accept` :167
-  - `dist` :181
-  - `bingBackoff` :199
-  - `_typoSug` :202
-  - `suggestions` :203
-  - `suggestions0` :214
-  - `skip` :248
-  - `bingFix` :251
-  - `edits` :283
-  - `byLen` :297
-  - `within2` :308
-  - `near2` :324
-  - `slip` :341
-  - `localFix` :351
-  - `sk` :464
-  - `soundAlike` :469
-  - `segment` :479
-  - `CONF` :492
-  - `realWord` :500
-  - `broken` :518
-  - `questions` :519
-  - `check` :548
-  - `forceFix` :556
-  - `check0` :585
-  - `fixFor` :634
-  - `_typoCheck` :635
-  - `keyNear` :646
-  - `slipCands` :647
-  - `knownW` :660
-  - `sugFor` :662
-  - `webSlip` :663
-  - `slipFix` :681
-- **What you meant, read from the results (v189)** :695
-  - `relKeep` :710
-  - `keepOnce` :716
-  - `MW` :717
-  - `nearMeant` :718
-  - `meantCommon` :724
-  - `meantDocs` :726
-  - `meantFrom` :732
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :749
-  - `gspOk` :761
-  - `gspFrom` :776
-  - `gspPut` :793
-  - `gspGet` :804
-  - `_gspClear` :805
-  - `gspWhy` :807
-  - `gspBacked` :810
-  - `meantSwap` :842
+  - `moreWords` :99
+  - `hasFile` :100
+  - `ensureData` :102
+  - `load` :115
+  - `_typoSet` :141
+  - `_localFix` :149
+  - `learn` :151
+  - `keep` :173
+  - `accept` :175
+  - `dist` :189
+  - `bingBackoff` :207
+  - `_typoSug` :210
+  - `suggestions` :211
+  - `suggestions0` :222
+  - `skip` :256
+  - `bingFix` :259
+  - `edits` :291
+  - `byLen` :305
+  - `maskOf` :320
+  - `bits` :321
+  - `within2` :322
+  - `near2` :338
+  - `slip` :358
+- **One reading of the whole search (task 163, Alex: "lock in for the fixing spaces")** :368
+  - `formOf` :377
+  - `ear` :388
+  - `readings` :392
+  - `localFix` :483
+  - `sk` :592
+  - `soundAlike` :597
+  - `CONF` :608
+  - `realWord` :616
+  - `broken` :634
+  - `questions` :635
+  - `check` :664
+  - `forceFix` :672
+  - `check0` :701
+  - `fixFor` :750
+  - `_typoCheck` :751
+  - `keyNear` :762
+  - `slipCands` :763
+  - `knownW` :776
+  - `sugFor` :778
+  - `webSlip` :779
+  - `slipFix` :797
+- **What you meant, read from the results (v189)** :811
+  - `relKeep` :826
+  - `keepOnce` :832
+  - `MW` :833
+  - `nearMeant` :834
+  - `meantCommon` :840
+  - `meantDocs` :842
+  - `meantFrom` :848
+- **The reading the results agree on (task 163)** :865
+  - `readMeant` :874
+  - `readAs` :910
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :911
+  - `gspOk` :923
+  - `gspFrom` :938
+  - `gspPut` :955
+  - `gspGet` :966
+  - `_gspClear` :967
+  - `gspWhy` :969
+  - `gspBacked` :972
+  - `meantSwap` :1004
 
 ## server/08-vision.js (222 lines)
   - `_setVis` :6
@@ -517,7 +526,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (175 lines)
+## server/11-aiw.js (176 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `numIn` :35
@@ -530,10 +539,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwMsgs` :85
   - `aiwRun` :93
   - `aiwJob` :152
-  - `aiwPoll` :167
-  - `aiwStatus` :174
+  - `aiwPoll` :168
+  - `aiwStatus` :175
 
-## server/11-rank.js (772 lines)
+## server/11-rank.js (776 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -558,54 +567,54 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `qOnlyDrop` :155
   - `answerFirst` :161
   - `globalThis.__ctResults` :173
-- **Video channels (v164)** :244
-  - `ytId` :252
-  - `chOf` :262
-  - `chWith` :275
-  - `chFor` :286
-- **Thin Web results look wider (v160)** :292
-  - `relaxQ` :301
-  - `aiOnTopic` :309
-  - `widen` :310
-- **Google's order leads (v153)** :340
-  - `queryIntent` :370
-  - `leadHost` :379
-  - `engPos` :380
-  - `siteName` :382
-  - `leadScore` :383
-  - `googleLead` :421
-  - `logit` :440
-  - `relLead` :441
-  - `leadStatus` :463
-- **Engine health from your own searches (v152)** :465
-  - `engFailing` :471
-  - `engAdd` :472
-  - `engStatus` :486
-  - `ctResults` :492
-  - `siteOf` :504
-  - `onSite` :505
-  - `wikiSearch` :506
-  - `siteOnly` :512
-  - `ctResults0` :530
-  - `meanDrop` :595
-  - `meanCut` :608
-  - `kpMake` :617
-  - `kpbPut` :627
-  - `kpbPend` :632
-  - `kpbOpen` :637
-  - `kpBundle` :640
-  - `meanSeed` :651
-  - `meanKey` :652
-  - `meanFor` :653
-  - `meanQual` :668
-  - `globalThis.__ctQ` :682
-  - `globalThis.__ctPre` :685
-  - `fixWith` :701
-  - `prbPut` :713
-  - `prodBundle` :714
-  - `prodWith` :719
-  - `relBundle` :733
-  - `rankPart` :739
+- **Video channels (v164)** :246
+  - `ytId` :254
+  - `chOf` :264
+  - `chWith` :277
+  - `chFor` :288
+- **Thin Web results look wider (v160)** :294
+  - `relaxQ` :303
+  - `aiOnTopic` :311
+  - `widen` :312
+- **Google's order leads (v153)** :342
+  - `queryIntent` :372
+  - `leadHost` :381
+  - `engPos` :382
+  - `siteName` :384
+  - `leadScore` :385
+  - `googleLead` :423
+  - `logit` :442
+  - `relLead` :443
+  - `leadStatus` :465
+- **Engine health from your own searches (v152)** :467
+  - `engFailing` :473
+  - `engAdd` :474
+  - `engStatus` :488
+  - `ctResults` :494
+  - `siteOf` :506
+  - `onSite` :507
+  - `wikiSearch` :508
+  - `siteOnly` :514
+  - `ctResults0` :533
+  - `meanDrop` :599
+  - `meanCut` :612
+  - `kpMake` :621
+  - `kpbPut` :631
+  - `kpbPend` :636
+  - `kpbOpen` :641
+  - `kpBundle` :644
+  - `meanSeed` :655
+  - `meanKey` :656
+  - `meanFor` :657
+  - `meanQual` :672
+  - `globalThis.__ctQ` :686
+  - `globalThis.__ctPre` :689
+  - `fixWith` :705
+  - `prbPut` :717
+  - `prodBundle` :718
+  - `prodWith` :723
+  - `relBundle` :737
+  - `rankPart` :743
 
 ## server/12-feed.js (153 lines)
 - **Status feed (v106)** :2
@@ -914,7 +923,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `galleryPage` :14
   - `set` :36
 
-## page/01-base.js (305 lines)
+## page/01-base.js (307 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
   - `bridge` :17
@@ -949,7 +958,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cleanTitle0` :240
   - `cleanTitle` :283
   - `readQuery` :286
-  - `junk` :297
+  - `junk` :299
 
 ## page/02-list.js (611 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -1281,34 +1290,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `chRoll` :10
   - `chBody` :15
 
-## page/10-panels.js (482 lines)
+## page/10-panels.js (486 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :68
   - `starsWanted` :69
   - `starsPass` :71
-  - `meanRow` :108
-  - `meanTop` :119
-  - `meanKept` :120
-  - `meanOwn` :122
-  - `meanBox` :129
-  - `meanPass` :136
-- **Glance card (v104; replaces the knowledge and product panels)** :154
-  - `kpWanted` :162
-  - `kpAny` :169
-  - `glIcon` :178
-  - `glanceCard` :185
-  - `askOpen` :215
-  - `glanceOn` :282
-  - `kpPass` :288
-  - `vsSide` :351
-  - `vsProd` :355
-  - `vsPass` :360
-  - `prodAbout` :381
-  - `prodCard` :388
-  - `prodEarly` :390
-  - `productPass` :398
-  - `sideRow` :446
+  - `meantQ` :108
+  - `meanRow` :111
+  - `meanTop` :122
+  - `meanKept` :123
+  - `meanOwn` :125
+  - `meanBox` :132
+  - `meanPass` :139
+- **Glance card (v104; replaces the knowledge and product panels)** :157
+  - `kpWanted` :165
+  - `kpAny` :172
+  - `glIcon` :181
+  - `glanceCard` :188
+  - `askOpen` :218
+  - `glanceOn` :285
+  - `kpPass` :291
+  - `vsSide` :354
+  - `vsProd` :358
+  - `vsPass` :363
+  - `prodAbout` :384
+  - `prodCard` :392
+  - `prodEarly` :394
+  - `productPass` :402
+  - `sideRow` :450
 
 ## page/11-init.js (194 lines)
   - `tabKind` :2
