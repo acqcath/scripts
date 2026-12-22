@@ -126,7 +126,8 @@ test("counts, ages, comment counters", () => {
   expect(C.commentCut("84 comments. Great thread").n).toBe(84);
   expect(C.commentCut("3 comments on the new rule", false)).toBe(null);
   expect(C.commentCut("We found 5 comments")).toBe(null);
-  expect(C.commentLabel(1)).toBe("1 comment");
+  expect(C.commentLabel(1)).toBe("1 reply");
+  expect(C.commentLabel(1200)).toBe("1.2k replies");
   expect(C.sciBits({ y: 2019, c: 1200 })).toBe("2019 · 1.2k cit.");
   expect(C.sciBits({ y: 0, c: null })).toBe("");
 });
@@ -137,4 +138,23 @@ test("a tapped meaning pill leaves the typed words in the box (⚑ 1796760979162
   expect(A.meaningTyped(chips, "mercury", "mercury planet")).toBe("mercury");
   expect(A.meaningTyped(chips, "mercury", "mercury")).toBe("");
   expect(A.meaningTyped(chips, "mercury", "venus")).toBe("");
+});
+
+test("reply counts (task 167): engine text anywhere on a forum row, thread keys for the site APIs", async () => {
+  const t = "How I set it up for my family. · 84 comments";
+  const a = C.commentAny(t);
+  expect(a.n).toBe(84);
+  expect(t.slice(0, a.at) + t.slice(a.at + a.len)).toBe("How I set it up for my family.");
+  expect(C.commentAny("12 replies · 3 yr ago").n).toBe(12);
+  expect(C.commentAny("We found 5 comments in the log")).toBe(null);
+  expect(C.commentAny("no count here")).toBe(null);
+  expect(S.ccKey("https://stackoverflow.com/questions/123/how-to")).toEqual({ kind: "stackoverflow", site: "stackoverflow", id: "123" });
+  expect(S.ccKey("https://unix.stackexchange.com/questions/9/x")).toEqual({ kind: "stackexchange", site: "unix", id: "9" });
+  expect(S.ccKey("https://news.ycombinator.com/item?id=42")).toEqual({ kind: "hn", id: "42" });
+  expect(S.ccKey("https://community.home-assistant.io/t/some-topic/5501")).toEqual({ kind: "discourse", site: "community.home-assistant.io", id: "5501" });
+  expect(S.ccKey("https://lemmy.world/post/77")).toEqual({ kind: "lemmy", site: "lemmy.world", id: "77" });
+  // Reddit: counted, never asked (its .json is blocked)
+  expect(S.ccKey("https://www.reddit.com/r/x/comments/abc/y/")).toEqual({ kind: "reddit" });
+  expect(await S.ccFor([], ["https://www.reddit.com/r/x/comments/abc/y/"])).toEqual({});
+  expect(S.ccStatus().rows.reddit[1]).toBeGreaterThanOrEqual(1);
 });

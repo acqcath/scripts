@@ -563,15 +563,18 @@ const row = (el) => {
     let dRaw = "", hrs = "";
     const rd = p0.querySelector(".result-date");
     if (rd) { dRaw = (rd.textContent || "").trim(); rd.remove(); }
-    // Forums (task 44): the comment count moves from the description to the source line ("r/x · 84 comments")
-    const cc = CT.commentCut(p0.textContent, !!fn);
+    // Forums (task 44): the comment count moves from the description to the end of the source line ("r/x · 3 yr ·
+    // 84 replies"); task 167: on a forum row also a count set off by separators later in the text
+    const cc = CT.commentCut(p0.textContent, !!fn) || (fn ? CT.commentAny(p0.textContent) : null);
     if (cc && cite) {
-      let left = cc.len;
+      let skip = cc.at || 0, left = cc.len;
       const tw = document.createTreeWalker(p0, NodeFilter.SHOW_TEXT);
-      for (let n; left > 0 && (n = tw.nextNode());) { const k = Math.min(left, n.data.length); n.data = n.data.slice(k); left -= k; }
+      for (let n; left > 0 && (n = tw.nextNode());) {
+        if (skip >= n.data.length) { skip -= n.data.length; continue; }
+        const k = Math.min(left, n.data.length - skip); n.data = n.data.slice(0, skip) + n.data.slice(skip + k); left -= k; skip = 0;
+      }
       p0.querySelectorAll("b, strong, em").forEach((x) => { if (!x.textContent) x.remove(); });
       el.dataset.ctCom = String(cc.n);
-      cite.after(mk("span", "ct-sci ct-com", CT.commentLabel(cc.n)));
     }
     let n0 = p0.firstChild;
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
@@ -582,13 +585,16 @@ const row = (el) => {
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
     const label = dRaw ? CT.dateLabel(hrs || dRaw) : ""; // degoog gives only the day: the text's own "3 hours ago" says more
     // never two dates: a paper's year is already there
-    if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; (el.querySelector(".result-url-row .ct-com") || cite).after(d); }
+    if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; cite.after(d); }
     hang(p0);
   }
   // "Paywall": a word on the source line, drawn with the result (core PAYWALL_SITES)
   if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
   // "PDF" on the source line for PDF files (any search), like the Paywall word
   if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
+  // task 167: the reply count last on the source line, in the date's grey; a forum row without one asks the server
+  if (cite && el.dataset.ctCom) comPut(el, +el.dataset.ctCom);
+  if (cite && fn) ccWant(el);
   // News: every story is the same card. One with no picture, or whose picture fails, gets its source's icon in the
   // picture's place (v119: those became a different, plain-list format among the cards)
   if (/[?&]type=news\b/.test(location.search)) newsPic(el);
@@ -600,6 +606,42 @@ const row = (el) => {
     if (k) { const seen = newsPics.get(k); if (seen && seen !== el && seen.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; return; } newsPics.set(k, el); }
   }
   if (img) { if (/[?&]type=news\b/.test(location.search)) lowres(el, img); work.set(el, () => hdImg(img)); near.observe(el); }
+};
+
+// ===== Reply counts on forum rows (task 167, server/23-cc) =====
+// Rows are drawn first; the forum rows of the page are then asked about in one /cc call (Stack Exchange, Hacker News,
+// Discourse, Lemmy; Reddit only from the engine's own text). The count goes last on the source line, whose height is
+// fixed (custom.css .result-url-row), so nothing moves. No count = nothing shown.
+const comPut = (el, n) => {
+  const row = el.querySelector(".result-url-row");
+  if (!row || !Number.isFinite(n) || n < 0 || row.querySelector(":scope > .ct-com")) return;
+  const all = row.querySelectorAll(":scope > .result-cite, :scope > .ct-date, :scope > .ct-sci, :scope > .ct-paywall");
+  const last = all[all.length - 1];
+  if (last) last.after(mk("span", "ct-com", CT.commentLabel(n)));
+  // the Discussions box's copy of this row (page/08 forumRow), if it was built before the count came
+  const href = resultUrl(el);
+  for (const a of document.querySelectorAll("a.ct-fi")) {
+    if (a.href !== href || a.querySelector(".ct-com")) continue;
+    const meta = a.querySelector(".ct-meta");
+    if (meta) meta.append(mk("span", "ct-when ct-com", CT.commentLabel(n)));
+  }
+};
+const CC = { want: [], t: 0, asked: new WeakSet() };
+const ccWant = (el) => {
+  if (CC.asked.has(el)) return;
+  CC.asked.add(el); CC.want.push(el);
+  if (!CC.t) CC.t = setTimeout(ccAsk, 300);
+};
+const ccAsk = () => {
+  CC.t = 0;
+  const els = CC.want.splice(0).filter((e) => e.isConnected);
+  if (!els.length) return;
+  const have = [], ask = [];
+  for (const e of els) (e.dataset.ctCom ? have : ask).push(resultUrl(e));
+  bridge("cc", { u: ask.join(" "), h: have.join(" ") }).then((j) => {
+    const c = (j && j.c) || {};
+    for (const e of els) { const n = c[resultUrl(e)]; if (!e.dataset.ctCom && typeof n === "number") { e.dataset.ctCom = String(n); comPut(e, n); } }
+  }).catch(() => {});
 };
 
 // AI-image sites (laylavish's list, from the server; Images tab only): this browser's copy, checked each page load

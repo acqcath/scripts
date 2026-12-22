@@ -203,6 +203,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { qOnlyDrop(result, jq); } catch {} // v256 (task 58): results sharing only the question's frame leave
   const tab = mtType(params); // task 44 (server/18): Videos holds only videos; an empty tab gets the next best thing
   try { mtVideosOnly(result, tab); } catch {}
+  try { ccProbe(result); } catch {} // task 167: which engines' Reddit results carry a comment count (status cc.eng)
   try { if (!pk && !result.results.length) { await mtFill(result, jq, params, hs); dictDrop(result, jq); } } catch {}
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}

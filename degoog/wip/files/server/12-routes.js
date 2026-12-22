@@ -352,6 +352,15 @@ export const routes = [
     },
   },
   {
+    // task 167: forum rows' reply counts, asked by the page after the rows are drawn (server/23-cc ccFor, page/02 ccPass)
+    method: "get",
+    path: "/cc",
+    async handler(req) {
+      const sp = new URL(req.url).searchParams, sp2 = (k) => (sp.get(k) || "").split(" ").filter((x) => /^https?:\/\//.test(x)).slice(0, 40);
+      return jsonOut({ c: await ccFor(sp2("u"), sp2("h")) });
+    },
+  },
+  {
     method: "get",
     path: "/kp",
     async handler(req) {

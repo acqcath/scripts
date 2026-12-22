@@ -119,10 +119,10 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Gap: none
 
 ### 15. Videos, News, Science, Forums
-- Does: Videos holds only videos with channel and age; News draws Top stories; Science shows journal/year/citations; Forums keep Google's order.
+- Does: Videos holds only videos with channel and age; News draws Top stories; Science shows journal/year/citations; Forums keep Google's order; forum rows end with "· 84 replies" (engine text, or the site's API after the rows are drawn).
 - Always true: a broken engine answer leaves the engine as it was; channels never use the search itself; Forums never fold unrelated threads.
-- Where: `files/server/18-meta.js :: ` `files/server/02-net.js :: net`
-- Guard: `test/meta.test.js :: Videos holds only videos` `test/server.test.js :: video channels ride with the results` `test/page.test.js :: Forums never folds unrelated threads` `test/page.test.js :: Top stories only for news-like results`
+- Where: `files/server/18-meta.js :: ` `files/server/02-net.js :: net` `files/server/23-cc.js :: ccFor`
+- Guard: `test/meta.test.js :: Videos holds only videos` `test/server.test.js :: video channels ride with the results` `test/page.test.js :: Forums never folds unrelated threads` `test/page.test.js :: Top stories only for news-like results` `test/meta.test.js :: reply counts`
 - Gap: none
 
 ## Result menu

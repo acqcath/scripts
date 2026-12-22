@@ -26,10 +26,10 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
 @media (max-width: 767px) and (pointer: coarse) { html:root { --ct-desc-lines: 3; } }
 /* v50: dates moved out of the description onto the source line, after the site name ("site · yesterday"):
    one line, never wrapped, same 13px/18px as the site name so the line height never changes */
-.result-url-row :is(.ct-date, .ct-paywall, .ct-sci) { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.result-url-row :is(.ct-date, .ct-paywall, .ct-sci)::before { content: "·"; margin-right: 4px; }
-.result-url-row .ct-date { color: var(--text-cite); }
-@media (max-width: 767px) and (pointer: coarse) { .result-url-row .ct-date { color: var(--text-secondary); } }
+.result-url-row :is(.ct-date, .ct-paywall, .ct-sci, .ct-com) { flex: none; margin-left: -4px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.result-url-row :is(.ct-date, .ct-paywall, .ct-sci, .ct-com)::before { content: "·"; margin-right: 4px; }
+.result-url-row :is(.ct-date, .ct-com) { color: var(--text-cite); }
+@media (max-width: 767px) and (pointer: coarse) { .result-url-row :is(.ct-date, .ct-com) { color: var(--text-secondary); } }
 /* task 44: a paper's year and citations, a thread's comment count (never cut off: the name before them truncates) */
 /* Fold lines ("N more from site.com", "N unrelated results"), v147 ⚑ "make the best design": a soft pill like the
    chips in Kagi/Arc/Google's mobile refinements instead of a bare blue link. Site folds carry the site's icon; the
@@ -594,7 +594,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-fav-x { background: var(--bg-light); }
 .ct-src { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-when { flex: none; white-space: nowrap; color: var(--text-cite); }
-.ct-src + .ct-when::before { content: "·"; margin-right: 6px; }
+.ct-src + .ct-when::before, .ct-when + .ct-when::before { content: "·"; margin-right: 6px; }
 .ct-more { align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--ct-line); background: transparent; font: inherit; cursor: pointer; }
 .ct-more::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .ct-more:hover { background: rgba(69, 71, 90, .35); }

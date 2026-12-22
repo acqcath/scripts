@@ -490,7 +490,18 @@ export const commentCut = (text, forum = true) => {
   const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
   return { n, len: m[0].length };
 };
-export const commentLabel = (n) => `${shortCount(n)} comment${+n === 1 ? "" : "s"}`;
+// task 167: a count set off by separators anywhere else in a forum result's text ("Text ... · 84 comments",
+// "84 comments · 3 yr ago" at the end): the count, where it starts and how many characters to cut (one separator
+// with it). Running text ("We found 5 comments") is not a count. -> null
+export const commentAny = (text) => {
+  const s = String(text || "");
+  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$))/i.exec(s);
+  if (!m) return null;
+  const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
+  return Number.isFinite(n) ? { n, at: m.index, len: m[0].length } : null;
+};
+// task 167 (Alex 2026-12-22): the source line ends "· 84 replies", one word for every forum
+export const commentLabel = (n) => `${shortCount(n)} repl${+n === 1 ? "y" : "ies"}`;
 // A paper's year and citations ("2019 · 1.2k cit."), either left off when unknown
 export const sciBits = (s) => (s ? [s.y ? String(s.y) : "", s.c != null ? `${shortCount(s.c)} cit.` : ""].filter(Boolean).join(" · ") : "");
 // ===== Dates in words: one section for every card and row (audit U6) =====
