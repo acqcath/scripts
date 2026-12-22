@@ -23,7 +23,7 @@
    Removed as redundant: List price + Launch price (-> Price), Built (= Opened), Founders (CEO + Founded cover it), Running time (-> Length), Developer/Manufacturer (-> Made by), app + language folded into software, Discontinued/Predecessor/Successor (not glance facts).
    (d) A kind's card shows only when the page-1 results clearly agree on the thing and its kind (most of the top 5 are about that same thing; titles/JSON-LD) AND the search names it (core namesIt); not clear -> the AI answer (task 42), never a guess.
    (e) Filled from structured data first (page JSON-LD/Wikidata), then the model reading the top results with every value checked against a page; may arrive after the results; failed sources retried with backoff; if both fail the slot shows the AI answer, so it is never empty and never another thing. Test: dbr10 and dbr12 show the same fields; the perfume search shows a product card; "golden gate height" leads with the height; a recorded set of 30 searches gets zero cards about another thing.
-32. [claimed 2026-12-22 01:50:27] [small] [area: pcjob] (parse check: `sh pscheck.sh`, task 138) Leftover of
+32. [claimed 2026-12-22 08:05:43] [small] [area: pcjob] (parse check: `sh pscheck.sh`, task 138) Leftover of
    task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
    there and in setup-autoupdate.ps1 that say notes show on degoog's page.
