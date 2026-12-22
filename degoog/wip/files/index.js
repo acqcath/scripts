@@ -9006,7 +9006,7 @@ export const smDrops = (q, w, text) => {
 };
 const smPut = (m, q, w, x) => {
   const o = SM.out[m] || (SM.out[m] = {}), e = o[q] || (o[q] = {});
-  e[w] = x.why ? { err: x.why } : { t: x.a, f: x.f, g: x.g, n: x.t, ...(x.rc ? { rc: x.rc } : {}), d: smDrops(q, w, x.a) };
+  e[w] = x.why ? { err: x.why } : { t: x.a, f: x.f > 0 ? x.f : null, g: x.g > 0 ? x.g : null, n: x.t > 0 ? x.t : null, ...(x.rc ? { rc: x.rc } : {}), d: smDrops(q, w, x.a) };
   smSave();
 };
 // a candidate that is up (called by l134Model): asks what is missing. stop() -> why to stop now, "" to go on.

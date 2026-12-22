@@ -16,6 +16,8 @@ def sets(posts):
         if len(p) == of: return json.loads(gzip.decompress(base64.b64decode("".join(p[i] for i in range(1, of + 1)))))
     return None
 
+def ms(v): return f"{v} ms" if v else "unknown"
+
 def show(d, word=""):
     L = [f"samples {d['at'][:16]} UTC, {d['st']}; now = {d['now']}"]
     for q in d["qs"]:
@@ -28,7 +30,7 @@ def show(d, word=""):
                 x = (o.get(q) or {}).get(w)
                 if not x: continue
                 if x.get("err"): L.append(f"- {m} {w}: ERROR {x['err']}"); continue
-                L.append(f"- {m} {w} (first {x.get('f')} ms, total {x.get('g')} ms{', thought ' + str(x['rc']) + ' chars' if x.get('rc') else ''}):")
+                L.append(f"- {m} {w} (first {ms(x.get('f'))}, total {ms(x.get('g'))}{', thought ' + str(x['rc']) + ' chars' if x.get('rc') else ''}):")
                 L += ["    " + t for t in (x["t"].strip() or "(empty)").splitlines()] + ["    dropped: " + t for t in x.get("d") or []]
     return "\n".join(L)
 
