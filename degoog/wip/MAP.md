@@ -702,7 +702,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/yt` :597
   - route `/hd` :607
 
-## server/13-eval.js (215 lines)
+## server/13-eval.js (218 lines)
   - `_evalUrls` :23
   - `evalFile` :27
   - `evalAuc` :32
@@ -727,8 +727,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `evalStatus` :202
 - **F3: the cuts, from the eval (the model in use, calibrated on public labeled data)** :204
   - `foldLine` :209
-  - `kindCut` :210
-  - `kindYes` :213
+  - `weakLine` :212
+  - `kindCut` :213
+  - `kindYes` :216
 
 ## server/14-etrial.js (34 lines)
   - `_setEtrDegoog` :6
@@ -1012,40 +1013,42 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :286
   - `junk` :299
 
-## page/02-list.js (656 lines)
+## page/02-list.js (678 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
   - `takeSites` :21
-  - `sitePrefs` :31
-  - `tabPass` :38
-  - `ufNew` :78
-  - `ufFlag` :80
-  - `ufAdd` :81
-  - `ufRow` :82
-  - `ufCheck` :111
-  - `aiAbout` :133
-  - `aiKeep` :138
-  - `relLate` :145
-  - `relPass` :159
-  - `forumPass` :225
-  - `forumLab` :254
-  - `listPass` :260
-  - `siteBox` :310
-  - `foldPass` :333
-  - `canHD` :399
-  - `sizeHint` :411
-  - `lowres` :419
-  - `hdImg` :420
-  - `newsPic` :468
-  - `picKey` :487
-  - `hang` :499
-  - `row` :510
-- **Reply counts on forum rows (task 167, server/23-cc)** :611
-  - `comPut` :615
-  - `ccWant` :630
-  - `ccAsk` :635
-  - `aiImg` :655
+  - `sitePrefs` :32
+  - `tabPass` :39
+  - `ufNew` :79
+  - `ufFlag` :81
+  - `ufAdd` :82
+  - `ufRow` :83
+  - `ufCheck` :112
+  - `aiAbout` :134
+  - `aiKeep` :139
+  - `aiWeak` :141
+  - `rpNew` :143
+  - `relLate` :150
+  - `relPass` :164
+  - `forumPass` :247
+  - `forumLab` :276
+  - `listPass` :282
+  - `siteBox` :332
+  - `foldPass` :355
+  - `canHD` :421
+  - `sizeHint` :433
+  - `lowres` :441
+  - `hdImg` :442
+  - `newsPic` :490
+  - `picKey` :509
+  - `hang` :521
+  - `row` :532
+- **Reply counts on forum rows (task 167, server/23-cc)** :633
+  - `comPut` :637
+  - `ccWant` :652
+  - `ccAsk` :657
+  - `aiImg` :677
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -1399,7 +1402,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :122
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :150
 
-## core.js (873 lines)
+## core.js (893 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1505,25 +1508,27 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `mediaWeakFold` :706
   - `topicToks` :712
   - `topicOf` :713
-  - `redditTitle` :730
-  - `fixQuotes` :741
-  - `tidyTitle` :748
-  - `fmtShares` :762
-  - `boxWorth` :763
-  - `blockPick` :772
-  - `boxSpot` :786
-  - `boxAt` :787
-  - `blockGo` :793
-  - `threadKey` :799
-  - `forumsAsked` :811
-  - `blockShare` :818
-- **M4: answer shape and contested check, from the needs call** :819
-  - `shapePick` :821
-  - `prodShow` :830
-  - `resultsSubject` :835
-  - `cardOff` :850
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :856
-  - `aiSize` :866
+  - `mainTopic` :729
+  - `relThin` :738
+  - `redditTitle` :750
+  - `fixQuotes` :761
+  - `tidyTitle` :768
+  - `fmtShares` :782
+  - `boxWorth` :783
+  - `blockPick` :792
+  - `boxSpot` :806
+  - `boxAt` :807
+  - `blockGo` :813
+  - `threadKey` :819
+  - `forumsAsked` :831
+  - `blockShare` :838
+- **M4: answer shape and contested check, from the needs call** :839
+  - `shapePick` :841
+  - `prodShow` :850
+  - `resultsSubject` :855
+  - `cardOff` :870
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :876
+  - `aiSize` :886
 
 ## answers/01-math.js (102 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3

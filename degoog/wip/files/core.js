@@ -722,6 +722,26 @@ export const topicOf = (rel, words) => {
   const titled = new Set([...dt].filter(([t, n]) => n >= 2 && topic.has(t)).map(([t]) => t));
   return (r) => { const hits = [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))].filter((t) => topic.has(t)); return hits.length >= 2 && hits.some((t) => titled.has(t)); };
 };
+// Task 161: no result holds the search's word (joined or misspelled, understood by the engine alone), so the results
+// say what the search is about: a word over half of them share (seat / seats = one word; at least 3 results) is the
+// topic, and a result with any such word is on it. null = no shared topic: nothing can be judged, all stay.
+// Over half, not topicOf's 15%: a few unrelated pages of one kind among the results would make their own topic.
+export const mainTopic = (rs) => {
+  const sets = rs.map((r) => [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))]);
+  const need = Math.max(3, Math.floor(rs.length / 2) + 1);
+  const topic = [...new Set(sets.flat())].filter((t) => { let n = 0; for (const s of sets) if (s.some((x) => relHit(t, x))) n++; return n >= need; });
+  return topic.length ? (r) => topicToks(`${r.title} ${r.snippet || ""}`).some((x) => topic.some((t) => relHit(t, x))) : null;
+};
+// Task 161: a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
+// under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
+// writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
+export const relThin = (q, text) => {
+  const all = relToks(q), words = relWords(q).filter((w) => all.includes(w));
+  if (words.length < 3) return false;
+  const toks = [...new Set(relToks(text))];
+  const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
+  return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
+};
 // Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
 // "r/x - T", "T | Reddit", "T (r/x)". Reddit's own page names ("Reddit - Dive into anything") give title "" (the

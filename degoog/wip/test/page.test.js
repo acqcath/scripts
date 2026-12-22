@@ -2044,3 +2044,34 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
   await new Promise((x) => setTimeout(x, 10));
   expect(w.classList.contains("ct-aiw-fit")).toBe(true);
 });
+
+// Task 161: when no result holds the search's word the results decide (off their shared topic AND scored low folds);
+// a page on one word of a 3+ word search folds when it also scores low; never on score alone
+{
+  const store = (weak = 0.08) => ({ "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true }, fold: 0.0011, weak }) });
+  const go = async (q, rows, st = store()) => {
+    const res = rows.map(([title, snippet], i) => ({ title, snippet, url: `https://s${i}.example/p${i}`, sources: ["bing"] }));
+    const aiw = rows.map((r, i) => [`s${i}.example/p${i}`, { p: r[2], best: null }]).filter((x) => x[1].p != null);
+    const { items, errors } = await run(q, { res, store: st, aiw });
+    expect(errors).toEqual([]);
+    return items.map((el, i) => (el.dataset.ctUnrel ? i : -1)).filter((i) => i >= 0);
+  };
+  const bench = (i, p) => [`Garden bench model ${i}`, `Wooden garden bench number ${i}, seats two.`, p], odd = (i, p) => [`Casino bonus ${i}`, `Spin the casino slots, offer ${i}.`, p];
+  const joined = [bench(1, 0.83), odd(1, 0.003), bench(2, 0.4), odd(2, 0.004), bench(3, 0.045), odd(3, 0.005), bench(4, 0.2), odd(4, 0.003), bench(5, 0.6), bench(6, 0.3)];
+  test("page task 161: a joined word no result holds: off the shared topic and low folds, the rest stays", async () => {
+    expect(await go("gardnbench", joined)).toEqual([1, 3, 5, 7]);
+    expect(await go("gardnbench", joined.map((r) => [r[0], r[1], r[0].startsWith("Casino") ? 0.5 : 0.01]))).toEqual([]); // off topic but not low, low but on topic: stay
+    expect(await go("gardnbench", joined.map((r) => [r[0], r[1], null]))).toEqual([]); // no scores: stay
+    expect(await go("gardnbench", joined, store(null))).toEqual([]); // no line known: stay
+  });
+  test("page task 161: no shared topic keeps all", async () => {
+    const mixed = ["Harbor lights", "Violin lessons", "Tomato seeds", "Winter tires", "Chess openings", "Marble floors"].map((t) => [t, "", 0.002]);
+    expect(await go("qzorvexil", mixed)).toEqual([]);
+  });
+  test("page task 161: a page on one word of a 3-word search folds when low; a right page scored as low stays", async () => {
+    const shop = (i, p) => [`Walnut desk organizer ${i}`, `Handmade walnut desk organizer, tray ${i}.`, p];
+    const wiki = (p) => ["Walnut - Encyclopedia", "The walnut is the seed of a tree; handmade tray wood.", p];
+    expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.002), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([1]);
+    expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.4), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([]);
+  });
+}
