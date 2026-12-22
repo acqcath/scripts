@@ -33,6 +33,11 @@ Also seen: metasearch dies by blocked engines and by weak engines let into the t
 **Startpage is not pure Google:** it says it submits to Google and Bing ([source](https://www.ssdnodes.com/learn/searxng-vs-startpage-vs-duckduckgo)); one outside test
 of 20 searches found 81% of its results from sites Google itself ranked (same exact page: 58%) ([test](https://www.patharoundtheworld.com/startpage-review/)). degoog's code treats every Startpage position as Google's.
 
+Last researcher in (spam and quality, read pages): ignored or rewritten words were its most repeated complaint too (8+), then copies and
+scrapers (5+), spammed or auto-translated forum pages (5+; Reddit's carry `?tl=` in the address: same thread, fold to the original), stale or fake
+dates (4). One report says signed-out Google stops after 3 pages since about 16 Dec 2026 ([source](https://www.androidheadlines.com/2026/12/google-limits-signed-out-search-results-three-pages.html)):
+check whether Startpage's depth, so endless scroll, changed.
+
 ## Theory that decides the design
 - Models can't be trusted with "not": NevIR (random = 25%) most embeddings 6-23% (one 39%), 1.5-3B list-ranking models 11-26% (7B up to 46%), the better rerankers 43-65% ([paper](https://arxiv.org/html/2502.13506v3)). => exclusions, codes, versions are checked by plain code.
 - Always asking several wordings hurt: Hit@10 51 -> 44-48% and +0.89 s ([paper](https://arxiv.org/html/2603.02153v1)); model expansion cost up to 14 points for one vector retriever on subjects the model did not know, while keyword search mostly still gained ([paper](https://arxiv.org/html/2505.12694v1)); yet rewriting helped most where the first try found nothing ([Taobao](https://arxiv.org/html/2311.03758v3)). => a second try only after a proven miss.
