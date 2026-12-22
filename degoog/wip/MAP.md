@@ -546,7 +546,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :168
   - `aiwStatus` :175
 
-## server/11-rank.js (776 lines)
+## server/11-rank.js (749 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -568,57 +568,55 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rankSample` :136
   - `rankWait` :137
   - `dictDrop` :141
-  - `qOnlyDrop` :155
-  - `answerFirst` :161
-  - `globalThis.__ctResults` :173
-- **Video channels (v164)** :246
-  - `ytId` :254
-  - `chOf` :264
-  - `chWith` :277
-  - `chFor` :288
-- **Thin Web results look wider (v160)** :294
-  - `relaxQ` :303
-  - `aiOnTopic` :311
-  - `widen` :312
-- **Google's order leads (v153)** :342
-  - `queryIntent` :372
-  - `leadHost` :381
-  - `engPos` :382
-  - `siteName` :384
-  - `leadScore` :385
-  - `googleLead` :423
-  - `logit` :442
-  - `relLead` :443
-  - `leadStatus` :465
-- **Engine health from your own searches (v152)** :467
-  - `engFailing` :473
-  - `engAdd` :474
-  - `engStatus` :488
-  - `ctResults` :494
-  - `siteOf` :506
-  - `onSite` :507
-  - `wikiSearch` :508
-  - `siteOnly` :514
-  - `ctResults0` :533
-  - `meanDrop` :599
-  - `meanCut` :612
-  - `kpMake` :621
-  - `kpbPut` :631
-  - `kpbPend` :636
-  - `kpbOpen` :641
-  - `kpBundle` :644
-  - `meanSeed` :655
-  - `meanKey` :656
-  - `meanFor` :657
-  - `meanQual` :672
-  - `globalThis.__ctQ` :686
-  - `globalThis.__ctPre` :689
-  - `fixWith` :705
-  - `prbPut` :717
-  - `prodBundle` :718
-  - `prodWith` :723
-  - `relBundle` :737
-  - `rankPart` :743
+  - `qOnlyDrop` :156
+  - `answerFirst` :162
+  - `globalThis.__ctResults` :174
+- **Video channels (v164)** :247
+  - `ytId` :255
+  - `chOf` :265
+  - `chWith` :278
+  - `chFor` :289
+- **Thin Web results look wider (v160)** :295
+  - `relaxQ` :304
+  - `aiOnTopic` :312
+  - `widen` :313
+- **Google's order leads (v153)** :343
+  - `queryIntent` :373
+  - `leadHost` :382
+  - `engPos` :383
+  - `siteName` :385
+  - `leadScore` :386
+  - `googleLead` :424
+  - `leadStatus` :438
+- **Engine health from your own searches (v152)** :440
+  - `engFailing` :446
+  - `engAdd` :447
+  - `engStatus` :461
+  - `ctResults` :467
+  - `siteOf` :479
+  - `onSite` :480
+  - `wikiSearch` :481
+  - `siteOnly` :487
+  - `ctResults0` :506
+  - `meanDrop` :572
+  - `meanCut` :585
+  - `kpMake` :594
+  - `kpbPut` :604
+  - `kpbPend` :609
+  - `kpbOpen` :614
+  - `kpBundle` :617
+  - `meanSeed` :628
+  - `meanKey` :629
+  - `meanFor` :630
+  - `meanQual` :645
+  - `globalThis.__ctQ` :659
+  - `globalThis.__ctPre` :662
+  - `fixWith` :678
+  - `prbPut` :690
+  - `prodBundle` :691
+  - `prodWith` :696
+  - `relBundle` :710
+  - `rankPart` :716
 
 ## server/12-feed.js (153 lines)
 - **Status feed (v106)** :2
@@ -748,7 +746,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (237 lines)
+## server/16-probe.js (143 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -763,18 +761,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `prSleep` :51
   - `prIdle` :52
   - `measTypo` :81
-  - `relOrders` :138
-  - `measRel` :149
-  - `measNew` :165
-  - `_measReset` :167
-  - `measPut` :168
-  - `measSearch` :169
-  - `measRun` :174
-  - `measStatus` :198
-  - `m89Status` :204
-  - `probeKick` :213
-  - `progStatus` :221
-  - `probeStatus` :236
+  - `measNew` :87
+  - `_measReset` :89
+  - `measPut` :90
+  - `measSearch` :91
+  - `measRun` :96
+  - `measStatus` :113
+  - `probeKick` :119
+  - `progStatus` :127
+  - `probeStatus` :142
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
