@@ -18,10 +18,12 @@ echo "ct-vision ready: $TAG"
 # v367 (task 135, GATE.md v367): task 134 STEP 1's llama.cpp probe (server/21-llm134.js), a background loop of its own beside
 # the one below (task 95's), own container ct-llm-probe134 (the plugin runs it only when task 95's run is not running).
 # Files P.*: want.<m> ("repo pattern" lines) + args.<m> -> ready.<m> (first .gguf, every part downloaded) | err.<m> -> go
-# ("run m", chat parked) -> up ("run ok|fail ...") -> end (run) -> mem ("run vramMiB ramMiB", peaks while it ran) -> done.
+# ("run m", chat parked) -> up ("run ok|fail ...") -> end (run) -> mem ("run vramMiB ramMiB", peaks while it ran)
+# -> alldone (v391, task 154: the samples too; an older `done` meant the 20 prompts only).
 # beat: touched every minute by the loop (the plugin parks the chat model only while it is fresh: task 101).
 # Pid of the subshell itself ($! below; $$ inside it was setup.sh's, so an older loop was never stopped: task 101).
 [ -f /tmp/ct-llm-probe134.pid ] && kill "$(cat /tmp/ct-llm-probe134.pid)" 2>/dev/null
+docker rm -f ct-llm-probe134 >/dev/null 2>&1 || true # one an older loop left running
 (
 set +e
 IMG=ghcr.io/ggml-org/llama.cpp:server-cuda-b12855
@@ -30,7 +32,7 @@ P=/app/data/plugins/clean-titles/llm-probe-134
 dg() { c=$(docker ps -q --filter volume=/app/data | head -n 1); [ -n "$c" ] && docker exec -i "$c" sh -c "$1"; }
 get() { dg "cat $P.$1 2>/dev/null" 2>/dev/null; }
 put() { printf '%s\n' "$2" | dg "cat > $P.$1"; }
-[ -n "$(get done)" ] && exit 0
+[ -n "$(get alldone)" ] && exit 0
 dl() {
   docker run --rm -e R="$1" -e PAT="$2" --entrypoint sh -v ct-llm-cache:/models "$IMG" -c '
     cd /models || exit 1
@@ -40,7 +42,7 @@ dl() {
     echo "FIRST $(echo "$L" | head -n 1)"' 2>/dev/null | sed -n 's/^FIRST //p'
 }
 k=0; w=""
-while [ $k -lt 2880 ]; do w=$(get want.inkling2mini); [ -n "$w" ] && break; [ -n "$(get done)" ] && exit 0; k=$((k + 1)); sleep 60; done
+while [ $k -lt 2880 ]; do w=$(get want.inkling2mini); [ -n "$w" ] && break; [ -n "$(get alldone)" ] && exit 0; k=$((k + 1)); sleep 60; done
 [ -n "$w" ] || exit 0
 docker pull -q "$IMG" >/dev/null 2>&1 || { put err.inkling2mini "pull $IMG failed"; put err.qwen4-35b-a3b "pull $IMG failed"; exit 0; }
 for m in inkling2mini qwen4-35b-a3b; do
@@ -54,10 +56,10 @@ for m in inkling2mini qwen4-35b-a3b; do
 done
 last=""; k=0
 while [ $k -lt 34560 ]; do
-  [ -n "$(get done)" ] && break
+  [ -n "$(get alldone)" ] && break
   [ $((k % 12)) -eq 0 ] && put beat "$k"
   g=$(get go)
-  if [ -n "$g" ] && [ "$g" != "$last" ]; then
+  if [ -n "$g" ] && [ "$g" != "$last" ] && [ "$(get end)" != "${g%% *}" ]; then # an ended run is never started (v391)
     last=$g; id=${g%% *}; m=${g#* }; st="fail"
     F=$(get ready.$m | head -n 1); A=$(get args.$m)
     for im in "$IMG" "$IMG13"; do
@@ -67,6 +69,7 @@ while [ $k -lt 34560 ]; do
       j=0
       while [ $j -lt 450 ]; do
         docker logs ct-llm-probe134 2>&1 | grep -q "server is listening" && { st="ok $im"; break; }
+        [ "$(get end)" = "$id" ] && { st="fail ended"; break 2; } # a search came while it loaded
         [ "$(docker inspect -f '{{.State.Running}}' ct-llm-probe134 2>/dev/null)" = "true" ] || break
         j=$((j + 1)); sleep 2
       done

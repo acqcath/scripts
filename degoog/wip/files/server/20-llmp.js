@@ -64,11 +64,10 @@ const llpHf = async (r) => {
   return { g: m.gen, t: m.toks, f: m.first, ...llpCheck(r, a) };
 };
 // 3. one prompt on the llama.cpp server: g = request to last token (prompt + writing, like HF's gen), t = tokens,
-// f = ms to the first words, dec = its own decode tokens/s
-export const llpLl = async (r, url = LLP_URL) => {
-  const { msgs, n } = aiwMsgs(llpJob(r));
+// f = ms to the first words, dec = its own decode tokens/s, a = the text, rc = characters it spent thinking (task 154)
+export const llpAsk = async (url, msgs, n) => {
   const t0 = Date.now();
-  let first = 0, a = "", tm = null, chunks = 0, buf = "";
+  let first = 0, a = "", tm = null, chunks = 0, rc = 0, buf = "";
   const res = await fetch(`${url}/v1/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: n, temperature: 0, stream: true, chat_template_kwargs: { enable_thinking: false } }), signal: AbortSignal.timeout(180000) });
   if (!res.ok || !res.body) return { why: `http ${res.status}` };
   const rd = res.body.getReader(), dec = new TextDecoder();
@@ -82,13 +81,18 @@ export const llpLl = async (r, url = LLP_URL) => {
       const d = line.slice(5).trim();
       if (d === "[DONE]") continue;
       let j = null; try { j = JSON.parse(d); } catch { continue; }
-      const c = j && j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+      const dl = (j && j.choices && j.choices[0] && j.choices[0].delta) || {}, c = dl.content;
+      if (dl.reasoning_content) rc += dl.reasoning_content.length;
       if (c) { if (!first) first = Date.now() - t0; a += c; chunks++; }
       if (j && j.timings) tm = j.timings;
     }
   }
   const g = Date.now() - t0;
-  return { g, t: (tm && tm.predicted_n) || chunks, f: first, dec: tm && tm.predicted_per_second ? Math.round(tm.predicted_per_second) : null, ...llpCheck(r, a) };
+  return { g, t: (tm && tm.predicted_n) || chunks, f: first, dec: tm && tm.predicted_per_second ? Math.round(tm.predicted_per_second) : null, a, rc };
+};
+export const llpLl = async (r, url = LLP_URL) => {
+  const { msgs, n } = aiwMsgs(llpJob(r)), { a, rc, ...x } = await llpAsk(url, msgs, n);
+  return x.why ? x : { ...x, ...llpCheck(r, a) };
 };
 const llpSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 const llpIdle = (ms) => !SEO_BUSY && Date.now() - LAST_SEARCH >= ms;
