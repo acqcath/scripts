@@ -7464,7 +7464,7 @@ export const routes = [
       }
       const sites = sitesFromLists(block, score);
       mirrorTo(sites);
-      return jsonOut({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus()), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine() });
+      return jsonOut({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus()), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine(), weak: weakLine() });
     },
   },
   {
@@ -8111,6 +8111,9 @@ export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EV
 // The relevance fold line (page FOLD via /sites, server/11 aiOnTopic): a result the answer AI scores at or below it is
 // folded as not about the search; null (no eval yet, or no mostly-off block) = the AI folds nothing
 export const foldLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.fold === "number" ? r.fold : null; };
+// Task 161: the line that splits on from off topic best on the same labels (highest F1). A score under it is a weak sign,
+// never a verdict: the page folds on it only together with a second sign (page/02 relPass). null = not known, no fold
+export const weakLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.bestCut === "number" ? r.bestCut : null; };
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
 // v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
 // rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.

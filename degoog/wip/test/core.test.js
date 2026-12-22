@@ -578,3 +578,19 @@ test("task 140 (b): one Reddit title rule for every tab; cut-off quotes go, inch
   expect(C.fixQuotes('Dell 27" monitor review')).toBe('Dell 27" monitor review');
   expect(C.fixQuotes('"Quoted" title')).toBe('"Quoted" title');
 });
+
+test("task 161: mainTopic = what over half of the results share; relThin = under half of a 3+ word search", async () => {
+  const { mainTopic, relThin } = await import("../files/core.js");
+  const good = (i) => ({ title: `Garden bench ${i}`, snippet: "Wooden benches for the garden." }), odd = (i) => ({ title: `Casino bonus ${i}`, snippet: "Spin casino slots." });
+  const on = mainTopic([good(1), odd(1), good(2), odd(2), good(3), odd(3), good(4), odd(4), good(5), good(6)]);
+  expect(on(good(9))).toBe(true);
+  expect(on({ title: "Benches on sale", snippet: "" })).toBe(true);
+  expect(on(odd(9))).toBe(false); // 4 of 10 share "casino": not the topic
+  expect(mainTopic(["Alpha one", "Bravo two", "Delta four", "Gamma five"].map((title) => ({ title })))).toBeNull();
+  expect(mainTopic([])).toBeNull();
+  expect(relThin("walnut desk organizer", "Walnut - Wikipedia. A walnut is the seed of a tree")).toBe(true);
+  expect(relThin("walnut desk organizer", "Desk organizer in oak")).toBe(false);
+  expect(relThin("walnut desk", "Walnut")).toBe(false); // two words: one of them is half
+  expect(relThin("mount dbr 12 pole", "DBR12 speaker pole")).toBe(false);
+  expect(relThin("best air fryer basket", "Airfryer liners")).toBe(false);
+});

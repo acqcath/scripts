@@ -424,7 +424,7 @@ Saved next to this file as degoog/wip/sweep.patch (byte-for-byte from the page).
 - Engine returns nothing or fails: Ask again with a longer limit; then take that kind from the other engines and the Web results (video pages, forum threads, news sites, paper sites).
 - Still nothing of that kind: The Web results for the search, in the Web row layout. Never "no results".
 - Only a few results: Show them; folded row at the bottom with one tap to restore.
-- Everything looks off-topic: A batch never folds all of its results (built).
+- Everything looks off-topic: A batch never folds all of its results (built). When no result holds the search's word, the topic over half of them share decides: off it and scored low folds; no shared topic = all stay (v412).
 - Typo: Same "Showing … / search instead" line, same spot, every tab.
   - How it decides (v277, task 73 "best of the best"): sure = fixed before searching with the one-tap undo line;
     unsure = searched as typed + Did you mean; a word the web knows as typed is never changed. Opinions, in order:
