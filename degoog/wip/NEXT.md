@@ -7,7 +7,7 @@
 ## Needs Alex (pertinent items not yet relayed/done; only the control chat deletes a line; format in /CLAUDE.md)
 ## Answers for Alex (questions Alex asked in ⚑ notes; the control chat answers each on Alex's next message there, then deletes it)
 ## Brainstorm for Alex (⚑ notes Alex marked brainstorm; the control chat brings up EVERY line on Alex's next message there, talks it through, then turns the outcome into a task or deletes the line)
-- 2026-12-22 (control chat has these 14 reports; reports chat: don't add them again) A. TOP BOX, ⚑ 1797732867138 1797733371038 1797750295157 1797805769514 1797825282236: AI answers bad or make no sense; box looks unprofessional; no visible 'AI loading', card and AI should look like one thing; maybe no box where it can't help, keep it for simple searches; lists in the box broken; text overlaps Show more. Alex asked to SEE DESIGNS before anything is built.
+- 2026-12-22 (control chat has these 14 reports; reports chat: don't add them again) A. TOP BOX, ⚑ 1797732867138 1797733371038 1797750295157 1797805769514 1797825282236: AI answers bad or make no sense; box looks unprofessional; no visible 'AI loading', card and AI should look like one thing; lists in the box broken; text overlaps Show more. Alex asked to SEE DESIGNS before anything is built. DECIDED 2026-12-22: always a box, card first when right and good, else AI ready in the background (SNIPPETS.md same date). OPEN: the bar a card must pass, the checks ahead of time, which kinds go, designs. Task 21 waits on this.
 - 2026-12-22 B. ONE READING OF THE SEARCH, ⚑ 1797749022893 1797805864517 1797805914943: other pills' results still show (v377 drop misses some); box not aligned with the pill; Images and every tab must match the pill.
 - 2026-12-22 C. RESULT ORDER, ⚑ 1797733403419 1797814261420 1797712929253: not comfortable with reddit always first; encyclopedia pages on complex or shopping searches; irrelevant porn on a rare word ('investigate cause'; safe search stays off by Alex's rule, so relevance only).
 - 2026-12-22 D. AUTOCORRECT, ⚑ 1797743732691: should understand plurals, grammar forms, even grammar mistakes.
@@ -25,7 +25,7 @@
    task 31 (the note is already gone from degoog; nothing visible): in autoupdate-job.ps1 `Push-Needs` stop reading NEXT.md
    "## Needs Alex" (`$sec`, `$nl`, needs-next.txt, `next =` in needs.json; the server ignores it) and reword the comments
    there and in setup-autoupdate.ps1 that say notes show on degoog's page.
-21. [area: topbox] (control 2026-12-22: wait met, feed `fill` on <topic>-stats has n>=30 on structure 274, software 208, song 179, product 174, business 51, person 48, company 36, film 32, other 31) Top box: same fields for every search of a kind, step 2 (Alex,
+21. [area: topbox] [wait: the top-box brainstorm with Alex (its rule (a) would drop Price from products); when: manual] (control 2026-12-22: wait met, feed `fill` on <topic>-stats has n>=30 on structure 274, software 208, song 179, product 174, business 51, person 48, company 36, film 32, other 31) Top box: same fields for every search of a kind, step 2 (Alex,
    2026-12-07: "i want the same info for every search", "i want it immediately"). v220 built step 1 (QUICKSTART "Card
    fields"; GATE v220): CARD_KINDS, every source mapped into it, JSON-LD kind cards with the results, the model limited
    to a kind's fields. Left, by the numbers: (a) fill-rate rule: a field under ~70% in `s.<kind>` leaves its kind (or
