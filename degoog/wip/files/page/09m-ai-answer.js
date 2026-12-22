@@ -179,11 +179,14 @@ const aiwOn = (box, go = true) => {
   let tries = 0;
   w._go = () => { w._go = null; run(); };
   const run = () => {
+    w._go = null;
     w.classList.remove("ct-aiw-failed");
     tx.replaceChildren(...waitLines(sz.lines)); tx.classList.add("ct-aiw-wait");
     aiwAsk(w, tx, { q, r: topRes(6) }, done, () => {
       aiwFail(w, tx, () => { tries = 0; run(); });
-      if (tries++ < 4) setTimeout(() => { if (w.isConnected && w.classList.contains("ct-aiw-failed") && searchId() === w._key) run(); }, 15000);
+      // v404 (⚑ 1797711609111): switching to the AI again after a failure asks again (it used to show the old failure)
+      w._go = () => { w._go = null; tries = 0; run(); };
+      if (tries++ < 4) setTimeout(() => { if (w.isConnected && w.classList.contains("ct-aiw-failed") && searchId() === w._key && box.classList.contains("ct-aiw-on")) run(); }, 15000);
     });
   };
   w._key = searchId();

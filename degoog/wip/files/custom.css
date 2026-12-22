@@ -774,6 +774,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip-ai { position: relative; box-sizing: border-box; min-width: 84px; text-align: center; flex: none; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: var(--bg-light); color: var(--text-primary); font-size: 13px; line-height: 28px; cursor: pointer; white-space: nowrap; }
 .ct-snip-ai[aria-pressed="true"] { color: var(--text-link); }
 .ct-snip-ai::after { content: ""; position: absolute; inset: -8px; }
+/* v404: quick repeat taps on the answer boxes' controls are taps, never a double-tap zoom that eats the click (iOS) */
+.ct-snip-ai, .ct-aiw button, .ct-aiw input, #at-a-glance button { touch-action: manipulation; }
 .ct-info-n { font-weight: 600; text-decoration: none; }
 .ct-info-k { color: var(--text-secondary); }
 /* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
@@ -1429,6 +1431,8 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
    Hide AI, no sources shown. New words fade in one after another as the answer streams. */
 #at-a-glance > .ct-ans.ct-aiw-on { height: auto; overflow: visible; }
 #at-a-glance > .ct-ans.ct-aiw-on > .ct-snip { display: none; }
+/* v404 (⚑ 1797711609111): switched back to the card = the AI box goes with it (it stayed drawn under the card) */
+#at-a-glance > .ct-ans:not(.ct-aiw-on) > .ct-aiw { display: none; }
 #at-a-glance > .ct-ans.ct-aiw-on[data-kind="nosnip"] > .ct-ans-label { display: none; }
 .ct-aiw { box-sizing: border-box; padding: 14px 16px 8px; border-radius: 16px; background: color-mix(in srgb, var(--bg-light) 55%, transparent); color: var(--text-primary); }
 .ct-aiw-text { position: relative; font-size: 16px; line-height: 26px; min-height: calc(var(--ct-aiw-lines, 5) * 26px); max-height: calc(var(--ct-aiw-lines, 5) * 26px); overflow: hidden; overflow-wrap: anywhere; }

@@ -46,6 +46,22 @@ export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null
 // since (v323) = when the search started (epoch ms): among pri-0 asks the newest search goes first and stops an older one
 // already writing (why "Preempted": ask again, it waits behind the newer answer)
 // -> {ok: true, meta} at the end, or {ok: false, why, got} (got = some text already came: the caller keeps it)
+// v404 (⚑ 1797711609111, "doesnt load most of the time"): /chat answers 503 while its model loads (every ct-vision
+// start) or is parked for a llama.cpp probe; both asks of an answer hit it within a second, so the box said "Couldn't
+// write an answer yet" (feed spd.aiw.rw "http 503" 138 of 337 answers). visChatReady waits for the model instead
+// (a person's answer ends a park at once: the probes stop on that search) -> true once /chat can answer, false at ms.
+export const visChatReady = async (ms = 22000) => {
+  const end = Date.now() + ms;
+  for (let unparked = false; Date.now() < end;) {
+    let st = "";
+    try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(2000) }); if (r.ok) st = String((await r.json()).chat_state || ""); } catch {}
+    if (st === "ok") { visDownUntil = 0; return true; }
+    if (st === "parked" && !unparked) { unparked = true; try { await fetch(VIS + "/chat/park", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: 0 }), signal: AbortSignal.timeout(5000) }); } catch {} }
+    if (st.startsWith("none")) return false; // no chat model at all: waiting won't help
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+};
 export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000, since = null } = {}) => {
   if (Date.now() < visDownUntil) return { ok: false, why: "down", got: false };
   const ac = new AbortController();
