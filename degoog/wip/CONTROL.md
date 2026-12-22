@@ -14,8 +14,8 @@ A bare "status" gets only the link https://github.com/acqcath/scripts/blob/degoo
 ## The reply (a few lines)
 - Needs Alex: restate every line (an action = the bold last line). Delete a line only once done.
 - Answers for Alex: give each answer in plain words, then delete the line.
-- Brainstorm for Alex: bring up every line with its options and lean; once Alex decides, `lane.sh add` or drop it and
-  delete the line. Never built before Alex weighs in.
+- Brainstorm for Alex: talk each through in prose (data, trade-offs, new ideas), never tap questions; what Alex already
+  stated is a task. Decided: `lane.sh add` or drop, delete the line. Never built before Alex weighs in.
 - Since last control reply: each change Alex could see or feel, in plain words, and where to look; Alex's reply is the
   test, so turn it straight into a task. Never queue a data wait for something Alex can judge by looking.
 - Every running or queued task with ctl.sh's done-by ET; tasks finished or blocked since the last reply, one plain line each.
