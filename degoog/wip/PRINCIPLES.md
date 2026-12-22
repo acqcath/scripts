@@ -26,6 +26,7 @@ fixed number picked by hand.
 6. No dead ends: always a next step (more results, another meaning, the source, a way back).
 7. Fails gracefully: broken or empty -> quietly the next best thing, never an error, blank or junk.
 8. Honest: no fact, number or label it can't back up; a guess is never dressed up as certain.
+   No fallback numbers, ever (Alex 2026-12-21: "i dont want any fallback numbers at all. ever. i dont like lies like this whatsoever, it is far better to be honest that you do not know"): a value that isn't known shows as "unknown" or not at all, on degoog, in STATUS.md, in ctl.sh and in replies.
 9. Respects time: best thing first, no waiting or digging; anything that slows Alex down must be worth it.
 10. Good defaults: works well out of the box; settings are for taste, not for fixing bad behavior.
 11. Only clear wins (the rule itself: memory, degoog-design "no benign additions"): close call = no change; cutting
