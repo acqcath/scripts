@@ -4,6 +4,7 @@
 # Code, not a reminder: a release or merge that skips these is BLOCKED (exit 2; the reason goes back to Claude).
 #  1. Big work gate (the user, 2026-12-04): every degoog version release needs its line in degoog/wip/GATE.md first.
 #  2. Hand-off (QUICKSTART rule 000): one merged release per session; the next release is blocked until a new session.
+#     Not for the dg chat (Alex 2026-12-22: every permission lives there): ctl.sh marks its clone, a claimed task unmarks it.
 #  3. task 61 (control 2026-12-10: four releases merged without their code; task numbers collided three times): code
 #     reaches main only through release.sh (which refuses a PR without code), notes only through `lane.sh note`,
 #     tasks only through `lane.sh add`; a direct merge or push to main is BLOCKED, and so is a NEXT.md with a
@@ -74,7 +75,9 @@ if ver:
         block(f"BLOCKED: the GATE.md line for {ver} has an empty or '-' column; fill every column ('none: <why>' where nothing applies).")
 if pre_existing:
     sys.exit(0)  # release.sh refuses it itself (number taken); don't record or block
-if done and (ver not in done):
+gd = subprocess.run(['git', 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True).stdout.strip()
+dg = os.path.exists(os.path.join(gd, 'dg-chat')) and not os.path.exists(os.path.join(gd, 'lane-claim'))
+if done and (ver not in done) and not dg:
     block(f"BLOCKED: this session already released {done[-1]}. QUICKSTART rule 000: hand off now: open work + your Lane log line in NEXT.md (the PC job starts the next chats on its wake, the degoog control chat is the fallback; no create_trigger from a lane; see CLAUDE.md), don't release again here.")
 if ver and ver not in done:
     open(log, "a").write(ver + "\n")

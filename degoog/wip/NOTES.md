@@ -235,6 +235,7 @@ still installed. Uninstall = degoog's own API, one POST each, settings token fro
 (header x-settings-token): SearX `/api/compat/searx/uninstall {code}`, store `/api/store/uninstall {repoUrl, itemPath,
 type:"engine"}` (repoUrl/itemPath from data/repos.json `installed`). The auto-mode classifier refused it in both PC
 lane chats, so it needs a chat Alex approves it in.
+Alex 2026-12-22: remove them (task 178); no suggestions provider (none = most private); icons stay as they are.
 Autocomplete (degoog's own search box; Alex mostly types in the browser bar, which only uses it if its engine entry has
 the suggest URL): NONE installed, /api/suggest returns []. Store providers called directly, 10 typed prefixes each:
 Google 10/10, median 55 ms; Yahoo 10/10, 61 ms; DuckDuckGo 10/10, 91 ms (8 per answer); Qwant 10/10, 132 ms; Bing and

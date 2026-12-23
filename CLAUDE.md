@@ -9,7 +9,8 @@ degoog/ work: start with degoog/wip/QUICKSTART.md, then MAP.md line ranges. Rule
 (degoog/wip/hooks/guard.py, wired in .claude/settings.json):
 1. Big work gate (what is big and the steps: memory project-work): the version's GATE.md row, written before its
    release; release.sh is blocked until it is there (row format: GATE.md header).
-2. One merged release per session, then hand off (QUICKSTART rule 000); a second release is blocked. In the release PR,
+2. One merged release per session, then hand off (QUICKSTART rule 000); a second release is blocked. Only the dg chat
+   (it ran ctl.sh and holds no task) may release more than once. In the release PR,
    write open work into degoog/wip/NEXT.md AND append the Lane log line
    `- <UTC> task N: done vNNN ; next: <startable tasks or none>` (release.sh refuses without it). Only the control chat
    (degoog/wip/CONTROL.md) schedules: never create_trigger from a lane. The PC job starts the tasks named startable
