@@ -22,6 +22,7 @@ const etrDegoog = () => (_etrDg ||= (async () => {
         installItem: (u, p) => store[1].installItem(u, p, "engine"),
         uninstallItem: (u, p) => store[1].uninstallItem(u, p, "engine"),
         removeRepo: (u) => store[0].removeRepo(u),
+        compat: (l) => reg.compatLayer(l) || null, // task 178: a SearX engine's uninstall (server/14b), on or off
         installed: () => store[1].getInstalledItems(),
         setSettings: ps.setSettings,
         reload: () => rs.reloadSync("engine", "bust").catch(() => {}),

@@ -653,7 +653,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :150
   - `globalThis.__ctStatusSoon` :151
 
-## server/12-routes.js (715 lines)
+## server/12-routes.js (716 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -743,9 +743,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `kindCut` :213
   - `kindYes` :216
 
-## server/14-etrial.js (34 lines)
+## server/14-etrial.js (35 lines)
   - `_setEtrDegoog` :6
   - `etrDegoog` :7
+
+## server/14b-egone.js (63 lines)
+  - `_egSet` :17
+  - `egFile` :18
+  - `egId` :19
+  - `egStatus` :20
+  - `egRun` :25
 
 ## server/15-rk.js (98 lines)
   - `rkNew` :23
@@ -764,7 +771,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (149 lines)
+## server/16-probe.js (148 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -787,7 +794,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `measStatus` :115
   - `probeKick` :121
   - `progStatus` :129
-  - `probeStatus` :148
+  - `probeStatus` :147
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -855,39 +862,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctHedge` :49
   - `hedgeStatus` :50
 
-## server/20-llmp.js (77 lines)
-  - `llpBase` :8
-  - `llpLoad` :9
-  - `llpSave` :15
-  - `llpRec` :17
-  - `llpJob` :26
-  - `llpCheck` :28
-  - `llpAsk` :36
-  - `llpLl` :61
-  - `llpSleep` :65
-  - `llpIdle` :66
-  - `llpWaitIdle` :67
-  - `llpHealth` :68
-  - `llpSum` :69
+## server/20-llmp.js (78 lines)
+  - `llpOver` :8
+  - `llpBase` :11
+  - `llpLoad` :12
+  - `llpSave` :18
+  - `llpRec` :20
+  - `llpJob` :28
+  - `llpCheck` :30
+  - `llpAsk` :38
+  - `llpLl` :63
+  - `llpSleep` :67
+  - `llpIdle` :68
+  - `llpHealth` :69
+  - `llpSum` :70
 
-## server/21-llm134.js (171 lines)
-  - `_l134Set` :16
-  - `l134Base` :27
-  - `l134Read` :28
-  - `l134Write` :29
-  - `l134Beat` :30
-  - `l134Load` :31
-  - `l134Save` :46
-  - `l134Row` :47
-  - `l134Model` :49
-  - `l134Over` :105
-  - `l134Rest` :106
-  - `l134Run` :107
-  - `l134Kick` :125
-  - `l134Say` :132
-  - `l134Status` :160
-
-## server/21b-samples.js (211 lines)
+## server/21b-samples.js (194 lines)
   - `_smSet` :25
   - `smFile` :26
   - `smLoad` :27
@@ -904,16 +894,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smMsgs` :122
   - `smDrops` :129
   - `smPut` :134
-  - `smModel` :141
-  - `smBase` :157
-  - `smCount` :177
-  - `smFull` :178
-  - `smState` :180
-  - `smStatus` :186
-  - `smParts` :191
-  - `smPost` :198
+  - `smBase` :140
+  - `smCount` :160
+  - `smFull` :161
+  - `smState` :163
+  - `smStatus` :169
+  - `smParts` :174
+  - `smPost` :181
 
-## server/21c-reads.js (337 lines)
+## server/21c-reads.js (322 lines)
   - `rdParse` :224
   - `_rdSet` :235
   - `rdMsgs` :249
@@ -926,16 +915,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdWhy` :267
   - `rdUntil` :269
   - `rdPaused` :275
-  - `rdModel` :285
-  - `rdNorm` :301
-  - `rdScore` :303
-  - `rdRow` :310
-  - `rdMiss` :320
-  - `rdFull` :325
-  - `rdState` :327
-  - `rdStatus` :333
-  - `rdProg` :334
-  - `rdOut` :336
+  - `rdNorm` :286
+  - `rdScore` :288
+  - `rdRow` :295
+  - `rdMiss` :305
+  - `rdFull` :310
+  - `rdState` :312
+  - `rdStatus` :318
+  - `rdProg` :319
+  - `rdOut` :321
 
 ## server/21d-exam.js (296 lines)
   - `cxParse` :218
