@@ -214,8 +214,9 @@ const chat = (t, dir, text, o) => new Promise((done) => {
     "--permission-mode", (drill && t.mode) || "auto", "--permission-prompts", "none", "--tools", "Bash,Read,Edit,Write,Grep,Glob",
     "--max-turns", t.turns || "150", "--max-budget-usd", t.cap || "6", o.resume ? "--resume" : "--session-id", o.sid];
   // no GitHub access: no token, no credential helper, an empty gh sign-in (and a dead token, or gh would still look in the PC's keychain). It can change files; only this script can push.
-  const env = { ...E, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "credential.helper", GIT_CONFIG_VALUE_0: "", GIT_CONFIG_KEY_1: "credential.https://github.com.helper", GIT_CONFIG_VALUE_1: "", GH_CONFIG_DIR: path.join(cfg.home, "no-gh"), GH_TOKEN: "none" };
+  const env = { ...E, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "credential.helper", GIT_CONFIG_VALUE_0: "", GIT_CONFIG_KEY_1: "credential.https://github.com.helper", GIT_CONFIG_VALUE_1: "", GH_CONFIG_DIR: path.join(cfg.home, "no-gh") };
   for (const k of Object.keys(env)) if (/^(?:GH_|GITHUB_).*TOKEN$|^CTR_|^CT_/.test(k)) delete env[k];
+  env.GH_TOKEN = "none";
   if (drill && t.signout) env.CLAUDE_CONFIG_DIR = path.join(cfg.home, "no-claude");
   const p = spawn(cfg.claude, a, { cwd: dir, env, windowsHide: true, detached: !WIN, stdio: ["pipe", "pipe", "pipe"] });
   let out = "", err = "", over = 0;
