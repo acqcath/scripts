@@ -1,34 +1,37 @@
-# The one release route for degoog (replacement plan, step 1). A chat or the PC only opens a pull request from a branch
-# named task/... or system/...; this builds it on main as it is now, runs every check, gives it the next version number and
+# The one release route for degoog (replacement plan, step 1). A task's work is a pull request from a branch named task/...
+# or system/...; the dg chat or the PC's script then starts this for it:
+#   gh api -X POST repos/acqcath/scripts/actions/workflows/degoog-release.yml/dispatches -f ref=main -f 'inputs[pr]=N'
+# It builds the pull request on main as it is now, runs every check, gives it the next version number and
 # puts it on main. One at a time. It costs no tokens and nobody can skip it.
 #   Title: "fix: ..." / "add: ..." must bring a test that FAILS on main and passes on the branch; "tidy: ..." (removals,
 #   docs, renames) needs none.   A report fixed by it: "<id>": "next" in files/fixed.json (the number is filled in here).
 #   Result: merged = the PR gets "Released vNNN" and closes; refused = it stays open with the reason as a comment.
 #   task/... may not change the release machinery (LOCKED below); system/... may; .github changes never go through here.
-# pull_request_target = this file always comes from main, never from the branch it judges. The check job runs the
+# Started on request, from main only: this file never comes from the branch it judges (and GitHub has blocked
+# pull_request_target in public repos since 2026-12-02). The check job runs the
 # branch's code with a read-only token; the merge job holds the write token and runs none of the branch's code.
 name: degoog release
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr: { description: "Pull request number", required: true, type: string }
 concurrency: { group: degoog-release, queue: max }
 permissions: {}
 env:
-  HEAD: ${{ github.event.pull_request.head.sha }}
-  BRANCH: ${{ github.event.pull_request.head.ref }}
-  TITLE: ${{ github.event.pull_request.title }}
-  PR: ${{ github.event.pull_request.number }}
+  PR: ${{ inputs.pr }}
   LOCKED: ^(\.github/|\.claude/|CLAUDE\.md$|degoog/(autoupdate-job|pc-lib|setup-autoupdate)\.ps1$|degoog/wip/(check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|release\.sh|lane\.sh|hooks/))
 jobs:
   check:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.event.pull_request.head.ref, 'task/') || startsWith(github.event.pull_request.head.ref, 'system/'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions: { contents: read }
-    outputs: { v: "${{ steps.go.outputs.v }}", base: "${{ steps.go.outputs.base }}" }
+    permissions: { contents: read, pull-requests: read }
+    outputs: { v: "${{ steps.go.outputs.v }}", base: "${{ steps.go.outputs.base }}", branch: "${{ steps.go.outputs.branch }}", title: "${{ steps.go.outputs.title }}" }
     steps:
       - uses: actions/checkout@v7
         with: { ref: main, fetch-depth: 0, filter: "blob:none" }
+      - id: pr
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/pr.json"
       - id: go
         shell: bash
         run: |
@@ -37,6 +40,11 @@ jobs:
           die() { { echo "$1"; [ ! -s "$log" ] || { echo; tail -n 40 "$log" | cut -c1-240; }; } | tee "$out/why.txt"; exit 1; }
           trap '[ -s "$out/why.txt" ] || echo "stopped at line $LINENO of the check job (see its log)" > "$out/why.txt"' ERR
           git config --global user.name degoog-release; git config --global user.email degoog-release@users.noreply.github.com
+          pr() { jq -r "$1" "$RUNNER_TEMP/pr.json"; }
+          HEAD=$(pr .head.sha); BRANCH=$(pr .head.ref); TITLE=$(pr .title)
+          { echo "branch=$BRANCH"; echo "title=$TITLE"; } >> "$GITHUB_OUTPUT"
+          [ "$(pr '"\(.state) \(.base.ref) \(.head.repo.full_name)"')" = "open main $GITHUB_REPOSITORY" ] || die "Only an open pull request to main from this repository can be released."
+          case "$BRANCH" in task/*|system/*) ;; *) die "The branch must be named task/... or system/...";; esac
           case "$TITLE" in "fix: "*|"add: "*) test=1;; "tidy: "*) test=;; *) die 'The title must start with "fix: ", "add: " or "tidy: ".';; esac
           base=$(git rev-parse HEAD); echo "base=$base" >> "$GITHUB_OUTPUT"
           git fetch -q origin "$HEAD"
@@ -90,20 +98,22 @@ jobs:
           OK: ${{ needs.check.result }}
           V: ${{ needs.check.outputs.v }}
           BASE: ${{ needs.check.outputs.base }}
+          BRANCH: ${{ needs.check.outputs.branch }}
+          TITLE: ${{ needs.check.outputs.title }}
         run: |
           set -euo pipefail
-          out=$RUNNER_TEMP/out
+          out=$RUNNER_TEMP/out; touch "$out/why.txt"
           say() { gh pr comment "$PR" --body-file -; }
           no() { { echo "**Not released.** $1"; [ ! -s "$out/why.txt" ] || { echo; echo '```'; cat "$out/why.txt"; echo '```'; }; } | say; exit 1; }
           [ "$OK" = success ] || no ""
           moved=$(git diff --name-only "$BASE" HEAD | grep -v '\.md$' || true)
-          [ -z "$moved" ] || no "main changed meanwhile ($(echo $moved | cut -c1-300)). Close and reopen this to try again."
-          git apply --index "$out/change.patch" || no "main's notes changed in the same place meanwhile. Close and reopen this to try again."
+          [ -z "$moved" ] || no "main changed meanwhile ($(echo $moved | cut -c1-300)). Start it again."
+          git apply --index "$out/change.patch" || no "main's notes changed in the same place meanwhile. Start it again."
           lock=$LOCKED; case "$BRANCH" in system/*) lock='^\.github/';; esac
           bad=$(git diff --cached --name-only | grep -E "$lock" || true); [ -z "$bad" ] || no "The built change touches: $(echo $bad)"
           git config user.name degoog-release; git config user.email degoog-release@users.noreply.github.com
           git commit -q -m "$V: ${TITLE#*: } (#$PR)"
-          git push -q origin HEAD:main || no "The push to main was refused. Close and reopen this to try again."
+          git push -q origin HEAD:main || no "The push to main was refused. Start it again."
           curl -fsS -m 30 --retry 3 -d main https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q >/dev/null || echo "::warning::the PC was not woken; it installs $V at its next wake"
           echo "Released $V ($(git rev-parse --short HEAD))." | say
           gh pr close "$PR" --delete-branch
