@@ -71,7 +71,7 @@ export const signal = (st, expr) => {
   return op === ">=" ? Number(x) >= Number(v) : op === "=" ? String(x) === v.trim() : false;
 };
 const dayEnd = (d) => Date.parse(`${d}T23:59:00-05:00`);
-// one state per task from the log: new | running | held (usage: goes on by itself) | done | failed | needs
+// one state per task from the log: new | running | held (Claude's side, sign-in or GitHub away: goes on by itself) | done | failed | needs
 export const stateOf = (t, log) => {
   const rows = log.filter((r) => r.id === t.id && r.h === t.h), last = rows.at(-1);
   if (!last) return { st: "new" };
@@ -138,23 +138,59 @@ export const classify = (r) => {
   if (!j) return { ...base, out: "crash", why: `the chat ended with no result (exit ${r.code})${r.err ? `: ${short(r.err)}` : ""}` };
   const said = String(j.result || "") + (j.errors ? ` ${JSON.stringify(j.errors)}` : "");
   if (j.is_error) { // subtype still says "success" for these (trial 2026-12-22)
-    if (j.subtype === "error_max_turns") return { ...base, out: "failed", why: "it hit its turn limit" };
-    if (j.subtype === "error_max_budget_usd") return { ...base, out: "failed", why: "it hit its spend limit" };
-    if (USAGE.test(said)) return { ...base, out: "usage", why: short(said) };
-    if (SIGNIN.test(said)) return { ...base, out: "signin", why: short(said) };
-    return { ...base, out: "crash", why: short(said) || `error ${j.subtype}` };
+    if (j.subtype === "error_max_turns") return { ...base, answered: true, out: "failed", why: "it hit its turn limit" };
+    if (j.subtype === "error_max_budget_usd") return { ...base, answered: true, out: "failed", why: "it hit its spend limit" };
+    if (SIGNIN.test(said) && !USAGE.test(said)) return { ...base, out: "signin", why: short(said) };
+    return { ...base, out: "usage", why: short(said) || `Claude answered with an error (${j.subtype || "no words"})` }; // Claude's side: claudeSide()
   }
   const s = j.structured_output;
+  base.answered = true; // Claude itself worked: what follows is about the task
   if (!s) return { ...base, out: "crash", why: `it ended without its result form: ${short(said)}` };
   const got = { ...base, did: short(s.did, 600), found: String(s.found || ""), more: (s.more || []).map((x) => short(x, 400)), say: (s.say || []).map((x) => short(x, 400)) };
   return s.done ? { ...got, out: "claims" } : { ...got, out: "needs", why: short(s.needs || s.did || "it stopped without saying why") };
 };
-export const limitUntil = (t, now) => {
-  let m = String(t).match(/\|(\d{10})\b/), w = m ? m[1] * 1000 : 0;
-  if (!w && (m = String(t).match(/resets?\s+(?:at\s+)?(\d{1,2})(?::(\d\d))?\s*([ap]m)/i))) {
-    const d = new Date(now); d.setHours((m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0), Number(m[2] || 0), 0, 0); w = d.getTime(); if (w <= now) w += 24 * 60 * MIN;
+// when a limit ends, from Claude's own words: "resets 3:10pm (America/New_York)", "resets Dec 26, 9am (America/New_York)", "resets Dec 26 at
+// 9am", "|1767000000". The clock is the zone the message names (none named: New York, the PC's), never the machine's own: a date read
+// as the machine's zone, or not read at all, once made the PC try every hour and the status name a wrong time (2026-12-23).
+// { at, known }: no readable time = a retry in one hour, and known=false so the status says so.
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const zoneOk = (z) => { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch { return false; } };
+const wall = (ms, z) => { const o = {}; for (const p of new Intl.DateTimeFormat("en-US", { timeZone: z, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(ms)) o[p.type] = Number(p.value); return o; };
+// the moment that is y-mo-d h:mi on the clocks of zone z
+const atWall = (y, mo, d, h, mi, z) => {
+  const want = Date.UTC(y, mo, d, h, mi); let ms = want;
+  for (let i = 0; i < 3; i++) { const w = wall(ms, z); ms += want - Date.UTC(w.year, w.month - 1, w.day, w.hour % 24, w.minute, w.second); }
+  return ms;
+};
+export const limitEnd = (t, now) => {
+  t = String(t); let m = t.match(/\|(\d{10})\b/), w = m ? m[1] * 1000 : 0;
+  const z = ((t.match(/\(([A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+|UTC|GMT)\)/) || [])[1]) || "America/New_York", zone = zoneOk(z) ? z : "America/New_York";
+  if (!w && (m = t.match(/resets?\s+(?:on\s+)?(?:at\s+)?(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b/i))) {
+    const h = (m[3] % 12) + (/p/i.test(m[5]) ? 12 : 0), mi = Number(m[4] || 0), n = wall(now, zone);
+    if (m[1]) { // a date: this year on that zone's calendar, or the next one when that is past (Dec 31 -> "resets Jan 2")
+      const mo = MONTHS.indexOf(m[1].toLowerCase()), d = Number(m[2]);
+      w = atWall(n.year, mo, d, h, mi, zone); if (w <= now) w = atWall(n.year + 1, mo, d, h, mi, zone);
+    } else { w = atWall(n.year, n.month - 1, n.day, h, mi, zone); if (w <= now) w = atWall(n.year, n.month - 1, n.day + 1, h, mi, zone); }
   }
-  return (w > now && w < now + 8 * 24 * 60 * MIN ? w : now + 60 * MIN) + MIN;
+  const known = w > now && w < now + 8 * 24 * 60 * MIN;
+  return { at: (known ? w : now + 60 * MIN) + MIN, known };
+};
+export const limitUntil = (t, now) => limitEnd(t, now).at;
+// An error answer that is not the turn limit, the spend limit or a sign-in problem is Claude's side (a limit in any wording, "API Error: 529
+// overloaded_error", ...), never the task's: it holds every chat, keeps the chat for a resume and tries again at the time Claude names, else
+// after 10, 20, 40 min, then every hour (the steps count Claude-side stops of any task since a chat last worked). Only when other chats
+// work in between while this one keeps failing (3 times) is it the task's own fault (before, every task in the queue failed in turn).
+export const claudeSide = (log, t, why, now) => {
+  const ends = log.filter((r) => r.k === "end"), mine = (r) => r.id === t.id && r.h === t.h;
+  let step = 0; for (let i = ends.length - 1; i >= 0 && !ends[i].worked; i--) if (ends[i].claude) step++;
+  const first = log.find((r) => r.k === "start" && mine(r))?.t ?? 0;
+  let blame = 0, from = first; const other = (a, b) => ends.some((r) => !mine(r) && r.worked && r.t > a && r.t <= b);
+  for (const r of ends.filter((r) => mine(r) && r.claude)) { if (other(from, r.t)) blame++; from = r.t; }
+  if (other(from, now)) blame++;
+  if (blame >= 3) return { out: "failed", why: `Claude kept failing on this task alone while other chats worked: ${why}` };
+  const e = limitEnd(why, now);
+  if (e.known) return { out: "held", claude: true, until: e.at, why };
+  return { out: "held", claude: true, known: false, until: now + (USAGE.test(why) ? 60 : [10, 20, 40][step] || 60) * MIN, why };
 };
 const SCHEMA = { type: "object", required: ["done", "did"], additionalProperties: false, properties: {
   done: { type: "boolean" }, did: { type: "string" }, needs: { type: "string" }, found: { type: "string" },
@@ -385,12 +421,13 @@ const runTask = async (t, log) => {
     run.tries++; save(run);
     const r = await chat(t, work(t.id), text, { sid: run.sid, resume, n: run.tries > 1 ? `-${run.tries}` : "", pid: (pid) => { run.pid = pid; save(run); } });
     if (r.out === "usage" || r.out === "signin") run.tries--; // not its fault: doesn't count
+    if (r.answered) sum.worked = true;
     run.claim = r.out === "claims" ? r : null; save(run);
     if (r.cost == null) sum.known = false; else sum.cost = resume ? Math.max(sum.cost, r.cost) : sum.cost + r.cost; // a resumed chat reports its whole total
     sum.turns += r.turns || 0; sum.refused.push(...r.refused);
     return r;
   };
-  const end = (o) => ({ ...o, cost: sum.known ? Math.round(sum.cost * 1e4) / 1e4 : null, turns: sum.turns, ...(sum.refused.length ? { refused: sum.refused.slice(0, 5).map((x) => (t.local || t.report ? `${x.split(" ")[0]} (a report's task: not shown)` : x)) } : {}) });
+  const end = ({ answered, ...o }) => ({ ...o, ...(sum.worked && o.out !== "usage" && o.out !== "signin" ? { worked: true } : {}), cost: sum.known ? Math.round(sum.cost * 1e4) / 1e4 : null, turns: sum.turns, ...(sum.refused.length ? { refused: sum.refused.slice(0, 5).map((x) => (t.local || t.report ? `${x.split(" ")[0]} (a report's task: not shown)` : x)) } : {}) });
   try {
     if (!again) copy(t);
     if (t.report && !t.asked) { const j = bridge(`prompt=1&only=${t.report}`); if (!j.ids) throw new Error(`report ${t.report} is not on degoog any more`); t = { ...t, asked: true, text: `${t.text}\n\n${REPORT.replace(/\nDone when:.*$/s, "")}\n\n${await reportText(j, path.join(repDir(), t.id))}` }; }
@@ -503,7 +540,7 @@ const loop = async () => {
       if (!e) continue;
       live.delete(e.t.id);
       const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
-      if (o.out === "usage") { row.out = "held"; row.until = limitUntil(o.why, Date.now()); }
+      if (o.out === "usage") Object.assign(row, claudeSide(last.log, e.t, o.why, Date.now()));
       if (o.out === "away") { row.out = "held"; row.until = Date.now() + 10 * MIN; row.why = `GitHub can't be reached: ${o.why}`; }
       if (o.out === "signin") { row.out = "held"; row.why = "the PC's Claude is signed out"; row.until = Date.now() + 60 * MIN; fs.writeFileSync(path.join(cfg.home, "signed-out"), row.why); }
       else fs.rmSync(path.join(cfg.home, "signed-out"), { force: true });
@@ -537,7 +574,7 @@ const preflight = async () => {
 
 // ---------- the status (`?`)
 const clock = (ms, now) => { const o = { timeZone: "America/New_York" }, d = (x) => new Date(x).toLocaleDateString("en-US", o); const hm = new Date(ms).toLocaleTimeString("en-US", { ...o, hour: "numeric", minute: "2-digit" }); return d(ms) === d(now) ? hm : `${new Date(ms).toLocaleDateString("en-US", { ...o, weekday: "short" })} ${hm}`; };
-export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdWhy = "", moved = 0, dropped = [] }) => {
+export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdWhy = "", holdKnown = true, moved = 0, dropped = [] }) => {
   // a report's task file stays on the PC: what the log says about it is all the status needs
   const mine = new Set(tasks.map((t) => t.id)), last = new Map(); for (const r of log) if (r.k === "start" && r.title && !mine.has(r.id)) last.set(r.id, r);
   tasks = [...tasks, ...[...last.values()].filter((r) => !dropped.includes(r.id)).map((r) => ({ id: r.id, h: r.h, title: r.title, kind: "fix", min: r.min, area: "report", after: [], raw: r.title, text: "Done when: x" }))].filter((t) => mine.has(t.id) || stateOf(t, log).st !== "done");
@@ -573,7 +610,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id)))) S.talk.push(`⚑ ${short(b.note, 200)} (${b.id})`);
   const wk = log.filter((r) => r.k === "end" && r.t > now - 7 * 24 * 60 * MIN), sum = (a) => a.reduce((x, r) => x + (r.cost || 0), 0), good = wk.filter((r) => r.out === "done"), bad = wk.filter((r) => r.out === "failed" || r.out === "needs");
   S.pc.push(f.at ? `last check-in ${at(Math.max(f.at, ...log.filter((r) => r.t <= now).slice(-1).map((r) => r.t)))}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}` : "no signed check-in in 12 h: the PC is off or its job stopped");
-  if (hold > now) S.pc.push(`on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}`);
+  if (hold > now) S.pc.push(holdKnown ? `on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}` : `on hold, end not known, tries again at ${at(hold)}: ${short(holdWhy, 120)}`);
   for (const x of [].concat(f.st.job?.needsPc || f.st.needsPc || [])) S.need.push(short(typeof x === "string" ? x : x.text || JSON.stringify(x)));
   if (f.st.issue) S.fail.push(`self-check: ${short(f.st.issue)}`);
   for (const [m, w] of Object.entries(f.st.prog?.say || {})) if (/^failed/.test(w)) S.fail.push(`measuring ${m}: ${short(w.replace(/^failed: /, ""), 160)}`);
@@ -601,6 +638,11 @@ export const selftest = () => {
   const J = (o) => classify({ code: 0, json: o }).out;
   ok(J({ is_error: true, subtype: "success", result: "You've hit your session limit · resets 3am" }) === "usage", "usage");
   ok(J({ is_error: true, subtype: "success", result: "Not logged in · Please run /login" }) === "signin", "signed out");
+  ok(J({ is_error: true, subtype: "success", result: "API Error: 529 overloaded_error" }) === "usage" && J({ is_error: true, result: "some new words" }) === "usage", "any other error answer is Claude's side");
+  ok(limitEnd("resets Dec 26 at 9am (America/New_York)", now).at === Date.parse("2026-12-26T14:01:00Z") && !limitEnd("no time here", now).known, "a limit's date and zone");
+  const x = mk("8"), w = (id, t) => ({ k: "end", id, h: id === "8" ? x.h : "z", t, out: id === "8" ? "held" : "done", ...(id === "8" ? { claude: true } : { worked: true }) });
+  ok(claudeSide([], x, "529", now).until === now + 10 * MIN && claudeSide([w("8", 1), w("8", 2)], x, "529", now).until === now + 40 * MIN, "Claude's side waits longer each time");
+  ok(claudeSide([{ k: "start", id: "8", h: x.h, t: 0 }, w("9", 1), w("8", 2), w("9", 3), w("8", 4), w("9", 5)], x, "529", now).out === "failed", "alone failing while others work = the task's fault");
   ok(J({ is_error: true, subtype: "error_max_turns" }) === "failed" && J({ is_error: false, subtype: "success", result: "done!" }) === "crash", "limits; no form = no result");
   ok(J({ is_error: false, subtype: "success", structured_output: { done: true, did: "x" } }) === "claims", "a claim is not a result");
   const T = times({ tasks: [a, b, c], log: [], now, feed: {}, slots: 2 });
@@ -627,7 +669,7 @@ const main = async ([cmd, ...a]) => {
     fs.rmSync(q.dir, { recursive: true, force: true }); return "queue branch made";
   }
   if (cmd === "status") {
-    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.until > Date.now()).at(-1), out = status({ ...s, now: Date.now(), feed: f, hold: held?.until || 0, holdWhy: held?.why });
+    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.until > Date.now()).at(-1), out = status({ ...s, now: Date.now(), feed: f, hold: held?.until || 0, holdWhy: held?.why, holdKnown: held?.known !== false });
     if (!a.includes("--peek")) q.push("seen", (d) => fs.writeFileSync(path.join(d, "seen"), String(Date.now())));
     return out;
   }

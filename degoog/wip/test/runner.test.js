@@ -20,6 +20,10 @@ fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: p
 const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.3 : 0.2, permission_denials: [], result: "ok", ...o })); process.exit(0); };
 const form = (o) => out({ structured_output: { done: true, did: "Rows show it.", ...o } });
 const put = () => fs.writeFileSync("degoog/wip/files/core.js", "changed " + sid + "\\n");
+// Claude's own side is down (529) for every chat while this file is there
+if (fs.existsSync("${T}/down")) out({ is_error: true, result: 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}' });
+if (act === "e529") out({ is_error: true, result: 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}' });
+if (act === "nap") out({ is_error: true, result: "Claude needs a breather on this plan. Come back a little later." });
 if (act === "work") { put(); form({ more: ["also do Y"], say: ["look at X"] }); }
 if (act === "clash") { require("child_process").execSync("rm -rf ${T}/oth && git clone -q ${T}/remote.git ${T}/oth && cd ${T}/oth && echo theirs > degoog/wip/files/core.js && git -c user.name=o -c user.email=o@o commit -qam other && git push -q origin main"); put(); form({ did: "Mine." }); }
 if (act === "join") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); if (!/<<<<<<< [\\s\\S]*theirs/.test(t)) process.exit(3); fs.writeFileSync("degoog/wip/files/core.js", "theirs and mine\\n"); form({ did: "Mine." }); }
@@ -44,7 +48,7 @@ const add = async (id, act, x = "", title = "fix: rows show it") => { fs.writeFi
 const log = () => sh(`git -C ${T}/remote.git show queue:log.jsonl`).split("\n").map((l) => JSON.parse(l));
 const ends = (id) => log().filter((r) => r.k === "end" && r.id === id);
 const calls = () => fs.readFileSync(`${T}/calls`, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-const reset = () => { fs.rmSync(`${T}/calls`, { force: true }); fs.rmSync(`${T}/home/hold`, { force: true }); };
+const reset = () => { fs.rmSync(`${T}/down`, { force: true }); fs.rmSync(`${T}/calls`, { force: true }); fs.rmSync(`${T}/home/hold`, { force: true }); };
 
 beforeAll(async () => {
   api = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(q) {
@@ -151,6 +155,64 @@ test("runner: a usage limit or a signed-out PC holds everything, says until when
     expect(ends(id).at(-1).out).toBe("done"); expect(calls().at(-1).res).toBe(true);
   }
 }, 90000);
+
+// the runner as on the PC, its waits cut short: each time it holds, the hold ends at once and it is poked (as a second start does)
+const drive = async (until = () => false, o = {}) => {
+  const p = spawn(process.execPath, [RUN, "run"], { env: env(o) }); let gone = false; p.on("close", () => (gone = true));
+  for (let k = 0; !gone && k < 1200; k++) {
+    if (until()) { p.kill("SIGKILL"); while (!gone) await Bun.sleep(20); await Bun.sleep(200); return false; }
+    const h = Number(fs.existsSync(`${T}/home/hold`) ? fs.readFileSync(`${T}/home/hold`, "utf8") : 0);
+    if (h > Date.now() + 1000) { await Bun.sleep(300); fs.writeFileSync(`${T}/home/hold`, String(Date.now() + 100)); await Bun.sleep(150); await cmd(["run"]); }
+    await Bun.sleep(50);
+  }
+  return gone;
+};
+test("runner: any error answer from Claude's side holds everything and the same task finishes later: a new limit wording, a 529 outage", async () => {
+  for (const [id, act, why] of [["p1", "nap", "breather"], ["p2", "e529", "overloaded_error"]]) {
+    reset(); await add(id, `${act}\nACT2 work`);
+    expect(await drive()).toBe(true);
+    const e = ends(id); expect(e.map((r) => r.out)).toEqual(["held", "done"]);
+    expect(e[0]).toMatchObject({ claude: true, known: false }); expect(e[0].why).toContain(why);
+    expect(Math.round((e[0].until - e[0].t) / 60000)).toBe(10); // first try again after 10 min
+    expect(calls().at(-1).res).toBe(true); // in its own chat
+  }
+}, 90000);
+test("runner: five waiting tasks during an outage all wait (10, 20, 40, then 60 min) and all finish; none fails in turn", async () => {
+  reset(); fs.writeFileSync(`${T}/down`, "");
+  for (const id of ["m1", "m2", "m3", "m4", "m5"]) await add(id, "work\nACT2 work");
+  const held = () => log().filter((r) => r.k === "end" && /^m\d$/.test(r.id));
+  await drive(() => held().length >= 12);
+  const h = held(); expect(h.every((r) => r.out === "held" && r.claude)).toBe(true);
+  expect(h.slice(0, 5).map((r) => Math.round((r.until - r.t) / 60000))).toEqual([10, 20, 40, 60, 60]);
+  const s = (await cmd(["status", "--peek"])).t; expect(s).toContain("on hold, end not known, tries again at"); expect(s).toContain("overloaded_error");
+  fs.rmSync(`${T}/down`); expect(await drive()).toBe(true);
+  for (const id of ["m1", "m2", "m3", "m4", "m5"]) expect(ends(id).at(-1).out).toBe("done");
+  expect(held().some((r) => r.out === "failed")).toBe(false);
+}, 120000);
+test("runner: a task that alone keeps failing on Claude's side while other chats work ends as failed, with Claude's words", async () => {
+  reset(); await add("n1", "e529\nACT2 e529");
+  for (const id of ["n2", "n3", "n4", "n5"]) await add(id, "work");
+  expect(await drive()).toBe(true);
+  const e = ends("n1"); expect(e.at(-1).out).toBe("failed"); expect(e.at(-1).why).toContain("overloaded_error"); expect(e.filter((r) => r.out === "held").length).toBeGreaterThanOrEqual(2);
+  for (const id of ["n2", "n3", "n4", "n5"]) expect(ends(id).at(-1).out).toBe("done");
+}, 120000);
+test("runner: a limit's end is read with its date, in the zone it names, from a machine in UTC and one in New York", () => {
+  const code = `const R = await import(${JSON.stringify(RUN)}); const now = Date.parse("2026-12-23T17:00:00Z"), e = (t, n = now) => { const x = R.limitEnd(t, n); return [new Date(x.at).toISOString(), x.known]; };
+console.log(JSON.stringify([e("resets 3:10pm (America/New_York)"), e("resets Dec 26, 9am (America/New_York)"), e("resets Dec 26 at 9am"), e("You've hit your session limit · resets 3am"),
+  e("resets Dec 26, 9am (Europe/Berlin)"), e("resets Jan 2, 9am (America/New_York)", Date.parse("2026-12-31T20:00:00Z")), e("resets 10:30am (America/New_York)"), e("weekly limit reached, try later"), e("API Error: 529 overloaded_error")]));`;
+  const want = [["2026-12-23T20:11:00.000Z", true], ["2026-12-26T14:01:00.000Z", true], ["2026-12-26T14:01:00.000Z", true], ["2026-12-24T08:01:00.000Z", true],
+    ["2026-12-26T08:01:00.000Z", true], ["2027-01-02T14:01:00.000Z", true], ["2026-12-24T15:31:00.000Z", true], ["2026-12-23T18:01:00.000Z", false], ["2026-12-23T18:01:00.000Z", false]];
+  for (const TZ of ["UTC", "America/New_York"]) {
+    const r = spawnSync(process.execPath, ["-e", code], { env: { ...process.env, TZ }, encoding: "utf8" });
+    expect(JSON.parse(r.stdout || "null")).toEqual(want);
+  }
+  const J = (o) => R.classify({ code: 0, json: { is_error: true, subtype: "success", ...o } }).out;
+  expect([J({ result: "API Error: 529 overloaded_error" }), J({ result: "Claude needs a breather." }), J({ result: "" }), J({ result: "Not logged in · Please run /login" }), J({ subtype: "error_max_turns" })]).toEqual(["usage", "usage", "usage", "signin", "failed"]);
+  // the status names a known end, and says so when the end is not known
+  const t = R.parseTask("1", "title: fix: t1\narea: a\nmin: 20\n---\nDone when: x"), now = Date.parse("2026-12-23T17:00:00Z"), q = { tasks: [t], log: [], paused: "", seen: 0, now, feed: { at: now, st: {} }, hold: now + 10 * 60000, holdWhy: "API Error: 529 overloaded_error" };
+  expect(R.status({ ...q, holdKnown: false })).toContain("on hold, end not known, tries again at 12:10 PM: API Error: 529 overloaded_error");
+  expect(R.status(q)).toContain("on hold until 12:10 PM, then goes on by itself");
+});
 
 test("runner: killed itself in the middle, the next one goes on; killed while GitHub checks, it never releases twice", async () => {
   reset(); await add("f1", "hang\nACT2 work");
