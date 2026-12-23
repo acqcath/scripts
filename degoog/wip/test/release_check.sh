@@ -84,6 +84,15 @@ printf '## Open\n5. a\n5. b\n' > "$t/dup"; python3 hooks/guard.py --next "$t/dup
 python3 hooks/guard.py --next "$t/next" || fail "guard refused a NEXT.md without duplicates"
 for c in 'gh api -X PUT repos/acqcath/scripts/pulls/5/merge -f merge_method=squash' 'git push -q origin HEAD:main'; do
   printf '{"tool_input":{"command":"%s"}}' "$c" | python3 hooks/guard.py 2>/dev/null; [ $? -eq 2 ] || fail "guard let '$c' through"; done
+# 5b. guard: a second release is refused, except in the dg chat (its clone is marked by ctl.sh) while it holds no task
+gd=$(git rev-parse --absolute-git-dir); printf '## Open\n5. a\n' > "$t/n5"; cp NEXT.md "$t/keep"; cp GATE.md "$t/keepg"; cp "$t/n5" NEXT.md; echo '| v902 | a | b | c | d |' >> GATE.md
+two() { CLAUDE_CODE_SESSION_ID=rc$$ sh -c 'printf "{\"tool_input\":{\"command\":\"sh release.sh v902\"}}" | python3 hooks/guard.py' 2>/dev/null; }
+echo v901 > "/tmp/ct-releases-rc$$"
+sed "s/^    subj = main_subjects()/    subj = 'clean-titles v901: x'/" hooks/guard.py > "$t/g.py" && cp hooks/guard.py "$t/g0.py" && cp "$t/g.py" hooks/guard.py
+two; [ $? -eq 2 ] || fail "guard let a task chat release twice"
+: > "$gd/dg-chat"; two || fail "guard refused the dg chat's second release"
+echo 5 > "$gd/lane-claim"; echo v901 > "/tmp/ct-releases-rc$$"; two; [ $? -eq 2 ] || fail "guard let a chat with a claimed task release twice"
+rm -f "$gd/dg-chat" "$gd/lane-claim" "/tmp/ct-releases-rc$$"; cp "$t/g0.py" hooks/guard.py; cp "$t/keep" NEXT.md; cp "$t/keepg" GATE.md
 # 6. lane.sh note: code refused, *.md merged
 git fetch -q origin main && git reset -q --hard FETCH_HEAD
 echo 'var a = 9;' > files/core.js; echo note >> GATE.md
