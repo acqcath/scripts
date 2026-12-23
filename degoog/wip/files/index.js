@@ -390,7 +390,7 @@ var CUR = {
   "us dollars": "USD",
   dollar: "USD",
   dollars: "USD",
-  "$": "USD",
+  $: "USD",
   eur: "EUR",
   euro: "EUR",
   euros: "EUR",
@@ -509,7 +509,7 @@ var TZ = {
   singapore: "Asia/Singapore",
   hkt: "Asia/Hong_Kong",
   "hong kong": "Asia/Hong_Kong",
-  "china": "Asia/Shanghai",
+  china: "Asia/Shanghai",
   beijing: "Asia/Shanghai",
   shanghai: "Asia/Shanghai",
   jst: "Asia/Tokyo",
@@ -797,7 +797,7 @@ var cardKind = (k) => {
   return CARD_KINDS[t] ? t : KIND_ALIAS[t] || "";
 };
 var CARD_ALIAS = {
-  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", "released": "Released", "price": "Price", "list price": "Price", "launch price": "Price", "msrp": "Price", "time": "Total time", "total": "Total time", "servings": "Serves", "yield": "Serves", "opening hours": "Hours", "open": "Hours", "phone number": "Phone", "version": "Latest version", "latest": "Latest version", "platform": "Runs on", "platforms": "Runs on", "operating system": "Runs on", "os": "OS", "running time": "Length", "runtime": "Length", "length": "Length", "duration": "Length", "directed by": "Director", "headquarters": "Headquarters", "hq": "Headquarters", "author": "Author", "writer": "Author", "developer": "Made by", "manufacturer": "Made by", "maker": "Made by", "made by": "Made by", "designed by": "Made by", "publisher": "Made by", "brand": "Made by", "artist": "Artist", "singer": "Artist", "performer": "Artist", "network": "Network", "channel": "Network", "seasons": "Seasons" },
+  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", released: "Released", price: "Price", "list price": "Price", "launch price": "Price", msrp: "Price", time: "Total time", total: "Total time", servings: "Serves", yield: "Serves", "opening hours": "Hours", open: "Hours", "phone number": "Phone", version: "Latest version", latest: "Latest version", platform: "Runs on", platforms: "Runs on", "operating system": "Runs on", os: "OS", "running time": "Length", runtime: "Length", length: "Length", duration: "Length", "directed by": "Director", headquarters: "Headquarters", hq: "Headquarters", author: "Author", writer: "Author", developer: "Made by", manufacturer: "Made by", maker: "Made by", "made by": "Made by", "designed by": "Made by", publisher: "Made by", brand: "Made by", artist: "Artist", singer: "Artist", performer: "Artist", network: "Network", channel: "Network", seasons: "Seasons" },
   book: { released: "Published", "publication date": "Published", year: "Published", publisher: "" },
   film: { "release date": "Released", year: "Released" },
   show: { released: "First aired", premiered: "First aired", "first episode": "First aired", "original network": "Network" },
@@ -806,7 +806,7 @@ var CARD_ALIAS = {
   game: { year: "Released", platform: "Platforms", platforms: "Platforms" },
   band: { "formed in": "Formed", "years active": "Formed", from: "Origin" },
   person: { "date of birth": "Born", birth: "Born", "date of death": "Died", death: "Died", "notable work": "Known for", "notable works": "Known for", "known for": "Known for", occupation: "Known for", profession: "Known for" },
-  place: { pop: "Population", "population": "Population" },
+  place: { pop: "Population", population: "Population" },
   company: { ceo: "CEO", "founded in": "Founded", "chief executive": "CEO" },
   structure: { built: "Opened", completed: "Opened", "opened in": "Opened" },
   product: { platform: "OS", platforms: "OS", "operating system": "OS" },
@@ -4996,6 +4996,12 @@ export const flagPick = (flags, issue, max = 30000) => {
     fl = fl.slice(1);
   }
 };
+// a report often carries on from one just before it ("it still doesn't work"): the 3 before it within 2 days go with it, note and fix only
+export const flagBefore = (list, ids, fixed) => {
+  const at = Math.min(...ids.map(Number)); if (!Number.isFinite(at)) return [];
+  return (list || []).filter((f) => +f.id < at && !ids.map(String).includes(String(f.id)) && at - f.id < 2 * 864e5).slice(-3)
+    .map((f) => ({ id: f.id, at: new Date(f.t || +f.id).toISOString().slice(0, 16) + "Z", tab: f.type, note: String(f.note || "").slice(0, 400), ...(fixed && fixed[String(f.id)] ? { fixed: fixed[String(f.id)] } : {}) }));
+};
 export const flagPrompt = (flags, issue, max = 30000) => flagPick(flags, issue, max).text;
 const flagCount = () => flagOpen().length + (flagIssue() ? 1 : 0);
 // ===== Sending at once, "fixed" once, and what the PC's watcher sleeps on =====
@@ -7310,9 +7316,11 @@ export const routes = [
       const send = flagDue(open, i);
       if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now();
         // each picture as an encrypted ntfy link + key (uploaded once per 2 h; a failure is named in the prompt instead)
+        // ?only=<id>: one report by its number, sent or not (a task made from it in the dg chat, or a second try)
+        const only = new URL(req.url).searchParams.get("only"), list = only ? readFlags().list.filter((f) => String(f.id) === only) : open;
         const withShots = [];
-        for (const f of open) withShots.push(f.shots && Object.keys(f.shots).length ? { ...f, links: await shotLinks(f, shotPut) } : f);
-        const pk = flagPick(withShots, i ? i.text : ""), prompt = (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
+        for (const f of list) withShots.push(f.shots && Object.keys(f.shots).length ? { ...f, links: await shotLinks(f, shotPut) } : f);
+        const pk = flagPick(withShots, i && !only ? i.text : ""), before = flagBefore(readFlags().list, pk.ids, CT_FIXED), prompt = (pk.text + (before.length ? "\nReports just before it (it may carry on from one): " + JSON.stringify(before) : "") + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i && !only ? 1 : 0), more: list.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },

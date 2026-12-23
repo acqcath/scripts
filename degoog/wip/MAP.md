@@ -367,7 +367,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiClSet` :15
   - `aiSummaryAsk` :23
 
-## server/09a-flags.js (202 lines)
+## server/09a-flags.js (208 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -393,12 +393,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `flagLogClean` :111
   - `flagUrl` :135
   - `flagPick` :136
-  - `flagPrompt` :180
-  - `flagCount` :181
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :182
-  - `flagDue` :184
-  - `fixedNews` :187
-  - `flagPrune` :201
+  - `flagBefore` :181
+  - `flagPrompt` :186
+  - `flagCount` :187
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :188
+  - `flagDue` :190
+  - `fixedNews` :193
+  - `flagPrune` :207
 
 ## server/09b-shots.js (92 lines)
 - **Pictures of the screen (NEXT task 36, v236)** :2
@@ -644,66 +645,66 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :150
   - `globalThis.__ctStatusSoon` :151
 
-## server/12-routes.js (716 lines)
+## server/12-routes.js (718 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
   - route `/flag` :25
   - route `/flagshot` :57
   - route `/flags` :69
-  - route `/fixednews` :107
-  - route `/vis` :118
-  - route `/status` :130
-  - route `/needs` :141
-  - route `/seen` :154
-  - route `/shape` :160
-  - route `/askai` :166
-  - route `/aiw` :174
-  - route `/speed` :180
-  - route `/cut` :186
-  - route `/rank` :192
-  - route `/near` :202
-  - route `/fix` :211
-  - route `/qs` :232
-  - route `/relay` :246
-  - route `/sites` :266
-  - route `/why` :284
-  - route `/wd` :289
-  - route `/product` :298
-  - route `/qv` :314
-  - route `/qvs` :322
-  - route `/arch` :331
-  - route `/rel` :340
-  - route `/ch` :349
-  - route `/cc` :357
-  - route `/kp` :365
-  - route `/kpvs` :375
-  - route `/ctx` :386
-  - route `/sports` :397
-  - route `/wx` :406
-  - route `/pkg` :415
-  - route `/flt` :424
-  - route `/dict` :433
-  - route `/dicta` :442
-  - route `/fxh` :451
-  - route `/stk` :464
-  - route `/cmu` :472
-  - route `/eol` :480
-  - route `/aiimg` :490
-  - route `/seo` :500
-  - route `/history` :511
-  - route `/gallery` :517
-  - route `/import` :527
-  - route `/delete` :533
-  - route `/refind` :539
-  - route `/rec` :545
-  - route `/prefs` :550
-  - route `/spd` :556
-  - route `/rkp` :562
-  - route `/perf` :568
-  - route `/learn` :584
-  - route `/yt` :597
-  - route `/hd` :607
+  - route `/fixednews` :109
+  - route `/vis` :120
+  - route `/status` :132
+  - route `/needs` :143
+  - route `/seen` :156
+  - route `/shape` :162
+  - route `/askai` :168
+  - route `/aiw` :176
+  - route `/speed` :182
+  - route `/cut` :188
+  - route `/rank` :194
+  - route `/near` :204
+  - route `/fix` :213
+  - route `/qs` :234
+  - route `/relay` :248
+  - route `/sites` :268
+  - route `/why` :286
+  - route `/wd` :291
+  - route `/product` :300
+  - route `/qv` :316
+  - route `/qvs` :324
+  - route `/arch` :333
+  - route `/rel` :342
+  - route `/ch` :351
+  - route `/cc` :359
+  - route `/kp` :367
+  - route `/kpvs` :377
+  - route `/ctx` :388
+  - route `/sports` :399
+  - route `/wx` :408
+  - route `/pkg` :417
+  - route `/flt` :426
+  - route `/dict` :435
+  - route `/dicta` :444
+  - route `/fxh` :453
+  - route `/stk` :466
+  - route `/cmu` :474
+  - route `/eol` :482
+  - route `/aiimg` :492
+  - route `/seo` :502
+  - route `/history` :513
+  - route `/gallery` :519
+  - route `/import` :529
+  - route `/delete` :535
+  - route `/refind` :541
+  - route `/rec` :547
+  - route `/prefs` :552
+  - route `/spd` :558
+  - route `/rkp` :564
+  - route `/perf` :570
+  - route `/learn` :586
+  - route `/yt` :599
+  - route `/hd` :609
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23

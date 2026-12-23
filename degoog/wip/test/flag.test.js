@@ -709,3 +709,14 @@ test("⚑ stuck reports: marked by the PC, in the feed as id + kind + note until
   const st = await (await rt("/status").handler(new Request("http://l/status"))).json();
   expect(st.st.some((x) => x.id === f.id && x.note === "stuck one")).toBe(true); expect(JSON.stringify(st.st)).not.toContain("zz stuck q");
 });
+
+test("⚑ one report by its number, sent or not, with the ones just before it (2026-12-23: 'it didnt work' carried on from another)", async () => {
+  process.env.CT_NO_TIMERS = "1"; const rt = (p) => srv.routes.find((x) => x.path === p);
+  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
+  const post = async (q, note) => { await rt("/flag").handler(new Request("http://l/flag", { method: "POST", body: JSON.stringify({ q, type: "web", cats: ["fix"], note }) })); return (await flags("")).flags.find((x) => x.q === q); };
+  const a = await post("zz first", "dates are too long"), b = await post("zz second", "see it didnt work");
+  await flags(`sent=1&issue=0&ids=${a.id},${b.id}`);
+  const p = await flags(`prompt=1&only=${b.id}`);
+  expect(p.ids).toBe(String(b.id)); expect(p.prompt).toContain("it didnt work"); expect(p.prompt).toContain("dates are too long"); expect(p.prompt).toContain("may carry on from one");
+  expect((await flags("prompt=1&only=5")).ids).toBe("");
+});
