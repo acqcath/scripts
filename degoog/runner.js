@@ -39,7 +39,7 @@ const NOHELP = '[credential]\n\thelper =\n[credential "https://github.com"]\n\th
 const gitEnv = () => ({ ...(E.CTR_HOME ? { ...bare(E), GIT_CONFIG_GLOBAL: gitFile("git-runner", `${NOHELP}[credential "https://github.com"]\n\thelper = "!gh auth git-credential"\n`) } : E), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" });
 const MIN = 60000, TOPIC = "degoog-ct-status-8ad2948359f5", FEED_PUB = "MgxK2keYPkrJ1HSk6tkcWyFiBdBbtZbqxfxA7NsNYEI";
 // what a task without "system: yes" may not touch (the same list as degoog-release.yml, plus this file)
-const LOCKED = /^(?:\.github\/|\.claude\/|CLAUDE\.md$|degoog\/(?:runner\.js|(?:autoupdate-job|pc-lib|setup-autoupdate)\.ps1)$|degoog\/wip\/(?:check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|release\.sh|lane\.sh|hooks\/|test\/runner\.test\.js))/;
+const LOCKED = /^(?:\.github\/|\.claude\/|CLAUDE\.md$|degoog\/(?:runner\.js|(?:autoupdate-job|pc-lib|setup-autoupdate)\.ps1)$|degoog\/wip\/(?:check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|DG\.md|test\/runner\.test\.js))/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const short = (s, n = 300) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const read = (f) => { try { return fs.readFileSync(f, "utf8"); } catch { return ""; } };
@@ -161,6 +161,8 @@ export const brief = (t) => `You are one degoog task, run by a script. Nobody re
 repo; the code is in degoog/wip (map: degoog/wip/MAP.md line ranges, how to build, test and find things: degoog/wip/CODE.md). Read only what the task needs.
 Your job is the change itself. The script does the rest, so never push, open a pull request, release, schedule, add a repo, or touch
 a version number.
+Before you finish: build, then the whole `bun test --isolate` in degoog/wip, not only your own tests (a new file needs its place in FEATURES.md).
+Here, podman commands from Bash need MSYS_NO_PATHCONV=1 in front.
 ${t.kind === "fix" || t.kind === "add" ? "Bring a new or changed test in degoog/wip/test/*.test.js that fails without your change and passes with it (the release check proves both).\n" : ""}${t.kind === "find" ? "This task only finds things out: change no code; put the full findings (markdown) in `found`.\n" : "Before you finish: python3 build.py, then bun test --isolate for the tests you touched (both in degoog/wip).\n"}If a command is refused, or something is missing that you can't work around honestly, stop there: done=false and in \`needs\` the exact thing, in one
 sentence a person can act on. Never say done unless "Done when" is true and you checked it.
 Result form: done; did = one plain sentence on what changed for the user; needs; found; more = follow-up tasks worth doing, one
@@ -384,7 +386,7 @@ const runTask = async (t, log) => {
     if (t.kind === "run") { run.tries++; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t), !!again);
-    for (let fixes = 0; ; ) {
+    for (let refusedPr = 0, fixes = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
       if (r.out !== "claims") return end(r);
@@ -406,7 +408,7 @@ const runTask = async (t, log) => {
           const rel = await release(t, w, r.did);
           if (rel.v) return end({ ...r, out: "done", v: rel.v, pr: rel.pr });
           if (rel.gone) return end({ ...r, out: "failed", why: rel.why, pr: rel.pr });
-          bad = `GitHub's check refused it:\n${rel.why}`;
+          bad = `GitHub's check refused it:\n${rel.why}`; refusedPr = rel.pr;
         }
       }
       if (fixes++ >= 1) return end({ ...r, out: "failed", why: short(bad, 900) }); // one try to repair, at once (later it would re-read the whole chat)

@@ -123,8 +123,8 @@ test("runner: GitHub's refusal gets one repair in the same chat, then it stops",
   reset(); let k = 0; verdict = () => (k++ ? "Released v901 (x)." : "**Not released.** \ntests FAILED: one");
   await add("d1", "work\nACT2 work"); await cmd(["run"]);
   expect(ends("d1")[0]).toMatchObject({ out: "done", v: "v901" }); expect(calls()[1].text).toContain("tests FAILED: one");
-  verdict = () => "**Not released.** \nstill bad"; await add("d2", "work\nACT2 work"); await cmd(["run"]);
-  expect(ends("d2")[0].out).toBe("failed"); expect(ends("d2")[0].why).toContain("still bad"); verdict = () => "Released v902 (x).";
+  verdict = () => "**Not released.** \n```\n   | (skip) x\n   | (fail) features: every file has a place [0.4ms]\n   | still bad\n```"; await add("d2", "work\nACT2 work"); await cmd(["run"]);
+  expect(ends("d2")[0].out).toBe("failed"); expect(ends("d2")[0].why).toBe(`GitHub's check failed: features: every file has a place; its work is kept on PR #${prs.at(-1).number}`); expect(calls().at(-1).text).toContain("still bad"); verdict = () => "Released v902 (x).";
 }, 90000);
 
 test("runner: a usage limit or a signed-out PC holds everything, says until when, and goes on where it stopped", async () => {

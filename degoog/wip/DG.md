@@ -8,7 +8,8 @@ his PC and only change code. GitHub tests, numbers and merges. Everything a chat
   that output only (`--peek` = don't count it as told). Plain words, one line per item, times as printed. No clone yet: `git clone
   --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts && git -C scripts sparse-checkout set degoog`.
 - "Needs you": say what he has to do or decide. "Failed": you find out why and fix it, retry it or drop it in the same reply; he only
-  hears what it means for him. "To talk through": bring it up in prose with the trade-offs, then it becomes a task or is dropped.
+  hears what it means for him. A task GitHub refused keeps its work on its
+  open PR: finish it there (push to its branch, start the check again), don't start over. "To talk through": bring it up in prose with the trade-offs, then it becomes a task or is dropped.
 - Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat.
 - Work he asks for = a task file, `bun degoog/runner.js add <file>`, then `bun degoog/runner.js wake`. The file format is in the header of
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
