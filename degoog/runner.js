@@ -450,20 +450,20 @@ const wakeAt = (ms) => { if (!cfg.next) return; const cur = Date.parse(read(cfg.
 // a game or another full-screen app: running chats go on, new ones wait
 const gaming = () => WIN && /^[234]$/.test((spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Add-Type -Namespace C -Name Q -MemberDefinition '[DllImport(\"shell32.dll\")] public static extern int SHQueryUserNotificationState(out int s);'; $s=0; [void][C.Q]::SHQueryUserNotificationState([ref]$s); $s"], { encoding: "utf8", windowsHide: true, timeout: 30000 }).stdout || "").trim());
 const holdF = () => path.join(cfg.home, "hold");
-// One runner at a time (it holds a local port). A second start pokes the first: one that only waits for a time hands over and ends
-// (so a new version or a new task never waits for it), one with chats running looks at the queue at once.
+// One runner at a time (it holds a local port). A second start only pokes the first, which then looks at the queue at once; it never
+// takes over (a take-over once left nobody running: the old one had gone, the new one never bound the port, 2026-12-23). A new version
+// on disk is started by the old one itself, once no chat is running.
 // It waits for a known time HERE, awake: the watcher reads next-run.txt only before it falls asleep, so a time written later was
 // missed and everything stood still from 3:50 to 11:18 after a usage limit (2026-12-23). next-run.txt stays for when this process dies.
 let poke = null, poked = false;
-const nap = async (until) => { while (!poked && Date.now() < until) await Promise.race([sleep(Math.min(until - Date.now(), 10 * MIN)), new Promise((r) => (poke = r))]); const p = poked; poked = false; return p; };
-const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {}, open(s) { poked = true; poke?.(); s.end(); } } }); } catch { return null; } };
+const nap = async (until) => { while (!poked && Date.now() < until) await Promise.race([sleep(Math.min(until - Date.now(), 10 * MIN)), new Promise((r) => (poke = r))]); poked = false; };
+const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {}, open(s) { poked = true; poke?.(); s.write("ok"); s.end(); } } }); } catch { return null; } };
+// true = the running one heard it
+const pokeIt = () => new Promise((done) => { const t = setTimeout(() => done(false), 3000), end = (v) => { clearTimeout(t); done(v); }; try { Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() { end(true); }, close() {}, error() { end(false); }, connectError() { end(false); } } }).catch(() => end(false)); } catch { end(false); } });
+const SELF = import.meta.path, BORN = read(SELF);
 const loop = async () => {
-  let lock = grab();
-  if (!lock) {
-    try { (await Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } })).end(); } catch {}
-    for (let i = 0; i < 40 && !lock; i++) { await sleep(250); lock = grab(); }
-    if (!lock) return "already running";
-  }
+  let lock = null;
+  for (let i = 0; !lock; i++) { lock = grab(); if (lock) break; if (await pokeIt()) return "already running"; if (i >= 20) return "the port is taken, and nobody answers on it"; await sleep(500); }
   const say = (x) => { fs.mkdirSync(cfg.home, { recursive: true }); fs.appendFileSync(path.join(cfg.home, "runner.log"), `${new Date().toISOString()} ${x}\n`); };
   const q = new Queue(path.join(cfg.home, "queue")), live = new Map();
   let beat = 0, last = null, sawBusy = null;
@@ -482,7 +482,7 @@ const loop = async () => {
       const busy = p.start.length + orphan.length > 0 && gaming();
       if (sawBusy === null) sawBusy = !!s.log.filter((r) => r.k === "pc").at(-1)?.busy;
       if (busy !== sawBusy) { q.log({ t: now, k: "pc", id: "pc", busy }); sawBusy = busy; } // so `?` can say why nothing starts
-      const start = busy ? [] : [...orphan.filter((t) => hold <= now || t.kind === "run"), ...p.start];
+      const newer = read(SELF) !== BORN, start = busy || newer ? [] : [...orphan.filter((t) => hold <= now || t.kind === "run"), ...p.start];
       const fresh = start.filter((t) => !orphan.includes(t));
       if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet", ...(t.local ? { title: t.title, min: t.min } : {}) })));
       for (const t of start) {
@@ -492,9 +492,11 @@ const loop = async () => {
       }
       if (!live.size) {
         if (busy) { await nap(now + MIN); continue; }
+        if (newer) { say("a new version is here: starting it"); lock.stop(true); spawn(process.execPath, [SELF, "run"], { env: process.env, cwd: cfg.home, detached: true, stdio: "ignore", windowsHide: true }).unref(); return "a new version goes on"; }
+        if (poked) { poked = false; continue; } // something came in just now
         if (hold <= now) break; // tasks waiting for a number are woken by degoog's own server (waits.json)
         wakeAt(hold); say(`waits until ${new Date(hold).toISOString()}`);
-        if (await nap(hold)) return "handed over";
+        await nap(hold);
         continue;
       }
       const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + 5 * MIN).then(() => null)]); // a new task pokes; 5 min: a pause shows up too
