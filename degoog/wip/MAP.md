@@ -535,7 +535,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (306 lines)
+## server/11-aiw.js (342 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
   - `aiwS` :28
   - `numIn` :35
@@ -544,20 +544,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwHasNeg` :48
   - `aiwClauses` :49
   - `aiwStem` :50
-  - `aiwWhy` :51
-  - `aiwCheck` :105
-  - `aiwWho` :127
-  - `aiwClash` :141
-  - `aiwSplit` :150
-  - `aiwHay` :176
-  - `aiwCut` :186
-  - `aiwFeed` :196
-  - `aiwWake` :209
-  - `aiwMsgs` :211
-  - `aiwRun` :221
-  - `aiwJob` :282
-  - `aiwPoll` :298
-  - `aiwStatus` :305
+  - `aiwOpp` :79
+  - `aiwWhy` :80
+  - `aiwCheck` :141
+  - `aiwWho` :163
+  - `aiwClash` :177
+  - `aiwSplit` :186
+  - `aiwHay` :212
+  - `aiwCut` :222
+  - `aiwFeed` :232
+  - `aiwWake` :245
+  - `aiwMsgs` :247
+  - `aiwRun` :257
+  - `aiwJob` :318
+  - `aiwPoll` :334
+  - `aiwStatus` :341
 
 ## server/11-rank.js (771 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2

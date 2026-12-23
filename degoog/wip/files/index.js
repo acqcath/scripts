@@ -6217,6 +6217,35 @@ const aiwNegAt = (ws, i) => { for (let j = i - 1; j >= Math.max(0, i - 4) && ws[
 const aiwHasNeg = (ws) => ws.some((w, i) => (AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[i + 1] || ""))) || /n['’]t$/.test(w));
 const aiwClauses = (f) => f.split(/[.;!?:]\s|\s[-–—]\s|,?\s(?:but|while|although|though|whereas|however)\s/).map(aiwWs).filter((x) => x.length);
 const aiwStem = (w) => w.slice(0, Math.max(3, w.length - 2));
+// task 188: opposite words. "X is still alive" passed when the only result says X died: only not/never/no flipped a
+// clause. Measured first on 20 made-up opposite pairs + their 10 right twins + task 172's 39 right sentences (ct-vision,
+// 2026-12-23): the reranker (asked "does the document confirm or contradict the query") scored "still alive" vs "died"
+// 0.98, above 12 of the 39 right sentences, so no line splits them; the embeddings put opposites as close as synonyms
+// (acquitted~convicted 0.56 > acquitted~cleared 0.38). Neither is good enough, so: this short list of opposite words.
+// A sentence's clause with a word of one side fails in a result whose clauses hold only the other side (a negated word
+// counts as the other side: "not alive" = dead, and then a result with only "died" backs it).
+const AIW_OPP = [
+  ["alive living survives survived", "dead died dies deceased"],
+  ["open opens opened opening reopened reopens", "closed closes closing shut shuttered"],
+  ["won win wins winner", "lost lose loses loser"],
+  ["rose rises risen increased increases grew raised", "fell falls fallen decreased decreases declined dropped lowered"],
+  ["married", "single unmarried"],
+  ["safe", "unsafe dangerous"],
+  ["free", "paid"],
+  ["acquitted innocent", "convicted guilty"],
+  ["passed", "failed"],
+  ["includes included including", "excludes excluded excluding"],
+  ["active", "dormant inactive extinct"],
+  ["legal allowed permitted", "illegal banned prohibited forbidden"],
+  ["approved accepted", "rejected denied"],
+  ["available", "unavailable discontinued"],
+  ["success successful bestseller hit", "failure flop unsuccessful"],
+  ["heavier", "lighter"], ["higher", "lower"], ["bigger larger", "smaller"], ["longer", "shorter"], ["older", "younger"],
+  ["faster", "slower"], ["cheaper", "pricier"], ["true", "false"], ["public", "private"],
+];
+const AIW_OPPW = new Map(AIW_OPP.flatMap(([a, b], i) => [...a.split(" ").map((w) => [w, i * 2]), ...b.split(" ").map((w) => [w, i * 2 + 1])]));
+// the opposite words of a clause: [pair*2 + side, negated], a negated word on its other side
+const aiwOpp = (ws) => ws.flatMap((w, i) => { const k = AIW_OPPW.get(w); if (k === undefined) return []; const n = aiwNegAt(ws, i); return [[n ? k ^ 1 : k, n]]; });
 export const aiwWhy = (sent, hay) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
   const nums = [], names = [];
@@ -6242,7 +6271,7 @@ export const aiwWhy = (sent, hay) => {
     let neg = false;
     ws.forEach((w, i) => { if (w.length < 3 || w === "|" || AIW_STOP.has(w) || AIW_NEG.has(w) || /^\d/.test(w)) return; st.push(aiwStem(w)); if (aiwNegAt(ws, i)) neg = true; });
     if (!st.length && aiwHasNeg(ws)) neg = true;
-    return { st, neg };
+    return { st, neg, opp: aiwOpp(ws) };
   }).filter((c) => c.st.length || c.neg);
   const has = (r, [k, v]) => (k === "n" ? r.nums.has(v) || numIn(r.raw, v) : r.text.includes(v));
   const held = hay.per.filter((r) => need.every((x) => has(r, x)));
@@ -6258,6 +6287,13 @@ export const aiwWhy = (sent, hay) => {
       if (o > best) best = o;
       return { o, neg };
     });
+    // task 188: a result that holds only the other side of one of the clause's opposite words says the opposite; one
+    // that holds only the side a negated word turns into ("no longer alive" -> died) says the same
+    if (c.opp.length) {
+      const ro = new Set(r.cl.flatMap((ws) => aiwOpp(ws).map((x) => x[0])));
+      if (c.opp.some(([k]) => ro.has(k ^ 1) && !ro.has(k))) return { v: -1, o: Math.max(best, 1) };
+      if (c.opp.some(([k, n]) => n && ro.has(k))) return { v: 1, o: Math.max(best, 1) };
+    }
     return { v: !best ? 0 : m.some((x) => x.o === best && x.neg !== c.neg) ? -1 : 1, o: best };
   };
   // a clause passes in a result that says the same at least as closely as any result says the opposite; a plain (not
