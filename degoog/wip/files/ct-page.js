@@ -1,5 +1,5 @@
-// clean-titles v438
-const CT_VER = "v438";
+// clean-titles v439
+const CT_VER = "v439";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -414,13 +414,30 @@ const paywalled = (host, psl) => PAYWALL_SITES.has(regDomain(String(host || "").
 
 // ===== Snippet cleanup =====
 const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
-const DATE_RE = new RegExp(`^\\s*(${MON} \\d{1,2},? \\d{4}|\\d{1,2} ${MON},? \\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4}|\\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today)\\s*(?:\\.\\.\\.|…|—|–|-|·|:)\\s*`, "i");
-// Returns {date, text}: leading date moved out, junk ellipses removed, whitespace tidied
+const DATE_ALT = String.raw`${MON} \d{1,2},? \d{4}|\d{1,2} ${MON},? \d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today`;
+const DATE_RE = new RegExp(String.raw`^\s*(${DATE_ALT})\s*(?:\.\.\.|…|—|–|-|·|:)\s*`, "i");
+// A page's own stamp in the middle of a description: a date set off by "·" "|" or an ellipsis on both sides, or by
+// any separator at the very end ("text · Dec 22, 2026"). A date inside a sentence ("on May 3, 1999 he") has no such
+// separators and stays. Returns {date, text} (text with the stamp cut out); last = this piece ends the description
+const MID_RE = new RegExp(String.raw`(?:^|\s)(?:[·|]|\.\.\.|…)\s*(${DATE_ALT})\s*(?:[·|]|\.\.\.|…)(?=\s|$)`, "i");
+const END_RE = new RegExp(String.raw`(?:^|\s)(?:[·|—–-]|\.\.\.|…)\s*(${DATE_ALT})\s*\.?\s*$`, "i");
+const cutStamp = (s, last = true) => {
+  const t = String(s || "");
+  const m = MID_RE.exec(t) || (last ? END_RE.exec(t) : null);
+  if (!m || m.index + m[0].length === 0) return { date: "", text: t };
+  const a = t.slice(0, m.index).replace(/\s+$/, ""), b = t.slice(m.index + m[0].length).replace(/^\s+/, "");
+  if (a.length + b.length < 8) return { date: "", text: t };
+  return { date: m[1], text: a && b ? `${a} … ${b}` : a || b };
+};
+// Returns {date, text}: leading date moved out, junk ellipses removed, whitespace tidied. A lone word and a ";" at the
+// very start ("Comments; text") is a label of the page, not text; a date elsewhere in the description moves out too
 const cleanSnippet = (s) => {
   let t = String(s || "").replace(/\s+/g, " ").trim();
   let date = "";
+  t = t.replace(/^\p{L}{3,14};\s+(?=\S)/u, "");
   const m = DATE_RE.exec(t);
   if (m && t.length > m[0].length + 8) { date = m[1]; t = t.slice(m[0].length); }
+  else { const c = cutStamp(t); if (c.date) { date = c.date; t = c.text; } }
   t = t.replace(/^(?:\.\.\.|…)\s*/, "").replace(/\s*(?:\.\.\.|…)\s*(?:\.\.\.|…)+/g, " … ").replace(/\s+(?:\.\.\.|…)$/, "…").replace(/\.\.\./g, "…").trim();
   return { date, text: t };
 };
@@ -2631,7 +2648,7 @@ const chance = (q) => {
   return null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cutStamp, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, meanWords, prim, chipText, meaningSwitch, meanOther, sameMeaning, meaningTyped, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3512,7 +3529,7 @@ const row = (el) => {
   // Videos tab (task 44): the channel in place of the site (unknown: the site), then the upload age (unknown: left off)
   const onVideos = curType() === "videos";
   const ch = onVideos ? globalThis.__ctCHW?.get(aiKey(resultUrl(el))) : "";
-  const up = onVideos ? globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.u : 0;
+  const up = globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.u || 0; // a video row on Web shows its age too
   if (ch) site = ch;
   if (cite && up) { const d = mk("span", "ct-date", CT.ageShort(up)); d.dataset.raw = new Date(up).toISOString().slice(0, 10); cite.after(d); }
   if (cite && site && cite.textContent.trim() !== site) { cite.title = cite.textContent.trim(); cite.textContent = site; }
@@ -3542,6 +3559,8 @@ const row = (el) => {
     let n0 = p0.firstChild;
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
     if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; else if (/^\d+ (?:s|mi|h)\w* ago$/i.test(c.date)) hrs = c.date; n0.data = c.text; }
+    // the page's own date further down the description (after bold words too) moves out the same way
+    if (!dRaw) { const tn = []; for (const n of p0.childNodes) if (n.nodeType === 3) tn.push(n); tn.forEach((n, i) => { const c = CT.cutStamp(n.data, i === tn.length - 1 && n === p0.lastChild); if (c.date && !dRaw) { dRaw = c.date; n.data = c.text; } }); }
     // Same stray-space fix in every text piece of the description (bold words stay bold)
     const ctxU = resultUrl(el);
     for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);

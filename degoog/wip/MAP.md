@@ -1064,7 +1064,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :286
   - `junk` :299
 
-## page/02-list.js (678 lines)
+## page/02-list.js (680 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -1095,11 +1095,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `picKey` :509
   - `hang` :521
   - `row` :532
-- **Reply counts on forum rows (task 167, server/23-cc)** :633
-  - `comPut` :637
-  - `ccWant` :652
-  - `ccAsk` :657
-  - `aiImg` :677
+- **Reply counts on forum rows (task 167, server/23-cc)** :635
+  - `comPut` :639
+  - `ccWant` :654
+  - `ccAsk` :659
+  - `aiImg` :679
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -1464,7 +1464,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :138
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :168
 
-## core.js (912 lines)
+## core.js (929 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1524,74 +1524,75 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Paywall tag** :405
   - `paywalled` :410
 - **Snippet cleanup** :412
-  - `cleanSnippet` :416
-  - `joinBroken` :434
-  - `tidyText` :446
-  - `dateLabel` :474
-- **Round 3 source lines (task 44)** :475
-  - `shortCount` :477
-  - `commentCut` :487
-  - `commentAny` :496
-  - `commentLabel` :504
-  - `sciBits` :506
-- **Dates in words: one section for every card and row (audit U6)** :507
-  - `dayDiff` :509
-  - `relDate` :515
-  - `dayOnly` :527
-  - `localDay` :528
-  - `dayStamp` :529
-  - `pubStamp` :530
-  - `agePart` :542
-  - `ageShort` :562
-  - `ageLong` :563
-- **Patterns ("paste anything")** :565
-  - `cmuCourse` :567
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :579
-  - `tabLow` :589
-  - `kindHost` :601
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :603
-- **Dictionary pages: dropped unless the search asks about the word** :608
-  - `dictAsk` :623
-  - `dictOff` :625
-  - `relToks` :637
-  - `minusOf` :650
-  - `qPlus` :654
-  - `minusHit` :656
-  - `qToks` :668
-  - `relWords` :670
-  - `relIdent` :675
-  - `relHit` :676
-  - `matchShare` :677
-  - `qOnly` :684
-  - `namesIt` :696
-  - `relJudgeable` :703
-  - `relCore` :707
-  - `related` :714
-  - `mediaWeak` :720
-  - `mediaWeakFold` :725
-  - `topicToks` :731
-  - `topicOf` :732
-  - `mainTopic` :748
-  - `relThin` :757
-  - `redditTitle` :769
-  - `fixQuotes` :780
-  - `tidyTitle` :787
-  - `fmtShares` :801
-  - `boxWorth` :802
-  - `blockPick` :811
-  - `boxSpot` :825
-  - `boxAt` :826
-  - `blockGo` :832
-  - `threadKey` :838
-  - `forumsAsked` :850
-  - `blockShare` :857
-- **M4: answer shape and contested check, from the needs call** :858
-  - `shapePick` :860
-  - `prodShow` :869
-  - `resultsSubject` :874
-  - `cardOff` :889
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :895
-  - `aiSize` :905
+  - `cutStamp` :421
+  - `cleanSnippet` :431
+  - `joinBroken` :451
+  - `tidyText` :463
+  - `dateLabel` :491
+- **Round 3 source lines (task 44)** :492
+  - `shortCount` :494
+  - `commentCut` :504
+  - `commentAny` :513
+  - `commentLabel` :521
+  - `sciBits` :523
+- **Dates in words: one section for every card and row (audit U6)** :524
+  - `dayDiff` :526
+  - `relDate` :532
+  - `dayOnly` :544
+  - `localDay` :545
+  - `dayStamp` :546
+  - `pubStamp` :547
+  - `agePart` :559
+  - `ageShort` :579
+  - `ageLong` :580
+- **Patterns ("paste anything")** :582
+  - `cmuCourse` :584
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :596
+  - `tabLow` :606
+  - `kindHost` :618
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :620
+- **Dictionary pages: dropped unless the search asks about the word** :625
+  - `dictAsk` :640
+  - `dictOff` :642
+  - `relToks` :654
+  - `minusOf` :667
+  - `qPlus` :671
+  - `minusHit` :673
+  - `qToks` :685
+  - `relWords` :687
+  - `relIdent` :692
+  - `relHit` :693
+  - `matchShare` :694
+  - `qOnly` :701
+  - `namesIt` :713
+  - `relJudgeable` :720
+  - `relCore` :724
+  - `related` :731
+  - `mediaWeak` :737
+  - `mediaWeakFold` :742
+  - `topicToks` :748
+  - `topicOf` :749
+  - `mainTopic` :765
+  - `relThin` :774
+  - `redditTitle` :786
+  - `fixQuotes` :797
+  - `tidyTitle` :804
+  - `fmtShares` :818
+  - `boxWorth` :819
+  - `blockPick` :828
+  - `boxSpot` :842
+  - `boxAt` :843
+  - `blockGo` :849
+  - `threadKey` :855
+  - `forumsAsked` :867
+  - `blockShare` :874
+- **M4: answer shape and contested check, from the needs call** :875
+  - `shapePick` :877
+  - `prodShow` :886
+  - `resultsSubject` :891
+  - `cardOff` :906
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :912
+  - `aiSize` :922
 
 ## answers/01-math.js (102 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
