@@ -1541,3 +1541,9 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 #at-a-glance .glance-ai, #at-a-glance > :has(.glance-ai):not(.ct-ai, .ct-ans) { display: none !important; }
 /* (task 139 a) the quiet Show more has no fill: the line under it fades out fully, so no letters show through it */
 .ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); }
+
+/* task 179: the x in the search box gets a 44 px touch area on a phone without growing the bar (the box and results stay put) */
+@media (pointer: coarse) {
+  #results-search-clear-btn { position: relative; }
+  #results-search-clear-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+}

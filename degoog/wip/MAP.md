@@ -1387,7 +1387,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `productPass` :416
   - `sideRow` :464
 
-## page/11-init.js (194 lines)
+## page/11-init.js (212 lines)
   - `tabKind` :2
   - `tabKeep` :7
   - `passReset` :35
@@ -1396,10 +1396,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `enterSeen` :58
   - `enterPass` :66
   - `safe` :78
-  - `tabRescue` :83
-  - `runPasses` :112
-  - `init` :122
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :150
+  - `clearX` :84
+  - `tabRescue` :99
+  - `runPasses` :128
+  - `init` :138
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :168
 
 ## core.js (884 lines)
 - **Sites: registrable domain via the public suffix list** :4
@@ -1730,7 +1731,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (221 lines)
 
-## custom.css (1544 lines)
+## custom.css (1550 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1883,6 +1884,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1518
 - Task 139 (e) ⚑ "AI request failed" on a site :1538
 - (task 139 a) the quiet Show more has no fill :1542
+- task 179 :1545
 
 ## vision/app.py (449 lines)
   - `load` :23
