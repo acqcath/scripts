@@ -161,7 +161,7 @@ export const brief = (t) => `You are one degoog task, run by a script. Nobody re
 repo; the code is in degoog/wip (map: degoog/wip/MAP.md line ranges, how to build, test and find things: degoog/wip/CODE.md). Read only what the task needs.
 Your job is the change itself. The script does the rest, so never push, open a pull request, release, schedule, add a repo, or touch
 a version number.
-Before you finish: build, then the whole `bun test --isolate` in degoog/wip, not only your own tests (a new file needs its place in FEATURES.md).
+Before you finish: build, then run every test (bun test --isolate in degoog/wip), not only your own tests (a new file needs its place in FEATURES.md).
 Here, podman commands from Bash need MSYS_NO_PATHCONV=1 in front.
 ${t.kind === "fix" || t.kind === "add" ? "Bring a new or changed test in degoog/wip/test/*.test.js that fails without your change and passes with it (the release check proves both).\n" : ""}${t.kind === "find" ? "This task only finds things out: change no code; put the full findings (markdown) in `found`.\n" : "Before you finish: python3 build.py, then bun test --isolate for the tests you touched (both in degoog/wip).\n"}If a command is refused, or something is missing that you can't work around honestly, stop there: done=false and in \`needs\` the exact thing, in one
 sentence a person can act on. Never say done unless "Done when" is true and you checked it.
@@ -258,6 +258,8 @@ const gh = async (method, p, body) => {
   const t = await r.text(); if (!r.ok) throw new Error(`GitHub ${method} ${p.split("?")[0]}: ${r.status} ${short(t, 160)}`);
   return t ? JSON.parse(t) : {};
 };
+// a refusal in one line: the tests or checks that failed, not the whole output
+export const gist = (t) => { const l = String(t).split("\n").map((x) => x.replace(/^[\s|]+/, "").trim()), f = [...new Set(l.filter((x) => /^\(fail\) /.test(x)).map((x) => x.replace(/^\(fail\) | \[[\d.]+m?s\]$/g, "")))]; return short(f.length ? `GitHub's check failed: ${f.slice(0, 3).join("; ")}${f.length > 3 ? ` and ${f.length - 3} more` : ""}` : l.filter((x) => x && !/^(?:```|\*\*Not released)/.test(x)).join(" "), 400); };
 // is it out? main itself says so ("v421: … (#1127)"), also when the check's answer never came (v421)
 const out = async (pr) => (await gh("GET", "commits?sha=main&per_page=50")).map((c) => String(c.commit?.message).split("\n")[0].match(/^(v\d+): .*\(#(\d+)\)$/)).find((m) => m && Number(m[2]) === pr)?.[1];
 const release = async (t, dir, did) => {
@@ -411,7 +413,7 @@ const runTask = async (t, log) => {
           bad = `GitHub's check refused it:\n${rel.why}`; refusedPr = rel.pr;
         }
       }
-      if (fixes++ >= 1) return end({ ...r, out: "failed", why: short(bad, 900) }); // one try to repair, at once (later it would re-read the whole chat)
+      if (fixes++ >= 1) return end({ ...r, out: "failed", why: refusedPr ? `${gist(bad)}; its work is kept on PR #${refusedPr}` : short(bad, 900), ...(refusedPr ? { pr: refusedPr } : {}) }); // one try to repair, at once (later it would re-read the whole chat)
       r = await go(`Not accepted. ${bad}\nFix the cause (not the check), verify it, then fill in the result form.`, true);
     }
   } catch (e) {
