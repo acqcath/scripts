@@ -138,6 +138,10 @@ for (const id of offIds) {
   store[key] = { ...cur, disabled: "true" };
   dropped.push(id);
 }
+// task 146: degoog keeps the whole settings store in memory and rewrites the whole file on any settings save, so an edit made
+// here while it runs can be written over by its older copy. The installer runs this once more after the restart with
+// --again: if any plugin had come back on, it is switched off again and the exit code is 3 (the installer restarts degoog).
+if (process.argv.includes("--again") && dropped.length) { process.exitCode = 3; console.log(`Built-in plugins: came back on after the restart: ${dropped.join(", ")}`); }
 if (dropped.length) { tuned.push(`switched off (our cards cover them): ${dropped.join(", ")}`); }
 if (tuned.length) changed.push("");
 if (changed.length) {
