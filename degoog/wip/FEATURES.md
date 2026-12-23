@@ -96,10 +96,10 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Gap: none
 
 ### 12. Glance card, knowledge, release cycles, CMU, film and recipe facts
-- Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself.
+- Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself; a kind whose pictures passed the PC's picture probe (m175) gets the picture card (task 175).
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.
-- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET` `files/server/21e-examrec.js :: `
-- Guard: `test/server.test.js :: knowledge panel data` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows`
+- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET` `files/server/24-pics.js :: pcOn` `files/page/09q-pic.js :: picCard` `files/server/21e-examrec.js :: `
+- Guard: `test/server.test.js :: knowledge panel data` `test/pic.test.js :: probe m175` `test/page.test.js :: page: task 175 picture card` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows`
 - Gap: none
 
 ### 13. Meaning switcher
@@ -195,10 +195,10 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Gap: none
 
 ### 24. Engine health, probes and the self-check
-- Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route.
+- Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route; once, the 51 switched-off trial engines of task 126 are uninstalled (m178, task 178).
 - Always true: every self-check search is in ctcheck.js; probe counters survive a restart; probes are never recorded or personalized.
-- Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog` `files/server/12-feed.js :: `
-- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts`
+- Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog` `files/server/14b-egone.js :: egRun` `files/server/12-feed.js :: `
+- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts` `test/egone.test.js :: probe m178`
 - Gap: none
 
 ## Build and process

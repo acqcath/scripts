@@ -108,6 +108,7 @@ const BOX_RANK = { kp: 3, prod: 2, ai: 1 };
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
+  const g0 = g; // task 175: the picture card's quiet lines replace the what-it-is line, so it keeps every fact
   g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
   // task 85 (Round 5): song Listen / film Watch icons from the page's results (CT.svcLinks)
   if (g.kind === "song" || g.kind === "film") {
@@ -127,10 +128,13 @@ const infoTop = (g, kind, tapped) => {
   let lines = 0;
   if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || SLOT_LINES; }
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
-  const card = ansCard(a);
+  // task 175: the picture card for a kind whose pictures passed the probe, only in the pass that draws the results
+  // (its room is there before paint; late data or a tap keeps today's card in the room already on screen)
+  const pic = !tapped && drawnFor !== searchId() && CT.picOn(g.kind, g.pk) && snipAIWas(curQ().trim().toLowerCase()) !== true;
+  const card = pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
-  setLines(card, lines);
+  if (!pic) setLines(card, lines);
   top.style.display = ""; top.prepend(card);
   seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);

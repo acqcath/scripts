@@ -533,3 +533,12 @@ test("task 161: mainTopic = what over half of the results share; relThin = under
   expect(relThin("mount dbr 12 pole", "DBR12 speaker pole")).toBe(false);
   expect(relThin("best air fryer basket", "Airfryer liners")).toBe(false);
 });
+test("task 190: page stamps leave the description wherever they stand, sentences keep theirs", () => {
+  expect(C.cleanSnippet("Great overview of mixers and filters · Dec 22, 2026 · Includes a full demo of the board.")).toEqual({ date: "Dec 22, 2026", text: "Great overview of mixers and filters … Includes a full demo of the board." });
+  expect(C.cleanSnippet("A long talk about amplifiers and tubes | 3 days ago")).toEqual({ date: "3 days ago", text: "A long talk about amplifiers and tubes" });
+  expect(C.cleanSnippet("Comments; Six reasons to get a better microphone today").text).toBe("Six reasons to get a better microphone today");
+  const s = "In 1999 the lab moved. On May 3, 1999 he left the company and started again.";
+  expect(C.cleanSnippet(s)).toEqual({ date: "", text: s });
+  const t = "The firm was founded — May 3, 1999 — by two friends from school.";
+  expect(C.cleanSnippet(t).date).toBe("");
+});

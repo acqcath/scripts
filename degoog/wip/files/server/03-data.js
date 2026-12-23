@@ -308,8 +308,9 @@ const KP_TYPES = [
   // v220 (NEXT task 21: same fields for every card of a kind): TV series were "films" (Released/Director/Running
   // time, which series rarely have, so each showed a different leftover); a show's own fields
   ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
-  // v231 (task 41(c)): apps, programs and programming languages are one kind, software
-  ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
+  // v231 (task 41(c)): apps, programs and programming languages are one kind, software (task 176: + software library,
+  // so "JavaScript library" items like Lodash reach it by the subclass walk)
+  ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616", "Q188860"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
   // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
   // effects, best-ranked first, labelled as what they are)
@@ -353,20 +354,35 @@ const kpRows = (cl, defs) => {
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
 const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
+// Task 176 (card exam probe.m165: medication 0/6 and software/repo/package mostly no card): Wikidata types most medicines
+// "chemical compound" / "group of stereoisomers" (ibuprofen, metformin...) and most open programs only "free software" /
+// "open-source software" (Neovim, Ollama, LibreOffice, Pi-hole...), none of them a card kind, so those got no card at all.
+// Asked last, after the subclass walk (a specific type wins: a free game stays a game): an ATC code (P267) is given to medicines only; the
+// licence-kind types are software.
+const KP_SOFT_LATE = ["Q341", "Q1130645", "Q506883"];
+const kpLate = (p31, cl) => (cl.P267 ? KP_TYPES.find(([k]) => k === "medication") : p31.some((x) => KP_SOFT_LATE.includes(x)) ? KP_TYPES.find(([k]) => k === "software") : null) || null;
+// ...and such a medicine's own description is that chemistry class ("chemical compound"): it says "medication" instead,
+// the word its card is shown as and that drug pages say (kpAgree looks for a description word in the results)
+const kpDesc = (type, d) => (type === "medication" && /^(?:chemical compound|group of stereoisomers|type of chemical entity|chemical substance|pharmaceutical compound)$/i.test(String(d).trim()) ? "medication" : d);
 const KP_ORDER = ["Price", "Released", "Made by", "Processor", "Graphics", "Memory", "Storage", "Display", "Battery", "Camera", "OS", "Engine", "Weight"];
 // entity JSON (wbgetentities) -> {type, rows: [{k, prop, vals: [wdValue...], max}], image, title}
 // up: {P31 value: its own "subclass of" (P279) values}, asked only when no P31 value is a known type
 // (Golden Gate Bridge is a "suspension bridge", which is a subclass of "bridge")
-export const kpPlan = (ent, up = {}) => {
+export const kpPlan = (ent, up0) => {
+  const up = up0 || {};
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
-  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y))));
+  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))) || (up0 ? kpLate(p31, cl) : null); // after the subclass walk (kpCard passes up)
   const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
   const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
   const img = wdBest(cl.P18).map((c) => c.mainsnak.datavalue.value).find((x) => typeof x === "string");
   const title = ent && ent.sitelinks && ent.sitelinks.enwiki && ent.sitelinks.enwiki.title;
-  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site };
+  // task 175: an album's (or single's) MusicBrainz release group = its Cover Art Archive cover; a film/show's first 4
+  // cast members with the role they play (P453 qualifier), for the picture card's cast row
+  const mb = wdBest(cl.P436).map(wdValue).find((x) => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)) || "";
+  const cast = t && (t[0] === "film" || t[0] === "show") ? wdBest(cl.P161).slice(0, 4).map((c) => { const v = wdValue(c), r = c.qualifiers && c.qualifiers.P453 && c.qualifiers.P453[0] && c.qualifiers.P453[0].datavalue && c.qualifiers.P453[0].datavalue.value; return v && v.id ? { id: v.id, role: (r && r.id) || "" } : null; }).filter(Boolean) : [];
+  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site, mb, cast };
 };
 // Units and currencies read by their English label (no guessed item ids)
 const CUR_SYM = { "united states dollar": "$", "euro": "€", "pound sterling": "£", "japanese yen": "¥", "canadian dollar": "CA$", "australian dollar": "A$", "indian rupee": "₹", "renminbi": "CN¥" };
@@ -531,12 +547,13 @@ const kpCard = async (h, ent) => {
     const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Made by") || { vals: [] }).vals.find((x) => x.id);
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
     const fu = plan.type === "medication" ? fdaUrl(h.label || plan.title) : "";
-    const [lab, sum, raw, mk, fda] = await Promise.all([
+    const [lab, sum, raw, mk, fda, cast] = await Promise.all([
       ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }) : null,
       net(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`, { timeout: 3000, max: 200000, accept: "application/json", headers: WD_UA }),
       prod ? net(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw&section=0`, { timeout: 3000, max: 400000, headers: WD_UA }) : null,
       maker ? wdGet({ action: "wbgetclaims", entity: maker.id, property: "P856" }) : null,
       fu ? net(fu, { timeout: 2500, max: 3_000_000, accept: "application/json" }).catch(() => null) : null,
+      plan.cast && plan.cast.length ? pcCast(plan.cast).catch(() => []) : [],
     ]);
     const labels = {};
     for (const id of ids) { const l = lab && lab.entities && lab.entities[id] && lab.entities[id].labels && lab.entities[id].labels.en; if (l) labels[id] = l.value; }
@@ -567,13 +584,13 @@ const kpCard = async (h, ent) => {
       for (const u of [plan.site, ms]) { const h = u && hostOf(u); if (h && !hosts.includes(h)) hosts.push(h); }
       if (!ib.length) why("kp-specs", raw ? `infobox ${raw.status === 200 ? "not found" : `http ${raw.status || "no answer"}`}` : "not asked");
     }
-    const photo = plan.image ? `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(plan.image)}&width=330` : sj && sj.thumbnail && sj.thumbnail.source || "";
+    const photo = (plan.mb && (plan.type === "album" || plan.type === "song") ? caaUrl(plan.mb) : "") || (plan.image ? commonsUrl(plan.image) : sj && sj.thumbnail && sj.thumbnail.source || "");
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
     // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
     if (!plan.type) facts = more = [];
     try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
-    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? _sign(photo) : "", p18: !!plan.image, ...(hosts.length ? { hosts } : {}) };
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: kpDesc(plan.type, h.description || (sj && sj.description) || ""), extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? pcUrl(photo) : "", p18: !!plan.image, ...(photo && plan.mb && photo === caaUrl(plan.mb) ? { cover: true } : {}), ...(cast && cast.length ? { cast } : {}), ...(hosts.length ? { hosts } : {}) };
   }
   return v;
 };

@@ -339,7 +339,9 @@ const kpPass = () => {
   const res = rows.filter((r) => r.style.display !== "none").map((r) => { const t = r.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
   // task 165: right AND good (CT.cardGood: holds the field the search asks for and its kind's must-haves), else the AI
   // answer keeps the box (decided here, in the pass that draws: nothing swaps later)
-  const gl = CT.kpGlance(kp, q, res), bad = CT.cardGood(gl, q, "", kp0.off);
+  // task 175: the kinds whose pictures passed (pk); a Wikidata card with no picture takes the top page's one of the same thing
+  const pj = globalThis.__ctPRW && globalThis.__ctPRW.get(curQ().trim().toLowerCase());
+  const gl = { ...CT.picFill(CT.kpGlance(kp, q, res), pj && pj.ld), ...(kp0.pk ? { pk: kp0.pk } : {}) }, bad = CT.cardGood(gl, q, "", kp0.off);
   if (bad) { cardWhy(key, "kp", gl, bad); return; }
   if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
@@ -403,7 +405,8 @@ const prodAbout = (d, q0, off) => {
   return d;
 };
 // v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
-const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q, j && j.off);
+const prodCard = (j, q) => picPk(prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q, j && j.off), j);
+const picPk = (d, j) => (d && j && j.pk ? { ...d, pk: j.pk } : d); // task 175
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {

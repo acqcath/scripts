@@ -27,8 +27,12 @@ const stubRec = (qs) => ({
     // checked on every case (v221)
     .flatMap((r, i, a) => (i === a.length - 1 ? [r, { ...a[0], url: a[0].url + "?utm_source=again" }] : [r]))
     // v288 (task 24): the song case has its lyrics page among the results (the card's Lyrics action targets it)
-    .map((r, i) => (q === "bohemian rhapsody" && i === 2 ? { ...r, title: "Queen – Bohemian Rhapsody Lyrics | Genius Lyrics", url: "https://genius.com/Queen-bohemian-rhapsody-lyrics" } : r)) })),
+    .map((r, i) => (q === "bohemian rhapsody" && i === 2 ? { ...r, title: "Queen – Bohemian Rhapsody Lyrics | Genius Lyrics", url: "https://genius.com/Queen-bohemian-rhapsody-lyrics" } : r))
+    // task 175: the card cases' results say what the thing is (like real ones do), so the card shows (CT.kpAgree) and
+    // the picture card is drawn and checked at both widths
+    .map((r, i) => (STUB_KIND[q] && i < 5 ? { ...r, snippet: `${r.snippet} ${STUB_KIND[q]}` } : r)) })),
 });
+const STUB_KIND = { "taylor swift": "The American singer-songwriter.", "bohemian rhapsody": "The 1975 single by Queen.", "golden gate bridge": "The suspension bridge in San Francisco." };
 if (STUB) process.env.CT_HEADER = "1";
 const TPL = fs.readFileSync(path.join(W, "test/fixtures/result.html"), "utf8");
 const CODE = fs.readFileSync(path.join(W, "files/ct-page.js"), "utf8");
@@ -58,7 +62,9 @@ const AI_CASE = /^(why|.* vs .*|best laptop)/;
 // Knowledge card data for the card cases (bridge answer; for a named thing it also comes with the results, v140)
 const KPD0 = (q) => (q === "python" ? { kp: { alts: [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }, { label: "Python", desc: "Greek mythological serpent" }, { label: "Python", desc: "roller coaster at Efteling" }, { label: "Python", desc: "air-to-air missile family" }, { label: "Python", desc: "Monty Python comedy group" }, { label: "Python", desc: "1950s American sports car" }, { label: "Python", desc: "Colt revolver model" }, { label: "Python", desc: "village in Hungary" }, { label: "Python", desc: "2000 American horror film" }, { label: "Python", desc: "Python (Ford prototype)" }] } } : { kp: q === "bohemian rhapsody" ? { qid: "Q187745", title: "Bohemian Rhapsody", name: "Bohemian Rhapsody", type: "song", desc: "1975 single by Queen", extract: "Bohemian Rhapsody is a song by the British rock band Queen.", facts: [{ k: "Artist", v: "Queen" }, { k: "Album", v: "A Night at the Opera" }, { k: "Released", v: "1975" }, { k: "Length", v: "5:55" }] } : q === "golden gate bridge" ? { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge in San Francisco, California, US", extract: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate, the one-mile-wide strait connecting San Francisco Bay and the Pacific Ocean.", facts: [{ k: "Location", v: "San Francisco" }, { k: "Height", v: "227 m (746 ft)" }, { k: "Opened", v: "May 27, 1937" }, { k: "Architect", v: "Irving Morrow" }], photo: "/kp-ggb.png", p18: true } : { qid: "Q26876", title: "Taylor Swift", name: "Taylor Swift", type: "person", desc: "American singer-songwriter (born 1989)", extract: "Taylor Alison Swift is an American singer-songwriter. Known for her autobiographical songwriting, artistic versatility and cultural impact, Swift is one of the best-selling music artists of all time.", facts: [{ k: "Born", v: "Dec 13, 1989" }, { k: "Occupation", v: "singer-songwriter, record producer" }], photo: "/kp-ts.png" } });
 // stub results: their site0 stands for the thing's own site (backs the card up, like a Wikipedia result would)
-const KPD = (q) => { const d = KPD0(q); return STUB && d.kp && d.kp.title ? { kp: { ...d.kp, hosts: ["site0-docs.com"] } } : d; };
+// task 175: the card cases are kinds whose pictures passed the picture probe (pk), so the picture card is drawn and
+// checked at 390 and 1280 (its picture: the PC's thumbnail route, which the stub doesn't serve = the frame alone)
+const KPD = (q) => { const d = KPD0(q); return STUB && d.kp && d.kp.title ? { kp: { ...d.kp, hosts: ["site0-docs.com"], pk: ["person", "song", "place"], p18: true, photo: "/api/proxy/image?url=https%3A%2F%2Fupload.example.org%2Fp.jpg&sig=stub" } } : d; };
 // The page as the server sends it, minus every script (degoog's app.js isn't here; results are inserted below),
 // with its stylesheets inlined from the recording and this build's custom CSS
 const page = (q) => {
@@ -367,13 +373,14 @@ async function sameness(p, load, width, slow, page2, oneWay) {
         if (!g) return null;
         const boxes = [...g.children].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
         if (!boxes.length) return null;
-        const bottom = Math.max(...boxes.map((r) => r.bottom));
+        // task 175: the picture card's 16 px padding is its designed frame (SNIPPETS 2026-12-22), not blank space
+        const bottom = Math.max(...[...g.children].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect().bottom - (e.matches(".ct-pc") ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0)));
         let end = 0;
         const rg = document.createRange();
         for (const e of g.querySelectorAll("*")) {
           if (!e.getClientRects().length || getComputedStyle(e).visibility === "hidden") continue;
           let b = 0;
-          if (e.matches("img, svg, button, input, .ct-ai-line")) b = e.getBoundingClientRect().bottom + (e.matches(".ct-ai-line") ? 7 : 0);
+          if (e.matches("img, svg, button, input, .ct-ai-line, .ct-pc-btn, .ct-pc-pic, .ct-pc-face")) b = e.getBoundingClientRect().bottom + (e.matches(".ct-ai-line") ? 7 : 0);
           else for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { rg.selectNodeContents(n); for (const r of rg.getClientRects()) b = Math.max(b, r.bottom); }
           if (b <= bottom + 1) end = Math.max(end, b);
         }

@@ -96,7 +96,7 @@ export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = 
     if (dep.length) { why[t.id] = `after ${dep.join(", ")}`; continue; }
     if (t.when && !met(feed, t)) { why[t.id] = `waits for ${t.when}`; continue; }
     if (paused) { why[t.id] = "paused"; continue; }
-    if (hold > now) { why[t.id] = "on hold"; continue; }
+    if (hold > now && t.kind !== "run") { why[t.id] = "on hold"; continue; } // a script uses no Claude: a usage limit never stops it
     if (areas.has(t.area) || areas.has("all") || (t.area === "all" && areas.size)) { why[t.id] = `${t.area} is busy`; continue; }
     if (free <= 0) { why[t.id] = "next in line"; continue; }
     start.push(t); areas.add(t.area); free--;
@@ -115,16 +115,17 @@ export const times = ({ tasks, log, now, hold, feed, slots = cfg.slots }) => {
     if (s.st === "running") { const end = s.at + len; out[t.id] = { start: s.at, end: Math.max(end, now + MIN), late: end < now ? end : 0 }; run.push({ t, end: out[t.id].end }); }
     else if (s.st === "new" || s.st === "held") { if (!t.when || met(feed, t)) wait.push({ t, len }); }
   }
-  let clock = Math.max(now, hold || 0);
+  let clock = now;
   for (let guard = 0; wait.length && guard < 500; guard++) {
     for (const r of [...run]) if (r.end <= clock) { run.splice(run.indexOf(r), 1); done.add(r.t.id); }
     for (const w of [...wait]) {
+      if (clock < (hold || 0) && w.t.kind !== "run") continue;
       const areas = run.map((r) => r.t.area);
       if (run.length >= slots || areas.includes(w.t.area) || areas.includes("all") || (w.t.area === "all" && areas.length) || w.t.after.some((a) => !done.has(a))) continue;
       out[w.t.id] = { start: clock, end: clock + w.len }; run.push({ t: w.t, end: clock + w.len }); wait.splice(wait.indexOf(w), 1);
     }
-    if (!run.length) break;
-    clock = Math.min(...run.map((r) => r.end));
+    if (!run.length && !(hold > clock)) break;
+    clock = Math.min(...run.map((r) => r.end), hold > clock ? hold : Infinity);
   }
   return out;
 };
@@ -259,6 +260,16 @@ const gh = async (method, p, body) => {
   const t = await r.text(); if (!r.ok) throw new Error(`GitHub ${method} ${p.split("?")[0]}: ${r.status} ${short(t, 160)}`);
   return t ? JSON.parse(t) : {};
 };
+// main as it is now into the copy -> the files that clash (generated ones never do: they are rebuilt)
+const joinMain = (w, gen) => {
+  git(w, ["fetch", "-q", "origin", "+main:refs/remotes/origin/main"]);
+  if (git(w, [...ID, "merge", "-q", "--no-edit", "refs/remotes/origin/main"], { ok: true }) !== null) return [];
+  const u = git(w, ["diff", "--name-only", "--diff-filter=U"]).split("\n").filter(Boolean), mine = u.filter((f) => !gen.includes(f));
+  if (!u.length) throw new Error("git merge: main could not be joined");
+  for (const f of u.filter((x) => gen.includes(x))) git(w, ["checkout", "-q", "--theirs", "--", f]);
+  if (!mine.length) { git(w, ["add", "-A"]); git(w, [...ID, "commit", "-q", "--no-edit"]); }
+  return mine;
+};
 // a refusal in one line: the tests or checks that failed, not the whole output
 export const gist = (t) => { const l = String(t).split("\n").map((x) => x.replace(/^[\s|]+/, "").trim()), f = [...new Set(l.filter((x) => /^\(fail\) /.test(x)).map((x) => x.replace(/^\(fail\) | \[[\d.]+m?s\]$/g, "")))]; return short(f.length ? `GitHub's check failed: ${f.slice(0, 3).join("; ")}${f.length > 3 ? ` and ${f.length - 3} more` : ""}` : l.filter((x) => x && !/^(?:```|\*\*Not released)/.test(x)).join(" "), 400); };
 // is it out? main itself says so ("v421: … (#1127)"), also when the check's answer never came (v421)
@@ -389,7 +400,7 @@ const runTask = async (t, log) => {
     if (t.kind === "run") { run.tries++; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t), !!again);
-    for (let refusedPr = 0, fixes = 0; ; ) {
+    for (let refusedPr = 0, joined = false, clash = [], fixes = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
       if (r.out !== "claims") return end(r);
@@ -403,9 +414,16 @@ const runTask = async (t, log) => {
         if (gen.length) git(w, ["checkout", "-q", "HEAD", "--", ...gen], { ok: true }); // the check rebuilds these
         git(w, ["add", "-A"]);
         if (git(w, ["diff", "--cached", "--quiet"], { ok: true }) === null) git(w, [...ID, "commit", "-q", "-m", t.title]);
+        clash = clash.filter((f) => /^(?:<{7}|>{7}) /m.test(read(path.join(w, f))));
+        if (clash.length) bad = `${clash.join(", ")} still holds <<<<<<< or >>>>>>> marks`;
+        else if ((clash = joinMain(w, gen)).length && !joined) {
+          joined = true; // main moved on while it worked (175's $6 of work was refused for that, 2026-12-23): its own chat joins the two, no repair used up
+          r = await go(`Other work was released meanwhile and touches the same lines. It is now in your copy; ${clash.join(", ")} hold${clash.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks. Keep what both sides meant, remove the marks, run every test again, then fill in the result form (did = your whole change, as before).`, true);
+          continue;
+        }
         const files = git(w, ["diff", "--name-only", "refs/remotes/origin/main...HEAD"]).split("\n").filter(Boolean);
         const lock = t.system ? [] : files.filter((f) => LOCKED.test(f));
-        if (!files.length) bad = "it said done, but changed nothing";
+        if (bad) {} else if (!files.length) bad = "it said done, but changed nothing";
         else if (lock.length) bad = `it changed ${lock.join(", ")}, which a task may not`;
         else {
           const rel = await release(t, w, r.did);
@@ -432,20 +450,20 @@ const wakeAt = (ms) => { if (!cfg.next) return; const cur = Date.parse(read(cfg.
 // a game or another full-screen app: running chats go on, new ones wait
 const gaming = () => WIN && /^[234]$/.test((spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Add-Type -Namespace C -Name Q -MemberDefinition '[DllImport(\"shell32.dll\")] public static extern int SHQueryUserNotificationState(out int s);'; $s=0; [void][C.Q]::SHQueryUserNotificationState([ref]$s); $s"], { encoding: "utf8", windowsHide: true, timeout: 30000 }).stdout || "").trim());
 const holdF = () => path.join(cfg.home, "hold");
-// One runner at a time (it holds a local port). A second start pokes the first: one that only waits for a time hands over and ends
-// (so a new version or a new task never waits for it), one with chats running looks at the queue at once.
+// One runner at a time (it holds a local port). A second start only pokes the first, which then looks at the queue at once; it never
+// takes over (a take-over once left nobody running: the old one had gone, the new one never bound the port, 2026-12-23). A new version
+// on disk is started by the old one itself, once no chat is running.
 // It waits for a known time HERE, awake: the watcher reads next-run.txt only before it falls asleep, so a time written later was
 // missed and everything stood still from 3:50 to 11:18 after a usage limit (2026-12-23). next-run.txt stays for when this process dies.
 let poke = null, poked = false;
-const nap = async (until) => { while (!poked && Date.now() < until) await Promise.race([sleep(Math.min(until - Date.now(), 10 * MIN)), new Promise((r) => (poke = r))]); const p = poked; poked = false; return p; };
-const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {}, open(s) { poked = true; poke?.(); s.end(); } } }); } catch { return null; } };
+const nap = async (until) => { while (!poked && Date.now() < until) await Promise.race([sleep(Math.min(until - Date.now(), 10 * MIN)), new Promise((r) => (poke = r))]); poked = false; };
+const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {}, open(s) { poked = true; poke?.(); s.write("ok"); s.end(); } } }); } catch { return null; } };
+// true = the running one heard it
+const pokeIt = () => new Promise((done) => { const t = setTimeout(() => done(false), 3000), end = (v) => { clearTimeout(t); done(v); }; try { Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() { end(true); }, close() {}, error() { end(false); }, connectError() { end(false); } } }).catch(() => end(false)); } catch { end(false); } });
+const SELF = import.meta.path, BORN = read(SELF);
 const loop = async () => {
-  let lock = grab();
-  if (!lock) {
-    try { (await Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } })).end(); } catch {}
-    for (let i = 0; i < 40 && !lock; i++) { await sleep(250); lock = grab(); }
-    if (!lock) return "already running";
-  }
+  let lock = null;
+  for (let i = 0; !lock; i++) { lock = grab(); if (lock) break; if (await pokeIt()) return "already running"; if (i >= 20) return "the port is taken, and nobody answers on it"; await sleep(500); }
   const say = (x) => { fs.mkdirSync(cfg.home, { recursive: true }); fs.appendFileSync(path.join(cfg.home, "runner.log"), `${new Date().toISOString()} ${x}\n`); };
   const q = new Queue(path.join(cfg.home, "queue")), live = new Map();
   let beat = 0, last = null, sawBusy = null;
@@ -464,7 +482,7 @@ const loop = async () => {
       const busy = p.start.length + orphan.length > 0 && gaming();
       if (sawBusy === null) sawBusy = !!s.log.filter((r) => r.k === "pc").at(-1)?.busy;
       if (busy !== sawBusy) { q.log({ t: now, k: "pc", id: "pc", busy }); sawBusy = busy; } // so `?` can say why nothing starts
-      const start = busy ? [] : hold > now ? [] : [...orphan, ...p.start];
+      const newer = read(SELF) !== BORN, start = busy || newer ? [] : [...orphan.filter((t) => hold <= now || t.kind === "run"), ...p.start];
       const fresh = start.filter((t) => !orphan.includes(t));
       if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet", ...(t.local ? { title: t.title, min: t.min } : {}) })));
       for (const t of start) {
@@ -474,9 +492,11 @@ const loop = async () => {
       }
       if (!live.size) {
         if (busy) { await nap(now + MIN); continue; }
+        if (newer) { say("a new version is here: starting it"); lock.stop(true); spawn(process.execPath, [SELF, "run"], { env: process.env, cwd: cfg.home, detached: true, stdio: "ignore", windowsHide: true }).unref(); return "a new version goes on"; }
+        if (poked) { poked = false; continue; } // something came in just now
         if (hold <= now) break; // tasks waiting for a number are woken by degoog's own server (waits.json)
         wakeAt(hold); say(`waits until ${new Date(hold).toISOString()}`);
-        if (await nap(hold)) return "handed over";
+        await nap(hold);
         continue;
       }
       const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + 5 * MIN).then(() => null)]); // a new task pokes; 5 min: a pause shows up too
@@ -607,7 +627,7 @@ const main = async ([cmd, ...a]) => {
     fs.rmSync(q.dir, { recursive: true, force: true }); return "queue branch made";
   }
   if (cmd === "status") {
-    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.k === "end").at(-1), out = status({ ...s, now: Date.now(), feed: f, hold: held?.until || 0, holdWhy: held?.why });
+    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.until > Date.now()).at(-1), out = status({ ...s, now: Date.now(), feed: f, hold: held?.until || 0, holdWhy: held?.why });
     if (!a.includes("--peek")) q.push("seen", (d) => fs.writeFileSync(path.join(d, "seen"), String(Date.now())));
     return out;
   }

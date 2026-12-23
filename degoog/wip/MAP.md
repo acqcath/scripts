@@ -36,7 +36,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (664 lines)
+## server/03-data.js (681 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -74,28 +74,30 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `semStart` :277
   - `cmuFor` :279
 - **Knowledge panel data (Wikidata + Wikipedia), server part** :299
-  - `kpRows` :343
-  - `kpPlan` :360
-  - `ibDate` :378
-  - `ibTpl` :384
-  - `ibClean` :397
-  - `kpInfobox` :407
-  - `hostOf` :436
-  - `kpText` :439
-  - `fillAdd` :464
-  - `fillStatus` :471
-  - `fdaUrl` :481
-  - `fdaStr` :486
-  - `fdaSide` :487
-  - `fdaPurpose` :500
-  - `fdaFacts` :505
-  - `kpCard` :519
-  - `kpById` :581
-  - `kpSeed` :595
-  - `kpPeek` :596
-  - `kpFor` :604
-  - `kpByTitle` :617
-  - `kpRun` :631
+  - `kpRows` :344
+  - `kpLate` :363
+  - `kpDesc` :366
+  - `kpPlan` :371
+  - `ibDate` :394
+  - `ibTpl` :400
+  - `ibClean` :413
+  - `kpInfobox` :423
+  - `hostOf` :452
+  - `kpText` :455
+  - `fillAdd` :480
+  - `fillStatus` :487
+  - `fdaUrl` :497
+  - `fdaStr` :502
+  - `fdaSide` :503
+  - `fdaPurpose` :516
+  - `fdaFacts` :521
+  - `kpCard` :535
+  - `kpById` :598
+  - `kpSeed` :612
+  - `kpPeek` :613
+  - `kpFor` :621
+  - `kpByTitle` :634
+  - `kpRun` :648
 
 ## server/04-pages.js (520 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -651,7 +653,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :150
   - `globalThis.__ctStatusSoon` :151
 
-## server/12-routes.js (715 lines)
+## server/12-routes.js (716 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -741,9 +743,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `kindCut` :213
   - `kindYes` :216
 
-## server/14-etrial.js (34 lines)
+## server/14-etrial.js (35 lines)
   - `_setEtrDegoog` :6
   - `etrDegoog` :7
+
+## server/14b-egone.js (63 lines)
+  - `_egSet` :17
+  - `egFile` :18
+  - `egId` :19
+  - `egStatus` :20
+  - `egRun` :25
 
 ## server/15-rk.js (98 lines)
   - `rkNew` :23
@@ -762,7 +771,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (147 lines)
+## server/16-probe.js (149 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -771,21 +780,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ctrSnap` :32
   - `ctrPut` :33
   - `ctrApply` :34
-  - `ctrWrite` :46
-  - `ctrSave` :48
-  - `ctrLoad` :49
-  - `prSleep` :52
-  - `prIdle` :53
-  - `measTypo` :82
-  - `measNew` :88
-  - `_measReset` :90
-  - `measPut` :91
-  - `measSearch` :92
-  - `measRun` :97
-  - `measStatus` :114
-  - `probeKick` :120
-  - `progStatus` :128
-  - `probeStatus` :146
+  - `ctrWrite` :47
+  - `ctrSave` :49
+  - `ctrLoad` :50
+  - `prSleep` :53
+  - `prIdle` :54
+  - `measTypo` :83
+  - `measNew` :89
+  - `_measReset` :91
+  - `measPut` :92
+  - `measSearch` :93
+  - `measRun` :98
+  - `measStatus` :115
+  - `probeKick` :121
+  - `progStatus` :129
+  - `probeStatus` :148
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -885,7 +894,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `l134Say` :132
   - `l134Status` :160
 
-## server/21b-samples.js (205 lines)
+## server/21b-samples.js (211 lines)
   - `_smSet` :25
   - `smFile` :26
   - `smLoad` :27
@@ -894,22 +903,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smAsks` :36
   - `smHas` :37
   - `smLeft` :39
-  - `smCard` :44
-  - `smLook` :75
-  - `smOne` :88
-  - `smCapture` :97
-  - `smFacts` :115
-  - `smMsgs` :116
-  - `smDrops` :123
-  - `smPut` :128
-  - `smModel` :135
-  - `smBase` :151
-  - `smCount` :171
-  - `smFull` :172
-  - `smState` :174
-  - `smStatus` :180
-  - `smParts` :185
-  - `smPost` :192
+  - `smCard` :45
+  - `smLook` :81
+  - `smOne` :94
+  - `smCapture` :103
+  - `smFacts` :121
+  - `smMsgs` :122
+  - `smDrops` :129
+  - `smPut` :134
+  - `smModel` :141
+  - `smBase` :157
+  - `smCount` :177
+  - `smFull` :178
+  - `smState` :180
+  - `smStatus` :186
+  - `smParts` :191
+  - `smPost` :198
 
 ## server/21c-reads.js (337 lines)
   - `rdParse` :224
@@ -935,21 +944,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdProg` :334
   - `rdOut` :336
 
-## server/21d-exam.js (290 lines)
-  - `cxParse` :216
-  - `_cxSet` :228
-  - `cxSnap` :229
-  - `cxPut` :230
-  - `cxOf` :231
-  - `cxWrong` :232
-  - `cxOff` :234
-  - `cxSend` :236
-  - `cxCode` :239
-  - `cxOne` :246
-  - `cxDue` :250
-  - `cxRun` :251
-  - `cxProg` :275
-  - `cxStatus` :276
+## server/21d-exam.js (296 lines)
+  - `cxParse` :218
+  - `_cxSet` :230
+  - `cxSnap` :231
+  - `cxPut` :232
+  - `cxOf` :233
+  - `cxWrong` :234
+  - `cxOff` :236
+  - `cxSend` :239
+  - `cxCode` :242
+  - `cxOne` :249
+  - `cxDue` :254
+  - `cxRun` :255
+  - `cxProg` :279
+  - `cxStatus` :280
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1008,6 +1017,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ccProbe` :98
   - `ccStatus` :110
 
+## server/24-pics.js (172 lines)
+  - `pcParse` :82
+  - `_pcSet` :87
+  - `pcSnap` :88
+  - `pcPut` :89
+  - `pcUrl` :92
+  - `pcFill` :103
+  - `caaUrl` :108
+  - `commonsUrl` :109
+  - `pcCast` :111
+  - `pcOf` :121
+  - `pcCode` :123
+  - `pcOne` :132
+  - `pcCount` :136
+  - `pcOn` :138
+  - `pcRun` :139
+  - `pcProg` :160
+  - `pcStatus` :161
+
 ## page/01-base.js (307 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
@@ -1045,7 +1073,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :286
   - `junk` :299
 
-## page/02-list.js (678 lines)
+## page/02-list.js (680 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -1076,11 +1104,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `picKey` :509
   - `hang` :521
   - `row` :532
-- **Reply counts on forum rows (task 167, server/23-cc)** :633
-  - `comPut` :637
-  - `ccWant` :652
-  - `ccAsk` :657
-  - `aiImg` :677
+- **Reply counts on forum rows (task 167, server/23-cc)** :635
+  - `comPut` :639
+  - `ccWant` :654
+  - `ccAsk` :659
+  - `aiImg` :679
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -1339,7 +1367,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltVal` :27
   - `fltFill` :29
 
-## page/09l-snippet.js (303 lines)
+## page/09l-snippet.js (307 lines)
   - `glHead` :6
   - `glVal` :17
   - `glKV` :18
@@ -1349,18 +1377,18 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glSum` :46
   - `snipBody` :47
   - `infoTop` :108
-  - `snipFit` :142
-  - `moreLines` :182
-  - `moreWords` :199
-  - `snipMore` :200
-  - `litNorm` :223
-  - `litFind` :224
-  - `litKey` :234
-  - `litUrls` :235
-  - `litUp` :240
-  - `snipAIKeep` :283
-  - `snipAIWas` :284
-  - `snipAI` :285
+  - `snipFit` :146
+  - `moreLines` :186
+  - `moreWords` :203
+  - `snipMore` :204
+  - `litNorm` :227
+  - `litFind` :228
+  - `litKey` :238
+  - `litUrls` :239
+  - `litUp` :244
+  - `snipAIKeep` :287
+  - `snipAIWas` :288
+  - `snipAI` :289
 
 ## page/09m-ai-answer.js (241 lines)
 - **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :2
@@ -1389,7 +1417,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `chRoll` :10
   - `chBody` :15
 
-## page/10-panels.js (500 lines)
+## page/09q-pic.js (65 lines)
+- **task 175: the picture card (SNIPPETS 2026-12-22 "picture card")** :1
+  - `picRes` :8
+  - `picSrcOk` :9
+  - `picImg` :10
+  - `picSheetClose` :16
+  - `picSheet` :17
+  - `picCard` :33
+
+## page/10-panels.js (503 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :68
@@ -1411,14 +1448,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glanceOn` :289
   - `cardWhy` :296
   - `kpPass` :297
-  - `vsSide` :364
-  - `vsProd` :368
-  - `vsPass` :373
-  - `prodAbout` :394
-  - `prodCard` :406
-  - `prodEarly` :408
-  - `productPass` :416
-  - `sideRow` :464
+  - `vsSide` :366
+  - `vsProd` :370
+  - `vsPass` :375
+  - `prodAbout` :396
+  - `prodCard` :408
+  - `picPk` :409
+  - `prodEarly` :411
+  - `productPass` :419
+  - `sideRow` :467
 
 ## page/11-init.js (212 lines)
   - `tabKind` :2
@@ -1435,7 +1473,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :138
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :168
 
-## core.js (912 lines)
+## core.js (929 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1495,74 +1533,75 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Paywall tag** :405
   - `paywalled` :410
 - **Snippet cleanup** :412
-  - `cleanSnippet` :416
-  - `joinBroken` :434
-  - `tidyText` :446
-  - `dateLabel` :474
-- **Round 3 source lines (task 44)** :475
-  - `shortCount` :477
-  - `commentCut` :487
-  - `commentAny` :496
-  - `commentLabel` :504
-  - `sciBits` :506
-- **Dates in words: one section for every card and row (audit U6)** :507
-  - `dayDiff` :509
-  - `relDate` :515
-  - `dayOnly` :527
-  - `localDay` :528
-  - `dayStamp` :529
-  - `pubStamp` :530
-  - `agePart` :542
-  - `ageShort` :562
-  - `ageLong` :563
-- **Patterns ("paste anything")** :565
-  - `cmuCourse` :567
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :579
-  - `tabLow` :589
-  - `kindHost` :601
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :603
-- **Dictionary pages: dropped unless the search asks about the word** :608
-  - `dictAsk` :623
-  - `dictOff` :625
-  - `relToks` :637
-  - `minusOf` :650
-  - `qPlus` :654
-  - `minusHit` :656
-  - `qToks` :668
-  - `relWords` :670
-  - `relIdent` :675
-  - `relHit` :676
-  - `matchShare` :677
-  - `qOnly` :684
-  - `namesIt` :696
-  - `relJudgeable` :703
-  - `relCore` :707
-  - `related` :714
-  - `mediaWeak` :720
-  - `mediaWeakFold` :725
-  - `topicToks` :731
-  - `topicOf` :732
-  - `mainTopic` :748
-  - `relThin` :757
-  - `redditTitle` :769
-  - `fixQuotes` :780
-  - `tidyTitle` :787
-  - `fmtShares` :801
-  - `boxWorth` :802
-  - `blockPick` :811
-  - `boxSpot` :825
-  - `boxAt` :826
-  - `blockGo` :832
-  - `threadKey` :838
-  - `forumsAsked` :850
-  - `blockShare` :857
-- **M4: answer shape and contested check, from the needs call** :858
-  - `shapePick` :860
-  - `prodShow` :869
-  - `resultsSubject` :874
-  - `cardOff` :889
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :895
-  - `aiSize` :905
+  - `cutStamp` :421
+  - `cleanSnippet` :431
+  - `joinBroken` :451
+  - `tidyText` :463
+  - `dateLabel` :491
+- **Round 3 source lines (task 44)** :492
+  - `shortCount` :494
+  - `commentCut` :504
+  - `commentAny` :513
+  - `commentLabel` :521
+  - `sciBits` :523
+- **Dates in words: one section for every card and row (audit U6)** :524
+  - `dayDiff` :526
+  - `relDate` :532
+  - `dayOnly` :544
+  - `localDay` :545
+  - `dayStamp` :546
+  - `pubStamp` :547
+  - `agePart` :559
+  - `ageShort` :579
+  - `ageLong` :580
+- **Patterns ("paste anything")** :582
+  - `cmuCourse` :584
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :596
+  - `tabLow` :606
+  - `kindHost` :618
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :620
+- **Dictionary pages: dropped unless the search asks about the word** :625
+  - `dictAsk` :640
+  - `dictOff` :642
+  - `relToks` :654
+  - `minusOf` :667
+  - `qPlus` :671
+  - `minusHit` :673
+  - `qToks` :685
+  - `relWords` :687
+  - `relIdent` :692
+  - `relHit` :693
+  - `matchShare` :694
+  - `qOnly` :701
+  - `namesIt` :713
+  - `relJudgeable` :720
+  - `relCore` :724
+  - `related` :731
+  - `mediaWeak` :737
+  - `mediaWeakFold` :742
+  - `topicToks` :748
+  - `topicOf` :749
+  - `mainTopic` :765
+  - `relThin` :774
+  - `redditTitle` :786
+  - `fixQuotes` :797
+  - `tidyTitle` :804
+  - `fmtShares` :818
+  - `boxWorth` :819
+  - `blockPick` :828
+  - `boxSpot` :842
+  - `boxAt` :843
+  - `blockGo` :849
+  - `threadKey` :855
+  - `forumsAsked` :867
+  - `blockShare` :874
+- **M4: answer shape and contested check, from the needs call** :875
+  - `shapePick` :877
+  - `prodShow` :886
+  - `resultsSubject` :891
+  - `cardOff` :906
+- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :912
+  - `aiSize` :922
 
 ## answers/01-math.js (102 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
@@ -1655,7 +1694,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :189
   - `stkAnswer` :191
 
-## answers/08-kp-glance.js (414 lines)
+## answers/08-kp-glance.js (474 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
@@ -1691,6 +1730,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `prodGlance` :382
   - `srcGlance` :399
   - `ldGlance` :404
+  - `picShape` :424
+  - `picOn` :425
+  - `picYear` :426
+  - `picScores` :428
+  - `picLines` :437
+  - `picButtons` :450
+  - `picFill` :469
 
 ## answers/09-meaning.js (156 lines)
   - `meanFold` :9
@@ -1767,7 +1813,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (221 lines)
 
-## custom.css (1550 lines)
+## custom.css (1591 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1921,6 +1967,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Task 139 (e) ⚑ "AI request failed" on a site :1538
 - (task 139 a) the quiet Show more has no fill :1542
 - task 179 :1545
+- task 175 :1551
 
 ## vision/app.py (449 lines)
   - `load` :23

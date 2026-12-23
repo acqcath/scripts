@@ -1448,3 +1448,47 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
     expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.4), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([]);
   });
 }
+
+// task 175 (SNIPPETS 2026-12-22 "picture card"): a kind whose pictures passed the PC's probe (card data pk) gets the
+// picture card in the top box: picture frame left (PC thumbnail route only), name, quiet lines, scores, Watch (filled)
+// + Trailer from the results, 4 cast photos; a tap slides the other facts up. Not passed = today's card; no picture =
+// the same card without the left part. FAILS before task 175 (no picture card).
+test("page: task 175 picture card for a film whose kind passed the picture probe", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Zorbel_(film)", title: "Zorbel (film) - Wikipedia", snippet: "Zorbel is a 2031 film about a small round counter." },
+    { url: "https://www.netflix.com/title/81234567", title: "Watch Zorbel | Netflix Official Site", snippet: "Zorbel, the 2031 film, on Netflix." },
+    { url: "https://www.youtube.com/watch?v=abc123", title: "Zorbel - Official Trailer", snippet: "The trailer for the film Zorbel." },
+    { url: "https://films.example.com/zorbel", title: "Zorbel review", snippet: "Zorbel the film is a quiet wonder." },
+  ];
+  const pic = "/api/proxy/image?url=https%3A%2F%2Fimg.example.com%2Fp.jpg&sig=x";
+  const cast = ["Ann Lee", "Bo Park", "Cy Moss", "Di Fox"].map((n, i) => ({ n, r: `Role ${i}`, p: i === 3 ? "" : `${pic}${i}` }));
+  const kp = { qid: "Q999003", title: "Zorbel (film)", name: "Zorbel", type: "film", desc: "2031 film", extract: "Zorbel is a 2031 film.", photo: pic, p18: true, cast,
+    facts: [{ k: "Ratings", v: "8.1 IMDb · 93% RT" }, { k: "Released", v: "Mar 1, 2031" }, { k: "Director", v: "Example Isles" }, { k: "Length", v: "2 hr 46 min" }], more: [{ k: "Starring", v: "Ann Lee" }] };
+  const a = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, pk: ["film", "show"] } }, delay: 5 } } });
+  expect(a.errors).toEqual([]);
+  const c = a.document.querySelector("#at-a-glance > .ct-ans.ct-pc");
+  expect(c).not.toBeNull();
+  expect(c.dataset.kind).toBe("info");
+  expect(c.classList.contains("ct-pc-tall")).toBe(true); // poster 2:3
+  expect(c.querySelector(".ct-pc-pic img").getAttribute("src")).toBe(pic);
+  expect(c.querySelector(".ct-pc-name").textContent).toBe("Zorbel");
+  expect([...c.querySelectorAll(".ct-pc-line")].map((x) => x.textContent)).toEqual(["Film · 2031 · 2 hr 46 min", "Example Isles"]);
+  expect([...c.querySelectorAll(".ct-pc-sc")].map((x) => x.textContent)).toEqual(["8.1IMDb", "93%RT"]);
+  const bs = [...c.querySelectorAll(".ct-pc-btn")];
+  expect(bs.map((x) => [x.textContent, x.getAttribute("href"), x.classList.contains("ct-pc-fill")])).toEqual([["Watch", "https://www.netflix.com/title/81234567", true], ["Trailer", "https://www.youtube.com/watch?v=abc123", false]]);
+  expect([...c.querySelectorAll(".ct-pc-cn")].map((x) => x.textContent)).toEqual(["Ann Lee", "Bo Park", "Cy Moss", "Di Fox"]);
+  expect(c.querySelectorAll(".ct-pc-face img").length).toBe(3); // no photo = the round frame alone
+  c.querySelector(".ct-pc-line").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+  const sh = a.document.querySelector(".ct-pc-sheet");
+  expect(sh && sh.textContent).toContain("Starring");
+  expect(sh.textContent).not.toContain("Director"); // already on the card
+  // the kind has not passed the probe: today's card
+  const b = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+  expect(b.document.querySelector("#at-a-glance .ct-pc")).toBeNull();
+  expect(b.document.querySelector("#at-a-glance > .ct-ans .ct-info-n")?.textContent).toBe("Zorbel");
+  // no picture: the same card without the left part
+  const n = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, photo: "", pk: ["film"] } }, delay: 5 } } });
+  const nc = n.document.querySelector("#at-a-glance > .ct-pc");
+  expect(nc && nc.querySelector(".ct-pc-name").textContent).toBe("Zorbel");
+  expect(nc.querySelector(".ct-pc-pic")).toBeNull();
+});

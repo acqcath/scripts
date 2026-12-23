@@ -4,15 +4,17 @@
 // included). Per kind: 6 searches where its card must show ("search|words the card's name holds", "/" between accepted
 // ones) and 4 look-alikes ("-search") where a card of that kind is wrong.
 // A result, one code per row: "s" the right thing's card showed (another kind's card of the same thing too: "o:film"),
-// "a:no Price" the right card was not good enough, so the AI keeps the box (cardGood's why), "m" no card, "w:song" a WRONG
+// "a:no Price" the right card was not good enough, so the AI keeps the box (cardGood's why), "m" no card ("m:no kind": the
+// step that dropped it, smCard o.lost, task 176), "w:song" a WRONG
 // card of that kind showed (on a look-alike, or about another thing), "-" none, as it should be, "x" the search itself failed.
 // OFF: a kind with a wrong show gets no card (the AI keeps the box) until its rows are run again without one: cxOff goes to
 // the page with the card data (kp.off / prod.off) and to smCard. A low must-show rate alone never turns a kind off: the
 // cards that do pass are right and good, and a slow Wikidata or an engine that is down would take them all away; those
 // kinds are named on the feed (`low`) to be fixed at their source.
 // Each kind is run again after CX_WEEK, one that had a wrong show after CX_DAY. Saved in counters.json (key cx), by row number.
-// Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
-const CX_V = 1, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
+// CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
+const CX_V = 2, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -233,19 +235,21 @@ const cxWrong = (x) => (x || []).filter((c) => c.startsWith("w:"));
 // the kinds with no card for now: every kind a finished run saw a wrong card of
 export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWrong(x.r)).map((c) => c.slice(2)))].sort();
 // the card data as the page gets it: + the kinds that are off (nothing off: unchanged)
-export const cxSend = (d) => { const off = d ? cxOff() : []; return off.length ? { ...d, off } : d; };
+// task 175: + the kinds whose pictures passed the picture probe (server/24 pcOn: those get the picture card)
+export const cxSend = (d) => { const off = d ? cxOff() : [], pk = d ? pcOn() : []; return off.length || pk.length ? { ...d, ...(off.length ? { off } : {}), ...(pk.length ? { pk } : {}) } : d; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
-export const cxCode = (kind, row, card, held) => {
+export const cxCode = (kind, row, card, held, lost = "") => {
   const names = (n) => { const w = ` ${txtWords(n).join(" ")} `; return row.want.some((x) => w.includes(` ${txtWords(x).join(" ")} `)); };
   if (!row.want) return card && card.kind === kind ? `w:${kind}` : "-";
   if (card) return !names(card.name) ? `w:${card.kind}` : card.kind === kind ? "s" : `o:${card.kind}`;
   const h = (held || []).filter((x) => names(x.name)), y = h.find((x) => x.kind === kind) || h[0];
-  return y ? `a:${y.why}` : "m";
+  return y ? `a:${y.why}` : lost ? `m:${lost}` : "m";
 };
 const cxOne = async (kind, row) => {
-  const { all, kp, prod, vs } = await (CX_SEARCH || smLook)(row.q), held = [];
-  return cxCode(kind, row, smCard(row.q, all, kp, prod, vs, { held }), held);
+  const { all, kp, prod, vs } = await (CX_SEARCH || smLook)(row.q), held = [], o = { held };
+  const card = smCard(row.q, all, kp, prod, vs, o);
+  return cxCode(kind, row, card, held, o.lost);
 };
 const cxDue = (now) => Object.keys(CX_SET).filter((k) => { const x = cxOf(k); return x.n.length || now - x.at >= (cxWrong(x.r).length ? CX_DAY : CX_WEEK); });
 export const cxRun = async (now = Date.now) => {
@@ -274,16 +278,18 @@ export const cxRun = async (now = Date.now) => {
 // the first full run, for the done-by time
 export const cxProg = () => { const ks = Object.keys(CX_SET), d = (k) => { const x = CXR.k[k]; return !x ? 0 : x.r.length ? CX_SET[k].length : x.n.length; }; return [ks.reduce((a, k) => a + d(k), 0), ks.reduce((a, k) => a + CX_SET[k].length, 0)]; };
 export const cxStatus = () => {
-  const [d, n] = cxProg(), ai = {}, ks = {}, low = [], bad = [];
+  const [d, n] = cxProg(), ai = {}, none = {}, ks = {}, low = [], bad = [];
   for (const [k, rows] of Object.entries(CX_SET)) {
     const r = (CXR.k[k] || {}).r || [];
     if (!r.length) continue;
     const must = r.filter((c, i) => rows[i] && rows[i].want && c !== "x"), look = r.filter((c, i) => rows[i] && !rows[i].want && c !== "x");
     const other = must.filter((c) => c.startsWith("o:")).length, show = must.filter((c) => c === "s").length, held = must.filter((c) => c.startsWith("a:"));
     for (const c of held) { const o = ai[k] || (ai[k] = {}), w = c.slice(2); o[w] = (o[w] || 0) + 1; }
-    ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${must.filter((c) => c === "m").length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
+    const miss = must.filter((c) => c === "m" || c.startsWith("m:"));
+    for (const c of miss) { const o = none[k] || (none[k] = {}), w = c.slice(2) || "?"; o[w] = (o[w] || 0) + 1; }
+    ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${miss.length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
     if (must.length && (show + other) * 2 < must.length) low.push(k);
     r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); });
   }
-  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, k: ks, bad, ...(CX_ERR ? { err: CX_ERR } : {}) };
+  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, ...(CX_ERR ? { err: CX_ERR } : {}) };
 };
