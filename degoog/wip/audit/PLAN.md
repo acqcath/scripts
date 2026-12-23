@@ -46,7 +46,7 @@ Ordered by size of the win. Check test/ for each (tests that pin them go with th
   meaningOrder/kpLine, varietyOrder, the Crossref publisher path (SA19, shared 1). L
 - R6 custom.css: dead classes (shared 33), `.wiki-card` styles hidden by another rule (34), degoog native card styles if proven unused (35). S-M
 - R7 Prefer/Lower leftovers: SITE_SCORE/CHOICES/prefer/lower in 01-base (SA2), sports/typo gsp reader ~90 lines whose layout "isn't documented" (SA22), seoListBase (SA21), kindOf shadow (SA20). M
-- R8 Repo debris: tracked `__pycache__/` (wip and vision), renders/, sweep.patch (does not apply), ROUND3-BUILD.md, to-podman.ps1 once the PC is on Podman
+- R8 Repo debris: tracked `__pycache__/` (wip and vision), renders/, sweep.patch (does not apply), ROUND3-BUILD.md, the Docker->Podman move script (removed, task 186) once the PC is on Podman
   (needs one fact from Alex's feed), two write-only job files, probe-dependent notes (M6, M7, M16, M25, notes 21, 25). S
 - R9 STATUS.md + degoog-status.yml bot commit (19 of last 60 commits, wakes the PC watcher; M3/M5). M
 - R10 Test dead weight: closed-experiment tests, constant-pinning tests, unused exports, rerank_equiv.py (tests 11-15). S
@@ -91,7 +91,7 @@ vision/app.py header, custom.css "change these two numbers", QUICKSTART "dropped
 - Runtime behavior: slices read code; only B1, B3, B5, B-fltUrl/feb31, the glanceAsk caller and the ladder flag were executed or grepped in the synthesis. B7, B8, B12, and the SSRF items are read-only findings: reproduce first.
 - degoog's own source (not in this repo): selectors in custom.css that target it, `domainScoreList` behavior (SA2), whether the status/control tools trust feed text (B2).
 - GATE.md, HANDOFF.md, NOTES.md, SNIPPETS.md were read by sub-readers in the notes slice, not line by line there.
-- Whether the PC is on Podman (needed for R8 to-podman and the Docker branches).
+- Whether the PC is on Podman (needed for R8 move script and the Docker branches).
 - Tests that pin removed code were not listed per removal: list them when each removal is built.
 - Slice counts (rough, by type): ~60 bugs/risks, ~45 dead or closed, ~70 same-job-twice, ~25 speed, ~60 contradictions/stale text/docs (about 270 findings across 7 slices; ~40 were dropped as weak or duplicates across slices).
 

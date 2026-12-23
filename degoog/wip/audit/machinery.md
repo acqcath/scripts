@@ -35,7 +35,7 @@ lane.sh, status.py, lanecost.py, shot.sh, record-searches.ps1, record-tabs.ps1, 
   branches confirm deletes fail. GitHub "Automatically delete head branches" (one setting) ends it; then drop the delete calls and
   the lane.sh done 'released' marker dance. S
 
-# PC side (task 106): autoupdate-job.ps1 (1055 lines, all read), to-podman.ps1 (152), live-test.ps1 (114), setup-autoupdate.ps1 (24),
+# PC side (task 106): autoupdate-job.ps1 (1055 lines, all read), the Docker->Podman move script (removed, task 186) (152), live-test.ps1 (114), setup-autoupdate.ps1 (24),
 # install.ps1's own script lines (the ~115 lines outside the 15 embedded here-strings: 1-6, 8168-8171, 8214-8215, 8511-8512,
 # 8695-8702, 9128-9205, 9223-9249, 9499-9505; the embedded bodies are other slices). Not run: nothing here executes in the cloud sandbox.
 ## Bugs / risks
@@ -62,7 +62,7 @@ lane.sh, status.py, lanecost.py, shot.sh, record-searches.ps1, record-tabs.ps1, 
 - M18 container lookup `docker ps -q | where inspect Mounts -match /app/data | first`: Issue (:37), SendReportsCore (:~206), Push-Needs (:773),
   PostStatus (:793), Met-Waits (:858), job's self-check branch (:1033), watcher Container (:576): 7 copies, each N+1 docker calls
   (one `inspect` per container). install.ps1:8171 already has the one-call form `docker ps -q --filter volume=/app/data` (live-test.ps1:16
-  and to-podman:140 too). One function `Get-Degoog` (fast filter, slow fallback) in the job; the watcher is a string, so it keeps one copy. S
+  and the move script:140 too). One function `Get-Degoog` (fast filter, slow fallback) in the job; the watcher is a string, so it keeps one copy. S
 - M19 three-route file read (raw -> git sparse clone -> GitHub API) exists twice: watcher Fetch/Main-Sha/Git-Exe (:492-552) and
   job Read-Main/Http-Text/Job-Git/Git-Out/Repo-Dir (:702-748); a third sparse-clone creation is inline in SendReportsCore (:~234) and a
   fourth HttpWebRequest reader in Get-Cond (:446) and Main-Sha. Different User-Agents, different timeouts, git called with a PowerShell pipe in
@@ -81,7 +81,7 @@ lane.sh, status.py, lanecost.py, shot.sh, record-searches.ps1, record-tabs.ps1, 
 - M24 engine detection (engine-podman.txt marker + podman.exe present) is written 4 times: job:12, watcher:478, install.ps1:3, live-test:12. install.ps1 and the
   watcher must stay separate (string / downloaded), the job and live-test could share. S
 ## Dead / closed experiments
-- M25 to-podman.ps1: a one-time Docker->Podman move (admin, clipboard result "paste it to Claude"). No doc or script runs it; its only
+- M25 the Docker->Podman move script (removed, task 186): a one-time Docker->Podman move (admin, clipboard result "paste it to Claude"). No doc or script runs it; its only
   trace is the engine-podman.txt marker. If the PC is already on Podman (marker exists; ask the status feed) the file is a
   closed experiment: delete it and the comments naming it (install.ps1:2, job:11,475,667). The Docker branches that remain
   (install.ps1:9177-9198, 9225-9229 docker-cli setup container, Judge/Issue docker path) only serve a PC that never moved:
@@ -92,12 +92,12 @@ lane.sh, status.py, lanecost.py, shot.sh, record-searches.ps1, record-tabs.ps1, 
   has the tag already; saves a WSL call per install. S
 ## Contradictions / human steps
 - M27 "nothing may need Alex at the PC" (CLAUDE.md) vs install.ps1:9504 (`Set-Clipboard` of the whole table), live-test.ps1 and
-  to-podman.ps1 (clipboard, "paste it to Claude"). The job saves/restores the clipboard around the install (:1050-1052), which fails
+  the Docker->Podman move script (removed, task 186) (clipboard, "paste it to Claude"). The job saves/restores the clipboard around the install (:1050-1052), which fails
   when a person copies during the install (race) and does nothing in a session with no clipboard. The feed (job.txt, last-run.txt)
   already holds the output: drop Set-Clipboard from install.ps1's tail, keep it only when run by hand (`$env:CT_WATCHER` unset). S
 - M28 live-test.ps1:36 hardcodes the tailnet host `libre.tigon-cat.ts.net` in a public repo (audit/ and the repo are public): a private
   name. Read it from `tailscale status --json` (Self.DNSName). S
-- M29 comments describe old behavior: job:4-6 "Fetched at main's exact commit each time" ok, but job:11 says to-podman "moved this PC" as current;
+- M29 comments describe old behavior: job:4-6 "Fetched at main's exact commit each time" ok, but job:11 says the move script "moved this PC" as current;
   job:442 comment "Files come from raw.githubusercontent.com, not GitHub's API" yet Lane-BeatMin and live-test use the API; NEXT-task numbers in comments (45, 22, 10, 25...) are the only
   pointer to the reason and NEXT.md deletes those tasks: use the SNIPPETS.md section name instead. S
 ## Speed
