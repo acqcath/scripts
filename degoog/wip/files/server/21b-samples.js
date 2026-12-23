@@ -62,7 +62,7 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
     const song = kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || ""), shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
     const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : kpAgree(kp, top5, q));
     if (!agree || !namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return null;
-    const g = picFill(kpGlance(kp, q, []), prod && prod.ld); // task 175: a page's picture of the same thing
+    const g = pcFill(kpGlance(kp, q, []), prod && prod.ld); // task 175: a page's picture of the same thing
     return good(g) ? g : null; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);

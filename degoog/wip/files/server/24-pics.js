@@ -98,6 +98,13 @@ export const pcUrl = (u) => {
     return s || "";
   } catch { return ""; }
 };
+// A Wikidata card with no picture takes the top page's JSON-LD picture of the same thing (same name words); the
+// page's own copy of this rule is answers picFill (the server keeps its own: build.py's shared list stays as it is)
+export const pcFill = (g, ld) => {
+  if (!g || g.pic || !ld || !ld.pic || !ld.title) return g;
+  const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
+  return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
+};
 export const caaUrl = (mbid) => `https://coverartarchive.org/release-group/${mbid}/front-250`;
 export const commonsUrl = (file, w = 330) => `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(file)}&width=${w}`;
 // A film/show's cast [{id, role}] -> [{n: name, r: role, p: photo}] (P18 of each actor; one labels ask + one claims ask each)

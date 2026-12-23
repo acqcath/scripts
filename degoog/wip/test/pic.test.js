@@ -30,6 +30,7 @@ test("picture card: pictures come from JSON-LD, the Cover Art Archive and Wikida
   // a Wikidata card with no picture takes the top page's picture of the same thing, never another thing's
   expect(A.picFill({ name: "Zorbel", pic: "" }, { title: "Zorbel (2031)", pic: "p" }).pic).toBe("p");
   expect(A.picFill({ name: "Zorbel", pic: "" }, { title: "Quillborn", pic: "p" }).pic).toBe("");
+  expect([S.pcFill({ name: "Zorbel", pic: "" }, { title: "Zorbel (2031)", pic: "p" }).pic, S.pcFill({ name: "Zorbel", pic: "" }, { title: "Quillborn", pic: "p" }).pic]).toEqual(["p", ""]); // the server's copy (probe)
 });
 
 test("picture card: lines, scores and only the buttons the results hold; a place gets Apple Maps directions", () => {
