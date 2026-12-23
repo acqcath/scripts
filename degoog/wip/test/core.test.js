@@ -1,8 +1,6 @@
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 import * as C from "../files/core.js";
-const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
-const HAS_RECS = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
 const psl = C.pslParse(fs.readFileSync(new URL("../psl.enc", import.meta.url), "utf8"));
 const R = (u, t = "x") => ({ url: u, title: t });
 
@@ -59,7 +57,7 @@ test("CMU patterns incl. 15213 zip collision", () => {
   expect(C.cmuCourse("15-213 malloc lab", courses).level).toBe(false);
   expect(C.cmuCourse("152134", courses)).toBe(null);
 });
-(HAS_RECS ? test : test.skip)("snippet date cleanup", () => {
+test("snippet date cleanup", () => {
   expect(C.cleanSnippet("Mar 5, 2024 — The keyboard is great for typing.")).toEqual({ date: "Mar 5, 2024", text: "The keyboard is great for typing." });
   expect(C.cleanSnippet("3 days ago · New firmware fixes the bug for everyone.")).toEqual({ date: "3 days ago", text: "New firmware fixes the bug for everyone." });
   expect(C.cleanSnippet("... and then the result ... ...").text).toBe("and then the result …");
@@ -70,44 +68,6 @@ test("CMU patterns incl. 15213 zip collision", () => {
   expect(C.relDate("2026-11-01T08:00:00", now)).toBe("Nov 1, 2026");
 });
 
-// ===== Page plan, on real recorded searches from the user's server =====
-import zlib from "node:zlib";
-const REC = HAS_RECS ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
-const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === "web")).results;
-(HAS_RECS ? test : test.skip)("page plan: real 'how to reset airpods' merges copies and folds the 3rd+ per site", () => {
-  const items = rec("how to reset airpods"), ctx = C.listCtx("how to reset airpods", psl);
-  const p = C.planPage(items, ctx);
-  // Locale copy, m. copy, and a same-title re-upload of the same video on one site
-  expect(p.dups.map((x) => x.url).sort()).toEqual(["https://m.youtube.com/watch?v=D0LZz3Zxk00", "https://support.apple.com/en-gb/118531", "https://www.youtube.com/watch?v=8lnlUrHBqOE"]);
-  expect(p.shown.length + p.dups.length + p.hidden.length + p.capped.length + [...p.folds.values()].reduce((n, f) => n + f.items.length, 0)).toBe(items.length);
-  for (const [site, f] of p.folds) if (!site.startsWith("~")) { expect(p.shown.filter((r) => r.site === site).length).toBe(2); expect(f.after.site).toBe(site); }
-  expect(p.folds.get("youtube.com").items.length).toBe(3);
-});
-(HAS_RECS ? test : test.skip)("page plan: the search naming a site lifts its cap (mdn, npm, pip, site:)", () => {
-  for (const q of ["mdn array map", "npm lodash"]) {
-    const p = C.planPage(rec(q), C.listCtx(q, psl));
-    const site = q.startsWith("mdn") ? "mozilla.org" : "npmjs.com";
-    expect([q, p.folds.has(site)]).toEqual([q, false]);
-    expect(p.shown.filter((r) => r.site === site).length).toBeGreaterThan(2);
-  }
-  const p = C.planPage(rec("mdn array map"), C.listCtx("array map site:developer.mozilla.org", psl));
-  expect(p.folds.has("mozilla.org")).toBe(false);
-});
-(HAS_RECS ? test : test.skip)("page plan: site prefs hide, prefer (no cap, moved up), lower (moved down)", () => {
-  const q = "how to reset airpods";
-  const p = C.planPage(rec(q), C.listCtx(q, psl, { "youtube.com": "hide", "wikihow.com": "prefer", "apple.com": "lower" }));
-  expect(p.shown.some((r) => r.site === "youtube.com")).toBe(false);
-  expect(p.shown[0].site).toBe("wikihow.com");
-  const sites = p.shown.map((r) => r.site);
-  expect(sites.slice(-2)).toEqual(["apple.com", "apple.com"]);
-});
-(HAS_RECS ? test : test.skip)("page plan: endless-scroll pages share one search (copies on page 2 drop, no folds above)", () => {
-  const items = rec("how to reset airpods"), ctx = C.listCtx("how to reset airpods", psl);
-  C.planPage(items.slice(0, 10), ctx);
-  const p2 = C.planPage(items.slice(10), ctx);
-  expect(p2.dups.map((x) => x.url)).toContain("https://m.youtube.com/watch?v=D0LZz3Zxk00");
-  for (const f of p2.folds.values()) expect(p2.shown).toContain(f.after);
-});
 test("page plan: task 88: the server's order is kept whatever Prefer/Lower is stored (⚑ desmos 2026-12-10)", () => {
   const items = [R("https://acmegraph.com/", "Acmegraph home"), R("https://www.example-forum.com/t/1", "thread one"), R("https://www.example-forum.com/t/2", "thread two"),
     R("https://acmegraph.com/calc", "Acmegraph calc"), R("https://other.org/x", "other")];
@@ -206,20 +166,6 @@ test("tidyText: the engines' stray spaces around bolded words go; inch marks, ti
   expect(tidyText('a 2" pipe')).toBe('a 2" pipe');
   expect(tidyText("time 3 : 00 pm")).toBe("time 3 : 00 pm");
   expect(tidyText('she said,"yes" and left')).toBe('she said,"yes" and left');
-});
-
-(HAS_RECS ? test : test.skip)("tab skew on the user's recorded News / Science / Forums searches", async () => {
-  const { tabLow } = await import("../files/core.js");
-  const fs = await import("fs");
-  const d = JSON.parse(fs.readFileSync(new URL("../rec/tab-searches.json", import.meta.url), "utf8"));
-  const lowOf = (type, q) => { const s = d.searches.find((x) => x.type === type && x.q === q); const seen = new Map(); return s.results.filter((r) => tabLow(type, new URL(r.url).hostname, r.title, seen)).map((r) => new URL(r.url).hostname.replace(/^www\./, "")); };
-  const sci = lowOf("science", "best mechanical keyboard");
-  expect(sci.filter((h) => h === "computerstationnation.com").length).toBe(10);
-  expect(lowOf("science", "sleep deprivation").length).toBeLessThan(5);
-  const news = lowOf("news", "something");
-  expect(news).toEqual(expect.arrayContaining(["word.tips", "tryhardguides.com", "minutecryptic.today", "x.com"]));
-  expect(lowOf("news", "best mechanical keyboard").filter((h) => h === "rtings.com").length).toBe(4);
-  for (const q of ["shit", "python", "steelers"]) expect(lowOf("forums", q)).toEqual([]);
 });
 
 test("relevance: matchShare on the search's words; identifier searches use their digits", async () => {

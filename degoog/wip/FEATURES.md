@@ -13,22 +13,22 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Does: takes the server's order and only dedupes (one entry per document), drops Hide sites, shows 2 per site and folds the rest under "N from site", before anything is painted.
 - Always true: the page never reorders (order is the server's alone); a search that names a site keeps all of its results; one control per action (a fold has one button).
 - Where: `files/core.js :: planPage` `files/page/02-list.js :: listCtx` `files/page/07-layout.js :: ` `files/page/01-base.js :: `
-- Guard: `test/replay.test.js :: the page plan never reorders` `test/page.test.js :: a search naming the site keeps all its results`
-- Gap: none
+- Guard: `test/replay.test.js :: the page plan never reorders`
+- Gap: the page drawing all of a site's results when the search names it (its recorded-search test was removed; the plan itself is guarded by replay)
 
 ### 2. Site choices (Prefer / Normal / Lower / Hide)
 - Does: one group in each result's menu and the same list in Settings, stored in degoog's own lists.
 - Always true: Settings and the menu show the same list; your choice always beats anti-SEO automatic Lower.
 - Where: `files/server/01-base.js :: applySites` `files/page/05-sites-tools.js :: `
-- Guard: `test/server.test.js :: Sites in Settings mirror degoog` `test/page.test.js :: site choices in the result menu`
-- Gap: none
+- Guard: `test/server.test.js :: Sites in Settings mirror degoog`
+- Gap: the menu's Show/Hide choices on the page (recorded-search test removed; server side guarded)
 
 ### 3. Anti-SEO auto-Lower
 - Does: the page reports signs per search; a site with signs on most of 5+ searches is Lowered for good.
 - Always true: your own choice wins and stops it; the page says in the menu when a site was auto-lowered.
 - Where: `files/server/06-seo.js :: ` `files/page/05-sites-tools.js :: `
-- Guard: `test/server.test.js :: anti-SEO lowers a site` `test/page.test.js :: anti-SEO signs go to the server once per search`
-- Gap: none
+- Guard: `test/server.test.js :: anti-SEO lowers a site`
+- Gap: the page sending signs once per search (recorded-search test removed; server side guarded)
 
 ### 4. Result order (Google's order leads)
 - Does: Google's (Startpage's) order leads; Prefer/Lower and a few leads (named site) move results in tiers.
@@ -48,8 +48,8 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Does: thin Web results look wider (plain words + news); dictionary pages and question-frame-only results are dropped unless the search asks; dates move from the snippet to the source line, worded short and relative on every row and card ("5 hr", "3 days", "2 yr"; "today" when only the day is known; a date still ahead stays exact).
 - Always true: nothing unrelated is shown just to fill space; Forums never fold unrelated threads.
 - Where: `files/server/04-pages.js :: ` `files/server/08-vision.js :: `
-- Guard: `test/server.test.js :: thin Web results look wider` `test/server.test.js :: dictionary pages dropped from results unless the search asks` `test/page.test.js :: dates move from the snippet to the source line` `test/core.test.js :: task 166: published dates, every edge`
-- Gap: none
+- Guard: `test/server.test.js :: thin Web results look wider` `test/server.test.js :: dictionary pages dropped from results unless the search asks` `test/core.test.js :: task 166: published dates, every edge`
+- Gap: the page moving dates to the source line (recorded-search test removed; cleanSnippet guarded in core.test.js)
 
 ## Top box and answer cards
 
@@ -57,8 +57,8 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Does: one box above the results: a shaped AI answer, a card, or nothing.
 - Always true: nothing is better than something irrelevant; once drawn it never moves or is replaced; never a quoted sentence; late answers are dropped, not inserted.
 - Where: `files/page/08-blocks.js :: ` `files/page/09a-ai-spot.js :: ` `files/page/09b-shape.js :: ` `files/page/09c-card.js :: ` `files/page/09l-snippet.js :: ` `files/page/09n-place.js :: ` `files/page/09o-only.js :: ` `files/page/10-panels.js :: `
-- Guard: `test/page.test.js :: the top box is always on top` `test/page.test.js :: the same answers arriving after the results are dropped`
-- Gap: none
+- Guard: `test/page.test.js :: the top box is always on top`
+- Gap: late answers dropped after the results are drawn (recorded-search test removed)
 
 ### 8. The AI answer
 - Does: streams an answer written from the results by the PC's model, checked sentence by sentence.
@@ -115,15 +115,15 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Does: Images tab hides AI-image sites (laylavish list), folds pictures with none of the search, opens a preview, uses thumbnails.
 - Always true: the AI list is downloaded again only when changed; a failed thumbnail download is not kept; tiles show a loading frame.
 - Where: `files/page/03-images.js :: ` `files/server/17-thumbs.js :: ` `files/server/03-data.js :: aiRefresh`
-- Guard: `test/page.test.js :: Images tab hides AI-image sites` `test/thumbs.test.js :: a failed download is not kept` `test/server.test.js :: AI-image list`
-- Gap: none
+- Guard: `test/thumbs.test.js :: a failed download is not kept` `test/server.test.js :: AI-image list`
+- Gap: the Images tab hiding AI-image sites on the page (recorded-search test removed)
 
 ### 15. Videos, News, Science, Forums
 - Does: Videos holds only videos with channel and age; News draws Top stories; Science shows journal/year/citations; Forums keep Google's order; forum rows end with "· 84 replies" (engine text, or the site's API after the rows are drawn).
 - Always true: a broken engine answer leaves the engine as it was; channels never use the search itself; Forums never fold unrelated threads.
 - Where: `files/server/18-meta.js :: ` `files/server/02-net.js :: net` `files/server/23-cc.js :: ccFor`
-- Guard: `test/meta.test.js :: Videos holds only videos` `test/server.test.js :: video channels ride with the results` `test/page.test.js :: Forums never folds unrelated threads` `test/page.test.js :: Top stories only for news-like results` `test/meta.test.js :: reply counts`
-- Gap: none
+- Guard: `test/meta.test.js :: Videos holds only videos` `test/server.test.js :: video channels ride with the results` `test/page.test.js :: Forums never folds unrelated threads` `test/meta.test.js :: reply counts`
+- Gap: News Top stories only for news-like results (recorded-search test removed)
 
 ## Result menu
 
@@ -131,8 +131,8 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Does: tap "Quick view" to read a result under it; "Open archived copy" looks up archives.
 - Always true: asked only on your tap; quick view never fetches this server; JS-only pages give nothing; a tap opens/closes it.
 - Where: `files/server/04-pages.js :: `
-- Guard: `test/server.test.js :: quick view: never fetches this server` `test/server.test.js :: archived copy` `test/page.test.js :: Quick view opens under the result on tap`
-- Gap: none
+- Guard: `test/server.test.js :: quick view: never fetches this server` `test/server.test.js :: archived copy`
+- Gap: quick view opening and closing on tap (recorded-search test removed)
 
 ### 17. Blocked sites
 - Does: a site that answers with a refusal or robot check is skipped and the other results are read.
