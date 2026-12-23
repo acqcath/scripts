@@ -19,7 +19,7 @@ concurrency: { group: degoog-release, queue: max }
 permissions: {}
 env:
   PR: ${{ inputs.pr }}
-  LOCKED: ^(\.github/|\.claude/|CLAUDE\.md$|degoog/(autoupdate-job|pc-lib|setup-autoupdate)\.ps1$|degoog/wip/(check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|release\.sh|lane\.sh|hooks/))
+  LOCKED: ^(\.github/|\.claude/|CLAUDE\.md$|degoog/runner\.js$|degoog/(autoupdate-job|pc-lib|setup-autoupdate)\.ps1$|degoog/wip/(check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|DG\.md))
 jobs:
   check:
     if: github.ref == 'refs/heads/main'
