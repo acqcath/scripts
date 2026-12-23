@@ -635,24 +635,26 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `relBundle` :732
   - `rankPart` :738
 
-## server/12-feed.js (153 lines)
+## server/12-feed.js (159 lines)
 - **Status feed (v106)** :2
   - `natCards` :10
-  - `statusNow` :11
-  - `bytes` :29
-  - `statusSplit` :31
-  - `statusText` :53
-  - `statusReal` :60
-  - `FEED_KEY` :66
-  - `feedKey` :68
-  - `feedSign` :79
-  - `feedCheck` :84
-  - `ntfy` :92
-  - `statusKey` :107
-  - `statusWhen` :108
-  - `statusPush` :117
-  - `statusSoon` :150
-  - `globalThis.__ctStatusSoon` :151
+  - `pluginVerStr` :11
+  - `pluginVer` :17
+  - `statusNow` :18
+  - `bytes` :35
+  - `statusSplit` :37
+  - `statusText` :59
+  - `statusReal` :66
+  - `FEED_KEY` :72
+  - `feedKey` :74
+  - `feedSign` :85
+  - `feedCheck` :90
+  - `ntfy` :98
+  - `statusKey` :113
+  - `statusWhen` :114
+  - `statusPush` :123
+  - `statusSoon` :156
+  - `globalThis.__ctStatusSoon` :157
 
 ## server/12-routes.js (716 lines)
   - `qsWords` :7
@@ -772,7 +774,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (148 lines)
+## server/16-probe.js (152 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -787,15 +789,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `prSleep` :53
   - `prIdle` :54
   - `measTypo` :83
-  - `measNew` :89
-  - `_measReset` :91
-  - `measPut` :92
-  - `measSearch` :93
-  - `measRun` :98
-  - `measStatus` :115
-  - `probeKick` :121
-  - `progStatus` :129
-  - `probeStatus` :147
+  - `measHash` :92
+  - `measNew` :93
+  - `_measReset` :95
+  - `measPut` :96
+  - `measSearch` :97
+  - `measRun` :102
+  - `measStatus` :119
+  - `probeKick` :125
+  - `progStatus` :133
+  - `probeStatus` :151
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15

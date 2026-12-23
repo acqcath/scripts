@@ -81,3 +81,25 @@ test("no made-up number: GitHub stars, citations, the anti-SEO rate, a price's t
   expect(ldRating({ aggregateRating: { ratingValue: 8.7 } })).toBe(null);
   expect(ldRating({ aggregateRating: { ratingValue: 8, bestRating: 10 } }).v).toBe(4);
 });
+// task 193: a saved m75 result made by other code runs again; one made by the same code does not; the status says which version and when
+test("meas: m75 runs again when its rule's code changed, not when it is the same; status has ver and at", async () => {
+  S._probeSet({ idle: 0, gap: 0 }); S._measReset();
+  const search = async () => ({ status: 200, j: { results: [] } });
+  await S.measRun(search);
+  const st = S.measStatus("m75");
+  expect(typeof st.ver).toBe("number");
+  expect(Number.isNaN(Date.parse(st.at))).toBe(false);
+  const saved = JSON.parse(JSON.stringify(S.ctrSnap().meas));
+  expect(saved.m75.h).toBe(S.measHash("m75"));
+  S._measReset();
+  S.ctrApply({ meas: saved }); // same code: kept, nothing runs
+  expect(S.measStatus("m75").n).toBe(S.MEAS.m75.q.length);
+  let n = 0; await S.measRun(async () => { n++; return { status: 200, j: { results: [] } }; });
+  expect(n).toBe(0);
+  S._measReset();
+  S.ctrApply({ meas: { m75: { ...saved.m75, h: "other-code" } } }); // result from other code: starts over
+  expect(S.measStatus("m75").n).toBe(0);
+  await S.measRun(async () => { n++; return { status: 200, j: { results: [] } }; });
+  expect(n).toBe(S.MEAS.m75.q.length);
+  S._measReset();
+});

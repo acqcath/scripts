@@ -7288,9 +7288,15 @@ const STATUS_TOPIC = "degoog-ct-status-8ad2948359f5";
 // Task 143 (audit shared 35): degoog's own time/weather/math/define cards come from optional official extensions now;
 // `nat` = how many of those are installed next to this plugin (folder names only). n 0 -> their custom.css block can go.
 export const natCards = (dir = DIR) => { try { const x = fs.readdirSync(`${dir}/..`).filter((d) => /(?:^|-)(?:time|weather|define)-command$|(?:^|-)math-slot$/.test(d)).sort(); return { n: x.length, ext: x.join(",").slice(0, 200) }; } catch { return null; } };
-const statusNow = async () => {
+const pluginVerStr = () => {
   let ver = "";
   try { const h = fs.readFileSync(PAGE_FILE, "utf8"); const m = /\/public\/ct\/(ct\.[0-9a-f]+\.js)/.exec(h); ver = (/\/\/ clean-titles (v[\w.-]+)/.exec(m ? fs.readFileSync(`/app/src/public/ct/${m[1]}`, "utf8").slice(0, 80) : h) || [])[1] || ""; } catch {}
+  return ver;
+};
+// the plugin version as a plain number (probe m75 `ver`); 0 when the page file does not say
+export const pluginVer = () => Number((/\d+/.exec(pluginVerStr()) || [0])[0]);
+const statusNow = async () => {
+  const ver = pluginVerStr();
   const t0 = Date.now();
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
@@ -8643,10 +8649,14 @@ export const measTypo = (q, j, want) => {
   const b = g ? gspWhy(pre || qn) : ""; // task 78: why Google's correction was or wasn't used
   return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}${b ? ` b:${b}` : ""}`;
 };
-const measNew = (id) => ({ v: MEAS[id].v, n: 0, s: {} });
+// task 193: the code a measurement's rule is made of; a saved result made by other code (hash `h` differs) is measured again.
+// The plugin version it ran on (`ver`, a number) and when (`at`) go on its status line.
+MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc];
+export const measHash = (id) => createHash("sha256").update((MEAS[id].rule ? MEAS[id].rule() : []).map((f) => String(f)).join(String.fromCharCode(0))).digest("hex").slice(0, 16);
+const measNew = (id) => ({ v: MEAS[id].v, h: measHash(id), n: 0, s: {} });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
 export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
-const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
+const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v && j[k].h === measHash(k)) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
 const measSearch = async (q, type) => {
   const r = await fetch(`${selfUrl("/api/search")}?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) return { status: r.status };
@@ -8663,7 +8673,7 @@ export const measRun = async (search = measSearch) => {
       try { got = await search(q, M.type); } catch (e) { PRB.err = `meas ${String((e && e.message) || e).slice(0, 70)}`; return; }
       if (!got || got.status !== 200 || !got.j) { PRB.err = `meas ${id}: search answered ${got ? got.status : 0}`; return; }
       R.s[q] = measTypo(q, got.j, M.e[q]);
-      R.n++; PRB.err = ""; PRB.at = Date.now();
+      R.n++; R.ver = pluginVer(); R.at = new Date().toISOString(); PRB.err = ""; PRB.at = Date.now();
       ctrSave();
       await prSleep(PROBE_GAP);
     }
@@ -8672,7 +8682,7 @@ export const measRun = async (search = measSearch) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]]));
-  return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
+  return { v: R.v, ...(R.ver !== undefined ? { ver: R.ver, at: R.at } : {}), n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
 };
 let PRB_RUN = null;
 export const probeKick = () => {

@@ -86,10 +86,14 @@ export const measTypo = (q, j, want) => {
   const b = g ? gspWhy(pre || qn) : ""; // task 78: why Google's correction was or wasn't used
   return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}${b ? ` b:${b}` : ""}`;
 };
-const measNew = (id) => ({ v: MEAS[id].v, n: 0, s: {} });
+// task 193: the code a measurement's rule is made of; a saved result made by other code (hash `h` differs) is measured again.
+// The plugin version it ran on (`ver`, a number) and when (`at`) go on its status line.
+MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc];
+export const measHash = (id) => createHash("sha256").update((MEAS[id].rule ? MEAS[id].rule() : []).map((f) => String(f)).join(String.fromCharCode(0))).digest("hex").slice(0, 16);
+const measNew = (id) => ({ v: MEAS[id].v, h: measHash(id), n: 0, s: {} });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
 export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
-const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
+const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v && j[k].h === measHash(k)) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
 const measSearch = async (q, type) => {
   const r = await fetch(`${selfUrl("/api/search")}?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) return { status: r.status };
@@ -106,7 +110,7 @@ export const measRun = async (search = measSearch) => {
       try { got = await search(q, M.type); } catch (e) { PRB.err = `meas ${String((e && e.message) || e).slice(0, 70)}`; return; }
       if (!got || got.status !== 200 || !got.j) { PRB.err = `meas ${id}: search answered ${got ? got.status : 0}`; return; }
       R.s[q] = measTypo(q, got.j, M.e[q]);
-      R.n++; PRB.err = ""; PRB.at = Date.now();
+      R.n++; R.ver = pluginVer(); R.at = new Date().toISOString(); PRB.err = ""; PRB.at = Date.now();
       ctrSave();
       await prSleep(PROBE_GAP);
     }
@@ -115,7 +119,7 @@ export const measRun = async (search = measSearch) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]]));
-  return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
+  return { v: R.v, ...(R.ver !== undefined ? { ver: R.ver, at: R.at } : {}), n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
 };
 let PRB_RUN = null;
 export const probeKick = () => {

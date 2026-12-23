@@ -8,9 +8,15 @@ const STATUS_TOPIC = "degoog-ct-status-8ad2948359f5";
 // Task 143 (audit shared 35): degoog's own time/weather/math/define cards come from optional official extensions now;
 // `nat` = how many of those are installed next to this plugin (folder names only). n 0 -> their custom.css block can go.
 export const natCards = (dir = DIR) => { try { const x = fs.readdirSync(`${dir}/..`).filter((d) => /(?:^|-)(?:time|weather|define)-command$|(?:^|-)math-slot$/.test(d)).sort(); return { n: x.length, ext: x.join(",").slice(0, 200) }; } catch { return null; } };
-const statusNow = async () => {
+const pluginVerStr = () => {
   let ver = "";
   try { const h = fs.readFileSync(PAGE_FILE, "utf8"); const m = /\/public\/ct\/(ct\.[0-9a-f]+\.js)/.exec(h); ver = (/\/\/ clean-titles (v[\w.-]+)/.exec(m ? fs.readFileSync(`/app/src/public/ct/${m[1]}`, "utf8").slice(0, 80) : h) || [])[1] || ""; } catch {}
+  return ver;
+};
+// the plugin version as a plain number (probe m75 `ver`); 0 when the page file does not say
+export const pluginVer = () => Number((/\d+/.exec(pluginVerStr()) || [0])[0]);
+const statusNow = async () => {
+  const ver = pluginVerStr();
   const t0 = Date.now();
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
