@@ -191,6 +191,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { mtVideosOnly(result, tab); } catch {}
   try { ccProbe(result); } catch {} // task 167: which engines' Reddit results carry a comment count (status cc.eng)
   try { if (!pk && !result.results.length) { await mtFill(result, jq, params, hs); dictDrop(result, jq); } } catch {}
+  try { minusDrop(result, query); } catch {} // task 171: excluded words, before the AI answer's input and the ranking
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
@@ -218,6 +219,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
     try { dictDrop(result, jq); } catch {} // widen can bring more
+    try { minusDrop(result, query); } catch {} // task 171: so can it here
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -491,6 +493,34 @@ export const siteOnly = async (result, q, params, ask = net) => {
   SITEQ.kept++;
   result.results = keep;
   return true;
+};
+// Task 171 (RESEARCH.md exam 'left out words': "headphones -bluetooth" showed "Best Bluetooth headphones" first):
+// an excluded word or phrase as typed (minusTerms, as core minusOf: "-word", -"a phrase"; code like "--onto" is not one) is honored
+// here, on every tab, before the AI answer's input and again after widen: a result naming it in its title, address
+// or snippet leaves. Nothing would be left: all stay (an empty page helps no one). Status `minus`.
+export const MINUSQ = { s: 0, n: 0, all: 0 };
+// The same reading as core minusOf (core's copy keeps excluded words out of relWords on the page and the server):
+// the start or a space, a hyphen, then a plain word or a quoted phrase; a search of nothing but minus words has none
+const MINUS_Q = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu;
+const minusToks = (t) => String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const minusTerms = (q) => {
+  const s = String(q || ""), terms = [...s.matchAll(MINUS_Q)].map((m) => minusToks(m[2] || m[3])).filter((t) => t.length);
+  return terms.length && minusToks(s.replace(MINUS_Q, " ")).length ? terms : [];
+};
+// a text naming an excluded word (or its plural: -car drops "cars", not "cartoon") or the phrase, word for word
+const minusIn = (terms, text) => {
+  const toks = minusToks(text), at = (i, w) => toks[i] === w || toks[i] === `${w}s` || toks[i] === `${w}es`;
+  return terms.some((t) => toks.some((_, i) => t.every((w, j) => at(i + j, w))));
+};
+export const minusDrop = (result, q) => {
+  const terms = minusTerms(q);
+  if (!terms.length || !result || !Array.isArray(result.results) || !result.results.length) return 0;
+  const keep = result.results.filter((r) => !r || !minusIn(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`));
+  const d = result.results.length - keep.length;
+  if (!d) return 0;
+  if (!keep.length) { MINUSQ.all++; return 0; }
+  MINUSQ.s++; MINUSQ.n += d; result.results = keep;
+  return d;
 };
 // judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key
 const ctResults0 = async (result, query, params, judge = query) => {
