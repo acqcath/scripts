@@ -66,7 +66,7 @@ test("runner: a finished task is released, logged with cost and time, and shown 
   const [e] = ends("a1");
   expect(e).toMatchObject({ out: "done", v: "v900", cost: 0.2, turns: 3, est: 20, did: "Rows show it." });
   const [c] = calls();
-  expect([c.tok, c.pause, c.rules]).toEqual(["", false, false]);
+  expect([c.tok, c.pause, c.rules]).toEqual(["none", false, false]);
   expect(c.args).toContain("--max-budget-usd"); expect(c.text).toContain("ACT work"); expect(c.args[c.args.indexOf("--model") + 1]).toBe("sonnet");
   // what was pushed is the change alone: the pause file and the rules file the chat never saw are not "deleted"
   expect(sh(`git -C ${T}/remote.git diff --name-only main ${prs[0].head}`)).toBe("degoog/wip/files/core.js");
