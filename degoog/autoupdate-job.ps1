@@ -1169,7 +1169,8 @@ function Start-Runner {
       # what stopped it last time, then everything a task needs tried for real: a reason is on the feed at once, never a silent end
       $ef = Join-Path $home2 'error.txt'; if (Test-Path $ef) { Lane-Log "runner: it stopped last time: $(Short (Get-Content $ef -Raw -Encoding UTF8))"; Remove-Item $ef -ErrorAction SilentlyContinue }
       $o = Run-Quiet $bun "`"$liveF`" check" $null 180
-      if ($o -notmatch '^ready') { Stop-Log 'runner' "not started: $(if ($o) { Short $o } else { 'its check gave no answer in 3 min' })"; Wake-At (Get-Date).AddMinutes(10); return }
+      if ($o -notmatch '^ready') { Stop-Log 'runner' "not started: $(if ($o) { Short $o } else { 'its check gave no answer in 3 min' })"; Notify "degoog's task runner can't start on the PC: $(if ($o) { Short ($o -replace '^not ready: ') } else { 'its check gave no answer' }) (the dg chat fixes this; the PC tries again every 10 min)" 'runner-start'; Wake-At (Get-Date).AddMinutes(10); return }
+      Clear-Note 'runner-start'   # a note reaches the feed at once; the lane lines only with its hourly post
       $p = Start-Process $bun -ArgumentList "`"$liveF`"", 'run' -WorkingDirectory $home2 -WindowStyle Hidden -PassThru
       Stop-Log 'runner' 'started'
     } finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k], 'Process') } }
