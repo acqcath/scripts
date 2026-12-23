@@ -653,7 +653,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :150
   - `globalThis.__ctStatusSoon` :151
 
-## server/12-routes.js (715 lines)
+## server/12-routes.js (716 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -743,9 +743,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `kindCut` :213
   - `kindYes` :216
 
-## server/14-etrial.js (34 lines)
+## server/14-etrial.js (35 lines)
   - `_setEtrDegoog` :6
   - `etrDegoog` :7
+
+## server/14b-egone.js (63 lines)
+  - `_egSet` :17
+  - `egFile` :18
+  - `egId` :19
+  - `egStatus` :20
+  - `egRun` :25
 
 ## server/15-rk.js (98 lines)
   - `rkNew` :23
