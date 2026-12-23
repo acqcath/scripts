@@ -41,10 +41,10 @@ test("every read of main has three routes: raw, git, GitHub's API", () => {
     expect(b, name).toMatch(/fetch -q --depth 1 origin \$ref/);
     expect(b, name).toMatch(/api\.github\.com\/repos\/acqcath\/scripts\/contents/);
   }
-  // NEXT.md and install.ps1 go through it (no raw-only read of either left)
-  expect(body(src, "Get-NextMd")).toMatch(/Read-Main 'degoog\/wip\/NEXT\.md'/);
+  // install.ps1 and the runner go through it (no raw-only read left)
+  expect(body(src, "Start-Runner")).toMatch(/Read-Main 'degoog\/runner\.js'/);
   expect(src).toMatch(/Read-Main 'degoog\/install\.ps1'/);
-  expect(src).not.toMatch(/Invoke-WebRequest "https:\/\/raw\.githubusercontent\.com[^"]*(NEXT\.md|install\.ps1)"/);
+  expect(src).not.toMatch(/Invoke-WebRequest "https:\/\/raw\.githubusercontent\.com[^"]*(runner\.js|install\.ps1)"/);
 });
 
 test("task 141 (audit M19): one reader: the job dot-sources pc-lib.ps1, the watcher fetches it with the job, no copy left in the job", () => {
@@ -62,26 +62,12 @@ test("task 141 (audit M22): bridge calls run the plugin folder's bridge.js in pl
   expect(body(src, "PostStatus")).toMatch(/Bridge \$c status/);
 });
 
-test("Start-Lanes: every early return and its error path write a feed line", () => {
-  const b = body(src, "Start-Lanes");
-  expect(b.length).toBeGreaterThan(1000);
-  const rets = b.split("\n").filter((l) => /\breturn\b/.test(l));
-  expect(rets.length).toBeGreaterThan(2);
-  for (const l of rets) expect(l, l.trim().slice(0, 120)).toMatch(/Stop-Log|Lane-Log/);
-  const c = b.slice(b.lastIndexOf("} catch {"));
-  expect(c).toMatch(/Stop-Log|Lane-Log/);
-  // a wake that started nothing and skipped nothing still says so
-  expect(b).toMatch(/nothing startable/);
-  // git/claude found from any PATH the job was started with
-  expect(b).not.toMatch(/Get-Command git/);
-  expect(src.slice(0, 2000)).toMatch(/\$env:Path = "\$env:Path;\$env:USERPROFILE\\\.local\\bin/);
-});
 
 test("install path: every early return and the failure path write a feed line", () => {
   const main = src.slice(src.lastIndexOf("\ntry {"));
   // (Judge, which logs each outcome, may be the line before)
   const ls = main.split("\n");
-  const rets = ls.map((l, i) => (/SendReports; return/.test(l) ? ls[i - 1] + "\n" + l : null)).filter(Boolean);
+  const rets = ls.map((l, i) => (/Finish-Wake; return/.test(l) ? ls[i - 1] + "\n" + l : null)).filter(Boolean);
   expect(rets.length).toBeGreaterThan(3);
   for (const l of rets) expect(l, l.trim().slice(-120)).toMatch(/Stop-Log|^\s*Judge /m);
   expect(main.slice(main.indexOf("} catch {"))).toMatch(/Stop-Log 'install'/);
@@ -107,7 +93,7 @@ test("signed out: the note carries the URL and says to paste the code in the con
   expect(n).toMatch(/Start-Signin/);
   expect(n).toMatch(/Open \$u .*paste the code it shows into the degoog control chat/);
   expect(body(src, "Start-Signin")).toMatch(/-WindowStyle Hidden/);
-  expect(src).toMatch(/function SendReports \{\s*Check-Signin/);
+  expect(src).toMatch(/function Finish-Wake \{\s*Check-Signin/);
   const c = body(src, "Check-Signin");
   expect(c).toMatch(/claude auth status --json/);
   expect(c).toMatch(/Clear-Note 'signin'/);
@@ -140,46 +126,7 @@ test("a sign-in from afar into another account is signed out again (public topic
   expect(c).toMatch(/signin-account\.txt/);
   expect(c).toMatch(/claude auth logout/);
 });
-// task 45, second finding (feed 2026-12-08 ~18:30 UTC): "lane started: task 45" at 12:58 and 13:19 ET, no claim ever
-// landed, then "4 starts in 24 h" paused tasks. A start now counts only once its chat claims.
-test("lane starts: auto mode, CLI kept attached, claim checked, no-claim = failed start", () => {
-  const ns = src.slice(src.indexOf("$newSessPs = @'"), src.indexOf("\n'@", src.indexOf("$newSessPs = @'")));
-  expect(ns).toMatch(/param\(\$promptFile, \$outFile, \$repo, \$waitSec, \$model, \$perm, \$hold\)/);
-  expect(ns).toMatch(/'--permission-mode', \$perm/);
-  expect(ns).toMatch(/\$id -and \[int\]\$hold -gt 0/);
-  const b = body(src, "Start-Lanes");
-  expect(b).toMatch(/\$perm = 'auto'/);
-  expect(b).toMatch(/'200', \$model, .*'60'\)/);
-  expect(b).toMatch(/Lane-Prompt \$k\.n/);
-  // the old "a start < 20 min old is running" rule is gone; a start has $claimWait min to claim
-  expect(b).not.toMatch(/TotalMinutes -lt 20\)/);
-  expect(b).toMatch(/\$since -ge \$claimWait/);
-  expect(b).toMatch(/`tnoclaim`t/);
-  expect(b).toMatch(/`tclaimed`t/);
-  expect(b).toMatch(/Lane-Log "lane start failed: task \$nm, chat/);
-  expect(b).toMatch(/Send-ToSession \$lastOk\[0\]\.id \(Lane-Prompt \$nm\) 120000/);
-  // the daily cap counts claimed chats; a no-claim retries like a failed start
-  expect(b).toMatch(/\$_\.how -eq 'claimed' -and \(\$nowU - \$_\.at\)\.TotalHours -lt 24/);
-  expect(b).toMatch(/\$_\.how -in 'fail', 'noclaim' \} \| Sort-Object at/);
-  expect(src).toMatch(/\$claimWait = 6\b/);
-  // the prompt has no double quote (it is passed as one quoted argument)
-  const lp = /function Lane-Prompt\(\$n\) \{ "([^"]*)" \}/.exec(src);
-  expect(lp).not.toBeNull();
-  expect(lp[1]).toMatch(/sh lane\.sh claim \$\{n\}/);
-});
 
-// task 71 (2026-12-10 job.lanes): never-claimed chats all claimed at the next 5-h usage reset, so after a noclaim no new
-// chat starts (any task) until some chat claims after it or 5 h pass; a claimed line is never "-1 min after its start".
-test("lane starts: a noclaim holds every new start until a claim lands or 5 h pass", () => {
-  const b = body(src, "Start-Lanes");
-  expect(b).toMatch(/\$nc\.Add\(\$nowU\)/);
-  expect(b).toMatch(/\$stallAt = .*'noclaim'.*TotalHours -lt 5 -and \(-not \$lastClaim\.Count -or \$_ -gt \$lastClaim\[0\]\)/);
-  const hold = b.indexOf("if ($stallAt.Count)"), start = b.indexOf("$ps1 = Join-Path $dir 'new-session.ps1'");
-  expect(hold).toBeGreaterThan(0);
-  expect(hold).toBeLessThan(start);
-  expect(b).toMatch(/held \(chats queued since/);
-  expect(b).toMatch(/\[math\]::Max\(0, \[int\]\(\$since - \$claimM\)\)/);
-});
 
 // ⚑ updateIssue 2026-12-10 22:12 UTC: "1 FAIL" arrived with no FAIL row; the PC job's Tail kept only the last 2800
 // characters of the installer output, and the FAIL row sits above the engine rows. Tail must keep FAIL rows first.
@@ -192,76 +139,19 @@ test("Tail keeps the self-check's FAIL rows when it cuts the installer output", 
   expect(src).not.toMatch(/function Tail\(\$t\) \{ if \(\$t\.Length -gt 2800\) \{ \$t\.Substring\(\$t\.Length - 2800\) \} else \{ \$t \} \}/);
 });
 
-// Audit B9 (M13): `$retired += $id;  # ... Lane-Log "..."` put the retire event's Lane-Log inside the comment, so it
-// never ran. No line may hide a Lane-Log call after a `#` comment.
-test("no Lane-Log call sits inside a trailing comment (reports retire is logged)", () => {
-  const bad = src.split(/\r?\n/).filter((l) => /#[^"'\n]*\bLane-Log "/.test(l));
-  expect(bad).toEqual([]);
-  expect(src).toMatch(/\n\s*Lane-Log "reports session \$id retired/);
-});
-test("task 150: PAUSED.md on main skips lanes and reports; only a 404 unpauses", () => {
-  const g = body(src, "Get-Paused");
-  expect(g).toMatch(/degoog\/wip\/PAUSED\.md/);
-  expect(g).toMatch(/404/);
-  const r = body(src, "SendReports");
-  expect(r).toMatch(/Get-Paused/);
-  expect(r).toMatch(/lane\/report skipped: paused/);
-  expect(r).toMatch(/else \{ SendReportsCore; Start-Lanes \}/);
-});
 
-// task 137: a [needs: pc] task is no longer only skipped: once its own [wait:] is met the PC runs it itself (headless
-// `claude -p`, its own clone, the lane prompt, claim checked like any lane), one at a time, never a cloud start.
-test("task 137: needs-pc tasks run on the PC, not in the cloud", () => {
-  const b = body(src, "Start-Lanes");
-  expect(b).not.toMatch(/-or \(\$t -match '\\\[needs:\\s\*pc'\)\)/);
-  expect(b).toMatch(/pc = \$t -match '\\\[needs:\\s\*pc'/);
-  const pcAt = b.indexOf("if ($k.pc) {"), cloudAt = b.indexOf("$ps1 = Join-Path $dir 'new-session.ps1'");
-  expect(pcAt).toBeGreaterThan(0);
-  expect(pcAt).toBeLessThan(cloudAt);
-  expect(b).toMatch(/Start-PcLane \$k\.n \$model/);
-  expect(b).toMatch(/PC lane busy/);
-  expect(b).toMatch(/\$lastOk\[0\]\.id -like 'pc:\*'/);
-  const s = body(src, "Start-PcLane");
-  expect(s).toMatch(/-p --permission-mode auto --model \$model/);
-  expect(s).toMatch(/Lane-Prompt \$n/);
-  expect(s).toMatch(/lane-repo/);
-  expect(s).toMatch(/-WindowStyle Hidden/);
-  const e = body(src, "PcLane-Env");
-  expect(e).toMatch(/GCM_INTERACTIVE = 'never'/);
-  expect(e).toMatch(/GIT_TERMINAL_PROMPT = '0'/);
-  expect(body(src, "PcLane-Live")).toMatch(/TotalHours -ge 6/);
-});
 
-// task 168: a reports chat never raises a card and its work is never dropped: blocked / no answer / no trace after
-// 60 min = its ids go to control (server ?stuck=, feed st) and the chat is retired; nothing changes a permission mode
-test("stuck reports go to control and retire the chat, never a card", () => {
-  const core = body(src, "SendReportsCore"), send = body(src, "Send-ToSession");
-  expect(send).toMatch(/reply = .*\$j\.result/);
-  expect(send).toMatch(/killed = \[bool\]\$killed/);
-  expect(core).toMatch(/Check-Pending \$c/);
-  // checked before the "nothing waiting" return, so a quiet day still finds old sends
-  expect(core.indexOf("Check-Pending $c")).toBeLessThan(core.indexOf("if (-not $w.n -or -not $w.send) { return }"));
-  expect(core).toMatch(/if \(\$r\.killed\) \{ [^\n]*sent=1[^\n]*Mark-Stuck \$c \$ids \$id/);
-  expect(core).toMatch(/\$r\.reply -match '\^\\W\*blocked'\) \{ [^\n]*Mark-Stuck \$c \$ids \$id/);
-  expect(core).toMatch(/Add-Content -Path \$pendF -Value "\$\(\[DateTimeOffset\]::UtcNow\.ToUnixTimeSeconds\(\)\) \$id \$ids"; Wake-At \(Get-Date\)\.AddMinutes\(61\)/);
-  const cp = body(src, "Check-Pending");
-  expect(cp).toMatch(/-lt 3600/);
-  expect(cp).toMatch(/Read-Main 'degoog\/wip\/files\/fixed\.json'/);
-  expect(cp).toMatch(/Get-NextMd/);
-  expect(cp).toMatch(/if \(\$null -eq \$u\) \{ \$keep \+= \$l; continue \}/); // main unreadable: never marked stuck blind
-  const ms = body(src, "Mark-Stuck");
-  expect(ms).toMatch(/Bridge \$c flags "stuck=\$ids"/);
-  expect(ms).toMatch(/Retire-Reports \$sid/);
-  expect(body(src, "Retire-Reports")).toMatch(/reports-session-retired\.txt/);
-  const ui = body(src, "Untraced-Ids");
-  expect(ui).toMatch(/fixed\.json|\$fixedTxt -notmatch/);
-  expect(ui).toMatch(/\$nextTxt -notmatch "⚑\$_\(\?!\\d\)"/);
-  for (const t of [cp, ms, ui, body(src, "Retire-Reports"), send, body(src, "New-ReportsSession")]) expect(t).not.toMatch(/permission-mode|dangerously|add_repo/i);
-});
 
 // 2026-12-23: Windows asked Alex to let "bun" through its firewall while a task ran the tests on the PC: a server without an
 // address listens on the whole network. test/setup.js makes this computer the default for every test
 test("a test's fake server answers this computer only, so Windows never asks", () => {
   const s = Bun.serve({ port: 0, fetch: () => new Response("") });
   try { expect(s.hostname).toBe("127.0.0.1"); } finally { s.stop(true); }
+});
+
+test("every wake starts the runner, hands over the waits and posts; a new runner must pass its own test first", () => {
+  expect(body(src, "Finish-Wake").replace(/\s+/g, " ")).toMatch(/Check-Signin Start-Runner Setup-Watcher; Push-Needs; PostStatus/);
+  const r = body(src, "Start-Runner");
+  expect(r.indexOf("selftest ok")).toBeLessThan(r.indexOf("Move-Item $newF $liveF")); expect(r).toMatch(/liveF`" check"/); expect(r).toMatch(/error\.txt/);
+  expect(body(src, "Push-Needs")).toMatch(/runner\\waits\.json/);
 });

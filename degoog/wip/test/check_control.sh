@@ -3,16 +3,16 @@
 # Quick (no browser): sh test/check_control.sh        Needs ~1 min. Restores every file it touches.
 cd "$(dirname "$0")/.." || exit 1
 ok=1
-trap 'git checkout -q -- files/server/12-routes.js test/pkg.test.js QUICKSTART.md 2>/dev/null; rm -f files/server/zz.tmp' EXIT
+trap 'git checkout -q -- files/server/12-routes.js test/pkg.test.js CODE.md 2>/dev/null; rm -f files/server/zz.tmp' EXIT
 expect_fail() { what=$1; shift; if "$@" >/dev/null 2>&1; then echo "control: $what NOT caught (the check passed on broken code)"; ok=0; else echo "control: $what caught"; fi; }
 # 1 dead route
 printf '\n    path: "/zzdeadroute",\n' >> files/server/12-routes.js
 expect_fail "a route with no caller" python3 test/consistency_check.py
 git checkout -q -- files/server/12-routes.js
 # 2 doc naming a removed function
-printf '\n- uses `zzRemovedFunction()` to do the thing.\n' >> QUICKSTART.md
+printf '\n- uses `zzRemovedFunction()` to do the thing.\n' >> CODE.md
 expect_fail "a doc naming a removed function" python3 test/consistency_check.py
-git checkout -q -- QUICKSTART.md
+git checkout -q -- CODE.md
 # 3 a failing test
 printf 'import {test,expect} from "bun:test";\ntest("control",()=>expect(1).toBe(2));\n' > test/zzcontrol.test.js
 expect_fail "a failing test" bun test test/zzcontrol.test.js

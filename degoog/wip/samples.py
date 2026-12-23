@@ -6,8 +6,13 @@ signed posts on the -stats topic (kept 12 h, posted again every 11 h for a week)
   python3 samples.py --means    task 158: 12 multi-meaning names, each real result with its closest meaning (server/21d-means.js; add a name for one, --json for every cosine)
   python3 samples.py --json     the raw data
 a = today's box prompt, b = the glance prompt (with the card's checked facts). "dropped" = what the box's check would hide."""
-import base64, gzip, json, sys
-import status as S
+import base64, gzip, json, os, sys
+
+def posts():
+    """the PC's signed numbers of the last 12 h, oldest first: [(n, body)] (checked by ../runner.js)"""
+    import subprocess
+    r = subprocess.run(["bun", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "runner.js"), "stats"], capture_output=True, text=True, encoding="utf-8")
+    return [(n, json.loads(l)) for n, l in enumerate(r.stdout.splitlines()) if l.startswith("{")]
 
 def sets(posts, key="sm"):
     """newest complete set of parts among [(ts, body)], or None"""
@@ -61,8 +66,8 @@ def means(d, only=""):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["--means"]:
-        d = sets(S.msgs(S.STATS, S.TOPIC + "-stats"), "mn")
+        d = sets(posts(), "mn")
         sys.exit(print(json.dumps(d) if a[1:] == ["--json"] else means(d, " ".join(a[1:]))) if d else "no complete set in the last 12 h (state: probe.m158 on the feed)")
-    d = sets(S.msgs(S.STATS, S.TOPIC + "-stats"))
-    if not d: sys.exit("no complete set of samples in the last 12 h (state: probe.m154 on the feed: python3 status.py, or the feed line in QUICKSTART 'Fast paths')")
+    d = sets(posts())
+    if not d: sys.exit("no complete set of samples in the last 12 h (state: probe.m154 on the feed: bun ../runner.js status, or CODE.md 'Health')")
     print(json.dumps(d) if a[:1] == ["--json"] else reads(d) if a[:1] == ["--reads"] else show(d, " ".join(a)))

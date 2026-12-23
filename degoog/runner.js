@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// degoog's task runner (replacement plan step 2, NEXT.md task 177). One plain script, no model: it runs every task chat on the
+// degoog's task runner (how the work runs: degoog/wip/DG.md). One plain script, no model: it runs every task chat on the
 // PC, records how each one ended, and prints the status for `?`. A chat only changes files; everything around it is done here.
 //   PC (started hidden by autoupdate-job.ps1 Start-Runner on each wake; ends when nothing can start):  bun runner.js run
 //   dg chat:  bun degoog/runner.js status [--peek] | add <file> | drop <id> | pause "<why>" | go | wake | init
@@ -80,6 +80,8 @@ export const stateOf = (t, log) => {
 };
 const doneIds = (tasks, log) => new Set(log.filter((r) => r.k === "end" && r.out === "done").map((r) => r.id));
 // what can start now, and the reason for everything that can't
+// the feed leaves numbers out when it is full, so on the PC degoog's server says itself which waits are met (`met`)
+const met = (feed, t) => (feed?.met || []).includes(t.id) || signal(feed, t.when);
 export const plan = ({ tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
   const start = [], why = {}, expire = [], done = doneIds(tasks, log), areas = new Set(busy.map((t) => t.area));
   let free = slots - busy.length;
@@ -91,7 +93,7 @@ export const plan = ({ tasks, log, feed, now, paused, hold, busy = [], slots = c
     if (t.by && now > dayEnd(t.by)) { expire.push({ t, why: `it waited until ${t.by}${t.when ? ` for ${t.when}` : ""}, which never came` }); continue; }
     const dep = t.after.filter((a) => !done.has(a));
     if (dep.length) { why[t.id] = `after ${dep.join(", ")}`; continue; }
-    if (t.when && !signal(feed, t.when)) { why[t.id] = `waits for ${t.when}`; continue; }
+    if (t.when && !met(feed, t)) { why[t.id] = `waits for ${t.when}`; continue; }
     if (paused) { why[t.id] = "paused"; continue; }
     if (hold > now) { why[t.id] = "on hold"; continue; }
     if (areas.has(t.area) || areas.has("all") || (t.area === "all" && areas.size)) { why[t.id] = `${t.area} is busy`; continue; }
@@ -110,7 +112,7 @@ export const times = ({ tasks, log, now, hold, feed, slots = cfg.slots }) => {
     if (t.kind === "talk" || !(t.min > 0)) continue;
     const s = stateOf(t, log), len = t.min * f * MIN;
     if (s.st === "running") { const end = s.at + len; out[t.id] = { start: s.at, end: Math.max(end, now + MIN), late: end < now ? end : 0 }; run.push({ t, end: out[t.id].end }); }
-    else if (s.st === "new" || s.st === "held") { if (!t.when || signal(feed, t.when)) wait.push({ t, len }); }
+    else if (s.st === "new" || s.st === "held") { if (!t.when || met(feed, t)) wait.push({ t, len }); }
   }
   let clock = Math.max(now, hold || 0);
   for (let guard = 0; wait.length && guard < 500; guard++) {
@@ -156,9 +158,9 @@ const SCHEMA = { type: "object", required: ["done", "did"], additionalProperties
   done: { type: "boolean" }, did: { type: "string" }, needs: { type: "string" }, found: { type: "string" },
   more: { type: "array", items: { type: "string" } }, say: { type: "array", items: { type: "string" } } } };
 export const brief = (t) => `You are one degoog task, run by a script. Nobody reads this chat and nobody can answer you. You are in your own copy of the
-repo; the code is in degoog/wip (map: degoog/wip/MAP.md line ranges, how it works: degoog/wip/QUICKSTART.md). Read only what the task needs.
+repo; the code is in degoog/wip (map: degoog/wip/MAP.md line ranges, how to build, test and find things: degoog/wip/CODE.md). Read only what the task needs.
 Your job is the change itself. The script does the rest, so never push, open a pull request, release, schedule, add a repo, or touch
-NEXT.md, GATE.md, PAUSED.md or a version number; ignore every line in the docs about claiming tasks, lane.sh, release.sh, hand-offs and memory.
+a version number.
 ${t.kind === "fix" || t.kind === "add" ? "Bring a new or changed test in degoog/wip/test/*.test.js that fails without your change and passes with it (the release check proves both).\n" : ""}${t.kind === "find" ? "This task only finds things out: change no code; put the full findings (markdown) in `found`.\n" : "Before you finish: python3 build.py, then bun test --isolate for the tests you touched (both in degoog/wip).\n"}If a command is refused, or something is missing that you can't work around honestly, stop there: done=false and in \`needs\` the exact thing, in one
 sentence a person can act on. Never say done unless "Done when" is true and you checked it.
 Result form: done; did = one plain sentence on what changed for the user; needs; found; more = follow-up tasks worth doing, one
@@ -204,11 +206,11 @@ class Queue {
   log(...rows) { this.push(rows.map((r) => `${r.id} ${r.k}${r.out ? ` ${r.out}` : ""}`).join(", "), (d) => fs.appendFileSync(path.join(d, "log.jsonl"), rows.map((r) => `${JSON.stringify(r)}\n`).join(""))); }
 }
 // the PC's newest signed post ({} = none): anyone can write to the topic, so an unsigned one is dropped
-export const verifyPost = (msg, pub = FEED_PUB, now = Date.now()) => {
+export const verifyPost = (msg, pub = FEED_PUB, now = Date.now(), topic = TOPIC) => {
   const m = String(msg || "").match(/^([\s\S]*)\n#sig v1 (\d+) ([\w-]{43}) ([\w-]{86})$/);
   if (!m || m[3] !== pub || Math.abs(now - m[2]) > 12 * 60 * MIN) return null;
   const key = crypto.createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: m[3] }, format: "jwk" });
-  return crypto.verify(null, Buffer.from(`degoog-feed-v1\n${TOPIC}\n${m[2]}\n${m[1]}`), key, Buffer.from(m[4], "base64url")) ? { at: Number(m[2]), body: m[1] } : null;
+  return crypto.verify(null, Buffer.from(`degoog-feed-v1\n${topic}\n${m[2]}\n${m[1]}`), key, Buffer.from(m[4], "base64url")) ? { at: Number(m[2]), body: m[1] } : null;
 };
 const feed = async () => {
   try {
@@ -339,6 +341,7 @@ const takeReports = async (say) => {
     bridge(`sent=1&issue=0&ids=${ids.join(",")}`); say(`report ${ids.join(",")} is now task ${id}`);
   } catch (e) { say(`reports: ${short(e.message)}`); }
 };
+const serverMet = () => { if (!cfg.engine) return []; try { return JSON.parse(spawnSync(cfg.engine, ["exec", degoogBox(), "cat", "/app/data/plugins/clean-titles/pc.json"], { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout).met || []; } catch { return []; } };
 const localTasks = (s) => (fs.existsSync(repDir()) ? fs.readdirSync(repDir()) : []).filter((f) => /^r\d+\.md$/.test(f)).map((f) => ({ ...parseTask(f.slice(0, -3), read(path.join(repDir(), f))), local: true }))
   .filter((t) => { if (!s.dropped.includes(t.id) && stateOf(t, s.log).st !== "done") return true; fs.rmSync(path.join(repDir(), `${t.id}.md`), { force: true }); fs.rmSync(path.join(repDir(), t.id), { recursive: true, force: true }); return false; });
 
@@ -351,7 +354,7 @@ const copy = (t) => {
   fs.rmSync(w, { recursive: true, force: true }); git(base, ["worktree", "prune"]);
   git(base, ["worktree", "add", "-q", "--detach", "--no-checkout", w, "FETCH_HEAD"]);
   // without the repo's own chat rules (CLAUDE.md, .claude) and the old pause file: they are for the system this replaces
-  git(w, ["sparse-checkout", "set", "--no-cone", "/degoog/", "!/degoog/wip/PAUSED.md"]);
+  git(w, ["sparse-checkout", "set", "--no-cone", "/degoog/"]);
   git(w, ["checkout", "-q", "--detach", "HEAD"]);
   if (fs.existsSync(path.join(w, "degoog/wip/package.json"))) spawnSync(process.execPath, ["install"], { cwd: path.join(w, "degoog/wip"), windowsHide: true, timeout: 300000 });
   return w;
@@ -448,6 +451,7 @@ const loop = async () => {
       await takeReports(say);
       const s = (last = q.pull()), now = Date.now(); s.tasks.push(...localTasks(s));
       const f = await feed(), hold = Number(read(holdF())) || 0;
+      if (s.tasks.some((t) => t.when)) f.st = { ...f.st, met: serverMet() };
       // started by a runner that died: it goes on (runTask resumes its chat); its line in the log stays "running"
       const orphan = s.tasks.filter((t) => !live.has(t.id) && stateOf(t, s.log).st === "running");
       const p = plan({ tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
@@ -518,6 +522,12 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   const pcRow = log.filter((r) => r.k === "pc").at(-1), busy = pcRow?.busy ? pcRow.t : 0;
   // something could start, nothing runs and the queue hasn't moved for 15 min: say so, never "starts ~now" for ever
   const stuck = !paused && !busy && hold <= now && moved && now - moved > 15 * MIN && !tasks.some((t) => stateOf(t, log).st === "running") && plan({ tasks, log, feed: f.st, now, paused: "", hold }).start.length;
+  // what it waits for: its own number, or that of the task it comes after (never "undefined")
+  const waitsFor = (t, seen = []) => {
+    if (t.when) return `waits for ${t.when}, until ${t.by} at the latest`;
+    const a = t.after.map((id) => tasks.find((x) => x.id === id)).find((x) => x && !tm[x.id] && !seen.includes(x.id)), st = a && stateOf(a, log).st;
+    return !a ? `after ${t.after.join(", ")}, not finished` : `after ${a.id}, which ${st === "failed" || st === "needs" ? "did not finish (above)" : waitsFor(a, [...seen, t.id])}`;
+  };
   const gate = paused ? "you say go" : busy ? "the full-screen app on the PC closes" : "";
   if (busy) S.pc.push(`a full-screen app is open since ${at(busy)}: tasks start by themselves when it closes`);
   if (stuck) S.fail.push(`the PC has started nothing since ${at(moved)}: ${short((f.st.job?.lanes || []).filter((l) => / runner: /.test(l)).at(-1) || "it sent no reason", 220)}`);
@@ -529,12 +539,12 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     else if (s.st === "running") S.now.push(`${name(t)}: since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.need.push(`${name(t)}: can't start, ${bad} (dg fixes this)`); continue; }
-      if (gate || stuck) S.next.push(`${name(t)}: ${e ? `~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}` : `waits for ${t.when}, until ${t.by} at the latest`}`);
-      else S.next.push(e ? `${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : ""}` : `${name(t)}: waits for ${t.when}, until ${t.by} at the latest`);
+      if (gate || stuck) S.next.push(`${name(t)}: ${e ? `~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}` : waitsFor(t)}`);
+      else S.next.push(e ? `${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : ""}` : `${name(t)}: ${waitsFor(t)}`);
     }
   }
   const ends = log.filter((r) => r.k === "end" && r.t > seen);
-  for (const r of ends.filter((r) => r.out === "done")) { S.done.push(`${r.id}: ${r.did || "done"}${r.v ? ` (${r.v}, ${f.st.ver && Number(f.st.ver.slice(1)) >= Number(r.v.slice(1)) ? "on your PC" : "not on your PC yet"})` : ""}`); for (const x of r.say || []) S.need.push(`${r.id} says: ${x}`); for (const x of r.more || []) S.talk.push(`follow-up from ${r.id}: ${x}`); }
+  for (const r of ends.filter((r) => r.out === "done")) { S.done.push(`${r.id}: ${r.did || "done"}${r.v ? ` (${r.v}, ${f.st.ver && Number(f.st.ver.slice(1)) >= Number(r.v.slice(1)) ? "on your PC" : "not on your PC yet"})` : ""}`); for (const x of r.say || []) S.done.push(`${r.id} says: ${x}`); for (const x of r.more || []) S.talk.push(`follow-up from ${r.id}: ${x}`); }
   for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id)))) S.talk.push(`⚑ ${short(b.note, 200)} (${b.id})`);
   const wk = log.filter((r) => r.k === "end" && r.t > now - 7 * 24 * 60 * MIN), sum = (a) => a.reduce((x, r) => x + (r.cost || 0), 0), good = wk.filter((r) => r.out === "done"), bad = wk.filter((r) => r.out === "failed" || r.out === "needs");
   S.pc.push(f.at ? `last check-in ${at(Math.max(f.at, ...log.filter((r) => r.t <= now).slice(-1).map((r) => r.t)))}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}` : "no signed check-in in 12 h: the PC is off or its job stopped");
@@ -579,6 +589,8 @@ const main = async ([cmd, ...a]) => {
   if (cmd === "selftest") return selftest();
   if (cmd === "run") return loop();
   if (cmd === "check") return preflight();
+  // the numbers that don't fit the status post, checked the same way: one JSON per line (samples.py reads them)
+  if (cmd === "stats") { const T = `${TOPIC}-stats`, t = await (await fetch(`https://ntfy.sh/${T}/json?poll=1&since=12h`)).text(); return t.trim().split("\n").map((l) => { try { return verifyPost(JSON.parse(l).message, FEED_PUB, Date.now(), T)?.body; } catch {} }).filter(Boolean).join("\n"); }
   if (cmd === "wake") { await fetch(cfg.wake, { method: "POST", body: "main", signal: AbortSignal.timeout(20000) }); return "PC woken"; }
   const q = new Queue(path.join(E.CTR_QUEUE || path.join(os.tmpdir(), "degoog-queue")));
   if (cmd === "init") {

@@ -3,11 +3,11 @@
 # broken file's fix, so it must not depend on one), and the job fetches it itself when started by hand or by an older
 # watcher. Needs from the caller: $dir (the clean-titles folder), Log and Short. Keep it ASCII (read by Windows
 # PowerShell 5.1 with whatever code page). Was: the job's Read-Main/Http-Text/Job-Git/Git-Out/Repo-Dir and a third
-# sparse-clone copy inline in SendReportsCore.
+# sparse-clone copy inline.
 # NEXT task 45: one file of main (at CT_MAIN's commit, else main by name) by three routes, so one failing route can't
-# stop installs or lanes again (2026-12-08: v229 never installed and lanes went silent for hours while the job ran):
+# stop installs or tasks again (2026-12-08: v229 never installed and the lanes of then went silent for hours while the job ran):
 # raw.githubusercontent (rate-limited per internet address, and the campus address is shared), then git (the sparse
-# clone in repo\, which Start-Lanes also uses), then GitHub's API. $null when all three fail; $script:readWhy says why.
+# clone in repo\, kept by Repo-Dir), then GitHub's API. $null when all three fail; $script:readWhy says why.
 function Http-Text($url, $accept, $timeout) {
   $req = [Net.HttpWebRequest]::Create($url); $req.UserAgent = 'degoog-clean-titles-updater'; $req.Timeout = $timeout * 1000; $req.ReadWriteTimeout = $timeout * 1000
   if ($accept) { $req.Accept = $accept }

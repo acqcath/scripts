@@ -367,7 +367,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiClSet` :15
   - `aiSummaryAsk` :23
 
-## server/09a-flags.js (208 lines)
+## server/09a-flags.js (200 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
   - `installTiming` :9
@@ -382,38 +382,36 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `flagKind` :58
   - `flagKindTrim` :59
   - `flagBrainstorm` :71
-  - `flagStuck` :77
-  - `flagMarkStuck` :81
-  - `flagWhyClean` :83
-  - `flagSrvWhy` :85
-  - `flagGlanceClean` :87
-  - `flagUnshownClean` :88
-  - `flagCtxClean` :91
-  - `flagSnapClean` :103
-  - `flagLogClean` :111
-  - `flagUrl` :135
-  - `flagPick` :136
-  - `flagBefore` :181
-  - `flagPrompt` :186
-  - `flagCount` :187
-- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :188
-  - `flagDue` :190
-  - `fixedNews` :193
-  - `flagPrune` :207
+  - `flagWhyClean` :75
+  - `flagSrvWhy` :77
+  - `flagGlanceClean` :79
+  - `flagUnshownClean` :80
+  - `flagCtxClean` :83
+  - `flagSnapClean` :95
+  - `flagLogClean` :103
+  - `flagUrl` :127
+  - `flagPick` :128
+  - `flagBefore` :173
+  - `flagPrompt` :178
+  - `flagCount` :179
+- **Sending at once, "fixed" once, and what the PC's watcher sleeps on** :180
+  - `flagDue` :182
+  - `fixedNews` :185
+  - `flagPrune` :199
 
-## server/09b-shots.js (92 lines)
+## server/09b-shots.js (90 lines)
 - **Pictures of the screen (NEXT task 36, v236)** :2
   - `shotDir` :7
   - `shotFile` :8
   - `flagReady` :10
   - `shotPart` :14
   - `shotPrune` :39
-  - `shotTopic` :51
-  - `shotSeal` :52
-  - `shotOpen` :56
-  - `shotLinks` :62
-  - `ntfyUsed` :82
-  - `shotPut` :83
+  - `shotTopic` :49
+  - `shotSeal` :50
+  - `shotOpen` :54
+  - `shotLinks` :60
+  - `ntfyUsed` :80
+  - `shotPut` :81
 
 ## server/09c-pcwake.js (61 lines)
 - **The PC job's wake: needs.json notes and waits, pc.json, the socket** :2
@@ -653,66 +651,66 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :150
   - `globalThis.__ctStatusSoon` :151
 
-## server/12-routes.js (718 lines)
+## server/12-routes.js (715 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
   - route `/flag` :25
   - route `/flagshot` :57
   - route `/flags` :69
-  - route `/fixednews` :109
-  - route `/vis` :120
-  - route `/status` :132
-  - route `/needs` :143
-  - route `/seen` :156
-  - route `/shape` :162
-  - route `/askai` :168
-  - route `/aiw` :176
-  - route `/speed` :182
-  - route `/cut` :188
-  - route `/rank` :194
-  - route `/near` :204
-  - route `/fix` :213
-  - route `/qs` :234
-  - route `/relay` :248
-  - route `/sites` :268
-  - route `/why` :286
-  - route `/wd` :291
-  - route `/product` :300
-  - route `/qv` :316
-  - route `/qvs` :324
-  - route `/arch` :333
-  - route `/rel` :342
-  - route `/ch` :351
-  - route `/cc` :359
-  - route `/kp` :367
-  - route `/kpvs` :377
-  - route `/ctx` :388
-  - route `/sports` :399
-  - route `/wx` :408
-  - route `/pkg` :417
-  - route `/flt` :426
-  - route `/dict` :435
-  - route `/dicta` :444
-  - route `/fxh` :453
-  - route `/stk` :466
-  - route `/cmu` :474
-  - route `/eol` :482
-  - route `/aiimg` :492
-  - route `/seo` :502
-  - route `/history` :513
-  - route `/gallery` :519
-  - route `/import` :529
-  - route `/delete` :535
-  - route `/refind` :541
-  - route `/rec` :547
-  - route `/prefs` :552
-  - route `/spd` :558
-  - route `/rkp` :564
-  - route `/perf` :570
-  - route `/learn` :586
-  - route `/yt` :599
-  - route `/hd` :609
+  - route `/fixednews` :106
+  - route `/vis` :117
+  - route `/status` :129
+  - route `/needs` :140
+  - route `/seen` :153
+  - route `/shape` :159
+  - route `/askai` :165
+  - route `/aiw` :173
+  - route `/speed` :179
+  - route `/cut` :185
+  - route `/rank` :191
+  - route `/near` :201
+  - route `/fix` :210
+  - route `/qs` :231
+  - route `/relay` :245
+  - route `/sites` :265
+  - route `/why` :283
+  - route `/wd` :288
+  - route `/product` :297
+  - route `/qv` :313
+  - route `/qvs` :321
+  - route `/arch` :330
+  - route `/rel` :339
+  - route `/ch` :348
+  - route `/cc` :356
+  - route `/kp` :364
+  - route `/kpvs` :374
+  - route `/ctx` :385
+  - route `/sports` :396
+  - route `/wx` :405
+  - route `/pkg` :414
+  - route `/flt` :423
+  - route `/dict` :432
+  - route `/dicta` :441
+  - route `/fxh` :450
+  - route `/stk` :463
+  - route `/cmu` :471
+  - route `/eol` :479
+  - route `/aiimg` :489
+  - route `/seo` :499
+  - route `/history` :510
+  - route `/gallery` :516
+  - route `/import` :526
+  - route `/delete` :532
+  - route `/refind` :538
+  - route `/rec` :544
+  - route `/prefs` :549
+  - route `/spd` :555
+  - route `/rkp` :561
+  - route `/perf` :567
+  - route `/learn` :583
+  - route `/yt` :596
+  - route `/hd` :606
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23

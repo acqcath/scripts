@@ -7,7 +7,7 @@ ver = sys.argv[1]
 # installer is read from GitHub right now (other chats release in parallel); CT_NO_GUARD=1 only for offline tests.
 import os, subprocess
 def main_ver():
-    # v272: "+" = a shallow clone takes main as it is now (main moves every few minutes with STATUS.md; without it the fetch was refused as non-fast-forward and every release stopped)
+    # v272: "+" = a shallow clone takes main as it is now (main can move while this runs; without it the fetch was refused as non-fast-forward and every release stopped)
     for _try in range(4):  # task 130: one transient fetch failure stopped a whole check run
         if not subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', '+main:refs/remotes/origin/main']).returncode: break
         time.sleep(3)

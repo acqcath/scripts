@@ -1,7 +1,7 @@
 # degoog principles (Alex, 2026-12-07, approved in the control chat: "check everything")
 
 Every change and every audit is judged against these and against Alex's degoog decisions in Claude memory
-(/areas/degoog-design.md, not repeated here). Specific rules (SNIPPETS.md, NEXT.md) apply them; where a specific rule
+(/areas/degoog-design.md, not repeated here). Specific rules (SNIPPETS.md) apply them; where a specific rule
 and a principle clash, the specific rule wins and the decision is written into its spec file.
 
 ## Justified (the rule itself: memory, degoog-design)
