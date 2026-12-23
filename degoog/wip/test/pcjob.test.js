@@ -98,28 +98,46 @@ test("signed out: the note carries the URL and says to paste the code in the con
   expect(c).toMatch(/claude auth status --json/);
   expect(c).toMatch(/Clear-Note 'signin'/);
 });
-test("watcher hands a 'signin' wake's code to the helper and doesn't wait for idle", () => {
+test("watcher hands a 'signin' wake's code to the helper", () => {
   expect(watcher).toMatch(/\$ev\.kind -eq 'signin'/);
   expect(watcher).toMatch(/signin-code\.txt/);
   expect(watcher).toMatch(/signin-wake\.txt/);
-  expect(watcher).toMatch(/-notin 'reports', 'signin'/);
 });
-test("ct-wait.js: an ntfy 'signin <code>' wakes at once with the code; a release ping still waits for idle", async () => {
+// Alex 2026-12-23: "a couple times im confused why i cant search": 22 installs that day, each allowed 15 s after his last search
+test("an install waits for 10 quiet minutes; tasks, ⚑ and sign-ins start at once", async () => {
   const { spawn } = await import("node:child_process");
   const os = await import("node:os");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctw-"));
-  fs.writeFileSync(path.join(dir, "pc.json"), JSON.stringify({ last: Date.now() }));
-  const run = (msg) => new Promise((res) => {
-    const srv = Bun.serve({ port: 0, fetch: () => new Response(JSON.stringify({ event: "message", id: "m1", message: msg }) + "\n" + "") });
-    const p = spawn("bun", [path.join(import.meta.dir, "..", "files", "ct-wait.js"), dir, "t", "-", "-", "0", "wait"], { env: { ...process.env, CT_NTFY: `http://127.0.0.1:${srv.port}`, CT_SOCK: path.join(dir, "none.sock") } });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctw-")), sha = (c) => c.repeat(40);
+  let git = `003d${sha("a")} refs/heads/main\n003d${sha("b")} refs/heads/wake\n0000`, asked = 0;
+  const run = ({ msg = "", mode = "wait", ago = 0, rev = "", handled = "-", ms = 2500, idle = "", gitUp = true, look = "300" } = {}) => new Promise((res) => {
+    fs.writeFileSync(path.join(dir, "pc.json"), JSON.stringify({ last: Date.now() - ago, rev }));
+    const srv = Bun.serve({ port: 0, fetch: (q) => (new URL(q.url).pathname === "/git" ? (asked++, gitUp ? new Response(git) : new Response("x", { status: 503 })) : new Response(msg ? JSON.stringify({ event: "message", id: "m1", message: msg }) + "\n" : "")) });
+    const p = spawn("bun", [path.join(import.meta.dir, "..", "files", "ct-wait.js"), dir, "t", "s0", handled, "0", mode], { env: { ...process.env, CT_NTFY: `http://127.0.0.1:${srv.port}`, CT_REFS: `http://127.0.0.1:${srv.port}/git`, CT_LOOK: look, ...(idle ? { CT_IDLE: idle } : {}), CT_SOCK: path.join(dir, "none.sock") } });
     let o = ""; p.stdout.on("data", (d) => (o += d));
-    const k = setTimeout(() => p.kill(), 3000);
-    p.on("exit", () => { clearTimeout(k); srv.stop(true); res(o.trim()); });
+    const k = setTimeout(() => p.kill(), ms);
+    p.on("exit", () => { clearTimeout(k); srv.stop(true); res(o.trim() && JSON.parse(o)); });
   });
-  expect(JSON.parse(await run("signin abc#def"))).toEqual({ kind: "signin", id: "m1", code: "abc#def" });
-  expect(JSON.parse(await run("signin"))).toEqual({ kind: "signin", id: "m1", code: "" });
-  expect(await run("released v250")).toBe(""); // a release waits 15 s without a search: nothing within 3 s
-});
+  expect(await run({ mode: "start" })).toEqual({ kind: "update", id: "s0", idle: false }); // the watcher just began: look at everything once
+  expect(await run()).toBe(""); // nothing new on GitHub, nothing said
+  git = git.replace(sha("b"), sha("c"));
+  expect(await run()).toEqual({ kind: "update", id: "s0", idle: false }); // the dg chat's knock, no ntfy; he searched just now, so no install
+  expect(await run({ ago: 11 * 60000 })).toBe(""); // told once
+  git = git.replace(sha("a"), sha("d"));
+  expect(await run({ ago: 11 * 60000 })).toEqual({ kind: "update", id: "s0", idle: true }); // a release after 11 quiet minutes
+  expect(await run({ msg: "released v250" })).toEqual({ kind: "update", id: "m1", idle: false }); // the release check's ping
+  expect(await run({ msg: "signin abc#def" })).toEqual({ kind: "signin", id: "m1", code: "abc#def", idle: false });
+  expect(await run({ msg: "signin" })).toEqual({ kind: "signin", id: "m1", code: "", idle: false });
+  expect(await run({ mode: "due", ago: 30000 })).toBe(""); // an install waits: 30 s of quiet is not enough
+  expect(await run({ mode: "due", idle: "900" })).toEqual({ kind: "idle", idle: true });
+  expect(await run({ mode: "due", rev: "r5" })).toEqual({ kind: "reports", rev: "r5", idle: false }); // and it still hears everything else
+  git = git.replace(sha("c"), sha("e"));
+  expect(await run({ gitUp: false })).toBe(""); expect((await run()).kind).toBe("update"); // GitHub away: found at the next look
+  expect(asked).toBeGreaterThan(5);
+  // the watcher: only a quiet, game-free moment runs the whole job; anything else runs it without the install and keeps mode due
+  expect(watcher).toContain("$quiet = $ev.idle -and -not $game");
+  expect(watcher).toContain("if ($quiet) { $mode = 'wait' } else { $mode = 'due'; $env:CT_BUSY = '1' }");
+  expect(src).toContain("if ($env:CT_BUSY) { Finish-Wake; return }");
+}, 60000);
 test("a sign-in from afar into another account is signed out again (public topics)", () => {
   const c = body(src, "Check-Signin");
   expect(c).toMatch(/oauthAccount/);

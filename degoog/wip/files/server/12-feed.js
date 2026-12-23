@@ -96,10 +96,10 @@ export const feedCheck = (topic, body, pub) => {
   } catch { return null; }
 };
 const ntfy = async (topic, payload) => {
-  NTFY.log.push(Date.now());
+  NTFY.log.push(Date.now()); ntfySave();
   const body = feedSign(topic, payload);
   const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
-  if (r.status === 429) NTFY.hit = Date.now();
+  if (r.status === 429) { NTFY.hit = Date.now(); ntfySave(); }
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
 // Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
@@ -130,10 +130,10 @@ const statusPush = async (force) => {
   if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
   try {
     const s = await statusText(); txt = s.core;
-    const parts = s.parts.join("\n"), age = now - statusPush.statsAt;
+    const parts = s.parts.join("\n"), age = now - NTFY.st;
     if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats))) {
       for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
-      statusPush.stats = parts; statusPush.statsAt = now;
+      statusPush.stats = parts; NTFY.st = now; ntfySave();
     }
     const w = statusWhen(now, { txt, last: statusLast, lastKey: statusPush.key, at: statusPush.at, force });
     if (!w.post) {
@@ -151,7 +151,7 @@ const statusPush = async (force) => {
     return { ok: false, txt, signed: txt ? feedSign(STATUS_TOPIC, txt) : "", why: STATUS_ERR.why };
   }
 };
-statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;
+statusPush.at = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;
 // a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
 const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
 globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering

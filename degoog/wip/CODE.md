@@ -41,16 +41,17 @@ How the work runs (tasks, releases, the PC): DG.md.
   ../autoupdate-job.ps1 `$watcher` (written to %LOCALAPPDATA%\clean-titles\watcher.ps1 by `Setup-Watcher`, started
   hidden at logon from the Startup folder, single instance by a mutex, below normal priority, restarts itself when a
   release changes it). It sleeps inside `docker exec ... bun /tmp/ct-wait.js` (files/ct-wait.js), which returns only
-  on: a release (ntfy.sh topic degoog-ct-acqcath-9f4k2x7q, pinged by the release workflow and by `runner.js wake`;
-  confirmed with git ls-remote, so a stray ping is harmless), a ⚑ (pc.json `rev` from the server,
+  on: a release or new tasks (branch main or wake moved: ct-wait.js asks GitHub once a minute, ~200 bytes, no tokens; the release
+  workflow's ping on ntfy.sh topic degoog-ct-acqcath-9f4k2x7q only makes it faster: ntfy refuses messages over a daily limit
+  per address, which left tasks standing on 2026-12-23), a ⚑ (pc.json `rev` from the server,
   pushed down /tmp/ct-pc.sock and seen by fs.watch), or the job's own retry time (next-run.txt: a failed install in
-  1 h, "AI pending" 10 -> 20 -> ... 360 min). Installs and retries wait until 15 s after degoog was last used (a search or a page call; pc.json
-  `last`) and while Windows reports a full-screen app (SHQueryUserNotificationState 2/3/4; the user saw ~20 s lag
+  1 h, "AI pending" 10 -> 20 -> ... 360 min). Tasks start at once. Installs and retries wait until 10 min after degoog was last used (a search or a page call; pc.json
+  `last`), because each one makes search unavailable for ~13 s, and while Windows reports a full-screen app (SHQueryUserNotificationState 2/3/4; the user saw ~20 s lag
   spikes from installs mid-game). Each job run is its own process, stopped after 30 min. Reads of main (v230, NEXT task 45): commit by ls-remote, else GitHub API (never the last one seen); files by raw, else git (repo\ sparse clone), else the API; every early stop writes a job.lanes line once per reason (`runner:`/`install:`/`main:`; test/pcjob.test.js). Logs: watcher.txt (wakes), job.txt (what each wake did; last-run.txt is only the last install's output). Reports already waiting when the watcher starts are sent then (v97: they used to count as handled and never went).
   There is no scheduled task any more: the old every-minute task's last run empties its launcher (update.ps1) and starts
   the watcher; the watcher's first job run removes the task (if it was made from an admin terminal it can't: the user
-  is notified once to rerun ../setup-autoupdate.ps1 as admin). Never add a timer, poll or fallback check: the user
-  wants only this sleeping watcher (2026-11-28).
+  is notified once to rerun ../setup-autoupdate.ps1 as admin). The user wants only this sleeping
+  watcher (2026-11-28) and allowed one check: the minute look at GitHub (2026-12-23). Never add another timer, poll or fallback.
 - Live check on the PC (read-only, results to the clipboard): `irm https://api.github.com/repos/acqcath/scripts/contents/degoog/live-test.ps1 -Headers @{Accept='application/vnd.github.raw'} | iex` (containers, ct-net, WARP, port, Tailscale, watcher asleep, status, odd searches, tabs, then ctcheck.js). PowerShell: never name a function R (alias of Invoke-History, aliases win).
 - Engine: Docker or Podman (full notes: NOTES.md "Engine: Docker or Podman"). On Podman a shim function routes `docker` to podman.exe, so keep new docker calls shim-compatible (plain CLI, no Docker-Desktop-only paths); a program started directly (ProcessStartInfo, Start-Process) must use the engine name (`$ENG`); only named networks resolve container names (ct-net).
 - Installer docker calls (v87): all embedded files go in with ONE `docker cp $t\. :/tmp/ct-inst`, then one root exec (plugin

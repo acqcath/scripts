@@ -236,10 +236,10 @@ function Get-Cond($url, $cache, $accept) {
 # its new copy, which it then restarts into. Started hidden at logon from the Startup folder (Setup-Watcher).
 $watcher = @'
 # degoog clean-titles watcher: written by autoupdate-job.ps1 (this is its $watcher), started hidden at logon from the
-# Startup folder. Checks nothing on a timer: it sleeps inside one docker exec (ct-wait.js in the degoog container),
-# which returns only when something happens: a release was pushed (ntfy ping from the repo's GitHub Action, then
-# confirmed with git), a ⚑ was saved, or the job asked to run again at a set time. Installs wait until degoog has had
-# 15 s without a search and no game or other full-screen app is running. Log: watcher.txt next to this file.
+# Startup folder. It sleeps inside one docker exec (ct-wait.js in the degoog container), which returns only when something
+# happens: a release or new tasks on GitHub, a ⚑ was saved, or the job asked to run again at a set time. The task runner starts at
+# once; an install waits until degoog has been unused for 10 min and no game or other full-screen app is running, while the
+# watcher keeps listening. Log: watcher.txt next to this file.
 $d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $j = Join-Path $d 'job.ps1'; $wjs = Join-Path $d 'ct-wait.js'; $lib = Join-Path $d 'pc-lib.ps1'
 # Podman: every docker call below goes to podman.exe ($ENG too: First-Line starts the program itself, which a
 # PowerShell function can't redirect)
@@ -343,7 +343,6 @@ function Run-Job($sha) {
 # A game or other full-screen app (Windows' own signal, the one that holds back notifications): heavy work waits
 try { Add-Type -Namespace Ct -Name Quns -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
 function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) } catch { return $false } }
-function Wait-NotBusy { $n = 0; while (Busy) { if ($n++ -eq 0) { WLog 'a full-screen app is running: the install waits for it to close' }; Start-Sleep -Seconds 60 }; return ($n -gt 0) }
 function Container {
   # audit M18: one call (volume filter), the inspect scan only as fallback (same as the job's Get-Degoog; this is a string, so its own copy)
   try { $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
@@ -373,7 +372,7 @@ $sinceF = Join-Path $d 'ntfy-since.txt'
 $since = if (Test-Path $sinceF) { (Get-Content $sinceF -Raw).Trim() } else { '' }
 $handled = $null
 $sha = Main-Sha
-$mode = 'idle'   # first: catch up on anything released while the PC was off, once degoog is idle
+$mode = 'start'   # first: catch up on anything that came while the PC was off
 WLog "watcher started (main $sha)"
 while ($true) {
   try {
@@ -409,11 +408,15 @@ while ($true) {
       if ($codeOk) { Set-Content -Path (Join-Path $d 'signin-code.txt') -Value ([string]$ev.code) }
       if ($codeOk -or $bareOk) { Set-Content -Path $swF -Value (Get-Date -Format o) } else { WLog 'signin message ignored (no waiting sign-in URL, a malformed code or too soon)' }
     }
+    # an install may restart degoog now, or this run leaves it out and the next quiet 10 min bring it (mode due)
+    $game = Busy; $quiet = $ev.idle -and -not $game
+    if ($ev.kind -eq 'idle' -and $game) { Start-Sleep -Seconds 60; continue }
     # NEXT task 45: an unreadable main commit is '' (main by name), never the last one seen (that froze installs)
-    if ($ev.kind -notin 'reports', 'signin') { $sha = Main-Sha; if (Busy) { $env:CT_BUSY = '1'; Run-Job $sha; $env:CT_BUSY = $null }; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
-    $mode = 'wait'
+    $sha = Main-Sha
     $pre = Rev $c
+    if ($quiet) { $mode = 'wait' } else { $mode = 'due'; $env:CT_BUSY = '1' }
     Run-Job $sha
+    $env:CT_BUSY = $null
     # handled = what was waiting after this run (a send that failed doesn't wake it again until a new ⚑); a timer
     # the job didn't move forward is dropped, so neither can repeat in a loop
     # (taken from BEFORE the run: a ⚑ saved during the run, or one left out to fit, has a new rev and wakes it at once)
@@ -675,8 +678,8 @@ function Judge($sha, $out) {
   }
   else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue; Stop-Log 'install' "installer $sha installed ($(if ($out -match '(\d+) FAIL \(clean-titles self-check\)') { "$($Matches[1]) self-check FAIL" } else { 'self-check passed' }))" }
 }
-# a full-screen app is open (the watcher holds installs and reports back): the task runner and the status post still go on
-if ($env:CT_BUSY) { Start-Runner; Push-Needs; PostStatus; return }
+# degoog is in use or a full-screen app is open: everything but the install, which the watcher brings later
+if ($env:CT_BUSY) { Finish-Wake; return }
 try {
   # Version = a hash of the installer itself (raw files carry no commit id); unchanged file = 304, nothing to do
   $inst = Join-Path $dir 'installer.ps1'
