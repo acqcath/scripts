@@ -6,14 +6,11 @@ $ProgressPreference = 'SilentlyContinue'
 $rows = New-Object Collections.Generic.List[string]
 function Row($n, $ok, $note = '') { $s = if ($ok -eq $true) { 'PASS' } elseif ($ok -eq $false) { 'FAIL' } else { [string]$ok }; $rows.Add(('{0,-34} {1,-5} {2}' -f $n, $s, $note)) }
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
-$pod = Test-Path (Join-Path $dir 'engine-podman.txt')
-$E = if ($pod) { 'podman' } else { 'docker' }
+$E = 'podman'
 Write-Host "[1/4] engine and containers ($E)..."
 Row 'Engine' ((& $E version 2>$null | Out-String).Length -gt 0) $E
-if ($pod) {
-  try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; Row 'Podman machine running' ($mi.State -eq 'running') $mi.State; Row 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
-  catch { Row 'Podman machine' $false $_.Exception.Message }
-}
+try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; Row 'Podman machine running' ($mi.State -eq 'running') $mi.State; Row 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
+catch { Row 'Podman machine' $false $_.Exception.Message }
 $c = & $E ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
 Row 'degoog container running' ([bool]$c) $c
 $w = & $E ps -q --filter name=ct-warp 2>$null | Select-Object -First 1
@@ -44,7 +41,7 @@ Row 'Watcher running' ([Threading.Mutex]::TryOpenExisting('Local\degoog-clean-ti
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'degoog clean-titles watcher.lnk'
 Row 'Watcher starts at sign-in' (Test-Path $lnk)
 Row 'Old every-minute task gone' (-not (Get-ScheduledTask -TaskName 'degoog clean-titles update' -ErrorAction SilentlyContinue))
-if ($pod) { $rk = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { [string]$_.Value -match 'podman-start' }; Row 'Podman starts at sign-in' ([bool]$rk) }
+$rk = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { [string]$_.Value -match 'podman-start' }; Row 'Podman starts at sign-in' ([bool]$rk)
 $wp = Get-CimInstance Win32_Process -Filter "Name like 'powershell%' or Name like 'pwsh%'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'watcher\.ps1' }
 Row 'Watcher process alive' ([bool]$wp) ($(if ($wp) { "pid $(@($wp)[0].ProcessId)" }))
 $sl = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'ct-wait\.js' }

@@ -7,9 +7,8 @@ $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
 $env:Path = "$env:Path;$env:USERPROFILE\.local\bin;$env:ProgramFiles\Git\cmd;$(Join-Path $dir 'mingit')\cmd;$env:APPDATA\npm"
 $mark =Join-Path $dir 'installed.txt'
 $log = Join-Path $dir 'last-run.txt'
-# Container engine: Podman once degoog/to-podman.ps1 moved this PC (its marker file), else Docker; every docker call below goes through this
-$ctPodman = (Test-Path (Join-Path $env:LOCALAPPDATA 'clean-titles\engine-podman.txt')) -and [bool](Get-Command podman.exe -ErrorAction SilentlyContinue)
-if ($ctPodman) { function docker { & podman.exe @args } }
+# Container engine: Podman; every docker call below goes to podman.exe
+function docker { & podman.exe @args }
 # audit M18 (task 119): the degoog container in ONE engine call (the volume filter install.ps1 uses: name or mount point),
 # the old per-container inspect scan (N+1 calls) only when the filter finds nothing. Not cached: an install recreates it.
 function Get-Degoog {
@@ -242,10 +241,10 @@ $watcher = @'
 # confirmed with git), a ⚑ was saved, or the job asked to run again at a set time. Installs wait until degoog has had
 # 15 s without a search and no game or other full-screen app is running. Log: watcher.txt next to this file.
 $d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $j = Join-Path $d 'job.ps1'; $wjs = Join-Path $d 'ct-wait.js'; $lib = Join-Path $d 'pc-lib.ps1'
-# Podman once degoog/to-podman.ps1 moved this PC (its marker file): every docker call below goes to podman.exe
-# ($ENG too: First-Line starts the program itself, which a PowerShell function can't redirect)
-$ENG = 'docker'
-if ((Test-Path (Join-Path $d 'engine-podman.txt')) -and (Get-Command podman.exe -ErrorAction SilentlyContinue)) { $ENG = 'podman.exe'; function docker { & podman.exe @args } }
+# Podman: every docker call below goes to podman.exe ($ENG too: First-Line starts the program itself, which a
+# PowerShell function can't redirect)
+$ENG = 'podman.exe'
+function docker { & podman.exe @args }
 try { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' } catch {}
 $mx = New-Object Threading.Mutex($false, 'Local\degoog-clean-titles-watcher')
 try { if (-not $mx.WaitOne(20000)) { exit } } catch [Threading.AbandonedMutexException] {}
@@ -447,7 +446,7 @@ function Setup-Watcher {
     $wf = Join-Path $dir 'watcher.ps1'
     $changed = -not (Test-Path $wf) -or ([IO.File]::ReadAllText($wf)) -ne $watcher
     if ($changed) { [IO.File]::WriteAllText($wf, $watcher, (New-Object Text.UTF8Encoding $true)) }
-    # run from setup or to-podman (not by the watcher): an older running copy is ended, so the new one starts below
+    # run from setup (not by the watcher): an older running copy is ended, so the new one starts below
     if ($changed -and -not $env:CT_WATCHER) { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'clean-titles\\watcher\.ps1' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1 }
     $old = Get-ScheduledTask -TaskName 'degoog clean-titles update' -ErrorAction SilentlyContinue
     $hk = Join-Path $dir 'headless-ok.txt'
@@ -639,7 +638,7 @@ function Start-Runner {
         else { $why = 'the new version failed its self-test'; Job-Line "runner: $why; the one before stays"; Notify "degoog's new task runner failed its self-test on the PC, so the version before it keeps running." 'runner' }
       }
       if (-not (Test-Path $liveF)) { Stop-Log 'runner' "not started: $(if ($why) { $why } else { "runner.js unreadable ($($script:readWhy))" })"; Wake-At (Get-Date).AddMinutes(31); return }
-      $env:CTR_HOME = $home2; $env:CTR_CLAUDE = $cl; $env:CTR_NEXT = $nextF; $env:CTR_ENGINE = $(if ($ctPodman) { 'podman.exe' } else { 'docker.exe' })
+      $env:CTR_HOME = $home2; $env:CTR_CLAUDE = $cl; $env:CTR_NEXT = $nextF; $env:CTR_ENGINE = 'podman.exe'
       # what stopped it last time, then everything a task needs tried for real: a reason is on the feed at once, never a silent end
       $ef = Join-Path $home2 'error.txt'; if (Test-Path $ef) { Job-Line "runner: it stopped last time: $(Short (Get-Content $ef -Raw -Encoding UTF8))"; Remove-Item $ef -ErrorAction SilentlyContinue }
       $o = Run-Quiet $bun "`"$liveF`" check" $null 180
