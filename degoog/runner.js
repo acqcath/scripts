@@ -131,7 +131,8 @@ export const times = ({ tasks, log, now, hold, feed, slots = cfg.slots }) => {
 };
 // how a chat ended, from what the CLI returned; its own "done" is only a claim (runTask checks it)
 const USAGE = /usage limit|session limit|weekly limit|rate.?limit|limit reached|hit your .{0,20}limit|out of extra usage|resets? (?:at )?\d/i;
-const SIGNIN = /not logged in|please run \/login|\/login|invalid api key|authentication|oauth token|401/i;
+// every wording of code.claude.com/docs/en/errors ("this login reached its time limit" was once taken for a usage limit: no note, no end)
+const SIGNIN = /not logged in|\/login|log ?in (?:has )?(?:expired|reached|not accepted)|failed to authenticate|sign in again|invalid api key|authentication|oauth|401/i;
 export const classify = (r) => {
   const j = r.json, base = { cost: j?.total_cost_usd ?? null, turns: j?.num_turns ?? null, refused: (j?.permission_denials || []).map((d) => short(`${d.tool_name} ${JSON.stringify(d.tool_input)}`, 120)) };
   if (r.late) return { ...base, out: "crash", why: `stopped: it ran past its ${r.late} min` };
@@ -153,6 +154,7 @@ export const classify = (r) => {
 // 9am", "|1767000000". The clock is the zone the message names (none named: New York, the PC's), never the machine's own: a date read
 // as the machine's zone, or not read at all, once made the PC try every hour and the status name a wrong time (2026-12-23).
 // { at, known }: no readable time = a retry in one hour, and known=false so the status says so.
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const zoneOk = (z) => { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch { return false; } };
 const wall = (ms, z) => { const o = {}; for (const p of new Intl.DateTimeFormat("en-US", { timeZone: z, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(ms)) o[p.type] = Number(p.value); return o; };
@@ -165,12 +167,24 @@ const atWall = (y, mo, d, h, mi, z) => {
 export const limitEnd = (t, now) => {
   t = String(t); let m = t.match(/\|(\d{10})\b/), w = m ? m[1] * 1000 : 0;
   const z = ((t.match(/\(([A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+|UTC|GMT)\)/) || [])[1]) || "America/New_York", zone = zoneOk(z) ? z : "America/New_York";
+  // the weekly limit: "resets Mon 12:00am", "It resets Monday at 9:00 AM"
+  if (!w && (m = t.match(/resets?\s+(?:on\s+)?(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s+(?:at\s+)?(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b/i))) {
+    const h = (m[2] % 12) + (/p/i.test(m[4]) ? 12 : 0), n = wall(now, zone), ahead = (DAYS.indexOf(m[1].toLowerCase()) - new Date(Date.UTC(n.year, n.month - 1, n.day)).getUTCDay() + 7) % 7;
+    w = atWall(n.year, n.month - 1, n.day + ahead, h, Number(m[3] || 0), zone);
+    if (w <= now && now - w < 60 * MIN) return { at: now + 5 * MIN, known: false };
+    if (w <= now) w = atWall(n.year, n.month - 1, n.day + 7, h, Number(m[3] || 0), zone);
+  }
   if (!w && (m = t.match(/resets?\s+(?:on\s+)?(?:at\s+)?(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b/i))) {
     const h = (m[3] % 12) + (/p/i.test(m[5]) ? 12 : 0), mi = Number(m[4] || 0), n = wall(now, zone);
     if (m[1]) { // a date: this year on that zone's calendar, or the next one when that is past (Dec 31 -> "resets Jan 2")
       const mo = MONTHS.indexOf(m[1].toLowerCase()), d = Number(m[2]);
       w = atWall(n.year, mo, d, h, mi, zone); if (w <= now) w = atWall(n.year + 1, mo, d, h, mi, zone);
-    } else { w = atWall(n.year, n.month - 1, n.day, h, mi, zone); if (w <= now) w = atWall(n.year, n.month - 1, n.day + 1, h, mi, zone); }
+    } else {
+      w = atWall(n.year, n.month - 1, n.day, h, mi, zone);
+      // that time was minutes ago and Claude still says no (its clock and ours differ a little): soon again, not the same time tomorrow
+      if (w <= now && now - w < 60 * MIN) return { at: now + 5 * MIN, known: false };
+      if (w <= now) w = atWall(n.year, n.month - 1, n.day + 1, h, mi, zone);
+    }
   }
   const known = w > now && w < now + 8 * 24 * 60 * MIN;
   return { at: (known ? w : now + 60 * MIN) + MIN, known };
@@ -190,7 +204,7 @@ export const claudeSide = (log, t, why, now) => {
   if (blame >= 3) return { out: "failed", why: `Claude kept failing on this task alone while other chats worked: ${why}` };
   const e = limitEnd(why, now);
   if (e.known) return { out: "held", claude: true, until: e.at, why };
-  return { out: "held", claude: true, known: false, until: now + (USAGE.test(why) ? 60 : [10, 20, 40][step] || 60) * MIN, why };
+  return { out: "held", claude: true, known: false, until: Math.min(e.at, now + (USAGE.test(why) ? 60 : [10, 20, 40][step] || 60) * MIN), why };
 };
 const SCHEMA = { type: "object", required: ["done", "did"], additionalProperties: false, properties: {
   done: { type: "boolean" }, did: { type: "string" }, needs: { type: "string" }, found: { type: "string" },
