@@ -43,12 +43,13 @@ r1() { hl web env CT_CASES="$CARDS" CT_TABS="web"; }
 r2() { hl tabs env CT_CASES="python|how to reset airpods" CT_TABS="forums|news|science"; }
 r3() { hl same env CT_SAME=1 CT_CASES="python|pittsburgh steelers" CT_TABS="web|forums"; }
 
-# ---- the slow stages run side by side (4 cores): tests, three headless runs, the quick checks
+# ---- tests first, alone: many wait only 10-60 ms for the page, which three browsers beside them can use up (GitHub,
+# 2026-12-22: one unrelated test failed that way). Then the three headless runs and the quick checks side by side (4 cores)
 ( stage tests sh -c 'bun test --isolate 2>&1 | tee "$0/bun.out" | tail -40; grep -q "^ *0 fail" "$0/bun.out" || exit 1
   sk=$(sed -n "s/^ *\([0-9][0-9]*\) skip.*/\1/p" "$0/bun.out" | tail -1); sk=${sk:-0}
   rec=$(grep -h "HAS_RECS ? test : test.skip" test/*.test.js | wc -l); [ -d rec ] && rec=0
   echo "skips: $sk (only the $rec tests that need the private rec/ may skip)"
-  [ "$sk" -le "$rec" ] || { echo "SKIP: $sk tests skipped, more than the $rec rec-only ones: a test is silently off"; exit 1; }' "$L" ) >"$L/o-tests" 2>&1 &
+  [ "$sk" -le "$rec" ] || { echo "SKIP: $sk tests skipped, more than the $rec rec-only ones: a test is silently off"; exit 1; }' "$L" ) >"$L/o-tests" 2>&1
 ( stage render-cards r1 ) >"$L/o-r1" 2>&1 &
 ( stage render-tabs r2 ) >"$L/o-r2" 2>&1 &
 ( stage render-same r3 ) >"$L/o-r3" 2>&1 &

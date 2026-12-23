@@ -18,7 +18,7 @@ const run = async (coarse, screenW) => {
   g.className = "skeleton-image-grid";
   for (let i = 0; i < 4; i++) { const c = document.createElement("div"); c.className = "image-column"; g.append(c); }
   document.getElementById("results-list").append(g);
-  await new Promise((r) => setTimeout(r, 60));
+  for (let i = 0; i < 100 && !g.dataset.ctSkel; i++) await new Promise((r) => setTimeout(r, 20)); // until drawn, 2 s at most
   const n = g.dataset.ctSkel ? g.querySelectorAll(":scope > .image-column").length || [...g.children].filter((e) => e.className === "image-column").length : -1;
   await win.happyDOM.close();
   return n;
