@@ -15,3 +15,4 @@
 {"t":1798001579923,"k":"end","id":"x8","h":"c94356268b","cost":0.01,"turns":3,"refused":[],"out":"failed","why":"it hit its turn limit","min":0.1,"est":5}
 {"t":1798003428136,"k":"start","id":"m1","h":"90dc6fa935","m":"sonnet"}
 {"t":1798003433113,"k":"end","id":"m1","h":"90dc6fa935","out":"failed","why":"not started: docker is not installed","cost":0,"turns":0,"min":0.1,"est":5}
+{"t":1798003472680,"k":"start","id":"m1","h":"23d71de27e","m":"sonnet"}
