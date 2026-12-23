@@ -219,6 +219,12 @@ test("runner: short drills and scripts never shrink the times; released tasks se
   expect(R.factor([row(), row(), row()])).toBe(1); expect(R.factor([1, 2, 3].map(() => row({ v: "v1", est: 20, min: 30 })))).toBe(1.5);
 });
 
+test("runner: a task finished by hand or dropped no longer holds the ones after it; a wrong number is refused", async () => {
+  const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\n${x}\n---\nDone when: x`), one = mk("1", "area: a\nmin: 5"), two = mk("2", "area: b\nmin: 5\nafter: 1"), P = (o) => R.plan({ log: [], feed: {}, now: Date.now(), paused: "", hold: 0, busy: [], ...o }).start.map((t) => t.id);
+  expect(P({ tasks: [one, two] })).toEqual(["1"]); expect(P({ tasks: [two] })).toEqual(["2"]); expect(P({ tasks: [two], all: [one, two] })).toEqual([]); // 1 is cut off and goes on: 2 still waits
+  fs.writeFileSync(`${T}/z1.md`, "title: fix: z\narea: z\nmin: 5\nafter: 9999\n---\nDone when: x\n"); expect((await cmd(["add", `${T}/z1.md`])).t).toContain('comes after "9999"');
+});
+
 test("runner: status gives every waiting task a time", () => {
   const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\n${x}\n---\nDone when: x`), now = Date.parse("2026-12-23T04:30:00Z");
   const s = R.status({ tasks: [mk("1", "area: a\nmin: 20"), mk("2", "area: a\nmin: 20"), mk("3", "area: b\nmin: 10"), mk("4", "area: c\nmin: 10\nafter: 2"), mk("5", "area: d\nmin: 9\nwhen: x.y>=1\nby: 2026-12-30")], log: [], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });

@@ -78,12 +78,13 @@ export const stateOf = (t, log) => {
   if (last.k === "start") return { st: "running", at: last.t, model: last.m };
   return { ...last, st: last.out };
 };
-const doneIds = (tasks, log) => new Set(log.filter((r) => r.k === "end" && r.out === "done").map((r) => r.id));
+// a task it comes after is behind it when it is done, or gone from the queue (the dg chat finished it by hand or dropped it)
+const doneIds = (tasks, log) => new Set([...log.filter((r) => r.k === "end" && r.out === "done").map((r) => r.id), ...tasks.flatMap((t) => t.after).filter((a) => !tasks.some((x) => x.id === a))]);
 // what can start now, and the reason for everything that can't
 // the feed leaves numbers out when it is full, so on the PC degoog's server says itself which waits are met (`met`)
 const met = (feed, t) => (feed?.met || []).includes(t.id) || signal(feed, t.when);
-export const plan = ({ tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
-  const start = [], why = {}, expire = [], done = doneIds(tasks, log), areas = new Set(busy.map((t) => t.area));
+export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
+  const start = [], why = {}, expire = [], done = doneIds(all, log), areas = new Set(busy.map((t) => t.area));
   let free = slots - busy.length;
   for (const t of tasks) {
     const s = stateOf(t, log);
@@ -458,7 +459,7 @@ const loop = async () => {
       if (s.tasks.some((t) => t.when)) f.st = { ...f.st, met: serverMet() };
       // started by a runner that died: it goes on (runTask resumes its chat); its line in the log stays "running"
       const orphan = s.tasks.filter((t) => !live.has(t.id) && stateOf(t, s.log).st === "running");
-      const p = plan({ tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
+      const p = plan({ all: s.tasks, tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
       if (p.expire.length) q.log(...p.expire.map(({ t, why }) => ({ t: now, k: "end", id: t.id, h: t.h, out: "needs", why })));
       const busy = p.start.length + orphan.length > 0 && gaming();
       if (sawBusy === null) sawBusy = !!s.log.filter((r) => r.k === "pc").at(-1)?.busy;
@@ -576,7 +577,7 @@ export const selftest = () => {
   const end = (t, out) => [{ t: 1, k: "start", id: t.id, h: t.h }, { t: 2, k: "end", id: t.id, h: t.h, out }];
   ok(P([a], { log: end(a, "failed") }).start.length === 0, "a failed task never repeats by itself");
   ok(P([mk("1", { text: "Changed.\nDone when: x" })], { log: end(a, "failed") }).start.length === 1, "a changed task may run again");
-  ok(P([mk("2", { more: "after: 1" })], { log: end(a, "done") }).start.length === 1 && !P([mk("2", { more: "after: 1" })]).start.length, "after");
+  ok(P([a, mk("2", { more: "after: 1" })], { log: end(a, "done") }).start.length === 1 && P([a, mk("2", { more: "after: 1" })]).start.length === 1 && P([mk("2", { more: "after: 1" })]).start.length === 1, "after: waits for one that is still there");
   const J = (o) => classify({ code: 0, json: o }).out;
   ok(J({ is_error: true, subtype: "success", result: "You've hit your session limit · resets 3am" }) === "usage", "usage");
   ok(J({ is_error: true, subtype: "success", result: "Not logged in · Please run /login" }) === "signin", "signed out");
@@ -612,7 +613,8 @@ const main = async ([cmd, ...a]) => {
   }
   if (cmd === "add") { // a file named <id>.md (or several); finished tasks leave the queue here, their lines stay in the log
     const bad = a.map((f) => [f, lint(parseTask(path.basename(f, ".md"), read(f)))]).filter((x) => x[1]); if (bad.length) throw new Error(bad.map((x) => `${x[0]}: ${x[1]}`).join("\n"));
-    const s = q.pull();
+    const s = q.pull(), known = new Set([...s.tasks.map((t) => t.id), ...s.log.map((r) => r.id), ...a.map((f) => path.basename(f, ".md"))]);
+    for (const f of a) for (const x of parseTask("x", read(f)).after) if (!known.has(x)) throw new Error(`${f}: comes after "${x}", which no task ever was`);
     q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) fs.copyFileSync(f, path.join(d, "tasks", path.basename(f))); });
     return "added";
   }
