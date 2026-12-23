@@ -411,13 +411,30 @@ export const paywalled = (host, psl) => PAYWALL_SITES.has(regDomain(String(host 
 
 // ===== Snippet cleanup =====
 const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
-const DATE_RE = new RegExp(`^\\s*(${MON} \\d{1,2},? \\d{4}|\\d{1,2} ${MON},? \\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4}|\\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today)\\s*(?:\\.\\.\\.|…|—|–|-|·|:)\\s*`, "i");
-// Returns {date, text}: leading date moved out, junk ellipses removed, whitespace tidied
+const DATE_ALT = String.raw`${MON} \d{1,2},? \d{4}|\d{1,2} ${MON},? \d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today`;
+const DATE_RE = new RegExp(String.raw`^\s*(${DATE_ALT})\s*(?:\.\.\.|…|—|–|-|·|:)\s*`, "i");
+// A page's own stamp in the middle of a description: a date set off by "·" "|" or an ellipsis on both sides, or by
+// any separator at the very end ("text · Dec 22, 2026"). A date inside a sentence ("on May 3, 1999 he") has no such
+// separators and stays. Returns {date, text} (text with the stamp cut out); last = this piece ends the description
+const MID_RE = new RegExp(String.raw`(?:^|\s)(?:[·|]|\.\.\.|…)\s*(${DATE_ALT})\s*(?:[·|]|\.\.\.|…)(?=\s|$)`, "i");
+const END_RE = new RegExp(String.raw`(?:^|\s)(?:[·|—–-]|\.\.\.|…)\s*(${DATE_ALT})\s*\.?\s*$`, "i");
+export const cutStamp = (s, last = true) => {
+  const t = String(s || "");
+  const m = MID_RE.exec(t) || (last ? END_RE.exec(t) : null);
+  if (!m || m.index + m[0].length === 0) return { date: "", text: t };
+  const a = t.slice(0, m.index).replace(/\s+$/, ""), b = t.slice(m.index + m[0].length).replace(/^\s+/, "");
+  if (a.length + b.length < 8) return { date: "", text: t };
+  return { date: m[1], text: a && b ? `${a} … ${b}` : a || b };
+};
+// Returns {date, text}: leading date moved out, junk ellipses removed, whitespace tidied. A lone word and a ";" at the
+// very start ("Comments; text") is a label of the page, not text; a date elsewhere in the description moves out too
 export const cleanSnippet = (s) => {
   let t = String(s || "").replace(/\s+/g, " ").trim();
   let date = "";
+  t = t.replace(/^\p{L}{3,14};\s+(?=\S)/u, "");
   const m = DATE_RE.exec(t);
   if (m && t.length > m[0].length + 8) { date = m[1]; t = t.slice(m[0].length); }
+  else { const c = cutStamp(t); if (c.date) { date = c.date; t = c.text; } }
   t = t.replace(/^(?:\.\.\.|…)\s*/, "").replace(/\s*(?:\.\.\.|…)\s*(?:\.\.\.|…)+/g, " … ").replace(/\s+(?:\.\.\.|…)$/, "…").replace(/\.\.\./g, "…").trim();
   return { date, text: t };
 };
