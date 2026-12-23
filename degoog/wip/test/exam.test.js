@@ -86,3 +86,39 @@ test("cardGood: a kind that is off is not good; repo and package cards have a ki
   expect(A.cardGood(g, "lodash", "", ["package"])).toBe("off package");
   expect(A.cardGood(g, "lodash", "", ["song"])).toBe("");
 });
+
+// task 176: the exam's medication kind showed 0/6 and repo/package/software mostly no card: Wikidata types medicines
+// "chemical compound" / "group of stereoisomers" and open programs only "free software", no card kind (feed probe.m165,
+// v441; the PC's rows: every medication row "m"). FAILS on v441 (type "", no `none` on the feed).
+test("card kinds: medicines by their ATC code, free software and libraries are software, after the subclass walk; a specific type wins", () => {
+  const snak = (value) => ({ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value } } }), item = (id) => snak({ "entity-type": "item", id });
+  const ibu = { claims: { P31: [item("Q113145171")], P267: [snak("M01AE01")], P2175: [item("Q81938")] }, sitelinks: { enwiki: { title: "Ibuprofen" } } };
+  expect(S.kpPlan(ibu).type).toBe(""); // first look: kpCard then walks the subclasses
+  expect(S.kpPlan(ibu, {})).toMatchObject({ type: "medication", rows: [{ k: "Used for" }] });
+  expect(S.kpPlan({ claims: { P31: [item("Q59199015")], P2175: [item("Q1")] } }, {}).type).toBe(""); // no ATC code: not a medicine card
+  const nvim = { claims: { P31: [item("Q341"), item("Q80592893")], P348: [snak("0.11.5")] } };
+  expect(S.kpPlan(nvim, {}).type).toBe("software");
+  expect(S.kpPlan({ claims: { P31: [item("Q341"), item("Q7889")] } }, {}).type).toBe("game");
+  expect(S.kpPlan({ claims: { P31: [item("Q783866")] } }, { Q783866: ["Q188860"] }).type).toBe("software"); // Lodash: JavaScript library
+});
+
+test("exam: a row with no card says the step that dropped it, and the feed counts them per kind (`none`)", async () => {
+  const typeless = { ...song("Glass Rivers"), type: "" };
+  const o = {};
+  expect(S.smCard("glass rivers", at("Glass Rivers"), typeless, null, null, o)).toBe(null);
+  expect(o.lost).toBe("no kind/no page data");
+  const o2 = {};
+  expect(S.smCard("glass rivers", at("Glass Rivers"), null, null, null, o2)).toBe(null);
+  expect(o2.lost).toBe("no data/no page data");
+  const row = { q: "glass rivers", want: ["glass rivers"] };
+  expect(S.cxCode("song", row, null, [], "no kind")).toBe("m:no kind");
+  expect(S.cxCode("song", row, null, [])).toBe("m");
+  const dir = fs.mkdtempSync(`${os.tmpdir()}/cx-`);
+  S._setDegoog({}, dir); S.ctrLoad(); S._probeSet({ idle: 0, gap: 0 });
+  S._cxSet({ reset: 1, set: "# song\nglass rivers|glass rivers\npaper moons song|paper moons\n-glass repair", look: async (q) => ({ all: at(q), kp: q === "glass rivers" ? typeless : q === "paper moons song" ? song("Paper Moons") : null, prod: null, vs: null }), gap: 0 });
+  await S.cxRun(() => 1e12);
+  const m = S.probeStatus().m165;
+  expect(m.none).toEqual({ song: { "no kind/no page data": 1 } });
+  expect(m.k.song).toBe("show 1/2 ai 0 none 1 | wrong 0/3");
+  expect(m.v).toBe(2);
+});
