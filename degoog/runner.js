@@ -296,7 +296,7 @@ const runTask = async (t, log) => {
     sum.turns += r.turns || 0; sum.refused.push(...r.refused);
     return r;
   };
-  const end = (o) => ({ ...o, cost: sum.known ? Math.round(sum.cost * 100) / 100 : null, turns: sum.turns, ...(sum.refused.length ? { refused: sum.refused.slice(0, 5) } : {}) });
+  const end = (o) => ({ ...o, cost: sum.known ? Math.round(sum.cost * 1e4) / 1e4 : null, turns: sum.turns, ...(sum.refused.length ? { refused: sum.refused.slice(0, 5) } : {}) });
   try {
     if (!again) copy(t);
     const w = work(t.id);
@@ -439,8 +439,9 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   }
   const ends = log.filter((r) => r.k === "end" && r.t > seen);
   for (const r of ends.filter((r) => r.out === "done")) { S.done.push(`${r.id}: ${r.did || "done"}${r.v ? ` (${r.v}, ${f.st.ver && Number(f.st.ver.slice(1)) >= Number(r.v.slice(1)) ? "on your PC" : "not on your PC yet"})` : ""}`); for (const x of r.say || []) S.need.push(`${r.id} says: ${x}`); for (const x of r.more || []) S.talk.push(`follow-up from ${r.id}: ${x}`); }
+  for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id)))) S.talk.push(`⚑ ${short(b.note, 200)} (${b.id})`);
   const wk = log.filter((r) => r.k === "end" && r.t > now - 7 * 24 * 60 * MIN), sum = (a) => a.reduce((x, r) => x + (r.cost || 0), 0), good = wk.filter((r) => r.out === "done"), bad = wk.filter((r) => r.out === "failed" || r.out === "needs");
-  S.pc.push(f.at ? `last check-in ${at(f.at)}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}` : "no signed check-in in 12 h: the PC is off or its job stopped");
+  S.pc.push(f.at ? `last check-in ${at(Math.max(f.at, ...log.filter((r) => r.t <= now).slice(-1).map((r) => r.t)))}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}` : "no signed check-in in 12 h: the PC is off or its job stopped");
   if (hold > now) S.pc.push(`on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}`);
   for (const x of [].concat(f.st.job?.needsPc || f.st.needsPc || [])) S.need.push(short(typeof x === "string" ? x : x.text || JSON.stringify(x)));
   if (f.st.issue) S.fail.push(`self-check: ${short(f.st.issue)}`);
