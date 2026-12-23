@@ -711,7 +711,7 @@ while ($true) {
       if ($codeOk -or $bareOk) { Set-Content -Path $swF -Value (Get-Date -Format o) } else { WLog 'signin message ignored (no waiting sign-in URL, a malformed code or too soon)' }
     }
     # NEXT task 45: an unreadable main commit is '' (main by name), never the last one seen (that froze installs)
-    if ($ev.kind -notin 'reports', 'signin') { $sha = Main-Sha; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
+    if ($ev.kind -notin 'reports', 'signin') { $sha = Main-Sha; if (Busy) { $env:CT_BUSY = '1'; Run-Job $sha; $env:CT_BUSY = $null }; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
     $mode = 'wait'
     $pre = Rev $c
     Run-Job $sha
@@ -1166,6 +1166,10 @@ function Start-Runner {
       }
       if (-not (Test-Path $liveF)) { Stop-Log 'runner' "not started: $(if ($why) { $why } else { "runner.js unreadable ($($script:readWhy))" })"; Wake-At (Get-Date).AddMinutes(31); return }
       $env:CTR_HOME = $home2; $env:CTR_CLAUDE = $cl; $env:CTR_NEXT = $nextF
+      # what stopped it last time, then everything a task needs tried for real: a reason is on the feed at once, never a silent end
+      $ef = Join-Path $home2 'error.txt'; if (Test-Path $ef) { Lane-Log "runner: it stopped last time: $(Short (Get-Content $ef -Raw -Encoding UTF8))"; Remove-Item $ef -ErrorAction SilentlyContinue }
+      $o = Run-Quiet $bun "`"$liveF`" check" $null 180
+      if ($o -notmatch '^ready') { Stop-Log 'runner' "not started: $(if ($o) { Short $o } else { 'its check gave no answer in 3 min' })"; Wake-At (Get-Date).AddMinutes(10); return }
       $p = Start-Process $bun -ArgumentList "`"$liveF`"", 'run' -WorkingDirectory $home2 -WindowStyle Hidden -PassThru
       Stop-Log 'runner' 'started'
     } finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k], 'Process') } }
@@ -1200,6 +1204,8 @@ function Judge($sha, $out) {
   }
   else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue; Stop-Log 'install' "installer $sha installed ($(if ($out -match '(\d+) FAIL \(clean-titles self-check\)') { "$($Matches[1]) self-check FAIL" } else { 'self-check passed' }))" }
 }
+# a full-screen app is open (the watcher holds installs and reports back): the task runner and the status post still go on
+if ($env:CT_BUSY) { Start-Runner; Push-Needs; PostStatus; return }
 try {
   # Version = a hash of the installer itself (raw files carry no commit id); unchanged file = 304, nothing to do
   $inst = Join-Path $dir 'installer.ps1'

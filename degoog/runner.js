@@ -30,6 +30,12 @@ const cfg = {
   port: Number(E.CTR_PORT || 47119), // held while running: the one-at-a-time lock, gone with the process
   poll: Number(E.CTR_POLL || 15000), slots: Number(E.CTR_SLOTS || 2),
 };
+// On the PC (the job sets CTR_HOME) git's sign-in comes from files made here. Never through empty variables: PowerShell drops
+// those, git then refused every command and the first start on the PC ended with no trace (2026-12-22, v419).
+const gitFile = (name, text) => { const f = path.join(cfg.home, name); fs.mkdirSync(cfg.home, { recursive: true }); if (read(f) !== text) fs.writeFileSync(f, text); return f; };
+const bare = (e) => Object.fromEntries(Object.entries(e).filter(([k]) => !/^GIT_CONFIG/i.test(k)));
+const NOHELP = '[credential]\n\thelper =\n[credential "https://github.com"]\n\thelper =\n[core]\n\tautocrlf = false\n';
+const gitEnv = () => ({ ...(E.CTR_HOME ? { ...bare(E), GIT_CONFIG_GLOBAL: gitFile("git-runner", `${NOHELP}[credential "https://github.com"]\n\thelper = "!gh auth git-credential"\n`) } : E), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" });
 const MIN = 60000, TOPIC = "degoog-ct-status-8ad2948359f5", FEED_PUB = "MgxK2keYPkrJ1HSk6tkcWyFiBdBbtZbqxfxA7NsNYEI";
 // what a task without "system: yes" may not touch (the same list as degoog-release.yml, plus this file)
 const LOCKED = /^(?:\.github\/|\.claude\/|CLAUDE\.md$|degoog\/(?:runner\.js|(?:autoupdate-job|pc-lib|setup-autoupdate)\.ps1)$|degoog\/wip\/(?:check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|release\.sh|lane\.sh|hooks\/|test\/runner\.test\.js))/;
@@ -159,7 +165,7 @@ ${t.text}`;
 
 // ---------- git, the queue branch, the feed
 const git = (dir, args, o = {}) => {
-  const r = spawnSync("git", dir ? ["-C", dir, ...args] : args, { encoding: "utf8", windowsHide: true, maxBuffer: 1 << 28, timeout: o.ms || 300000, env: { ...E, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" } });
+  const r = spawnSync("git", dir ? ["-C", dir, ...args] : args, { encoding: "utf8", windowsHide: true, maxBuffer: 1 << 28, timeout: o.ms || 300000, env: gitEnv() });
   if (r.status !== 0 && !o.ok) throw new Error(`git ${args[0]}: ${short(r.stderr || r.error?.message || `exit ${r.status}`)}`);
   return r.status === 0 ? r.stdout.trimEnd() : o.ok ? null : "";
 };
@@ -175,6 +181,7 @@ class Queue {
       tasks: (fs.existsSync(d) ? fs.readdirSync(d) : []).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)).sort(order).map((id) => parseTask(id, read(path.join(d, `${id}.md`)))),
       log: read(path.join(this.dir, "log.jsonl")).split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }),
       paused: read(path.join(this.dir, "pause")).trim(), seen: Number(read(path.join(this.dir, "seen"))) || 0,
+      moved: Number(git(this.dir, ["log", "-1", "--format=%ct", "--", "tasks", "log.jsonl", "pause"], { ok: true })) * 1000 || 0,
     };
   }
   // edit() changes files in the fresh checkout; pushed at once, tried again on top of whatever the other writer pushed meanwhile
@@ -184,8 +191,8 @@ class Queue {
       git(this.dir, ["add", "-A"]);
       if (git(this.dir, ["diff", "--cached", "--quiet"], { ok: true }) !== null) return;
       git(this.dir, [...ID, "commit", "-q", "-m", msg]);
-      if (git(this.dir, ["push", "-q", cfg.repo, "HEAD:refs/heads/queue"], { ok: true }) !== null) return;
-      if (k >= 5) throw new Error("the queue branch refused the push 6 times");
+      try { git(this.dir, ["push", "-q", cfg.repo, "HEAD:refs/heads/queue"]); return; }
+      catch (e) { if (k >= 5) throw new Error(`the queue branch refused the push 6 times: ${short(e.message)}`); }
       spawnSync(process.execPath, ["-e", `await Bun.sleep(${500 * (k + 1)})`]);
     }
   }
@@ -214,7 +221,7 @@ const chat = (t, dir, text, o) => new Promise((done) => {
     "--permission-mode", (drill && t.mode) || "auto", "--permission-prompts", "none", "--tools", "Bash,Read,Edit,Write,Grep,Glob",
     "--max-turns", t.turns || "150", "--max-budget-usd", t.cap || "6", o.resume ? "--resume" : "--session-id", o.sid];
   // no GitHub access: no token, no credential helper, an empty gh sign-in (and a dead token, or gh would still look in the PC's keychain). It can change files; only this script can push.
-  const env = { ...E, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "credential.helper", GIT_CONFIG_VALUE_0: "", GIT_CONFIG_KEY_1: "credential.https://github.com.helper", GIT_CONFIG_VALUE_1: "", GH_CONFIG_DIR: path.join(cfg.home, "no-gh") };
+  const env = { ...bare(E), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", GIT_CONFIG_GLOBAL: gitFile("git-chat", NOHELP), GH_CONFIG_DIR: path.join(cfg.home, "no-gh") };
   for (const k of Object.keys(env)) if (/^(?:GH_|GITHUB_).*TOKEN$|^CTR_|^CT_/.test(k)) delete env[k];
   env.GH_TOKEN = "none";
   if (drill && t.signout) env.CLAUDE_CONFIG_DIR = path.join(cfg.home, "no-claude");
@@ -237,7 +244,7 @@ const chat = (t, dir, text, o) => new Promise((done) => {
 
 // ---------- the release: a branch, a pull request, GitHub's check (degoog-release.yml)
 const gh = async (method, p, body) => {
-  const r = await fetch(`${cfg.api}/repos/${SLUG}/${p}`, { method, signal: AbortSignal.timeout(30000), headers: { accept: "application/vnd.github+json", "user-agent": "degoog-runner", ...(E.GH_TOKEN ? { authorization: `Bearer ${E.GH_TOKEN}` } : {}) }, body: body && JSON.stringify(body) });
+  const r = await fetch(`${cfg.api}/repos/${SLUG}${p && `/${p}`}`, { method, signal: AbortSignal.timeout(30000), headers: { accept: "application/vnd.github+json", "user-agent": "degoog-runner", ...(E.GH_TOKEN ? { authorization: `Bearer ${E.GH_TOKEN}` } : {}) }, body: body && JSON.stringify(body) });
   const t = await r.text(); if (!r.ok) throw new Error(`GitHub ${method} ${p.split("?")[0]}: ${r.status} ${short(t, 160)}`);
   return t ? JSON.parse(t) : {};
 };
@@ -344,7 +351,7 @@ const loop = async () => {
   let lock; try { lock = Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } }); } catch { return "already running"; }
   const say = (x) => { fs.mkdirSync(cfg.home, { recursive: true }); fs.appendFileSync(path.join(cfg.home, "runner.log"), `${new Date().toISOString()} ${x}\n`); };
   const q = new Queue(path.join(cfg.home, "queue")), live = new Map();
-  let beat = 0, last = null;
+  let beat = 0, last = null, sawBusy = null;
   say("started");
   try {
     for (;;) {
@@ -354,7 +361,10 @@ const loop = async () => {
       const orphan = s.tasks.filter((t) => !live.has(t.id) && stateOf(t, s.log).st === "running");
       const p = plan({ tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
       if (p.expire.length) q.log(...p.expire.map(({ t, why }) => ({ t: now, k: "end", id: t.id, h: t.h, out: "needs", why })));
-      const start = gaming() ? [] : hold > now ? [] : [...orphan, ...p.start];
+      const busy = p.start.length + orphan.length > 0 && gaming();
+      if (sawBusy === null) sawBusy = !!s.log.filter((r) => r.k === "pc").at(-1)?.busy;
+      if (busy !== sawBusy) { q.log({ t: now, k: "pc", id: "pc", busy }); sawBusy = busy; } // so `?` can say why nothing starts
+      const start = busy ? [] : hold > now ? [] : [...orphan, ...p.start];
       const fresh = start.filter((t) => !orphan.includes(t));
       if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet" })));
       for (const t of start) {
@@ -365,7 +375,7 @@ const loop = async () => {
       if (!live.size) {
         const again = [hold, start.length === 0 && Object.values(p.why).some((w) => /^waits for/.test(w)) ? now + 60 * MIN : 0].filter((x) => x > now);
         if (again.length) wakeAt(Math.min(...again));
-        if (gaming() && p.start.length) { await sleep(MIN); continue; }
+        if (busy) { await sleep(MIN); continue; }
         break;
       }
       const e = await Promise.race([...[...live.values()].map((t) => t.end), sleep(5 * MIN)]); // 5 min: a pause or new task shows up meanwhile
@@ -385,17 +395,36 @@ const loop = async () => {
       say(`end ${row.id} ${row.out} ${short(row.why, 200)}`);
       if (row.out !== "held") clean(e.t); // a held one keeps its chat and copy
     }
-  } catch (e) { say(`error ${e.stack || e.message}`); wakeAt(Date.now() + 10 * MIN); throw e; }
+  } catch (e) { say(`error ${e.stack || e.message}`); fs.writeFileSync(path.join(cfg.home, "error.txt"), short(e.message)); wakeAt(Date.now() + 10 * MIN); throw e; }
   finally { lock.stop(true); say("ended"); }
   return "nothing left to start";
 };
 
+// before each start on the PC: everything a task needs, tried for real, so a missing piece is named at once, not found by a task
+const preflight = async () => {
+  let lock; try { lock = Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } }); } catch { return "ready (already running)"; }
+  try {
+    const q = new Queue(path.join(cfg.home, "queue")); q.pull();
+    git(q.dir, ["push", "-q", "--dry-run", cfg.repo, "HEAD:refs/heads/queue"]);
+    const repo = await gh("GET", ""); if (repo.permissions && !repo.permissions.push) throw new Error("the PC's GitHub token can't write to the repo");
+    const c = spawnSync(cfg.claude, ["--version"], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+    if (c.status !== 0) throw new Error(`the Claude CLI doesn't run: ${short(c.error?.message || c.stderr || `exit ${c.status}`)}`);
+    return "ready";
+  } catch (e) { return `not ready: ${short(e.message)}`; } finally { lock.stop(true); }
+};
+
 // ---------- the status (`?`)
 const clock = (ms, now) => { const o = { timeZone: "America/New_York" }, d = (x) => new Date(x).toLocaleDateString("en-US", o); const hm = new Date(ms).toLocaleTimeString("en-US", { ...o, hour: "numeric", minute: "2-digit" }); return d(ms) === d(now) ? hm : `${new Date(ms).toLocaleDateString("en-US", { ...o, weekday: "short" })} ${hm}`; };
-export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdWhy = "" }) => {
+export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdWhy = "", moved = 0 }) => {
   const at = (x) => clock(x, now), tm = times({ tasks, log, now, hold, feed: f.st }), p = plan({ tasks, log, feed: f.st, now, paused: "", hold, slots: 0 });
   const S = { need: [], fail: [], now: [], next: [], done: [], talk: [], pc: [] }, name = (t) => `${t.id} ${t.title.replace(/^\w+: /, "")}`;
   const usd = (r) => (r.cost == null ? "cost unknown" : `$${r.cost.toFixed(2)}`);
+  const pcRow = log.filter((r) => r.k === "pc").at(-1), busy = pcRow?.busy ? pcRow.t : 0;
+  // something could start, nothing runs and the queue hasn't moved for 15 min: say so, never "starts ~now" for ever
+  const stuck = !paused && !busy && hold <= now && moved && now - moved > 15 * MIN && !tasks.some((t) => stateOf(t, log).st === "running") && plan({ tasks, log, feed: f.st, now, paused: "", hold }).start.length;
+  const gate = paused ? "you say go" : busy ? "the full-screen app on the PC closes" : "";
+  if (busy) S.pc.push(`a full-screen app is open since ${at(busy)}: tasks start by themselves when it closes`);
+  if (stuck) S.fail.push(`the PC has started nothing since ${at(moved)}: ${short((f.st.job?.lanes || []).filter((l) => / runner: /.test(l)).at(-1) || "it sent no reason", 220)}`);
   for (const t of tasks) {
     const s = stateOf(t, log), e = tm[t.id];
     if (t.kind === "talk") S.talk.push(name(t));
@@ -404,7 +433,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     else if (s.st === "running") S.now.push(`${name(t)}: since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.need.push(`${name(t)}: can't start, ${bad} (dg fixes this)`); continue; }
-      if (paused) S.next.push(`${name(t)}: ${e ? `~${Math.round((e.end - now) / MIN)} min after you say go` : `waits for ${t.when}, until ${t.by} at the latest`}`);
+      if (gate || stuck) S.next.push(`${name(t)}: ${e ? `~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}` : `waits for ${t.when}, until ${t.by} at the latest`}`);
       else S.next.push(e ? `${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : ""}` : `${name(t)}: waits for ${t.when}, until ${t.by} at the latest`);
     }
   }
@@ -414,7 +443,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   S.pc.push(f.at ? `last check-in ${at(f.at)}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}` : "no signed check-in in 12 h: the PC is off or its job stopped");
   if (hold > now) S.pc.push(`on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}`);
   for (const x of [].concat(f.st.job?.needsPc || f.st.needsPc || [])) S.need.push(short(typeof x === "string" ? x : x.text || JSON.stringify(x)));
-  if (f.st.updateIssue) S.fail.push(`self-check: ${short(f.st.updateIssue)}`);
+  if (f.st.issue) S.fail.push(`self-check: ${short(f.st.issue)}`);
   for (const [m, w] of Object.entries(f.st.prog?.say || {})) if (/^failed/.test(w)) S.fail.push(`measuring ${m}: ${short(w.replace(/^failed: /, ""), 160)}`);
   if (wk.length) S.pc.push(`last 7 days: ${good.length} finished $${sum(good).toFixed(2)}, ${bad.length} not $${sum(bad).toFixed(2)}${wk.some((r) => r.cost == null && r.out !== "held") ? " (some costs unknown)" : ""}`);
   const H = { need: "Needs you", fail: "Failed", now: "Running", next: "Next", done: "Finished since the last ?", talk: "To talk through", pc: "PC" };
@@ -452,6 +481,7 @@ export const selftest = () => {
 const main = async ([cmd, ...a]) => {
   if (cmd === "selftest") return selftest();
   if (cmd === "run") return loop();
+  if (cmd === "check") return preflight();
   if (cmd === "wake") { await fetch(cfg.wake, { method: "POST", body: "main", signal: AbortSignal.timeout(20000) }); return "PC woken"; }
   const q = new Queue(path.join(E.CTR_QUEUE || path.join(os.tmpdir(), "degoog-queue")));
   if (cmd === "init") {
@@ -476,6 +506,6 @@ const main = async ([cmd, ...a]) => {
   if (cmd === "drop") { q.push(`drop ${a[0]}`, (d) => fs.rmSync(path.join(d, "tasks", `${a[0]}.md`), { force: true })); return "dropped"; }
   if (cmd === "pause") { q.push("pause", (d) => fs.writeFileSync(path.join(d, "pause"), a[0] || "paused")); return "paused: running tasks finish, nothing new starts"; }
   if (cmd === "go") { q.push("go", (d) => fs.rmSync(path.join(d, "pause"), { force: true })); return main(["wake"]); }
-  throw new Error("commands: run | status [--peek] | add <file>... | drop <id> | pause <why> | go | wake | init | selftest");
+  throw new Error("commands: run | check | status [--peek] | add <file>... | drop <id> | pause <why> | go | wake | init | selftest");
 };
 if (import.meta.main) main(process.argv.slice(2)).then((x) => { console.log(x); process.exit(0); }, (e) => { console.error(e.message); process.exit(1); });
