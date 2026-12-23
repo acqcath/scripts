@@ -16,7 +16,7 @@ if (a[0] === "--version") { console.log("2.9"); process.exit(0); }
 const text = fs.readFileSync(0, "utf8"), res = a.includes("--resume"), sid = v(res ? "--resume" : "--session-id"), mem = "${T}/mem-" + sid;
 if (!res) fs.writeFileSync(mem, text);
 const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /ACT (\\w+)/) || [])[1] || "work";
-fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", pause: fs.existsSync("degoog/wip/PAUSED.md"), rules: fs.existsSync("CLAUDE.md") }) + "\\n");
+fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", rules: fs.existsSync("CLAUDE.md") }) + "\\n");
 const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.3 : 0.2, permission_denials: [], result: "ok", ...o })); process.exit(0); };
 const form = (o) => out({ structured_output: { done: true, did: "Rows show it.", ...o } });
 const put = () => fs.writeFileSync("degoog/wip/files/core.js", "changed " + sid + "\\n");
@@ -67,7 +67,7 @@ if (/^sent=1/.test(qs)) { j.sent = true; fs.writeFileSync(st, JSON.stringify(j))
 else { const only = (qs.match(/only=(\\d+)/) || [])[1]; console.log(JSON.stringify(only ? { ids: only, prompt: "ACT work private zebra " + only } : j.sent ? { ids: "", issue: true } : { ids: j.ids, prompt: j.prompt })); }
 `, { mode: 0o755 });
   fs.writeFileSync(`${T}/claude`, FAKE, { mode: 0o755 });
-  sh(`git init -q -b main src && mkdir -p src/degoog/wip/files && cd src && echo one > degoog/wip/files/core.js && echo r > degoog/runner.js && echo old > CLAUDE.md && echo stale > degoog/wip/PAUSED.md && printf 'degoog/install.ps1\n' > degoog/wip/gen.list && echo gen > degoog/install.ps1
+  sh(`git init -q -b main src && mkdir -p src/degoog/wip/files && cd src && echo one > degoog/wip/files/core.js && echo r > degoog/runner.js && echo old > CLAUDE.md && printf 'degoog/install.ps1\n' > degoog/wip/gen.list && echo gen > degoog/install.ps1
     git add -A && git -c user.name=t -c user.email=t@t commit -qm one && git clone -q --bare . ${T}/remote.git && git -C ${T}/remote.git config uploadpack.allowFilter true`);
   expect((await cmd(["init"])).t).toBe("queue branch made");
 }, 60000);
@@ -75,15 +75,15 @@ afterAll(() => { api.stop(true); fs.rmSync(T, { recursive: true, force: true });
 
 test("runner: its own self-test passes", () => { expect(R.selftest()).toBe("selftest ok"); });
 
-test("runner: a finished task is released, logged with cost and time, and shown by the status; the chat gets no token, no pause file, no old rules", async () => {
+test("runner: a finished task is released, logged with cost and time, and shown by the status; the chat gets no token and no rules file", async () => {
   reset(); await add("a1", "work");
   expect((await cmd(["run"])).t).toBe("nothing left to start");
   const [e] = ends("a1");
   expect(e).toMatchObject({ out: "done", v: "v900", cost: 0.2, turns: 3, est: 20, did: "Rows show it." });
   const [c] = calls();
-  expect([c.tok, c.pause, c.rules]).toEqual(["none", false, false]);
+  expect([c.tok, c.rules]).toEqual(["none", false]);
   expect(c.args).toContain("--max-budget-usd"); expect(c.text).toContain("ACT work"); expect(c.args[c.args.indexOf("--model") + 1]).toBe("sonnet");
-  // what was pushed is the change alone: the pause file and the rules file the chat never saw are not "deleted"
+  // what was pushed is the change alone: the rules file the chat never saw is not "deleted"
   expect(sh(`git -C ${T}/remote.git diff --name-only main ${prs[0].head}`)).toBe("degoog/wip/files/core.js");
   const s = (await cmd(["status"])).t;
   for (const x of ["a1: Rows show it. (v900", "a1 says: look at X", "follow-up from a1: also do Y"]) expect(s).toContain(x);
@@ -224,4 +224,6 @@ test("runner: status gives every waiting task a time", () => {
   const s = R.status({ tasks: [mk("1", "area: a\nmin: 20"), mk("2", "area: a\nmin: 20"), mk("3", "area: b\nmin: 10"), mk("4", "area: c\nmin: 10\nafter: 2"), mk("5", "area: d\nmin: 9\nwhen: x.y>=1\nby: 2026-12-30")], log: [], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
   for (const x of ["1 t1: starts ~11:30 PM, done ~11:50 PM", "2 t2: starts ~11:50 PM, done ~Wed 12:10 AM", "3 t3: starts ~11:30 PM, done ~11:40 PM", "4 t4: starts ~Wed 12:10 AM, done ~Wed 12:20 AM (after 2)", "5 t5: waits for x.y>=1, until 2026-12-30 at the latest"]) expect(s).toContain(x);
   expect(s).not.toMatch(/don't know|undefined|NaN/);
+  const b = R.status({ tasks: [mk("5", "area: d\nmin: 9\nwhen: x.y>=1\nby: 2026-12-30"), mk("6", "area: e\nmin: 9\nafter: 5")], log: [], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
+  expect(b).toContain("6 t6: after 5, which waits for x.y>=1, until 2026-12-30 at the latest"); expect(b).not.toContain("undefined");
 });

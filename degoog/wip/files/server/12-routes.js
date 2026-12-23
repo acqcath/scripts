@@ -73,9 +73,6 @@ export const routes = [
       // The PC job's reason a send failed (v106): shown on /status, so a check from any device sees it (no PC log)
       const why = new URL(req.url).searchParams.get("why");
       if (why !== null) { FLAG_JOB.why = String(why).slice(0, 300); FLAG_JOB.whyAt = Date.now(); statusSoon(); return jsonOut({ ok: true }); }
-      // task 168: the PC job's stuck mark (a reports chat that could not finish): to the control chat via the feed's st
-      const stuck = new URL(req.url).searchParams.get("stuck");
-      if (stuck !== null) { const F = readFlags(), n = flagMarkStuck(F.list, new Set(String(stuck).split(",").filter(Boolean).map(Number))); if (n) { saveFlags(); statusSoon(); } return jsonOut({ ok: true, n }); }
       if (new URL(req.url).searchParams.get("sent") === "1") {
         // only what the prompt carried (ids=..., issue=1): a ⚑ saved while it was being sent, or one left out to fit,
         // stays waiting for the next send; no ids = an old job: everything
@@ -90,7 +87,7 @@ export const routes = [
         saveFlags(); pcWrite(); statusSoon();
         return jsonOut({ flags: [], issue: "" });
       }
-      // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
+      // The PC's job (../runner.js takeReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
       if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now();

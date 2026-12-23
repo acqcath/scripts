@@ -210,9 +210,9 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Guard: `test/min.test.js :: min page script` `test/min.test.js :: min custom css`
 - Gap: none
 
-### 26. Lane, release and PC job tooling
-- Does: lane claim/save, release.sh (one merged release per session, the dg chat excepted), the PC watcher.
-- Always true: a release carries its code; an edited task is not silently lost; clipboard writes sit in try; a time or cost comes from measured runs or reads unknown.
-- Where: `lane.sh :: claim` `release.sh :: ` `ctl.py :: ` `status.py :: ` `est.py :: ` `lanecost.py :: ` `files/server/09c-pcwake.js :: `
-- Guard: `test/lane_check.sh :: ` `test/release_check.sh :: ` `test/est_check.py :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
+### 26. The task runner, releases and the PC job
+- Does: one script on the PC runs every task chat and records how it ended; GitHub tests, numbers and merges; the PC job installs and wakes. How: DG.md.
+- Always true: every task ends with a visible outcome; a chat's "done" counts only after GitHub's check; after a limit the work goes on by itself; private report text never leaves the PC.
+- Where: `../runner.js :: loop` `../runner.js :: status` `../autoupdate-job.ps1 :: Start-Runner` `files/server/09c-pcwake.js :: `
+- Guard: `test/runner.test.js :: ` `test/leftovers.test.js :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
 - Gap: none

@@ -123,7 +123,7 @@ export const probeKick = () => {
   return PRB_RUN;
 };
 // task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
-// `from` were done at `since` (ms), when this process first saw it or after a restart of the job; ctl.py makes the done-by time
+// `from` were done at `since` (ms), when this process first saw it or after a restart of the job; the dg chat's status makes the done-by time
 const PROG = {};
 export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const rows = st.m134.rows.filter((r) => r.st !== "failed"), out = {};

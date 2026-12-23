@@ -5,7 +5,7 @@
 export const needsRead = () => {
   try {
     const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String((x && x.value !== undefined ? x.value : x) || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
-    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) , at: /^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(String(j.at || "")) ? String(j.at) : "" }; // at (task 138): when the PC job last wrote this, /status job.at (ctl.sh flags a dead job) // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
+    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) , at: /^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(String(j.at || "")) ? String(j.at) : "" }; // at (task 138): when the PC job last wrote this, /status job.at (the dg chat flags a dead job) // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
   } catch { return { pc: [], lanes: [], waits: [], at: "" }; }
 };
 // NEXT task 28: a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still

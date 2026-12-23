@@ -2,7 +2,7 @@
 """Task 130: two cheap whole-repo checks run by check.sh.
  dead route : a route in files/server/12-routes.js (`path: "/x"`) that no caller names (page `bridge("x"`, a .ps1/.py/.sh
               that says /x or `bridge x`, a test) = dead code: delete it or add its caller.
- drift      : a comment in code, or a living doc (QUICKSTART, DESIGN, PRINCIPLES, CONTROL*), that names `fn()` or a
+ drift      : a comment in code, or a living doc (CODE.md, DESIGN, PRINCIPLES, DG), that names `fn()` or a
               /route that no longer exists in code. Lines saying it was removed/old/dropped are history, not drift.
 Known leftovers: test/consistency_allow.txt (one `drift:<name>` or `route:<name>` per line); the list may only shrink.
 Exit 1 + one line per problem."""
@@ -14,7 +14,7 @@ def rd(p):
 GEN = {"files/index.js", "files/ct-page.js", "files/ct-page.min.js", "files/custom.min.css", "MAP.md"}
 code_files = [p for p in glob.glob(W + "/files/**/*", recursive=True) if os.path.isfile(p) and p[len(W)+1:] not in GEN
               and p.endswith((".js", ".cjs", ".json", ".css"))]
-code_files += [W + "/" + f for f in ("build.py", "ctl.py", "status.py", "patch_installer.py", "lanecost.py", "feedverify.py", "enc.py", "cssmin.py")]
+code_files += [W + "/" + f for f in ("../runner.js", "build.py", "patch_installer.py", "enc.py", "cssmin.py")]
 code_files += glob.glob(W + "/*.sh") + glob.glob(W + "/../*.ps1") + glob.glob(W + "/test/*.js") + glob.glob(W + "/test/*.cjs") + glob.glob(W + "/test/headless/*.cjs") + glob.glob(W + "/test/*.py") + glob.glob(W + "/test/*.sh") + glob.glob(W + "/hooks/*.py")
 code_files = [p for p in code_files if not p.endswith(("consistency_check.py", "check_control.sh"))]
 allow = {l.strip() for l in rd(W + "/test/consistency_allow.txt").splitlines() if l.strip() and not l.startswith("#")}
@@ -61,7 +61,7 @@ for p, t in texts.items():
     rel = p[len(W)+1:] if p.startswith(W) else os.path.basename(p)
     for i, l in comments(t, p):
         for n in named(l): chk(rel, n, l, f"{rel}:{i}")
-for d in ("QUICKSTART.md", "DESIGN.md", "PRINCIPLES.md", "CONTROL.md", "CONTROL-MORE.md"):
+for d in ("CODE.md", "DESIGN.md", "PRINCIPLES.md", "DG.md"):
     for i, l in enumerate(rd(W + "/" + d).splitlines(), 1):
         for n in named(l): chk(d, n, l, f"{d}:{i}")
         for m in re.finditer(r"`/(?:bridge/)?([a-z][\w-]{2,})`", l):

@@ -40,7 +40,7 @@ export const issueCut = (text, max = 3000) => {
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never
 // waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
 // Task 153: only Fix now reports are sent to Claude. One saved with Fix now unchecked (cats ["brainstorm"]) waits for
-// the control chat instead (flagBrainstorm -> the status feed's `bs` -> ctl.sh "Brainstorm for Alex"), no Claude run.
+// the control chat instead (flagBrainstorm -> the status feed's `bs`, shown in the dg chat), no Claude run.
 export const flagParked = (f) => { const c = (f && f.cats) || []; return c.includes("brainstorm") && !c.includes("fix"); };
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !flagParked(f) && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
@@ -71,14 +71,6 @@ export const flagKindTrim = (rec, kind) => {
 export const flagBrainstorm = (list, fixed, now = Date.now(), n = 6) => (list || [])
   .filter((f) => flagParked(f) && !f.handed && !f.told && !(fixed && fixed[String(f.id)]) && now - (+f.t || 0) < 30 * 864e5)
   .slice(-n).reverse().map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
-// Task 168: reports a chat could not finish (final reply "blocked", no answer in time, or no trace in fixed.json/NEXT.md
-// 60 min after the send: the PC job decides, ?stuck=ids marks them) go to the control chat as the feed's `st`: id, kind,
-// note only (public feed), until a release lists the id in CT_FIXED. Never dropped by age: control queues each as a task.
-export const flagStuck = (list, fixed, n = 10) => (list || [])
-  .filter((f) => f.stuck && !f.told && !(fixed && fixed[String(f.id)]))
-  .slice(-n).map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
-// marks them sent too (handed), so a stuck report is never sent to another chat: control queues it instead
-export const flagMarkStuck = (list, ids, now = Date.now()) => { let n = 0; for (const f of list || []) if (ids.has(+f.id) && !f.stuck) { f.stuck = now; f.handed = f.handed || now; n++; } return n; };
 // Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
 const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
 // The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved
@@ -134,11 +126,11 @@ export const flagLogClean = (g) => {
 // (was 60,000): older reports lose items, page and snippets first, the newest always stays whole.
 const flagUrl = (u) => String(u || "").replace(/^https?:\/\/(?:www\.)?/, "").replace(/([?&])(?:utm_\w+|fbclid|gclid|msclkid|ref|ref_src|si)=[^&#]*&?/g, "$1").replace(/[?&]$/, "");
 export const flagPick = (flags, issue, max = 30000) => {
-  // Kept short (v110: the whole prompt is read on every send): what to do is in QUICKSTART, the report data is
+  // Kept short (v110: the whole prompt is read on every send): what to do is in the runner's REPORT text, the report data is
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
-  const head = "degoog clean-titles ⚑ reports: follow degoog/wip/QUICKSTART.md \"Flags\" in acqcath/scripts (ids -> files/fixed.json; searches stay out of the repo).\n"
-    + ((flags || []).some((f) => (f.links || []).some((x) => x.url)) ? "shots = the screen as the page drew it: sh degoog/wip/shot.sh <url> <k> /tmp/<id>-<s>.png, then Read the PNG (never commit it).\n" : "")
+  const head = "degoog clean-titles ⚑ reports (searches stay out of the repo).\n"
+    + ((flags || []).some((f) => (f.links || []).some((x) => x.url)) ? "shots = the screen as the page drew it: look at each one (never commit it).\n" : "")
     + (typeof STATUS_ERR === "object" && STATUS_ERR.why ? `status feed post failing since ${new Date(STATUS_ERR.at).toISOString()}: ${STATUS_ERR.why}\n` : "");
   
   const ua = (u) => { const m = /(iPhone|iPad|Android|Macintosh|Windows)[^)]*?(?:OS ([\d_]+)|Windows NT [\d.]+|Mac OS X [\d_]+)?/.exec(u || ""); const b = /(Firefox|Zen|Edg|Chrome|Safari)\/[\d.]+/.exec(u || ""); return [m && m[0].slice(0, 40), b && b[0]].filter(Boolean).join(" "); };
