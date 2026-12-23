@@ -7,7 +7,7 @@
 // Branch `queue` (never main, never in a task's copy of the code), ONE writer per file:
 //   dg chat: tasks/<id>.md, pause, seen        PC: log.jsonl (one line per start and end), found/<id>.md
 // A task's state is its last log line for its exact text: changing the text is what allows a new try. Nothing else is stored.
-// Task file: "key: value" lines, "---", then the text. Keys: title ("fix: |add: |tidy: |find: |talk: ..."), area, min (minutes, from
+// Task file: "key: value" lines, "---", then the text. Keys: title ("fix: |add: |tidy: |find: |run: |talk: ..."), area, min (minutes, from
 //   past tasks), and if needed model (sonnet unless named), after (ids), when (feed signal a.b>=30 or a.b=text), by (YYYY-MM-DD, the
 //   end of any wait), files (must exist at the end), turns, cap (USD), system (yes = may change this machinery).
 //   The text must hold a line "Done when: ...".  title kinds: fix/add/tidy ship code; find returns findings; talk = for Alex, never run.
@@ -48,17 +48,19 @@ export const parseTask = (id, raw) => {
   const text = raw.replace(/\r\n/g, "\n"), i = text.indexOf("\n---\n"), t = { id, raw: text, h: crypto.createHash("sha256").update(text).digest("hex").slice(0, 10) };
   for (const l of (i < 0 ? text : text.slice(0, i)).split("\n")) { const m = l.match(/^([a-z]+):\s*(.*)$/); if (m) t[m[1]] = m[2].trim(); }
   t.text = i < 0 ? "" : text.slice(i + 5).trim();
-  t.kind = (String(t.title || "").match(/^(fix|add|tidy|find|talk|drill): \S/) || [])[1] || "";
+  t.kind = (String(t.title || "").match(/^(fix|add|tidy|find|run|talk|drill): \S/) || [])[1] || "";
   t.min = Number(t.min) || 0;
   t.after = String(t.after || "").split(/[ ,]+/).filter(Boolean);
   return t;
 };
+const script = (t) => (t.text.match(/```sh\n([\s\S]*?)\n```/) || [])[1] || "";
 // why a task may not start, however long it waits ("" = complete)
-export const lint = (t) => !t.kind ? 'its title must start with "fix: ", "add: ", "tidy: ", "find: " or "talk: "'
+export const lint = (t) => !t.kind ? 'its title must start with "fix: ", "add: ", "tidy: ", "find: ", "run: " or "talk: "'
   : t.kind === "talk" ? ""
   : !t.area ? "it names no area"
   : !(t.min > 0) ? "it has no time estimate (min)"
   : !/^done when: \S/im.test(t.text) ? 'it has no "Done when:" line'
+  : t.kind === "run" && !script(t) ? "it has no ```sh block to run"
   : t.when && !SIGNAL.test(t.when) ? `its wait "${t.when}" can't be checked`
   : t.when && !/^\d{4}-\d\d-\d\d$/.test(t.by || "") ? "it waits without an end date (by)" : "";
 const SIGNAL = /^([\w.-]+)\s*(>=|=)\s*(.+)$/;
@@ -248,16 +250,19 @@ const gh = async (method, p, body) => {
   const t = await r.text(); if (!r.ok) throw new Error(`GitHub ${method} ${p.split("?")[0]}: ${r.status} ${short(t, 160)}`);
   return t ? JSON.parse(t) : {};
 };
+// is it out? main itself says so ("v421: … (#1127)"), also when the check's answer never came (v421)
+const out = async (pr) => (await gh("GET", "commits?sha=main&per_page=50")).map((c) => String(c.commit?.message).split("\n")[0].match(/^(v\d+): .*\(#(\d+)\)$/)).find((m) => m && Number(m[2]) === pr)?.[1];
 const release = async (t, dir, did) => {
   const b = `${t.system ? "system" : "task"}/${t.id}-${t.h.slice(0, 4)}`;
   const all = await gh("GET", `pulls?state=all&head=acqcath:${encodeURIComponent(b)}`), open = all.filter((p) => p.state === "open");
   // the runner died while GitHub was checking and it went out meanwhile: that release counts, never a second one
-  for (const p of all) for (const { body } of await gh("GET", `issues/${p.number}/comments?per_page=100`)) { const v = body.match(/^Released (v\d+)/); if (v) return { v: v[1], pr: p.number }; }
+  for (const p of all) { const v = await out(p.number); if (v) return { v, pr: p.number }; }
   git(dir, ["push", "-q", "-f", cfg.repo, `HEAD:refs/heads/${b}`]);
   const pr = open[0]?.number || (await gh("POST", "pulls", { title: t.title, head: b, base: "main", body: `Task ${t.id}. ${did}` })).number;
   const old = (await gh("GET", `issues/${pr}/comments?per_page=100`)).length;
   await gh("POST", "actions/workflows/degoog-release.yml/dispatches", { ref: "main", inputs: { pr: String(pr) } });
-  for (const end = Date.now() + 60 * MIN; Date.now() < end; await sleep(cfg.poll)) {
+  for (let n = 1, end = Date.now() + 60 * MIN; Date.now() < end; n++, await sleep(cfg.poll)) {
+    if (n % 8 === 0) { let v; try { v = await out(pr); } catch {} if (v) { try { await gh("PATCH", `pulls/${pr}`, { state: "closed" }); await main(["wake"]); } catch {} return { v, pr }; } }
     let c = []; try { c = (await gh("GET", `issues/${pr}/comments?per_page=100`)).slice(old); } catch { continue; } // GitHub away for a moment
     for (const { body } of c) {
       const v = body.match(/^Released (v\d+)/); if (v) return { v: v[1], pr };
@@ -266,6 +271,28 @@ const release = async (t, dir, did) => {
   }
   return { why: "GitHub's check gave no answer in 60 min", pr, gone: true };
 };
+
+// ---------- a "run: " task: a script, no chat and no tokens (the PC's measuring jobs). `needs: docker mem>=12 disk>=30` is
+// checked before it starts (tools, free GB); the whole output is kept in logs/, a failure carries its last lines
+const lacks = (t) => String(t.needs || "").split(/\s+/).filter(Boolean).flatMap((n) => {
+  const m = n.match(/^(mem|disk)>=([\d.]+)$/); if (!m) return Bun.which(n) ? [] : [`${n} is not installed`];
+  let gb; if (m[1] === "mem") gb = os.freemem() / 2 ** 30; else { const s = fs.statfsSync(cfg.home); gb = (s.bavail * s.bsize) / 2 ** 30; }
+  return gb >= Number(m[2]) ? [] : [`${m[1] === "mem" ? "free memory" : "free disk"} is ${gb.toFixed(1)} GB, it needs ${m[2]}`];
+});
+const runScript = (t, dir, onPid) => new Promise((done) => {
+  const miss = lacks(t); if (miss.length) return done({ out: "failed", why: `not started: ${miss.join("; ")}` });
+  const f = path.join(cfg.home, "logs", `${t.id}-${Date.now()}.txt`), sh = path.join(cfg.home, "runs", `${t.id}.sh`); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.mkdirSync(path.dirname(sh), { recursive: true });
+  fs.writeFileSync(sh, `${script(t)}\n`); const fd = fs.openSync(f, "w"), env = { ...bare(E), GH_TOKEN: "none", GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_GLOBAL: gitFile("git-chat", NOHELP) };
+  const p = spawn(E.CLAUDE_CODE_GIT_BASH_PATH || "bash", [sh.replace(/\\/g, "/")], { cwd: dir, env, windowsHide: true, detached: !WIN, stdio: ["ignore", fd, fd] });
+  onPid(p.pid); let late = false, ended = false; const lid = setTimeout(() => { late = true; killTree(p.pid); }, Number(E.CTR_LATE_MS) || Math.max(10, t.min * 3) * MIN);
+  const end = (code, e) => {
+    if (ended) return; ended = true; clearTimeout(lid); fs.closeSync(fd);
+    const all = read(f).trimEnd(), last = all.split("\n").filter((l) => l.trim());
+    if (code === 0) return done({ out: "done", did: short(last.at(-1) || "it ran, with no output"), found: all.slice(-20000) });
+    done({ out: "failed", why: short(`${late ? `ran past its ${Math.max(10, t.min * 3)} min` : e || `ended with code ${code}`}. Last lines: ${last.slice(-6).join(" | ").slice(-700)}`, 900), found: all.slice(-20000) });
+  };
+  p.on("error", (x) => end(-1, x.message)); p.on("close", (c) => end(c));
+});
 
 // ---------- one task, start to end: every way out returns an outcome
 const work = (id) => path.join(cfg.home, "w", id);
@@ -302,6 +329,7 @@ const runTask = async (t, log) => {
     const w = work(t.id);
     const CUT = "You were cut off. Look at what is already done in your copy, finish only what is missing, check it, then fill in the result form.";
     if (again && run.tries >= 3) return end({ out: "failed", why: "it was cut off 3 times" });
+    if (t.kind === "run") { run.tries++; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t), !!again);
     for (let fixes = 0; ; ) {
