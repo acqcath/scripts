@@ -110,7 +110,7 @@ export const measRun = async (search = measSearch) => {
       try { got = await search(q, M.type); } catch (e) { PRB.err = `meas ${String((e && e.message) || e).slice(0, 70)}`; return; }
       if (!got || got.status !== 200 || !got.j) { PRB.err = `meas ${id}: search answered ${got ? got.status : 0}`; return; }
       R.s[q] = measTypo(q, got.j, M.e[q]);
-      R.n++; R.ver = CT_SVER; R.at = new Date().toISOString(); PRB.err = ""; PRB.at = Date.now();
+      R.n++; R.ver = pluginVer(); R.at = new Date().toISOString(); PRB.err = ""; PRB.at = Date.now();
       ctrSave();
       await prSleep(PROBE_GAP);
     }
