@@ -144,9 +144,10 @@ test("runner: a usage limit or a signed-out PC holds everything, says until when
     const [h] = ends(id); expect(h.out).toBe("held"); expect(h.why).toContain(why); expect(h.until).toBeGreaterThan(Date.now());
     expect(Date.parse(fs.readFileSync(`${T}/next-run.txt`, "utf8"))).toBeLessThanOrEqual(h.until + 1000);
     expect((await cmd(["status", "--peek"])).t).toContain("on hold until");
-    // it stays up and waits; a second start takes over from it, waits out the rest itself, then goes on (2026-12-23: nobody came back)
+    // it stays up and waits; a second start only pokes it: it reads the new time, waits that out, then goes on (2026-12-23: nobody came back)
     expect(gone).toBe(false); const c = calls().length, t0 = Date.now() + 4000; fs.writeFileSync(`${T}/home/hold`, String(t0));
-    await cmd(["run"]); expect(gone).toBe(true); expect(calls().length).toBe(c + 1); expect(ends(id).at(-1).t).toBeGreaterThanOrEqual(t0);
+    expect((await cmd(["run"])).t).toBe("already running"); while (!gone) await Bun.sleep(50);
+    expect(calls().length).toBe(c + 1); expect(ends(id).at(-1).t).toBeGreaterThanOrEqual(t0);
     expect(ends(id).at(-1).out).toBe("done"); expect(calls().at(-1).res).toBe(true);
   }
 }, 90000);
@@ -172,6 +173,14 @@ test("runner: during a usage limit scripts still run and the times say so; chats
   expect(R.plan({ tasks, log: [], feed: {}, now, paused: "", hold }).start.map((t) => t.id)).toEqual(["2"]);
   const T = R.times({ tasks, log: [], now, hold, feed: {} }); expect(T["2"].start).toBe(now); expect(T["1"].start).toBe(hold);
 });
+
+test("runner: a new version on disk is started by the old one, which leaves only then; nothing is lost between them", async () => {
+  reset(); const live = `${T}/live.js`; fs.copyFileSync(RUN, live); await add("j1", "limit\nACT2 work");
+  spawn(process.execPath, [live, "run"], { env: env(), detached: true, stdio: "ignore" }).unref(); while (!fs.existsSync(`${T}/home/hold`)) await Bun.sleep(50); await Bun.sleep(1200);
+  fs.appendFileSync(live, "\n// v2\n"); fs.writeFileSync(`${T}/home/hold`, String(Date.now() + 3000)); const n = fs.readFileSync(`${T}/home/runner.log`, "utf8").split(" started").length;
+  expect((await cmd(["run"])).t).toBe("already running"); for (let k = 0; k < 400 && ends("j1").at(-1).out !== "done"; k++) await Bun.sleep(50);
+  expect(ends("j1").at(-1).out).toBe("done"); expect(fs.readFileSync(`${T}/home/runner.log`, "utf8").split(" started").length).toBe(n + 1); await Bun.sleep(1500);
+}, 60000);
 
 test("runner: a script task needs no chat; a missing tool, too little memory or a crash is named, with its last lines", async () => {
   reset(); const run = async (id, x, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: measure\narea: ${id}\nmin: 20\n${x}\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
