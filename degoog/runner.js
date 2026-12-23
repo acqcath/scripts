@@ -101,7 +101,8 @@ export const plan = ({ tasks, log, feed, now, paused, hold, busy = [], slots = c
 };
 // when each task starts and ends, from the estimates: the same rules as plan(), played forward. Never "unknown" for a task that only waits its turn.
 const median = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; };
-export const factor = (log) => { const r = log.filter((x) => x.k === "end" && x.out === "done" && x.est > 0 && x.min > 0).slice(-12).map((x) => x.min / x.est); return r.length >= 3 ? Math.min(3, Math.max(0.33, median(r))) : 1; };
+// only released changes count: a seconds-long drill or script once made every finish time three times too early (2026-12-23)
+export const factor = (log) => { const r = log.filter((x) => x.k === "end" && x.out === "done" && x.v && x.est > 0 && x.min > 0).slice(-12).map((x) => x.min / x.est); return r.length >= 3 ? Math.min(3, Math.max(0.33, median(r))) : 1; };
 export const times = ({ tasks, log, now, hold, feed, slots = cfg.slots }) => {
   const f = factor(log), out = {}, run = [], done = doneIds(tasks, log), wait = [];
   for (const t of tasks) {
