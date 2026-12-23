@@ -98,7 +98,7 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 ### 12. Glance card, knowledge, release cycles, CMU, film and recipe facts
 - Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself.
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.
-- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET`
+- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET` `files/server/21e-examrec.js :: `
 - Guard: `test/server.test.js :: knowledge panel data` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows`
 - Gap: none
 
