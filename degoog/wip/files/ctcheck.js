@@ -265,6 +265,21 @@ const part = (fn) => { const rs = []; const rw = (name, ok, note = "") => rs.pus
       safe = Object.entries(st).filter(([k, v]) => /-engine$/.test(k) && v && typeof v.safeSearch === "string" && v.safeSearch !== "off").map(([k]) => k.replace(/^degoog-org-official-extensions-/, "").replace(/-engine$/, ""));
     } catch {}
     row("Safe Search off on all engines", safe.length === 0, safe.length ? `still on: ${safe.join(", ")}` : "");
+    // task 146: the built-in plugins our cards cover stay switched off (degoog's own toggle value, disabled "true");
+    // Math is a store plugin, found by its folder's id
+    {
+      const BI = ["uuid-command", "ip-command", "speedtest-command", "help-command", "math-slot"];
+      let on = [];
+      try {
+        const st = JSON.parse(fs.readFileSync(process.env.DEGOOG_PLUGIN_SETTINGS_FILE || "/app/data/plugin-settings.json", "utf8"));
+        const low = {}; for (const k of Object.keys(st)) low[k.toLowerCase()] = st[k];
+        for (const id of BI) {
+          const ks = Object.keys(low).filter((k) => k === id || (id === "math-slot" && k.endsWith("-math-slot")));
+          if (!ks.length || ks.some((k) => !low[k] || low[k].disabled !== "true")) on.push(id.replace(/-(command|slot)$/, ""));
+        }
+      } catch { on = ["settings file unreadable"]; }
+      row("Built-in plugins switched off (IP Lookup, Speed Test, UUID, Help, Math)", on.length === 0, on.length ? `still on: ${on.join(", ")}` : "");
+    }
 
     // AI-image list for the Images tab: first download ~60 s after start
     let n = 0;

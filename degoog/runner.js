@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// degoog's task runner (replacement plan step 2, NEXT.md task 177). One plain script, no model: it runs every task chat on the
+// degoog's task runner (how the work runs: degoog/wip/DG.md). One plain script, no model: it runs every task chat on the
 // PC, records how each one ended, and prints the status for `?`. A chat only changes files; everything around it is done here.
 //   PC (started hidden by autoupdate-job.ps1 Start-Runner on each wake; ends when nothing can start):  bun runner.js run
 //   dg chat:  bun degoog/runner.js status [--peek] | add <file> | drop <id> | pause "<why>" | go | wake | init
@@ -39,7 +39,7 @@ const NOHELP = '[credential]\n\thelper =\n[credential "https://github.com"]\n\th
 const gitEnv = () => ({ ...(E.CTR_HOME ? { ...bare(E), GIT_CONFIG_GLOBAL: gitFile("git-runner", `${NOHELP}[credential "https://github.com"]\n\thelper = "!gh auth git-credential"\n`) } : E), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" });
 const MIN = 60000, TOPIC = "degoog-ct-status-8ad2948359f5", FEED_PUB = "MgxK2keYPkrJ1HSk6tkcWyFiBdBbtZbqxfxA7NsNYEI";
 // what a task without "system: yes" may not touch (the same list as degoog-release.yml, plus this file)
-const LOCKED = /^(?:\.github\/|\.claude\/|CLAUDE\.md$|degoog\/(?:runner\.js|(?:autoupdate-job|pc-lib|setup-autoupdate)\.ps1)$|degoog\/wip\/(?:check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|release\.sh|lane\.sh|hooks\/|test\/runner\.test\.js))/;
+const LOCKED = /^(?:\.github\/|\.claude\/|CLAUDE\.md$|degoog\/(?:runner\.js|(?:autoupdate-job|pc-lib|setup-autoupdate)\.ps1)$|degoog\/wip\/(?:check\.sh|build\.py|patch_installer\.py|pscheck\.sh|gen\.list|DG\.md|test\/runner\.test\.js))/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const short = (s, n = 300) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const read = (f) => { try { return fs.readFileSync(f, "utf8"); } catch { return ""; } };
@@ -78,10 +78,13 @@ export const stateOf = (t, log) => {
   if (last.k === "start") return { st: "running", at: last.t, model: last.m };
   return { ...last, st: last.out };
 };
-const doneIds = (tasks, log) => new Set(log.filter((r) => r.k === "end" && r.out === "done").map((r) => r.id));
+// a task it comes after is behind it when it is done, or gone from the queue (the dg chat finished it by hand or dropped it)
+const doneIds = (tasks, log) => new Set([...log.filter((r) => r.k === "end" && r.out === "done").map((r) => r.id), ...tasks.flatMap((t) => t.after).filter((a) => !tasks.some((x) => x.id === a))]);
 // what can start now, and the reason for everything that can't
-export const plan = ({ tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
-  const start = [], why = {}, expire = [], done = doneIds(tasks, log), areas = new Set(busy.map((t) => t.area));
+// the feed leaves numbers out when it is full, so on the PC degoog's server says itself which waits are met (`met`)
+const met = (feed, t) => (feed?.met || []).includes(t.id) || signal(feed, t.when);
+export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
+  const start = [], why = {}, expire = [], done = doneIds(all, log), areas = new Set(busy.map((t) => t.area));
   let free = slots - busy.length;
   for (const t of tasks) {
     const s = stateOf(t, log);
@@ -91,7 +94,7 @@ export const plan = ({ tasks, log, feed, now, paused, hold, busy = [], slots = c
     if (t.by && now > dayEnd(t.by)) { expire.push({ t, why: `it waited until ${t.by}${t.when ? ` for ${t.when}` : ""}, which never came` }); continue; }
     const dep = t.after.filter((a) => !done.has(a));
     if (dep.length) { why[t.id] = `after ${dep.join(", ")}`; continue; }
-    if (t.when && !signal(feed, t.when)) { why[t.id] = `waits for ${t.when}`; continue; }
+    if (t.when && !met(feed, t)) { why[t.id] = `waits for ${t.when}`; continue; }
     if (paused) { why[t.id] = "paused"; continue; }
     if (hold > now) { why[t.id] = "on hold"; continue; }
     if (areas.has(t.area) || areas.has("all") || (t.area === "all" && areas.size)) { why[t.id] = `${t.area} is busy`; continue; }
@@ -110,7 +113,7 @@ export const times = ({ tasks, log, now, hold, feed, slots = cfg.slots }) => {
     if (t.kind === "talk" || !(t.min > 0)) continue;
     const s = stateOf(t, log), len = t.min * f * MIN;
     if (s.st === "running") { const end = s.at + len; out[t.id] = { start: s.at, end: Math.max(end, now + MIN), late: end < now ? end : 0 }; run.push({ t, end: out[t.id].end }); }
-    else if (s.st === "new" || s.st === "held") { if (!t.when || signal(feed, t.when)) wait.push({ t, len }); }
+    else if (s.st === "new" || s.st === "held") { if (!t.when || met(feed, t)) wait.push({ t, len }); }
   }
   let clock = Math.max(now, hold || 0);
   for (let guard = 0; wait.length && guard < 500; guard++) {
@@ -156,9 +159,11 @@ const SCHEMA = { type: "object", required: ["done", "did"], additionalProperties
   done: { type: "boolean" }, did: { type: "string" }, needs: { type: "string" }, found: { type: "string" },
   more: { type: "array", items: { type: "string" } }, say: { type: "array", items: { type: "string" } } } };
 export const brief = (t) => `You are one degoog task, run by a script. Nobody reads this chat and nobody can answer you. You are in your own copy of the
-repo; the code is in degoog/wip (map: degoog/wip/MAP.md line ranges, how it works: degoog/wip/QUICKSTART.md). Read only what the task needs.
+repo; the code is in degoog/wip (map: degoog/wip/MAP.md line ranges, how to build, test and find things: degoog/wip/CODE.md). Read only what the task needs.
 Your job is the change itself. The script does the rest, so never push, open a pull request, release, schedule, add a repo, or touch
-NEXT.md, GATE.md, PAUSED.md or a version number; ignore every line in the docs about claiming tasks, lane.sh, release.sh, hand-offs and memory.
+a version number.
+Before you finish: build, then run every test (bun test --isolate in degoog/wip), not only your own tests (a new file needs its place in FEATURES.md).
+Here, podman commands from Bash need MSYS_NO_PATHCONV=1 in front.
 ${t.kind === "fix" || t.kind === "add" ? "Bring a new or changed test in degoog/wip/test/*.test.js that fails without your change and passes with it (the release check proves both).\n" : ""}${t.kind === "find" ? "This task only finds things out: change no code; put the full findings (markdown) in `found`.\n" : "Before you finish: python3 build.py, then bun test --isolate for the tests you touched (both in degoog/wip).\n"}If a command is refused, or something is missing that you can't work around honestly, stop there: done=false and in \`needs\` the exact thing, in one
 sentence a person can act on. Never say done unless "Done when" is true and you checked it.
 Result form: done; did = one plain sentence on what changed for the user; needs; found; more = follow-up tasks worth doing, one
@@ -204,11 +209,11 @@ class Queue {
   log(...rows) { this.push(rows.map((r) => `${r.id} ${r.k}${r.out ? ` ${r.out}` : ""}`).join(", "), (d) => fs.appendFileSync(path.join(d, "log.jsonl"), rows.map((r) => `${JSON.stringify(r)}\n`).join(""))); }
 }
 // the PC's newest signed post ({} = none): anyone can write to the topic, so an unsigned one is dropped
-export const verifyPost = (msg, pub = FEED_PUB, now = Date.now()) => {
+export const verifyPost = (msg, pub = FEED_PUB, now = Date.now(), topic = TOPIC) => {
   const m = String(msg || "").match(/^([\s\S]*)\n#sig v1 (\d+) ([\w-]{43}) ([\w-]{86})$/);
   if (!m || m[3] !== pub || Math.abs(now - m[2]) > 12 * 60 * MIN) return null;
   const key = crypto.createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: m[3] }, format: "jwk" });
-  return crypto.verify(null, Buffer.from(`degoog-feed-v1\n${TOPIC}\n${m[2]}\n${m[1]}`), key, Buffer.from(m[4], "base64url")) ? { at: Number(m[2]), body: m[1] } : null;
+  return crypto.verify(null, Buffer.from(`degoog-feed-v1\n${topic}\n${m[2]}\n${m[1]}`), key, Buffer.from(m[4], "base64url")) ? { at: Number(m[2]), body: m[1] } : null;
 };
 const feed = async () => {
   try {
@@ -254,6 +259,8 @@ const gh = async (method, p, body) => {
   const t = await r.text(); if (!r.ok) throw new Error(`GitHub ${method} ${p.split("?")[0]}: ${r.status} ${short(t, 160)}`);
   return t ? JSON.parse(t) : {};
 };
+// a refusal in one line: the tests or checks that failed, not the whole output
+export const gist = (t) => { const l = String(t).split("\n").map((x) => x.replace(/^[\s|]+/, "").trim()), f = [...new Set(l.filter((x) => /^\(fail\) /.test(x)).map((x) => x.replace(/^\(fail\) | \[[\d.]+m?s\]$/g, "")))]; return short(f.length ? `GitHub's check failed: ${f.slice(0, 3).join("; ")}${f.length > 3 ? ` and ${f.length - 3} more` : ""}` : l.filter((x) => x && !/^(?:```|\*\*Not released)/.test(x)).join(" "), 400); };
 // is it out? main itself says so ("v421: … (#1127)"), also when the check's answer never came (v421)
 const out = async (pr) => (await gh("GET", "commits?sha=main&per_page=50")).map((c) => String(c.commit?.message).split("\n")[0].match(/^(v\d+): .*\(#(\d+)\)$/)).find((m) => m && Number(m[2]) === pr)?.[1];
 const release = async (t, dir, did) => {
@@ -339,6 +346,7 @@ const takeReports = async (say) => {
     bridge(`sent=1&issue=0&ids=${ids.join(",")}`); say(`report ${ids.join(",")} is now task ${id}`);
   } catch (e) { say(`reports: ${short(e.message)}`); }
 };
+const serverMet = () => { if (!cfg.engine) return []; try { return JSON.parse(spawnSync(cfg.engine, ["exec", degoogBox(), "cat", "/app/data/plugins/clean-titles/pc.json"], { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout).met || []; } catch { return []; } };
 const localTasks = (s) => (fs.existsSync(repDir()) ? fs.readdirSync(repDir()) : []).filter((f) => /^r\d+\.md$/.test(f)).map((f) => ({ ...parseTask(f.slice(0, -3), read(path.join(repDir(), f))), local: true }))
   .filter((t) => { if (!s.dropped.includes(t.id) && stateOf(t, s.log).st !== "done") return true; fs.rmSync(path.join(repDir(), `${t.id}.md`), { force: true }); fs.rmSync(path.join(repDir(), t.id), { recursive: true, force: true }); return false; });
 
@@ -351,7 +359,7 @@ const copy = (t) => {
   fs.rmSync(w, { recursive: true, force: true }); git(base, ["worktree", "prune"]);
   git(base, ["worktree", "add", "-q", "--detach", "--no-checkout", w, "FETCH_HEAD"]);
   // without the repo's own chat rules (CLAUDE.md, .claude) and the old pause file: they are for the system this replaces
-  git(w, ["sparse-checkout", "set", "--no-cone", "/degoog/", "!/degoog/wip/PAUSED.md"]);
+  git(w, ["sparse-checkout", "set", "--no-cone", "/degoog/"]);
   git(w, ["checkout", "-q", "--detach", "HEAD"]);
   if (fs.existsSync(path.join(w, "degoog/wip/package.json"))) spawnSync(process.execPath, ["install"], { cwd: path.join(w, "degoog/wip"), windowsHide: true, timeout: 300000 });
   return w;
@@ -381,7 +389,7 @@ const runTask = async (t, log) => {
     if (t.kind === "run") { run.tries++; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t), !!again);
-    for (let fixes = 0; ; ) {
+    for (let refusedPr = 0, fixes = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
       if (r.out !== "claims") return end(r);
@@ -403,10 +411,10 @@ const runTask = async (t, log) => {
           const rel = await release(t, w, r.did);
           if (rel.v) return end({ ...r, out: "done", v: rel.v, pr: rel.pr });
           if (rel.gone) return end({ ...r, out: "failed", why: rel.why, pr: rel.pr });
-          bad = `GitHub's check refused it:\n${rel.why}`;
+          bad = `GitHub's check refused it:\n${rel.why}`; refusedPr = rel.pr;
         }
       }
-      if (fixes++ >= 1) return end({ ...r, out: "failed", why: short(bad, 900) }); // one try to repair, at once (later it would re-read the whole chat)
+      if (fixes++ >= 1) return end({ ...r, out: "failed", why: refusedPr ? `${gist(bad)}; its work is kept on PR #${refusedPr}` : short(bad, 900), ...(refusedPr ? { pr: refusedPr } : {}) }); // one try to repair, at once (later it would re-read the whole chat)
       r = await go(`Not accepted. ${bad}\nFix the cause (not the check), verify it, then fill in the result form.`, true);
     }
   } catch (e) {
@@ -424,8 +432,20 @@ const wakeAt = (ms) => { if (!cfg.next) return; const cur = Date.parse(read(cfg.
 // a game or another full-screen app: running chats go on, new ones wait
 const gaming = () => WIN && /^[234]$/.test((spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Add-Type -Namespace C -Name Q -MemberDefinition '[DllImport(\"shell32.dll\")] public static extern int SHQueryUserNotificationState(out int s);'; $s=0; [void][C.Q]::SHQueryUserNotificationState([ref]$s); $s"], { encoding: "utf8", windowsHide: true, timeout: 30000 }).stdout || "").trim());
 const holdF = () => path.join(cfg.home, "hold");
+// One runner at a time (it holds a local port). A second start pokes the first: one that only waits for a time hands over and ends
+// (so a new version or a new task never waits for it), one with chats running looks at the queue at once.
+// It waits for a known time HERE, awake: the watcher reads next-run.txt only before it falls asleep, so a time written later was
+// missed and everything stood still from 3:50 to 11:18 after a usage limit (2026-12-23). next-run.txt stays for when this process dies.
+let poke = null, poked = false;
+const nap = async (until) => { while (!poked && Date.now() < until) await Promise.race([sleep(Math.min(until - Date.now(), 10 * MIN)), new Promise((r) => (poke = r))]); const p = poked; poked = false; return p; };
+const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {}, open(s) { poked = true; poke?.(); s.end(); } } }); } catch { return null; } };
 const loop = async () => {
-  let lock; try { lock = Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } }); } catch { return "already running"; }
+  let lock = grab();
+  if (!lock) {
+    try { (await Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } })).end(); } catch {}
+    for (let i = 0; i < 40 && !lock; i++) { await sleep(250); lock = grab(); }
+    if (!lock) return "already running";
+  }
   const say = (x) => { fs.mkdirSync(cfg.home, { recursive: true }); fs.appendFileSync(path.join(cfg.home, "runner.log"), `${new Date().toISOString()} ${x}\n`); };
   const q = new Queue(path.join(cfg.home, "queue")), live = new Map();
   let beat = 0, last = null, sawBusy = null;
@@ -436,9 +456,10 @@ const loop = async () => {
       await takeReports(say);
       const s = (last = q.pull()), now = Date.now(); s.tasks.push(...localTasks(s));
       const f = await feed(), hold = Number(read(holdF())) || 0;
+      if (s.tasks.some((t) => t.when)) f.st = { ...f.st, met: serverMet() };
       // started by a runner that died: it goes on (runTask resumes its chat); its line in the log stays "running"
       const orphan = s.tasks.filter((t) => !live.has(t.id) && stateOf(t, s.log).st === "running");
-      const p = plan({ tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
+      const p = plan({ all: s.tasks, tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
       if (p.expire.length) q.log(...p.expire.map(({ t, why }) => ({ t: now, k: "end", id: t.id, h: t.h, out: "needs", why })));
       const busy = p.start.length + orphan.length > 0 && gaming();
       if (sawBusy === null) sawBusy = !!s.log.filter((r) => r.k === "pc").at(-1)?.busy;
@@ -452,12 +473,13 @@ const loop = async () => {
         t.end = runTask(t).then((o) => ({ t, o, at })); live.set(t.id, t);
       }
       if (!live.size) {
-        const again = [hold, start.length === 0 && Object.values(p.why).some((w) => /^waits for/.test(w)) ? now + 60 * MIN : 0].filter((x) => x > now);
-        if (again.length) wakeAt(Math.min(...again));
-        if (busy) { await sleep(MIN); continue; }
-        break;
+        if (busy) { await nap(now + MIN); continue; }
+        if (hold <= now) break; // tasks waiting for a number are woken by degoog's own server (waits.json)
+        wakeAt(hold); say(`waits until ${new Date(hold).toISOString()}`);
+        if (await nap(hold)) return "handed over";
+        continue;
       }
-      const e = await Promise.race([...[...live.values()].map((t) => t.end), sleep(5 * MIN)]); // 5 min: a pause or new task shows up meanwhile
+      const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + 5 * MIN).then(() => null)]); // a new task pokes; 5 min: a pause shows up too
       if (!e) continue;
       live.delete(e.t.id);
       const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
@@ -481,15 +503,16 @@ const loop = async () => {
 
 // before each start on the PC: everything a task needs, tried for real, so a missing piece is named at once, not found by a task
 const preflight = async () => {
-  let lock; try { lock = Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } }); } catch { return "ready (already running)"; }
-  try {
-    const q = new Queue(path.join(cfg.home, "queue")); q.pull();
+  try { // its own copy of the queue: a runner may be at work in the other one
+    const q = new Queue(path.join(cfg.home, "queue-check")), s = q.pull();
+    // what waits for a number: degoog's server checks these against its status and wakes the PC (the job hands them over)
+    fs.writeFileSync(path.join(cfg.home, "waits.json"), JSON.stringify(s.tasks.filter((t) => t.when && stateOf(t, s.log).st === "new").map((t) => ({ n: t.id, when: t.when }))));
     git(q.dir, ["push", "-q", "--dry-run", cfg.repo, "HEAD:refs/heads/queue"]);
     const repo = await gh("GET", ""); if (repo.permissions && !repo.permissions.push) throw new Error("the PC's GitHub token can't write to the repo");
     const c = spawnSync(cfg.claude, ["--version"], { encoding: "utf8", windowsHide: true, timeout: 60000 });
     if (c.status !== 0) throw new Error(`the Claude CLI doesn't run: ${short(c.error?.message || c.stderr || `exit ${c.status}`)}`);
     return "ready";
-  } catch (e) { return `not ready: ${short(e.message)}`; } finally { lock.stop(true); }
+  } catch (e) { return `not ready: ${short(e.message)}`; }
 };
 
 // ---------- the status (`?`)
@@ -504,6 +527,12 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   const pcRow = log.filter((r) => r.k === "pc").at(-1), busy = pcRow?.busy ? pcRow.t : 0;
   // something could start, nothing runs and the queue hasn't moved for 15 min: say so, never "starts ~now" for ever
   const stuck = !paused && !busy && hold <= now && moved && now - moved > 15 * MIN && !tasks.some((t) => stateOf(t, log).st === "running") && plan({ tasks, log, feed: f.st, now, paused: "", hold }).start.length;
+  // what it waits for: its own number, or that of the task it comes after (never "undefined")
+  const waitsFor = (t, seen = []) => {
+    if (t.when) return `waits for ${t.when}, until ${t.by} at the latest`;
+    const a = t.after.map((id) => tasks.find((x) => x.id === id)).find((x) => x && !tm[x.id] && !seen.includes(x.id)), st = a && stateOf(a, log).st;
+    return !a ? `after ${t.after.join(", ")}, not finished` : `after ${a.id}, which ${st === "failed" || st === "needs" ? "did not finish (above)" : waitsFor(a, [...seen, t.id])}`;
+  };
   const gate = paused ? "you say go" : busy ? "the full-screen app on the PC closes" : "";
   if (busy) S.pc.push(`a full-screen app is open since ${at(busy)}: tasks start by themselves when it closes`);
   if (stuck) S.fail.push(`the PC has started nothing since ${at(moved)}: ${short((f.st.job?.lanes || []).filter((l) => / runner: /.test(l)).at(-1) || "it sent no reason", 220)}`);
@@ -515,12 +544,12 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     else if (s.st === "running") S.now.push(`${name(t)}: since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.need.push(`${name(t)}: can't start, ${bad} (dg fixes this)`); continue; }
-      if (gate || stuck) S.next.push(`${name(t)}: ${e ? `~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}` : `waits for ${t.when}, until ${t.by} at the latest`}`);
-      else S.next.push(e ? `${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : ""}` : `${name(t)}: waits for ${t.when}, until ${t.by} at the latest`);
+      if (gate || stuck) S.next.push(`${name(t)}: ${e ? `~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}` : waitsFor(t)}`);
+      else S.next.push(e ? `${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : ""}` : `${name(t)}: ${waitsFor(t)}`);
     }
   }
   const ends = log.filter((r) => r.k === "end" && r.t > seen);
-  for (const r of ends.filter((r) => r.out === "done")) { S.done.push(`${r.id}: ${r.did || "done"}${r.v ? ` (${r.v}, ${f.st.ver && Number(f.st.ver.slice(1)) >= Number(r.v.slice(1)) ? "on your PC" : "not on your PC yet"})` : ""}`); for (const x of r.say || []) S.need.push(`${r.id} says: ${x}`); for (const x of r.more || []) S.talk.push(`follow-up from ${r.id}: ${x}`); }
+  for (const r of ends.filter((r) => r.out === "done")) { S.done.push(`${r.id}: ${r.did || "done"}${r.v ? ` (${r.v}, ${f.st.ver && Number(f.st.ver.slice(1)) >= Number(r.v.slice(1)) ? "on your PC" : "not on your PC yet"})` : ""}`); for (const x of r.say || []) S.done.push(`${r.id} says: ${x}`); for (const x of r.more || []) S.talk.push(`follow-up from ${r.id}: ${x}`); }
   for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id)))) S.talk.push(`⚑ ${short(b.note, 200)} (${b.id})`);
   const wk = log.filter((r) => r.k === "end" && r.t > now - 7 * 24 * 60 * MIN), sum = (a) => a.reduce((x, r) => x + (r.cost || 0), 0), good = wk.filter((r) => r.out === "done"), bad = wk.filter((r) => r.out === "failed" || r.out === "needs");
   S.pc.push(f.at ? `last check-in ${at(Math.max(f.at, ...log.filter((r) => r.t <= now).slice(-1).map((r) => r.t)))}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}` : "no signed check-in in 12 h: the PC is off or its job stopped");
@@ -548,7 +577,7 @@ export const selftest = () => {
   const end = (t, out) => [{ t: 1, k: "start", id: t.id, h: t.h }, { t: 2, k: "end", id: t.id, h: t.h, out }];
   ok(P([a], { log: end(a, "failed") }).start.length === 0, "a failed task never repeats by itself");
   ok(P([mk("1", { text: "Changed.\nDone when: x" })], { log: end(a, "failed") }).start.length === 1, "a changed task may run again");
-  ok(P([mk("2", { more: "after: 1" })], { log: end(a, "done") }).start.length === 1 && !P([mk("2", { more: "after: 1" })]).start.length, "after");
+  ok(P([a, mk("2", { more: "after: 1" })], { log: end(a, "done") }).start.length === 1 && P([a, mk("2", { more: "after: 1" })]).start.length === 1 && P([mk("2", { more: "after: 1" })]).start.length === 1, "after: waits for one that is still there");
   const J = (o) => classify({ code: 0, json: o }).out;
   ok(J({ is_error: true, subtype: "success", result: "You've hit your session limit · resets 3am" }) === "usage", "usage");
   ok(J({ is_error: true, subtype: "success", result: "Not logged in · Please run /login" }) === "signin", "signed out");
@@ -565,6 +594,8 @@ const main = async ([cmd, ...a]) => {
   if (cmd === "selftest") return selftest();
   if (cmd === "run") return loop();
   if (cmd === "check") return preflight();
+  // the numbers that don't fit the status post, checked the same way: one JSON per line (samples.py reads them)
+  if (cmd === "stats") { const T = `${TOPIC}-stats`, t = await (await fetch(`https://ntfy.sh/${T}/json?poll=1&since=12h`)).text(); return t.trim().split("\n").map((l) => { try { return verifyPost(JSON.parse(l).message, FEED_PUB, Date.now(), T)?.body; } catch {} }).filter(Boolean).join("\n"); }
   if (cmd === "wake") { await fetch(cfg.wake, { method: "POST", body: "main", signal: AbortSignal.timeout(20000) }); return "PC woken"; }
   const q = new Queue(path.join(E.CTR_QUEUE || path.join(os.tmpdir(), "degoog-queue")));
   if (cmd === "init") {
@@ -582,7 +613,8 @@ const main = async ([cmd, ...a]) => {
   }
   if (cmd === "add") { // a file named <id>.md (or several); finished tasks leave the queue here, their lines stay in the log
     const bad = a.map((f) => [f, lint(parseTask(path.basename(f, ".md"), read(f)))]).filter((x) => x[1]); if (bad.length) throw new Error(bad.map((x) => `${x[0]}: ${x[1]}`).join("\n"));
-    const s = q.pull();
+    const s = q.pull(), known = new Set([...s.tasks.map((t) => t.id), ...s.log.map((r) => r.id), ...a.map((f) => path.basename(f, ".md"))]);
+    for (const f of a) for (const x of parseTask("x", read(f)).after) if (!known.has(x)) throw new Error(`${f}: comes after "${x}", which no task ever was`);
     q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) fs.copyFileSync(f, path.join(d, "tasks", path.basename(f))); });
     return "added";
   }

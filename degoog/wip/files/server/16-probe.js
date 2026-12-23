@@ -120,11 +120,11 @@ export const measStatus = (id) => {
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => pcRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => pcRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
 // task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
-// `from` were done at `since` (ms), when this process first saw it or after a restart of the job; ctl.py makes the done-by time
+// `from` were done at `since` (ms), when this process first saw it or after a restart of the job; the dg chat's status makes the done-by time
 const PROG = {};
 export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const rows = st.m134.rows.filter((r) => r.st !== "failed"), out = {};
@@ -134,6 +134,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   all.m162 = rdProg();
   all.m158 = mnProg();
   all.m165 = cxProg();
+  all.m174 = exProg();
   all.m175 = pcProg();
   for (const [k, [d, n]] of Object.entries(all)) {
     if (d >= n) { delete PROG[k]; continue; }
@@ -144,4 +145,4 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const say = l134Say(); if (Object.keys(say).length) out.say = say; // what each bigger model waits for (v393)
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m134: l134Status(), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m175: pcStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m134: l134Status(), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus() });

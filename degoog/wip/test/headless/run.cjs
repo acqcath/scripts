@@ -88,7 +88,7 @@ const page = (q) => {
 // CT_SAME=1 (task 69): the same search must draw the same page. Every visible box and its text inside the results page
 // is listed with its place; the list after a reload, after a resize / rotate and back, after a background/return and
 // after tapping a control twice must be the list the first load had. Any line that differs is printed (0 = pass).
-// Widths 390 (iPhone touch + user agent, in Chromium), 1280, 1920; CT_W, CT_TABS, CT_CASES narrow it. Run by release.sh.
+// Widths 390 (iPhone touch + user agent, in Chromium), 1280, 1920; CT_W, CT_TABS, CT_CASES narrow it. Run by check.sh.
 const snap = (p) => p.evaluate(async () => {
   scrollTo(0, 0);
   for (const e of document.querySelectorAll("*")) if (e.scrollLeft) e.scrollLeft = 0;

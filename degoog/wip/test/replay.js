@@ -2,7 +2,7 @@
 // Public, unlike searches shaped from each past ranking complaint (never Alex's recorded searches): each row is the
 // merge as degoog hands it to the server (array order = degoog's merge order, `score` after site rules, `ctBase`
 // before them, `ctPos` = each engine's own 0-based position) and the result that should lead. Baseline = Google's
-// (Startpage's) own order; a push in the server's order stays only if it makes more of these pass (see QUICKSTART
+// (Startpage's) own order; a push in the server's order stays only if it makes more of these pass (see CODE.md
 // "Ranking rework"). Add a row for every new ranking complaint; never remove one.
 const R = (url, pos = {}, extra = {}) => ({ url, title: extra.title || url.replace(/^https?:\/\//, ""), snippet: extra.snippet || "", score: 10, ctBase: 10, ctPos: pos, ...extra });
 const sp = (n) => ({ startpage: n });

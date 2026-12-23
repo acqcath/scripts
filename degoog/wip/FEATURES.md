@@ -98,7 +98,7 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 ### 12. Glance card, knowledge, release cycles, CMU, film and recipe facts
 - Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself; a kind whose pictures passed the PC's picture probe (m175) gets the picture card (task 175).
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.
-- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET` `files/server/24-pics.js :: pcOn` `files/page/09q-pic.js :: picCard`
+- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET` `files/server/24-pics.js :: pcOn` `files/page/09q-pic.js :: picCard` `files/server/21e-examrec.js :: `
 - Guard: `test/server.test.js :: knowledge panel data` `test/pic.test.js :: probe m175` `test/page.test.js :: page: task 175 picture card` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows`
 - Gap: none
 
@@ -210,9 +210,9 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Guard: `test/min.test.js :: min page script` `test/min.test.js :: min custom css`
 - Gap: none
 
-### 26. Lane, release and PC job tooling
-- Does: lane claim/save, release.sh (one merged release per session, the dg chat excepted), the PC watcher.
-- Always true: a release carries its code; an edited task is not silently lost; clipboard writes sit in try; a time or cost comes from measured runs or reads unknown.
-- Where: `lane.sh :: claim` `release.sh :: ` `ctl.py :: ` `status.py :: ` `est.py :: ` `lanecost.py :: ` `files/server/09c-pcwake.js :: `
-- Guard: `test/lane_check.sh :: ` `test/release_check.sh :: ` `test/est_check.py :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
+### 26. The task runner, releases and the PC job
+- Does: one script on the PC runs every task chat and records how it ended; GitHub tests, numbers and merges; the PC job installs and wakes. How: DG.md.
+- Always true: every task ends with a visible outcome; a chat's "done" counts only after GitHub's check; after a limit the work goes on by itself; private report text never leaves the PC.
+- Where: `../runner.js :: loop` `../runner.js :: status` `../autoupdate-job.ps1 :: Start-Runner` `files/server/09c-pcwake.js :: `
+- Guard: `test/runner.test.js :: ` `test/leftovers.test.js :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
 - Gap: none

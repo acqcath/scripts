@@ -7,7 +7,6 @@ const mkF = (i) => ({ t: 0, q: `q${i}`, type: "web", note: "n", top: Array.from(
 test("flag: prompt fits Claude's link, dropping snippets then older reports, never the current one", () => {
   const s = flagPrompt(Array.from({ length: 30 }, (_, i) => mkF(i)), "2 FAIL", 12000);
   expect(s.length).toBeLessThanOrEqual(12000);
-  expect(s).toContain("QUICKSTART");
   expect(s).not.toContain("degoog-flags");
   expect(s).toContain("2 FAIL");
   expect(s).toContain('"q":"q29"');
@@ -401,7 +400,7 @@ test("needs: the PC job's notes and lane starts reach only the status feed (need
   expect(srv.needsRead().lanes).toEqual(ll.slice(-8));
   fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ pc: [] }));
   expect(srv.needsRead().lanes).toEqual([]);
-  expect(srv.needsRead().at).toBe("");   // task 138: job.at = the PC job's last write (ctl.sh: a dead job shows)
+  expect(srv.needsRead().at).toBe("");   // task 138: job.at = the PC job's last write (a dead job shows)
   fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ at: "2026-12-19T06:00:00.1234567Z" }));
   expect(srv.needsRead().at).toBe("2026-12-19T06:00:00.1234567Z");
   fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ at: "<b>x</b>" }));
@@ -553,8 +552,8 @@ test("v236 ⚑ picture: encrypted hand-off round trip, link + key in the prompt,
   const links = await shotLinks(f, async () => "https://ntfy.sh/file/abc.bin");
   expect(links).toEqual([{ s: "open", err: "timeout", ms: 4000 }]);
   const p = flagPrompt([{ ...f, links: [{ s: "closed", w: 390, h: 844, ms: 300, url: "https://ntfy.sh/file/abc.bin", k: key }] }], "");
-  expect(p).toContain("shot.sh"); expect(p).toContain("https://ntfy.sh/file/abc.bin"); expect(p).toContain(key);
-  expect(flagPrompt([{ ...f }], "")).not.toContain("shot.sh");
+  expect(p).toContain("https://ntfy.sh/file/abc.bin"); expect(p).toContain(key);
+  expect(flagPrompt([{ ...f }], "")).not.toContain("shots =");
 });
 
 test("status feed quota (v237): only key changes post at once, the rest every 20 min, force = changed or 1 h old", async () => {
@@ -646,7 +645,7 @@ test("questions: kept only when they name what was searched (⚑ 1796924592223)"
 });
 
 // Task 153: the kind decides what a report carries; Fix now unchecked = never sent to Claude, listed for the control chat
-import { flagKindTrim, flagParked, flagBrainstorm, flagPrune, flagKind, flagStuck, flagMarkStuck } from "../files/index.js";
+import { flagKindTrim, flagParked, flagBrainstorm, flagPrune, flagKind } from "../files/index.js";
 const full = () => ({ id: 5, t: 1000, q: "secret search", type: "web", cats: ["brainstorm"], note: "logo  too big", shotsWant: 2,
   ctx: { vw: 390, load: { page: 800 }, passes: { list: 3 }, batches: 2, boxes: [{ box: "a", n: 1 }], why: { kp: "x" } },
   snap: [{ state: "closed", items: ["div 1,1"], errors: ["boom"] }], log: { ev: [[0, "f", "x"]] }, glance: [{ box: "g", text: "t" }],
@@ -690,25 +689,6 @@ test("⚑ Fix now unchecked: never sent to Claude; the feed lists note + id only
   expect(st.bs.some((x) => x.note === "just an idea" && x.kind === "looks")).toBe(true); expect(JSON.stringify(st.bs)).not.toContain("zz brainstorm q");
 });
 
-// task 168: a reports chat that could not finish: the PC marks its ids stuck (?stuck=), the feed's st carries id, kind,
-// note only, until a release lists the id in fixed.json; never by age
-test("⚑ stuck reports: marked by the PC, in the feed as id + kind + note until fixed", async () => {
-  const list = [full(), { ...full(), id: 6, cats: ["fix"], kind: "looks" }, { ...full(), id: 7, cats: ["fix"] }];
-  expect(flagMarkStuck(list, new Set([6, 7, 99]), 50)).toBe(2); expect(flagMarkStuck(list, new Set([6]), 60)).toBe(0); // once
-  expect(list[1].stuck).toBe(50); expect(list[1].handed).toBe(50); // marked sent too: never re-sent to a chat
-  expect(flagStuck(list, null)).toEqual([{ id: 6, kind: "looks", note: "logo too big" }, { id: 7, note: "logo too big" }]);
-  expect(JSON.stringify(flagStuck(list, null))).not.toContain("secret");
-  expect(flagStuck(list, { 7: "v9" }).map((x) => x.id)).toEqual([6]); // handled = gone
-  process.env.CT_NO_TIMERS = "1";
-  const rt = (p) => srv.routes.find((x) => x.path === p);
-  await rt("/flag").handler(new Request("http://l/flag", { method: "POST", body: JSON.stringify({ q: "zz stuck q", cats: ["fix"], note: "stuck one", cid: "st168a" }) }));
-  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
-  const f = (await flags("")).flags.find((x) => x.q === "zz stuck q");
-  expect((await flags("stuck=" + f.id)).n).toBe(1);
-  expect((await flags("")).flags.some((x) => x.q === "zz stuck q")).toBe(false);
-  const st = await (await rt("/status").handler(new Request("http://l/status"))).json();
-  expect(st.st.some((x) => x.id === f.id && x.note === "stuck one")).toBe(true); expect(JSON.stringify(st.st)).not.toContain("zz stuck q");
-});
 
 test("⚑ one report by its number, sent or not, with the ones just before it (2026-12-23: 'it didnt work' carried on from another)", async () => {
   process.env.CT_NO_TIMERS = "1"; const rt = (p) => srv.routes.find((x) => x.path === p);

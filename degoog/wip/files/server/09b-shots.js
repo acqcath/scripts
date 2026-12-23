@@ -40,14 +40,12 @@ export const shotPrune = (list, now = Date.now()) => {
   const keep = new Set((list || []).map((f) => String(+f.id)));
   try { for (const n of fs.readdirSync(shotDir())) { const p = `${shotDir()}/${n}`; const id = n.split("-")[0]; if (!keep.has(id) || now - fs.statSync(p).mtimeMs > 8 * 864e5) fs.unlinkSync(p); } } catch {}
 };
-// Handing a picture to the reports chat: `claude -p --cloud` carries text only (probed v236: an image needs
-// stream-json input, which needs stream-json output, which --cloud refuses), so the picture is encrypted here
-// (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted to ntfy.sh as an
-// attachment (kept 3 h); the prompt carries its link and key, and `sh degoog/wip/shot.sh <url> <key> <out.png>` in the
-// reports chat gets it back. ntfy only ever holds random bytes; the key travels only in the prompt (to Anthropic).
+// Handing a picture to a task: encrypted here (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted
+// to ntfy.sh as an attachment (kept 3 h); the prompt carries its link and key, ../runner.js `reportText` opens it on the PC. ntfy only
+// ever holds random bytes.
 // Task 111 (audit SA17): the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
 // Now it is derived from the PC's private feed key (12-routes feedKey, never leaves the PC): nobody else can name it.
-// Links reach the reports chat only inside the server's own signed-off report prompt (url + key), never from the topic.
+// Links reach the task chat only inside the server's own signed-off report prompt (url + key), never from the topic.
 export const shotTopic = () => `degoog-ct-shots-${createHash("sha256").update("shots\n").update(feedKey().priv.export({ type: "pkcs8", format: "der" })).digest("hex").slice(0, 32)}`;
 export const shotSeal = (buf, key = randomBytes(32)) => {
   const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key, iv);

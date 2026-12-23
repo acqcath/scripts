@@ -9,7 +9,7 @@
 //   bing = Bing's own order (fallback candidate)          dg   = what the server sends (googleLead, site rules, lists)
 //   pg   = what the page really shows: slots = results and boxes in #results-list (page/08 rkReport -> /rkp)
 // v211 (task 14, first read): a search naming a site that some engine has in its top 3 gets that site first (server/11
-// googleLead navLead); see QUICKSTART "Ranking check" for the numbers each decision came from.
+// googleLead navLead); see CODE.md "Ranking check" for the numbers each decision came from.
 // Kill signal (task 14): dg or pg top-3 rate below sp's = the stage between them moves good results down: vote<sp
 // on searches Startpage missed = the fallback; dg<sp where sp answered = googleLead's tiers; pg<dg = the page
 // (site cap/copies, boxes above: `box` counts page reports with a box above a target the server had in its top 3).

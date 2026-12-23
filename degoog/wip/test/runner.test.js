@@ -16,7 +16,7 @@ if (a[0] === "--version") { console.log("2.9"); process.exit(0); }
 const text = fs.readFileSync(0, "utf8"), res = a.includes("--resume"), sid = v(res ? "--resume" : "--session-id"), mem = "${T}/mem-" + sid;
 if (!res) fs.writeFileSync(mem, text);
 const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /ACT (\\w+)/) || [])[1] || "work";
-fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", pause: fs.existsSync("degoog/wip/PAUSED.md"), rules: fs.existsSync("CLAUDE.md") }) + "\\n");
+fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", rules: fs.existsSync("CLAUDE.md") }) + "\\n");
 const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.3 : 0.2, permission_denials: [], result: "ok", ...o })); process.exit(0); };
 const form = (o) => out({ structured_output: { done: true, did: "Rows show it.", ...o } });
 const put = () => fs.writeFileSync("degoog/wip/files/core.js", "changed " + sid + "\\n");
@@ -67,7 +67,7 @@ if (/^sent=1/.test(qs)) { j.sent = true; fs.writeFileSync(st, JSON.stringify(j))
 else { const only = (qs.match(/only=(\\d+)/) || [])[1]; console.log(JSON.stringify(only ? { ids: only, prompt: "ACT work private zebra " + only } : j.sent ? { ids: "", issue: true } : { ids: j.ids, prompt: j.prompt })); }
 `, { mode: 0o755 });
   fs.writeFileSync(`${T}/claude`, FAKE, { mode: 0o755 });
-  sh(`git init -q -b main src && mkdir -p src/degoog/wip/files && cd src && echo one > degoog/wip/files/core.js && echo r > degoog/runner.js && echo old > CLAUDE.md && echo stale > degoog/wip/PAUSED.md && printf 'degoog/install.ps1\n' > degoog/wip/gen.list && echo gen > degoog/install.ps1
+  sh(`git init -q -b main src && mkdir -p src/degoog/wip/files && cd src && echo one > degoog/wip/files/core.js && echo r > degoog/runner.js && echo old > CLAUDE.md && printf 'degoog/install.ps1\n' > degoog/wip/gen.list && echo gen > degoog/install.ps1
     git add -A && git -c user.name=t -c user.email=t@t commit -qm one && git clone -q --bare . ${T}/remote.git && git -C ${T}/remote.git config uploadpack.allowFilter true`);
   expect((await cmd(["init"])).t).toBe("queue branch made");
 }, 60000);
@@ -75,15 +75,15 @@ afterAll(() => { api.stop(true); fs.rmSync(T, { recursive: true, force: true });
 
 test("runner: its own self-test passes", () => { expect(R.selftest()).toBe("selftest ok"); });
 
-test("runner: a finished task is released, logged with cost and time, and shown by the status; the chat gets no token, no pause file, no old rules", async () => {
+test("runner: a finished task is released, logged with cost and time, and shown by the status; the chat gets no token and no rules file", async () => {
   reset(); await add("a1", "work");
   expect((await cmd(["run"])).t).toBe("nothing left to start");
   const [e] = ends("a1");
   expect(e).toMatchObject({ out: "done", v: "v900", cost: 0.2, turns: 3, est: 20, did: "Rows show it." });
   const [c] = calls();
-  expect([c.tok, c.pause, c.rules]).toEqual(["none", false, false]);
+  expect([c.tok, c.rules]).toEqual(["none", false]);
   expect(c.args).toContain("--max-budget-usd"); expect(c.text).toContain("ACT work"); expect(c.args[c.args.indexOf("--model") + 1]).toBe("sonnet");
-  // what was pushed is the change alone: the pause file and the rules file the chat never saw are not "deleted"
+  // what was pushed is the change alone: the rules file the chat never saw is not "deleted"
   expect(sh(`git -C ${T}/remote.git diff --name-only main ${prs[0].head}`)).toBe("degoog/wip/files/core.js");
   const s = (await cmd(["status"])).t;
   for (const x of ["a1: Rows show it. (v900", "a1 says: look at X", "follow-up from a1: also do Y"]) expect(s).toContain(x);
@@ -123,18 +123,21 @@ test("runner: GitHub's refusal gets one repair in the same chat, then it stops",
   reset(); let k = 0; verdict = () => (k++ ? "Released v901 (x)." : "**Not released.** \ntests FAILED: one");
   await add("d1", "work\nACT2 work"); await cmd(["run"]);
   expect(ends("d1")[0]).toMatchObject({ out: "done", v: "v901" }); expect(calls()[1].text).toContain("tests FAILED: one");
-  verdict = () => "**Not released.** \nstill bad"; await add("d2", "work\nACT2 work"); await cmd(["run"]);
-  expect(ends("d2")[0].out).toBe("failed"); expect(ends("d2")[0].why).toContain("still bad"); verdict = () => "Released v902 (x).";
+  verdict = () => "**Not released.** \n```\n   | (skip) x\n   | (fail) features: every file has a place [0.4ms]\n   | still bad\n```"; await add("d2", "work\nACT2 work"); await cmd(["run"]);
+  expect(ends("d2")[0].out).toBe("failed"); expect(ends("d2")[0].why).toBe(`GitHub's check failed: features: every file has a place; its work is kept on PR #${prs.at(-1).number}`); expect(calls().at(-1).text).toContain("still bad"); verdict = () => "Released v902 (x).";
 }, 90000);
 
 test("runner: a usage limit or a signed-out PC holds everything, says until when, and goes on where it stopped", async () => {
   for (const [id, act, why] of [["e1", "limit", "session limit"], ["e2", "signedout", "signed out"]]) {
-    reset(); await add(id, `${act}\nACT2 work`); await cmd(["run"]);
+    reset(); await add(id, `${act}\nACT2 work`);
+    const p = spawn(process.execPath, [RUN, "run"], { env: env() }); let gone = false; p.on("close", () => (gone = true));
+    while (!fs.existsSync(`${T}/home/hold`)) await Bun.sleep(50); await Bun.sleep(1200);
     const [h] = ends(id); expect(h.out).toBe("held"); expect(h.why).toContain(why); expect(h.until).toBeGreaterThan(Date.now());
     expect(Date.parse(fs.readFileSync(`${T}/next-run.txt`, "utf8"))).toBeLessThanOrEqual(h.until + 1000);
     expect((await cmd(["status", "--peek"])).t).toContain("on hold until");
-    const c = calls().length; await cmd(["run"]); expect(calls().length).toBe(c); // held: no chat starts
-    fs.rmSync(`${T}/home/hold`); await cmd(["run"]);
+    // it stays up and waits; a second start takes over from it, waits out the rest itself, then goes on (2026-12-23: nobody came back)
+    expect(gone).toBe(false); const c = calls().length, t0 = Date.now() + 4000; fs.writeFileSync(`${T}/home/hold`, String(t0));
+    await cmd(["run"]); expect(gone).toBe(true); expect(calls().length).toBe(c + 1); expect(ends(id).at(-1).t).toBeGreaterThanOrEqual(t0);
     expect(ends(id).at(-1).out).toBe("done"); expect(calls().at(-1).res).toBe(true);
   }
 }, 90000);
@@ -195,7 +198,8 @@ test("runner: pause stops new tasks and says how long each needs; go starts them
 }, 60000);
 
 test("runner: its check names what is missing before any task starts; a stop leaves its reason", async () => {
-  expect((await cmd(["check"])).t).toBe("ready");
+  await add("w1", "work", "when: probe.x>=1\nby: 2099-01-01"); expect((await cmd(["check"])).t).toBe("ready");
+  expect(JSON.parse(fs.readFileSync(`${T}/home/waits.json`, "utf8"))).toEqual([{ n: "w1", when: "probe.x>=1" }]); await cmd(["drop", "w1"]);
   expect((await cmd(["check"], { CTR_CLAUDE: `${T}/nope` })).t).toMatch(/^not ready: the Claude CLI doesn't run/);
   expect((await cmd(["check"], { CTR_REPO: `${T}/gone.git` })).t).toMatch(/^not ready: git push/);
   const r = await cmd(["run"], { CTR_HOME: `${T}/home2`, CTR_REPO: `${T}/gone.git` }); expect(r.code).not.toBe(0);
@@ -215,9 +219,17 @@ test("runner: short drills and scripts never shrink the times; released tasks se
   expect(R.factor([row(), row(), row()])).toBe(1); expect(R.factor([1, 2, 3].map(() => row({ v: "v1", est: 20, min: 30 })))).toBe(1.5);
 });
 
+test("runner: a task finished by hand or dropped no longer holds the ones after it; a wrong number is refused", async () => {
+  const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\n${x}\n---\nDone when: x`), one = mk("1", "area: a\nmin: 5"), two = mk("2", "area: b\nmin: 5\nafter: 1"), P = (o) => R.plan({ log: [], feed: {}, now: Date.now(), paused: "", hold: 0, busy: [], ...o }).start.map((t) => t.id);
+  expect(P({ tasks: [one, two] })).toEqual(["1"]); expect(P({ tasks: [two] })).toEqual(["2"]); expect(P({ tasks: [two], all: [one, two] })).toEqual([]); // 1 is cut off and goes on: 2 still waits
+  fs.writeFileSync(`${T}/z1.md`, "title: fix: z\narea: z\nmin: 5\nafter: 9999\n---\nDone when: x\n"); expect((await cmd(["add", `${T}/z1.md`])).t).toContain('comes after "9999"');
+});
+
 test("runner: status gives every waiting task a time", () => {
   const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\n${x}\n---\nDone when: x`), now = Date.parse("2026-12-23T04:30:00Z");
   const s = R.status({ tasks: [mk("1", "area: a\nmin: 20"), mk("2", "area: a\nmin: 20"), mk("3", "area: b\nmin: 10"), mk("4", "area: c\nmin: 10\nafter: 2"), mk("5", "area: d\nmin: 9\nwhen: x.y>=1\nby: 2026-12-30")], log: [], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
   for (const x of ["1 t1: starts ~11:30 PM, done ~11:50 PM", "2 t2: starts ~11:50 PM, done ~Wed 12:10 AM", "3 t3: starts ~11:30 PM, done ~11:40 PM", "4 t4: starts ~Wed 12:10 AM, done ~Wed 12:20 AM (after 2)", "5 t5: waits for x.y>=1, until 2026-12-30 at the latest"]) expect(s).toContain(x);
   expect(s).not.toMatch(/don't know|undefined|NaN/);
+  const b = R.status({ tasks: [mk("5", "area: d\nmin: 9\nwhen: x.y>=1\nby: 2026-12-30"), mk("6", "area: e\nmin: 9\nafter: 5")], log: [], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
+  expect(b).toContain("6 t6: after 5, which waits for x.y>=1, until 2026-12-30 at the latest"); expect(b).not.toContain("undefined");
 });

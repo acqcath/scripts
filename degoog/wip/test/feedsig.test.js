@@ -1,15 +1,10 @@
-// task 111 (audit B2): signed status feed. The server signs (feedSign), feedverify.py / feedCheck check the same bytes.
+// task 111 (audit B2): signed status feed. The server signs (feedSign), feedCheck and runner.js check the same bytes.
 import { test, expect } from "bun:test";
-import { spawnSync } from "node:child_process";
-import path from "node:path";
-import fs from "node:fs";
-import os from "node:os";
+import { verifyPost } from "../../runner.js";
 process.env.NODE_ENV = "test";
 const mod = await import("../files/index.js");
-const wip = path.join(import.meta.dir, "..");
-const py = (code) => spawnSync("python3", ["-I", "-c", `import sys; sys.path.insert(0, ${JSON.stringify(wip)}); import feedverify as FV; ${code}`], { encoding: "utf8" });
 
-test("feed: a signed post verifies in JS and in python; forged, moved, stale and wrong-key ones don't", () => {
+test("feed: a signed post verifies on both sides; forged, moved, stale and wrong-key ones don't", () => {
   const T = "degoog-ct-status-x";
   const body = mod.feedSign(T, '{"ver":"v1","needsPc":["hi"]}');
   const ok = mod.feedCheck(T, body);
@@ -18,18 +13,10 @@ test("feed: a signed post verifies in JS and in python; forged, moved, stale and
   expect(mod.feedCheck(T, body.replace("hi", "ho"))).toBe(null); // edited payload
   expect(mod.feedCheck(T, '{"ver":"v1"}')).toBe(null); // unsigned
   expect(mod.feedCheck(T, body, "A".repeat(43))).toBe(null); // not the pinned key
-  const f = os.tmpdir() + "/feedsig-" + process.pid + ".json";
-  fs.writeFileSync(f, JSON.stringify({ T, body, old: mod.feedSign(T, "{}", Date.now() - 13 * 3600e3), pub: ok.pub }));
-  const r = py(`import json; d=json.load(open(${JSON.stringify(f)})); T=d['T']
-a=FV.check(T,d['body'],d['pub']); assert a and a[0]=='{"ver":"v1","needsPc":["hi"]}', a
-assert FV.check(T+'-stats',d['body'],d['pub']) is None
-assert FV.check(T,d['body'].replace('hi','ho'),d['pub']) is None
-assert FV.check(T,d['body'],'A'*43) is None
-assert FV.check(T,d['old'],d['pub']) is None
-assert FV.check(T,'{"ver":"v1"}',d['pub']) is None
-assert FV.signers(T,[d['body'],'junk'])==[d['pub']]
-print('ok')`);
-  fs.unlinkSync(f);
-  expect(r.stderr).toBe("");
-  expect(r.stdout.trim()).toBe("ok");
+  // the dg chat's side (runner.js): the same bytes, the same refusals
+  const S = "degoog-ct-status-8ad2948359f5", b = mod.feedSign(S, '{"ver":"v1"}');
+  expect(verifyPost(b, ok.pub)?.body).toBe('{"ver":"v1"}');
+  expect(verifyPost(b)).toBe(null); // not the key pinned for the real PC
+  expect(verifyPost(b.replace("v1\"", "v2\""), ok.pub)).toBe(null); expect(verifyPost(body, ok.pub)).toBe(null); // edited, another topic
+  expect(verifyPost(mod.feedSign(S, "{}", Date.now() - 13 * 3600e3), ok.pub)).toBe(null); expect(verifyPost("{}", ok.pub)).toBe(null);
 });

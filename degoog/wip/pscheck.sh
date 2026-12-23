@@ -1,6 +1,6 @@
 #!/bin/sh
 # task 138 (Dec 11-19: autoupdate-job.ps1 failed to parse on the PC for 8 days, line 264 missing ')', and nothing showed
-# it): every .ps1 that ships is parsed by PowerShell's own parser before release (release.sh). No pwsh here = fetch the
+# it): every .ps1 that ships is parsed by PowerShell's own parser before release (check.sh, the workflow). No pwsh here = fetch the
 # official tarball once into the cache (github.com release, ~70 MB, ~5 s). Fails loud: a check that can't run refuses.
 #   sh pscheck.sh [file.ps1 ...]   (default: every tracked .ps1 under degoog/)
 top=$(git rev-parse --show-toplevel) || exit 2
