@@ -1165,7 +1165,7 @@ function Start-Runner {
         else { $why = 'the new version failed its self-test'; Lane-Log "runner: $why; the one before stays"; Notify "degoog's new task runner failed its self-test on the PC, so the version before it keeps running." 'runner' }
       }
       if (-not (Test-Path $liveF)) { Stop-Log 'runner' "not started: $(if ($why) { $why } else { "runner.js unreadable ($($script:readWhy))" })"; Wake-At (Get-Date).AddMinutes(31); return }
-      $env:CTR_HOME = $home2; $env:CTR_CLAUDE = $cl; $env:CTR_NEXT = $nextF
+      $env:CTR_HOME = $home2; $env:CTR_CLAUDE = $cl; $env:CTR_NEXT = $nextF; $env:CTR_ENGINE = $(if ($ctPodman) { 'podman.exe' } else { 'docker.exe' })
       # what stopped it last time, then everything a task needs tried for real: a reason is on the feed at once, never a silent end
       $ef = Join-Path $home2 'error.txt'; if (Test-Path $ef) { Lane-Log "runner: it stopped last time: $(Short (Get-Content $ef -Raw -Encoding UTF8))"; Remove-Item $ef -ErrorAction SilentlyContinue }
       $o = Run-Quiet $bun "`"$liveF`" check" $null 180

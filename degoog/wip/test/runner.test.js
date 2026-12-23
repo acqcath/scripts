@@ -57,6 +57,15 @@ beforeAll(async () => {
     const m = p.match(/^issues\/(\d+)\/comments/); if (m) return Response.json(prs[m[1] - 1].c);
     return new Response("?", { status: 404 });
   } });
+  // degoog's own container, as podman shows it: one report waiting, its picture encrypted the way server/09b seals it
+  fs.writeFileSync(`${T}/podman`, `#!${process.execPath}
+const fs = require("fs"), a = process.argv.slice(2), qs = a.at(-1), st = "${T}/rep.json";
+if (a[0] === "ps") { console.log("abc123"); process.exit(0); }
+fs.appendFileSync("${T}/podman.log", qs + "\\n");
+const j = JSON.parse(fs.readFileSync(st, "utf8"));
+if (/^sent=1/.test(qs)) { j.sent = true; fs.writeFileSync(st, JSON.stringify(j)); console.log("{}"); }
+else { const only = (qs.match(/only=(\\d+)/) || [])[1]; console.log(JSON.stringify(only ? { ids: only, prompt: "ACT work private zebra " + only } : j.sent ? { ids: "", issue: true } : { ids: j.ids, prompt: j.prompt })); }
+`, { mode: 0o755 });
   fs.writeFileSync(`${T}/claude`, FAKE, { mode: 0o755 });
   sh(`git init -q -b main src && mkdir -p src/degoog/wip/files && cd src && echo one > degoog/wip/files/core.js && echo r > degoog/runner.js && echo old > CLAUDE.md && echo stale > degoog/wip/PAUSED.md && printf 'degoog/install.ps1\n' > degoog/wip/gen.list && echo gen > degoog/install.ps1
     git add -A && git -c user.name=t -c user.email=t@t commit -qm one && git clone -q --bare . ${T}/remote.git && git -C ${T}/remote.git config uploadpack.allowFilter true`);
@@ -156,6 +165,25 @@ test("runner: a script task needs no chat; a missing tool, too little memory or 
   expect(ends("r3")[0].why).toBe("ended with code 3. Last lines: loading | cannot load the model");
   await run("r4", "", "sleep 30"); await cmd(["run"], { CTR_LATE_MS: "300" }); expect(ends("r4")[0].why).toContain("ran past its");
 }, 60000);
+
+test("runner: a report becomes a task by itself; its text never leaves the PC; a second try and a drop work from the dg chat", async () => {
+  reset(); prs.length = prs.length; const E = { CTR_ENGINE: `${T}/podman` };
+  const rep = (o) => fs.writeFileSync(`${T}/rep.json`, JSON.stringify(o));
+  rep({ ids: "1799,1800", prompt: "ACT work\\nnote: the box jumps when I search private zebra" });
+  await cmd(["run"], E);
+  expect(ends("r1799")[0]).toMatchObject({ out: "done", v: "v902" });
+  expect(fs.readFileSync(`${T}/podman.log`, "utf8")).toContain("sent=1&issue=0&ids=1799,1800");
+  expect(calls()[0].text).toContain("private zebra"); expect(calls()[0].text).toContain("fixed.json");
+  expect(prs.at(-1).title).toBe("fix: Rows show it.");
+  expect(sh(`git -C ${T}/remote.git log -p --all`)).not.toContain("private zebra"); expect(JSON.stringify(prs)).not.toContain("zebra");
+  expect(fs.readdirSync(`${T}/home/reports`)).toEqual([]);
+  reset(); rep({ ids: "1801", prompt: "ACT lie\\nACT2 lie\\nprivate zebra" }); await cmd(["run"], E);
+  expect(ends("r1801")[0].out).toBe("failed"); expect((await cmd(["status", "--peek"])).t).toMatch(/## Failed\n(?:- .*\n)*- r1801 report 1801: it said done, but changed nothing/);
+  await cmd(["drop", "r1801"]); await cmd(["run"], E); expect((await cmd(["status", "--peek"])).t).not.toContain("r1801 report"); expect(fs.readdirSync(`${T}/home/reports`)).toEqual([]);
+  reset(); fs.writeFileSync(`${T}/k1.md`, "title: fix: the box stays put\narea: k\nmin: 10\nreport: 1801\n---\nTry again.\nDone when: it stays.\n"); await cmd(["add", `${T}/k1.md`]); await cmd(["run"], E);
+  expect(ends("k1")[0].out).toBe("done"); expect(calls()[0].text).toContain("private zebra 1801"); expect(calls()[0].text).toContain("Done when: it stays.");
+  expect(sh(`git -C ${T}/remote.git log -p --all`)).not.toContain("private zebra");
+}, 90000);
 
 test("runner: pause stops new tasks and says how long each needs; go starts them; an incomplete task is refused at the door", async () => {
   reset(); await cmd(["pause", "Alex said so"]); await add("g1", "work"); await cmd(["run"]);
