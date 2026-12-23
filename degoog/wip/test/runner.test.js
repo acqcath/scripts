@@ -158,6 +158,12 @@ test("runner: out on main but GitHub's answer never came: the release still coun
   expect(ends("h1")[0]).toMatchObject({ out: "done", v: "v904" }); expect(prs.at(-1).state).toBe("closed");
 }, 60000);
 
+test("runner: during a usage limit scripts still run and the times say so; chats wait", () => {
+  const mk = (id, k, x = "") => R.parseTask(id, `title: ${k}: t${id}\narea: a${id}\nmin: 20\n${x}\n---\n\`\`\`sh\necho 1\n\`\`\`\nDone when: x`), now = Date.parse("2026-12-23T17:30:00Z"), hold = now + 60 * 60000, tasks = [mk("1", "fix"), mk("2", "run")];
+  expect(R.plan({ tasks, log: [], feed: {}, now, paused: "", hold }).start.map((t) => t.id)).toEqual(["2"]);
+  const T = R.times({ tasks, log: [], now, hold, feed: {} }); expect(T["2"].start).toBe(now); expect(T["1"].start).toBe(hold);
+});
+
 test("runner: a script task needs no chat; a missing tool, too little memory or a crash is named, with its last lines", async () => {
   reset(); const run = async (id, x, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: measure\narea: ${id}\nmin: 20\n${x}\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
   await run("r1", "needs: bash", "echo step; echo speed 42"); await run("r2", "needs: bash nosuchtool mem>=99999", "echo no"); await run("r3", "", "echo loading; echo cannot load the model >&2; exit 3");
