@@ -233,7 +233,8 @@ const cxWrong = (x) => (x || []).filter((c) => c.startsWith("w:"));
 // the kinds with no card for now: every kind a finished run saw a wrong card of
 export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWrong(x.r)).map((c) => c.slice(2)))].sort();
 // the card data as the page gets it: + the kinds that are off (nothing off: unchanged)
-export const cxSend = (d) => { const off = d ? cxOff() : []; return off.length ? { ...d, off } : d; };
+// task 175: + the kinds whose pictures passed the picture probe (server/24 pcOn: those get the picture card)
+export const cxSend = (d) => { const off = d ? cxOff() : [], pk = d ? pcOn() : []; return off.length || pk.length ? { ...d, ...(off.length ? { off } : {}), ...(pk.length ? { pk } : {}) } : d; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
 export const cxCode = (kind, row, card, held) => {
