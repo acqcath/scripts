@@ -39,8 +39,8 @@ test("l134Run: both models on the 20 recorded prompts, one row each, chat parked
       c.enqueue(enc.encode("data: [DONE]\n\n")); c.close();
     } }));
   } });
-  S._setVis(`http://localhost:${vis.port}`);
-  S._l134Set({ url: `http://localhost:${ll.port}`, idle: 0, poll: 20 });
+  S._setVis(`http://127.0.0.1:${vis.port}`);
+  S._l134Set({ url: `http://127.0.0.1:${ll.port}`, idle: 0, poll: 20 });
  
   for (let i = 0; i < 20; i++) S.llpRec({ q: `golden gate bridge ${i}`, rs, size: "short", f: "" });
   const base = `${dir}/llm-probe-134`, seen = [];
@@ -97,8 +97,8 @@ const pc = (dir, { onAsk = () => {}, loop = true } = {}) => {
     if (id && !rd("up").startsWith(id) && rd("end") !== id) { o.seen.push(m); o.up = true; fs.writeFileSync(f("up"), `${id} ok img\n`); }
     if (id && rd("end") === id && o.up) { fs.writeFileSync(f("mem"), `${id} 15000 9000\n`); o.up = false; }
   }, 5);
-  S._setVis(`http://localhost:${o.vis.port}`);
-  S._l134Set({ url: `http://localhost:${o.ll.port}`, idle: 0, poll: 20 }); S._probeSet({ idle: 0 }); S._smSet({ search: SRCH, gap: 0 });
+  S._setVis(`http://127.0.0.1:${o.vis.port}`);
+  S._l134Set({ url: `http://127.0.0.1:${o.ll.port}`, idle: 0, poll: 20 }); S._probeSet({ idle: 0 }); S._smSet({ search: SRCH, gap: 0 });
   for (const q of [...S.SM_Q, "airpods pro", "sony wf-1000xm5", "lcd", "oled"]) S.kpSeed(q, q === "roman empire" ? ROME : null); // no network
   o.stop = () => { clearInterval(o.iv); o.vis.stop(true); o.ll.stop(true); };
   return o;
@@ -222,7 +222,7 @@ test("reading test: measured models are loaded for it alone; a search mid-way ke
     await new Promise((r) => setTimeout(r, 3));
     return new Response(new ReadableStream({ start(c) { send(c, { choices: [{ delta: { content: a } }] }); send(c, { choices: [{ delta: {} }], timings: { predicted_n: 12, predicted_per_second: 80 } }); c.close(); } }));
   } });
-  S._l134Set({ url: `http://localhost:${ll.port}` });
+  S._l134Set({ url: `http://127.0.0.1:${ll.port}` });
   S._rdSet(pick);
   try {
     expect(S.probeStatus().m162.st).toBe("wait inkling2mini");
@@ -291,7 +291,7 @@ test("l134Run: no fresh beat from setup.sh's loop = waits (st wait setup) withou
     if (p === "/chat/park") parks.push(b.on ? 1 : 0);
     return Response.json({ ok: true, chat_state: "parked" });
   } });
-  S._setVis(`http://localhost:${vis.port}`);
+  S._setVis(`http://127.0.0.1:${vis.port}`);
   S._l134Set({ idle: 0, poll: 20 });
  
   for (let i = 0; i < 20; i++) S.llpRec({ q: `golden gate bridge ${i}`, rs, size: "short", f: "" });

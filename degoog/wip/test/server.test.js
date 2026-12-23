@@ -1005,7 +1005,7 @@ test("M2: each distinct search gets one meaning vector line (ct-vision /embed), 
     const b = await req.json();
     return Response.json({ v: b.q.map((q) => Buffer.from(q.padEnd(8, "x").slice(0, 8)).toString("base64")), model: "Qwen/Qwen3-Embedding-0.6B", dim: 4 });
   } });
-  srv._setVis(`http://localhost:${fake.port}`);
+  srv._setVis(`http://127.0.0.1:${fake.port}`);
   const res = () => ({ results: [{ url: "https://a.com/x", ctPos: { startpage: 1 } }] });
   const log = () => fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const settle = () => new Promise((r) => setTimeout(r, 120));
@@ -1013,7 +1013,7 @@ test("M2: each distinct search gets one meaning vector line (ct-vision /embed), 
   expect(srv.recSearch(res(), "Rust traits", {})).toBe(true); await settle();
   expect(log().map((e) => e.k)).toEqual(["s"]);
   up = true;
-  srv._setVis(`http://localhost:${fake.port}`);
+  srv._setVis(`http://127.0.0.1:${fake.port}`);
   // Up: the same words get their vector now (retried), once; a repeat search adds no second vector
   expect(srv.recSearch(res(), "rust  TRAITS", {})).toBe(true); await settle();
   expect(srv.recSearch(res(), "rust traits", {})).toBe(true); await settle();
@@ -1049,7 +1049,7 @@ test("M2b: this tab's earlier searches pick the meaning only when they pull towa
   const vec = (a, b) => Buffer.concat([h(a), h(b)]).toString("base64");
   const V = { "python": vec(S87, HALF), "Python: genus of snakes": vec(ONE, ZERO), "Python: programming language": vec(ZERO, ONE), "pandas dataframe\npython": vec(HALF, S87), "weather\npython": vec(ZERO, ZERO) };
   const fake = Bun.serve({ port: 0, async fetch(req) { if (req.method !== "POST") return Response.json({ ok: true }); const b = await req.json(); return Response.json({ v: b.q.map((q) => V[q] || vec(ZERO, ZERO)), model: "m" }); } });
-  srv._setVis(`http://localhost:${fake.port}`);
+  srv._setVis(`http://127.0.0.1:${fake.port}`);
   const alts = [{ id: "Q1", label: "Python", desc: "genus of snakes" }, { id: "Q2", label: "Python", desc: "programming language" }];
   expect(await srv.ctxFor("python", ["pandas dataframe"], alts)).toBe("Q2");
   expect(await srv.ctxFor("python", ["weather"], alts)).toBe("");
@@ -1467,7 +1467,7 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
     if (u.pathname === "/rank") return req.json().then((b) => Response.json({ s: b.docs.map((d) => (/relevant/.test(d) ? 0.3 : 0.001)) }));
     return new Response("no", { status: 404 });
   } });
-  const b = `http://localhost:${srv.port}`;
+  const b = `http://127.0.0.1:${srv.port}`;
   _evalUrls({ qrels: b + "/qrels", top: b + "/top", core: b + "/core", zenodo: b + "/zen" });
   _setVis(b); _evalIdleMs(0);
   const ix = await import("../files/index.js");
