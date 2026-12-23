@@ -14,6 +14,7 @@ const run = async (coarse, screenW) => {
   globalThis.__ctAIW = win.__ctAIW = new Map(); globalThis.__ctPUBW = win.__ctPUBW = new Map();
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8")}\n}`)(scope);
   await new Promise((r) => setTimeout(r, 30));
+  Bun.gc(true); await new Promise((r) => setTimeout(r, 5)); Bun.gc(true); // the page's observer must survive a memory cleanup (setup.js)
   const g = document.createElement("div");
   g.className = "skeleton-image-grid";
   for (let i = 0; i < 4; i++) { const c = document.createElement("div"); c.className = "image-column"; g.append(c); }
