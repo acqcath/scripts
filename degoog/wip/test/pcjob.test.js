@@ -125,7 +125,7 @@ test("ct-wait.js: an ntfy 'signin <code>' wakes at once with the code; a release
   fs.writeFileSync(path.join(dir, "pc.json"), JSON.stringify({ last: Date.now() }));
   const run = (msg) => new Promise((res) => {
     const srv = Bun.serve({ port: 0, fetch: () => new Response(JSON.stringify({ event: "message", id: "m1", message: msg }) + "\n" + "") });
-    const p = spawn("bun", [path.join(import.meta.dir, "..", "files", "ct-wait.js"), dir, "t", "-", "-", "0", "wait"], { env: { ...process.env, CT_NTFY: `http://localhost:${srv.port}`, CT_SOCK: path.join(dir, "none.sock") } });
+    const p = spawn("bun", [path.join(import.meta.dir, "..", "files", "ct-wait.js"), dir, "t", "-", "-", "0", "wait"], { env: { ...process.env, CT_NTFY: `http://127.0.0.1:${srv.port}`, CT_SOCK: path.join(dir, "none.sock") } });
     let o = ""; p.stdout.on("data", (d) => (o += d));
     const k = setTimeout(() => p.kill(), 3000);
     p.on("exit", () => { clearTimeout(k); srv.stop(true); res(o.trim()); });
@@ -257,4 +257,11 @@ test("stuck reports go to control and retire the chat, never a card", () => {
   expect(ui).toMatch(/fixed\.json|\$fixedTxt -notmatch/);
   expect(ui).toMatch(/\$nextTxt -notmatch "⚑\$_\(\?!\\d\)"/);
   for (const t of [cp, ms, ui, body(src, "Retire-Reports"), send, body(src, "New-ReportsSession")]) expect(t).not.toMatch(/permission-mode|dangerously|add_repo/i);
+});
+
+// 2026-12-23: Windows asked Alex to let "bun" through its firewall while a task ran the tests on the PC: a server without an
+// address listens on the whole network. test/setup.js makes this computer the default for every test
+test("a test's fake server answers this computer only, so Windows never asks", () => {
+  const s = Bun.serve({ port: 0, fetch: () => new Response("") });
+  try { expect(s.hostname).toBe("127.0.0.1"); } finally { s.stop(true); }
 });

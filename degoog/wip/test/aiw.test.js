@@ -26,7 +26,7 @@ const fakeVis = (plan) => {
       c.close();
     } }), { headers: { "Content-Type": "application/x-ndjson" } });
   } });
-  S._setVis(`http://localhost:${srv.port}`);
+  S._setVis(`http://127.0.0.1:${srv.port}`);
   return { asks, srv };
 };
 
@@ -158,7 +158,7 @@ test("aiw v404: /chat 503 (model loading or parked) = wait for the model, unpark
     const enc = new TextEncoder();
     return new Response(new ReadableStream({ start(c) { c.enqueue(enc.encode(JSON.stringify({ d: "The Golden Gate Bridge opened in 1937." }) + "\n")); c.enqueue(enc.encode(JSON.stringify({ end: 1, model: "fake" }) + "\n")); c.close(); } }));
   } });
-  S._setVis(`http://localhost:${srv.port}`);
+  S._setVis(`http://127.0.0.1:${srv.port}`);
   const b = { q: "golden gate bridge opening year parked", r: rs };
   let p = await S.aiwPoll({ ...b, n: 0 });
   while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
