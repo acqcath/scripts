@@ -182,6 +182,11 @@ test("runner: status says why nothing starts", () => {
   expect(b).toContain("a full-screen app is open since 11:10 PM"); expect(b).toContain("~20 min after the full-screen app on the PC closes"); expect(b).not.toContain("started nothing");
 });
 
+test("runner: short drills and scripts never shrink the times; released tasks set them", () => {
+  const row = (x) => ({ k: "end", out: "done", est: 5, min: 0.3, ...x });
+  expect(R.factor([row(), row(), row()])).toBe(1); expect(R.factor([1, 2, 3].map(() => row({ v: "v1", est: 20, min: 30 })))).toBe(1.5);
+});
+
 test("runner: status gives every waiting task a time", () => {
   const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\n${x}\n---\nDone when: x`), now = Date.parse("2026-12-23T04:30:00Z");
   const s = R.status({ tasks: [mk("1", "area: a\nmin: 20"), mk("2", "area: a\nmin: 20"), mk("3", "area: b\nmin: 10"), mk("4", "area: c\nmin: 10\nafter: 2"), mk("5", "area: d\nmin: 9\nwhen: x.y>=1\nby: 2026-12-30")], log: [], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
