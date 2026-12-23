@@ -244,6 +244,21 @@ test("runner: a new version on disk is started by the old one, which leaves only
   expect(ends("j1").at(-1).out).toBe("done"); expect(fs.readFileSync(`${T}/home/runner.log`, "utf8").split(" started").length).toBe(n + 1); await Bun.sleep(1500);
 }, 60000);
 
+test("runner: every limit and sign-in message Anthropic documents is read right (code.claude.com/docs/en/errors, 2026-12-23)", () => {
+  const now = Date.parse("2026-12-23T22:30:00Z"), at = (t, n = now) => { const e = R.limitEnd(t, n); return e.known ? new Date(e.at).toISOString().slice(0, 16) : `retry ${(e.at - n) / 60000}`; };
+  expect(at("You've hit your weekly limit · resets Mon 12:00am")).toBe("2026-12-28T05:01");
+  expect(at("You've reached your weekly limit. It resets Monday at 9:00 AM.")).toBe("2026-12-28T14:01");
+  expect(at("You've hit your weekly limit · resets Wed 9am")).toBe("2026-12-30T14:01"); // today's 9 AM is long past: next week's
+  expect(at("You've hit your weekly limit · resets Wed 9pm")).toBe("2026-12-24T02:01"); // tonight
+  expect(at("You've hit your session limit · resets 8:10pm")).toBe("2026-12-24T01:11");
+  // still refused a moment after its own reset time: again in 5 min, never the same time tomorrow
+  expect(at("You've hit your session limit · resets 5:29pm")).toBe("retry 5"); expect(at("You've hit your weekly limit · resets Wed 5:29pm")).toBe("retry 5");
+  expect(R.claudeSide([], { id: "1", h: "h" }, "You've hit your session limit · resets 5:29pm", now)).toMatchObject({ out: "held", until: now + 5 * 60000 });
+  const c = (result) => R.classify({ code: 1, json: { is_error: true, subtype: "success", result } }).out;
+  for (const t of ["Not logged in · Please run /login", "Login expired · Sign in again to continue", "Login reached its time limit · Please run /login", "Failed to authenticate: OAuth session expired and could not be refreshed", "Failed to authenticate: this login reached its time limit", "Failed to authenticate: your claude.ai login expired", "API Error: 401 OAuth token has expired", "Claude login not accepted · Run /login, then try again"]) expect(`${t}: ${c(t)}`).toBe(`${t}: signin`);
+  for (const t of ["You've hit your session limit · resets 3:45pm", "You've hit your weekly limit · resets Mon 12:00am", "You've hit your Opus limit · resets 3:45pm", "You've hit your monthly spend limit", "API Error: Repeated 529 Overloaded errors", "API Error: 500 Internal server error", "Unable to connect to API"]) expect(`${t}: ${c(t)}`).toBe(`${t}: usage`);
+});
+
 test("runner: a script task needs no chat; a missing tool, too little memory or a crash is named, with its last lines", async () => {
   reset(); const run = async (id, x, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: measure\narea: ${id}\nmin: 20\n${x}\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
   await run("r1", "needs: bash", "echo step; echo speed 42"); await run("r2", "needs: bash nosuchtool mem>=99999", "echo no"); await run("r3", "", "echo loading; echo cannot load the model >&2; exit 3");
