@@ -12,6 +12,7 @@ const sh = (c, cwd = T) => { const r = spawnSync("sh", ["-c", c], { cwd, encodin
 // the fake chat: acts on the word after "ACT" in its prompt; a resumed one reads "ACT2" from its first prompt
 const FAKE = `#!${process.execPath}
 const fs = require("fs"), a = process.argv.slice(2), v = (k) => a[a.indexOf(k) + 1];
+if (a[0] === "--version") { console.log("2.9"); process.exit(0); }
 const text = fs.readFileSync(0, "utf8"), res = a.includes("--resume"), sid = v(res ? "--resume" : "--session-id"), mem = "${T}/mem-" + sid;
 if (!res) fs.writeFileSync(mem, text);
 const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /ACT (\\w+)/) || [])[1] || "work";
@@ -33,7 +34,9 @@ if (act === "chatty") out({ result: "All done!" });
 `;
 let api, prs = [], verdict = () => "Released v900 (abc).", dispatched = 0;
 const env = (o = {}) => ({ ...process.env, GH_TOKEN: "secret", CTR_REPO: `${T}/remote.git`, CTR_API: `http://127.0.0.1:${api.port}`, CTR_FEED: `http://127.0.0.1:${api.port}/feed`, CTR_WAKE: `http://127.0.0.1:${api.port}/wake`,
-  CTR_HOME: `${T}/home`, CTR_QUEUE: `${T}/dg`, CTR_CLAUDE: `${T}/claude`, CTR_NEXT: `${T}/next-run.txt`, CTR_PORT: String(20000 + (process.pid % 20000)), CTR_POLL: "30", ...o });
+  CTR_HOME: `${T}/home`, CTR_QUEUE: `${T}/dg`, CTR_CLAUDE: `${T}/claude`, CTR_NEXT: `${T}/next-run.txt`, CTR_PORT: String(20000 + (process.pid % 20000)), CTR_POLL: "30",
+  // as PowerShell hands it over: the empty value is gone, so git refuses to run unless the runner drops these
+  GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "credential.helper", GIT_CONFIG_VALUE_0: undefined, GIT_CONFIG_KEY_1: "a.b", GIT_CONFIG_VALUE_1: "x", ...o });
 const cmd = (a, o) => new Promise((r) => { const p = spawn(process.execPath, [RUN, ...a], { env: env(o) }); let t = ""; p.stdout.on("data", (b) => (t += b)); p.stderr.on("data", (b) => (t += b)); p.on("close", (code) => r({ code, t: t.trim() })); });
 const add = async (id, act, x = "", title = "fix: rows show it") => { fs.writeFileSync(`${T}/${id}.md`, `title: ${title}\narea: ${id}\nmin: 20\n${x}\n---\nACT ${act}\nDone when: the row shows it.\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
 const log = () => sh(`git -C ${T}/remote.git show queue:log.jsonl`).split("\n").map((l) => JSON.parse(l));
@@ -48,6 +51,7 @@ beforeAll(async () => {
     if (p === "pulls" && q.method === "GET") return Response.json(prs.filter((x) => `acqcath:${x.head}` === u.searchParams.get("head") && (u.searchParams.get("state") === "all" || x.state === "open")));
     if (p === "pulls") { const b = await q.json(); const pr = { number: prs.length + 1, state: "open", c: [], ...b }; prs.push(pr); return Response.json(pr); }
     if (p.endsWith("/dispatches")) { const pr = prs[Number((await q.json()).inputs.pr) - 1]; dispatched++; const body = verdict(pr); if (body) { pr.c.push({ body }); if (body.startsWith("Released")) pr.state = "closed"; } return new Response(null, { status: 204 }); }
+    if (u.pathname === "/repos/acqcath/scripts") return Response.json({ permissions: { push: true } });
     const m = p.match(/^issues\/(\d+)\/comments/); if (m) return Response.json(prs[m[1] - 1].c);
     return new Response("?", { status: 404 });
   } });
@@ -143,6 +147,22 @@ test("runner: pause stops new tasks and says how long each needs; go starts them
   fs.writeFileSync(`${T}/g2.md`, "title: fix: x\narea: a\nmin: 5\n---\nno end\n");
   expect((await cmd(["add", `${T}/g2.md`])).t).toContain('no "Done when:" line');
 }, 60000);
+
+test("runner: its check names what is missing before any task starts; a stop leaves its reason", async () => {
+  expect((await cmd(["check"])).t).toBe("ready");
+  expect((await cmd(["check"], { CTR_CLAUDE: `${T}/nope` })).t).toMatch(/^not ready: the Claude CLI doesn't run/);
+  expect((await cmd(["check"], { CTR_REPO: `${T}/gone.git` })).t).toMatch(/^not ready: git push/);
+  const r = await cmd(["run"], { CTR_HOME: `${T}/home2`, CTR_REPO: `${T}/gone.git` }); expect(r.code).not.toBe(0);
+  expect(fs.readFileSync(`${T}/home2/error.txt`, "utf8")).toContain("git clone");
+}, 60000);
+
+test("runner: status says why nothing starts", () => {
+  const t = R.parseTask("1", "title: fix: t1\narea: a\nmin: 20\n---\nDone when: x"), now = Date.parse("2026-12-23T04:30:00Z"), feed = { at: now, st: { ver: "v1", issue: "1 FAIL", job: { lanes: ["x runner: not started: no gh"] } } }, q = { tasks: [t], paused: "", seen: 0, now, feed, moved: now - 20 * 60000 };
+  const a = R.status({ ...q, log: [] });
+  expect(a).toContain("the PC has started nothing since 11:10 PM: x runner: not started: no gh"); expect(a).toContain("1 t1: ~20 min after the PC starts again"); expect(a).toContain("self-check: 1 FAIL");
+  const b = R.status({ ...q, log: [{ t: now - 20 * 60000, k: "pc", id: "pc", busy: true }] });
+  expect(b).toContain("a full-screen app is open since 11:10 PM"); expect(b).toContain("~20 min after the full-screen app on the PC closes"); expect(b).not.toContain("started nothing");
+});
 
 test("runner: status gives every waiting task a time", () => {
   const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\n${x}\n---\nDone when: x`), now = Date.parse("2026-12-23T04:30:00Z");
