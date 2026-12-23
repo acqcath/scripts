@@ -53,7 +53,7 @@ fixed = json.load(open('files/fixed.json', encoding='utf-8')) if os.path.exists(
 # (and gets `export` in its file); bun fails the build if a name is missing.
 SHARED = {
     'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost '
-               'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly aiSize namesIt prodShow shapeOf filterSite FLAG_KINDS pubStamp commentCut',
+               'navName navDist regDomain seoSigns dictAsk dictOff minusOf minusHit relWords matchShare qOnly aiSize namesIt prodShow shapeOf filterSite FLAG_KINDS pubStamp commentCut',
     'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText meanOther '
                   'kpMatch kpAgree kpGlance kpCompare kpSongAsk vsQuery cardKind cardGood glanceKind glanceClean meaningSwitch meaningRow prodGlance srcGlance ldGlance',
 }

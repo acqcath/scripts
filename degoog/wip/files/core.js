@@ -628,8 +628,36 @@ export const dictOff = (q, url, title) => {
   try { h = new URL(url).hostname.replace(/^www\./, ""); } catch {}
   return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
 };
-// "15-213", "10.1038" are one token (digit groups joined); words match by shared start (love / loves / lover)
-const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// "15-213", "10.1038" are one token (digit groups joined; a dotted number stays dotted); words match by shared start (love / loves / lover)
+// Task 171 (RESEARCH.md exam rows 'code symbols', 'exact words'): code-like words stay whole: F#, C#, C++, .NET, and a
+// part number or model joined by a hyphen (AR05CA-LF, WH-1000XM5: kept whole AND as its parts, so a page naming only
+// "AR05CA" or "1000XM5" still shares it), and a version or section number (15.5, 3.11: one token, as before, now
+// counted). A hyphenated phrase with no digit ("-webkit-overflow-scrolling") is its words.
+const REL_TOK = /(?<![\p{L}\p{N}.])\.net(?![\p{L}\p{N}])|[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+|(?<![\p{L}\p{N}])[a-z](?:#|\+\+)(?![\p{L}\p{N}#+])|\d+(?:\.\d+)+(?![\p{L}\p{N}])|[\p{L}\p{N}]+/gu;
+const relToks = (t) => {
+  const out = [];
+  for (const [w] of String(t || "").toLowerCase().replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
+    if (!w.includes("-")) { out.push(w); continue; }
+    if (/\d/.test(w) && /\p{L}/u.test(w)) out.push(w);
+    out.push(...w.split("-"));
+  }
+  return out;
+};
+// Task 171 (exam rows 'left out words'): "-word" and -"a phrase" (the start or a space before the hyphen, a letter
+// after it, a plain word: "-webkit-overflow-scrolling" and "--onto" are code, not a minus) leave the search's words
+// and every result naming one leaves (server/11 minusDrop). A search that is nothing but minus words has none.
+const MINUS_RE = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu;
+export const minusOf = (q) => {
+  const s = String(q || ""), terms = [...s.matchAll(MINUS_RE)].map((m) => relToks(m[2] || m[3])).filter((t) => t.length);
+  return terms.length && relToks(s.replace(MINUS_RE, " ")).length ? terms : [];
+};
+const qPlus = (q) => (minusOf(q).length ? String(q).replace(MINUS_RE, "$1") : String(q || ""));
+// a text naming an excluded word (or its plural: -car drops "cars") or the excluded phrase, word for word
+export const minusHit = (terms, text) => {
+  if (!terms || !terms.length) return false;
+  const toks = relToks(text), at = (i, w) => toks[i] === w || toks[i] === `${w}s` || toks[i] === `${w}es`;
+  return terms.some((t) => toks.some((_, i) => t.every((w, j) => at(i + j, w))));
+};
 // v256 (task 58 ⚑ "why is it called <product>": two music videos named "Why" and a PAA about another word ranked among
 // the answers): a question's frame ("why is it called", "how does", "what is") says what is asked, not what about.
 // For a search that starts with a question word those words (and "called", "named", "known") are not search words:
@@ -637,14 +665,14 @@ const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g
 const Q_HEAD = /^(?:why|how|what|whats|who|whos|where|when|which)$/;
 const Q_FRAME = new Set("why how what whats who whos where when which is are was were do does did it its they them this that the a an s called named known".split(" "));
 // (a search that is all frame, "why is it called", keeps its words: there is nothing else to judge by)
-const qToks = (q) => { const t = relToks(q); if (t.length < 2 || !Q_HEAD.test(t[0])) return t; const c = t.filter((w) => !Q_FRAME.has(w)); return c.length ? c : t; };
+const qToks = (q) => { const t = relToks(qPlus(q)); if (t.length < 2 || !Q_HEAD.test(t[0])) return t; const c = t.filter((w) => !Q_FRAME.has(w)); return c.length ? c : t; };
 // A model name split by a space ("dbr 12", "rtx 4090", "galaxy s 24") also counts written together ("dbr12")
 export const relWords = (q) => {
   const t = qToks(q), joined = [];
   for (let i = 0; i + 1 < t.length; i++) if (/^\p{L}+$/u.test(t[i]) && /^\d+$/.test(t[i + 1]) && t[i].length <= 6) joined.push(t[i] + t[i + 1]);
-  return [...new Set([...t.filter((w) => (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4)), ...joined])];
+  return [...new Set([...t.filter((w) => (/[#+.]/.test(w) || (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4))), ...joined])];
 };
-export const relIdent = (q) => { const t = relToks(q); return t.length > 0 && t.every((w) => /\d/.test(w)); };
+export const relIdent = (q) => { const t = relToks(qPlus(q)); return t.length > 0 && t.every((w) => /\d/.test(w)); };
 const relHit = (w, t) => t === w || (w.length >= 4 && t.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
 export const matchShare = (words, text) => {
   if (!words.length) return 1;
@@ -654,7 +682,7 @@ export const matchShare = (words, text) => {
 // task 58: a result that shares only the question's frame with a question search ("<artist> - Why (Official Music
 // Video)" on "why is it called <product>"): none of the search's content words, but a frame word. Leaves every tab.
 export const qOnly = (q, text) => {
-  const t = relToks(q);
+  const t = relToks(qPlus(q));
   if (t.length < 2 || !Q_HEAD.test(t[0]) || t.every((w) => Q_FRAME.has(w))) return false;
   const words = relWords(q);
   if (!words.length || matchShare(words, text) > 0) return false;
@@ -727,7 +755,7 @@ export const mainTopic = (rs) => {
 // under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
 // writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
 export const relThin = (q, text) => {
-  const all = relToks(q), words = relWords(q).filter((w) => all.includes(w));
+  const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w));
   if (words.length < 3) return false;
   const toks = [...new Set(relToks(text))];
   const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
