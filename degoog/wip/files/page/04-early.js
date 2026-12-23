@@ -31,7 +31,7 @@ const markDrawn = () => {
   const k = searchId();
   if (drawnFor !== k) { drawnFor = k; spdMark("first"); }
 };
-// ===== Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213) =====
+// ===== Speed, measured where Alex waits (v213, NEXT task 19) =====
 // Per search, on this device: `first` = ms from the search's request (inline.js early: __ctT) to its results drawn,
 // `box` = to the top box showing its content (no loading lines left; = first when nothing is loading), `net` = the
 // request's own time (server + network), `srv` = the server's part of it (engines `e` + results hook `h`, from the
@@ -435,8 +435,8 @@ const extras = () => {
         (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
-      // v229 (DESIGN.md; Alex twice: "not sure if i really need this", "im honestly not finding them too helpful"): no
-      // Related searches row. Cut, not a setting: it didn't earn its place (PRINCIPLES "Earns its place"), and the
+      // v229 (SPEC.md; Alex twice: "not sure if i really need this", "im honestly not finding them too helpful"): no
+      // Related searches row. Cut, not a setting: it didn't earn its place (SPEC.md "Earns its place"), and the
       // address bar's own suggestions already do this job where Alex starts searches
     })(ready("fix", key));
 };

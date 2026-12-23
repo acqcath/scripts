@@ -96,7 +96,7 @@ const starsPass = () => {
   }).catch(() => {}), 0);
 };
 
-// Meanings row (spec 9, v105; v232 SNIPPETS Round 2 rule 1): when the search's words name several things, ONE row of
+// Meanings row (spec 9, v105; v232 SPEC.md Meanings): when the search's words name several things, ONE row of
 // pills right under the tabs, on every tab, phone and PC, never inside the box or anywhere else. No "All" pill: the
 // first meaning (most of the top results) is the plain search and is marked by default; every other pill switches the
 // WHOLE search to it ("mercury planet": engines, results, box, every tab). The row is kept for this browser tab
@@ -396,7 +396,7 @@ const PD = { key: "", asked: false, d: null, done: false };
 const prodAbout = (d, q0, off) => {
   if (!d) return null;
   const q = meantQ(q0);
-  // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
+  // v229 (SPEC.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
   if (!CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`)) return null;
   // task 165: about it AND good (CT.cardGood), else no card: the AI answer keeps the box

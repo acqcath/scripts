@@ -1,4 +1,4 @@
-# Task 142 (audit U11, shared.md 32): custom.css grew as append-only patches, a later `!important` rule overriding an
+# Task 142: custom.css grew as append-only patches, a later `!important` rule overriding an
 # earlier declaration of the SAME selector, so the earlier one could never apply. This finds those dead declarations:
 # same property, same selector text (nesting chain included), same @media/@supports context, and a later declaration
 # that wins (its !important >= the earlier one's). Same selector + same context = same elements and same specificity,

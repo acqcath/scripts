@@ -94,7 +94,7 @@ let gapAgain = false;
 // v353 (task 93, jank trace): from the page's DOM-change pass the gap is measured once per frame, in the frame's own
 // requestAnimationFrame (still before paint, so a changed gap never shows). Run in every pass it forced 2 whole-page
 // style recalcs per pass, and endless scroll's page going in runs ~3 passes (degoog redraws the sidebar's engine
-// panel each time): 5-6 forced recalcs = ~150-250 ms of a 330-550 ms frame on a phone-speed CPU (GATE v353).
+// panel each time): 5-6 forced recalcs = ~150-250 ms of a 330-550 ms frame on a phone-speed CPU.
 let gapRaf = 0;
 const gapSoon = () => {
   if (gapRaf) return;
@@ -329,7 +329,7 @@ const skel = (root) => {
     g.replaceChildren(...cards);
   }
 };
-// ===== Right expectations before anything loads (task 76; GATE.md v284) =====
+// ===== Right expectations before anything loads (task 76) =====
 // Per tab|phone/PC|word class (CT.predClass, from the search words only), this device keeps the last finals: m = a
 // meanings row came (0/1), top = the first result's offset in the list (px). The skeleton uses a value only when
 // CT.predPick finds PRED_RATE agreement; the search's report (page/04 spdSend -> /spd) carries predicted vs final, so

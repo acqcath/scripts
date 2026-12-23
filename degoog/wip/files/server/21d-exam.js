@@ -1,5 +1,5 @@
 // ----- server/21d-exam.js: task 170's card exam: does each kind of top-box card show when it must and stay away when it must not? -----
-// (GATE.md v410.) FIXED PUBLIC searches, never Alex's, run on the PC by degoog's own /api/search: idle-gated and tagged like
+// FIXED PUBLIC searches, never Alex's, run on the PC by degoog's own /api/search: idle-gated and tagged like
 // the m75 probe (never recorded or personalized). Each answer goes through smCard (the page's own card rules, CT.cardGood
 // included). Per kind: 6 searches where its card must show ("search|words the card's name holds", "/" between accepted
 // ones) and 4 look-alikes ("-search") where a card of that kind is wrong.

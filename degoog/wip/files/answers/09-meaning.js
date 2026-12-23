@@ -94,7 +94,7 @@ export const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
-// v232 (SNIPPETS Round 2 rule 1): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
+// v232 (SPEC.md Meanings): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
 // the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
 // search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
 // search on screen: its pill is marked; a search that is none of the row's pills gets no row (null).

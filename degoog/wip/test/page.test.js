@@ -247,7 +247,7 @@ test("page M4: a shaped answer fills the AI spot (same box), falls back to ai-su
 });
 
 // v188's glance formats test was removed in v282 (task 42): a search with no card now gets the streamed AI answer at
-// once (SNIPPETS 4.5 D4 = C), the page no longer asks /glance for its top box (model-filled cards: 1 in the v278 sample).
+// once (SPEC.md When it shows), the page no longer asks /glance for its top box (model-filled cards: 1 in the v278 sample).
 
 test("page M5: opening a result sends only its block kind (no address) for the learning log", async () => {
   const res = Array.from({ length: 4 }, (_, i) => ({ title: `Rust ownership explained clearly ${i + 1}`, url: `https://rs${i}.example.com/own-${i}`, snippet: "Ownership rules in Rust explained with examples." }));
@@ -508,7 +508,7 @@ test("the bottom folded row opens in place and folds back", async () => {
   expect(hidden()).toBe(2);
   expect(b.textContent).toContain("2 folded · off-topic");
 });
-// v199 (SNIPPETS.md 2026-12-05): while endless scroll can still load more (its "more" line is there) the row never
+// v199 (SPEC.md Results and folding): while endless scroll can still load more (its "more" line is there) the row never
 // shows; once degoog removes that line (no next page), it shows at the very bottom
 test("the folded row waits for endless scroll to run out", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
@@ -733,7 +733,7 @@ test("page: a definition card from '<word> def' stays the top box; no snippet sl
   r.win.close();
 });
 
-// Task 49 (SNIPPETS Round 2 rule 8): the snippet slot never loads forever. v282: the AI answer's long poll hangs =
+// Task 49 (SPEC.md AI answer): the snippet slot never loads forever. v282: the AI answer's long poll hangs =
 // by the slot's deadline the loading lines give way to "Couldn't write an answer yet. Load again" (never empty, never
 // loading on). Fails on v246 (the loading lines stay as long as the requests hang).
 test("page: the top box's loading lines end by a deadline when the server never answers", async () => {
@@ -918,7 +918,7 @@ test("page task 139: Discussions box only when asked; crossposts once", async ()
   expect(shown.length).toBe(0); // its twin left the list too
 });
 
-// v229 (DESIGN.md; Alex twice: "not finding them too helpful"): no Related searches row at all, whatever the worth
+// v229 (SPEC.md; Alex twice: "not finding them too helpful"): no Related searches row at all, whatever the worth
 test("page v229: no Related searches row, even when the server sends related searches", async () => {
   const ps = [0.99, 0.97, 0.95, 0.93, 0.9, 0.88, 0.86, 0.84];
   const res = ps.map((p, i) => ({ title: `Zorbel quandry guide part ${i + 1}`, url: `https://alpha${i}.com/zorbel-${i}`, snippet: "Zorbel quandry explained in plain words." }));
@@ -951,7 +951,7 @@ test("page v216: dictionary result on a non-definition search is dropped, not fo
   expect(a.errors.concat(b.errors)).toEqual([]);
 });
 
-// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): whole lines the card leaves empty show the next
+// v296 (task 72, SPEC.md The card, spare lines): whole lines the card leaves empty show the next
 // facts WITH their answers (server KP_SPARE, same item data), only values a shown result says, never a question; the
 // field the search or People also ask asks goes first; a tapped fact lights up its result. Fails on v295 (questions).
 test("task 72: spare card lines = facts with answers a result says, no question lines", async () => {
@@ -1449,7 +1449,7 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
   });
 }
 
-// task 175 (SNIPPETS 2026-12-22 "picture card"): a kind whose pictures passed the PC's probe (card data pk) gets the
+// task 175 (SPEC.md The picture card): a kind whose pictures passed the PC's probe (card data pk) gets the
 // picture card in the top box: picture frame left (PC thumbnail route only), name, quiet lines, scores, Watch (filled)
 // + Trailer from the results, 4 cast photos; a tap slides the other facts up. Not passed = today's card; no picture =
 // the same card without the left part. FAILS before task 175 (no picture card).

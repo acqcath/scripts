@@ -1,4 +1,4 @@
-// ----- server/21c-reads.js: task 162's reading test: can the bigger model read a search? (GATE.md v393) -----
+// ----- server/21c-reads.js: task 162's reading test: can the bigger model read a search? -----
 // Each candidate model, while it is up, reads RD_SET: FIXED PUBLIC searches, never Alex's, each with its right
 // reading beside it. It answers one line, "SEARCH | KIND | MEANING". Nothing here touches the search path.
 // Then every RD_EVERY-th search again at the front of the queue: a box answer is being written, it is cancelled (one slot:

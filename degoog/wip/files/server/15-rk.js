@@ -1,4 +1,4 @@
-// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207, GATE.md v207) -----
+// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207) -----
 // Alex (2026-12-07): "can u review that the rankings for shit are actually helpful". For every page-1 Web search the
 // result that best serves the search's intent is picked WITHOUT looking at any order (rkTarget):
 //   nav  = the search is a site's name (core navName, "asura scans" -> asurascans): that site's first result

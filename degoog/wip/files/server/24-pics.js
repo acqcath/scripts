@@ -1,5 +1,5 @@
 // ----- server/24-pics.js: task 175's picture card: where its pictures come from, and the probe that decides which kinds get it -----
-// (SNIPPETS 2026-12-22 "picture card".) Pictures, no key, no sign-up: the JSON-LD image of the result pages the product
+// (SPEC.md The picture card.) Pictures, no key, no sign-up: the JSON-LD image of the result pages the product
 // reader already fetches (server/04 qvFrom img -> ld.pic), album covers from the Cover Art Archive (Wikidata P436 =
 // the MusicBrainz release group), people, places and cast photos from Wikidata P18 (Wikimedia Commons). Every picture
 // goes to the phone through the PC's thumbnail route (degoog's signed image proxy, kept on disk by server/17), never

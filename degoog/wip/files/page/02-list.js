@@ -68,7 +68,7 @@ const tabPass = () => {
   const last = fresh[fresh.length - 1];
   if (low.length && low.length < fresh.length) { let at = last; for (const el of low) { if (el !== at) at.after(el); at = el; } }
 };
-// One folded row, at the very bottom (v199; SNIPPETS.md 2026-12-05, the user: "it would be at the bottom of the page
+// One folded row, at the very bottom (v199; SPEC.md Results and folding, the user: "it would be at the bottom of the page
 // and would only show if there were too few results"). Folded results (off-topic: ctUnrel; duplicates: ctDup) stay
 // hidden where they ranked; no row mid-list or per batch. The row "N folded · off-topic, duplicates" goes at the very
 // end once endless scroll truly ran out: on list tabs degoog removes its "more" line (.degoog-infinite,

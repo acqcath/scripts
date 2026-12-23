@@ -1,5 +1,5 @@
 // ----- page/09g-weather.js: weather card -----
-// ===== Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip) =====
+// ===== Weather card (Round 5 5.1.2, task 85; SPEC.md Category cards, Alex 2026-12-10: flat card, value size, hourly strip) =====
 // Head: the place in title size, source + time at the right. Value row: condition icon, the temperature in value size
 // (its unit is a button: °F/°C, kept per device), condition + feels like, today's high/low at the right. One line only
 // when rain or snow matters in the next 12 h. Hourly strip (PC 12 x 2 h, phone 8 x 3 h: both drawn, CSS picks), then

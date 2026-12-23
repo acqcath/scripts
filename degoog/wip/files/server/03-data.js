@@ -323,7 +323,7 @@ const KP_TYPES = [
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
-// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): per kind, the next facts people ask about a thing
+// v296 (task 72, SPEC.md The card, spare lines): per kind, the next facts people ask about a thing
 // that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
 // already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
 // card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
@@ -473,9 +473,9 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   return "";
 }).filter(Boolean).join(", ");
 const _kp = new Lru(1000);
-// v220 (NEXT task 21, GATE v220): how often each kind's fields get a value, per source (s = structured: Wikidata/
+// v220 (NEXT task 21): how often each kind's fields get a value, per source (s = structured: Wikidata/
 // Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
-// kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SNIPPETS REPLACED): a field filled rarely leaves its kind.
+// kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SPEC.md The card): a field filled rarely leaves its kind.
 export const FILL = { s: {}, a: {} };
 export const fillAdd = (src, kind, facts) => {
   if (!kind) return;

@@ -1,5 +1,5 @@
 // ----- page/09e-dict.js: dictionary card + its sound button -----
-// ===== Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word) =====
+// ===== Dictionary card (Round 5 5.1.9, task 85; SPEC.md Category cards 9: only when the search asks about the word) =====
 // Head: the word in title size, its IPA in meta grey, a play button (the sound is fetched only on that tap, through
 // this server), "Wiktionary" at the right. Meanings grouped by part of speech, grey numbers, the example in grey
 // under each; 2 a group, "More meanings" opens the rest in place (your tap: the card may grow then, never by itself).

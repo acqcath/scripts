@@ -294,8 +294,8 @@ const readQuery = () => {
   // v216 (task 17): one rule with the server (core dictAsk); a one-word search doesn't count as asking (v210)
   try { wantsDict = CT.dictAsk(new URL(href).searchParams.get("q") || ""); } catch { wantsDict = true; }
 };
-// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (v216, task 17; SNIPPETS.md
-// 2026-12-07). The server drops them already (server/11); this catches anything that reached the page another way
+// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (v216, task 17; SPEC.md
+// Dictionary-like things). The server drops them already (server/11); this catches anything that reached the page another way
 const junk = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a || wantsDict) return false;

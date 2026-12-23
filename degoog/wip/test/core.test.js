@@ -389,7 +389,7 @@ test("core v216: dictAsk / dictOff", () => {
   expect(C.dictOff("britannica beatles", "https://www.britannica.com/topic/the-Beatles", "The Beatles | History")).toBe(false);
 });
 
-// v229 (DESIGN.md): a card shows only when the search names its subject; one shared word is not naming it
+// v229 (SPEC.md): a card shows only when the search names its subject; one shared word is not naming it
 test("v229 namesIt: the search must name the card's thing", () => {
   expect(C.namesIt("wearing sports goggles uncomfy", "Intraocular pressure while wearing swimming goggles", "doi.org a study")).toBe(false);
   expect(C.namesIt("yamaha dbr10 specs", "Yamaha DBR10", "powered speaker")).toBe(true);
@@ -442,7 +442,7 @@ test("question frame: a result or PAA question sharing only why/is/it/called wit
   expect(relJudgeable("who are you who do you work for")).toBe(false);
 });
 
-// v282 (task 42, SNIPPETS 4.6): three answer sizes from the search words. Fails on v281 (no aiSize).
+// v282 (task 42, SPEC.md AI answer): three answer sizes from the search words. Fails on v281 (no aiSize).
 test("aiSize: Steps for how-tos, Short for facts, Medium for explanations, overviews and bare names", async () => {
   const C = await import("../files/core.js");
   const k = (q) => C.aiSize(q).k;

@@ -6,6 +6,7 @@ name must exist in its test file, and every module in files/server, files/page, 
 feature. A rename, a deleted test or a new module without an entry fails the run, so this file cannot drift.
 Format of the machine lines: `` `path :: text that must appear in that file` ``. Older notes lose to the code: if they
 disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
+How each feature must look and behave (Alex's decisions): SPEC.md.
 
 ## Results page
 

@@ -1,5 +1,5 @@
 // ----- server/20-llmp.js: what the model probes share (21b-samples.js, 21c-reads.js) -----
-// Task 95's probe (the 4B on llama.cpp vs HF, GATE.md v335) lived here and was retired in v393 (task 162): Alex dropped the
+// Task 95's probe (the 4B on llama.cpp vs HF) lived here and was retired in v393 (task 162): Alex dropped the
 // small model. Its file llm-probe-1.json stays: rec = 20 real box prompts ({q, results, size}: what aiwMsgs builds the
 // messages from), hf = the 4B's own measured row on them.
 const LLP_V = 1, LLP_N = 20, LLP_POLL = 30000;

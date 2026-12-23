@@ -257,7 +257,7 @@ test("M2b: sameMeaning = a re-search in other words (one's words inside the othe
 
 
 
-// v232 (SNIPPETS Round 2 rule 1, Alex 2026-12-08: "it should always be pill at the top", "no All", "the disambiguation
+// v232 (SPEC.md Meanings, Alex 2026-12-08: "it should always be pill at the top", "no All", "the disambiguation
 // is for the whole search", "default to first meaning"): one row, no "All" pill, the first meaning = the plain search and
 // marked, every other pill = the whole search with its qualifier, the same row marked on a switched search
 test("meanings row v232: no All pill, first meaning on by default, pills switch the whole search", () => {
@@ -406,7 +406,7 @@ test("v220: every card of a kind shows the same fields in the same order", () =>
   expect(A.ldGlance({ kind: "article", title: "x", facts: [["By", "a"], ["Published", "b"]], url: "https://x.com" }, "x")).toBe(null);
 });
 
-// v231 (NEXT task 41, SNIPPETS Round 2 rules 2, 3, 6, 10 + task 41(c); Alex 2026-12-08: "price? shouldnt that be
+// v231 (NEXT task 41, SPEC.md The card + task 41(c); Alex 2026-12-08: "price? shouldnt that be
 // included in product? can we get rid of redundancies"): one label per meaning, Price from the shops when no maker
 // page (a range when they disagree), and no fact the name line already says. Fails on v230 (List price/Launch price,
 // Running time, Developer, Founders, Built rows; store prices dropped; "Made by Yamaha" on a Yamaha card).
@@ -516,7 +516,7 @@ test("task 76: the skeleton's prediction is local, from the words only, and says
   expect(A.predPick([...Array(30).fill(0), ...Array(20).fill(1)])).toBe(1);
 });
 
-// v282 (task 42, SNIPPETS 4.5 D1): the card row the search asks for is found from the words (label, other names, or
+// v282 (task 42, SPEC.md The card): the card row the search asks for is found from the words (label, other names, or
 // the question); a bare name asks for none. Fails on v281 (no askedField).
 test("askedField: the asked row is the one the search names or asks for", () => {
   expect(A.askedField("golden gate bridge height", "Height")).toBe(true);
@@ -541,7 +541,7 @@ test("prodCompare (v286): two products from their own pages, shared fields only,
   expect(A.prodCompare(a, g("Z", [["Price", "$1"]]))).toBe(null);
 });
 
-// v288 (task 24 step 2, GATE v223 data: "lyrics" follows 22/24 song names): the song card's one action is Lyrics, aimed
+// v288 (task 24 step 2, autocomplete data: "lyrics" follows 22/24 song names): the song card's one action is Lyrics, aimed
 // at the song's own lyrics page in the results only; nothing usable = the usual action
 test("songAct v288: a song card's Lyrics action targets the song's lyrics page in the results", () => {
   const res = [

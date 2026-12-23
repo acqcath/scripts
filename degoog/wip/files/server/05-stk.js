@@ -1,5 +1,5 @@
 // ----- server/05-stk.js: stock / index / crypto card data (Round 5 5.1.1, task 85): name -> symbol on this server, Yahoo chart -----
-// SNIPPETS.md Round 5 5.1.1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
+// SPEC.md Category cards 1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
 // Nasdaq Trader's symbol directory (every US-listed security, no key, downloaded once and kept a week in the data
 // dir), indices and coins from the short lists below. Only the symbol goes to Yahoo's chart JSON (no key, like ESPN).
 // Replies cached 60 s while the market trades, 15 min otherwise; the last one stays as the answer (its own time) when
