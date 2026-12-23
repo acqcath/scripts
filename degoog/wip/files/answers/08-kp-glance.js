@@ -375,7 +375,7 @@ export const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: kp.p18 && kp.photo ? kp.photo : "" };
+  return { kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, ...(Array.isArray(kp.cast) && kp.cast.length ? { cast: kp.cast.slice(0, 4) } : {}), link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: (kp.p18 || kp.cover) && kp.photo ? kp.photo : "" }; // task 175: cover = the Cover Art Archive's album cover
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -408,6 +408,66 @@ export const ldGlance = (d, q) => {
   if (facts.length < 2) return null;
   let host = ""; try { host = new URL(d.url).hostname.replace(/^www\./, ""); } catch {}
   const ok = /^https?:\/\//.test(d.url || "");
-  return { name: d.title, what: LD_WHAT[kind], kind, facts, act: ok ? { t: "Open", u: d.url } : null, src: ok ? { t: host, u: d.url } : null, link: ok ? d.url : "" };
+  return { name: d.title, what: LD_WHAT[kind], kind, facts, ...(d.pic ? { pic: d.pic } : {}), act: ok ? { t: "Open", u: d.url } : null, src: ok ? { t: host, u: d.url } : null, link: ok ? d.url : "" };
 };
 
+
+// ----- task 175 (SNIPPETS 2026-12-22 "picture card"): the familiar Google/Apple card with a picture on the left -----
+// One layout for film, show, album, song, book, game, person, place (and a business with an address), product: the
+// picture (poster 2:3; album, place, product, person square), the name, one or two quiet lines, a film's scores, two pill
+// buttons (only links the results really hold, or Directions/Call for a place), a film/show's 4 cast photos; tapping it
+// slides the other facts up in a sheet. A kind gets it only once the PC's picture probe found a right picture for at
+// least 60% of its fixed searches (server/24-pics pcOn -> the card data's `pk`); every other kind keeps today's card.
+// No picture = the same card without the left part.
+export const PIC_KINDS = ["film", "show", "album", "song", "book", "game", "person", "place", "business", "product"];
+export const PIC_GROUP = { business: "place" }; // a business is judged with the places
+export const picShape = (k) => (["film", "show", "book", "game"].includes(k) ? "tall" : "sq");
+export const picOn = (kind, pk) => PIC_KINDS.includes(kind) && Array.isArray(pk) && pk.includes(PIC_GROUP[kind] || kind);
+const picYear = (v) => { const m = /\b(1[89]\d\d|2[01]\d\d)\b/.exec(String(v || "")); return m ? m[1] : ""; };
+// "8.1 IMDb · 93% RT · 74 Metacritic" -> [{n: "8.1", t: "IMDb"}, ...]
+export const picScores = (v) => String(v || "").split(" · ").map((x) => /^(\S+)\s+(.+)$/.exec(x.trim())).filter(Boolean).map((m) => ({ n: m[1], t: m[2] })).slice(0, 3);
+// The one or two quiet lines under the name, by kind, and the facts they used (the sheet shows the rest)
+const PIC_LINE = {
+  film: [(f) => ["Film", picYear(f.Released), f.Length], ["Director"]], show: [(f) => ["TV series", picYear(f["First aired"]), f.Seasons ? `${f.Seasons} seasons` : ""], ["Network"]],
+  album: [(f) => ["Album", picYear(f.Released)], ["Artist"]], song: [(f) => ["Song", picYear(f.Released), f.Length], ["Artist"]],
+  book: [(f) => ["Book", picYear(f.Published)], ["Author"]], game: [(f) => ["Video game", picYear(f.Released)], ["Made by"]],
+  person: [(f, g) => [g.what], [(x) => x.Born && `Born ${x.Born}`]], place: [(f, g) => [g.what], ["Country"]], business: [(f, g) => [g.what], ["Hours"]], product: [(f, g) => [g.what], ["Price"]],
+};
+const PIC_USED = { film: ["Released", "Length", "Director", "Ratings"], show: ["First aired", "Seasons", "Network"], album: ["Released", "Artist"], song: ["Released", "Length", "Artist"], book: ["Published", "Author"], game: ["Released", "Made by"], person: ["Born"], place: ["Country"], business: ["Hours"], product: ["Price"] };
+export const picLines = (g) => {
+  const f = Object.fromEntries((g.facts || []).map((x) => [x.k, String(x.v)])), d = PIC_LINE[g.kind];
+  if (!d) return { lines: [], rest: [...(g.facts || []), ...(Array.isArray(g.more) ? g.more : [])] };
+  const one = d[0](f, g).filter(Boolean).join(" · "), two = d[1].map((k) => (typeof k === "function" ? k(f) : f[k])).find(Boolean) || "";
+  const used = new Set(PIC_USED[g.kind]);
+  const rest = (g.facts || []).filter((x) => !used.has(x.k));
+  for (const m of Array.isArray(g.more) ? g.more : []) if (m && m.k && m.v && !rest.some((x) => x.k === m.k) && !used.has(m.k)) rest.push(m); // the card's spare facts (Starring, Written by...)
+  return { lines: [one, two].filter(Boolean), open: g.kind === "business" && !!two, rest };
+};
+// The two pill buttons. Film/show: Watch (a streaming result naming it) + Trailer (a video result naming it and
+// "trailer"); album/song: Spotify + Apple Music results naming it (and its artist); place/business: Directions (Apple
+// Maps) + Call (its phone); anything else: its own action. A link the results don't hold is simply not a button.
+const PIC_VIDEO = /(?:^|\.)(?:youtube\.com|youtu\.be|vimeo\.com)$/;
+export const picButtons = (g, res) => {
+  const out = [], f = Object.fromEntries((g.facts || []).map((x) => [x.k, String(x.v)]));
+  if (g.kind === "film" || g.kind === "show") {
+    const w = svcLinks("film", g.name, res)[0];
+    if (w) out.push({ t: "Watch", u: w.u, s: w.t });
+    const nw = lyWords(String(g.name || "").replace(/\s*\([^)]*\)\s*$/, ""));
+    const tr = (res || []).find((r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch { return false; } const have = new Set(lyWords(r.title || "")); return PIC_VIDEO.test(h) && have.has("trailer") && nw.length && nw.every((x) => have.has(x)); });
+    if (tr) out.push({ t: "Trailer", u: tr.url });
+  } else if (g.kind === "album" || g.kind === "song") {
+    for (const s of svcLinks("song", g.name, res, f.Artist)) if (s.t === "Spotify" || s.t === "Apple Music") out.push({ t: s.t, u: s.u });
+    if (g.act && g.act.fix && /^https?:\/\//.test(g.act.u)) out.push({ t: g.act.t, u: g.act.u }); // a song's Lyrics page among the results
+  } else if (g.kind === "place" || g.kind === "business") {
+    out.push({ t: "Directions", u: `https://maps.apple.com/?q=${encodeURIComponent([g.name, f.Address].filter(Boolean).join(", "))}` });
+    const tel = String(f.Phone || "").replace(/[^\d+]/g, "");
+    if (tel.length >= 6) out.push({ t: "Call", u: `tel:${tel}` });
+  } else if (g.act && /^https?:\/\//.test(g.act.u)) out.push({ t: g.act.t, u: g.act.u });
+  return out.slice(0, 2);
+};
+// A Wikidata card with no picture of its own takes the top page's JSON-LD picture of the same thing (same name words)
+export const picFill = (g, ld) => {
+  if (!g || g.pic || !ld || !ld.pic || !ld.title) return g;
+  const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
+  return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
+};
