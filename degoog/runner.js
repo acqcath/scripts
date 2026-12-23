@@ -96,7 +96,7 @@ export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = 
     if (dep.length) { why[t.id] = `after ${dep.join(", ")}`; continue; }
     if (t.when && !met(feed, t)) { why[t.id] = `waits for ${t.when}`; continue; }
     if (paused) { why[t.id] = "paused"; continue; }
-    if (hold > now) { why[t.id] = "on hold"; continue; }
+    if (hold > now && t.kind !== "run") { why[t.id] = "on hold"; continue; } // a script uses no Claude: a usage limit never stops it
     if (areas.has(t.area) || areas.has("all") || (t.area === "all" && areas.size)) { why[t.id] = `${t.area} is busy`; continue; }
     if (free <= 0) { why[t.id] = "next in line"; continue; }
     start.push(t); areas.add(t.area); free--;
@@ -115,16 +115,17 @@ export const times = ({ tasks, log, now, hold, feed, slots = cfg.slots }) => {
     if (s.st === "running") { const end = s.at + len; out[t.id] = { start: s.at, end: Math.max(end, now + MIN), late: end < now ? end : 0 }; run.push({ t, end: out[t.id].end }); }
     else if (s.st === "new" || s.st === "held") { if (!t.when || met(feed, t)) wait.push({ t, len }); }
   }
-  let clock = Math.max(now, hold || 0);
+  let clock = now;
   for (let guard = 0; wait.length && guard < 500; guard++) {
     for (const r of [...run]) if (r.end <= clock) { run.splice(run.indexOf(r), 1); done.add(r.t.id); }
     for (const w of [...wait]) {
+      if (clock < (hold || 0) && w.t.kind !== "run") continue;
       const areas = run.map((r) => r.t.area);
       if (run.length >= slots || areas.includes(w.t.area) || areas.includes("all") || (w.t.area === "all" && areas.length) || w.t.after.some((a) => !done.has(a))) continue;
       out[w.t.id] = { start: clock, end: clock + w.len }; run.push({ t: w.t, end: clock + w.len }); wait.splice(wait.indexOf(w), 1);
     }
-    if (!run.length) break;
-    clock = Math.min(...run.map((r) => r.end));
+    if (!run.length && !(hold > clock)) break;
+    clock = Math.min(...run.map((r) => r.end), hold > clock ? hold : Infinity);
   }
   return out;
 };
@@ -481,7 +482,7 @@ const loop = async () => {
       const busy = p.start.length + orphan.length > 0 && gaming();
       if (sawBusy === null) sawBusy = !!s.log.filter((r) => r.k === "pc").at(-1)?.busy;
       if (busy !== sawBusy) { q.log({ t: now, k: "pc", id: "pc", busy }); sawBusy = busy; } // so `?` can say why nothing starts
-      const start = busy ? [] : hold > now ? [] : [...orphan, ...p.start];
+      const start = busy ? [] : [...orphan.filter((t) => hold <= now || t.kind === "run"), ...p.start];
       const fresh = start.filter((t) => !orphan.includes(t));
       if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet", ...(t.local ? { title: t.title, min: t.min } : {}) })));
       for (const t of start) {
@@ -624,7 +625,7 @@ const main = async ([cmd, ...a]) => {
     fs.rmSync(q.dir, { recursive: true, force: true }); return "queue branch made";
   }
   if (cmd === "status") {
-    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.k === "end").at(-1), out = status({ ...s, now: Date.now(), feed: f, hold: held?.until || 0, holdWhy: held?.why });
+    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.until > Date.now()).at(-1), out = status({ ...s, now: Date.now(), feed: f, hold: held?.until || 0, holdWhy: held?.why });
     if (!a.includes("--peek")) q.push("seen", (d) => fs.writeFileSync(path.join(d, "seen"), String(Date.now())));
     return out;
   }
