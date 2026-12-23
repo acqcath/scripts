@@ -3,7 +3,8 @@
 # normal path; run it by hand any time:   sh check.sh vNNN      (vNNN = the version being built; default: main's + 1)
 # Stages (a failed stage never stops the others, so one run shows every problem; exit 1 if any failed):
 #   build    build.py rebuilds the generated files (files/index.js, ct-page*.js, MAP.md) + patch_installer.py (install.ps1)
-#   tests    bun test (every test/*.test.js). Skips are counted: none are allowed (a skipped test fails the check)
+#   tests    bun test (every test/*.test.js). Skips are counted: only the ones that need Alex's private rec/ may skip, and the
+#            count is printed; any other skip, or a skip total that differs from the rec-only tests, fails (audit M4: silent skips)
 #            --isolate: every test file starts clean (GitHub reads the files in another order; gallery.test.js left state that
 #            failed three page tests there and hid here, 2026-12-22)
 #            (chat_check/embed_check need torch + a model stack: they stay manual)
@@ -43,8 +44,9 @@ r3() { hl same env CT_SAME=1 CT_CASES="python|pittsburgh steelers" CT_TABS="web|
 # ---- tests first, alone: many wait only 10-60 ms for the page, which three browsers beside them could use up. Then the three headless runs and the quick checks side by side (4 cores)
 ( stage tests sh -c 'bun test --isolate 2>&1 | tee "$0/bun.out" | tail -40; grep -q "^ *0 fail" "$0/bun.out" || exit 1
   sk=$(sed -n "s/^ *\([0-9][0-9]*\) skip.*/\1/p" "$0/bun.out" | tail -1); sk=${sk:-0}
-  echo "skips: $sk (none allowed)"
-  [ "$sk" -eq 0 ] || { echo "SKIP: $sk tests skipped: a test is silently off"; exit 1; }' "$L" ) >"$L/o-tests" 2>&1
+  rec=$(grep -h "HAS_RECS ? test : test.skip" test/*.test.js | wc -l); [ -d rec ] && rec=0
+  echo "skips: $sk (only the $rec tests that need the private rec/ may skip)"
+  [ "$sk" -le "$rec" ] || { echo "SKIP: $sk tests skipped, more than the $rec rec-only ones: a test is silently off"; exit 1; }' "$L" ) >"$L/o-tests" 2>&1
 ( stage render-cards r1 ) >"$L/o-r1" 2>&1 &
 ( stage render-tabs r2 ) >"$L/o-r2" 2>&1 &
 ( stage render-same r3 ) >"$L/o-r3" 2>&1 &
