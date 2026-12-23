@@ -1778,8 +1778,9 @@ const KP_TYPES = [
   // v220 (NEXT task 21: same fields for every card of a kind): TV series were "films" (Released/Director/Running
   // time, which series rarely have, so each showed a different leftover); a show's own fields
   ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
-  // v231 (task 41(c)): apps, programs and programming languages are one kind, software
-  ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
+  // v231 (task 41(c)): apps, programs and programming languages are one kind, software (task 176: + software library,
+  // so "JavaScript library" items like Lodash reach it by the subclass walk)
+  ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616", "Q188860"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
   // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
   // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
   // effects, best-ranked first, labelled as what they are)
@@ -1823,14 +1824,25 @@ const kpRows = (cl, defs) => {
 // Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
 // types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
 const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
+// Task 176 (card exam probe.m165: medication 0/6 and software/repo/package mostly no card): Wikidata types most medicines
+// "chemical compound" / "group of stereoisomers" (ibuprofen, metformin...) and most open programs only "free software" /
+// "open-source software" (Neovim, Ollama, LibreOffice, Pi-hole...), none of them a card kind, so those got no card at all.
+// Asked last, after the subclass walk (a specific type wins: a free game stays a game): an ATC code (P267) is given to medicines only; the
+// licence-kind types are software.
+const KP_SOFT_LATE = ["Q341", "Q1130645", "Q506883"];
+const kpLate = (p31, cl) => (cl.P267 ? KP_TYPES.find(([k]) => k === "medication") : p31.some((x) => KP_SOFT_LATE.includes(x)) ? KP_TYPES.find(([k]) => k === "software") : null) || null;
+// ...and such a medicine's own description is that chemistry class ("chemical compound"): it says "medication" instead,
+// the word its card is shown as and that drug pages say (kpAgree looks for a description word in the results)
+const kpDesc = (type, d) => (type === "medication" && /^(?:chemical compound|group of stereoisomers|type of chemical entity|chemical substance|pharmaceutical compound)$/i.test(String(d).trim()) ? "medication" : d);
 const KP_ORDER = ["Price", "Released", "Made by", "Processor", "Graphics", "Memory", "Storage", "Display", "Battery", "Camera", "OS", "Engine", "Weight"];
 // entity JSON (wbgetentities) -> {type, rows: [{k, prop, vals: [wdValue...], max}], image, title}
 // up: {P31 value: its own "subclass of" (P279) values}, asked only when no P31 value is a known type
 // (Golden Gate Bridge is a "suspension bridge", which is a subclass of "bridge")
-export const kpPlan = (ent, up = {}) => {
+export const kpPlan = (ent, up0) => {
+  const up = up0 || {};
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
-  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y))));
+  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))) || (up0 ? kpLate(p31, cl) : null); // after the subclass walk (kpCard passes up)
   const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
   const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
@@ -2048,7 +2060,7 @@ const kpCard = async (h, ent) => {
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
     if (!plan.type) facts = more = [];
     try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
-    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? pcUrl(photo) : "", p18: !!plan.image, ...(photo && plan.mb && photo === caaUrl(plan.mb) ? { cover: true } : {}), ...(cast && cast.length ? { cast } : {}), ...(hosts.length ? { hosts } : {}) };
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: kpDesc(plan.type, h.description || (sj && sj.description) || ""), extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? pcUrl(photo) : "", p18: !!plan.image, ...(photo && plan.mb && photo === caaUrl(plan.mb) ? { cover: true } : {}), ...(cast && cast.length ? { cast } : {}), ...(hosts.length ? { hosts } : {}) };
   }
   return v;
 };
@@ -9315,6 +9327,7 @@ export const smLeft = (m) => { smLoad(); return smReady() ? smAsks().filter(([q,
 // ----- the card the page would show for this answer -----
 // The page's own rules, on data (page/10 kpPass, vsPass, productPass): change them there, change them here.
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
+// o.lost (task 176): why no card at all, the first step that dropped the name's card (the exam's "none" rows)
 export const smCard = (q, results, kp0, prod, vs, o = {}) => {
   const good = (g) => { const why = cardGood(g, q, "", o.off); if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
   const rs = (results || []).filter((r) => r && r.url), urls = rs.map((r) => r.url), text = rs.map((r) => `${stripT(r.title || "")} ${stripT(r.snippet || "")}`);
@@ -9324,26 +9337,31 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
     const c = vs && vs[0] && vs[1] ? kpCompare(vs[0], vs[1]) : null;
     return c && vs.every((k) => kpAgree(k, top5, "")) ? { from: "vs", kind: c.kind, name: `${c.cols[0]} vs ${c.cols[1]}`, what: c.kind, facts: c.rows.map(([k, x, y]) => [k, `${c.cols[0]}: ${x}; ${c.cols[1]}: ${y}`]) } : null;
   }
+  const lose = (w) => { if (!o.lost) o.lost = w; return null; };
   const kpg = (() => {
-    if (!kp0) return null;
+    if (!kp0) return lose("no data");
     const cards = { ...(kp0.cards || {}) };
     if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
     const chips = kp0.alts ? meaningSwitch(q, kp0.alts, text, kp0.ms) : null, row = chips && meaningRow(chips, q, q), best = row ? row[0] : null;
     let kp = best ? cards[best.id] || null : kp0, ok = !!(kp && kp.title && kp.name && kpMatch(kp.title, urls, kp.hosts, kp.desc).ok);
     const r0 = kp0.res;
     if (!ok && r0 && r0.title && r0.name && namesIt(q, r0.name, "") && kpMatch(r0.title, urls, r0.hosts, r0.desc).ok) kp = r0;
-    if (!kp || !kp.title || !kp.name || !cardKind(kp.type)) return null;
+    if (!kp || !kp.title || !kp.name) return lose("no data");
+    if (!cardKind(kp.type)) return lose("no kind");
     const song = kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || ""), shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
     const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : kpAgree(kp, top5, q));
-    if (!agree || !namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return null;
+    if (!agree) return lose(shared ? "meaning" : "results disagree");
+    if (!namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return lose("not named");
     const g = pcFill(kpGlance(kp, q, []), prod && prod.ld); // task 175: a page's picture of the same thing
     return good(g) ? g : null; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);
   if (kpc) return kpc;
-  if (shapeOf(q) || filterSite(q)) return null; // productPass: a search of its own shape (recipe, site...) has no such card
+  if (shapeOf(q) || filterSite(q)) return lose("own shape"); // productPass: a search of its own shape (recipe, site...) has no such card
   const j = prod || {}, p = j.src && j.src.name ? srcGlance(j.src, q) : prodShow(j.v) ? prodGlance(j.v, q) : j.ld ? ldGlance(j.ld, q) : null;
-  return p && namesIt(q, p.name, `${p.link || ""} ${p.what || ""}`) && good(p) ? out(j.src && j.src.name ? "src" : prodShow(j.v) ? "product" : "ld", p) : null;
+  const pw = !p ? "no page data" : !namesIt(q, p.name, `${p.link || ""} ${p.what || ""}`) ? "page card not named" : "";
+  if (pw) { o.lost = o.lost ? `${o.lost}/${pw}` : pw; return null; }
+  return good(p) ? out(j.src && j.src.name ? "src" : prodShow(j.v) ? "product" : "ld", p) : null;
 };
 // one public search on the PC, with the data its card is made from (task 170's exam uses it too)
 export const smLook = async (q) => {
@@ -9818,15 +9836,17 @@ export const rdOut = () => { rdLoad(); return L134_MODELS.filter((M) => rdFull(M
 // included). Per kind: 6 searches where its card must show ("search|words the card's name holds", "/" between accepted
 // ones) and 4 look-alikes ("-search") where a card of that kind is wrong.
 // A result, one code per row: "s" the right thing's card showed (another kind's card of the same thing too: "o:film"),
-// "a:no Price" the right card was not good enough, so the AI keeps the box (cardGood's why), "m" no card, "w:song" a WRONG
+// "a:no Price" the right card was not good enough, so the AI keeps the box (cardGood's why), "m" no card ("m:no kind": the
+// step that dropped it, smCard o.lost, task 176), "w:song" a WRONG
 // card of that kind showed (on a look-alike, or about another thing), "-" none, as it should be, "x" the search itself failed.
 // OFF: a kind with a wrong show gets no card (the AI keeps the box) until its rows are run again without one: cxOff goes to
 // the page with the card data (kp.off / prod.off) and to smCard. A low must-show rate alone never turns a kind off: the
 // cards that do pass are right and good, and a slow Wikidata or an engine that is down would take them all away; those
 // kinds are named on the feed (`low`) to be fixed at their source.
 // Each kind is run again after CX_WEEK, one that had a wrong show after CX_DAY. Saved in counters.json (key cx), by row number.
-// Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
-const CX_V = 1, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
+// CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
+const CX_V = 2, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -10051,16 +10071,17 @@ export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWro
 export const cxSend = (d) => { const off = d ? cxOff() : [], pk = d ? pcOn() : []; return off.length || pk.length ? { ...d, ...(off.length ? { off } : {}), ...(pk.length ? { pk } : {}) } : d; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
-export const cxCode = (kind, row, card, held) => {
+export const cxCode = (kind, row, card, held, lost = "") => {
   const names = (n) => { const w = ` ${txtWords(n).join(" ")} `; return row.want.some((x) => w.includes(` ${txtWords(x).join(" ")} `)); };
   if (!row.want) return card && card.kind === kind ? `w:${kind}` : "-";
   if (card) return !names(card.name) ? `w:${card.kind}` : card.kind === kind ? "s" : `o:${card.kind}`;
   const h = (held || []).filter((x) => names(x.name)), y = h.find((x) => x.kind === kind) || h[0];
-  return y ? `a:${y.why}` : "m";
+  return y ? `a:${y.why}` : lost ? `m:${lost}` : "m";
 };
 const cxOne = async (kind, row) => {
-  const { all, kp, prod, vs } = await (CX_SEARCH || smLook)(row.q), held = [];
-  return cxCode(kind, row, smCard(row.q, all, kp, prod, vs, { held }), held);
+  const { all, kp, prod, vs } = await (CX_SEARCH || smLook)(row.q), held = [], o = { held };
+  const card = smCard(row.q, all, kp, prod, vs, o);
+  return cxCode(kind, row, card, held, o.lost);
 };
 const cxDue = (now) => Object.keys(CX_SET).filter((k) => { const x = cxOf(k); return x.n.length || now - x.at >= (cxWrong(x.r).length ? CX_DAY : CX_WEEK); });
 export const cxRun = async (now = Date.now) => {
@@ -10089,18 +10110,20 @@ export const cxRun = async (now = Date.now) => {
 // the first full run, for the done-by time
 export const cxProg = () => { const ks = Object.keys(CX_SET), d = (k) => { const x = CXR.k[k]; return !x ? 0 : x.r.length ? CX_SET[k].length : x.n.length; }; return [ks.reduce((a, k) => a + d(k), 0), ks.reduce((a, k) => a + CX_SET[k].length, 0)]; };
 export const cxStatus = () => {
-  const [d, n] = cxProg(), ai = {}, ks = {}, low = [], bad = [];
+  const [d, n] = cxProg(), ai = {}, none = {}, ks = {}, low = [], bad = [];
   for (const [k, rows] of Object.entries(CX_SET)) {
     const r = (CXR.k[k] || {}).r || [];
     if (!r.length) continue;
     const must = r.filter((c, i) => rows[i] && rows[i].want && c !== "x"), look = r.filter((c, i) => rows[i] && !rows[i].want && c !== "x");
     const other = must.filter((c) => c.startsWith("o:")).length, show = must.filter((c) => c === "s").length, held = must.filter((c) => c.startsWith("a:"));
     for (const c of held) { const o = ai[k] || (ai[k] = {}), w = c.slice(2); o[w] = (o[w] || 0) + 1; }
-    ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${must.filter((c) => c === "m").length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
+    const miss = must.filter((c) => c === "m" || c.startsWith("m:"));
+    for (const c of miss) { const o = none[k] || (none[k] = {}), w = c.slice(2) || "?"; o[w] = (o[w] || 0) + 1; }
+    ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${miss.length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
     if (must.length && (show + other) * 2 < must.length) low.push(k);
     r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); });
   }
-  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, k: ks, bad, ...(CX_ERR ? { err: CX_ERR } : {}) };
+  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, ...(CX_ERR ? { err: CX_ERR } : {}) };
 };
 // ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? (GATE.md v409) -----
 // Why: "each pill shows only its own, the rest in an Other pill" needs a margin measured on real results with the PC's

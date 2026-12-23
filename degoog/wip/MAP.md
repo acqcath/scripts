@@ -36,7 +36,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (669 lines)
+## server/03-data.js (681 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -74,28 +74,30 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `semStart` :277
   - `cmuFor` :279
 - **Knowledge panel data (Wikidata + Wikipedia), server part** :299
-  - `kpRows` :343
-  - `kpPlan` :360
-  - `ibDate` :382
-  - `ibTpl` :388
-  - `ibClean` :401
-  - `kpInfobox` :411
-  - `hostOf` :440
-  - `kpText` :443
-  - `fillAdd` :468
-  - `fillStatus` :475
-  - `fdaUrl` :485
-  - `fdaStr` :490
-  - `fdaSide` :491
-  - `fdaPurpose` :504
-  - `fdaFacts` :509
-  - `kpCard` :523
-  - `kpById` :586
-  - `kpSeed` :600
-  - `kpPeek` :601
-  - `kpFor` :609
-  - `kpByTitle` :622
-  - `kpRun` :636
+  - `kpRows` :344
+  - `kpLate` :363
+  - `kpDesc` :366
+  - `kpPlan` :371
+  - `ibDate` :394
+  - `ibTpl` :400
+  - `ibClean` :413
+  - `kpInfobox` :423
+  - `hostOf` :452
+  - `kpText` :455
+  - `fillAdd` :480
+  - `fillStatus` :487
+  - `fdaUrl` :497
+  - `fdaStr` :502
+  - `fdaSide` :503
+  - `fdaPurpose` :516
+  - `fdaFacts` :521
+  - `kpCard` :535
+  - `kpById` :598
+  - `kpSeed` :612
+  - `kpPeek` :613
+  - `kpFor` :621
+  - `kpByTitle` :634
+  - `kpRun` :648
 
 ## server/04-pages.js (520 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -885,7 +887,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `l134Say` :132
   - `l134Status` :160
 
-## server/21b-samples.js (205 lines)
+## server/21b-samples.js (211 lines)
   - `_smSet` :25
   - `smFile` :26
   - `smLoad` :27
@@ -894,22 +896,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smAsks` :36
   - `smHas` :37
   - `smLeft` :39
-  - `smCard` :44
-  - `smLook` :75
-  - `smOne` :88
-  - `smCapture` :97
-  - `smFacts` :115
-  - `smMsgs` :116
-  - `smDrops` :123
-  - `smPut` :128
-  - `smModel` :135
-  - `smBase` :151
-  - `smCount` :171
-  - `smFull` :172
-  - `smState` :174
-  - `smStatus` :180
-  - `smParts` :185
-  - `smPost` :192
+  - `smCard` :45
+  - `smLook` :81
+  - `smOne` :94
+  - `smCapture` :103
+  - `smFacts` :121
+  - `smMsgs` :122
+  - `smDrops` :129
+  - `smPut` :134
+  - `smModel` :141
+  - `smBase` :157
+  - `smCount` :177
+  - `smFull` :178
+  - `smState` :180
+  - `smStatus` :186
+  - `smParts` :191
+  - `smPost` :198
 
 ## server/21c-reads.js (337 lines)
   - `rdParse` :224
@@ -935,21 +937,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdProg` :334
   - `rdOut` :336
 
-## server/21d-exam.js (291 lines)
-  - `cxParse` :216
-  - `_cxSet` :228
-  - `cxSnap` :229
-  - `cxPut` :230
-  - `cxOf` :231
-  - `cxWrong` :232
-  - `cxOff` :234
-  - `cxSend` :237
-  - `cxCode` :240
-  - `cxOne` :247
-  - `cxDue` :251
-  - `cxRun` :252
-  - `cxProg` :276
-  - `cxStatus` :277
+## server/21d-exam.js (296 lines)
+  - `cxParse` :218
+  - `_cxSet` :230
+  - `cxSnap` :231
+  - `cxPut` :232
+  - `cxOf` :233
+  - `cxWrong` :234
+  - `cxOff` :236
+  - `cxSend` :239
+  - `cxCode` :242
+  - `cxOne` :249
+  - `cxDue` :254
+  - `cxRun` :255
+  - `cxProg` :279
+  - `cxStatus` :280
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
