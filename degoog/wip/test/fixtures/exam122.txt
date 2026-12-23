@@ -1,7 +1,7 @@
 # The 122 exam searches of RESEARCH.md "The Exam" (task 181), one per line: N. search | must show | must not show
 # (one field may hold several, "/" or "," between them, as RESEARCH.md writes them; "x first" = the first result is that site).
-# Read by the recorder (build.py builds this file into index.js: server/21e-examrec.js) and task 174. Public searches only, never Alex's.
-# test/examrec.test.js checks every row here is the RESEARCH.md row word for word.
+# Read by the recorder (server/21e-examrec.js holds a copy, EXAM_TEXT) and task 174. Public searches only, never Alex's.
+# test/examrec.test.js checks every row here is the RESEARCH.md row word for word, and the copy the same.
 
 ## exact words, phrases, codes
 1. broad beans eleonora tamar organics | eleonora

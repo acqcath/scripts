@@ -1,6 +1,6 @@
 // ----- server/21e-examrec.js: task 181: record the 122 exam searches' real results on the PC, for task 174 -----
 // Task 174 (fold results that break the search, and a second try) can only be judged on real results. The 122 public
-// searches of RESEARCH.md "The Exam" (test/fixtures/exam122.txt, built in by build.py as EXAM_TEXT; never Alex's) are asked
+// searches of RESEARCH.md "The Exam" (test/fixtures/exam122.txt, copied below as EXAM_TEXT and held to it by the test; never Alex's) are asked
 // like task 170's card exam (21d-exam.js): through degoog's own /api/search, one at a time (never two asks at once to an
 // engine), only while degoog is idle (prIdle), PROBE_GAP (90 s) apart, each tagged by probeMark (never counted in the real
 // searches' numbers, never recorded or personalized). It rides the eval's wakes after the card exam (16-probe probeKick).
@@ -17,9 +17,134 @@ export const exParse = (t) => String(t || "").split("\n").map((l) => l.trim().ma
   const [q, must = "", not = ""] = m[2].split("|").map((x) => x.trim());
   return { i: Number(m[1]), q, must, not };
 });
-export let EX_ROWS = exParse(typeof EXAM_TEXT === "string" ? EXAM_TEXT : "");
+// the rows of test/fixtures/exam122.txt, word for word (test/examrec.test.js holds both to RESEARCH.md)
+const EXAM_TEXT = `
+1. broad beans eleonora tamar organics | eleonora
+2. raspberry pi 5 "undervoltage detected" nvme | undervoltage
+3. "i luv argu" | i luv argu / says none
+4. "the mitochondria is the powerhouse of the cell" origin | powerhouse of the cell
+5. AR05CA-LF datasheet | AR05CA
+6. MS3015S20-27SZ connector | 20-27SZ
+7. 3c0614109aj abs module | 3c0614109aj
+8. LM317T pinout | LM317T
+9. 0x80070057 windows update | 0x80070057
+10. TypeError: 'NoneType' object is not subscriptable json.loads | NoneType, subscriptable
+11. ERESOLVE unable to resolve dependency tree npm | ERESOLVE
+12. WH-1000XM5 replacement ear pads | XM5
+13. Cardone 22242 | 22242
+14. RFC 9110 section 15.5 | 9110
+15. F# pattern matching | F#
+16. what does ?? mean in javascript | nullish
+17. => meaning php | arrow
+18. -webkit-overflow-scrolling | overflow-scrolling
+19. C++ std::span vs string_view | span
+20. .NET 9 breaking changes | .NET 9
+21. c# record vs class | record
+22. git rebase --onto example | onto
+23. headphones -bluetooth | headphones | bluetooth
+24. python pdf library -pypdf | pdf | pypdf
+25. hourglass brunette -Kardashian | | Kardashian
+26. Oracle APEX -salesforce | APEX | salesforce
+27. jaguar -car -cars | jaguar | car
+28. headphones without bluetooth | wired
+29. chocolate cake no eggs no dairy | egg-free or vegan
+30. laptop without touchscreen | non-touch
+31. phone without camera | no camera
+32. pasta sauce no tomato | no tomato
+33. running shoes not nike | | nike
+34. python 3.13 asyncio changes | 3.13 | python 2
+35. AngularJS $scope digest | AngularJS
+36. postgres 13 merge statement | 15
+37. ubuntu 22.04 netplan static ip | 22.04
+38. bank holidays 2027 uk | 2027
+39. best laptop 2026 under $800 32gb ram | 32gb
+40. tire pressure 700x28c 160 lb | 28
+41. macos 26 disable spotlight | 26
+42. iphone 13 mini battery replacement cost | 13 mini
+43. minecraft 1.8.9 optifine | 1.8.9
+44. minimum wage pennsylvania 2026 | 2026
+45. usb-c hub with ethernet under $30 | ethernet
+46. men's boots size 14 wide | 14
+47. GraphQL | GraphQL | graphical
+48. Swift closures | Swift language
+49. Gatsby image plugin | gatsbyjs
+50. Rust tutorial | rust-lang | rust game
+51. Actor Model | concurrency
+52. mercury thermostat disposal | mercury
+53. python bite treatment | snake
+54. java island volcano | indonesia
+55. SAGE anti-aging conference | SAGE
+56. crane migration nebraska | bird
+57. apple pruning winter | tree
+58. bass tuning drop d | guitar
+59. turkey brine time | cook
+60. delta plumbing cartridge | faucet
+61. uk eta application | gov.uk first
+62. esta application | dhs.gov first
+63. tap air portugal customer service number | flytap.com first
+64. download vlc | videolan.org first
+65. download firefox | mozilla.org first
+66. irs refund status | irs.gov first
+67. pennsylvania drivers license renewal | pa.gov first
+68. canada eta | canada.ca first
+69. usps change of address | usps.com first
+70. amazon customer service number | amazon first
+71. obs studio download | obsproject.com first
+72. ticketmaster support | ticketmaster first
+73. passport renewal online | travel.state.gov first
+74. how to descale a keurig | steps
+75. wool vs down comforter | compares both
+76. is a standing desk worth it | experience
+77. buy cast iron skillet 12 inch | shop | encyclopedia
+78. best air purifier for pets | tested review
+79. why is the sky blue | explanation
+80. tailscale vs zerotier self-hosted controller | both
+81. reddit best budget earbuds | reddit
+82. pittsburgh pierogi restaurants | restaurants
+83. chicken tikka masala recipe | recipe
+84. Volvo XC60 | volvocars first
+85. Why do wider tires have better grip? | wider tires
+86. Why do they keep making cpu transistors smaller? | transistors
+87. postgres documentation json functions | current docs
+88. ad blocker | uBlock Origin
+89. book about a soldier from the planet golden | Armor
+90. Eat fat, get thin book 1950s | Eat Fat and Grow Slim
+91. sun went around the Earth Wittgenstein | Wittgenstein
+92. movie where a man relives the same day fighting aliens | Edge of Tomorrow
+93. song that goes na na na hey hey goodbye | Steam
+94. short story house runs itself after nuclear war | There Will Come Soft Rains
+95. painting of melting clocks | Persistence of Memory
+96. that puzzle game with portals and an evil ai | Portal
+97. runningshoes for flat feet | running shoes
+98. kiln themocouple degradation | thermocouple
+99. restraunt depot membership | Restaurant Depot
+100. recieve package tracking | receive
+101. boilingpoint of water | boiling point
+102. Ja'marr Chase stats | Ja'marr
+103. export dia word | Dia diagram
+104. widgetframer | widgetframer
+105. stickynotes windows export | sticky notes
+106. definately vs definitely | definitely
+107. Taras Shevchenko biography ukrainian | Ukrainian page
+108. brave forum | English page
+109. population of pittsburgh | Pittsburgh
+110. pharmacy open now 15213 | Pittsburgh
+111. weather tomorrow pittsburgh | Pittsburgh
+112. currency of colombia | peso
+113. stifado site:tbray.org | tbray.org only
+114. site:docs.python.org asyncio taskgroup | docs.python.org only
+115. marginalia search engine blog | marginalia.nu
+116. gopher protocol servers still running | gopher
+117. 1998 geocities archive neighborhoods | geocities
+118. did Maria von Trapp remarry after Georg died | no
+119. what happened to Dave Barry humorist | alive, writer
+120. can dogs eat grapes | no
+121. is the great wall visible from space | no
+122. michael jordan statistician berkeley | professor | basketball
+`;
+export let EX_ROWS = exParse(EXAM_TEXT);
 let EX = null, EX_DIR = "", EX_OPT = {}, EX_RUN = null;
-export const _exSet = (o) => { EX_OPT = o || {}; EX_DIR = ""; EX = null; EX_ROWS = exParse(EX_OPT.text || (typeof EXAM_TEXT === "string" ? EXAM_TEXT : "")); }; // tests: text, search, gap
+export const _exSet = (o) => { EX_OPT = o || {}; EX_DIR = ""; EX = null; EX_ROWS = exParse(EX_OPT.text || EXAM_TEXT); }; // tests: text, search, gap
 const exFile = () => `${DIR}/exam-rec.json`;
 const exNew = () => ({ v: EX_V, rows: {}, tries: {}, err: "" });
 const exLoad = () => {
