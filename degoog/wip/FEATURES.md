@@ -195,10 +195,10 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Gap: none
 
 ### 24. Engine health, probes and the self-check
-- Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route.
+- Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route; once, the 51 switched-off trial engines of task 126 are uninstalled (m178, task 178).
 - Always true: every self-check search is in ctcheck.js; probe counters survive a restart; probes are never recorded or personalized.
-- Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog` `files/server/12-feed.js :: `
-- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts`
+- Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog` `files/server/14b-egone.js :: egRun` `files/server/12-feed.js :: `
+- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts` `test/egone.test.js :: probe m178`
 - Gap: none
 
 ## Build and process
