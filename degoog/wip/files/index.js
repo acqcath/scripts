@@ -371,7 +371,7 @@ var CUR = {
   "us dollars": "USD",
   dollar: "USD",
   dollars: "USD",
-  $: "USD",
+  "$": "USD",
   eur: "EUR",
   euro: "EUR",
   euros: "EUR",
@@ -490,7 +490,7 @@ var TZ = {
   singapore: "Asia/Singapore",
   hkt: "Asia/Hong_Kong",
   "hong kong": "Asia/Hong_Kong",
-  china: "Asia/Shanghai",
+  "china": "Asia/Shanghai",
   beijing: "Asia/Shanghai",
   shanghai: "Asia/Shanghai",
   jst: "Asia/Tokyo",
@@ -778,7 +778,7 @@ var cardKind = (k) => {
   return CARD_KINDS[t] ? t : KIND_ALIAS[t] || "";
 };
 var CARD_ALIAS = {
-  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", released: "Released", price: "Price", "list price": "Price", "launch price": "Price", msrp: "Price", time: "Total time", total: "Total time", servings: "Serves", yield: "Serves", "opening hours": "Hours", open: "Hours", "phone number": "Phone", version: "Latest version", latest: "Latest version", platform: "Runs on", platforms: "Runs on", "operating system": "Runs on", os: "OS", "running time": "Length", runtime: "Length", length: "Length", duration: "Length", "directed by": "Director", headquarters: "Headquarters", hq: "Headquarters", author: "Author", writer: "Author", developer: "Made by", manufacturer: "Made by", maker: "Made by", "made by": "Made by", "designed by": "Made by", publisher: "Made by", brand: "Made by", artist: "Artist", singer: "Artist", performer: "Artist", network: "Network", channel: "Network", seasons: "Seasons" },
+  "": { cpu: "Processor", chip: "Processor", chipset: "Processor", soc: "Processor", screen: "Display", "screen size": "Display", "display size": "Display", ram: "Memory", capacity: "Storage", "battery life": "Battery", "output power": "Power", "power output": "Power", "release date": "Released", "released": "Released", "price": "Price", "list price": "Price", "launch price": "Price", "msrp": "Price", "time": "Total time", "total": "Total time", "servings": "Serves", "yield": "Serves", "opening hours": "Hours", "open": "Hours", "phone number": "Phone", "version": "Latest version", "latest": "Latest version", "platform": "Runs on", "platforms": "Runs on", "operating system": "Runs on", "os": "OS", "running time": "Length", "runtime": "Length", "length": "Length", "duration": "Length", "directed by": "Director", "headquarters": "Headquarters", "hq": "Headquarters", "author": "Author", "writer": "Author", "developer": "Made by", "manufacturer": "Made by", "maker": "Made by", "made by": "Made by", "designed by": "Made by", "publisher": "Made by", "brand": "Made by", "artist": "Artist", "singer": "Artist", "performer": "Artist", "network": "Network", "channel": "Network", "seasons": "Seasons" },
   book: { released: "Published", "publication date": "Published", year: "Published", publisher: "" },
   film: { "release date": "Released", year: "Released" },
   show: { released: "First aired", premiered: "First aired", "first episode": "First aired", "original network": "Network" },
@@ -787,7 +787,7 @@ var CARD_ALIAS = {
   game: { year: "Released", platform: "Platforms", platforms: "Platforms" },
   band: { "formed in": "Formed", "years active": "Formed", from: "Origin" },
   person: { "date of birth": "Born", birth: "Born", "date of death": "Died", death: "Died", "notable work": "Known for", "notable works": "Known for", "known for": "Known for", occupation: "Known for", profession: "Known for" },
-  place: { pop: "Population", population: "Population" },
+  place: { pop: "Population", "population": "Population" },
   company: { ceo: "CEO", "founded in": "Founded", "chief executive": "CEO" },
   structure: { built: "Opened", completed: "Opened", "opened in": "Opened" },
   product: { platform: "OS", platforms: "OS", "operating system": "OS" },
