@@ -495,14 +495,27 @@ export const siteOnly = async (result, q, params, ask = net) => {
   return true;
 };
 // Task 171 (RESEARCH.md exam 'left out words': "headphones -bluetooth" showed "Best Bluetooth headphones" first):
-// an excluded word or phrase as typed (core minusOf: "-word", -"a phrase"; code like "--onto" is not one) is honored
+// an excluded word or phrase as typed (minusTerms, as core minusOf: "-word", -"a phrase"; code like "--onto" is not one) is honored
 // here, on every tab, before the AI answer's input and again after widen: a result naming it in its title, address
 // or snippet leaves. Nothing would be left: all stay (an empty page helps no one). Status `minus`.
 export const MINUSQ = { s: 0, n: 0, all: 0 };
+// The same reading as core minusOf (core's copy keeps excluded words out of relWords on the page and the server):
+// the start or a space, a hyphen, then a plain word or a quoted phrase; a search of nothing but minus words has none
+const MINUS_Q = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu;
+const minusToks = (t) => String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const minusTerms = (q) => {
+  const s = String(q || ""), terms = [...s.matchAll(MINUS_Q)].map((m) => minusToks(m[2] || m[3])).filter((t) => t.length);
+  return terms.length && minusToks(s.replace(MINUS_Q, " ")).length ? terms : [];
+};
+// a text naming an excluded word (or its plural: -car drops "cars", not "cartoon") or the phrase, word for word
+const minusIn = (terms, text) => {
+  const toks = minusToks(text), at = (i, w) => toks[i] === w || toks[i] === `${w}s` || toks[i] === `${w}es`;
+  return terms.some((t) => toks.some((_, i) => t.every((w, j) => at(i + j, w))));
+};
 export const minusDrop = (result, q) => {
-  const terms = minusOf(q);
+  const terms = minusTerms(q);
   if (!terms.length || !result || !Array.isArray(result.results) || !result.results.length) return 0;
-  const keep = result.results.filter((r) => !r || !minusHit(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`));
+  const keep = result.results.filter((r) => !r || !minusIn(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`));
   const d = result.results.length - keep.length;
   if (!d) return 0;
   if (!keep.length) { MINUSQ.all++; return 0; }
