@@ -1,0 +1,152 @@
+// degoog/runner.js (plan step 2): the real script against a real git remote, a fake Claude CLI and a fake GitHub. Every way a
+// chat can end that once stayed hidden from Alex is forced here (2026-12-22).
+import { test, expect, beforeAll, afterAll } from "bun:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync, spawn } from "node:child_process";
+import * as R from "../../runner.js";
+
+const T = fs.mkdtempSync(path.join(os.tmpdir(), "ct-runner-")), RUN = path.resolve(import.meta.dir, "../../runner.js");
+const sh = (c, cwd = T) => { const r = spawnSync("sh", ["-c", c], { cwd, encoding: "utf8" }); if (r.status) throw new Error(`${c}\n${r.stderr}`); return r.stdout.trim(); };
+// the fake chat: acts on the word after "ACT" in its prompt; a resumed one reads "ACT2" from its first prompt
+const FAKE = `#!${process.execPath}
+const fs = require("fs"), a = process.argv.slice(2), v = (k) => a[a.indexOf(k) + 1];
+const text = fs.readFileSync(0, "utf8"), res = a.includes("--resume"), sid = v(res ? "--resume" : "--session-id"), mem = "${T}/mem-" + sid;
+if (!res) fs.writeFileSync(mem, text);
+const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /ACT (\\w+)/) || [])[1] || "work";
+fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", pause: fs.existsSync("degoog/wip/PAUSED.md"), rules: fs.existsSync("CLAUDE.md") }) + "\\n");
+const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.3 : 0.2, permission_denials: [], result: "ok", ...o })); process.exit(0); };
+const form = (o) => out({ structured_output: { done: true, did: "Rows show it.", ...o } });
+const put = () => fs.writeFileSync("degoog/wip/files/core.js", "changed " + sid + "\\n");
+if (act === "work") { put(); form({ more: ["also do Y"], say: ["look at X"] }); }
+if (act === "lie") form({});
+if (act === "needs") form({ done: false, did: "stopped", needs: "Install the thing on the PC." });
+if (act === "find") form({ found: "# Findings\\nThe quick measurement says forty two, twice over." });
+if (act === "budget") out({ is_error: true, subtype: "error_max_budget_usd" });
+if (act === "limit") out({ is_error: true, result: "You've hit your session limit · resets 3am" });
+if (act === "signedout") out({ is_error: true, result: "Not logged in · Please run /login" });
+if (act === "lock") { fs.writeFileSync("degoog/runner.js", "mine now"); form({}); }
+if (act === "die") { put(); process.exit(1); }
+if (act === "hang") { put(); setInterval(() => {}, 1000); }
+if (act === "chatty") out({ result: "All done!" });
+`;
+let api, prs = [], verdict = () => "Released v900 (abc).", dispatched = 0;
+const env = (o = {}) => ({ ...process.env, GH_TOKEN: "secret", CTR_REPO: `${T}/remote.git`, CTR_API: `http://127.0.0.1:${api.port}`, CTR_FEED: `http://127.0.0.1:${api.port}/feed`, CTR_WAKE: `http://127.0.0.1:${api.port}/wake`,
+  CTR_HOME: `${T}/home`, CTR_QUEUE: `${T}/dg`, CTR_CLAUDE: `${T}/claude`, CTR_NEXT: `${T}/next-run.txt`, CTR_PORT: String(20000 + (process.pid % 20000)), CTR_POLL: "30", ...o });
+const cmd = (a, o) => new Promise((r) => { const p = spawn(process.execPath, [RUN, ...a], { env: env(o) }); let t = ""; p.stdout.on("data", (b) => (t += b)); p.stderr.on("data", (b) => (t += b)); p.on("close", (code) => r({ code, t: t.trim() })); });
+const add = async (id, act, x = "", title = "fix: rows show it") => { fs.writeFileSync(`${T}/${id}.md`, `title: ${title}\narea: ${id}\nmin: 20\n${x}\n---\nACT ${act}\nDone when: the row shows it.\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
+const log = () => sh(`git -C ${T}/remote.git show queue:log.jsonl`).split("\n").map((l) => JSON.parse(l));
+const ends = (id) => log().filter((r) => r.k === "end" && r.id === id);
+const calls = () => fs.readFileSync(`${T}/calls`, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const reset = () => { fs.rmSync(`${T}/calls`, { force: true }); fs.rmSync(`${T}/home/hold`, { force: true }); };
+
+beforeAll(async () => {
+  api = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(q) {
+    const u = new URL(q.url), p = u.pathname.replace("/repos/acqcath/scripts/", "");
+    if (u.pathname === "/feed" || u.pathname === "/wake") return new Response("");
+    if (p === "pulls" && q.method === "GET") return Response.json(prs.filter((x) => `acqcath:${x.head}` === u.searchParams.get("head") && (u.searchParams.get("state") === "all" || x.state === "open")));
+    if (p === "pulls") { const b = await q.json(); const pr = { number: prs.length + 1, state: "open", c: [], ...b }; prs.push(pr); return Response.json(pr); }
+    if (p.endsWith("/dispatches")) { const pr = prs[Number((await q.json()).inputs.pr) - 1]; dispatched++; const body = verdict(pr); if (body) { pr.c.push({ body }); if (body.startsWith("Released")) pr.state = "closed"; } return new Response(null, { status: 204 }); }
+    const m = p.match(/^issues\/(\d+)\/comments/); if (m) return Response.json(prs[m[1] - 1].c);
+    return new Response("?", { status: 404 });
+  } });
+  fs.writeFileSync(`${T}/claude`, FAKE, { mode: 0o755 });
+  sh(`git init -q -b main src && mkdir -p src/degoog/wip/files && cd src && echo one > degoog/wip/files/core.js && echo r > degoog/runner.js && echo old > CLAUDE.md && echo stale > degoog/wip/PAUSED.md && printf 'degoog/install.ps1\n' > degoog/wip/gen.list && echo gen > degoog/install.ps1
+    git add -A && git -c user.name=t -c user.email=t@t commit -qm one && git clone -q --bare . ${T}/remote.git && git -C ${T}/remote.git config uploadpack.allowFilter true`);
+  expect((await cmd(["init"])).t).toBe("queue branch made");
+}, 60000);
+afterAll(() => { api.stop(true); fs.rmSync(T, { recursive: true, force: true }); });
+
+test("runner: its own self-test passes", () => { expect(R.selftest()).toBe("selftest ok"); });
+
+test("runner: a finished task is released, logged with cost and time, and shown by the status; the chat gets no token, no pause file, no old rules", async () => {
+  reset(); await add("a1", "work");
+  expect((await cmd(["run"])).t).toBe("nothing left to start");
+  const [e] = ends("a1");
+  expect(e).toMatchObject({ out: "done", v: "v900", cost: 0.2, turns: 3, est: 20, did: "Rows show it." });
+  const [c] = calls();
+  expect([c.tok, c.pause, c.rules]).toEqual(["none", false, false]);
+  expect(c.args).toContain("--max-budget-usd"); expect(c.text).toContain("ACT work"); expect(c.args[c.args.indexOf("--model") + 1]).toBe("sonnet");
+  // what was pushed is the change alone: the pause file and the rules file the chat never saw are not "deleted"
+  expect(sh(`git -C ${T}/remote.git diff --name-only main ${prs[0].head}`)).toBe("degoog/wip/files/core.js");
+  const s = (await cmd(["status"])).t;
+  for (const x of ["a1: Rows show it. (v900", "a1 says: look at X", "follow-up from a1: also do Y"]) expect(s).toContain(x);
+  expect(fs.existsSync(`${T}/home/w/a1`)).toBe(false);
+}, 60000);
+
+test("runner: every bad ending has a visible outcome and never repeats by itself", async () => {
+  reset(); const n = dispatched;
+  await add("b1", "lie\nACT2 lie"); await add("b2", "needs"); await add("b3", "budget"); await add("b4", "lock\nACT2 lock"); await add("b5", "chatty\nACT2 chatty", "", "find: a number");
+  await add("b6", "find", "", "find: a number"); await add("b7", "work", "when: never.met>=1\nby: 2026-01-01");
+  await cmd(["run"]);
+  const o = Object.fromEntries(["b1", "b2", "b3", "b4", "b5", "b6", "b7"].map((id) => [id, ends(id)]));
+  expect(Object.values(o).map((x) => x.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
+  expect([o.b1[0].out, o.b1[0].why]).toEqual(["failed", "it said done, but changed nothing"]);
+  expect([o.b2[0].out, o.b2[0].why]).toEqual(["needs", "Install the thing on the PC."]);
+  expect([o.b3[0].out, o.b3[0].why]).toEqual(["failed", "it hit its spend limit"]);
+  expect(o.b4[0].why).toContain("degoog/runner.js, which a task may not");
+  expect(o.b5[0]).toMatchObject({ out: "failed" });
+  expect(o.b6[0].out).toBe("done"); expect(sh(`git -C ${T}/remote.git show queue:found/b6.md`)).toContain("forty two");
+  expect([o.b7[0].out, o.b7[0].why]).toEqual(["needs", "it waited until 2026-01-01 for never.met>=1, which never came"]);
+  expect(dispatched).toBe(n); // none of them reached GitHub
+  const c = calls().length; await cmd(["run"]); expect(calls().length).toBe(c);
+  const s = (await cmd(["status", "--peek"])).t;
+  expect(s).toContain("b2 rows show it: Install the thing on the PC."); expect(s).toMatch(/## Failed\n- b1 rows show it: it said done, but changed nothing/);
+}, 90000);
+
+test("runner: a chat that dies is resumed once in its own copy; one that hangs is stopped", async () => {
+  reset(); await add("c1", "die\nACT2 work"); await add("c2", "die\nACT2 die");
+  await cmd(["run"]);
+  expect(ends("c1")[0].out).toBe("done"); expect(ends("c2")[0]).toMatchObject({ out: "failed", cost: null });
+  expect(calls().filter((x) => x.res).length).toBe(2);
+  await add("c3", "hang\nACT2 hang"); await cmd(["run"], { CTR_LATE_MS: "400" });
+  expect(ends("c3")[0].why).toContain("ran past its");
+}, 90000);
+
+test("runner: GitHub's refusal gets one repair in the same chat, then it stops", async () => {
+  reset(); let k = 0; verdict = () => (k++ ? "Released v901 (x)." : "**Not released.** \ntests FAILED: one");
+  await add("d1", "work\nACT2 work"); await cmd(["run"]);
+  expect(ends("d1")[0]).toMatchObject({ out: "done", v: "v901" }); expect(calls()[1].text).toContain("tests FAILED: one");
+  verdict = () => "**Not released.** \nstill bad"; await add("d2", "work\nACT2 work"); await cmd(["run"]);
+  expect(ends("d2")[0].out).toBe("failed"); expect(ends("d2")[0].why).toContain("still bad"); verdict = () => "Released v902 (x).";
+}, 90000);
+
+test("runner: a usage limit or a signed-out PC holds everything, says until when, and goes on where it stopped", async () => {
+  for (const [id, act, why] of [["e1", "limit", "session limit"], ["e2", "signedout", "signed out"]]) {
+    reset(); await add(id, `${act}\nACT2 work`); await cmd(["run"]);
+    const [h] = ends(id); expect(h.out).toBe("held"); expect(h.why).toContain(why); expect(h.until).toBeGreaterThan(Date.now());
+    expect(Date.parse(fs.readFileSync(`${T}/next-run.txt`, "utf8"))).toBeLessThanOrEqual(h.until + 1000);
+    expect((await cmd(["status", "--peek"])).t).toContain("on hold until");
+    const c = calls().length; await cmd(["run"]); expect(calls().length).toBe(c); // held: no chat starts
+    fs.rmSync(`${T}/home/hold`); await cmd(["run"]);
+    expect(ends(id).at(-1).out).toBe("done"); expect(calls().at(-1).res).toBe(true);
+  }
+}, 90000);
+
+test("runner: killed itself in the middle, the next one goes on; killed while GitHub checks, it never releases twice", async () => {
+  reset(); await add("f1", "hang\nACT2 work");
+  const p = spawn(process.execPath, [RUN, "run"], { env: env() }); while (!fs.existsSync(`${T}/calls`)) await Bun.sleep(50); await Bun.sleep(200); p.kill("SIGKILL"); await Bun.sleep(300);
+  expect((await cmd(["status", "--peek"])).t).toMatch(/## Running\n- f1/);
+  await cmd(["run"]); expect(ends("f1")).toHaveLength(1); expect(ends("f1")[0].out).toBe("done"); expect(calls().at(-1).res).toBe(true);
+  reset(); verdict = () => ""; await add("f2", "work"); const n = dispatched;
+  const p2 = spawn(process.execPath, [RUN, "run"], { env: env() }); while (dispatched === n) await Bun.sleep(50); p2.kill("SIGKILL"); await Bun.sleep(300);
+  prs.at(-1).c.push({ body: "Released v903 (y)." }); prs.at(-1).state = "closed"; verdict = () => "Released v902 (x).";
+  await cmd(["run"]); expect(ends("f2")[0]).toMatchObject({ out: "done", v: "v903" }); expect(dispatched).toBe(n + 1); expect(calls().length).toBe(1);
+}, 90000);
+
+test("runner: pause stops new tasks and says how long each needs; go starts them; an incomplete task is refused at the door", async () => {
+  reset(); await cmd(["pause", "Alex said so"]); await add("g1", "work"); await cmd(["run"]);
+  expect(fs.existsSync(`${T}/calls`)).toBe(false);
+  expect((await cmd(["status", "--peek"])).t).toMatch(/PAUSED: Alex said so[\s\S]*g1 rows show it: ~\d+ min after you say go/);
+  await cmd(["go"]); await cmd(["run"]); expect(ends("g1")[0].out).toBe("done");
+  fs.writeFileSync(`${T}/g2.md`, "title: fix: x\narea: a\nmin: 5\n---\nno end\n");
+  expect((await cmd(["add", `${T}/g2.md`])).t).toContain('no "Done when:" line');
+}, 60000);
+
+test("runner: status gives every waiting task a time", () => {
+  const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\n${x}\n---\nDone when: x`), now = Date.parse("2026-12-23T04:30:00Z");
+  const s = R.status({ tasks: [mk("1", "area: a\nmin: 20"), mk("2", "area: a\nmin: 20"), mk("3", "area: b\nmin: 10"), mk("4", "area: c\nmin: 10\nafter: 2"), mk("5", "area: d\nmin: 9\nwhen: x.y>=1\nby: 2026-12-30")], log: [], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
+  for (const x of ["1 t1: starts ~11:30 PM, done ~11:50 PM", "2 t2: starts ~11:50 PM, done ~Wed 12:10 AM", "3 t3: starts ~11:30 PM, done ~11:40 PM", "4 t4: starts ~Wed 12:10 AM, done ~Wed 12:20 AM (after 2)", "5 t5: waits for x.y>=1, until 2026-12-30 at the latest"]) expect(s).toContain(x);
+  expect(s).not.toMatch(/don't know|undefined|NaN/);
+});
