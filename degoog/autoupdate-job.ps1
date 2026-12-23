@@ -1141,11 +1141,42 @@ function Get-Paused {
     if (Test-Path $pausedF) { return (Get-Content $pausedF -Raw).Trim() }; return $null
   }
 }
+# Plan step 2 (Alex 2026-12-22, NEXT.md task 177): degoog/runner.js runs the task chats from branch `queue` and records every
+# outcome; this only keeps it current and starts it. A new version must pass its own self-test on this PC first, else the
+# one that works stays and a PC note says so. It holds a local port while it runs, so a second start ends at once; it asks for
+# the next look itself (next-run.txt), also in case it dies.
+function Start-Runner {
+  try {
+    $home2 = Join-Path $dir 'runner'; New-Item -ItemType Directory -Force -Path $home2 | Out-Null
+    $v = PcLane-Env
+    if ($v.why) { Stop-Log 'runner' "not started: $($v.why)"; if ($v.token) { Notify "the PC can't run degoog tasks: GitHub isn't signed in there. Put a GitHub token with write access to acqcath/scripts in %LOCALAPPDATA%\clean-titles\gh-token.txt on the PC (Remote Desktop, or a dg chat attached to the PC)." 'runner' } else { Wake-At (Get-Date).AddMinutes(31) }; return }
+    if (-not $v.claude) { Stop-Log 'runner' 'not started: no Claude CLI on the PC'; return }
+    # bun from the lane tools, the CLI's real program (a .cmd can't take the result form's quotes)
+    $old = @{}; foreach ($k in $v.env.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $v.env[$k], 'Process') }
+    try {
+      $bun = (Get-Command bun.exe -ErrorAction SilentlyContinue).Source
+      $cl = (Get-Command claude.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source; if (-not $cl) { $cl = $v.claude }
+      $liveF = Join-Path $home2 'runner.js'; $newF = Join-Path $home2 'new.js'; $why = ''
+      $code = Read-Main 'degoog/runner.js'
+      if ($code -and (-not (Test-Path $liveF) -or [IO.File]::ReadAllText($liveF) -ne $code)) {
+        [IO.File]::WriteAllText($newF, $code)
+        $o = Run-Quiet $bun "`"$newF`" selftest" $null 60
+        if ($o -match 'selftest ok') { Move-Item $newF $liveF -Force; Clear-Note 'runner'; Lane-Log 'runner: new version in place (its self-test passed)' }
+        else { $why = 'the new version failed its self-test'; Lane-Log "runner: $why; the one before stays"; Notify "degoog's new task runner failed its self-test on the PC, so the version before it keeps running." 'runner' }
+      }
+      if (-not (Test-Path $liveF)) { Stop-Log 'runner' "not started: $(if ($why) { $why } else { "runner.js unreadable ($($script:readWhy))" })"; Wake-At (Get-Date).AddMinutes(31); return }
+      $env:CTR_HOME = $home2; $env:CTR_CLAUDE = $cl; $env:CTR_NEXT = $nextF
+      $p = Start-Process $bun -ArgumentList "`"$liveF`"", 'run' -WorkingDirectory $home2 -WindowStyle Hidden -PassThru
+      Stop-Log 'runner' 'started'
+    } finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k], 'Process') } }
+  } catch { Stop-Log 'runner' "not started: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"; Wake-At (Get-Date).AddMinutes(31) }
+}
 function SendReports {
   Check-Signin
   $p = Get-Paused
   if ($null -ne $p) { Stop-Log 'lanes' "lane/report skipped: paused (degoog/wip/PAUSED.md since $p)"; Wake-At (Get-Date).AddHours(1) }   # hourly look in case the unpause ping is lost
   else { SendReportsCore; Start-Lanes }
+  Start-Runner
   Setup-Watcher; Push-Needs; PostStatus
 }
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
