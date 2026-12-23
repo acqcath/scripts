@@ -1709,7 +1709,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 ## answers/12-chance.js (21 lines)
   - `chance` :5
 
-## ctcheck.js (295 lines)
+## ctcheck.js (310 lines)
   - `row` :8
   - `parse` :9
   - `B` :11
@@ -1727,7 +1727,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `put` :12
   - `cssTag` :120
 
-## safeoff.js (150 lines)
+## safeoff.js (154 lines)
   - `wikiHits` :45
 
 ## aittl.js (41 lines)
