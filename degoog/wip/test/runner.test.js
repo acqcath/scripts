@@ -32,7 +32,7 @@ if (act === "die") { put(); process.exit(1); }
 if (act === "hang") { put(); setInterval(() => {}, 1000); }
 if (act === "chatty") out({ result: "All done!" });
 `;
-let api, prs = [], verdict = () => "Released v900 (abc).", dispatched = 0;
+let api, prs = [], mainLog = ["notes: x"], verdict = () => "Released v900 (abc).", dispatched = 0;
 const env = (o = {}) => ({ ...process.env, GH_TOKEN: "secret", CTR_REPO: `${T}/remote.git`, CTR_API: `http://127.0.0.1:${api.port}`, CTR_FEED: `http://127.0.0.1:${api.port}/feed`, CTR_WAKE: `http://127.0.0.1:${api.port}/wake`,
   CTR_HOME: `${T}/home`, CTR_QUEUE: `${T}/dg`, CTR_CLAUDE: `${T}/claude`, CTR_NEXT: `${T}/next-run.txt`, CTR_PORT: String(20000 + (process.pid % 20000)), CTR_POLL: "30",
   // as PowerShell hands it over: the empty value is gone, so git refuses to run unless the runner drops these
@@ -52,6 +52,8 @@ beforeAll(async () => {
     if (p === "pulls") { const b = await q.json(); const pr = { number: prs.length + 1, state: "open", c: [], ...b }; prs.push(pr); return Response.json(pr); }
     if (p.endsWith("/dispatches")) { const pr = prs[Number((await q.json()).inputs.pr) - 1]; dispatched++; const body = verdict(pr); if (body) { pr.c.push({ body }); if (body.startsWith("Released")) pr.state = "closed"; } return new Response(null, { status: 204 }); }
     if (u.pathname === "/repos/acqcath/scripts") return Response.json({ permissions: { push: true } });
+    if (p === "commits") return Response.json(mainLog.map((message) => ({ commit: { message } })));
+    if (q.method === "PATCH") { prs[Number(p.split("/")[1]) - 1].state = "closed"; return Response.json({}); }
     const m = p.match(/^issues\/(\d+)\/comments/); if (m) return Response.json(prs[m[1] - 1].c);
     return new Response("?", { status: 404 });
   } });
@@ -135,9 +137,25 @@ test("runner: killed itself in the middle, the next one goes on; killed while Gi
   await cmd(["run"]); expect(ends("f1")).toHaveLength(1); expect(ends("f1")[0].out).toBe("done"); expect(calls().at(-1).res).toBe(true);
   reset(); verdict = () => ""; await add("f2", "work"); const n = dispatched;
   const p2 = spawn(process.execPath, [RUN, "run"], { env: env() }); while (dispatched === n) await Bun.sleep(50); p2.kill("SIGKILL"); await Bun.sleep(300);
-  prs.at(-1).c.push({ body: "Released v903 (y)." }); prs.at(-1).state = "closed"; verdict = () => "Released v902 (x).";
+  mainLog.unshift(`v903: rows show it (#${prs.at(-1).number})\n\nbody`); prs.at(-1).state = "closed"; verdict = () => "Released v902 (x).";
   await cmd(["run"]); expect(ends("f2")[0]).toMatchObject({ out: "done", v: "v903" }); expect(dispatched).toBe(n + 1); expect(calls().length).toBe(1);
 }, 90000);
+
+test("runner: out on main but GitHub's answer never came: the release still counts", async () => {
+  reset(); verdict = (pr) => { mainLog.unshift(`v904: rows show it (#${pr.number})`); return ""; }; await add("h1", "work"); await cmd(["run"]); verdict = () => "Released v902 (x).";
+  expect(ends("h1")[0]).toMatchObject({ out: "done", v: "v904" }); expect(prs.at(-1).state).toBe("closed");
+}, 60000);
+
+test("runner: a script task needs no chat; a missing tool, too little memory or a crash is named, with its last lines", async () => {
+  reset(); const run = async (id, x, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: measure\narea: ${id}\nmin: 20\n${x}\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
+  await run("r1", "needs: bash", "echo step; echo speed 42"); await run("r2", "needs: bash nosuchtool mem>=99999", "echo no"); await run("r3", "", "echo loading; echo cannot load the model >&2; exit 3");
+  await cmd(["run"]);
+  expect(fs.existsSync(`${T}/calls`)).toBe(false);
+  expect(ends("r1")[0]).toMatchObject({ out: "done", did: "speed 42" }); expect(sh(`git -C ${T}/remote.git show queue:found/r1.md`)).toContain("step");
+  expect(ends("r2")[0].why).toMatch(/not started: nosuchtool is not installed; free memory is [\d.]+ GB, it needs 99999/);
+  expect(ends("r3")[0].why).toBe("ended with code 3. Last lines: loading | cannot load the model");
+  await run("r4", "", "sleep 30"); await cmd(["run"], { CTR_LATE_MS: "300" }); expect(ends("r4")[0].why).toContain("ran past its");
+}, 60000);
 
 test("runner: pause stops new tasks and says how long each needs; go starts them; an incomplete task is refused at the door", async () => {
   reset(); await cmd(["pause", "Alex said so"]); await add("g1", "work"); await cmd(["run"]);

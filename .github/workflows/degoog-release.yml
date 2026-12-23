@@ -115,6 +115,7 @@ jobs:
           git config user.name degoog-release; git config user.email degoog-release@users.noreply.github.com
           git commit -q -m "$V: ${TITLE#*: } (#$PR)"
           git push -q origin HEAD:main || no "The push to main was refused. Start it again."
-          curl -fsS -m 30 --retry 3 -d main https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q >/dev/null || echo "::warning::the PC was not woken; it installs $V at its next wake"
+          # the answer first: v421's ping hung (curl obeys a long "try again later") until the job's 5 min were up, so nobody heard it was out
           echo "Released $V ($(git rev-parse --short HEAD))." | say
           gh pr close "$PR" --delete-branch
+          timeout 60 curl -fsS -m 15 --retry 2 --retry-max-time 40 -d main https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q >/dev/null || echo "::warning::the PC was not woken; it installs $V at its next wake"
