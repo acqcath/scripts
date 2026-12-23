@@ -1,7 +1,7 @@
 // task 172 (RESEARCH.md row 2, plan 3): an AI sentence needs ONE result behind it. Before, aiwWhy pooled the numbers
 // and names of all results, so "Humor writer X died in 2016" (the OTHER X died) and "X has not published a book" (a
 // result says X did) were shown. 40 made-up namesake/negation traps must all be dropped; the right sentences (the
-// recorded answers of aiw.test.js / llm134.test.js plus ones written from these results) must keep >= 75%.
+// recorded answers of aiw.test.js plus ones written from these results) must keep >= 75%.
 import { test, expect } from "bun:test";
 const S = await import("../files/index.js");
 
@@ -97,7 +97,7 @@ const TRAPS = [
   ["graybrook", "Yes, Graybrook Mall will close."],
 ];
 const GOOD = [
-  // recorded answers (aiw.test.js, llm134.test.js)
+  // recorded answers (aiw.test.js)
   ["ggb", "The Golden Gate Bridge opened in 1937."], ["ggb", "Joseph Strauss led the work."], ["ggb", "The towers are 227 m tall."],
   ["ggb", "The main span is 1,280 m long."], ["ggb", "Its main span is 1,280 m long."], ["ggb", "Its towers are 227 m tall."],
   ["ggb", "Chief engineer Joseph Strauss led the work."], ["ggb", "2. Walk across in 2 hours."],

@@ -1,8 +1,8 @@
 // ----- server/21b-samples.js: task 154's AI samples: what each model WRITES for 16 fixed public searches (GATE.md v391) -----
-// Why: probe m134 keeps counts only; the top box is designed from real texts (Alex 2026-12-21). Public made-up searches,
+// Why: the old model probe kept counts only; the top box is designed from real texts (Alex 2026-12-21). Public made-up searches,
 // never Alex's. Each search is captured once by the PC's own /api/search, tagged like the m75 probe (never recorded or
 // personalized): the 6 results today's box gets + the card the page would show (smCard: the page's own rules). Then the
-// current chat model ("now") and each candidate of 21-llm134.js, while it is up, answer every search two ways:
+// current chat model ("now") and each candidate model, while it is up, answer every search two ways:
 //   a = today's box prompt (aiwMsgs), b = SM_B: + the card's checked facts, "what a glance needs, in the shape that fits, or NOTHING".
 // Kept in llm-probe-134.samples.json: full text, f = ms to the first words, g = total ms, n = tokens, d = the sentences the
 // box's check would drop. Feed: probe.m154 = {v, st, q, card, now, rows: {model: "32/32"}}; the texts go gzipped in parts on
@@ -106,7 +106,7 @@ export const smCapture = async () => {
     for (const q of SM_Q) {
       if (SM.sets[q] || (SM.tries[q] || 0) >= SM_TRIES) continue;
       SM_ST = "search";
-      while (!prIdle()) await prSleep(Math.min(15000, L134_POLL));
+      while (!prIdle()) await prSleep(Math.min(15000, LLP_POLL));
       try { await smOne(q); } catch (e) { SM.tries[q] = (SM.tries[q] || 0) + 1; SM.err = `${q.slice(0, 20)}: ${String((e && e.message) || e).slice(0, 80)}`; }
       smSave();
       await prSleep(SM_GAP == null ? PROBE_GAP : SM_GAP);
@@ -136,23 +136,6 @@ const smPut = (m, q, w, x) => {
   e[w] = x.why ? { err: x.why } : { t: x.a, f: x.f > 0 ? x.f : null, g: x.g > 0 ? x.g : null, n: x.t > 0 ? x.t : null, ...(x.rc ? { rc: x.rc } : {}), d: smDrops(q, w, x.a) };
   smSave();
 };
-// a candidate that is up (called by l134Model): asks what is missing. stop() -> why to stop now, "" to go on.
-// Returns "" (all asked) or why it ended; one ask that fails twice keeps its error and the next goes on, a dead server ends it.
-export const smModel = async (m, url, stop, did) => {
-  smLoad();
-  for (const [q, w] of smReady() ? smAsks() : []) {
-    if (smHas(m, q, w)) continue;
-    const { msgs, n } = smMsgs(q, w);
-    let x = null;
-    for (let k = 0; k < 2 && !(x && !x.why); k++) {
-      const s = stop(); if (s) return s;
-      x = await llpAsk(url, msgs, n).catch((e) => ({ why: String((e && e.name) || e).slice(0, 40) }));
-      if (x.why && !(await llpHealth(`${url}/health`))) return `sample ${x.why}`;
-    }
-    smPut(m, q, w, x); did();
-  }
-  return "";
-};
 // the current chat model, behind every real ask and only while degoog is idle
 export const smBase = async (name) => {
   smLoad();
@@ -162,7 +145,7 @@ export const smBase = async (name) => {
     const { msgs, n } = smMsgs(q, w);
     let x = null;
     for (let k = 0, pre = 0; k < 2 && !(x && !x.why); k++) {
-      while (!prIdle()) await prSleep(Math.min(15000, L134_POLL));
+      while (!prIdle()) await prSleep(Math.min(15000, LLP_POLL));
       let a = "";
       const r = await visChatStream(msgs, n, (d) => { a += d; }, { pri: 2, firstMs: 180000, ms: 30000 }), mt = r.meta || {};
       x = r.ok ? { a, g: mt.gen, t: mt.toks, f: mt.first } : { why: String(r.why || "?").slice(0, 40) };
@@ -179,13 +162,13 @@ const smFull = (m) => smReady() && Object.keys(SM.sets).length > 0 && !smLeft(m)
 // done = the current model and at least one candidate wrote everything, and no candidate has a run left to give
 export const smState = () => {
   smLoad();
-  const ms = L134_MODELS.map((M) => M.m);
-  if (smFull("now") && ms.every((m) => smFull(m) || l134Over(m))) return ms.some(smFull) ? "done" : "failed";
-  return !smReady() ? SM_ST || "wait" : !smFull("now") ? "now" : `wait ${ms.find((m) => !smFull(m) && !l134Over(m))}`;
+  const ms = LLP_MODELS.map((M) => M.m);
+  if (smFull("now") && ms.every((m) => smFull(m) || llpOver(m))) return ms.some(smFull) ? "done" : "failed";
+  return !smReady() ? SM_ST || "wait" : !smFull("now") ? "now" : `wait ${ms.find((m) => !smFull(m) && !llpOver(m))}`;
 };
 export const smStatus = () => {
   const st = smState();
-  return { v: SM_V, st, q: `${Object.keys(SM.sets).length}/${SM_Q.length}`, card: Object.values(SM.sets).filter((s) => s.card).length, ...(SM.name ? { now: SM.name } : {}), rows: Object.fromEntries(["now", ...L134_MODELS.map((M) => M.m)].map((m) => [m, smCount(m)])), ...(SM.err ? { err: SM.err } : {}), ...(SM.posted.at ? { posted: new Date(SM.posted.at).toISOString() } : {}) };
+  return { v: SM_V, st, q: `${Object.keys(SM.sets).length}/${SM_Q.length}`, card: Object.values(SM.sets).filter((s) => s.card).length, ...(SM.name ? { now: SM.name } : {}), rows: Object.fromEntries(["now", ...LLP_MODELS.map((M) => M.m)].map((m) => [m, smCount(m)])), ...(SM.err ? { err: SM.err } : {}), ...(SM.posted.at ? { posted: new Date(SM.posted.at).toISOString() } : {}) };
 };
 // the texts as signed messages for -stats: each {sm: <id>, i, of, z: <base64 piece of the gzipped JSON>}
 export const smParts = (now = Date.now()) => {
@@ -197,14 +180,14 @@ export const smParts = (now = Date.now()) => {
 let SM_POSTING = false;
 export const smPost = async (now = Date.now(), send = (p) => ntfy(`${STATUS_TOPIC}-stats`, p), real = statusReal) => {
   smLoad();
-  const key = ["now", ...L134_MODELS.map((M) => M.m)].filter(smFull).concat(L134_MODELS.filter((M) => rdFull(M.m)).map((M) => `r:${M.m}`)).join(",");
+  const key = ["now", ...LLP_MODELS.map((M) => M.m)].filter(smFull).concat(LLP_MODELS.filter((M) => rdFull(M.m)).map((M) => `r:${M.m}`)).join(",");
   if (!key || SM_POSTING || !real()) return 0;
   if (key !== SM.posted.key) SM.end = now;
   if (key === SM.posted.key && (now - SM.posted.at < SM_AGAIN || now - SM.end > SM_KEEP)) return 0;
   const ps = smParts(now);
   if ((NTFY.hit && now - NTFY.hit < QUIET_429) || ntfyUsed(now) + ps.length > FEED_DAY) return 0;
   SM_POSTING = true;
-  try { for (const p of ps) { await send(p); await llpSleep(L134_POLL > 1000 ? 1000 : 1); } SM.posted = { at: now, key }; smSave(); return ps.length; }
+  try { for (const p of ps) { await send(p); await llpSleep(LLP_POLL > 1000 ? 1000 : 1); } SM.posted = { at: now, key }; smSave(); return ps.length; }
   catch (e) { SM.err = `post: ${String((e && e.message) || e).slice(0, 80)}`; return 0; } finally { SM_POSTING = false; }
 };
 { const iv = setInterval(() => { smPost().catch(() => {}); }, 30 * 60000); if (iv.unref) iv.unref(); }

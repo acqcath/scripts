@@ -63,8 +63,8 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 ### 8. The AI answer
 - Does: streams an answer written from the results by the PC's model, checked sentence by sentence.
 - Always true: a sentence whose number or name is not in the results is never shown (dropped, not shown then removed); a cut stream continues after the shown words; without a model nothing appears; the spot is reserved only when the answer is sure to come.
-- Where: `files/server/11-aiw.js :: AIW_HEAD` `files/page/09m-ai-answer.js :: ` `files/server/08a-ai.js :: ` `files/server/20-llmp.js :: ` `files/server/21-llm134.js :: ` `files/server/21b-samples.js :: SM_Q` `files/server/21c-reads.js :: RD_SET` `files/server/13-eval.js :: `
-- Guard: `test/aiw.test.js :: a sentence whose number or name is not in the results is never shown` `test/aiw.test.js :: no model at all` `test/llm134.test.js :: m95 is retired` `test/server.test.js :: F1: eval run end to end`
+- Where: `files/server/11-aiw.js :: AIW_HEAD` `files/page/09m-ai-answer.js :: ` `files/server/08a-ai.js :: ` `files/server/20-llmp.js :: ` `files/server/21b-samples.js :: SM_Q` `files/server/21c-reads.js :: RD_SET` `files/server/13-eval.js :: `
+- Guard: `test/aiw.test.js :: a sentence whose number or name is not in the results is never shown` `test/aiw.test.js :: no model at all` `test/server.test.js :: F1: eval run end to end`
 - Gap: none
 
 ### 9. Local answers (math, units, cooking, tip, dates, patterns)

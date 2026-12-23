@@ -1,8 +1,11 @@
-// ----- server/20-llmp.js: what the model probes share (21-llm134.js, 21b-samples.js, 21c-reads.js) -----
+// ----- server/20-llmp.js: what the model probes share (21b-samples.js, 21c-reads.js) -----
 // Task 95's probe (the 4B on llama.cpp vs HF, GATE.md v335) lived here and was retired in v393 (task 162): Alex dropped the
 // small model. Its file llm-probe-1.json stays: rec = 20 real box prompts ({q, results, size}: what aiwMsgs builds the
-// messages from), hf = the 4B's own measured row on them, the reference of probe.m134.
-const LLP_V = 1, LLP_N = 20;
+// messages from), hf = the 4B's own measured row on them.
+const LLP_V = 1, LLP_N = 20, LLP_POLL = 30000;
+// the local candidate models (none since task 185: `run:` tasks test them); samples and reads rows are kept per name
+export const LLP_MODELS = [];
+const llpOver = () => true;
 const LLP = { rec: [], hf: [] };
 let LLP_LOADED = "";
 const llpBase = () => `${DIR}/llm-probe-${LLP_V}`;
@@ -21,7 +24,6 @@ export const llpRec = (job) => {
   if (LLP.rec.some((r) => r.q.toLowerCase() === k)) return;
   LLP.rec.push({ q: job.q, rs: job.rs.map((r) => ({ t: r.t, s: r.s, u: r.u })), size: job.size });
   llpSave();
-  if (LLP.rec.length >= LLP_N) l134Kick();
 };
 const llpJob = (r) => ({ q: r.q, rs: r.rs, size: r.size, f: "", h: [], base: "" });
 // sentences of an answer and how many the box's check would drop (the same aiwFeed the box uses)
@@ -64,7 +66,6 @@ export const llpLl = async (r, url) => {
 };
 const llpSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 const llpIdle = (ms) => !SEO_BUSY && Date.now() - LAST_SEARCH >= ms;
-const llpWaitIdle = async (ms) => { while (!llpIdle(ms)) await llpSleep(L134_POLL); };
 const llpHealth = async (u, ms = 3000) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); return r.ok ? await r.json().catch(() => ({})) : null; } catch { return null; } };
 const llpSum = (xs, ll) => {
   const ok = xs.filter((x) => x && x.g > 0 && x.t > 0);
