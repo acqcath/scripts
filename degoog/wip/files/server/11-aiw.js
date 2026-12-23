@@ -33,12 +33,28 @@ const aiwFold = txtFold;
 const AIW_COMMON = new Set("i it its the a an this that these those you your yes no in on at for to of and or but if when while after before most many some first then also however because there here they he she we".split(" "));
 // numIn: n appears in raw as its own number, not inside a longer one ("30" is not in "2030" or "1,300")
 const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf(n, i + 1)) { const a = raw[i - 1] || "", b = raw[i + n.length] || ""; if (!/\d/.test(a) && !/\d/.test(b)) return true; } return false; };
-// aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>")
+// aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>" = in no result; "1:<what>" = not all in
+// ONE result; "neg:<word>" = that result says the opposite yes/no)
+// v4xx (task 172, RESEARCH plan 3): pooled, the check passed "Humor writer X died in 2016" (the OTHER X died) and "X has
+// not published a book" (a result says X did). Now a sentence's numbers and names must be together in ONE result (the
+// search's own words count anywhere: hay.q), and its yes/no must be that result's: a word the sentence negates ("not",
+// "never", "no longer", "n't", "no") must be negated in the result's clause that matches it best, and the other way
+// round. Namesakes are split off before (aiwSplit), so their results never back a sentence. Hand-made hays (no per) keep
+// the pooled check.
+const AIW_NEG = new Set("not never no none nobody nothing neither nor cannot".split(" "));
+const AIW_STOP = new Set([...AIW_COMMON, ..."has have had was were is are be been being did does do will would can could with from into about than which who whom what where why how his her their them him our out only just more less very also still yet has been ever any all own one two new old per via may get got use let say said put set way too".split(" ")]);
+const aiwWs = (f) => f.replace(/[,;:()]/g, " | ").split(/[^\p{L}\p{N}'’|]+/u).filter(Boolean).map((w) => w.replace(/['’]s$/, "")); // "|" = a comma: a negation never reaches past it
+const aiwNegAt = (ws, i) => { for (let j = i - 1; j >= Math.max(0, i - 4) && ws[j] !== "|"; j--) { const w = ws[j]; if ((AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[j + 1] || ""))) || /n['’]t$/.test(w)) return true; } return false; };
+const aiwHasNeg = (ws) => ws.some((w, i) => (AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[i + 1] || ""))) || /n['’]t$/.test(w));
+const aiwClauses = (f) => f.split(/[.;!?:]\s|\s[-–—]\s|,?\s(?:but|while|although|though|whereas|however)\s/).map(aiwWs).filter((x) => x.length);
+const aiwStem = (w) => w.slice(0, Math.max(3, w.length - 2));
 export const aiwWhy = (sent, hay) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
+  const nums = [], names = [];
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
     if (n.length < 2 && !n.includes(".")) continue;
     if (!hay.nums.has(n) && !numIn(hay.raw, n)) return `n:${n.slice(0, 20)}`;
+    nums.push(n);
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
@@ -46,14 +62,124 @@ export const aiwWhy = (sent, hay) => {
     if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
     const f = aiwFold(w), stem = f.slice(0, Math.max(3, f.length - 2));
     if (!hay.text.includes(stem)) return `w:${w.slice(0, 30)}`;
+    names.push(stem);
   }
-  return "";
+  if (!hay.per || !hay.per.length) return "";
+  // what must be in one result: numbers and names the search doesn't hold
+  const need = [...nums.filter((n) => !numIn(hay.qraw, n)).map((n) => ["n", n]), ...names.filter((t) => !hay.q.includes(t)).map((t) => ["w", t])];
+  // the sentence's clauses: content words (stems) and whether the clause negates them
+  const cls = aiwClauses(aiwFold(s)).map((ws) => {
+    const st = [];
+    let neg = false;
+    ws.forEach((w, i) => { if (w.length < 3 || w === "|" || AIW_STOP.has(w) || AIW_NEG.has(w) || /^\d/.test(w)) return; st.push(aiwStem(w)); if (aiwNegAt(ws, i)) neg = true; });
+    if (!st.length && aiwHasNeg(ws)) neg = true;
+    return { st, neg };
+  }).filter((c) => c.st.length || c.neg);
+  const has = (r, [k, v]) => (k === "n" ? r.nums.has(v) || numIn(r.raw, v) : r.text.includes(v));
+  const held = hay.per.filter((r) => need.every((x) => has(r, x)));
+  if (!held.length) return `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`;
+  // how result r reads clause c: v 1 = says the same (every best-matching clause has the same yes/no), -1 = a best-matching
+  // clause says the opposite, 0 = silent; o = how many of the clause's words that best match holds
+  const say = (r, c) => {
+    if (!c.st.length) return { v: r.cl.some(aiwHasNeg) ? 1 : 0, o: 0 };
+    let best = 0;
+    const m = r.cl.map((ws) => {
+      let o = 0, neg = false;
+      for (const t of c.st) { const i = ws.findIndex((w) => w.startsWith(t)); if (i >= 0) { o++; if (aiwNegAt(ws, i)) neg = true; } }
+      if (o > best) best = o;
+      return { o, neg };
+    });
+    return { v: !best ? 0 : m.some((x) => x.o === best && x.neg !== c.neg) ? -1 : 1, o: best };
+  };
+  // a clause passes in a result that says the same at least as closely as any result says the opposite; a plain (not
+  // negated) one also where it is silent, if no result says the opposite. A negated one always needs its result to say so.
+  const no = cls.map((c) => Math.max(0, ...hay.per.map((r) => { const x = say(r, c); return x.v < 0 ? x.o : 0; })));
+  let bad = "";
+  for (const r of held) {
+    const k = cls.findIndex((c, j) => { const x = say(r, c); return !((x.v > 0 && x.o >= no[j]) || (x.v === 0 && !c.neg && !no[j])); });
+    if (k < 0) return "";
+    bad = cls[k].st[0] || "no";
+  }
+  return `neg:${bad.slice(0, 30)}`;
 };
 export const aiwCheck = (sent, hay) => !aiwWhy(sent, hay);
-const aiwHay = (q, rs, extra = "") => {
+// ----- namesakes (task 172): results about another person or place with the searched name -----
+// A result is about "a" <name> when it holds the search's name (its words written capitalized in the snippets); its
+// sentence with the name gives role, life dates and (for places) where it is. Results whose role, dates or place
+// conflict with the top-ranked ones are another one with the name: the model never sees them, the check never uses them.
+const AIW_ROLE = [
+  ["writer", /\b(?:writer|author|novelist|columnist|humou?rist|journalist|poet|essayist|cartoonist)s?\b/],
+  ["music", /\b(?:singer|musician|rapper|songwriter|guitarist|drummer|composer|pianist|violinist|band)s?\b/],
+  ["actor", /\b(?:actor|actress|comedian|entertainer)s?\b/],
+  ["politics", /\b(?:politician|senator|congressman|congresswoman|mayor|governor|minister|lawmaker|legislator|councillor|councilman)s?\b/],
+  ["sport", /\b(?:footballer|athlete|boxer|coach|pitcher|quarterback|golfer|swimmer|cyclist|wrestler|sprinter|(?:football|baseball|basketball|soccer|tennis|hockey|rugby|cricket|chess|golf) player)s?\b/],
+  ["science", /\b(?:scientist|physicist|chemist|biologist|professor|researcher|mathematician|economist|engineer)s?\b/],
+  ["business", /\b(?:businessman|businesswoman|entrepreneur|executive|ceo|investor|banker)s?\b/],
+  ["law", /\b(?:lawyer|judge|attorney)s?\b/],
+  ["medicine", /\b(?:doctor|physician|surgeon|nurse|dentist)s?\b/],
+  ["art", /\b(?:painter|sculptor|artist|photographer|architect|designer)s?\b/],
+  ["film", /\b(?:director|filmmaker|producer|screenwriter)s?\b/],
+  ["clergy", /\b(?:pastor|priest|bishop|rabbi|imam|preacher)s?\b/],
+  ["food", /\b(?:restaurant|cafe|bistro|diner|bakery|pizzeria|steakhouse|brewery)s?\b/],
+];
+const AIW_YR = "(1[5-9]\\d\\d|20[0-2]\\d)";
+const AIW_QW = new Set("who what when where why how is are was were did does do the a an of in on for to and age old net worth wife husband born died death dead alive bio biography wiki news books book movies songs married kids children height".split(" "));
+const aiwWho = (r, name) => {
+  const raw = aiwFold(r.s).includes(name) ? r.s : r.t, f = aiwFold(raw), i = f.indexOf(name); // the snippet's sentence with the name, else the title
+  if (i < 0) return null;
+  const a = Math.max(0, f.lastIndexOf(". ", i) + 1, i - 40), e = f.indexOf(". ", i + name.length);
+  const w = f.slice(a, e < 0 ? f.length : e + 1), W = raw.slice(a, e < 0 ? raw.length : e + 1);
+  const o = { roles: new Set(), born: 0, died: 0, place: "" };
+  for (const [k, re] of AIW_ROLE) if (re.test(w)) o.roles.add(k);
+  let m = w.match(new RegExp(`\\((?:born |b\\. ?)?${AIW_YR}\\s*[-–—]\\s*${AIW_YR}?\\s*\\)`)) || w.match(new RegExp(`\\(born[^()]{0,25}?\\b${AIW_YR}\\b`));
+  if (m) { o.born = +m[1]; if (m[2]) o.died = +m[2]; }
+  if (!o.born && (m = w.match(new RegExp(`\\bborn\\b[^.;()]{0,25}?\\b${AIW_YR}\\b`)))) o.born = +m[1];
+  if (!o.died && (m = w.match(new RegExp(`\\b(?:died|passed away|death)\\b[^.;()]{0,25}?\\b${AIW_YR}\\b`)))) o.died = +m[1];
+  if ((m = W.match(/\b(?:based in|located in|headquartered in|(?:restaurant|cafe|bistro|diner|bakery|pizzeria|steakhouse|brewery|church|school|shop|store) in)\s+([A-Z][\p{L}]+(?:[ ,]+[A-Z][\p{L}]+)?)/u))) o.place = aiwFold(m[1]);
+  return o.roles.size || o.born || o.died || o.place ? o : null;
+};
+const aiwClash = (a, b, ta) => {
+  if (a.born && b.born && Math.abs(a.born - b.born) > 1) return true;
+  if (a.died && b.died && a.died !== b.died) return true;
+  if ((a.died && b.born && b.born > a.died) || (b.died && a.born && a.born > b.died)) return true;
+  if (a.place && b.place && !b.place.includes(a.place.split(/[ ,]+/)[0]) && !a.place.includes(b.place.split(/[ ,]+/)[0])) return true;
+  if (a.roles.size && b.roles.size && ![...b.roles].some((x) => a.roles.has(x)) && ![...b.roles].some((x) => AIW_ROLE.find((y) => y[0] === x)[1].test(ta))) return true;
+  return false;
+};
+// q, rs -> { rs: the results about the searched one (and those that can't be told), name: "" or the name when others were split off }
+export const aiwSplit = (q, rs) => {
+  const qws = aiwWs(aiwFold(q)), snip = rs.map((r) => r.s).join(" ");
+  const isName = (w) => {
+    if (w.length < 2 || AIW_QW.has(w) || /^\d/.test(w)) return false;
+    let up = 0, lo = 0;
+    for (const m of snip.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(${w.replace(/[^\p{L}\p{N}]/gu, ".")})(?![\\p{L}\\p{N}])`, "giu"))) (/^\p{Lu}/u.test(m[1]) ? up++ : lo++);
+    return up > 0 && up >= lo;
+  };
+  let run = [], best = [];
+  for (const w of qws) { if (isName(w)) { run.push(w); if (run.length > best.length) best = run.slice(); } else run = []; }
+  if (!best.length) return { rs, name: "" };
+  const name = best.join(" ");
+  let me = null, mt = "";
+  const keep = [];
+  let other = 0;
+  for (const r of rs) {
+    const o = aiwWho(r, name);
+    if (!o) { keep.push(r); continue; }
+    if (!me) { me = { ...o, roles: new Set(o.roles) }; mt = aiwFold(`${r.t} ${r.s}`); keep.push(r); continue; }
+    if (aiwClash(me, o, mt)) { other++; continue; }
+    keep.push(r); mt += ` ${aiwFold(`${r.t} ${r.s}`)}`;
+    for (const x of o.roles) me.roles.add(x);
+    for (const k of ["born", "died", "place"]) if (!me[k] && o[k]) me[k] = o[k];
+  }
+  return { rs: keep, name: other ? name : "" };
+};
+export const aiwHay = (q, rs0, extra = "") => {
+  const rs = aiwSplit(q, rs0).rs;
   const text = aiwFold(`${q} ${extra} ${rs.map((r) => `${r.t} ${r.s} ${r.u}`).join(" ")}`);
   const raw = text.replace(/(\d),(\d)/g, "$1$2");
-  return { text, raw, nums: new Set((raw.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))) };
+  const qf = aiwFold(`${q} ${extra}`);
+  const per = rs.map((r) => { const t = aiwFold(`${r.t} ${r.s} ${r.u}`), rr = t.replace(/(\d),(\d)/g, "$1$2"); return { text: t, raw: rr, nums: new Set((rr.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))), cl: [...aiwClauses(aiwFold(r.t)), ...aiwClauses(aiwFold(r.s))] }; });
+  return { text, raw, nums: new Set((raw.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))), q: qf, qraw: qf.replace(/(\d),(\d)/g, "$1$2"), per };
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
 // Not yet complete (the model is still writing it) -> -1, unless last (the answer ended).
@@ -84,7 +210,9 @@ const aiwWake = (job) => { for (const f of job.wait) f(); job.wait.clear(); };
 // the model's messages and token cap for a job (v335: also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
 const aiwMsgs = (job) => {
   const sz = AIW_SIZE[job.size] || AIW_SIZE.medium;
-  const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}`;
+  // task 172: when results about other people or places with the searched name were split off (aiwSplit), the model is told
+  const many = job.many ? `\n\nNote: other people or places are also named ${job.many}; these results are about one of them. Answer only about this one, and add one short sentence saying there are others with the name.` : "";
+  const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}${many}`;
   const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
     ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: job.f }]
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
@@ -160,8 +288,8 @@ export const aiwJob = (b) => {
   const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}`;
   const had = AIW.get(key);
   if (had) return had;
-  const rs = resIn(b || {});
-  const job = { key, q, f, h, base: String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay: aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : ""), raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
+  const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
+  const job = { key, q, f, h, many: sp.name, base: String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay: aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : ""), raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;

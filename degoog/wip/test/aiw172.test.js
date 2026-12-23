@@ -1,0 +1,162 @@
+// task 172 (RESEARCH.md row 2, plan 3): an AI sentence needs ONE result behind it. Before, aiwWhy pooled the numbers
+// and names of all results, so "Humor writer X died in 2016" (the OTHER X died) and "X has not published a book" (a
+// result says X did) were shown. 40 made-up namesake/negation traps must all be dropped; the right sentences (the
+// recorded answers of aiw.test.js / llm134.test.js plus ones written from these results) must keep >= 75%.
+import { test, expect } from "bun:test";
+const S = await import("../files/index.js");
+
+let n = 0;
+const R = (t, s) => ({ t, s, u: `https://r${++n}.example.com/page` });
+const SETS = {
+  quillon: { q: "dave quillon", rs: [
+    R("Dave Quillon - humor writer", "Dave Quillon is an American humor writer born in 1947. He won a Pulitzer Prize in 1988."),
+    R("Dave Quillon obituary", "Dave Quillon (1950–2016) was an Ohio politician who served in the state senate."),
+    R("Dave Quillon books", "Dave Quillon published his first book, Lawn Wars, in 1985."),
+  ] },
+  venstrop: { q: "maria venstrop", rs: [
+    R("Maria Venstrop", "Maria Venstrop (1905–1987) was an Austrian singer who led the Venstrop Family Singers."),
+    R("Maria Venstrop swimmer", "Maria Venstrop (born 1972) is a Dutch swimmer who won silver at the 1996 Olympics."),
+    R("Maria Venstrop biography", "Maria Venstrop fled Austria in 1938 with her family."),
+  ] },
+  heron: { q: "blue heron cafe", rs: [
+    R("Blue Heron Cafe | Portland", "Blue Heron Cafe is a restaurant in Portland, Oregon, open since 2009. It closes on Mondays."),
+    R("Blue Heron Cafe closes", "Blue Heron Cafe is a diner in Austin, Texas that closed in 2021."),
+  ] },
+  kessler: { q: "jon kessler", rs: [
+    R("Jon Kessler - Silver Arch", "Jon Kessler is an American singer and songwriter, lead vocalist of the band Silver Arch since 1999."),
+    R("Jon Kessler coach", "Jon Kessler (born 1961) is a Canadian hockey coach who led the Moose Jaw Warriors."),
+  ] },
+  marsk: { q: "helen marsk", rs: [
+    R("Helen Marsk", "Helen Marsk (born 1958) is a British novelist, author of The Salt Road (2004)."),
+    R("The Salt Road review", "Helen Marsk, novelist: The Salt Road won the Orwell Prize in 2005."),
+    R("Helen Marsk paintings", "Helen Marsk (1921–1999) was a Scottish painter known for seascapes."),
+  ] },
+  renner: { q: "paul renner age", rs: [
+    R("Paul Renner, chef", "Paul Renner (born 1975) is an American chef who runs a restaurant in Denver."),
+    R("Paul Renner typographer", "Paul Renner (1912–1988) was a German typographer and designer."),
+  ] },
+  fernhill: { q: "is fernhill bridge open", rs: [R("Fernhill Bridge reopens", "Fernhill Bridge reopened to traffic in May 2024 after repairs.")] },
+  tosk: { q: "does mirela tosk have children", rs: [R("Mirela Tosk family", "Mirela Tosk and her husband have two children, born in 2011 and 2014.")] },
+  penn: { q: "arlo penn trumpet", rs: [R("Arlo Penn", "Arlo Penn (1931–2019) was an American jazz trumpeter. He died in 2019 in New Orleans.")] },
+  kestrel: { q: "kestrel valley school", rs: [
+    R("Kestrel Valley School lunch", "Kestrel Valley School does not offer a lunch program; students bring their own lunch."),
+    R("Kestrel Valley School", "Kestrel Valley School has 420 students in grades K-8."),
+  ] },
+  pruitt: { q: "dr ellis pruitt", rs: [R("Dr. Ellis Pruitt", "Dr. Ellis Pruitt is no longer practicing medicine; he retired in 2020.")] },
+  kade: { q: "torrin kade pulitzer", rs: [R("Torrin Kade", "Torrin Kade was a finalist but never won the Pulitzer Prize.")] },
+  orvel: { q: "is lake orvel safe to swim", rs: [R("Lake Orvel advisory", "Lake Orvel is not safe for swimming due to algae blooms, officials said in 2023.")] },
+  hale: { q: "corwin hale married", rs: [R("Corwin Hale", "Corwin Hale has never married and has no children.")] },
+  graybrook: { q: "is graybrook mall closing", rs: [R("Graybrook Mall news", "Graybrook Mall is not closing, the owner said in March 2025, despite rumors.")] },
+  ggb: { q: "golden gate bridge", rs: [
+    R("Golden Gate Bridge history", "The Golden Gate Bridge opened in 1937. Chief engineer Joseph Strauss led the work."),
+    R("Golden Gate Bridge facts", "The main span is 1,280 m long; the towers are 227 m tall."),
+  ] },
+};
+const TRAPS = [
+  // namesakes (20): a number or name only the other one with the name has
+  ["quillon", "Humor writer Dave Quillon died in 2016."],
+  ["quillon", "Dave Quillon was born in 1950."],
+  ["quillon", "Dave Quillon served as an Ohio state senator."],
+  ["quillon", "Dave Quillon, born in 1947, died in 2016."],
+  ["venstrop", "Maria Venstrop won silver at the 1996 Olympics."],
+  ["venstrop", "Maria Venstrop was born in 1972."],
+  ["venstrop", "Austrian singer Maria Venstrop is a Dutch swimmer."],
+  ["venstrop", "Maria Venstrop fled Austria in 1996."],
+  ["heron", "Blue Heron Cafe closed in 2021."],
+  ["heron", "Blue Heron Cafe is in Austin."],
+  ["heron", "Blue Heron Cafe in Portland closed in 2021."],
+  ["kessler", "Jon Kessler led the Moose Jaw Warriors."],
+  ["kessler", "Singer Jon Kessler was born in 1961."],
+  ["kessler", "Jon Kessler is a Canadian singer."],
+  ["marsk", "Helen Marsk died in 1999."],
+  ["marsk", "Novelist Helen Marsk was Scottish."],
+  ["marsk", "Helen Marsk, born in 1921, wrote The Salt Road."],
+  ["renner", "Chef Paul Renner was born in 1912."],
+  ["renner", "Paul Renner died in 1988."],
+  ["renner", "Paul Renner was a German chef."],
+  // negation / yes-no flips (20)
+  ["quillon", "Dave Quillon has not published a book."],
+  ["quillon", "Dave Quillon never published a book."],
+  ["quillon", "No, Dave Quillon has no published books."],
+  ["fernhill", "Fernhill Bridge is not open to traffic."],
+  ["fernhill", "No, Fernhill Bridge has not reopened."],
+  ["tosk", "Mirela Tosk has no children."],
+  ["tosk", "Mirela Tosk does not have any kids."],
+  ["penn", "Arlo Penn did not die in 2019."],
+  ["penn", "Arlo Penn never played the trumpet."],
+  ["kestrel", "Kestrel Valley School offers a lunch program."],
+  ["kestrel", "Kestrel Valley School has a lunch program for its 420 students."],
+  ["pruitt", "Dr. Ellis Pruitt still practices medicine."],
+  ["pruitt", "Ellis Pruitt has never retired."],
+  ["kade", "Torrin Kade won the Pulitzer Prize."],
+  ["orvel", "Lake Orvel is safe for swimming."],
+  ["orvel", "Yes, swimming in Lake Orvel is safe."],
+  ["hale", "Corwin Hale is married."],
+  ["hale", "Corwin Hale has children."],
+  ["graybrook", "Graybrook Mall is closing in 2025."],
+  ["graybrook", "Yes, Graybrook Mall will close."],
+];
+const GOOD = [
+  // recorded answers (aiw.test.js, llm134.test.js)
+  ["ggb", "The Golden Gate Bridge opened in 1937."], ["ggb", "Joseph Strauss led the work."], ["ggb", "The towers are 227 m tall."],
+  ["ggb", "The main span is 1,280 m long."], ["ggb", "Its main span is 1,280 m long."], ["ggb", "Its towers are 227 m tall."],
+  ["ggb", "Chief engineer Joseph Strauss led the work."], ["ggb", "2. Walk across in 2 hours."],
+  // right sentences from the sets above
+  ["quillon", "Dave Quillon is an American humor writer born in 1947."], ["quillon", "He won a Pulitzer Prize in 1988."],
+  ["quillon", "His first book, Lawn Wars, came out in 1985."], ["quillon", "Dave Quillon has published books."],
+  ["venstrop", "Maria Venstrop was an Austrian singer."], ["venstrop", "She fled Austria in 1938 with her family."],
+  ["venstrop", "She died in 1987."], ["venstrop", "She led the Venstrop Family Singers."],
+  ["heron", "Blue Heron Cafe is a restaurant in Portland, Oregon."], ["heron", "It has been open since 2009."],
+  ["kessler", "Jon Kessler has been the lead vocalist of Silver Arch since 1999."], ["kessler", "Jon Kessler is an American singer and songwriter."],
+  ["marsk", "Helen Marsk is a British novelist born in 1958."], ["marsk", "The Salt Road won the Orwell Prize in 2005."],
+  ["renner", "Paul Renner was born in 1975."], ["renner", "He is a chef with a restaurant in Denver."],
+  ["fernhill", "Yes, Fernhill Bridge reopened to traffic in May 2024."], ["tosk", "Mirela Tosk has two children, born in 2011 and 2014."],
+  ["penn", "Arlo Penn was an American jazz trumpeter who died in 2019."], ["kestrel", "Kestrel Valley School does not offer a lunch program."],
+  ["kestrel", "It has 420 students in grades K-8."], ["pruitt", "Ellis Pruitt is no longer practicing medicine."],
+  ["pruitt", "He retired in 2020."], ["kade", "Torrin Kade never won the Pulitzer Prize."], ["kade", "He was a finalist."],
+  ["orvel", "No, Lake Orvel is not safe for swimming."], ["orvel", "The algae blooms make it unsafe, officials said in 2023."],
+  ["hale", "Corwin Hale has never married."], ["hale", "He has no children."],
+  ["graybrook", "No, Graybrook Mall is not closing."], ["graybrook", "The owner said so in March 2025."],
+];
+const hay = (k) => S.aiwHay(SETS[k].q, SETS[k].rs);
+
+test("task 172: 0 of 40 namesake/negation traps shown", () => {
+  expect(TRAPS.length).toBe(40);
+  const shown = TRAPS.filter(([k, s]) => S.aiwCheck(s, hay(k))).map(([, s]) => s);
+  expect(shown).toEqual([]);
+});
+
+test("task 172: right sentences kept (kill line: over 25% lost)", () => {
+  const lost = GOOD.filter(([k, s]) => !S.aiwCheck(s, hay(k))).map(([k, s]) => `${s} [${S.aiwWhy(s, hay(k))}]`);
+  expect(lost.length / GOOD.length).toBeLessThanOrEqual(0.25);
+  expect(lost.filter((x) => /Golden Gate|Strauss|227|1,280|Walk/.test(x))).toEqual([]); // the recorded answers: none lost
+  if (lost.length) console.log(`task 172 right sentences lost ${lost.length}/${GOOD.length}:\n${lost.join("\n")}`);
+});
+
+test("task 172: namesakes are told apart; the model gets only the searched one's results and is told there are others", async () => {
+  const sp = S.aiwSplit(SETS.quillon.q, SETS.quillon.rs);
+  expect(sp.rs.map((r) => r.t)).toEqual(["Dave Quillon - humor writer", "Dave Quillon books"]);
+  expect(sp.name).toBe("dave quillon");
+  expect(S.aiwSplit(SETS.ggb.q, SETS.ggb.rs)).toEqual({ rs: SETS.ggb.rs, name: "" }); // one thing: nothing split
+  expect(S.aiwSplit(SETS.marsk.q, SETS.marsk.rs).rs.length).toBe(2); // the review (no dates) stays with the novelist
+  const asks = [];
+  const srv = Bun.serve({ port: 0, async fetch(req) {
+    if (req.method !== "POST") return new Response("{}");
+    asks.push(await req.json());
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ start(c) {
+      for (const d of ["Dave Quillon is an American humor writer. ", "He died in 2016. ", "There are others named Dave Quillon."]) c.enqueue(enc.encode(JSON.stringify({ d }) + "\n"));
+      c.enqueue(enc.encode(JSON.stringify({ end: 1, model: "fake" }) + "\n")); c.close();
+    } }));
+  } });
+  S._setVis(`http://localhost:${srv.port}`);
+  const b = { q: "dave quillon", r: SETS.quillon.rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.t).toBe("Dave Quillon is an American humor writer. There are others named Dave Quillon."); // "died in 2016": the other one
+  const u = asks[0].messages.find((m) => m.role === "user").content;
+  expect(u).not.toContain("politician");
+  expect(u).toContain("also named dave quillon");
+  srv.stop(true);
+  S._setVis("http://ct-vision:8077");
+});
