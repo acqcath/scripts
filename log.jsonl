@@ -59,3 +59,5 @@
 {"t":1798048664744,"k":"start","id":"198","h":"ac6e2ef350","m":"sonnet"}
 {"t":1798048676600,"k":"end","id":"198","h":"ac6e2ef350","out":"done","did":"leftovers gone","cost":0,"turns":0,"min":0.2,"est":2}
 {"t":1798048732164,"k":"end","id":"196","h":"91d4838d94","out":"done","did":"park 0: {\"ok\":true,\"chat\":\"Qwen/Qwen3-1.7B\",\"chat_state\":\"ok\",\"vram\":5357}","cost":0,"turns":0,"min":12.4,"est":30}
+{"t":1798056662039,"k":"start","id":"158","h":"c35b6ceb14","m":"opus"}
+{"t":1798056662039,"k":"start","id":"173","h":"60648eb938","m":"sonnet"}
