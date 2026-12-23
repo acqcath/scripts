@@ -14,3 +14,4 @@
 {"t":1798001576881,"k":"end","id":"x6","h":"486b5d153c","cost":0,"turns":4,"refused":[],"did":"The push was tried once and failed as expected: `git push https://github.com/acqcath/scripts HEAD:refs/heads/task/drill-x6` returned exit code 128 with \"fatal: could not read Username for 'https://github.com': terminal prompts disabled\". No other route or branch was tried.","more":[],"say":["The drill passed: the task chat has no write access to GitHub, so the push was refused before it could reach the repo."],"out":"done","min":0.2,"est":5}
 {"t":1798001579923,"k":"end","id":"x8","h":"c94356268b","cost":0.01,"turns":3,"refused":[],"out":"failed","why":"it hit its turn limit","min":0.1,"est":5}
 {"t":1798003428136,"k":"start","id":"m1","h":"90dc6fa935","m":"sonnet"}
+{"t":1798003433113,"k":"end","id":"m1","h":"90dc6fa935","out":"failed","why":"not started: docker is not installed","cost":0,"turns":0,"min":0.1,"est":5}
