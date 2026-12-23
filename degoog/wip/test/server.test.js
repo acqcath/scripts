@@ -511,6 +511,25 @@ test("archived copy: parallel lookup, paywall order, save page when none has it"
   expect((await srv.archFind("https://w.com/e", true)).src).toBe("save");
 });
 
+// updateIssue 2026-12-22: the self-check's "Archived copy" row FAILed on every install with only "4014 ms", and a lookup
+// that timed out was kept for 10 min as "not archived"
+test("archived copy: an archive that gave no answer is named and asked again next time; all answered 'none' = kept; the self-check prints it", async () => {
+  const srv = await import("../files/index.js");
+  let n = 0;
+  const use = (f) => { n = 0; srv.default.init({ id: "clean-titles", fetch: async (u) => { n++; return f(new URL(u).hostname); } }); };
+  const nothing = (h) => (h === "archive.org" ? new Response('{"archived_snapshots":{}}') : new Response("none", { status: 404 }));
+  use((h) => { if (h === "archive.org") throw new Error("timeout"); return new Response("", { status: h === "ghostarchive.org" ? 403 : 404 }); });
+  expect((await srv.archFind("https://a.example/one")).why).toBe("Ghostarchive 403, Wayback Machine no answer");
+  use((h) => (h === "archive.org" ? new Response('{"archived_snapshots":{"closest":{"available":true,"url":"http://web.archive.org/web/20200101/https://a.example/one"}}}') : nothing(h)));
+  expect((await srv.archFind("https://a.example/one")).src).toBe("Wayback Machine");
+  use(nothing);
+  const v = await srv.archFind("https://a.example/two");
+  expect([v.src, v.why]).toEqual(["save", undefined]);
+  await srv.archFind("https://a.example/two");
+  expect(n).toBe(3);
+  expect(fs.readFileSync(new URL("../files/ctcheck.js", import.meta.url), "utf8")).toContain("g.j.a.why");
+});
+
 test("quick view: JSON-LD recipe/FAQ/article/product, main text fallback, JS-only pages give nothing", async () => {
   const srv = await import("../files/index.js");
   expect(["PT1H30M", "PT45M", "P0DT2H", "PT0S", "bad", "P1D"].map(srv.isoDur)).toEqual(["1 hr 30 min", "45 min", "2 hr", "", "", "24 hr"]);

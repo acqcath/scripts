@@ -97,61 +97,61 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `kpByTitle` :617
   - `kpRun` :631
 
-## server/04-pages.js (517 lines)
+## server/04-pages.js (520 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
-  - `archSave` :7
-  - `archFind` :9
-- **Quick view (spec 11): asked only when you tap "Quick view" in a result's menu** :38
-  - `ldStrip` :42
-  - `ld1` :45
-  - `ldTxt` :46
-  - `ldTypes` :47
-  - `ldDay` :49
-  - `isoDur` :51
-  - `ldRating` :59
-  - `ldSteps` :60
-  - `ldObjects` :79
-  - `qvFrom` :92
-  - `mainText` :153
-  - `privateIp` :163
-  - `publicUrl` :164
-  - `_setLookup` :180
-- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :183
-  - `pgWords` :198
-  - `pageBlocked` :199
-  - `pbNew` :210
-  - `hostBlocked` :212
-  - `hostSkip` :213
-  - `hostMark` :214
-  - `blkStatus` :225
-  - `_blkReset` :226
-  - `qvFor` :227
-  - `ldNum` :252
-  - `metaTag` :253
-  - `ldImg` :254
-  - `ldOffers` :256
-  - `productFrom` :268
-  - `nameKey` :286
-  - `pgUrl` :293
-  - `listPrice` :294
-  - `shopPrice` :298
-  - `productMerge` :312
-  - `pageHtml` :338
-  - `productFor` :360
-  - `ldFor` :373
-  - `recipeRow` :377
-  - `recipeList` :388
-  - `filmRating` :394
-  - `filmRatings` :404
-  - `productRun` :406
-  - `starLine` :456
-  - `starsFor` :462
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :474
-  - `srcKind` :477
-  - `ago` :488
-  - `num` :489
-  - `srcCard` :490
-  - `srcFor` :500
+  - `archSave` :8
+  - `archFind` :10
+- **Quick view (spec 11): asked only when you tap "Quick view" in a result's menu** :41
+  - `ldStrip` :45
+  - `ld1` :48
+  - `ldTxt` :49
+  - `ldTypes` :50
+  - `ldDay` :52
+  - `isoDur` :54
+  - `ldRating` :62
+  - `ldSteps` :63
+  - `ldObjects` :82
+  - `qvFrom` :95
+  - `mainText` :156
+  - `privateIp` :166
+  - `publicUrl` :167
+  - `_setLookup` :183
+- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :186
+  - `pgWords` :201
+  - `pageBlocked` :202
+  - `pbNew` :213
+  - `hostBlocked` :215
+  - `hostSkip` :216
+  - `hostMark` :217
+  - `blkStatus` :228
+  - `_blkReset` :229
+  - `qvFor` :230
+  - `ldNum` :255
+  - `metaTag` :256
+  - `ldImg` :257
+  - `ldOffers` :259
+  - `productFrom` :271
+  - `nameKey` :289
+  - `pgUrl` :296
+  - `listPrice` :297
+  - `shopPrice` :301
+  - `productMerge` :315
+  - `pageHtml` :341
+  - `productFor` :363
+  - `ldFor` :376
+  - `recipeRow` :380
+  - `recipeList` :391
+  - `filmRating` :397
+  - `filmRatings` :407
+  - `productRun` :409
+  - `starLine` :459
+  - `starsFor` :465
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :477
+  - `srcKind` :480
+  - `ago` :491
+  - `num` :492
+  - `srcCard` :493
+  - `srcFor` :503
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10
@@ -1692,7 +1692,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 ## answers/12-chance.js (21 lines)
   - `chance` :5
 
-## ctcheck.js (294 lines)
+## ctcheck.js (295 lines)
   - `row` :8
   - `parse` :9
   - `B` :11

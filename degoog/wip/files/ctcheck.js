@@ -122,6 +122,7 @@ const part = (fn) => { const rs = []; const rw = (name, ok, note = "") => rs.pus
       let note = ms(g);
       if (!v && !g.j) note += ", no answer from the plugin";
       else if (!v && r) note += `, ${r}`;
+      else if (!v && g.j.a && g.j.a.why) note += `, ${g.j.a.why}`;
       row(name, v, note);
     }
 

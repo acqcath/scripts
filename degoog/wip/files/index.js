@@ -2076,7 +2076,8 @@ const kpRun = async (name, key) => {
 // ===== Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu =====
 // archive.today, the Wayback Machine and Ghostarchive are asked in parallel; the first that has the page in this
 // order wins: archive.today first for paywalled sites (it keeps the full text), else Wayback first (dead pages).
-// None has it -> archive.today's save page for that address. Endpoints from knowledge, NOT live-checked here.
+// None has it -> archive.today's save page for that address. An archive that gave no proper answer (timeout, block, error)
+// is named in `why`, and that result isn't kept: "couldn't ask" is never remembered as "not archived".
 const ARCH_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
 export const archSave = (u) => `https://archive.ph/?url=${encodeURIComponent(u)}`;
 const _arch = new Lru(500);
@@ -2087,25 +2088,27 @@ export const archFind = async (u, paywall) => {
   const key = createHash("sha256").update(`arch\n${u}`).digest("hex").slice(0, 24);
   const hit = _arch.get(key);
   if (hit && Date.now() - hit.t < (hit.v.src === "save" ? 600000 : TTL)) return hit.v;
+  const bad = [];
+  const said = (name, r) => { if (!(r.status >= 200 && r.status < 400) && r.status !== 404) bad.push(`${name} ${r.status || "no answer"}`); return r; };
   const today = async () => {
-    const r = await net(`https://archive.ph/newest/${u}`, { timeout: 4000, redirect: "manual", headers: ARCH_UA, max: 400000 });
+    const r = said("archive.today", await net(`https://archive.ph/newest/${u}`, { timeout: 4000, redirect: "manual", headers: ARCH_UA, max: 400000 }));
     const loc = r.location || "";
     return r.status >= 300 && r.status < 400 && /^https:\/\/archive\.(?:ph|today|is|li|vn|fo|md)\/(?:[A-Za-z0-9]{4,6}$|\d{14}\/|\d{4}\.\d{2}\.\d{2}-\d{6}\/)/.test(loc) ? loc : "";
   };
   const wayback = async () => {
-    const r = await net(`https://archive.org/wayback/available?url=${encodeURIComponent(u)}`, { timeout: 4000, accept: "application/json", max: 100000 });
+    const r = said("Wayback Machine", await net(`https://archive.org/wayback/available?url=${encodeURIComponent(u)}`, { timeout: 4000, accept: "application/json", max: 100000 }));
     try { const c = JSON.parse(r.text).archived_snapshots.closest; return c && c.available && /^https?:\/\/web\.archive\.org\/web\/\d+/.test(c.url) ? c.url.replace(/^http:/, "https:") : ""; } catch { return ""; }
   };
   const ghost = async () => {
-    const r = await net(`https://ghostarchive.org/search?term=${encodeURIComponent(u)}`, { timeout: 4000, headers: ARCH_UA, max: 600000 });
+    const r = said("Ghostarchive", await net(`https://ghostarchive.org/search?term=${encodeURIComponent(u)}`, { timeout: 4000, headers: ARCH_UA, max: 600000 }));
     const m = /href="(\/archive\/[A-Za-z0-9]+)"/.exec(r.text || "");
     return m ? `https://ghostarchive.org${m[1]}` : "";
   };
   const [a, w, g] = await Promise.all([today(), wayback(), ghost()]);
   const order = paywall ? [[a, "archive.today"], [w, "Wayback Machine"], [g, "Ghostarchive"]] : [[w, "Wayback Machine"], [a, "archive.today"], [g, "Ghostarchive"]];
   const f = order.find(([x]) => x);
-  const v = f ? { url: f[0], src: f[1] } : { url: archSave(u), src: "save" };
-  _arch.set(key, { t: Date.now(), v });
+  const v = f ? { url: f[0], src: f[1] } : { url: archSave(u), src: "save", ...(bad.length ? { why: bad.sort().join(", ") } : {}) };
+  if (!v.why) _arch.set(key, { t: Date.now(), v });
   return v;
 };
 
