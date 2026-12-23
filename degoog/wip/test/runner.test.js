@@ -21,6 +21,8 @@ const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "succ
 const form = (o) => out({ structured_output: { done: true, did: "Rows show it.", ...o } });
 const put = () => fs.writeFileSync("degoog/wip/files/core.js", "changed " + sid + "\\n");
 if (act === "work") { put(); form({ more: ["also do Y"], say: ["look at X"] }); }
+if (act === "clash") { require("child_process").execSync("rm -rf ${T}/oth && git clone -q ${T}/remote.git ${T}/oth && cd ${T}/oth && echo theirs > degoog/wip/files/core.js && git -c user.name=o -c user.email=o@o commit -qam other && git push -q origin main"); put(); form({ did: "Mine." }); }
+if (act === "join") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); if (!/<<<<<<< [\\s\\S]*theirs/.test(t)) process.exit(3); fs.writeFileSync("degoog/wip/files/core.js", "theirs and mine\\n"); form({ did: "Mine." }); }
 if (act === "lie") form({});
 if (act === "needs") form({ done: false, did: "stopped", needs: "Install the thing on the PC." });
 if (act === "find") form({ found: "# Findings\\nThe quick measurement says forty two, twice over." });
@@ -126,6 +128,13 @@ test("runner: GitHub's refusal gets one repair in the same chat, then it stops",
   verdict = () => "**Not released.** \n```\n   | (skip) x\n   | (fail) features: every file has a place [0.4ms]\n   | still bad\n```"; await add("d2", "work\nACT2 work"); await cmd(["run"]);
   expect(ends("d2")[0].out).toBe("failed"); expect(ends("d2")[0].why).toBe(`GitHub's check failed: features: every file has a place; its work is kept on PR #${prs.at(-1).number}`); expect(calls().at(-1).text).toContain("still bad"); verdict = () => "Released v902 (x).";
 }, 90000);
+
+test("runner: main moved on while it worked: its own chat joins the two before GitHub sees it", async () => {
+  reset(); const n = dispatched; await add("i1", "clash\nACT2 join"); await cmd(["run"]);
+  expect(ends("i1")[0]).toMatchObject({ out: "done", did: "Mine." }); expect(dispatched).toBe(n + 1); expect(calls().length).toBe(2);
+  expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/files/core.js`)).toBe("theirs and mine");
+  expect(sh(`git -C ${T}/remote.git merge-base --is-ancestor main ${prs.at(-1).head} && echo yes`)).toBe("yes");
+}, 60000);
 
 test("runner: a usage limit or a signed-out PC holds everything, says until when, and goes on where it stopped", async () => {
   for (const [id, act, why] of [["e1", "limit", "session limit"], ["e2", "signedout", "signed out"]]) {

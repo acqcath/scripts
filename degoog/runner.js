@@ -259,6 +259,16 @@ const gh = async (method, p, body) => {
   const t = await r.text(); if (!r.ok) throw new Error(`GitHub ${method} ${p.split("?")[0]}: ${r.status} ${short(t, 160)}`);
   return t ? JSON.parse(t) : {};
 };
+// main as it is now into the copy -> the files that clash (generated ones never do: they are rebuilt)
+const joinMain = (w, gen) => {
+  git(w, ["fetch", "-q", "origin", "+main:refs/remotes/origin/main"]);
+  if (git(w, [...ID, "merge", "-q", "--no-edit", "refs/remotes/origin/main"], { ok: true }) !== null) return [];
+  const u = git(w, ["diff", "--name-only", "--diff-filter=U"]).split("\n").filter(Boolean), mine = u.filter((f) => !gen.includes(f));
+  if (!u.length) throw new Error("git merge: main could not be joined");
+  for (const f of u.filter((x) => gen.includes(x))) git(w, ["checkout", "-q", "--theirs", "--", f]);
+  if (!mine.length) { git(w, ["add", "-A"]); git(w, [...ID, "commit", "-q", "--no-edit"]); }
+  return mine;
+};
 // a refusal in one line: the tests or checks that failed, not the whole output
 export const gist = (t) => { const l = String(t).split("\n").map((x) => x.replace(/^[\s|]+/, "").trim()), f = [...new Set(l.filter((x) => /^\(fail\) /.test(x)).map((x) => x.replace(/^\(fail\) | \[[\d.]+m?s\]$/g, "")))]; return short(f.length ? `GitHub's check failed: ${f.slice(0, 3).join("; ")}${f.length > 3 ? ` and ${f.length - 3} more` : ""}` : l.filter((x) => x && !/^(?:```|\*\*Not released)/.test(x)).join(" "), 400); };
 // is it out? main itself says so ("v421: … (#1127)"), also when the check's answer never came (v421)
@@ -389,7 +399,7 @@ const runTask = async (t, log) => {
     if (t.kind === "run") { run.tries++; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t), !!again);
-    for (let refusedPr = 0, fixes = 0; ; ) {
+    for (let refusedPr = 0, joined = false, clash = [], fixes = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
       if (r.out !== "claims") return end(r);
@@ -403,9 +413,16 @@ const runTask = async (t, log) => {
         if (gen.length) git(w, ["checkout", "-q", "HEAD", "--", ...gen], { ok: true }); // the check rebuilds these
         git(w, ["add", "-A"]);
         if (git(w, ["diff", "--cached", "--quiet"], { ok: true }) === null) git(w, [...ID, "commit", "-q", "-m", t.title]);
+        clash = clash.filter((f) => /^(?:<{7}|>{7}) /m.test(read(path.join(w, f))));
+        if (clash.length) bad = `${clash.join(", ")} still holds <<<<<<< or >>>>>>> marks`;
+        else if ((clash = joinMain(w, gen)).length && !joined) {
+          joined = true; // main moved on while it worked (175's $6 of work was refused for that, 2026-12-23): its own chat joins the two, no repair used up
+          r = await go(`Other work was released meanwhile and touches the same lines. It is now in your copy; ${clash.join(", ")} hold${clash.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks. Keep what both sides meant, remove the marks, run every test again, then fill in the result form (did = your whole change, as before).`, true);
+          continue;
+        }
         const files = git(w, ["diff", "--name-only", "refs/remotes/origin/main...HEAD"]).split("\n").filter(Boolean);
         const lock = t.system ? [] : files.filter((f) => LOCKED.test(f));
-        if (!files.length) bad = "it said done, but changed nothing";
+        if (bad) {} else if (!files.length) bad = "it said done, but changed nothing";
         else if (lock.length) bad = `it changed ${lock.join(", ")}, which a task may not`;
         else {
           const rel = await release(t, w, r.did);

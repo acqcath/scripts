@@ -47,12 +47,9 @@ print('custom.min.css', len(_c), 'chars')
 # CT_FIXED so the installed version can tell you once that your report's fix is in
 import json
 fixed = json.load(open('files/fixed.json', encoding='utf-8')) if os.path.exists('files/fixed.json') else {}
-# a task doesn't know its version (GitHub's check numbers it): it writes "next", the release build turns that into the number
+# a task doesn't know its version (GitHub's check numbers it): it writes "next", the release workflow writes the number
 if 'next' in fixed.values():
     fixed = {k: VERSION if v == 'next' else v for k, v in fixed.items()}
-    if os.environ.get('GITHUB_ACTIONS'):
-        _fx = 'files/fixed.json'  # edited by tasks too, so not in gen.list (those are thrown away and rebuilt)
-        open(_fx, 'w', encoding='utf-8', newline='\n').write('{\n' + ',\n'.join(f' "{k}": "{v}"' for k, v in fixed.items()) + '\n}\n')
 # The rules the server shares with the page (audit M10, task 119): `bun build` bundles these core.js/answers.js exports
 # with every helper they call (no hand-kept regex excerpts: a renamed or newly called helper is picked up by itself), wrapped
 # in one scope so only these names reach the server's modules (exported too: the tests import them from index.js). A name the server uses from core/answers goes in this list
