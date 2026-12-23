@@ -424,8 +424,20 @@ const wakeAt = (ms) => { if (!cfg.next) return; const cur = Date.parse(read(cfg.
 // a game or another full-screen app: running chats go on, new ones wait
 const gaming = () => WIN && /^[234]$/.test((spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Add-Type -Namespace C -Name Q -MemberDefinition '[DllImport(\"shell32.dll\")] public static extern int SHQueryUserNotificationState(out int s);'; $s=0; [void][C.Q]::SHQueryUserNotificationState([ref]$s); $s"], { encoding: "utf8", windowsHide: true, timeout: 30000 }).stdout || "").trim());
 const holdF = () => path.join(cfg.home, "hold");
+// One runner at a time (it holds a local port). A second start pokes the first: one that only waits for a time hands over and ends
+// (so a new version or a new task never waits for it), one with chats running looks at the queue at once.
+// It waits for a known time HERE, awake: the watcher reads next-run.txt only before it falls asleep, so a time written later was
+// missed and everything stood still from 3:50 to 11:18 after a usage limit (2026-12-23). next-run.txt stays for when this process dies.
+let poke = null, poked = false;
+const nap = async (until) => { while (!poked && Date.now() < until) await Promise.race([sleep(Math.min(until - Date.now(), 10 * MIN)), new Promise((r) => (poke = r))]); const p = poked; poked = false; return p; };
+const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {}, open(s) { poked = true; poke?.(); s.end(); } } }); } catch { return null; } };
 const loop = async () => {
-  let lock; try { lock = Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } }); } catch { return "already running"; }
+  let lock = grab();
+  if (!lock) {
+    try { (await Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } })).end(); } catch {}
+    for (let i = 0; i < 40 && !lock; i++) { await sleep(250); lock = grab(); }
+    if (!lock) return "already running";
+  }
   const say = (x) => { fs.mkdirSync(cfg.home, { recursive: true }); fs.appendFileSync(path.join(cfg.home, "runner.log"), `${new Date().toISOString()} ${x}\n`); };
   const q = new Queue(path.join(cfg.home, "queue")), live = new Map();
   let beat = 0, last = null, sawBusy = null;
@@ -452,12 +464,13 @@ const loop = async () => {
         t.end = runTask(t).then((o) => ({ t, o, at })); live.set(t.id, t);
       }
       if (!live.size) {
-        const again = [hold, start.length === 0 && Object.values(p.why).some((w) => /^waits for/.test(w)) ? now + 60 * MIN : 0].filter((x) => x > now);
-        if (again.length) wakeAt(Math.min(...again));
-        if (busy) { await sleep(MIN); continue; }
-        break;
+        if (busy) { await nap(now + MIN); continue; }
+        if (hold <= now) break; // tasks waiting for a number are woken by degoog's own server (waits.json)
+        wakeAt(hold); say(`waits until ${new Date(hold).toISOString()}`);
+        if (await nap(hold)) return "handed over";
+        continue;
       }
-      const e = await Promise.race([...[...live.values()].map((t) => t.end), sleep(5 * MIN)]); // 5 min: a pause or new task shows up meanwhile
+      const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + 5 * MIN).then(() => null)]); // a new task pokes; 5 min: a pause shows up too
       if (!e) continue;
       live.delete(e.t.id);
       const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
@@ -481,15 +494,16 @@ const loop = async () => {
 
 // before each start on the PC: everything a task needs, tried for real, so a missing piece is named at once, not found by a task
 const preflight = async () => {
-  let lock; try { lock = Bun.listen({ hostname: "127.0.0.1", port: cfg.port, socket: { data() {} } }); } catch { return "ready (already running)"; }
-  try {
-    const q = new Queue(path.join(cfg.home, "queue")); q.pull();
+  try { // its own copy of the queue: a runner may be at work in the other one
+    const q = new Queue(path.join(cfg.home, "queue-check")), s = q.pull();
+    // what waits for a number: degoog's server checks these against its status and wakes the PC (the job hands them over)
+    fs.writeFileSync(path.join(cfg.home, "waits.json"), JSON.stringify(s.tasks.filter((t) => t.when && stateOf(t, s.log).st === "new").map((t) => ({ n: t.id, when: t.when }))));
     git(q.dir, ["push", "-q", "--dry-run", cfg.repo, "HEAD:refs/heads/queue"]);
     const repo = await gh("GET", ""); if (repo.permissions && !repo.permissions.push) throw new Error("the PC's GitHub token can't write to the repo");
     const c = spawnSync(cfg.claude, ["--version"], { encoding: "utf8", windowsHide: true, timeout: 60000 });
     if (c.status !== 0) throw new Error(`the Claude CLI doesn't run: ${short(c.error?.message || c.stderr || `exit ${c.status}`)}`);
     return "ready";
-  } catch (e) { return `not ready: ${short(e.message)}`; } finally { lock.stop(true); }
+  } catch (e) { return `not ready: ${short(e.message)}`; }
 };
 
 // ---------- the status (`?`)
