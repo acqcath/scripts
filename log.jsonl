@@ -17,3 +17,5 @@
 {"t":1798003433113,"k":"end","id":"m1","h":"90dc6fa935","out":"failed","why":"not started: docker is not installed","cost":0,"turns":0,"min":0.1,"est":5}
 {"t":1798003472680,"k":"start","id":"m1","h":"23d71de27e","m":"sonnet"}
 {"t":1798003477208,"k":"end","id":"m1","h":"23d71de27e","out":"done","did":"C: 893G 353G 540G 40% /c","cost":0,"turns":0,"min":0.1,"est":5}
+{"t":1798004163449,"k":"start","id":"171","h":"e692429881","m":"opus"}
+{"t":1798004163449,"k":"start","id":"179","h":"d2d92f562a","m":"sonnet"}
