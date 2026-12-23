@@ -126,9 +126,10 @@ test("task 172: 0 of 40 namesake/negation traps shown", () => {
   expect(shown).toEqual([]);
 });
 
-test("task 172: right sentences kept (kill line: over 25% lost)", () => {
+test("task 172: right sentences kept (kill line: any lost, task 188)", () => {
   const lost = GOOD.filter(([k, s]) => !S.aiwCheck(s, hay(k))).map(([k, s]) => `${s} [${S.aiwWhy(s, hay(k))}]`);
-  expect(lost.length / GOOD.length).toBeLessThanOrEqual(0.25);
+  expect(GOOD.length).toBe(39);
+  expect(lost).toEqual([]); // task 188: the opposite words may lose none of the 39 (was: at most 25%)
   expect(lost.filter((x) => /Golden Gate|Strauss|227|1,280|Walk/.test(x))).toEqual([]); // the recorded answers: none lost
   if (lost.length) console.log(`task 172 right sentences lost ${lost.length}/${GOOD.length}:\n${lost.join("\n")}`);
 });
