@@ -129,12 +129,15 @@ test("runner: GitHub's refusal gets one repair in the same chat, then it stops",
 
 test("runner: a usage limit or a signed-out PC holds everything, says until when, and goes on where it stopped", async () => {
   for (const [id, act, why] of [["e1", "limit", "session limit"], ["e2", "signedout", "signed out"]]) {
-    reset(); await add(id, `${act}\nACT2 work`); await cmd(["run"]);
+    reset(); await add(id, `${act}\nACT2 work`);
+    const p = spawn(process.execPath, [RUN, "run"], { env: env() }); let gone = false; p.on("close", () => (gone = true));
+    while (!fs.existsSync(`${T}/home/hold`)) await Bun.sleep(50); await Bun.sleep(1200);
     const [h] = ends(id); expect(h.out).toBe("held"); expect(h.why).toContain(why); expect(h.until).toBeGreaterThan(Date.now());
     expect(Date.parse(fs.readFileSync(`${T}/next-run.txt`, "utf8"))).toBeLessThanOrEqual(h.until + 1000);
     expect((await cmd(["status", "--peek"])).t).toContain("on hold until");
-    const c = calls().length; await cmd(["run"]); expect(calls().length).toBe(c); // held: no chat starts
-    fs.rmSync(`${T}/home/hold`); await cmd(["run"]);
+    // it stays up and waits; a second start takes over from it, waits out the rest itself, then goes on (2026-12-23: nobody came back)
+    expect(gone).toBe(false); const c = calls().length, t0 = Date.now() + 4000; fs.writeFileSync(`${T}/home/hold`, String(t0));
+    await cmd(["run"]); expect(gone).toBe(true); expect(calls().length).toBe(c + 1); expect(ends(id).at(-1).t).toBeGreaterThanOrEqual(t0);
     expect(ends(id).at(-1).out).toBe("done"); expect(calls().at(-1).res).toBe(true);
   }
 }, 90000);
@@ -195,7 +198,8 @@ test("runner: pause stops new tasks and says how long each needs; go starts them
 }, 60000);
 
 test("runner: its check names what is missing before any task starts; a stop leaves its reason", async () => {
-  expect((await cmd(["check"])).t).toBe("ready");
+  await add("w1", "work", "when: probe.x>=1\nby: 2099-01-01"); expect((await cmd(["check"])).t).toBe("ready");
+  expect(JSON.parse(fs.readFileSync(`${T}/home/waits.json`, "utf8"))).toEqual([{ n: "w1", when: "probe.x>=1" }]); await cmd(["drop", "w1"]);
   expect((await cmd(["check"], { CTR_CLAUDE: `${T}/nope` })).t).toMatch(/^not ready: the Claude CLI doesn't run/);
   expect((await cmd(["check"], { CTR_REPO: `${T}/gone.git` })).t).toMatch(/^not ready: git push/);
   const r = await cmd(["run"], { CTR_HOME: `${T}/home2`, CTR_REPO: `${T}/gone.git` }); expect(r.code).not.toBe(0);
