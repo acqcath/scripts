@@ -19,7 +19,7 @@ test("llpCheck counts the sentences the box's check would drop", () => {
 
 test("llpRec keeps 20 distinct box searches, no more", () => {
   const dir = fs.mkdtempSync(`${os.tmpdir()}/llp-`);
-  S._setDegoog({}, dir); S._setVis("http://localhost:1"); S._l134Set({ idle: 0, poll: 20 });
+  S._setDegoog({}, dir); S._setVis("http://localhost:1");
   for (let i = 0; i < 25; i++) S.llpRec({ q: `golden gate bridge ${i % 22}`, rs, size: "short", f: "" });
   expect(JSON.parse(fs.readFileSync(`${dir}/llm-probe-1.json`, "utf8")).rec.length).toBe(20);
 });

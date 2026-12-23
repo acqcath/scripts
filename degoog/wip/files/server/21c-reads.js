@@ -1,5 +1,5 @@
 // ----- server/21c-reads.js: task 162's reading test: can the bigger model read a search? (GATE.md v393) -----
-// Each candidate of 21-llm134.js, while it is up, reads RD_SET: FIXED PUBLIC searches, never Alex's, each with its right
+// Each candidate model, while it is up, reads RD_SET: FIXED PUBLIC searches, never Alex's, each with its right
 // reading beside it. It answers one line, "SEARCH | KIND | MEANING". Nothing here touches the search path.
 // Then every RD_EVERY-th search again at the front of the queue: a box answer is being written, it is cancelled (one slot:
 // that is the only pause llama.cpp has), the search is read, the answer is asked again. g = pause -> full reading,
@@ -281,21 +281,6 @@ const rdPaused = async (url, q, k) => {
   const g = Date.now() - t0, y = await rdUntil(url, k, w.got, () => { b = Date.now() - t0; });
   return y.why ? { why: `back: ${y.why}` } : { g, b };
 };
-// a candidate that is up (called by l134Model, after the samples): same contract as smModel
-export const rdModel = async (m, url, stop, did) => {
-  rdLoad();
-  for (const [w, r] of rdOwes(m)) {
-    let x = null;
-    for (let k = 0; k < 2 && !(x && !x.why); k++) {
-      const s = stop(); if (s) return s;
-      x = await (w === "out" ? llpAsk(url, rdMsgs(r.q), RD_N) : rdPaused(url, r.q, rdFront().indexOf(r) + k)).catch(rdWhy);
-      if (x.why && !(await llpHealth(`${url}/health`))) return `read ${x.why}`;
-    }
-    (RD[w][m] = RD[w][m] || {})[r.q] = x.why ? { err: x.why } : w === "fr" ? x : { a: x.a.trim().slice(0, 300), g: x.g, t: x.t, ...(x.rc ? { rc: x.rc } : {}) };
-    rdSave(); did();
-  }
-  return "";
-};
 
 // ----- the score -----
 const rdNorm = (s) => String(s || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’‘`"“”.,?!*]/g, "").replace(/[-–/]/g, " ").replace(/\s+/g, " ").trim();
@@ -327,10 +312,10 @@ export const rdFull = (m) => RD_USE.length > 0 && !rdLeft(m);
 export const rdState = () => {
   rdLoad();
   if (!RD_USE.length) return "done";
-  const ms = L134_MODELS.map((M) => M.m), w = ms.find((m) => !rdFull(m) && !l134Over(m));
+  const ms = LLP_MODELS.map((M) => M.m), w = ms.find((m) => !rdFull(m) && !llpOver(m));
   return w ? `wait ${w}` : ms.some(rdFull) ? "done" : "failed";
 };
-export const rdStatus = () => ({ v: RD_V, st: rdState(), n: RD_USE.length, right: RD_USE.filter((r) => r.ok).length, rows: L134_MODELS.map((M) => rdRow(M.m)), ...(RD.err ? { err: RD.err } : {}) });
-export const rdProg = () => (["done", "failed"].includes(rdState()) ? [0, 0] : L134_MODELS.filter((M) => !l134Over(M.m)).reduce(([d, n], M) => { const all = RD_USE.length + rdFront().length; return [d + all - rdLeft(M.m), n + all]; }, [0, 0]));
+export const rdStatus = () => ({ v: RD_V, st: rdState(), n: RD_USE.length, right: RD_USE.filter((r) => r.ok).length, rows: LLP_MODELS.map((M) => rdRow(M.m)), ...(RD.err ? { err: RD.err } : {}) });
+export const rdProg = () => (["done", "failed"].includes(rdState()) ? [0, 0] : LLP_MODELS.filter((M) => !llpOver(M.m)).reduce(([d, n], M) => { const all = RD_USE.length + rdFront().length; return [d + all - rdLeft(M.m), n + all]; }, [0, 0]));
 // what smPost sends along with the samples: every complete model's score and its misses (public searches only)
-export const rdOut = () => { rdLoad(); return L134_MODELS.filter((M) => rdFull(M.m)).map((M) => ({ ...rdRow(M.m), miss: rdMiss(M.m) })); };
+export const rdOut = () => { rdLoad(); return LLP_MODELS.filter((M) => rdFull(M.m)).map((M) => ({ ...rdRow(M.m), miss: rdMiss(M.m) })); };
