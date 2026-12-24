@@ -194,11 +194,12 @@ const meanRows = async (kp, alts, texts, ms) => {
   const rv = e.slice(0, ref.length).map(f16);
   return e.slice(ref.length).map((x) => { if (!x) return null; const d = f16(x); return rv.map((r) => dot(d, r)); });
 };
-// {id: share} of this search's top 10 results; null when /embed is down or too few results (the page then uses word coverage)
+// {id: share} of the results given (server/11 meanFor: the name's Web, Images and Videos results, task 218); null when
+// /embed is down or too few results (the page then uses word coverage)
 export const meanScores = async (kp, rs) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2) return null;
-  const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
+  const docs = (rs || []).slice(0, 60).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
   if (docs.length < 2) return null;
   const al = alts.slice(0, 64 - MEAN_KIND.length);
   const rows = await meanRows(kp, al, docs, 1500);

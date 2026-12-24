@@ -332,7 +332,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `gspBacked` :972
   - `meantSwap` :1004
 
-## server/08-vision.js (278 lines)
+## server/08-vision.js (279 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -350,21 +350,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `meanShares` :177
   - `meanDef` :184
   - `meanRows` :190
-  - `meanScores` :198
-  - `meanNear` :211
-  - `bodyOf` :218
-  - `selfUrl` :222
-  - `qOf` :224
-  - `jsonOut` :225
-  - `stripT` :232
-  - `sentences` :233
-  - `doiPrefixOf` :237
-  - `doihLoad` :243
-  - `doihSave` :244
-  - `doiLanding` :245
-  - `doiHostAsk` :251
-  - `favFor` :265
-  - `doiNames` :269
+  - `meanScores` :199
+  - `meanNear` :212
+  - `bodyOf` :219
+  - `selfUrl` :223
+  - `qOf` :225
+  - `jsonOut` :226
+  - `stripT` :233
+  - `sentences` :234
+  - `doiPrefixOf` :238
+  - `doihLoad` :244
+  - `doihSave` :245
+  - `doiLanding` :246
+  - `doiHostAsk` :252
+  - `favFor` :266
+  - `doiNames` :270
 
 ## server/08a-ai.js (40 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -567,7 +567,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :334
   - `aiwStatus` :341
 
-## server/11-rank.js (854 lines)
+## server/11-rank.js (891 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -591,61 +591,64 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `dictDrop` :145
   - `qOnlyDrop` :158
   - `globalThis.__ctResults` :164
-- **Video channels (v164)** :240
-  - `ytId` :248
-  - `chOf` :258
-  - `chWith` :271
-  - `chFor` :282
-- **Thin Web results look wider (v160)** :288
-  - `relaxQ` :297
-  - `aiOnTopic` :305
-  - `widen` :306
-- **Google's order leads (v153)** :336
-  - `queryIntent` :366
-  - `leadHost` :375
-  - `engPos` :376
-  - `siteName` :378
-  - `leadScore` :379
-  - `googleLead` :417
-  - `leadStatus` :431
-- **Engine health from your own searches (v152)** :433
-  - `engFailing` :439
-  - `engAdd` :440
-  - `engStatus` :454
-  - `ctResults` :460
-  - `siteOf` :472
-  - `onSite` :473
-  - `wikiSearch` :474
-  - `siteOnly` :480
-  - `minusToks` :503
-  - `minusIn` :505
-  - `minusDrop` :509
-  - `notTok` :530
-  - `notState` :532
-  - `notOf` :533
-  - `notHit` :549
-  - `notFold` :563
-  - `ctResults0` :580
-  - `meanPillOf` :655
-  - `meanDrop` :667
-  - `meanCut` :688
-  - `kpMake` :697
-  - `kpbPut` :707
-  - `kpbPend` :712
-  - `kpbOpen` :717
-  - `kpBundle` :720
-  - `meanSeed` :731
-  - `meanKey` :732
-  - `meanFor` :733
-  - `meanQual` :748
-  - `globalThis.__ctQ` :764
-  - `globalThis.__ctPre` :767
-  - `fixWith` :783
-  - `prbPut` :795
-  - `prodBundle` :796
-  - `prodWith` :801
-  - `relBundle` :815
-  - `rankPart` :821
+- **Video channels (v164)** :241
+  - `ytId` :249
+  - `chOf` :259
+  - `chWith` :272
+  - `chFor` :283
+- **Thin Web results look wider (v160)** :289
+  - `relaxQ` :298
+  - `aiOnTopic` :306
+  - `widen` :307
+- **Google's order leads (v153)** :337
+  - `queryIntent` :367
+  - `leadHost` :376
+  - `engPos` :377
+  - `siteName` :379
+  - `leadScore` :380
+  - `googleLead` :418
+  - `leadStatus` :432
+- **Engine health from your own searches (v152)** :434
+  - `engFailing` :440
+  - `engAdd` :441
+  - `engStatus` :455
+  - `ctResults` :461
+  - `siteOf` :473
+  - `onSite` :474
+  - `wikiSearch` :475
+  - `siteOnly` :481
+  - `minusToks` :504
+  - `minusIn` :506
+  - `minusDrop` :510
+  - `notTok` :531
+  - `notState` :533
+  - `notOf` :534
+  - `notHit` :550
+  - `notFold` :564
+  - `ctResults0` :581
+  - `meanPillOf` :657
+  - `meanDrop` :669
+  - `meanCut` :690
+  - `kpMake` :699
+  - `kpbPut` :709
+  - `kpbPend` :714
+  - `kpbOpen` :719
+  - `kpBundle` :722
+  - `_meanHs` :743
+  - `meanSeed` :744
+  - `meanTab` :746
+  - `meanSide` :760
+  - `meanKey` :761
+  - `meanFor` :762
+  - `meanQual` :780
+  - `globalThis.__ctQ` :796
+  - `globalThis.__ctPre` :799
+  - `fixWith` :820
+  - `prbPut` :832
+  - `prodBundle` :833
+  - `prodWith` :838
+  - `relBundle` :852
+  - `rankPart` :858
 
 ## server/12-feed.js (161 lines)
 - **Status feed (v106)** :2

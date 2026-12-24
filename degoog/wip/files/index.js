@@ -4770,11 +4770,12 @@ const meanRows = async (kp, alts, texts, ms) => {
   const rv = e.slice(0, ref.length).map(f16);
   return e.slice(ref.length).map((x) => { if (!x) return null; const d = f16(x); return rv.map((r) => dot(d, r)); });
 };
-// {id: share} of this search's top 10 results; null when /embed is down or too few results (the page then uses word coverage)
+// {id: share} of the results given (server/11 meanFor: the name's Web, Images and Videos results, task 218); null when
+// /embed is down or too few results (the page then uses word coverage)
 export const meanScores = async (kp, rs) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2) return null;
-  const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
+  const docs = (rs || []).slice(0, 60).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
   if (docs.length < 2) return null;
   const al = alts.slice(0, 64 - MEAN_KIND.length);
   const rows = await meanRows(kp, al, docs, 1500);
@@ -6694,6 +6695,7 @@ export const qOnlyDrop = (result, query) => {
 };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
+  if (hs) MEAN_HS = hs; // task 218: degoog's own engine search, for a name's other tabs (meanSide)
   seoBusy(1); // idle work (lists, the eval) waits while any search is being answered
   // v205 (NEXT task 11): a probe or self-check search (server/16-probe.js) is not degoog in use: it never moves the
   // last-search time (installs and idle work don't wait on it) and is never recorded or personalized
@@ -7132,7 +7134,8 @@ const ctResults0 = async (result, query, params, judge = query) => {
   const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
   const n = (kn || q).toLowerCase();
   const vP = kn ? kpFor(kn).catch(() => null) : Promise.resolve(null);
-  const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs, type === "web") : null)).catch(() => null);
+  // task 218: the shares count the name's results on Web, Images and Videos (meanSide asks the tabs this search isn't)
+  const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs, type === "web", meanScores, type, params) : null)).catch(() => null);
   // Task 69 (sameness): the card's three parts (the name's card, the results' own card, the meanings' shares) make ONE
   // bundle, put on the results only once all three are settled, never a part that beat a timer. A bundle not done by
   // sideWait is kept in flight by name (KPB) and the page's own /kp ask waits for it (kpBundle), so the page ends with
@@ -7254,20 +7257,50 @@ export const kpBundle = async (q, plain) => {
   return plain();
 };
 // Task 69 (Alex 2026-12-10: sameness by function, never a freeze; replaces v232's "first answer kept 12 h"): the
-// meanings' shares are a function of meanScores' own input (the name's meanings + the top 10 results' titles and
-// snippets), memoised by that input (MEANC). Every tab orders the pills and picks the default the same way: the Web
-// tab's shares for the name (MEANW, from its latest Web results) are used on the other tabs and by meanQual; a tab
-// with no Web shares for the name yet uses its own results.
-const MEANC = new Lru(2000), MEANW = new Lru(2000);
+// meanings' shares are a function of meanScores' own input (the name's meanings + the results' titles and snippets),
+// memoised by that input (MEANC). Every tab orders the pills and picks the default the same way: the Web tab's shares
+// for the name (MEANW) are used on the other tabs and by meanQual; a tab with no Web shares for the name yet makes them.
+// Task 218 (Alex: "the first meaning is on by default and pills are ordered by their share of the results"; v458's
+// "mercury" opened on the car brand while most of its results are the planet): the shares counted only Web's top 10,
+// where 6 of mercury's 10 fit no meaning and leaned to Wikidata's first item (the car), while the pills filter every tab
+// and Images/Videos are mostly the planet. Now the shares count what the pills hold: the plain name's first MEAN_TABS
+// results per tab (Web 20, Images 6, Videos 6: the labelled set's mix), this search's own tab from its own results and the
+// others asked once per name from degoog's engine search (meanSide; started before the engines when it can be, so the
+// row still comes with the results). The order is fixed then: the asked tabs are kept per name (MEANS), so the same Web
+// results give the same order. On test/means-labels.json the default is the meaning with the most labelled results for
+// 11 of 12 names (10 before: mercury was the car; delta's one labelled result loses to its "none" ones either way).
+const MEANC = new Lru(2000), MEANW = new Lru(2000), MEANS = new Lru(500);
+export const MEAN_TABS = { web: 20, images: 6, videos: 6 }, MEAN_SIDE_MS = 4000;
+let MEAN_HS = null;
+export const _meanHs = (hs) => { MEAN_HS = hs; MEANS.clear(); }; // tests
 export const meanSeed = (n, ms) => { MEANW.delete(n); MEANW.set(n, ms); }; // tests
-const meanKey = (v, rs) => JSON.stringify([(v.alts || []).map((a) => [a.id, a.label, a.desc]), (rs || []).slice(0, 10).map((r) => [stripT(r && r.title), stripT(r && r.snippet)])]);
-export const meanFor = async (n, v, rs, web = true, score = meanScores) => {
+// the plain name's results on tab `t`, asked once per name (a failed or empty ask is asked again next time)
+const meanTab = (n, t, params, hs = MEAN_HS) => {
+  const k = `${n}
+${t}`; let p = MEANS.get(k);
+  if (p) return p;
+  if (!hs) return Promise.resolve([]);
+  const cap = new Promise((r) => { const x = setTimeout(() => r(null), MEAN_SIDE_MS); if (x.unref) x.unref(); });
+  const pr = { ...(params || {}), page: 1, type: t, ...(params && "searchType" in params ? { searchType: t } : {}) };
+  p = Promise.race([Promise.resolve().then(() => hs({ ...pr, query: n })), cap])
+    .then((r) => (r && Array.isArray(r.results) ? r.results.slice(0, MEAN_TABS[t]) : []), () => []);
+  MEANS.set(k, p);
+  p.then((x) => { if (!x.length && MEANS.get(k) === p) MEANS.delete(k); });
+  return p;
+};
+// the other tabs' results for the name (this search's own tab `own` is its own results)
+export const meanSide = (n, own, params, hs = MEAN_HS) => Promise.all(Object.keys(MEAN_TABS).filter((t) => t !== own).map((t) => meanTab(n, t, params, hs).then((rs) => [t, rs])));
+const meanKey = (v, rs) => JSON.stringify([(v.alts || []).map((a) => [a.id, a.label, a.desc]), (rs || []).map((r) => [stripT(r && r.title), stripT(r && r.snippet)])]);
+export const meanFor = async (n, v, rs, web = true, score = meanScores, own = web ? "web" : "", params = null) => {
   if (!web && MEANW.has(n)) return MEANW.get(n);
-  const k = meanKey(v, rs);
+  const side = Object.fromEntries(await meanSide(n, own, params));
+  const pool = Object.keys(MEAN_TABS).flatMap((t) => (t === own ? (rs || []) : side[t] || []).slice(0, MEAN_TABS[t]));
+  if (!MEAN_TABS[own]) pool.push(...(rs || []).slice(0, 10)); // News: its own top 10 too
+  const k = meanKey(v, pool);
   let p = MEANC.get(k);
-  if (!p) { p = Promise.resolve().then(() => score(v, rs)).catch(() => null); MEANC.set(k, p); p.then((x) => { if (!x && MEANC.get(k) === p) MEANC.delete(k); }); }
+  if (!p) { p = Promise.resolve().then(() => score(v, pool)).catch(() => null); MEANC.set(k, p); p.then((x) => { if (!x && MEANC.get(k) === p) MEANC.delete(k); }); }
   const ms = await p;
-  if (ms && web) { MEANW.set(n, ms); }
+  if (ms) { MEANW.set(n, ms); }
   return ms;
 };
 // v247 (task 56, Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
@@ -7301,7 +7334,12 @@ globalThis.__ctPre = (query, params) => {
     const q = String(query || "").trim().slice(0, 300);
     if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
     const kn = kpQuery(q);
-    if (kn) { kpFor(kn).catch(() => {}); if (mtType(params) === "web") kpbPend(kn.toLowerCase()); }
+    if (kn) {
+      const t = mtType(params), n = kn.toLowerCase();
+      // task 218: a name with meanings has its other tabs asked during this search's engine wait (meanSide)
+      kpFor(kn).then((v) => { if (v && Array.isArray(v.alts) && v.alts.length > 1 && !(t !== "web" && MEANW.has(n))) meanSide(n, t, params).catch(() => {}); }, () => {});
+      if (t === "web") kpbPend(n);
+    }
     check(q).catch(() => {}); // v262: the typo check too, so it's in hand for the results (fixWith below)
   } catch {}
 };
