@@ -124,7 +124,7 @@ export const measStatus = (id) => {
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => pcRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => pcRun()).then(() => esKick()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
 // task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
@@ -140,6 +140,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   all.m165 = cxProg();
   all.m174 = exProg();
   all.m175 = pcProg();
+  all.m179 = esProg();
   for (const [k, [d, n]] of Object.entries(all)) {
     if (d >= n) { delete PROG[k]; continue; }
     if (!PROG[k] || d < PROG[k].d) PROG[k] = { at: now, from: d };
@@ -148,4 +149,4 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   }
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });

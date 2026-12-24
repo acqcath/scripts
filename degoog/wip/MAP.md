@@ -782,7 +782,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :96
   - `rkStatus` :97
 
-## server/16-probe.js (152 lines)
+## server/16-probe.js (153 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -806,7 +806,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `measStatus` :119
   - `probeKick` :125
   - `progStatus` :133
-  - `probeStatus` :151
+  - `probeStatus` :152
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -993,6 +993,24 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `exKick` :223
   - `exProg` :224
   - `exStatus` :225
+
+## server/21f-engsplit.js (105 lines)
+  - `ES_ROWS` :12
+  - `esLang` :19
+  - `esKey` :30
+  - `esTld` :31
+  - `esPos` :32
+  - `esList` :33
+  - `esRow` :35
+  - `_esSet` :60
+  - `esFile` :61
+  - `esLoad` :62
+  - `esSave` :68
+  - `esLeft` :69
+  - `esRun` :70
+  - `esKick` :89
+  - `esProg` :90
+  - `esStatus` :91
 
 ## server/22-demo.js (39 lines)
   - `galleryPage` :14
