@@ -94,6 +94,7 @@ test("Startpage Web is wrapped only to read Google's correction; meantSwap switc
   const res2 = { results: few("psychology") };
   await S.meantSwap(res2, "fizzics formulas", { type: "web" }, hs);
   expect(res2.ctMeant).toBe(undefined);
+  expect(S.gspWhy("fizzics formulas")).toBe("nog"); // task 151: the probe's gb says Google's correction wasn't in hand
 });
 
 test("m75: the misspelling set runs on the PC and reports Google's correction and what degoog searched", () => {
