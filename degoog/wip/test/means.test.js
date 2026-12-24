@@ -155,7 +155,7 @@ test("task 158: the Other pill is last, never the default, and only there when t
   const an = await import("../files/answers.js");
   const alts = [{ id: "Q2", label: "Zevrin", desc: "salutation or greeting", wiki: "Zevrin" }, { id: "Q3", label: "Zevrin", desc: "2015 single by Quillan", wiki: "Zevrin (Quillan song)" }];
   const ch = an.meaningSwitch("zevrin", alts, [], { Q2: 0.7, Q3: 0.3 });
-  expect(an.meaningOther(ch, 0)).toBe(ch);
-  const row = an.meaningRow(an.meaningOther(ch, 2), "zevrin", "zevrin Other");
+  expect(an.meanOther(ch, 0)).toBe(ch);
+  const row = an.meaningRow(an.meanOther(ch, 2), "zevrin", "zevrin Other");
   expect(row.map((c) => [c.text, c.q, !!c.cur])).toEqual([["salutation or greeting", "zevrin", false], ["Quillan song", "zevrin Quillan song", false], ["Other", "zevrin Other", true]]);
 });

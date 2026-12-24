@@ -59,7 +59,7 @@ export const meaningSwitch = (q, alts, texts, ms) => {
   return chips.length >= 2 ? chips : null;
 };
 // ⚑ 1797665350225 / task 158: which pill each result belongs to is server/08 meanNear (vectors with measured margins);
-// server/11 meanDrop filters every pill's search by it. The page's part is the Other pill (meaningOther below).
+// server/11 meanDrop filters every pill's search by it. The page's part is the Other pill (meanOther below).
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
 // the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
 // again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
@@ -82,7 +82,7 @@ export const meaningTyped = (chips, base, q) => {
 // task 158: the last pill holds what fits none of the meanings ("<name> Other": server/11 meanPillOf); added only when
 // the plain search's results held some (kp.oth, server/11 meanDrop). Never first: share -1 sorts it last in meaningRow.
 export const MEAN_OTHER_TEXT = "Other";
-export const meaningOther = (chips, oth) => (!Array.isArray(chips) || !(oth > 0) || chips.some((c) => c.other) ? chips
+export const meanOther = (chips, oth) => (!Array.isArray(chips) || !(oth > 0) || chips.some((c) => c.other) ? chips
   : [...chips, { text: MEAN_OTHER_TEXT, q: "", other: true, title: "Results about none of these meanings", id: "", cov: -1, ...(chips.every((c) => typeof c.sc === "number") ? { sc: -1 } : {}) }]);
 export const meaningRow = (chips, base, q) => {
   if (!Array.isArray(chips) || chips.length < 2) return null;
