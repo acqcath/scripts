@@ -130,11 +130,13 @@ const infoTop = (g, kind, tapped) => {
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   // task 175: the picture card for a kind whose pictures passed the probe, only in the pass that draws the results
   // (its room is there before paint; late data or a tap keeps today's card in the room already on screen)
-  const pic = !tapped && drawnFor !== searchId() && CT.picOn(g.kind, g.pk);
-  const card = pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
+  // task 221: every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
+  const fresh = !tapped && drawnFor !== searchId(), fc = (fresh || tapped) && !!CT.factKind(g);
+  const pic = !fc && fresh && CT.picOn(g.kind, g.pk);
+  const card = fc ? factCard(g, a) : pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
-  if (!pic) setLines(card, lines);
+  if (!pic && !fc) setLines(card, lines);
   top.style.display = ""; top.prepend(card);
   seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
@@ -249,7 +251,7 @@ const litUp = (rows) => {
 // Long-press a fact = copy its value ("Copied" in its place for a moment); the click that follows is eaten
 let lpT = 0, lpDone = false;
 document.addEventListener("pointerdown", (e) => {
-  const v = e.target && e.target.closest ? e.target.closest("#at-a-glance .ct-tb-f > b") : null;
+  const v = e.target && e.target.closest ? e.target.closest("#at-a-glance .ct-tb-f > b, #at-a-glance .ct-fc-f > dd") : null;
   clearTimeout(lpT); lpDone = false;
   if (!v) return;
   lpT = setTimeout(() => {
@@ -260,7 +262,7 @@ document.addEventListener("pointerdown", (e) => {
   }, 550);
 });
 for (const ev of ["pointerup", "pointercancel", "pointermove"]) document.addEventListener(ev, (e) => { if (ev !== "pointermove" || Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 6) clearTimeout(lpT); }, true);
-document.addEventListener("contextmenu", (e) => { if (lpDone && e.target && e.target.closest && e.target.closest("#at-a-glance .ct-tb-f > b")) e.preventDefault(); });
+document.addEventListener("contextmenu", (e) => { if (lpDone && e.target && e.target.closest && e.target.closest("#at-a-glance .ct-tb-f > b, #at-a-glance .ct-fc-f > dd")) e.preventDefault(); });
 // Sideways swipe on the card = the next (left) / previous (right) meaning in the meanings row; not from the screen's
 // edges (the browser's own back/forward swipe lives there)
 let swX = null, swY = 0, swDone = false;

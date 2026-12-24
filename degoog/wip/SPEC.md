@@ -156,10 +156,20 @@ the same kind always the same height (same fields).
 - "remember  the info should be stuff that is not too in depth just stuff that i actually want to know from surface level scan that way if i want to do more reserach i can look at other websites. insetad include the most important info at a glance for a quick search"
 - It is a wiki card about the thing, identical whatever the wording: "i dont think the asked value should be the eadline. thesnippet should be the same no matter what. its basiaclly like a wiki card remmber that". The field the search asks
   for is only highlighted, cleanly; rows and order never change: "i think b makes sense but only because of the highlight. i think in principel it should be the same exact card no priority in order. simply highlighted clenly."
-- Name line = name · kind (body size, semibold: "idk if the big font really is doing it for me for the snippet"), one action at the right; one-line description
-  (Wikidata's description made short, "Song by George Harrison"); facts in aligned label/value pairs (labels capitalized, filler
-  words like "currently" out of values; 2 columns on PC when short, 1 on phone). A fact whose value is already in the name line
-  is dropped. No header label ("At a glance", "From ..."; screen readers keep it), no Wikipedia paragraph, no summary that only
+- One look for every facts box (task 221, 2026-12-24, "go" on the drawing "The facts: one look", row 2 of
+  https://claude.ai/artifact/4NatyPb8ZmN1gxyeiidonL; replaces "name at body size" and the picture card's sheet for every kind but
+  film, show and album; he dislikes things that only come "after u tap or some bs like that"). Every wiki kind, with or without a
+  picture: the task 220 box; top: the picture on the left when the kind has one (104 px, 12 px corners, 16 px gap, frame reserved
+  before paint), beside it or alone at full width the name 21/26 px, weight 500, 4 px under it what it is (Wikidata's description
+  made short, "Song by George Harrison"), 13/18 px, quiet; the kind's buttons (place Directions + Call, song Spotify + Apple
+  Music, a kind's one fixed action) 10 px under that. 12 px under the top, full width: up to 4 facts, always showing, one per line,
+  15/24 px, quiet label, value weight 600; the kind's CARD_KINDS fields in order, then its spare facts until 4; the label column
+  as wide as its widest label + 12 px ("Population" never touches its value). A fact already said in the line under the name is
+  not repeated; labels capitalized, filler words like "currently" out of values. Nothing opens on a tap of the box; facts past 4
+  are not shown. Without a picture it is the same markup without the left part, so nothing else changes the day a kind gets
+  pictures. Drawing: bridge (no picture) 244 px, place with 2 facts 252, product with 4 facts 300; no padding to force a height.
+  Weather, stocks, converters and the other category cards keep their own look. Wrong if any facts box outside film, show and
+  album needs a tap for its facts, or two kinds have a different name size. No header label ("At a glance", "From ..."; screen readers keep it), no Wikipedia paragraph, no summary that only
   repeats the facts, no quoted sentence, no source line: "i cant lie this shit is still ugly as fuck"; "all of the snippets look ugly as hell. and does it really need to say at a glance every time"
 - Fixed fields per kind, same order every time ("i dont want random snippet info every time i want the same info for every search"): filled from structured data (Wikidata, the
   result pages' JSON-LD, spec tables, registry APIs), checked against a page; a field that is rarely filled is not in its kind's
@@ -209,8 +219,10 @@ The familiar Google/Apple layout: flat card, 18 px corners, 16 px padding, theme
 green). Film scores under that as plain 19 px numbers with 12 px names. Two pill buttons 44 px high, the first filled blue (film
 Watch + Trailer; album Spotify + Apple Music; place Directions + Call). Film/show: a row of 4 round 60 px cast photos, name and
 role. Under it the "Ask a follow-up" field (task 220); a tap on the field, its text or its button never opens the sheet.
-Tapping the rest of the card slides a sheet up over the dimmed page with the other facts. No plot paragraph, no stat tiles. A kind gets
-it once the PC's picture probe finds a right picture for >= 60% of its fixed searches; the rest keep the plain card.
+Film, show and album only (task 221): tapping the rest of the card slides a sheet up over the dimmed page with the other facts;
+every other kind is the one facts look (The card), its facts always showing, no sheet and no second quiet line. No plot
+paragraph, no stat tiles. A kind gets its picture once the PC's picture probe finds a right picture for >= 60% of its fixed
+searches; without one it is the same look without the left part.
 
 ## 6. The AI answer
 "idk why the AI thing is 4 lines" / "2, 5, 6 or 6 lines what the fuck kinda schizo phrase is this. really be logical here"

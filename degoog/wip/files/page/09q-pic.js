@@ -1,4 +1,5 @@
 // ===== task 175: the picture card (SPEC.md The picture card) =====
+// Task 221: drawn for film, show and album only; every other wiki kind is factCard (below), its facts always showing.
 // The familiar Google/Apple card in the top box: picture on the left (104 px wide, its frame reserved before paint, so
 // the text never waits for it and nothing moves when it lands), name, one or two quiet lines, a film's scores, two pill
 // buttons (first filled), a film/show's 4 cast photos. Tapping it slides a sheet up over the dimmed page with the other
@@ -60,6 +61,37 @@ const picCard = (g, a, res = picRes()) => {
   const go = (e) => { if (e.target.closest("a, button, .ct-fa")) return; picSheet(g, rest); };
   box.addEventListener("click", go);
   box.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === box) { e.preventDefault(); picSheet(g, rest); } });
+  box._ans = a;
+  return box;
+};
+// ===== task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing =====
+// Every wiki kind but film/show/album (CT.factKind): the picture card's top (the picture only when the kind passed the
+// probe and the card has one; otherwise the same markup without it), then up to 4 facts in one aligned list whose label
+// column is as wide as its widest label. Nothing opens on a tap of the box: no sheet, no second quiet line.
+// A fact keeps the text card's taps (its result lights up, long-press = copy: page/09l, page/09m).
+const factCard = (g, a, res = picRes()) => {
+  const box = mk("div", "ct-ans ct-pc ct-fc ct-pc-sq");
+  box.dataset.kind = "info"; box.dataset.from = a.from || ""; box.dataset.fc = CT.factKind(g);
+  const main = mk("div", "ct-pc-main");
+  if (CT.picOn(g.kind, g.pk) && picSrcOk(g.pic)) { const f = mk("div", "ct-pc-pic"); f.append(picImg(g.pic, "")); main.append(f); }
+  const body = mk("div", "ct-pc-body");
+  const name = mk(g.link ? "a" : "div", "ct-pc-name", g.name);
+  if (g.link) { name.href = g.link; name.rel = "noopener"; }
+  body.append(name);
+  if (g.what) body.append(mk("div", "ct-pc-line", g.what));
+  // the kind's buttons: Directions + Call (place, business), Spotify + Apple Music (song), a kind's one fixed action
+  // (Lyrics); never a generic "Read more" / "Official site" (SPEC.md: no action where no next step dominates)
+  const bs = CT.picButtons(g.act && !g.act.fix ? { ...g, act: null } : g, res);
+  if (bs.length) { const row = mk("div", "ct-pc-btns"); bs.forEach((b, i) => { const l = mk("a", i ? "ct-pc-btn" : "ct-pc-btn ct-pc-fill"); l.append(glIcon(b.t), b.t); l.href = b.u; l.rel = "noopener"; if (b.s) l.title = `${b.t} on ${b.s}`; row.append(l); }); body.append(row); }
+  main.append(body);
+  box.append(main);
+  const rows = CT.factRows(g);
+  if (rows.length) {
+    const dl = mk("dl", "ct-fc-facts");
+    for (const f of rows) { const k = String(f.k).trim(), v = glVal(f.v), r = mk("div", "ct-fc-f"); r.append(mk("dt", "", `${k.charAt(0).toUpperCase()}${k.slice(1)}`), mk("dd", "", v)); r.title = `${k}: ${v}`; if (Array.isArray(f.u) && f.u.length) r.dataset.u = f.u.join(" "); dl.append(r); }
+    box.append(dl);
+  }
+  box.append(factsAsk(g));
   box._ans = a;
   return box;
 };

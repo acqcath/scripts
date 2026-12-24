@@ -1386,7 +1386,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltVal` :27
   - `fltFill` :29
 
-## page/09l-snippet.js (288 lines)
+## page/09l-snippet.js (290 lines)
   - `glHead` :6
   - `glVal` :17
   - `glKV` :18
@@ -1396,16 +1396,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glSum` :46
   - `snipBody` :47
   - `infoTop` :108
-  - `snipFit` :145
-  - `moreLines` :185
-  - `moreWords` :202
-  - `snipMore` :203
-  - `litNorm` :226
-  - `litFind` :227
-  - `litKey` :237
-  - `litUrls` :238
-  - `litUp` :243
-  - `aiOpen` :283
+  - `snipFit` :147
+  - `moreLines` :187
+  - `moreWords` :204
+  - `snipMore` :205
+  - `litNorm` :228
+  - `litFind` :229
+  - `litKey` :239
+  - `litUrls` :240
+  - `litUp` :245
+  - `aiOpen` :285
 
 ## page/09m-ai-answer.js (294 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
@@ -1439,14 +1439,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `chRoll` :10
   - `chBody` :15
 
-## page/09q-pic.js (66 lines)
+## page/09q-pic.js (98 lines)
 - **task 175: the picture card (SPEC.md The picture card)** :1
-  - `picRes` :8
-  - `picSrcOk` :9
-  - `picImg` :10
-  - `picSheetClose` :16
-  - `picSheet` :17
-  - `picCard` :33
+  - `picRes` :9
+  - `picSrcOk` :10
+  - `picImg` :11
+  - `picSheetClose` :17
+  - `picSheet` :18
+  - `picCard` :34
+- **task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing** :67
+  - `factCard` :72
 
 ## page/10-panels.js (430 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1715,7 +1717,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :189
   - `stkAnswer` :191
 
-## answers/08-kp-glance.js (476 lines)
+## answers/08-kp-glance.js (494 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
@@ -1758,6 +1760,8 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `picLines` :439
   - `picButtons` :452
   - `picFill` :471
+  - `factKind` :482
+  - `factRows` :489
 
 ## answers/09-meaning.js (147 lines)
   - `meanFold` :9
@@ -1838,7 +1842,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (221 lines)
 
-## custom.css (1573 lines)
+## custom.css (1582 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1991,6 +1995,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - task 179 :1506
 - task 175 :1512
 - ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1553
+- task 221 (SPEC :1569
 
 ## vision/app.py (449 lines)
   - `load` :23
