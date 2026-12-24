@@ -179,3 +179,4 @@
 {"t":1798154847468,"k":"start","id":"225","h":"037d2c3215","m":"sonnet"}
 {"t":1798154909439,"k":"end","id":"225","h":"037d2c3215","cost":0.1398,"turns":14,"refused":[],"did":"I read the PC feed, and none of the three numbers is in it yet, so nothing changed and nothing was measured.","more":[],"say":[],"out":"needs","why":"Run this task again after the PC posts a `-stats` message from v472 or later. That is about 6 h after the last one, which was at 1798135658, roughly 5.3 h before this read. The m75 and m165 rows also need to have run again on v472 or later.","worked":true,"min":1,"est":15}
 {"t":1798154913960,"k":"start","id":"227","h":"ec70a2f6f4","m":"opus"}
+{"t":1798155844512,"k":"start","id":"229","h":"1ff5565243","m":"sonnet"}
