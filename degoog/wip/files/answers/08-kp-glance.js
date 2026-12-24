@@ -62,6 +62,8 @@ export const kpAgree = (kp, items, q = "") => {
   const hosts = [...(kp.hosts || []), ...(sh ? [sh] : [])];
   const skip = new Set([...meanWords(kp.name), ...meanWords(q)]);
   const own = new Set([...meanWords(kp.desc)].filter((w) => !skip.has(w)));
+  // task 213: results about a place (Iceland, Kyoto) say what it is by travel talk, seldom by its description's words
+  if (kp.type === "place") for (const w of meanWords("travel visit tourism tourist guide hotels flights attractions population capital")) if (!skip.has(w)) own.add(w);
   const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
   let about = 0, named = 0, kind = 0;
   for (const r of top) {

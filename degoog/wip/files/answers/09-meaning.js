@@ -84,6 +84,15 @@ export const meaningTyped = (chips, base, q) => {
 export const MEAN_OTHER_TEXT = "Other";
 export const meanOther = (chips, oth) => (!Array.isArray(chips) || !(oth > 0) || chips.some((c) => c.other) ? chips
   : [...chips, { text: MEAN_OTHER_TEXT, q: "", other: true, title: "Results about none of these meanings", id: "", cov: -1, ...(chips.every((c) => typeof c.sc === "number") ? { sc: -1 } : {}) }]);
+// task 213 (Alex: a card for every search of a kind): the first meaning holds the results when it has most of them
+// (sc > 1/2) or leads the rest clearly (a third of them, 1.5x the runner-up: "iceland" splits between the country and
+// the shop chain, "kyoto" between the city and the protocol, and the country / city still has most results)
+export const meanLead = (chips, best) => {
+  if (!best || typeof best.sc !== "number") return false;
+  if (best.sc > 0.5) return true;
+  const rest = (chips || []).filter((c) => c.text !== best.text && typeof c.sc === "number" && !c.other).map((c) => c.sc);
+  return best.sc >= 0.3 && best.sc >= 1.5 * Math.max(0, ...rest);
+};
 export const meaningRow = (chips, base, q) => {
   if (!Array.isArray(chips) || chips.length < 2) return null;
   const b = String(base || "").trim(), s = String(q || "").trim().toLowerCase();

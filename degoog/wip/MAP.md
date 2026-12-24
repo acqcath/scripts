@@ -1714,51 +1714,51 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :189
   - `stkAnswer` :191
 
-## answers/08-kp-glance.js (474 lines)
+## answers/08-kp-glance.js (476 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
   - `kpMatch` :29
   - `kpAgree` :56
-  - `kpEnc` :83
-  - `kpFromResults` :89
-  - `cardKind` :141
-  - `kindKey` :160
-  - `askedField` :167
-  - `kindFacts` :174
-  - `glanceFacts` :192
-  - `capFirst` :193
-  - `shortWhat` :197
-  - `glWords` :209
-  - `glanceExtra` :211
-  - `glanceTwo` :212
-  - `glanceClean` :213
-  - `cardAsks` :254
-  - `glanceKind` :261
-  - `cardGood` :264
-  - `vsQuery` :276
-  - `cmpNum` :286
-  - `kpCompare` :296
-  - `cmpRows` :302
-  - `prodCompare` :313
-  - `lyWords` :324
-  - `songAct` :325
-  - `svcLinks` :348
-  - `kpTrust` :373
-  - `kpGlance` :374
-  - `glMoney` :380
-  - `prodGlance` :382
-  - `srcGlance` :399
-  - `ldGlance` :404
-  - `picShape` :424
-  - `picOn` :425
-  - `picYear` :426
-  - `picScores` :428
-  - `picLines` :437
-  - `picButtons` :450
-  - `picFill` :469
+  - `kpEnc` :85
+  - `kpFromResults` :91
+  - `cardKind` :143
+  - `kindKey` :162
+  - `askedField` :169
+  - `kindFacts` :176
+  - `glanceFacts` :194
+  - `capFirst` :195
+  - `shortWhat` :199
+  - `glWords` :211
+  - `glanceExtra` :213
+  - `glanceTwo` :214
+  - `glanceClean` :215
+  - `cardAsks` :256
+  - `glanceKind` :263
+  - `cardGood` :266
+  - `vsQuery` :278
+  - `cmpNum` :288
+  - `kpCompare` :298
+  - `cmpRows` :304
+  - `prodCompare` :315
+  - `lyWords` :326
+  - `songAct` :327
+  - `svcLinks` :350
+  - `kpTrust` :375
+  - `kpGlance` :376
+  - `glMoney` :382
+  - `prodGlance` :384
+  - `srcGlance` :401
+  - `ldGlance` :406
+  - `picShape` :426
+  - `picOn` :427
+  - `picYear` :428
+  - `picScores` :430
+  - `picLines` :439
+  - `picButtons` :452
+  - `picFill` :471
 
-## answers/09-meaning.js (138 lines)
+## answers/09-meaning.js (147 lines)
   - `meanFold` :9
   - `meanWords` :10
   - `prim` :13
@@ -1767,12 +1767,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `sameMeaning` :66
   - `meaningTyped` :78
   - `meanOther` :85
-  - `meaningRow` :87
-  - `visualQ` :103
-  - `deeplUrl` :108
-  - `answer` :118
-  - `qaStem` :130
-  - `qaAbout` :131
+  - `meanLead` :90
+  - `meaningRow` :96
+  - `visualQ` :112
+  - `deeplUrl` :117
+  - `answer` :127
+  - `qaStem` :139
+  - `qaAbout` :140
 
 ## answers/10-expect.js (28 lines)
 - **Right expectations before anything loads (task 76)** :2
