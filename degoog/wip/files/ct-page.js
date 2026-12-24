@@ -1,5 +1,5 @@
-// clean-titles v454
-const CT_VER = "v454";
+// clean-titles v999
+const CT_VER = "v999";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3089,7 +3089,9 @@ const relPlanned = new WeakSet();
 // v185: the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
 // P(on topic) on TREC DL 2019 is <= 0.05, else the lowest calibrated block's top; status eval.rel.fold/lowOff). At or
 // below it a result isn't about the search (the first result too, since v146); no line yet = the AI folds nothing.
-const aiAbout = (p) => FOLD == null || p > FOLD;
+// Task 189: -1 = the server found the page has what the search leaves out in words ("headphones without bluetooth":
+// a Bluetooth pair; server/11 notFold): never about the search, whatever the line
+const aiAbout = (p) => !(p < 0) && (FOLD == null || p > FOLD);
 // v199 (relevance on every tab and box: off-topic pictures showed on searches they had nothing to do with, their
 // titles sharing a word with the search): the same line for every box's items and every Images/Videos card. A set
 // where it would drop more than half of the scored items isn't judged by it (the line was drawn on web pages; a
@@ -3171,6 +3173,7 @@ const relPass = () => {
     // Task 161: a page on one word of a 3+ word search that the AI also scores low goes too, and shared topic words
     // don't bring it back (r.thin)
     r.weak = aiWeak(ai);
+    r.not = !!ai && ai.p < 0; // task 189: shared topic words never bring it back
     r.thin = r.weak && !qIdent && CT.relThin(q0, txt) && (!fixQ || CT.relThin(fixQ, txt));
     RP.all.push(r);
     const ok = coreOk && named && (!ai || aiAbout(ai.p)) && !r.thin;
@@ -3180,7 +3183,7 @@ const relPass = () => {
   }
   // Second look: results that use other words for the same topic as the related ones stay (core topicOf)
   const failed = out;
-  if (out.length) { const same = CT.topicOf(RP.rel, words); out = out.filter(([, r]) => r.thin || !same(r)); }
+  if (out.length) { const same = CT.topicOf(RP.rel, words); out = out.filter(([, r]) => r.thin || r.not || !same(r)); }
   const left = () => { const o = new Set(out.map(([el]) => el)); return fresh.filter((el) => !o.has(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped")); };
   let shown = left();
   // Task 161: nothing passed (no result holds a joined or misspelled word the engine understood by itself), or this whole
@@ -3188,7 +3191,7 @@ const relPass = () => {
   // no shared topic or no score = all stay
   if (out.length && (!RP.ok || !shown.length)) {
     const on = CT.mainTopic(RP.all);
-    out = on ? failed.filter(([, r]) => r.weak && !on(r)) : [];
+    out = failed.filter(([, r]) => r.not || (on && r.weak && !on(r)));
     shown = left();
   }
   out = out.map(([el]) => el);

@@ -6735,6 +6735,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { mtApply(result, tab); } catch {}
     try { dictDrop(result, jq); } catch {} // widen can bring more
     try { minusDrop(result, query); } catch {} // task 171: so can it here
+    try { await notFold(result, query); } catch {} // task 189: "without x" folds the pages that have x (after the scores)
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -7037,6 +7038,65 @@ export const minusDrop = (result, q) => {
   MINUSQ.s++; MINUSQ.n += d; result.results = keep;
   return d;
 };
+// Task 189 (exam rows 28-33: "headphones without bluetooth", "pasta sauce no tomato", "running shoes not nike"): the
+// same leaving out, said in words. Read from the search's shape, and only where it clearly leaves something out: the
+// marker (without, no, not, w/o) follows what is searched for (a content word right before it, the search not a
+// question or a sentence: "how to live without sugar", "why does it not start" and "no country for old men" leave
+// nothing out), and what follows is a thing, not a state ("printer not working"). Up to 2 words each, to the next
+// marker. Naming it is no proof (a "sugar-free" page is a right one): notFold below asks the reranker what the page
+// says about it, against the search as typed, which also guards phrases like "file not found". rest = the search
+// without the left-out parts.
+const NOT_MARK = new Set(["without", "no", "not", "w/o"]);
+const NOT_FRAME = new Set("how why what whats who whos where when which whom whose can could should would will shall is are was were do does did am to i im ive my we you your if please".split(" "));
+const NOT_FN = new Set("a an the and or of for in on at by to with from it its is are was were be been am do does did can could will would should must may might have has had i you we they he she this that these those there here so but if then than as just also very really".split(" "));
+const notTok = (t) => String(t || "").toLowerCase().split(/\s+/).map((w) => (w === "w/o" ? w : w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))).filter(Boolean);
+const notState = (w) => (w.length > 5 && /ing$/.test(w)) || (w.length > 4 && /ed$/.test(w));
+export const notOf = (q) => {
+  const t = notTok(String(q || "").replace(MINUS_Q, " "));
+  if (t.length < 3 || NOT_FRAME.has(t[0])) return { terms: [], rest: "" };
+  const terms = [], gone = new Set();
+  for (let i = 1; i < t.length; i++) {
+    if (!NOT_MARK.has(t[i]) || NOT_FN.has(t[i - 1]) || NOT_MARK.has(t[i - 1])) continue; // a term before it is fine: "no eggs no dairy"
+    const x = [];
+    for (let j = i + 1; j < t.length && x.length < 2 && !NOT_MARK.has(t[j]) && /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(t[j]) && !(x.length && NOT_FN.has(t[j])); j++) x.push(t[j]);
+    if (!x.length || NOT_FN.has(x[0]) || notState(x[0])) continue;
+    terms.push(minusToks(x.join(" ")));
+    for (let j = i; j <= i + x.length; j++) gone.add(j);
+  }
+  const rest = t.filter((_, i) => !gone.has(i)).join(" ");
+  return terms.length && minusToks(rest).length ? { terms, rest } : { terms: [], rest: "" };
+};
+// a text naming a left-out thing: its word, plural or singular, also inside a compound ("egg-free", "non-touch")
+export const notHit = (terms, text) => {
+  if (!terms || !terms.length) return false;
+  const toks = minusToks(text), base = (w) => (w.length > 4 && w.endsWith("es") && !w.endsWith("oes") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+  const same = (a, b) => a === b || base(a) === base(b) || a === `${b}es` || b === `${a}es` || base(a) === b || a === base(b);
+  return terms.some((x) => toks.some((_, i) => x.every((w, j) => toks[i + j] != null && same(toks[i + j], w))));
+};
+// Task 189: the same in words ("headphones without bluetooth", notOf above). Naming the thing proves nothing (a
+// "sugar-free" page is a right one), so each result naming it (notHit) is scored by the reranker twice: against
+// the search as typed and against it with the thing wanted ("headphones bluetooth"). A page that fits the second
+// clearly better (NOT_MARGIN) says it has the thing: its score becomes -1, which every tab, box and the page's fold
+// read as "not about the search" (page/02 aiAbout): folded into the row at the bottom, never removed. No reranker =
+// nothing changes. Status `not`: s searches read, n results folded, ask results judged, miss reranker not there.
+export const NOTQ = { s: 0, n: 0, ask: 0, miss: 0 };
+const NOT_MARGIN = 0.1, NOT_MAX = 20;
+export const notFold = async (result, q) => {
+  const { terms, rest } = notOf(q);
+  if (!terms.length || !result || !Array.isArray(result.results)) return 0;
+  NOTQ.s++;
+  const rs = result.results.filter((r) => r && notHit(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`)).slice(0, NOT_MAX);
+  if (!rs.length) return 0;
+  const docs = rs.map((r) => `${stripT(r.title)}. ${stripT(r.snippet)}`.slice(0, 1200)), typed = String(q).trim();
+  const ask = (qq) => vis("/rank", { q: qq, docs }, RANK_WAIT_MS);
+  const [no, yes] = await Promise.all([ask(typed), ask(`${rest} ${terms.map((t) => t.join(" ")).join(" ")}`)]);
+  if (!no || !yes || !Array.isArray(no.s) || !Array.isArray(yes.s)) { NOTQ.miss++; return 0; }
+  NOTQ.ask += rs.length;
+  let n = 0;
+  rs.forEach((r, i) => { if (typeof no.s[i] === "number" && typeof yes.s[i] === "number" && yes.s[i] - no.s[i] > NOT_MARGIN) { r.ctRel = -1; delete r.ctBest; n++; } });
+  if (n) { result.ctAi = 1; NOTQ.n += n; }
+  return n;
+};
 // judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key
 const ctResults0 = async (result, query, params, judge = query) => {
   const type = mtType(params);
@@ -7306,7 +7366,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -8693,7 +8753,7 @@ export const measStatus = (id) => {
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => pcRun()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => pcRun()).then(() => esKick()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
 // task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
@@ -8709,6 +8769,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   all.m165 = cxProg();
   all.m174 = exProg();
   all.m175 = pcProg();
+  all.m179 = esProg();
   for (const [k, [d, n]] of Object.entries(all)) {
     if (d >= n) { delete PROG[k]; continue; }
     if (!PROG[k] || d < PROG[k].d) PROG[k] = { at: now, from: d };
@@ -8717,7 +8778,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   }
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
@@ -10366,6 +10427,110 @@ export const exStatus = () => {
   exLoad();
   const n = EX_ROWS.filter((r) => EX.rows[r.i]).length, gave = EX_ROWS.length - n - exLeft().length;
   return { st: exLeft().length ? "run" : "done", n, of: EX_ROWS.length, ...(gave ? { gave } : {}), ...(EX.err ? { err: EX.err } : {}) };
+};
+// ----- server/21f-engsplit.js: task 212: how much of Startpage's list is Bing's, and where the engines think we are -----
+// Two unknowns, measured on public exam searches only (RESEARCH.md "The Exam"; never Alex's), asked like the exam recorder
+// (21e-examrec.js): through degoog's /api/search, one at a time, only while idle (prIdle), PROBE_GAP apart, probeMark-tagged.
+// (1) rows 1-100: Startpage's top 10 (ctPos key /startpage/) against our Bing engine's list (ctPos key /bing/). Per search:
+//     g = Startpage's top-10 results Bing does not list at all (Google-only), both = Bing lists it too, b = Bing's top 10
+//     that Startpage does not list (Bing-only), like = 1 when 8+ of Startpage's top 10 are Bing's AND the shared ones come in
+//     Bing's order (a page that is mostly Bing's). Finding only, no fix: our code still treats every Startpage position as Google's.
+// (2) rows 61-73 (official pages) and 107-112 (language, place, local): per engine, the top 10's country (address ending) and
+//     language (stop words of title + snippet; Cyrillic/Ukrainian letters), and the Pittsburgh rows' hits on "Pittsburgh".
+// Kept in engsplit.json in the plugin folder after every row. Feed: probe.m179 = {st, n: "done/of", sp, eng: {startpage, bing}}.
+const ES_V = 1, ES_TRIES = 3;
+const ES_ROWS = () => EX_ROWS.filter((r) => r.i <= 100 || (r.i >= 107 && r.i <= 112));
+const ES_ENG = { startpage: /startpage/i, bing: /bing/i };
+const ES_WORDS = {
+  en: "the and of to in is for with on that this are you", de: "der die das und ist nicht mit für ein von den",
+  fr: "le la les et est des une pour dans que pas sur", es: "el los las y es una para con que por del",
+  pt: "o os as e é uma para com que não do da", it: "il lo gli e è una per con che non del della", nl: "de het een en is van voor met niet op",
+};
+export const esLang = (txt) => {
+  const s = String(txt || "").toLowerCase();
+  if (/[іїєґ]/.test(s)) return "uk";
+  const cy = (s.match(/[Ѐ-ӿ]/g) || []).length;
+  if (cy > 3) return "ru";
+  if (/[぀-ヿ一-鿿]/.test(s)) return "cjk";
+  const w = s.match(/[\p{L}']+/gu) || [];
+  let best = "", n = 1;
+  for (const [l, list] of Object.entries(ES_WORDS)) { const set = new Set(list.split(" ")); const c = w.filter((x) => set.has(x)).length; if (c > n) { n = c; best = l; } }
+  return best || "?";
+};
+const esKey = (u) => { try { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}`.toLowerCase(); } catch { return String(u || "").toLowerCase(); } };
+export const esTld = (u) => { try { const h = new URL(u).hostname.split("."); const t = h[h.length - 1]; return /^[a-z]{2}$/.test(t) ? t : "gen"; } catch { return "?"; } };
+const esPos = (r, re) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (re.test(k) && !/image|news|video/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
+const esList = (rs, re) => rs.map((r) => [esPos(r, re), r]).filter((x) => x[0] != null).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+// one search's answer -> its saved line
+export const esRow = (i, rs) => {
+  const sp = esList(rs, ES_ENG.startpage), bi = esList(rs, ES_ENG.bing), out = { i };
+  if (i <= 100) {
+    const top = sp.slice(0, 10), bk = bi.map((r) => esKey(r.url)), sset = new Set(sp.map((r) => esKey(r.url)));
+    const shared = top.map((r) => bk.indexOf(esKey(r.url))).filter((x) => x >= 0);
+    out.sp = top.length; out.both = shared.length; out.g = top.length - shared.length;
+    out.b = bi.slice(0, 10).filter((r) => !sset.has(esKey(r.url))).length;
+    out.like = top.length >= 8 && shared.length >= 8 && shared.every((x, k) => !k || x > shared[k - 1]) ? 1 : 0;
+  }
+  if (i >= 61 && i <= 73 || i >= 107) {
+    out.eng = {};
+    for (const [name, l] of [["startpage", sp], ["bing", bi]]) {
+      const top = l.slice(0, 10), tld = {}, lang = {};
+      let pit = 0;
+      for (const r of top) {
+        const t = esTld(r.url), g = esLang(`${stripT(r.title)} ${stripT(r.snippet)}`);
+        tld[t] = (tld[t] || 0) + 1; lang[g] = (lang[g] || 0) + 1;
+        if (/pittsburgh/i.test(`${stripT(r.title)} ${stripT(r.snippet)} ${r.url}`)) pit++;
+      }
+      out.eng[name] = { n: top.length, tld, lang, pit };
+    }
+  }
+  return out;
+};
+let ES = null, ES_DIR = "", ES_OPT = {}, ES_RUN = null;
+export const _esSet = (o) => { ES_OPT = o || {}; ES_DIR = ""; ES = null; };
+const esFile = () => `${DIR}/engsplit.json`;
+const esLoad = () => {
+  if (ES && ES_DIR === DIR) return ES;
+  ES_DIR = DIR; ES = { v: ES_V, rows: {}, tries: {}, err: "" };
+  try { const j = JSON.parse(fs.readFileSync(esFile(), "utf8")); if (j && j.v === ES_V && j.rows) ES = { ...ES, ...j }; } catch {}
+  return ES;
+};
+const esSave = () => { try { fs.writeFileSync(`${esFile()}.tmp`, JSON.stringify(ES)); fs.renameSync(`${esFile()}.tmp`, esFile()); } catch {} };
+const esLeft = () => { esLoad(); return ES_ROWS().filter((r) => !ES.rows[r.i] && (ES.tries[r.i] || 0) < ES_TRIES); };
+export const esRun = async () => {
+  esLoad();
+  let down = 0;
+  for (const row of esLeft()) {
+    try {
+      while (!prIdle()) await prSleep(15000);
+      probeMark(row.q);
+      const got = await (ES_OPT.search || measSearch)(row.q, "web"), l = got && got.status === 200 && got.j && got.j.results;
+      if (!Array.isArray(l)) throw new Error(`search answered ${got ? got.status : 0}`);
+      ES.rows[row.i] = esRow(row.i, l); delete ES.tries[row.i]; down = 0; ES.err = "";
+    } catch (e) {
+      ES.tries[row.i] = (ES.tries[row.i] || 0) + 1;
+      ES.err = `${row.i}: ${String((e && e.message) || e).slice(0, 80)}`;
+      if (++down >= 3) { for (const r of ES_ROWS()) if (!ES.rows[r.i]) delete ES.tries[r.i]; esSave(); return; }
+    }
+    esSave();
+    await prSleep(ES_OPT.gap ?? PROBE_GAP);
+  }
+};
+export const esKick = () => (ES_RUN ||= esRun().catch((e) => { if (ES) ES.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { ES_RUN = null; }));
+export const esProg = () => { esLoad(); const left = esLeft().length, n = ES_ROWS().length; return left ? [n - left, n] : [0, 0]; };
+export const esStatus = () => {
+  esLoad();
+  const rows = Object.values(ES.rows), n = ES_ROWS().length, sp = { searches: 0, top10: 0, g: 0, both: 0, b: 0, like: 0 }, eng = {};
+  for (const r of rows) {
+    if (r.sp !== undefined) { sp.searches++; sp.top10 += r.sp; sp.g += r.g; sp.both += r.both; sp.b += r.b; sp.like += r.like; }
+    for (const [k, x] of Object.entries(r.eng || {})) {
+      const e = (eng[k] ||= { n: 0, tld: {}, lang: {}, pit: 0 });
+      e.n += x.n; e.pit += x.pit;
+      for (const [t, c] of Object.entries(x.tld)) e.tld[t] = (e.tld[t] || 0) + c;
+      for (const [t, c] of Object.entries(x.lang)) e.lang[t] = (e.lang[t] || 0) + c;
+    }
+  }
+  return { st: esLeft().length ? "run" : "done", n: `${rows.length}/${n}`, sp, eng, ...(ES.err ? { err: ES.err } : {}) };
 };
 // ----- server/22-demo.js: Result-types gallery page (task 147; Alex 2026-12-19: "show them to me and let's tinker") -----
 // Settings > Result types links here. Every kind the Web tab can draw, each twice: live inside a results page, and
