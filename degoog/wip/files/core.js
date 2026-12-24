@@ -675,6 +675,40 @@ export const minusHit = (terms, text) => {
   const toks = relToks(text), at = (i, w) => toks[i] === w || toks[i] === `${w}s` || toks[i] === `${w}es`;
   return terms.some((t) => toks.some((_, i) => t.every((w, j) => at(i + j, w))));
 };
+// Task 189 (exam rows 28-33: "headphones without bluetooth", "pasta sauce no tomato", "running shoes not nike"): the
+// same leaving out, said in words. Read from the search's shape, and only where it clearly leaves something out: the
+// marker (without, no, not, w/o) follows what is searched for (a content word right before it, the search not a
+// question or a sentence: "how to live without sugar", "why does it not start" and "no country for old men" leave
+// nothing out), and what follows is a thing, not a state ("printer not working", "file not found"). Up to 2 words
+// each, to the next marker. Every word of the page is not proof (a "sugar-free" page is a right one): server/11
+// notFold asks the reranker what the page says about it. rest = the search without the left-out parts.
+const NOT_MARK = new Set(["without", "no", "not", "w/o"]);
+const NOT_FRAME = new Set("how why what whats who whos where when which whom whose can could should would will shall is are was were do does did am to i im ive my we you your if please".split(" "));
+const NOT_FN = new Set("a an the and or of for in on at by to with from it its is are was were be been am do does did can could will would should must may might have has had i you we they he she this that these those there here so but if then than as just also very really".split(" "));
+const notTok = (t) => String(t || "").toLowerCase().split(/\s+/).map((w) => (w === "w/o" ? w : w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))).filter(Boolean);
+const notState = (w) => (w.length > 5 && /ing$/.test(w)) || (w.length > 4 && /ed$/.test(w));
+export const notOf = (q) => {
+  const t = notTok(String(q || "").replace(MINUS_RE, " "));
+  if (t.length < 3 || NOT_FRAME.has(t[0])) return { terms: [], rest: "" };
+  const terms = [], gone = new Set();
+  for (let i = 1; i < t.length; i++) {
+    if (!NOT_MARK.has(t[i]) || NOT_FN.has(t[i - 1]) || NOT_MARK.has(t[i - 1])) continue; // a term before it is fine: "no eggs no dairy"
+    const x = [];
+    for (let j = i + 1; j < t.length && x.length < 2 && !NOT_MARK.has(t[j]) && /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(t[j]) && !(x.length && NOT_FN.has(t[j])); j++) x.push(t[j]);
+    if (!x.length || NOT_FN.has(x[0]) || notState(x[0])) continue;
+    terms.push(relToks(x.join(" ")));
+    for (let j = i; j <= i + x.length; j++) gone.add(j);
+  }
+  const rest = t.filter((_, i) => !gone.has(i)).join(" ");
+  return terms.length && relToks(rest).length ? { terms, rest } : { terms: [], rest: "" };
+};
+// a text naming a left-out thing: its word, plural or singular, also inside a compound ("egg-free", "non-touch")
+export const notHit = (terms, text) => {
+  if (!terms || !terms.length) return false;
+  const toks = relToks(text), base = (w) => (w.length > 4 && w.endsWith("es") && !w.endsWith("oes") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+  const same = (a, b) => a === b || base(a) === base(b) || a === `${b}es` || b === `${a}es` || base(a) === b || a === base(b);
+  return terms.some((x) => toks.some((_, i) => x.every((w, j) => toks[i + j] != null && same(toks[i + j], w))));
+};
 // v256 (task 58 ⚑ "why is it called <product>": two music videos named "Why" and a PAA about another word ranked among
 // the answers): a question's frame ("why is it called", "how does", "what is") says what is asked, not what about.
 // For a search that starts with a question word those words (and "called", "named", "known") are not search words:

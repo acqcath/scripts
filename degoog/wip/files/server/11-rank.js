@@ -220,6 +220,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { mtApply(result, tab); } catch {}
     try { dictDrop(result, jq); } catch {} // widen can bring more
     try { minusDrop(result, query); } catch {} // task 171: so can it here
+    try { await notFold(result, query); } catch {} // task 189: "without x" folds the pages that have x (after the scores)
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -521,6 +522,30 @@ export const minusDrop = (result, q) => {
   if (!keep.length) { MINUSQ.all++; return 0; }
   MINUSQ.s++; MINUSQ.n += d; result.results = keep;
   return d;
+};
+// Task 189: the same in words ("headphones without bluetooth", core notOf). Naming the thing proves nothing (a
+// "sugar-free" page is a right one), so each result naming it (core notHit) is scored by the reranker twice: against
+// the search as typed and against it with the thing wanted ("headphones bluetooth"). A page that fits the second
+// clearly better (NOT_MARGIN) says it has the thing: its score becomes -1, which every tab, box and the page's fold
+// read as "not about the search" (page/02 aiAbout): folded into the row at the bottom, never removed. No reranker =
+// nothing changes. Status `not`: s searches read, n results folded, ask results judged, miss reranker not there.
+export const NOTQ = { s: 0, n: 0, ask: 0, miss: 0 };
+const NOT_MARGIN = 0.1, NOT_MAX = 20;
+export const notFold = async (result, q) => {
+  const { terms, rest } = notOf(q);
+  if (!terms.length || !result || !Array.isArray(result.results)) return 0;
+  NOTQ.s++;
+  const rs = result.results.filter((r) => r && notHit(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`)).slice(0, NOT_MAX);
+  if (!rs.length) return 0;
+  const docs = rs.map((r) => `${stripT(r.title)}. ${stripT(r.snippet)}`.slice(0, 1200)), typed = String(q).trim();
+  const ask = (qq) => vis("/rank", { q: qq, docs }, RANK_WAIT_MS);
+  const [no, yes] = await Promise.all([ask(typed), ask(`${rest} ${terms.map((t) => t.join(" ")).join(" ")}`)]);
+  if (!no || !yes || !Array.isArray(no.s) || !Array.isArray(yes.s)) { NOTQ.miss++; return 0; }
+  NOTQ.ask += rs.length;
+  let n = 0;
+  rs.forEach((r, i) => { if (typeof no.s[i] === "number" && typeof yes.s[i] === "number" && yes.s[i] - no.s[i] > NOT_MARGIN) { r.ctRel = -1; delete r.ctBest; n++; } });
+  if (n) { result.ctAi = 1; NOTQ.n += n; }
+  return n;
 };
 // judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key
 const ctResults0 = async (result, query, params, judge = query) => {

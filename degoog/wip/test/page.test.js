@@ -1492,3 +1492,17 @@ test("page: task 175 picture card for a film whose kind passed the picture probe
   expect(nc && nc.querySelector(".ct-pc-name").textContent).toBe("Zorbel");
   expect(nc.querySelector(".ct-pc-pic")).toBeNull();
 });
+
+// Task 189: "headphones without bluetooth": the pages the server's reranker found to have Bluetooth (score -1, server/11
+// notFold) fold into the bottom row even with no fold line yet and sharing every topic word; nothing is removed
+test("page: words that leave something out fold the pages that have it (score -1), never remove them", async () => {
+  const mk = (h, t, s) => ({ title: t, url: `https://${h}/x`, snippet: s, sources: ["bing", "startpage"] });
+  const res = [mk("a.example", "Best Bluetooth headphones 2026", "Our wireless headphones picks."), mk("b.example", "Wired headphones guide", "Headphones with a cable, no pairing."),
+    mk("c.example", "Headphones without Bluetooth", "Bluetooth-free headphones for flights."), mk("d.example", "Bluetooth headphones deals", "Cheap wireless headphones."),
+    mk("e.example", "Studio headphones", "Closed-back headphones for mixing."), mk("f.example", "Headphones for kids", "Volume-limited headphones.")];
+  const p = (u) => (/a\.example|d\.example/.test(u) ? -1 : 0.6);
+  const { items, errors } = await run("headphones without bluetooth", { res, aiw: res.map((r) => [aiKeyT(r.url), { p: p(r.url), best: null }]) });
+  expect(errors).toEqual([]);
+  expect(items.length).toBe(6);
+  expect(items.filter((el) => el.dataset.ctUnrel).map((el) => el.querySelector("a.result-title").textContent)).toEqual(["Best Bluetooth headphones 2026", "Bluetooth headphones deals"]);
+});
