@@ -94,3 +94,4 @@
 {"t":1798070190562,"k":"start","id":"204","h":"69780b65a7","m":"sonnet"}
 {"t":1798070229756,"k":"end","id":"204","h":"69780b65a7","out":"done","did":"== where the settings come from","cost":0,"turns":0,"min":0.7,"est":3}
 {"t":1798071479703,"k":"start","id":"205","h":"891c972965","m":"sonnet"}
+{"t":1798071489468,"k":"end","id":"205","h":"891c972965","out":"done","did":"clean-titles v451","cost":0,"turns":0,"min":0.2,"est":1}
