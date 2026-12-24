@@ -319,7 +319,10 @@ const gh = async (method, p, body) => {
   return t ? JSON.parse(t) : {};
 };
 // main as it is now into the copy -> the files that clash (generated ones never do: they are rebuilt)
+// a fetch with --depth inside a task's copy cuts the history of the shared clone short; main then has "unrelated histories" (195's $7.10, 2026-12-23)
+const whole = (d) => { if (git(d, ["rev-parse", "--is-shallow-repository"]).trim() === "true") git(d, ["fetch", "-q", "--unshallow", "origin", "+main:refs/remotes/origin/main"], { ms: 900000 }); };
 const joinMain = (w, gen) => {
+  whole(w);
   git(w, ["fetch", "-q", "origin", "+main:refs/remotes/origin/main"]);
   if (git(w, [...ID, "merge", "-q", "--no-edit", "refs/remotes/origin/main"], { ok: true }) !== null) return [];
   const u = git(w, ["diff", "--name-only", "--diff-filter=U"]).split("\n").filter(Boolean), mine = u.filter((f) => !gen.includes(f));
@@ -429,7 +432,7 @@ const work = (id) => path.join(cfg.home, "w", id);
 const copy = (t) => {
   const base = path.join(cfg.home, "repo"), w = work(t.id);
   if (!fs.existsSync(path.join(base, ".git"))) { fs.rmSync(base, { recursive: true, force: true }); git("", ["clone", "-q", "--filter=blob:none", "--no-checkout", "--single-branch", "--branch", "main", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", cfg.repo, base], { ms: 900000 }); }
-  git(base, ["fetch", "-q", "origin", "main"]);
+  whole(base); git(base, ["fetch", "-q", "origin", "main"]);
   fs.rmSync(w, { recursive: true, force: true }); git(base, ["worktree", "prune"]);
   git(base, ["worktree", "add", "-q", "--detach", "--no-checkout", w, "FETCH_HEAD"]);
   // without the repo's own chat rules (CLAUDE.md, .claude) and the old pause file: they are for the system this replaces

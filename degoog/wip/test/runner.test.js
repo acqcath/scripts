@@ -28,6 +28,8 @@ if (act === "work") { put(); form({ more: ["also do Y"], say: ["look at X"] }); 
 if (act === "clash") { require("child_process").execSync("rm -rf ${T}/oth && git clone -q ${T}/remote.git ${T}/oth && cd ${T}/oth && echo theirs > degoog/wip/files/core.js && git -c user.name=o -c user.email=o@o commit -qam other && git push -q origin main"); put(); form({ did: "Mine." }); }
 if (act === "join") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); if (!/<<<<<<< [\\s\\S]*theirs/.test(t)) process.exit(3); fs.writeFileSync("degoog/wip/files/core.js", "theirs and mine\\n"); form({ did: "Mine." }); }
 if (act === "lie") form({});
+// what the release script's version check did inside a task: the shared clone's history is cut, then main moves on
+if (act === "cut") { put(); require("child_process").execSync("git fetch -q --depth=1 origin +main:refs/remotes/origin/main; rm -rf ${T}/oth2 && git clone -q ${T}/remote.git ${T}/oth2 && cd ${T}/oth2 && echo n > degoog/wip/new.txt && git add -A && git -c user.name=o -c user.email=o@o commit -qm other2 && git push -q origin main"); if (require("child_process").execSync("git rev-parse --is-shallow-repository") + "" !== "true\\n") process.exit(4); form({ did: "Cut." }); }
 if (act === "half") { put(); form({ done: false, did: "half", needs: "Something." }); }
 if (act === "goon") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); fs.writeFileSync("degoog/wip/files/core.js", t + "second half\\n"); form({ did: "Both halves." }); }
 if (act === "needs") form({ done: false, did: "stopped", needs: "Install the thing on the PC." });
@@ -371,4 +373,9 @@ test("runner: a stopped task's work is kept on a branch, and the next try goes o
   const half = sh(`git -C ${T}/remote.git show ${b}:degoog/wip/files/core.js`); expect(half).toMatch(/^changed /);
   await add("keep3", "goon", `from: ${b}`); await cmd(["run"]); expect(ends("keep3")[0].out).toBe("done");
   expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/files/core.js`)).toBe(`${half}\nsecond half`);
+}, 60000);
+
+test("runner: a copy whose history was cut short still joins what was released meanwhile", async () => {
+  reset(); verdict = () => "Released v900 (abc)."; await add("cut1", "cut"); await cmd(["run"], { CTR_HOME: `${T}/homecut`, CTR_REPO: `file://${T}/remote.git` });
+  expect(ends("cut1")[0]).toMatchObject({ out: "done" }); expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/new.txt`)).toBe("n");
 }, 60000);
