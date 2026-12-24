@@ -1646,6 +1646,35 @@ test("page: task 228 facts card is the same for early and late data; a field que
   expect(field && field.classList.contains("ct-fc")).toBe(true);
 });
 
+// Task 227: "iceland" = the country and its main island (marked `of` the country by server/03 islandOf), 0.4 and 0.35 of
+// the results: one meaning in the card vote, so the country card shows (v474: a coin flip, no card). The shop chain at
+// the same split still gives none. FAILS on v474.
+test("page: task 227 iceland's country card shows when the country and its island split the results", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Iceland", title: "Iceland - Wikipedia", snippet: "Iceland is a Nordic island country in the North Atlantic Ocean." },
+    { url: "https://visiticeland.com/", title: "Visit Iceland", snippet: "The official travel guide to Iceland." },
+    { url: "https://www.lonelyplanet.com/iceland", title: "Iceland travel", snippet: "Lonely Planet guide to Iceland." },
+    { url: "https://x.example.com/a", title: "Iceland trip planner", snippet: "Plan your trip to Iceland." },
+    { url: "https://y.example.com/b", title: "Best hotels in Iceland", snippet: "Where to stay in Iceland." },
+  ];
+  const alts = [
+    { id: "Q189", label: "Iceland", desc: "Nordic island country in the North Atlantic Ocean", wiki: "Iceland" },
+    { id: "Q3740828", label: "Iceland", desc: "main island of the Republic of Iceland", wiki: "Iceland (island)", of: "Q189" },
+    { id: "Q721810", label: "Iceland", desc: "British supermarket chain", wiki: "Iceland (supermarket)" },
+  ];
+  const kp = { qid: "Q189", title: "Iceland", name: "Iceland", type: "place", desc: "Nordic island country in the North Atlantic Ocean",
+    facts: [{ k: "Country", v: "Iceland" }, { k: "Population", v: "387,758" }, { k: "Area", v: "102,775 km²" }], alts, ms: { Q189: 0.4, Q3740828: 0.35, Q721810: 0.25 } };
+  const card = async (k) => {
+    const a = await run("iceland", { res, engines: 40, bridge: { kp: { data: { kp: k }, delay: 5 } } });
+    await new Promise((x) => setTimeout(x, 100));
+    expect(a.errors).toEqual([]);
+    return a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+  };
+  expect(await card(kp)).toBeTruthy();
+  // two really different meanings at the same split (the island not part of the country): still no card
+  expect(await card({ ...kp, alts: alts.map(({ of, ...a }) => a), ms: { Q189: 0.4, Q721810: 0.35, Q3740828: 0.25 } })).toBe(null);
+});
+
 // Task 189: "headphones without bluetooth": the pages the server's reranker found to have Bluetooth (score -1, server/11
 // notFold) fold into the bottom row even with no fold line yet and sharing every topic word; nothing is removed
 test("page: words that leave something out fold the pages that have it (score -1), never remove them", async () => {

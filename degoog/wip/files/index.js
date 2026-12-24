@@ -1153,7 +1153,7 @@ var meaningSwitch = (q, alts, texts, ms) => {
     const nq = i === cur ? s : `${s} ${t}`;
     if (chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q.toLowerCase() === nq.toLowerCase()))
       return;
-    chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a), ...scored ? { sc: sc[i] } : {} });
+    chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a), ...a.of ? { of: a.of } : {}, ...scored ? { sc: sc[i] } : {} });
   });
   if (scored)
     chips.sort((x, y) => y.sc - x.sc);
@@ -1180,7 +1180,7 @@ var meaningRow = (chips, base, q) => {
   const ord = chips.map((c, i) => [c, i]).sort(([x, i], [y, j]) => share(y) - share(x) || !!y.prim - !!x.prim || i - j).map(([c]) => c);
   if (ord[0] && ord[0].other)
     return null;
-  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...typeof c.sc === "number" ? { sc: c.sc } : {}, prim: !!c.prim, cov: c.cov || 0, ...c.other ? { other: true } : {} }));
+  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...typeof c.sc === "number" ? { sc: c.sc } : {}, prim: !!c.prim, cov: c.cov || 0, ...c.of ? { of: c.of } : {}, ...c.other ? { other: true } : {} }));
   const on = out.findIndex((c) => c.q.toLowerCase() === s);
   return on < 0 ? null : out.map((c, i) => ({ ...c, cur: i === on }));
 };
@@ -2096,6 +2096,18 @@ export const kpByTitle = async (title) => {
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
+// Task 227 ("iceland": the country Q189 and its island Q3740828 split the card vote): a meaning that is an island
+// (P31 Q23442) of a country meaning with the same name (the country lists it as its land, P706, or the island is in
+// that country, P17) is marked `of` the country's id, and the card vote (answers meanLead) counts the two as one.
+// Read from the claims of the items already fetched for the cards; an island in some other country is not marked.
+const WD_ISLAND = "Q23442", WD_COUNTRY = new Set(["Q6256", "Q3624078"]);
+const wdIds = (ent, p) => ((ent && ent.claims && ent.claims[p]) || []).map((c) => c && c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value && c.mainsnak.datavalue.value.id).filter(Boolean);
+export const islandOf = (alts, ents) => alts.map((a) => {
+  const me = ents && ents[a.id];
+  if (!me || !wdIds(me, "P31").includes(WD_ISLAND)) return a;
+  const c = alts.find((b) => b.id !== a.id && ents[b.id] && wdIds(ents[b.id], "P31").some((t) => WD_COUNTRY.has(t)) && (wdIds(ents[b.id], "P706").includes(a.id) || wdIds(me, "P17").includes(b.id)));
+  return c ? { ...a, of: c.id } : a;
+});
 const kpRun = async (name, key) => {
   let v = null;
   try {
@@ -2123,7 +2135,7 @@ const kpRun = async (name, key) => {
       const cards = {}; more.forEach((a, i) => { if (got[i] && got[i].title) cards[a.id] = got[i]; });
       if (Object.keys(cards).length) v = { ...(v || {}), cards };
     }
-    if (alts.length >= 2) v = { ...(v || {}), alts };
+    if (alts.length >= 2) v = { ...(v || {}), alts: islandOf(alts, e && e.entities) };
   } catch (e) { v = why("kp", `error: ${String(e && e.message || e).slice(0, 80)}`); }
   memoPut(_kp, key, v, TTL);
   return v;

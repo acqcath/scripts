@@ -36,7 +36,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (681 lines)
+## server/03-data.js (693 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -97,7 +97,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `kpPeek` :613
   - `kpFor` :621
   - `kpByTitle` :634
-  - `kpRun` :648
+  - `wdIds` :653
+  - `islandOf` :654
+  - `kpRun` :660
 
 ## server/04-pages.js (520 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -1769,7 +1771,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factKind` :482
   - `factRows` :489
 
-## answers/09-meaning.js (147 lines)
+## answers/09-meaning.js (151 lines)
   - `meanFold` :9
   - `meanWords` :10
   - `prim` :13
@@ -1779,12 +1781,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `meaningTyped` :78
   - `meanOther` :85
   - `meanLead` :90
-  - `meaningRow` :96
-  - `visualQ` :112
-  - `deeplUrl` :117
-  - `answer` :127
-  - `qaStem` :139
-  - `qaAbout` :140
+  - `meaningRow` :100
+  - `visualQ` :116
+  - `deeplUrl` :121
+  - `answer` :131
+  - `qaStem` :143
+  - `qaAbout` :144
 
 ## answers/10-expect.js (28 lines)
 - **Right expectations before anything loads (task 76)** :2
