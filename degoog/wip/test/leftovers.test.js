@@ -12,6 +12,10 @@ test("nothing in the repo names the deleted system", () => {
   const SKIP = /^(?:icloud-app\/|limit breaker|memory cleanup|degoog\/wip\/(?:CUTS\.md|RESEARCH\.md|samples\.py))/;
   const files = execSync("git ls-files -co --exclude-standard", { cwd: root, encoding: "utf8" }).trim().split("\n").filter((f) => f !== me && !SKIP.test(f) && fs.existsSync(path.join(root, f)));
   expect(files.length).toBeGreaterThan(100); // it really looks
-  const bad = files.flatMap((f) => { const t = fs.readFileSync(path.join(root, f), "utf8"); return t.includes("\0") ? [] : t.split("\n").flatMap((l, i) => (OLD.test(l) ? [`${f}:${i + 1}: ${l.match(OLD)[0]}`] : [])); });
+  const bad = files.flatMap((f) => {
+    let t = fs.readFileSync(path.join(root, f), "utf8");
+    // install.ps1 embeds the released copies of files/ in @'...'@ blocks; patch_installer.py rewrites them from files/ at each release, so only its own lines count
+    if (f === "degoog/install.ps1") t = t.replace(/@'\r?\n[\s\S]*?\r?\n'@/g, (b) => b.replace(/[^\n]/g, ""));
+    return t.includes("\0") ? [] : t.split("\n").flatMap((l, i) => (OLD.test(l) ? [`${f}:${i + 1}: ${l.match(OLD)[0]}`] : [])); });
   expect(bad).toEqual([]);
 });

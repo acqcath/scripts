@@ -482,7 +482,7 @@ test("flag: unsent while degoog is down, sent by itself after a reload, once; th
   await w.happyDOM.close();
 });
 test("flag: the server saves a report sent twice only once, with the time it was sent", async () => {
-  const dir = fs.mkdtempSync("/tmp/ctflag-");
+  const dir = fs.mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "ctflag-"));
   srv._setDegoog(null, dir);
   const at = Date.now() - 60000;
   const send = () => srv.default.execute(`bridge flag ${new URLSearchParams({ __body: JSON.stringify({ cid: "c-1", at, q: "once only", note: "x" }) })}`);
