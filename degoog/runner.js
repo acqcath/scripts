@@ -9,7 +9,8 @@
 // A task's state is its last log line for its exact text: changing the text is what allows a new try. Nothing else is stored.
 // Task file: "key: value" lines, "---", then the text. Keys: title ("fix: |add: |tidy: |find: |run: |talk: ..."), area, min (minutes, from
 //   past tasks), and if needed model (sonnet unless named), after (ids), when (feed signal a.b>=30 or a.b=text), by (YYYY-MM-DD, the
-//   end of any wait), files (must exist at the end), turns, cap (USD), system (yes = may change this machinery).
+//   end of any wait), files (must exist at the end), turns, cap (USD), system (yes = may change this machinery),
+//   from (a branch kept/... : the unfinished work of an earlier try, which a stopped or failed task leaves there; it goes on from it).
 //   The text must hold a line "Done when: ...".  title kinds: fix/add/tidy ship code; find returns findings; talk = for Alex, never run.
 import fs from "node:fs";
 import path from "node:path";
@@ -387,7 +388,7 @@ result or any other part of it into code, tests, file names or the result form (
 - Pictures of his screen, if any, are listed as files: look at them.
 Done when: every ask in the note is met, a test made from it fails on the old code and passes now, and the report's number is in fixed.json.`;
 // the version degoog runs, from its own files (the status post can be hours old: its service allows only so many a day)
-const installed = () => { if (!cfg.engine) return ""; try { return (String(spawnSync(cfg.engine, ["exec", degoogBox(), "grep", "-o", "-m1", "clean-titles v[0-9]*", "/app/data/plugins/clean-titles/index.js"], { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout).match(/v\d+/) || [""])[0]; } catch { return ""; } };
+const installed = () => { if (!cfg.engine) return ""; try { return (String(spawnSync(cfg.engine, ["exec", degoogBox(), "sh", "-c", "grep -h -o -m1 'clean-titles v[0-9]*' /app/src/public/ct/ct.*.js"], { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout).match(/v\d+/) || [""])[0]; } catch { return ""; } };
 const degoogBox = () => { const r = (a) => String(spawnSync(cfg.engine, a, { encoding: "utf8", windowsHide: true, timeout: 60000 }).stdout || "").trim(); return r(["ps", "-q", "--filter", "volume=/app/data"]).split("\n")[0].trim(); };
 const bridge = (qs) => {
   const c = degoogBox(); if (!c) throw new Error("degoog isn't running");
@@ -434,6 +435,7 @@ const copy = (t) => {
   // without the repo's own chat rules (CLAUDE.md, .claude) and the old pause file: they are for the system this replaces
   git(w, ["sparse-checkout", "set", "--no-cone", "/degoog/"]);
   git(w, ["checkout", "-q", "--detach", "HEAD"]);
+  if (t.from) { git(w, ["fetch", "-q", "origin", t.from]); git(w, [...ID, "merge", "-q", "--no-edit", "FETCH_HEAD"]); }
   if (fs.existsSync(path.join(w, "degoog/wip/package.json"))) spawnSync(process.execPath, ["install"], { cwd: path.join(w, "degoog/wip"), windowsHide: true, timeout: 300000 });
   return w;
 };
@@ -505,6 +507,18 @@ const runTask = async (t, log) => {
   }
   finally { try { killTree(run.pid); } catch {} }
 };
+// work that didn't get out is never thrown away (158 and 195 lost $15 of it, 2026-12-23): branch kept/<id>-<text>, for a next try's
+// `from:`. Not for a report's task: its files may hold his searches.
+const keep = (t) => {
+  if (t.local || t.report || t.kind === "run" || t.kind === "drill") return "";
+  try {
+    const w = work(t.id), b = `kept/${t.id}-${t.h.slice(0, 4)}`, gen = read(path.join(w, "degoog/wip/gen.list")).split("\n").filter(Boolean);
+    git(w, ["fetch", "-q", "origin", "+main:refs/remotes/origin/main"]); git(w, ["merge", "--abort"], { ok: true }); if (gen.length) git(w, ["checkout", "-q", "HEAD", "--", ...gen], { ok: true }); git(w, ["add", "-A"]);
+    if (git(w, ["diff", "--cached", "--quiet"], { ok: true }) === null) git(w, [...ID, "commit", "-q", "-m", `unfinished: ${t.title}`]);
+    if (!git(w, ["diff", "--name-only", "refs/remotes/origin/main...HEAD"]).trim()) return "";
+    git(w, ["push", "-q", "-f", cfg.repo, `HEAD:refs/heads/${b}`]); return b;
+  } catch { return ""; }
+};
 const clean = (t) => { fs.rmSync(path.join(cfg.home, "runs", `${t.id}.json`), { force: true }); if (t.report) fs.rmSync(path.join(repDir(), t.id), { recursive: true, force: true }); try { fs.rmSync(work(t.id), { recursive: true, force: true }); git(path.join(cfg.home, "repo"), ["worktree", "prune"], { ok: true }); } catch {} };
 
 // ---------- the PC's loop
@@ -571,6 +585,7 @@ const loop = async () => {
       if (o.out === "signin") { row.out = "held"; row.why = "the PC's Claude is signed out"; row.until = Date.now() + 60 * MIN; fs.writeFileSync(path.join(cfg.home, "signed-out"), row.why); }
       else fs.rmSync(path.join(cfg.home, "signed-out"), { force: true });
       if (e.t.kind === "drill" && o.out === "signin") { row.out = "failed"; delete row.until; fs.rmSync(path.join(cfg.home, "signed-out"), { force: true }); }
+      if (/^(?:failed|needs)$/.test(row.out) && !row.pr) { const b = keep(e.t); if (b) row.kept = b; }
       if (row.until) fs.writeFileSync(holdF(), String(row.until));
       q.push(`${row.id} ${row.out}`, (d) => {
         fs.appendFileSync(path.join(d, "log.jsonl"), `${hide(JSON.stringify(row))}\n`);
@@ -624,8 +639,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   for (const t of tasks) {
     const s = stateOf(t, log), e = tm[t.id];
     if (t.kind === "talk") S.talk.push(name(t));
-    else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}`);
-    else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)})`);
+    else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}${s.kept ? ` (work kept: from: ${s.kept})` : ""}`);
+    else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}` : ""})`);
     else if (s.st === "running") S.now.push(`${name(t)}: since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.fail.push(`${name(t)}: can't start, ${bad}`); continue; }

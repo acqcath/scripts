@@ -28,6 +28,8 @@ if (act === "work") { put(); form({ more: ["also do Y"], say: ["look at X"] }); 
 if (act === "clash") { require("child_process").execSync("rm -rf ${T}/oth && git clone -q ${T}/remote.git ${T}/oth && cd ${T}/oth && echo theirs > degoog/wip/files/core.js && git -c user.name=o -c user.email=o@o commit -qam other && git push -q origin main"); put(); form({ did: "Mine." }); }
 if (act === "join") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); if (!/<<<<<<< [\\s\\S]*theirs/.test(t)) process.exit(3); fs.writeFileSync("degoog/wip/files/core.js", "theirs and mine\\n"); form({ did: "Mine." }); }
 if (act === "lie") form({});
+if (act === "half") { put(); form({ done: false, did: "half", needs: "Something." }); }
+if (act === "goon") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); fs.writeFileSync("degoog/wip/files/core.js", t + "second half\\n"); form({ did: "Both halves." }); }
 if (act === "needs") form({ done: false, did: "stopped", needs: "Install the thing on the PC." });
 if (act === "find") form({ found: "# Findings\\nThe quick measurement says forty two, twice over." });
 if (act === "budget") out({ is_error: true, subtype: "error_max_budget_usd" });
@@ -361,3 +363,12 @@ test("runner: wake moves a branch the PC watches, a new commit each time", async
   expect((await cmd(["wake"])).t).toContain("within a minute"); const a = at(); await Bun.sleep(1100); await cmd(["wake"]); expect(at()).not.toBe(a);
   expect(sh(`git -C ${T}/remote.git rev-parse queue`)).toBe(q0);
 });
+
+test("runner: a stopped task's work is kept on a branch, and the next try goes on from it", async () => {
+  reset(); verdict = () => "Released v900 (abc)."; await add("keep1", "half"); await add("keep2", "lie"); await cmd(["run"]);
+  const b = ends("keep1")[0].kept; expect(b).toMatch(/^kept\/keep1-\w{4}$/); expect(ends("keep2")[0].kept).toBeUndefined(); // nothing changed, nothing kept
+  expect((await cmd(["status", "--peek"])).t).toContain(`work kept: from: ${b}`);
+  const half = sh(`git -C ${T}/remote.git show ${b}:degoog/wip/files/core.js`); expect(half).toMatch(/^changed /);
+  await add("keep3", "goon", `from: ${b}`); await cmd(["run"]); expect(ends("keep3")[0].out).toBe("done");
+  expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/files/core.js`)).toBe(`${half}\nsecond half`);
+}, 60000);

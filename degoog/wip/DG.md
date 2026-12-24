@@ -13,7 +13,8 @@ his PC and only change code. GitHub tests, numbers and merges. Everything a chat
 ## `?` (also the first message of a chat)
 Alex reads little and only wants to decide. `?` means: is anything off, is anything mine, did anything change? In this order:
 1. Run the status. Settle everything under "Yours" first: retry, fix, queue or drop. A task GitHub refused keeps its work on its open PR:
-   finish it there (push to its branch, start the check again). Longer than ~2 min of work = a task. A "stopped" one that says Alex
+   finish it there (push to its branch, start the check again); any other stopped one names the branch its work is on: put it in the
+   new try as `from: kept/…`, never start over. Longer than ~2 min of work = a task. A "stopped" one that says Alex
    must decide or approve something is still yours, unless it is his taste, privacy, money or goal.
 2. Answer in at most 6 short lines, no headings, no task numbers, no machinery:
    - bold first line: "all good, nothing needs you" or "N quick decisions". Something broken that he can feel comes first.
