@@ -563,7 +563,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :334
   - `aiwStatus` :341
 
-## server/11-rank.js (771 lines)
+## server/11-rank.js (831 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -587,56 +587,61 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `dictDrop` :145
   - `qOnlyDrop` :158
   - `globalThis.__ctResults` :164
-- **Video channels (v164)** :239
-  - `ytId` :247
-  - `chOf` :257
-  - `chWith` :270
-  - `chFor` :281
-- **Thin Web results look wider (v160)** :287
-  - `relaxQ` :296
-  - `aiOnTopic` :304
-  - `widen` :305
-- **Google's order leads (v153)** :335
-  - `queryIntent` :365
-  - `leadHost` :374
-  - `engPos` :375
-  - `siteName` :377
-  - `leadScore` :378
-  - `googleLead` :416
-  - `leadStatus` :430
-- **Engine health from your own searches (v152)** :432
-  - `engFailing` :438
-  - `engAdd` :439
-  - `engStatus` :453
-  - `ctResults` :459
-  - `siteOf` :471
-  - `onSite` :472
-  - `wikiSearch` :473
-  - `siteOnly` :479
-  - `minusToks` :505
-  - `minusTerms` :506
-  - `minusIn` :511
-  - `minusDrop` :515
-  - `ctResults0` :526
-  - `meanDrop` :592
-  - `meanCut` :607
-  - `kpMake` :616
-  - `kpbPut` :626
-  - `kpbPend` :631
-  - `kpbOpen` :636
-  - `kpBundle` :639
-  - `meanSeed` :650
-  - `meanKey` :651
-  - `meanFor` :652
-  - `meanQual` :667
-  - `globalThis.__ctQ` :681
-  - `globalThis.__ctPre` :684
-  - `fixWith` :700
-  - `prbPut` :712
-  - `prodBundle` :713
-  - `prodWith` :718
-  - `relBundle` :732
-  - `rankPart` :738
+- **Video channels (v164)** :240
+  - `ytId` :248
+  - `chOf` :258
+  - `chWith` :271
+  - `chFor` :282
+- **Thin Web results look wider (v160)** :288
+  - `relaxQ` :297
+  - `aiOnTopic` :305
+  - `widen` :306
+- **Google's order leads (v153)** :336
+  - `queryIntent` :366
+  - `leadHost` :375
+  - `engPos` :376
+  - `siteName` :378
+  - `leadScore` :379
+  - `googleLead` :417
+  - `leadStatus` :431
+- **Engine health from your own searches (v152)** :433
+  - `engFailing` :439
+  - `engAdd` :440
+  - `engStatus` :454
+  - `ctResults` :460
+  - `siteOf` :472
+  - `onSite` :473
+  - `wikiSearch` :474
+  - `siteOnly` :480
+  - `minusToks` :506
+  - `minusTerms` :507
+  - `minusIn` :512
+  - `minusDrop` :516
+  - `notTok` :537
+  - `notState` :538
+  - `notOf` :539
+  - `notHit` :555
+  - `notFold` :569
+  - `ctResults0` :586
+  - `meanDrop` :652
+  - `meanCut` :667
+  - `kpMake` :676
+  - `kpbPut` :686
+  - `kpbPend` :691
+  - `kpbOpen` :696
+  - `kpBundle` :699
+  - `meanSeed` :710
+  - `meanKey` :711
+  - `meanFor` :712
+  - `meanQual` :727
+  - `globalThis.__ctQ` :741
+  - `globalThis.__ctPre` :744
+  - `fixWith` :760
+  - `prbPut` :772
+  - `prodBundle` :773
+  - `prodWith` :778
+  - `relBundle` :792
+  - `rankPart` :798
 
 ## server/12-feed.js (159 lines)
 - **Status feed (v106)** :2
@@ -1061,7 +1066,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :286
   - `junk` :299
 
-## page/02-list.js (680 lines)
+## page/02-list.js (683 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -1073,30 +1078,30 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ufAdd` :82
   - `ufRow` :83
   - `ufCheck` :112
-  - `aiAbout` :134
-  - `aiKeep` :139
-  - `aiWeak` :141
-  - `rpNew` :143
-  - `relLate` :150
-  - `relPass` :164
-  - `forumPass` :247
-  - `forumLab` :276
-  - `listPass` :282
-  - `siteBox` :332
-  - `foldPass` :355
-  - `canHD` :421
-  - `sizeHint` :433
-  - `lowres` :441
-  - `hdImg` :442
-  - `newsPic` :490
-  - `picKey` :509
-  - `hang` :521
-  - `row` :532
-- **Reply counts on forum rows (task 167, server/23-cc)** :635
-  - `comPut` :639
-  - `ccWant` :654
-  - `ccAsk` :659
-  - `aiImg` :679
+  - `aiAbout` :136
+  - `aiKeep` :141
+  - `aiWeak` :143
+  - `rpNew` :145
+  - `relLate` :152
+  - `relPass` :166
+  - `forumPass` :250
+  - `forumLab` :279
+  - `listPass` :285
+  - `siteBox` :335
+  - `foldPass` :358
+  - `canHD` :424
+  - `sizeHint` :436
+  - `lowres` :444
+  - `hdImg` :445
+  - `newsPic` :493
+  - `picKey` :512
+  - `hang` :524
+  - `row` :535
+- **Reply counts on forum rows (task 167, server/23-cc)** :638
+  - `comPut` :642
+  - `ccWant` :657
+  - `ccAsk` :662
+  - `aiImg` :682
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5

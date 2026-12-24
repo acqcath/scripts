@@ -6735,6 +6735,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { mtApply(result, tab); } catch {}
     try { dictDrop(result, jq); } catch {} // widen can bring more
     try { minusDrop(result, query); } catch {} // task 171: so can it here
+    try { await notFold(result, query); } catch {} // task 189: "without x" folds the pages that have x (after the scores)
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -7037,6 +7038,65 @@ export const minusDrop = (result, q) => {
   MINUSQ.s++; MINUSQ.n += d; result.results = keep;
   return d;
 };
+// Task 189 (exam rows 28-33: "headphones without bluetooth", "pasta sauce no tomato", "running shoes not nike"): the
+// same leaving out, said in words. Read from the search's shape, and only where it clearly leaves something out: the
+// marker (without, no, not, w/o) follows what is searched for (a content word right before it, the search not a
+// question or a sentence: "how to live without sugar", "why does it not start" and "no country for old men" leave
+// nothing out), and what follows is a thing, not a state ("printer not working"). Up to 2 words each, to the next
+// marker. Naming it is no proof (a "sugar-free" page is a right one): notFold below asks the reranker what the page
+// says about it, against the search as typed, which also guards phrases like "file not found". rest = the search
+// without the left-out parts.
+const NOT_MARK = new Set(["without", "no", "not", "w/o"]);
+const NOT_FRAME = new Set("how why what whats who whos where when which whom whose can could should would will shall is are was were do does did am to i im ive my we you your if please".split(" "));
+const NOT_FN = new Set("a an the and or of for in on at by to with from it its is are was were be been am do does did can could will would should must may might have has had i you we they he she this that these those there here so but if then than as just also very really".split(" "));
+const notTok = (t) => String(t || "").toLowerCase().split(/\s+/).map((w) => (w === "w/o" ? w : w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))).filter(Boolean);
+const notState = (w) => (w.length > 5 && /ing$/.test(w)) || (w.length > 4 && /ed$/.test(w));
+export const notOf = (q) => {
+  const t = notTok(String(q || "").replace(MINUS_Q, " "));
+  if (t.length < 3 || NOT_FRAME.has(t[0])) return { terms: [], rest: "" };
+  const terms = [], gone = new Set();
+  for (let i = 1; i < t.length; i++) {
+    if (!NOT_MARK.has(t[i]) || NOT_FN.has(t[i - 1]) || NOT_MARK.has(t[i - 1])) continue; // a term before it is fine: "no eggs no dairy"
+    const x = [];
+    for (let j = i + 1; j < t.length && x.length < 2 && !NOT_MARK.has(t[j]) && /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(t[j]) && !(x.length && NOT_FN.has(t[j])); j++) x.push(t[j]);
+    if (!x.length || NOT_FN.has(x[0]) || notState(x[0])) continue;
+    terms.push(minusToks(x.join(" ")));
+    for (let j = i; j <= i + x.length; j++) gone.add(j);
+  }
+  const rest = t.filter((_, i) => !gone.has(i)).join(" ");
+  return terms.length && minusToks(rest).length ? { terms, rest } : { terms: [], rest: "" };
+};
+// a text naming a left-out thing: its word, plural or singular, also inside a compound ("egg-free", "non-touch")
+export const notHit = (terms, text) => {
+  if (!terms || !terms.length) return false;
+  const toks = minusToks(text), base = (w) => (w.length > 4 && w.endsWith("es") && !w.endsWith("oes") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+  const same = (a, b) => a === b || base(a) === base(b) || a === `${b}es` || b === `${a}es` || base(a) === b || a === base(b);
+  return terms.some((x) => toks.some((_, i) => x.every((w, j) => toks[i + j] != null && same(toks[i + j], w))));
+};
+// Task 189: the same in words ("headphones without bluetooth", notOf above). Naming the thing proves nothing (a
+// "sugar-free" page is a right one), so each result naming it (notHit) is scored by the reranker twice: against
+// the search as typed and against it with the thing wanted ("headphones bluetooth"). A page that fits the second
+// clearly better (NOT_MARGIN) says it has the thing: its score becomes -1, which every tab, box and the page's fold
+// read as "not about the search" (page/02 aiAbout): folded into the row at the bottom, never removed. No reranker =
+// nothing changes. Status `not`: s searches read, n results folded, ask results judged, miss reranker not there.
+export const NOTQ = { s: 0, n: 0, ask: 0, miss: 0 };
+const NOT_MARGIN = 0.1, NOT_MAX = 20;
+export const notFold = async (result, q) => {
+  const { terms, rest } = notOf(q);
+  if (!terms.length || !result || !Array.isArray(result.results)) return 0;
+  NOTQ.s++;
+  const rs = result.results.filter((r) => r && notHit(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`)).slice(0, NOT_MAX);
+  if (!rs.length) return 0;
+  const docs = rs.map((r) => `${stripT(r.title)}. ${stripT(r.snippet)}`.slice(0, 1200)), typed = String(q).trim();
+  const ask = (qq) => vis("/rank", { q: qq, docs }, RANK_WAIT_MS);
+  const [no, yes] = await Promise.all([ask(typed), ask(`${rest} ${terms.map((t) => t.join(" ")).join(" ")}`)]);
+  if (!no || !yes || !Array.isArray(no.s) || !Array.isArray(yes.s)) { NOTQ.miss++; return 0; }
+  NOTQ.ask += rs.length;
+  let n = 0;
+  rs.forEach((r, i) => { if (typeof no.s[i] === "number" && typeof yes.s[i] === "number" && yes.s[i] - no.s[i] > NOT_MARGIN) { r.ctRel = -1; delete r.ctBest; n++; } });
+  if (n) { result.ctAi = 1; NOTQ.n += n; }
+  return n;
+};
 // judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key
 const ctResults0 = async (result, query, params, judge = query) => {
   const type = mtType(params);
@@ -7306,7 +7366,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
