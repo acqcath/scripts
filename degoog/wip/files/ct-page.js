@@ -1,5 +1,5 @@
-// clean-titles v468
-const CT_VER = "v468";
+// clean-titles v469
+const CT_VER = "v469";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4938,6 +4938,7 @@ const tools = () => {
 };
 
 
+const FLAG_NOTE_MAX = 20000; // only an accident guard: a long note never sends itself at the end
 // ----- page/06-flag.js: ⚑ Report box -----
 // ⚑ at the right end of the tab row (phone and PC): "What's wrong? (optional)" + Save keeps the search, your note and
 // its top 10 results on your server. Nothing else shows (no count, no send link): the PC's watcher sends it to the
@@ -5457,11 +5458,11 @@ const flagBox = (btn) => {
   fix.type = "checkbox"; fixL.append(fix, document.createTextNode("Fix now"));
   const l = mk("label", "", "");
   const t = document.createElement("textarea");
-  t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
+  t.rows = 2; t.maxLength = FLAG_NOTE_MAX; t.setAttribute("autocapitalize", "sentences");
   t.placeholder = "Anything else? (optional)"; t.setAttribute("aria-label", "Anything else? (optional)");
   // Enter sends (a report note is one thought, no new lines); the phone keyboard's key says "send"
   t.setAttribute("enterkeyhint", "send");
-  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit(); } });
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled && t.value.length < FLAG_NOTE_MAX) box.requestSubmit(); } });
   l.append(t);
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };

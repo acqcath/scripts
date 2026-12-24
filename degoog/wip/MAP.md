@@ -1201,47 +1201,47 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tabSee` :303
   - `tools` :310
 
-## page/06-flag.js (733 lines)
-  - `flagPage` :8
-  - `flagTop` :26
-  - `flagGlance` :41
-  - `flagUnshown` :51
-  - `flagCtx` :71
-- **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :111
-  - `snapName` :122
-  - `recPush` :135
-  - `recDump` :146
-  - `recBox` :181
-  - `recBugs` :185
-  - `snapTake` :211
-- **Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page** :287
-  - `shotTake` :296
-  - `shotUrls` :379
-  - `shotDraw` :392
-  - `shotStart` :420
-  - `shotSend` :423
-  - `curType` :435
-  - `flagBox` :437
-  - `flagPick` :605
-  - `flagPicked` :606
-  - `flagCatOf` :607
-  - `flagRefused` :608
-- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :623
-  - `outStored` :629
-  - `outAll` :630
-  - `outSave` :631
-  - `outAdd` :633
-  - `outDrop` :638
-  - `post` :644
-  - `outFlush` :651
-  - `outNow` :670
-  - `flagPlace` :674
-  - `flagBtn` :689
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :706
-  - `fixedNote` :710
-  - `globalThis.__ctSnap` :730
-  - `globalThis.__ctLog` :731
-  - `globalThis.__ctRecBugs` :732
+## page/06-flag.js (734 lines)
+  - `flagPage` :9
+  - `flagTop` :27
+  - `flagGlance` :42
+  - `flagUnshown` :52
+  - `flagCtx` :72
+- **Layout snapshot: what the screen showed, as text, and anything that looks broken (any device)** :112
+  - `snapName` :123
+  - `recPush` :136
+  - `recDump` :147
+  - `recBox` :182
+  - `recBugs` :186
+  - `snapTake` :212
+- **Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page** :288
+  - `shotTake` :297
+  - `shotUrls` :380
+  - `shotDraw` :393
+  - `shotStart` :421
+  - `shotSend` :424
+  - `curType` :436
+  - `flagBox` :438
+  - `flagPick` :606
+  - `flagPicked` :607
+  - `flagCatOf` :608
+  - `flagRefused` :609
+- **Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33)** :624
+  - `outStored` :630
+  - `outAll` :631
+  - `outSave` :632
+  - `outAdd` :634
+  - `outDrop` :639
+  - `post` :645
+  - `outFlush` :652
+  - `outNow` :671
+  - `flagPlace` :675
+  - `flagBtn` :690
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :707
+  - `fixedNote` :711
+  - `globalThis.__ctSnap` :731
+  - `globalThis.__ctLog` :732
+  - `globalThis.__ctRecBugs` :733
 
 ## page/07-layout.js (424 lines)
   - `topGap` :5
