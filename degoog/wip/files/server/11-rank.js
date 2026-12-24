@@ -609,7 +609,8 @@ const ctResults0 = async (result, query, params, judge = query) => {
   const bundle = kn || ent ? Promise.all([vP, entP, msP]).then(([v, rc, ms]) => kpMake(v, rc, ms), () => null) : null;
   if (bundle) kpbPut([n, kn && kn.toLowerCase(), q.toLowerCase(), tn, typed.toLowerCase()], bundle);
   const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
-  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: cxSend(kp) }; }), wait()]) : null;
+  let oth = 0; // task 158: how many of this page's results fit no meaning (the Other pill shows when > 0)
+  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: oth ? { ...cxSend(kp), oth } : cxSend(kp) }; }), wait()]) : null;
   // (a meant search's lookup starts only now, not before the engines: the results never wait for it)
   const meanW = kn && same ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
   // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
@@ -627,7 +628,9 @@ const ctResults0 = async (result, query, params, judge = query) => {
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
-    meanCut(result, await mdP); // after the reranker's own reorder, so nothing puts them back
+    const md = await mdP;
+    meanCut(result, md); // after the reranker's own reorder, so nothing puts them back
+    if (md && md.oth) { oth = md.oth; if (result.ctKp && result.ctKp.kp) result.ctKp.kp = { ...result.ctKp.kp, oth }; }
     const side = [kpw, pw].filter(Boolean);
     if (side.length) {
       const held = await Promise.race([Promise.all(side).then(() => false), new Promise((r) => setTimeout(() => r(true), 0))]);
@@ -635,26 +638,50 @@ const ctResults0 = async (result, query, params, judge = query) => {
     }
   }
 };
-// ⚑ 1797665350225 (Alex 2026-12-19, "hello" showed Adele's song under the marked "salutation or greeting" pill): while
-// the plain search is on (= the meanings row's default pill), results that are another pill's meaning (answers.js
-// meanOther: closest meaning vector + that meaning's own words) leave the results; the pill tap brings them (it is a
-// search of its own). Page 1 uses this search's own lookup and shares; later pages (endless scroll) the name's kept
-// ones (kpPeek, MEANW). A pill's search ("hello Adele song"), one meaning, no shares or a late answer: unchanged.
+// ⚑ 1797665350225 (Alex 2026-12-19, "hello" showed Adele's song under the marked "salutation or greeting" pill) and task
+// 158 (Alex 2026-12-21: pills truly filter + an Other pill): every result goes to its closest meaning (server/08
+// meanNear: vectors with measured margins) and each pill shows only its own, on every tab and every endless-scroll page:
+// the plain search = the default pill (highest share), "<name> <chip>" = that pill (meanPillOf), "<name> Other" = what
+// fits no meaning (the engines get the plain name: meanQual). A result without a vector stays; /embed down or no
+// shares for the name: unchanged. A filter that would leave nothing changes nothing (never an empty page).
+// Before task 158 only the plain search was filtered, and only when the result also named the other meaning's own
+// words: feed mdrop stayed s:0 n:0 (step 1: the probe saw 31 of 376 results it WOULD drop, real searches none).
 // Status `mdrop`: searches that lost one, results dropped.
 export const MDROP = { s: 0, n: 0 };
+export const MEAN_OTHER_PILL = "Other";
+// which pill a search is: {base, v, pill: meaning index | -1 (Other)} for "<name> <chip>" / "<name> Other" when the
+// name's meanings are already in hand (kpPeek), "def" for the plain name, else null
+export const meanPillOf = (q) => {
+  const s = String(q || "").trim().replace(/\s+/g, " "), w = s.split(" ");
+  for (let k = w.length - 1; k >= 1; k--) {
+    const base = w.slice(0, k).join(" "), rest = w.slice(k).join(" ").toLowerCase(), v = kpPeek(base);
+    if (!v || !Array.isArray(v.alts) || v.alts.length < 2) continue;
+    if (rest === MEAN_OTHER_PILL.toLowerCase()) return { base, v, pill: -1 };
+    const i = v.alts.findIndex((a) => chipText(a).toLowerCase() === rest);
+    if (i >= 0) return { base, v, pill: i };
+  }
+  const kn = kpQuery(s);
+  return kn && kn.toLowerCase() === s.toLowerCase() ? { base: kn, v: null, pill: "def" } : null;
+};
 export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
   try {
-    const s = String(q || "").trim(), kn = kpQuery(s);
-    if (!kn || kn.toLowerCase() !== s.toLowerCase() || !rs || !rs.length) return;
-    const n = kn.toLowerCase();
-    const [v, ms] = await Promise.all([vP || kpPeek(kn), msP ? msP.then((x) => x || MEANW.get(n)) : MEANW.get(n)]);
+    const s = String(q || "").trim(), p = meanPillOf(s);
+    if (!p || !rs || !rs.length) return;
+    const n = p.base.toLowerCase();
+    const [v, ms] = p.v ? [p.v, MEANW.get(n)] : await Promise.all([vP || kpPeek(p.base), msP ? msP.then((x) => x || MEANW.get(n)) : MEANW.get(n)]);
     if (!v || !Array.isArray(v.alts) || v.alts.length < 2 || !ms) return;
+    const target = p.pill === "def" ? meanDef(v.alts, ms) : p.pill;
+    if (target === -1 && p.pill === "def") return;
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
-    const nr = await near(v, texts, RANK_WAIT_MS).catch(() => null);
-    const off = meanOther(s, v.alts, ms, texts, nr);
-    const gone = [...off].map((i) => rs[i]);
+    const at = await near(v, texts, ms, RANK_WAIT_MS).catch(() => null);
+    if (!at) return null;
+    const gone = rs.filter((r, i) => typeof at[i] === "number" && at[i] !== target);
+    if (gone.length === rs.length) return null; // never an empty page
     if (mnWatch(s, gone)) return null; // task 158's measurement (server/21d): noted, not dropped
-    return off.size ? new Set(gone) : null;
+    if (!gone.length) return null;
+    const out = new Set(gone);
+    if (p.pill === "def") out.oth = at.filter((x) => x === -1).length; // the Other pill shows only when it holds something
+    return out;
   } catch { return null; }
 };
 export const meanCut = (result, gone) => {
@@ -719,6 +746,8 @@ export const meanFor = async (n, v, rs, web = true, score = meanScores) => {
 const MEAN_QT = new Set(["images", "videos", "news"]);
 export const meanQual = (q, type, page) => {
   try {
+    const op = meanPillOf(q); // task 158: the Other pill's search asks the engines for the plain name
+    if (op && op.pill === -1) return op.base;
     if (!MEAN_QT.has(String(type || "")) || Number(page || 1) > 1) return q;
     const s = String(q || "").trim(), kn = kpQuery(s);
     if (!kn || kn.toLowerCase() !== s.toLowerCase()) return q;

@@ -104,10 +104,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Gap: none
 
 ### 13. Meaning switcher
-- Does: a row at the top of every tab to switch between meanings of an ambiguous search.
-- Always true: items are named exactly the search and have an English Wikipedia article; after a tap the same row stays.
-- Where: `files/page/04-early.js :: ` `files/answers/09-meaning.js :: ` `files/server/21d-means.js :: MN_Q`
-- Guard: `test/page.test.js :: meaning switcher at the top on every tab` `test/server.test.js :: meaning switcher data` `test/means.test.js :: m158`
+- Does: a row at the top of every tab to switch between meanings of an ambiguous search; each pill shows only its own results (every tab, every endless-scroll page), and a last "Other" pill holds what fits none of them.
+- Always true: items are named exactly the search and have an English Wikipedia article; after a tap the same row stays; pills ordered by share, the default is never Other, Other shows only when it holds something; a filter never empties a page.
+- Where: `files/page/04-early.js :: ` `files/answers/09-meaning.js :: meaningOther` `files/server/21d-means.js :: MN_Q` `files/server/08-vision.js :: meanPlace` `files/server/11-rank.js :: meanPillOf`
+- Guard: `test/page.test.js :: meaning switcher at the top on every tab` `test/server.test.js :: meaning switcher data` `test/means.test.js :: m158` `test/means.test.js :: task 158: on the 6 labelled names` `test/means.test.js :: task 158: a tapped pill filters on every tab`
 - Gap: none
 
 ## Tabs

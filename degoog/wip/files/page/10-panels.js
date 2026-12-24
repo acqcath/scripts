@@ -123,7 +123,7 @@ const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.cla
 const meanKept = (q) => { try { const st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); return (st && st.base && CT.meaningRow(st.chips, st.base, q)) || null; } catch { return null; } };
 // This search's own row from its meanings (kp.alts + the /embed shares kp.ms); kept for the pills' searches and tabs
 const meanOwn = (q, kp, rows) => {
-  const ch = kp && kp.alts ? CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms) : null;
+  const ch = kp && kp.alts ? CT.meaningOther(CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms), kp.oth) : null; // task 158: + the Other pill
   const row = ch && CT.meaningRow(ch, q, q);
   if (row) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips: ch })); } catch {}
   return row;

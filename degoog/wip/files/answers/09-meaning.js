@@ -58,32 +58,8 @@ export const meaningSwitch = (q, alts, texts, ms) => {
   if (scored) chips.sort((x, y) => y.sc - x.sc);
   return chips.length >= 2 ? chips : null;
 };
-// ⚑ 1797665350225 (Alex 2026-12-19, "hello": "the search should be already on the default meaning ... adeles thing
-// shouldnt show up ... unless i actually click the appropriate pill"): while the plain search (= the default pill) is
-// on, a result that is ANOTHER pill's meaning is dropped; tapping that pill is the way to it. Two signals must agree:
-// its meaning vector is closest to that other meaning (`near[i]`, server/08 meanNear; null = /embed down: words alone)
-// AND it names that meaning's own words (description, label, chip; minus the search's and any word two meanings share)
-// and none of the default's. A result about none of the meanings (a magazine called Hello) names no one's own words
-// and stays. Default = the row's first pill (meaningRow: highest share, ties = Wikipedia's primary topic, then order).
-// Returns the indexes of `texts` to drop.
-export const meanOther = (q, alts, ms, texts, near) => {
-  const out = new Set();
-  if (!Array.isArray(alts) || alts.length < 2 || !ms || !alts.every((a) => typeof ms[a.id] === "number")) return out;
-  const qw = meanWords(q);
-  const sets = alts.map((a) => { const w = meanWords(`${a.desc || ""} ${a.label || ""} ${chipText(a)}`); for (const x of qw) w.delete(x); return w; });
-  const count = new Map();
-  for (const w of sets) for (const x of w) count.set(x, (count.get(x) || 0) + 1);
-  const own = sets.map((w) => [...w].filter((x) => count.get(x) === 1));
-  const def = alts.map((a, i) => i).sort((i, j) => ms[alts[j].id] - ms[alts[i].id] || prim(alts[j]) - prim(alts[i]) || i - j)[0];
-  (texts || []).forEach((t, i) => {
-    const w = meanWords(t), hit = own.map((ws) => ws.some((x) => w.has(x)));
-    if (hit[def]) return;
-    const n = near && typeof near[i] === "number" ? near[i] : -1;
-    const other = n >= 0 ? (n !== def && hit[n]) : hit.filter(Boolean).length === 1;
-    if (other) out.add(i);
-  });
-  return out;
-};
+// ⚑ 1797665350225 / task 158: which pill each result belongs to is server/08 meanNear (vectors with measured margins);
+// server/11 meanDrop filters every pill's search by it. The page's part is the Other pill (meaningOther below).
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
 // the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
 // again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
@@ -103,13 +79,19 @@ export const meaningTyped = (chips, base, q) => {
   const row = meaningRow(chips, base, q), b = String(base || "").trim();
   return row && String(q || "").trim().toLowerCase() !== b.toLowerCase() ? b : "";
 };
+// task 158: the last pill holds what fits none of the meanings ("<name> Other": server/11 meanPillOf); added only when
+// the plain search's results held some (kp.oth, server/11 meanDrop). Never first: share -1 sorts it last in meaningRow.
+export const MEAN_OTHER_TEXT = "Other";
+export const meaningOther = (chips, oth) => (!Array.isArray(chips) || !(oth > 0) || chips.some((c) => c.other) ? chips
+  : [...chips, { text: MEAN_OTHER_TEXT, q: "", other: true, title: "Results about none of these meanings", id: "", cov: -1, ...(chips.every((c) => typeof c.sc === "number") ? { sc: -1 } : {}) }]);
 export const meaningRow = (chips, base, q) => {
   if (!Array.isArray(chips) || chips.length < 2) return null;
   const b = String(base || "").trim(), s = String(q || "").trim().toLowerCase();
   if (!b) return null;
   const share = chips.every((c) => typeof c.sc === "number") ? (c) => c.sc : (c) => c.cov || 0;
   const ord = chips.map((c, i) => [c, i]).sort(([x, i], [y, j]) => share(y) - share(x) || !!y.prim - !!x.prim || i - j).map(([c]) => c);
-  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...(typeof c.sc === "number" ? { sc: c.sc } : {}), prim: !!c.prim, cov: c.cov || 0 }));
+  if (ord[0] && ord[0].other) return null; // only the Other pill would be the default: no row
+  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...(typeof c.sc === "number" ? { sc: c.sc } : {}), prim: !!c.prim, cov: c.cov || 0, ...(c.other ? { other: true } : {}) }));
   const on = out.findIndex((c) => c.q.toLowerCase() === s);
   return on < 0 ? null : out.map((c, i) => ({ ...c, cur: i === on }));
 };
