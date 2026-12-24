@@ -496,25 +496,18 @@ export const siteOnly = async (result, q, params, ask = net) => {
   return true;
 };
 // Task 171 (RESEARCH.md exam 'left out words': "headphones -bluetooth" showed "Best Bluetooth headphones" first):
-// an excluded word or phrase as typed (minusTerms, as core minusOf: "-word", -"a phrase"; code like "--onto" is not one) is honored
+// an excluded word or phrase as typed (core minusOf: "-word", -"a phrase"; code like "--onto" is not one) is honored
 // here, on every tab, before the AI answer's input and again after widen: a result naming it in its title, address
 // or snippet leaves. Nothing would be left: all stay (an empty page helps no one). Status `minus`.
 export const MINUSQ = { s: 0, n: 0, all: 0 };
-// The same reading as core minusOf (core's copy keeps excluded words out of relWords on the page and the server):
-// the start or a space, a hyphen, then a plain word or a quoted phrase; a search of nothing but minus words has none
-const MINUS_Q = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu;
 const minusToks = (t) => String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-export const minusTerms = (q) => {
-  const s = String(q || ""), terms = [...s.matchAll(MINUS_Q)].map((m) => minusToks(m[2] || m[3])).filter((t) => t.length);
-  return terms.length && minusToks(s.replace(MINUS_Q, " ")).length ? terms : [];
-};
 // a text naming an excluded word (or its plural: -car drops "cars", not "cartoon") or the phrase, word for word
 const minusIn = (terms, text) => {
   const toks = minusToks(text), at = (i, w) => toks[i] === w || toks[i] === `${w}s` || toks[i] === `${w}es`;
   return terms.some((t) => toks.some((_, i) => t.every((w, j) => at(i + j, w))));
 };
 export const minusDrop = (result, q) => {
-  const terms = minusTerms(q);
+  const terms = minusOf(q);
   if (!terms.length || !result || !Array.isArray(result.results) || !result.results.length) return 0;
   const keep = result.results.filter((r) => !r || !minusIn(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`));
   const d = result.results.length - keep.length;
@@ -537,7 +530,7 @@ const NOT_FN = new Set("a an the and or of for in on at by to with from it its i
 const notTok = (t) => String(t || "").toLowerCase().split(/\s+/).map((w) => (w === "w/o" ? w : w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))).filter(Boolean);
 const notState = (w) => (w.length > 5 && /ing$/.test(w)) || (w.length > 4 && /ed$/.test(w));
 export const notOf = (q) => {
-  const t = notTok(String(q || "").replace(MINUS_Q, " "));
+  const t = notTok(qPlus(q));
   if (t.length < 3 || NOT_FRAME.has(t[0])) return { terms: [], rest: "" };
   const terms = [], gone = new Set();
   for (let i = 1; i < t.length; i++) {

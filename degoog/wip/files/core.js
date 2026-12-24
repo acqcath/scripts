@@ -668,7 +668,7 @@ export const minusOf = (q) => {
   const s = String(q || ""), terms = [...s.matchAll(MINUS_RE)].map((m) => relToks(m[2] || m[3])).filter((t) => t.length);
   return terms.length && relToks(s.replace(MINUS_RE, " ")).length ? terms : [];
 };
-const qPlus = (q) => (minusOf(q).length ? String(q).replace(MINUS_RE, "$1") : String(q || ""));
+export const qPlus = (q) => (minusOf(q).length ? String(q).replace(MINUS_RE, "$1") : String(q || ""));
 // a text naming an excluded word (or its plural: -car drops "cars") or the excluded phrase, word for word
 export const minusHit = (terms, text) => {
   if (!terms || !terms.length) return false;
