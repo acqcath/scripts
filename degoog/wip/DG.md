@@ -50,7 +50,7 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 
 ## On the PC
 `autoupdate-job.ps1` runs on a wake (a release or `wake`: seen on GitHub within a minute; a ⚑, a met wait, a known time): installs once
-degoog was unused for 10 min (~13 s without search), checks itself, keeps the runner
+degoog was unused for 10 min (a few seconds without search), checks itself, keeps the runner
 current (a new one must pass its own self-test first), starts it, posts the status. Its last 8 lines are on the status feed as
 `job.lanes`. The runner's own files: `%LOCALAPPDATA%\clean-titles\runner`. Feed: `https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h`,
 signed (FEED-PUB.md); it carries only part of the numbers when it is full (`more` names the rest).

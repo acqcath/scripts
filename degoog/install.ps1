@@ -12144,6 +12144,11 @@ docker cp "$vd\." ct-vision-setup:/src | Out-Null; docker start ct-vision-setup 
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $vd
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $t
 $ctT['files'] = $ctSw.Elapsed.TotalSeconds
+# degoog's start script first sets the owner of all ~7000 data files, which took 9.3 of the ~12 s that search was gone at every
+# update (measured 2026-12-23; degoog itself starts in 1.5 s). It is done here instead, while degoog still answers, and the start
+# script skips it that one time. Any other restart does it as before.
+docker exec -u 0 $c sh -c 'grep -q ct-owned /entrypoint.sh || sed -i ''s#^chown -R .*#{ [ -f /tmp/ct-owned ] \&\& rm -f /tmp/ct-owned; } || &#'' /entrypoint.sh; rm -f /tmp/ct-owned; grep -q ct-owned /entrypoint.sh && chown -R ${PUID:-1000}:${PGID:-1000} /app/data && touch /tmp/ct-owned'
+$ctT['owner'] = $ctSw.Elapsed.TotalSeconds
 # -t 2: degoog runs as the container's first process, which Linux doesn't stop on a plain stop signal, so a default
 # restart sat out Docker's full 10 s wait before killing it; 2 s is plenty for it to finish writing its files
 docker restart -t 2 $c | Out-Null
