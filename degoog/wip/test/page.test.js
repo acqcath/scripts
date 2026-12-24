@@ -833,8 +833,8 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
   const top = a.document.querySelectorAll("#at-a-glance > .ct-ans");
   expect(top.length).toBe(1);
   expect(top[0].dataset.kind).toBe("info");
-  expect(top[0].querySelector(".ct-info-n")?.textContent).toBe("Zorbel");
-  expect(top[0].querySelector(".ct-ans-l").textContent).toBe("From Wikipedia");
+  expect(top[0].querySelector(".ct-pc-name")?.textContent).toBe("Zorbel"); // task 221: the one facts look
+  expect(top[0].querySelector(".ct-ans-l")).toBeNull(); // no source line
   expect(top[0].querySelector(".ct-snip-ai")).toBeNull(); // task 220: no switch, the follow-up field instead
   expect(top[0].querySelector(".ct-fa .ct-aiw-ask")).not.toBeNull();
   expect(a.document.querySelector("#results-list > .ct-kp")).toBeNull();
@@ -961,13 +961,12 @@ test("task 72: spare card lines = facts with answers a result says, no question 
   const qs = { q: ["who built the golden gate bridge", "when was the golden gate bridge built"], s: [0.9, 0.8] };
   const r = await run("golden gate bridge", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 }, qs: { data: qs, delay: 250 } } });
   await new Promise((x) => setTimeout(x, 25));
-  const card = r.document.querySelector("#at-a-glance > .ct-ans"), tx = card.querySelector(".ct-snip");
-  Object.defineProperty(tx, "clientHeight", { value: 144, configurable: true }); // happy-dom lays nothing out: 6 lines of room
-  await new Promise((x) => setTimeout(x, 300)); // People also ask arriving re-lays the card's lines
+  const card = r.document.querySelector("#at-a-glance > .ct-ans");
+  await new Promise((x) => setTimeout(x, 300)); // People also ask arriving changes nothing
   expect(card.querySelectorAll(".ct-tb-q, .ct-tb-qs").length).toBe(0);
-  const sp = [...card.querySelectorAll(".ct-tb-spare")];
-  expect(sp.map((x) => x.title)).toEqual(["Built by: Joseph Strauss"]);
-  expect([...card.querySelectorAll(".ct-tb-f:not(.ct-tb-spare)")].map((x) => x.title)).toEqual(["Location: San Francisco", "Height: 1,280 m"]); // the card's own rows unchanged
+  // task 221: the kind's rows, then its spare facts until 4, in the kind's order whatever People also ask asks
+  expect([...card.querySelectorAll(".ct-fc-f")].map((x) => x.title)).toEqual(["Location: San Francisco", "Height: 1,280 m", "Owned by: Acme Holdings", "Built by: Joseph Strauss"]);
+  const sp = [...card.querySelectorAll(".ct-fc-f")].slice(3);
   sp[0].click();
   const lit = [...r.document.querySelectorAll("#results-list .result-item.ct-lit")];
   expect(lit.length).toBe(1);
@@ -985,7 +984,7 @@ test("task 41: a tapped product fact lights the result pages it came from", asyn
   const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://shop.example.com/acme-zx40", price: { lo: 329, hi: 349, cur: "USD" }, rating: null, specs: [["Power", "700 W"]], rel: "", from: ["shop.example.com", "store2.example.net"],
     u: { Price: ["https://shop.example.com/acme-zx40", "https://store2.example.net/zx40/"], Power: ["https://store2.example.net/zx40"] } };
   const { document, errors } = await run("acme zx40", { res, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
-  const f = [...document.querySelectorAll("#at-a-glance .ct-tb-f")];
+  const f = [...document.querySelectorAll("#at-a-glance .ct-tb-f, #at-a-glance .ct-fc-f")];
   const price = f.find((x) => x.textContent.startsWith("Price"));
   expect(price.dataset.u).toBe("https://shop.example.com/acme-zx40 https://store2.example.net/zx40/");
   price.click();
@@ -1508,11 +1507,11 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
   const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }] };
   for (const pk of [undefined, ["game"]]) { // the text card, then the picture card
     const calls = [];
-    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, askai: { data: { a: "It moves clockwise, one space a turn." }, delay: 5 } } });
+    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, p18: true, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, askai: { data: { a: "It moves clockwise, one space a turn." }, delay: 5 } } });
     expect(a.errors).toEqual([]);
     const box = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
     expect(box).not.toBeNull();
-    expect(box.classList.contains("ct-pc")).toBe(!!pk);
+    expect(!!box.querySelector(".ct-pc-pic")).toBe(!!pk); // task 221: one look, the picture is the only difference
     expect(box.querySelector(".ct-snip-ai, .ct-gl-ask")).toBeNull(); // no switch of any kind
     const fa = box.querySelector(".ct-fa");
     expect(fa && fa.querySelector(".ct-aiw-in").placeholder).toBe("Ask a follow-up");
@@ -1547,6 +1546,61 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
   expect(w.querySelector(".ct-aiw-text .ct-ai-line")).not.toBeNull(); // still loading
   expect(w.firstElementChild.classList.contains("ct-aiw-h")).toBe(true);
   expect(w.querySelector(".ct-aiw-h").textContent).toBe("✦AI answer");
+});
+
+// Task 221 (Alex 2026-12-24 "go", SPEC.md The card): every wiki kind but film/show/album is one look, its facts always
+// showing: name + what it is, the kind's buttons, then up to 4 facts in an aligned list (label column = widest label +
+// 12 px); nothing opens on a tap of the box; with or without a picture the markup is the same apart from the picture.
+// FAILS before task 221 (a place with pictures hid its facts in a sheet; a bridge was the plain text card).
+test("page: task 221 one facts look, facts always showing, no sheet, same markup with and without a picture", async () => {
+  const pic = "/api/proxy/image?url=https%3A%2F%2Fimg.example.com%2Fq.jpg&sig=z";
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Vorrik", title: "Vorrik - Wikipedia", snippet: "Vorrik is a town in Example Land with 4,200 people." },
+    { url: "https://travel.example.com/vorrik", title: "Visit Vorrik", snippet: "Things to do in Vorrik, a town in Example Land." },
+    { url: "https://en.wikipedia.org/wiki/Qellan_Bridge", title: "Qellan Bridge - Wikipedia", snippet: "The Qellan Bridge is a suspension bridge in Vorrik, opened in 1931." },
+  ];
+  const place = { qid: "Q999221", title: "Vorrik", name: "Vorrik", type: "place", desc: "town in Example Land", extract: "Vorrik is a town.",
+    facts: [{ k: "Country", v: "Example Land" }, { k: "Population", v: "4,200" }, { k: "Area", v: "12 km²" }], more: [{ k: "Mayor", v: "Ann Lee" }] };
+  const draw = async (kp, q, rs = res) => {
+    const a = await run(q, { res: rs, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+    expect(a.errors).toEqual([]);
+    return { a, c: a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]') };
+  };
+  const on = await draw({ ...place, photo: pic, p18: true, pk: ["place"] }, "vorrik");
+  const off = await draw(place, "vorrik");
+  for (const { a, c } of [on, off]) {
+    expect(c && c.classList.contains("ct-fc")).toBe(true);
+    expect(c.querySelector(".ct-pc-name").textContent).toBe("Vorrik");
+    expect([...c.querySelectorAll(".ct-pc-line")].map((x) => x.textContent)).toEqual(["Town in Example Land"]); // one quiet line
+    expect([...c.querySelectorAll(".ct-pc-btn")].map((x) => x.textContent)).toEqual(["Directions"]);
+    // the facts are on the card itself: Country is said by the line under the name, Mayor is a spare fact
+    const rows = [...c.querySelectorAll(".ct-fc-facts > .ct-fc-f")].map((r) => [r.querySelector("dt").textContent, r.querySelector("dd").textContent]);
+    expect(rows).toEqual([["Population", "4,200"], ["Area", "12 km²"], ["Mayor", "Ann Lee"]]);
+    expect(c.querySelector(".ct-fc-facts").closest("[hidden]")).toBeNull();
+    expect(c.querySelector(".ct-fc-facts").nextElementSibling.classList.contains("ct-fa")).toBe(true);
+    c.dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+    c.querySelector(".ct-pc-line").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+    c.querySelector(".ct-fc-facts dt").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+    expect(a.document.querySelector(".ct-pc-sheet, .ct-pc-dim")).toBeNull(); // nothing opens on a tap of the box
+    expect(c.getAttribute("role")).toBeNull();
+  }
+  expect(on.c.querySelector(".ct-pc-pic img").getAttribute("src")).toBe(pic);
+  expect(off.c.querySelector(".ct-pc-pic")).toBeNull();
+  const bare = (c) => { const x = c.cloneNode(true); x.querySelectorAll(".ct-pc-pic").forEach((p) => p.remove()); x.removeAttribute("data-seen"); return x.outerHTML; }; // data-seen = when it was on screen
+  expect(bare(on.c)).toBe(bare(off.c)); // the same markup apart from the picture
+  // a bridge (no picture kind) has the same look: the name in the same 21 px element, 4 facts at most, kind's order
+  const br = await draw({ qid: "Q999222", title: "Qellan Bridge", name: "Qellan Bridge", type: "structure", desc: "suspension bridge in Vorrik",
+    facts: [{ k: "Location", v: "Vorrik" }, { k: "Height", v: "227 m" }, { k: "Opened", v: "1931" }, { k: "Architect", v: "Bo Park" }], more: [{ k: "Length", v: "2,737 m" }, { k: "Owned by", v: "Example Land" }] }, "qellan bridge", [res[2],
+    { url: "https://bridges.example.com/qellan", title: "Qellan Bridge facts", snippet: "The Qellan Bridge in Vorrik is 227 m tall and opened in 1931." }, res[0]]);
+  expect(br.c.classList.contains("ct-fc")).toBe(true);
+  expect(br.c.querySelector(".ct-pc-name").textContent).toBe("Qellan Bridge");
+  expect([...br.c.querySelectorAll(".ct-fc-f > dt")].map((x) => x.textContent)).toEqual(["Height", "Opened", "Architect", "Length"]); // Location is in the line
+  expect(br.c.querySelector(".ct-tb-asked, .ct-info-n")).toBeNull(); // identical whatever the wording
+  // the label column is as wide as its widest label plus a 12 px gap ("Population" never touches its value)
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.ct-fc-facts \{[^}]*grid-template-columns: max-content minmax\(0, 1fr\);[^}]*column-gap: 12px;/);
+  expect(css).toMatch(/\.ct-fc-f \{ display: contents; \}/);
+  expect(css).toMatch(/\.ct-fc-f > dt \{[^}]*white-space: nowrap;/);
 });
 
 // Task 189: "headphones without bluetooth": the pages the server's reranker found to have Bluetooth (score -1, server/11

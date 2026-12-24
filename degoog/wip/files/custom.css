@@ -1566,6 +1566,15 @@ html:root { --ct-fact-box: color-mix(in srgb, var(--bg-light) 55%, var(--bg)); -
 .ct-fa-turn { color: var(--text-primary); overflow-wrap: anywhere; }
 .ct-fa-a > .ct-aiw-p:first-child::before { content: "º6 a0"; color: var(--text-link); }
 .ct-fa-a > .ct-aiw-err:first-child::before { content: none; }
+/* task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box but film/show/album: the picture card's
+   top (name 21/26 500, what it is 13/18 quiet 4 px under, the kind's buttons 10 px under that), then 12 px under it up to
+   4 facts, always showing: 15/24, quiet label, value 600; the label column as wide as its widest label + 12 px. */
+#at-a-glance .ct-ans.ct-fc { cursor: default; }
+.ct-fc .ct-pc-btns { margin-top: 6px; }
+.ct-fc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; margin: 12px 0 0; font-size: 15px; line-height: 24px; }
+.ct-fc-f { display: contents; }
+.ct-fc-f > dt { color: var(--text-secondary); white-space: nowrap; }
+.ct-fc-f > dd { margin: 0; min-width: 0; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; cursor: pointer; -webkit-touch-callout: none; }
 .ct-aiw-h { display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 0 8px; font-size: 15px; line-height: 24px; font-weight: 600; color: var(--text-link); }
 .ct-aiw-star { font-size: 20px; line-height: 24px; font-weight: 400; }
 #at-a-glance > .ct-ai[data-mode="shape"] { box-sizing: border-box; height: 190px; padding: 16px; border-radius: 18px; background: var(--ct-ai-box); }

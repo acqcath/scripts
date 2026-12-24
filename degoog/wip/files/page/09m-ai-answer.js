@@ -284,9 +284,9 @@ onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
   if (lpDone || swDone) { lpDone = swDone = false; return; }
-  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-ol > li');
+  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-fc-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-ol > li');
   if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
-  if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b") || {}).textContent, fv.matches("li")))) return;
+  if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b, dd") || {}).textContent, fv.matches("li")))) return;
   // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
   const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");
   if (tx && tx.closest(".ct-snip-more, .ct-snip-open")) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }

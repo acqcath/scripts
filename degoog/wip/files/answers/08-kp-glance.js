@@ -473,3 +473,21 @@ export const picFill = (g, ld) => {
   const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
   return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
 };
+// ----- task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing -----
+// Every wiki kind (a CARD_KINDS kind) but film, show and album (they keep the picture card and its sheet): the picture
+// card's top (picture only by the 60% rule, else the same without the left part), then up to FACT_ROWS facts, always
+// showing: the kind's fields in their order, then its spare facts, minus what the name line already says. No sheet.
+export const FACT_ROWS = 4;
+export const FACT_OWN = ["film", "show", "album"];
+export const factKind = (g) => {
+  if (!g || !g.name) return "";
+  const f = g.gl && g.gl.format;
+  if (f && f !== "entity") return "";
+  const k = glanceKind(g);
+  return CARD_KINDS[k] && !FACT_OWN.includes(k) ? k : "";
+};
+export const factRows = (g) => {
+  const facts = (g.facts || []).filter((f) => f && f.k && f.v), have = new Set(facts.map((f) => f.k));
+  for (const m of Array.isArray(g.more) ? g.more : []) if (m && m.k && m.v && !have.has(m.k)) { have.add(m.k); facts.push(m); }
+  return glanceClean({ ...g, facts }).facts.slice(0, FACT_ROWS);
+};
