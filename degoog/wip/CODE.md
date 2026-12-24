@@ -46,7 +46,7 @@ How the work runs (tasks, releases, the PC): DG.md.
   per address, which left tasks standing on 2026-12-23), a ⚑ (pc.json `rev` from the server,
   pushed down /tmp/ct-pc.sock and seen by fs.watch), or the job's own retry time (next-run.txt: a failed install in
   1 h, "AI pending" 10 -> 20 -> ... 360 min). Tasks start at once. Installs and retries wait until 10 min after degoog was last used (a search or a page call; pc.json
-  `last`), because each one makes search unavailable for ~13 s, and while Windows reports a full-screen app (SHQueryUserNotificationState 2/3/4; the user saw ~20 s lag
+  `last`), because each one makes search unavailable for a few seconds, and while Windows reports a full-screen app (SHQueryUserNotificationState 2/3/4; the user saw ~20 s lag
   spikes from installs mid-game). Each job run is its own process, stopped after 30 min. Reads of main (v230, NEXT task 45): commit by ls-remote, else GitHub API (never the last one seen); files by raw, else git (repo\ sparse clone), else the API; every early stop writes a job.lanes line once per reason (`runner:`/`install:`/`main:`; test/pcjob.test.js). Logs: watcher.txt (wakes), job.txt (what each wake did; last-run.txt is only the last install's output). Reports already waiting when the watcher starts are sent then (v97: they used to count as handled and never went).
   There is no scheduled task any more: the old every-minute task's last run empties its launcher (update.ps1) and starts
   the watcher; the watcher's first job run removes the task (if it was made from an admin terminal it can't: the user

@@ -173,3 +173,21 @@ test("every wake starts the runner, hands over the waits and posts; a new runner
   expect(r.indexOf("selftest ok")).toBeLessThan(r.indexOf("Move-Item $newF $liveF")); expect(r).toMatch(/liveF`" check"/); expect(r).toMatch(/error\.txt/);
   expect(body(src, "Push-Needs")).toMatch(/runner\\waits\.json/);
 });
+
+// search was gone ~13 s at every update; 9.3 s of it was the start script's chown over 7000 files (2026-12-23)
+test("an update sets the files' owner before the restart, so degoog's start script skips it once", async () => {
+  const os = await import("node:os"), { spawnSync } = await import("node:child_process");
+  const inst = fs.readFileSync(path.join(import.meta.dir, "../../install.ps1"), "utf8"), line = inst.match(/^docker exec -u 0 \$c sh -c '(grep -q ct-owned .*)'$/m)[1].replaceAll("''", "'");
+  expect(line).not.toContain('"'); // Windows PowerShell drops double quotes on the way to a program
+  expect(inst.indexOf("ct-owned")).toBeLessThan(inst.indexOf("docker restart -t 2 $c"));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "own-")), at = (x) => x.replaceAll("/entrypoint.sh", `${d}/entry.sh`).replaceAll("/tmp/ct-owned", `${d}/ct-owned`).replaceAll("/app/data", `${d}/data`);
+  fs.mkdirSync(`${d}/bin`); for (const n of ["chown", "su-exec"]) fs.writeFileSync(`${d}/bin/${n}`, `#!/bin/sh\necho ${n} >> ${d}/calls\n`, { mode: 0o755 });
+  fs.writeFileSync(`${d}/entry.sh`, at("#!/bin/sh\nPUID=${PUID:-1000}\nPGID=${PGID:-1000}\n\nmkdir -p /app/data\nchown -R ${PUID}:${PGID} /app/data\n\nexec su-exec ${PUID}:${PGID} bun run src/server/index.ts\n"));
+  const sh = (a) => { const r = spawnSync("sh", a, { encoding: "utf8", env: { ...process.env, PATH: `${d}/bin:${process.env.PATH}` } }); expect([r.status, r.stderr]).toEqual([0, ""]); };
+  const calls = () => { const c = fs.readFileSync(`${d}/calls`, "utf8").trim().split("\n"); fs.rmSync(`${d}/calls`); return c; };
+  for (let i = 0; i < 2; i++) { // the second update meets a start script that is already changed
+    sh(["-c", at(line)]); expect(calls()).toEqual(["chown"]); // while degoog still answers
+    sh([`${d}/entry.sh`]); expect(calls()).toEqual(["su-exec"]); // the update's restart
+    sh([`${d}/entry.sh`]); expect(calls()).toEqual(["chown", "su-exec"]); // any other restart
+  }
+});
