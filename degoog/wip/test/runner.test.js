@@ -379,3 +379,16 @@ test("runner: a copy whose history was cut short still joins what was released m
   reset(); verdict = () => "Released v900 (abc)."; await add("cut1", "cut"); await cmd(["run"], { CTR_HOME: `${T}/homecut`, CTR_REPO: `file://${T}/remote.git` });
   expect(ends("cut1")[0]).toMatchObject({ out: "done" }); expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/new.txt`)).toBe("n");
 }, 60000);
+
+test("a see that says nothing counts as empty, so the status files the task under he won't notice", () => {
+  const mk = (id) => R.parseTask(id, `title: fix: t${id}
+area: a${id}
+min: 5
+---
+Done when: x`), now = Date.parse("2026-12-23T17:00:00Z"), t = mk("1");
+  const c = R.classify({ code: 0, json: { subtype: "success", structured_output: { done: true, did: "d", see: "Nothing on screen. The status feed gets probe.m179" } } });
+  expect(c.see).toBeUndefined();
+  for (const x of ["None", "n/a", "No visible change", "not visible"]) expect(R.classify({ code: 0, json: { subtype: "success", structured_output: { done: true, did: "d", see: x } } }).see).toBeUndefined();
+  const s = R.status({ tasks: [t], log: [{ t: now - 1000, k: "end", id: "1", h: t.h, ...c, out: "done", v: "v1" }], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
+  expect(s).toContain("+1 he won't notice (1)"); expect(s).not.toContain("probe.m179");
+});

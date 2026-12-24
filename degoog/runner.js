@@ -151,7 +151,8 @@ export const classify = (r) => {
   const s = j.structured_output;
   base.answered = true; // Claude itself worked: what follows is about the task
   if (!s) return { ...base, out: "crash", why: `it ended without its result form: ${short(said)}` };
-  const got = { ...base, did: short(s.did, 600), found: String(s.found || ""), more: (s.more || []).map((x) => short(x, 400)), say: (s.say || []).map((x) => short(x, 400)), ...(s.see?.trim() ? { see: short(s.see, 200) } : {}) };
+  const see = String(s.see || "").trim(), none = /^\W*(nothing|none|no visible|not visible|n\/a)/i.test(see); // "nothing" is not something to notice
+  const got = { ...base, did: short(s.did, 600), found: String(s.found || ""), more: (s.more || []).map((x) => short(x, 400)), say: (s.say || []).map((x) => short(x, 400)), ...(see && !none ? { see: short(see, 200) } : {}) };
   return s.done ? { ...got, out: "claims" } : { ...got, out: "needs", why: short(s.needs || s.did || "it stopped without saying why"), ...(s.ask?.q ? { ask: { q: short(s.ask.q, 300), options: (s.ask.options || []).map((x) => short(x, 160)) } } : {}) };
 };
 // when a limit ends, from Claude's own words: "resets 3:10pm (America/New_York)", "resets Dec 26, 9am (America/New_York)", "resets Dec 26 at
@@ -223,7 +224,7 @@ Here, podman commands from Bash need MSYS_NO_PATHCONV=1 in front.
 ${t.kind === "fix" || t.kind === "add" ? "Bring a new or changed test in degoog/wip/test/*.test.js that fails without your change and passes with it (the release check proves both).\n" : ""}${t.kind === "find" ? "This task only finds things out: change no code; put the full findings (markdown) in `found`.\n" : "Before you finish: python3 build.py, then bun test --isolate for the tests you touched (both in degoog/wip).\n"}If a command is refused, or something is missing that you can't work around honestly, stop there: done=false and in \`needs\` the exact thing, in one
 sentence a person can act on. Never say done unless "Done when" is true and you checked it.
 Result form: done; did = one plain sentence on what changed; see = what Alex will notice on his screen, at most 20 plain words, with a made-up
-search to try (leave it out when he would notice nothing); needs; found; more = at most 2 follow-up tasks, one sentence each: a real
+search to try (when he would notice nothing, leave see out entirely: never write "nothing", "none" or "n/a"); needs; found; more = at most 2 follow-up tasks, one sentence each: a real
 problem you saw, not ideas for more of the same; say = at most 2 things the dg chat has to know to go on, usually none.
 ask = only with done=false, and only when it is Alex's own taste, privacy or goal that decides: q = the question in plain words about what he would see,
 no code words; options = 2-4, the one you recommend first. A choice that numbers, tests or the text below can settle is yours: settle it.
