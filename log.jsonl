@@ -152,3 +152,4 @@
 {"t":1798087872717,"k":"start","id":"r1798087867029","h":"2d2c9b0756","m":"sonnet","title":"fix: report 1798087867029","min":25}
 {"t":1798088438911,"k":"end","id":"r1798087867029","h":"2d2c9b0756","cost":0.2868,"turns":18,"refused":[],"did":"A tap within 16 px of the AI or facts follow-up field, on the box around it, the answer or the question text, now focuses the field instead of missing it.","more":[],"say":[],"see":"Search \"how to reset a router\": tapping just beside or under the \"Ask a follow-up\" field now puts the cursor in it.","out":"done","v":"v467","pr":1174,"worked":true,"min":9.4,"est":25}
 {"t":1798089057595,"k":"pc","id":"pc","busy":false,"ver":"v467"}
+{"t":1798134624013,"k":"start","id":"r1798134615025","h":"d4ff271755","m":"sonnet","title":"fix: report 1798134615025","min":25}
