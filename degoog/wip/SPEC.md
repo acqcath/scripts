@@ -110,6 +110,8 @@ No reason = remove it or find the right value; counts follow what is actually wo
 - ONLY a sideways-scrolling pill row right under the tabs, above any box, on every tab; never inside the box or anywhere else.
   Same order and same pill on every tab, and a pill stays on across tabs, reloads and devices. One-meaning searches have no row.
 - No "All" pill: the first meaning (most of the top results, ties = the Wikipedia main article) is on by default and its card shows.
+  Task 218 (Alex): "the first meaning is on by default and pills are ordered by their share of the results"; the share counts the results
+  the pills filter (the plain name's Web, Images and Videos), and the order may not change after it is shown.
 - The row and its order come in the same server response as the results (looked up during the engine wait), so it never pops in.
 - A pill switches the WHOLE search: engines asked again with its qualifier (e.g. "mercury planet"), results, box and every tab.
   The typed search stays in the search box; the qualifier goes to the engines only.

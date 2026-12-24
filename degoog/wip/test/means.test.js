@@ -59,10 +59,11 @@ test("m158: every name on 4 pages, today's filter noted and not applied, texts p
 // ----- task 158 (Alex 2026-12-21): each pill shows only its own results; an Other pill -----
 const LB = JSON.parse(fs.readFileSync(`${import.meta.dir}/means-labels.json`, "utf8"));
 const lab = (t) => (t === "n" || t === "w" ? t : new Set(t.split("|").join("/").split("/").map(Number)));
-// one name's pills as built: shares from its top 10 Web results, the default, each result's place (-1 = Other)
+// one name's pills as built: shares from its Web, Images and Videos results (task 218: server/11 meanFor's pool), the
+// default, each result's place (-1 = Other)
 const placed = (nm) => {
   const { alts, rs } = LB.names[nm], n = alts.length;
-  const sh = S.meanShares(rs.filter((r) => r[0] === "w").slice(0, 10).map((r) => r[3].map((x) => x / 1000)), alts);
+  const sh = S.meanShares(rs.map((r) => r[3].map((x) => x / 1000)), alts);
   const ms = Object.fromEntries(alts.map((a, i) => [a.id, sh[i]])), def = S.meanDef(alts, ms);
   return { def, at: rs.map((r) => S.meanPlace(r[3].map((x) => x / 1000), n, sh, def)) };
 };
@@ -96,6 +97,40 @@ test("task 158: on the 6 labelled names not tuned on, far fewer results sit in a
   // the default pill is the meaning most results are about: Phoenix the Arizona city, not Phoenix, Oregon
   expect(LB.names.phoenix.alts[placed("phoenix").def].wiki).toBe("Phoenix, Arizona");
   expect(LB.names.phoenix.alts[before("phoenix").def].wiki).not.toBe("Phoenix, Arizona");
+});
+
+// task 218 (v458's "mercury" opened on the car brand while most of its results are the planet): the shares count the
+// name's results on every tab the pills filter; Web's own and the other tabs asked from degoog's engine search
+// (meanSide), so the first pill is the meaning with the most labelled results
+const most = (nm) => {
+  const { alts, rs } = LB.names[nm], c = alts.map(() => 0);
+  for (const r of rs) if (r[2] !== "n" && r[2] !== "w") { const s = r[2].split("|").join("/").split("/").map(Number); for (const i of s) c[i] += 1 / s.length; }
+  return c.map((x, i) => i).filter((i) => c[i] === Math.max(...c));
+};
+const TAB = { w: "web", i: "images", v: "videos" };
+const viaServer = async (nm) => {
+  const { alts, rs } = LB.names[nm], v = { alts };
+  const res = (t) => rs.map((r, i) => [r, i]).filter(([r]) => TAB[r[0]] === t).map(([, i]) => ({ title: `${nm} ${i}`, snippet: "", url: `https://r${i}.test/` }));
+  const asked = [];
+  S._meanHs(async (p) => { asked.push(`${p.query} ${p.type}`); return { results: res(p.type) }; });
+  // the stand-in /embed: each result's labelled cosines (title = its index)
+  const score = async (kp, pool) => { const sh = S.meanShares(pool.map((r) => rs[+r.title.split(" ")[1]][3].map((x) => x / 1000)), alts); return Object.fromEntries(alts.map((a, i) => [a.id, sh[i]])); };
+  const ms = await S.meanFor(nm, v, res("web"), true, score, "web", { page: 1 });
+  S._meanHs(null);
+  return { def: S.meanDef(alts, ms), asked };
+};
+test("task 218: the default pill is the meaning with the most labelled results (11 of 12 names, 10 before), mercury on the planet", async () => {
+  let ok = 0;
+  for (const nm of Object.keys(LB.names)) { const { def, asked } = await viaServer(nm); ok += most(nm).includes(def); expect(asked.sort()).toEqual([`${nm} images`, `${nm} videos`]); }
+  expect(ok).toBeGreaterThanOrEqual(11);
+  const m = await viaServer("mercury");
+  expect(LB.names.mercury.alts[m.def].wiki).toBe("Mercury (planet)");
+  // the other tabs are asked once per name: the same Web results give the same order
+  const hs = []; S._meanHs(async (p) => { hs.push(p.type); return { results: [] }; });
+  await S.meanFor("zorbelq", { alts: LB.names.mercury.alts }, [{ title: "a", snippet: "b" }], true, async () => ({}), "web");
+  await S.meanFor("zorbelq", { alts: LB.names.mercury.alts }, [{ title: "a", snippet: "b" }], true, async () => ({}), "web");
+  expect(hs.sort()).toEqual(["images", "images", "videos", "videos"]); // empty answers are asked again
+  S._meanHs(null);
 });
 
 // a stand-in ct-vision: /embed gives unit vectors along one axis per subject (greeting, song, anything else)
