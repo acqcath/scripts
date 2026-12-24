@@ -326,7 +326,7 @@ test("v234 (d): a card shows only when the top results agree on the thing and it
   const page = require("fs").readFileSync(`${__dirname}/../files/page/10-panels.js`, "utf8");
   expect(page.includes("!CT.cardKind(kp.type)) return;")).toBe(true);
   expect(/CT\.kpAgree\(kp, top5, q\)/.test(page) && page.includes("!CT.namesIt(q, `${kp.name} ${kp.desc")).toBe(true);
-  expect(page.includes("shared ? !!(best && kp === cards[best.id] && best.sc > 0.5)")).toBe(true); // 2+ meanings: vectors only
+  expect(page.includes("shared ? !!(best && kp === cards[best.id] && CT.meanLead(chips, best))")).toBe(true); // 2+ meanings: vectors only
 });
 
 // v194: chips are Wikipedia's qualifier or Wikidata's description shortened to fit; meaning vectors (ms) decide and order
@@ -630,4 +630,20 @@ test("chance: coin, dice and random number intents (task 148); topic words alone
   expect(c("random number 10-5")).toMatchObject({ t: "num", lo: 5, hi: 10 });
   expect(c("random number")).toMatchObject({ t: "num", lo: 1, hi: 100 });
   for (const q of ["dice", "coin", "random", "roll", "flip", "roll 0 dice", "roll 99d6", "1d1", "d6000", "dice game rules", "flip a coin lyrics", "random number theory", "coin flip probability"]) expect([q, c(q)]).toEqual([q, null]);
+});
+// task 213: Iceland and Kyoto get their card: the meaning that leads (not yet most) counts, and a place's results agree by travel talk
+test("task 213: a clear-leading meaning and a place's travel results give the card", () => {
+  const mk = (a, b) => [{ text: "country", id: "Q1", sc: a }, { text: "shop chain", id: "Q2", sc: b }];
+  expect(A.meanLead(mk(0.45, 0.2), mk(0.45, 0.2)[0])).toBe(true);
+  expect(A.meanLead(mk(0.4, 0.35), mk(0.4, 0.35)[0])).toBe(false); // a coin flip is no card
+  expect(A.meanLead(mk(0.2, 0.1), mk(0.2, 0.1)[0])).toBe(false);
+  expect(A.meanLead(mk(0.6, 0.5), mk(0.6, 0.5)[0])).toBe(true);
+  const rs = (xs) => xs.map(([url, text]) => ({ url, text }));
+  const ice = { name: "Iceland", title: "Iceland", desc: "island country in the North Atlantic", type: "place" };
+  expect(A.kpAgree(ice, rs([["https://en.wikipedia.org/wiki/Iceland", "Iceland - Wikipedia"], ["https://visiticeland.com/", "Visit Iceland: the official travel guide"], ["https://www.lonelyplanet.com/iceland", "Iceland travel - Lonely Planet"], ["https://x.example.com/a", "Iceland trip planner"], ["https://y.example.com/b", "Best hotels in Iceland"]]), "iceland")).toBe(true);
+  const kyo = { name: "Kyoto", title: "Kyoto", desc: "city in Japan", type: "place" };
+  expect(A.kpAgree(kyo, rs([["https://en.wikipedia.org/wiki/Kyoto", "Kyoto - Wikipedia"], ["https://www.japan-guide.com/e/e2158.html", "Kyoto travel guide - things to do"], ["https://www.kyoto.travel/en", "Kyoto Travel: the official guide"], ["https://z.example.com/a", "Kyoto attractions"], ["https://z.example.com/b", "Kyoto hotels"]]), "kyoto")).toBe(true);
+  // still no card for another kind's results
+  const plant = { name: "Vetiver", title: "Chrysopogon zizanioides", desc: "species of grass", type: "" };
+  expect(A.kpAgree(plant, rs([["https://f.example.com/vetiver-guerlain", "Vetiver Guerlain travel guide hotels"], ["https://g.example.com/vetiver", "Vetiver cologne"], ["https://h.example.com/vetiver", "Vetiver eau de toilette"], ["https://en.wikipedia.org/wiki/Chrysopogon_zizanioides", "x"], ["https://i.example.com/vetiver", "Vetiver"]]), "guerlain vetiver")).toBe(false);
 });

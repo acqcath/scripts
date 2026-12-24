@@ -259,7 +259,7 @@ const kpPass = () => {
   // A name with 2+ meanings: every meaning's name is in every result, so only the meaning vectors can say which one
   // the results agree on (fresh-eyes review v234: "dune", "mercury")
   const shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
-  const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : CT.kpAgree(kp, top5, q));
+  const agree = song || (shared ? !!(best && kp === cards[best.id] && CT.meanLead(chips, best)) : CT.kpAgree(kp, top5, q));
   // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   // v288 (task 24): a song card's Lyrics action targets a lyrics page among these results (CT.songAct)
