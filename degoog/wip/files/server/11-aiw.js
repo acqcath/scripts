@@ -243,12 +243,24 @@ const aiwFeed = (job, last = false) => {
   }
 };
 const aiwWake = (job) => { for (const f of job.wait) f(); job.wait.clear(); };
+// report 1798134615025: a search for a product's name has its own site first, and the answer only repeated that site's pitch
+// ("free for basic use, ideal for students"). True when a top-3 result's own domain name is the searched name (squashed), so
+// the model is told to say what it is in plain words and add what the other pages say (limits, price, complaints, who it suits)
+export const aiwOwn = (q, rs) => {
+  const sq = String(q || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return (rs || []).slice(0, 3).some((r) => {
+    let h = ""; try { h = new URL(r.u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return false; }
+    const parts = h.split("."), lab = (parts.length > 2 && /^(co|com|org|ac)$/.test(parts[parts.length - 2]) ? parts[parts.length - 3] : parts[parts.length - 2] || "").replace(/[^a-z0-9]/g, "");
+    return lab.length >= 5 && sq.includes(lab);
+  });
+};
+const AIW_OWN = "\n\nNote: the first result is the searched thing's own website, which only advertises it. Do not repeat its pitch. In one plain sentence say what it is, then use the other results for what people actually find: what it costs or its limits, who it suits, and any common complaints or alternatives.";
 // the model's messages and token cap for a job (v335: also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
-const aiwMsgs = (job) => {
+export const aiwMsgs = (job) => {
   const sz = AIW_SIZE[job.size] || AIW_SIZE.medium;
   // task 172: when results about other people or places with the searched name were split off (aiwSplit), the model is told
   const many = job.many ? `\n\nNote: other people or places are also named ${job.many}; these results are about one of them. Answer only about this one, and add one short sentence saying there are others with the name.` : "";
-  const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}${many}`;
+  const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}${many}${!job.f && aiwOwn(job.q, job.rs) ? AIW_OWN : ""}`;
   const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
     ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: job.f }]
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);

@@ -542,7 +542,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (342 lines)
+## server/11-aiw.js (354 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `numIn` :35
@@ -561,11 +561,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwCut` :222
   - `aiwFeed` :232
   - `aiwWake` :245
-  - `aiwMsgs` :247
-  - `aiwRun` :257
-  - `aiwJob` :318
-  - `aiwPoll` :334
-  - `aiwStatus` :341
+  - `aiwOwn` :249
+  - `aiwMsgs` :259
+  - `aiwRun` :269
+  - `aiwJob` :330
+  - `aiwPoll` :346
+  - `aiwStatus` :353
 
 ## server/11-rank.js (891 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
