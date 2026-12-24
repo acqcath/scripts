@@ -332,7 +332,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `gspBacked` :972
   - `meantSwap` :1004
 
-## server/08-vision.js (238 lines)
+## server/08-vision.js (278 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -340,27 +340,31 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `visChat` :37
   - `visChatReady` :53
   - `visChatStream` :65
-  - `embFor` :97
-  - `f16` :110
-  - `dot` :118
-  - `ctxWalk` :124
-  - `ctxFor` :132
-  - `meanTexts` :147
-  - `meanScores` :148
-  - `meanNear` :164
-  - `bodyOf` :178
-  - `selfUrl` :182
-  - `qOf` :184
-  - `jsonOut` :185
-  - `stripT` :192
-  - `sentences` :193
-  - `doiPrefixOf` :197
-  - `doihLoad` :203
-  - `doihSave` :204
-  - `doiLanding` :205
-  - `doiHostAsk` :211
-  - `favFor` :225
-  - `doiNames` :229
+  - `embFor` :98
+  - `f16` :115
+  - `dot` :123
+  - `ctxWalk` :129
+  - `ctxFor` :137
+  - `meanTexts` :164
+  - `meanPlace` :167
+  - `meanShares` :177
+  - `meanDef` :184
+  - `meanRows` :190
+  - `meanScores` :198
+  - `meanNear` :211
+  - `bodyOf` :218
+  - `selfUrl` :222
+  - `qOf` :224
+  - `jsonOut` :225
+  - `stripT` :232
+  - `sentences` :233
+  - `doiPrefixOf` :237
+  - `doihLoad` :243
+  - `doihSave` :244
+  - `doiLanding` :245
+  - `doiHostAsk` :251
+  - `favFor` :265
+  - `doiNames` :269
 
 ## server/08a-ai.js (40 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -563,7 +567,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :334
   - `aiwStatus` :341
 
-## server/11-rank.js (824 lines)
+## server/11-rank.js (853 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -622,25 +626,26 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `notHit` :548
   - `notFold` :562
   - `ctResults0` :579
-  - `meanDrop` :645
-  - `meanCut` :660
-  - `kpMake` :669
-  - `kpbPut` :679
-  - `kpbPend` :684
-  - `kpbOpen` :689
-  - `kpBundle` :692
-  - `meanSeed` :703
-  - `meanKey` :704
-  - `meanFor` :705
-  - `meanQual` :720
-  - `globalThis.__ctQ` :734
-  - `globalThis.__ctPre` :737
-  - `fixWith` :753
-  - `prbPut` :765
-  - `prodBundle` :766
-  - `prodWith` :771
-  - `relBundle` :785
-  - `rankPart` :791
+  - `meanPillOf` :654
+  - `meanDrop` :666
+  - `meanCut` :687
+  - `kpMake` :696
+  - `kpbPut` :706
+  - `kpbPend` :711
+  - `kpbOpen` :716
+  - `kpBundle` :719
+  - `meanSeed` :730
+  - `meanKey` :731
+  - `meanFor` :732
+  - `meanQual` :747
+  - `globalThis.__ctQ` :763
+  - `globalThis.__ctPre` :766
+  - `fixWith` :782
+  - `prbPut` :794
+  - `prodBundle` :795
+  - `prodWith` :800
+  - `relBundle` :814
+  - `rankPart` :820
 
 ## server/12-feed.js (159 lines)
 - **Status feed (v106)** :2
@@ -1748,21 +1753,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `picButtons` :450
   - `picFill` :469
 
-## answers/09-meaning.js (156 lines)
+## answers/09-meaning.js (138 lines)
   - `meanFold` :9
   - `meanWords` :10
   - `prim` :13
   - `chipText` :18
   - `meaningSwitch` :33
-  - `meanOther` :69
-  - `sameMeaning` :90
-  - `meaningTyped` :102
-  - `meaningRow` :106
-  - `visualQ` :121
-  - `deeplUrl` :126
-  - `answer` :136
-  - `qaStem` :148
-  - `qaAbout` :149
+  - `sameMeaning` :66
+  - `meaningTyped` :78
+  - `meanOther` :85
+  - `meaningRow` :87
+  - `visualQ` :103
+  - `deeplUrl` :108
+  - `answer` :118
+  - `qaStem` :130
+  - `qaAbout` :131
 
 ## answers/10-expect.js (28 lines)
 - **Right expectations before anything loads (task 76)** :2

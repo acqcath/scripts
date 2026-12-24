@@ -1154,34 +1154,6 @@ var meaningSwitch = (q, alts, texts, ms) => {
     chips.sort((x, y) => y.sc - x.sc);
   return chips.length >= 2 ? chips : null;
 };
-var meanOther = (q, alts, ms, texts, near) => {
-  const out = new Set;
-  if (!Array.isArray(alts) || alts.length < 2 || !ms || !alts.every((a) => typeof ms[a.id] === "number"))
-    return out;
-  const qw = meanWords(q);
-  const sets = alts.map((a) => {
-    const w = meanWords(`${a.desc || ""} ${a.label || ""} ${chipText(a)}`);
-    for (const x of qw)
-      w.delete(x);
-    return w;
-  });
-  const count = new Map;
-  for (const w of sets)
-    for (const x of w)
-      count.set(x, (count.get(x) || 0) + 1);
-  const own = sets.map((w) => [...w].filter((x) => count.get(x) === 1));
-  const def = alts.map((a, i) => i).sort((i, j) => ms[alts[j].id] - ms[alts[i].id] || prim(alts[j]) - prim(alts[i]) || i - j)[0];
-  (texts || []).forEach((t, i) => {
-    const w = meanWords(t), hit = own.map((ws) => ws.some((x) => w.has(x)));
-    if (hit[def])
-      return;
-    const n = near && typeof near[i] === "number" ? near[i] : -1;
-    const other = n >= 0 ? n !== def && hit[n] : hit.filter(Boolean).length === 1;
-    if (other)
-      out.add(i);
-  });
-  return out;
-};
 var sameMeaning = (q, prev) => {
   const a = meanWords(q), b = meanWords(prev);
   if (!a.size || !b.size)
@@ -1191,6 +1163,8 @@ var sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
+var MEAN_OTHER_TEXT = "Other";
+var meanOther = (chips, oth) => !Array.isArray(chips) || !(oth > 0) || chips.some((c) => c.other) ? chips : [...chips, { text: MEAN_OTHER_TEXT, q: "", other: true, title: "Results about none of these meanings", id: "", cov: -1, ...chips.every((c) => typeof c.sc === "number") ? { sc: -1 } : {} }];
 var meaningRow = (chips, base, q) => {
   if (!Array.isArray(chips) || chips.length < 2)
     return null;
@@ -1199,7 +1173,9 @@ var meaningRow = (chips, base, q) => {
     return null;
   const share = chips.every((c) => typeof c.sc === "number") ? (c) => c.sc : (c) => c.cov || 0;
   const ord = chips.map((c, i) => [c, i]).sort(([x, i], [y, j]) => share(y) - share(x) || !!y.prim - !!x.prim || i - j).map(([c]) => c);
-  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...typeof c.sc === "number" ? { sc: c.sc } : {}, prim: !!c.prim, cov: c.cov || 0 }));
+  if (ord[0] && ord[0].other)
+    return null;
+  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...typeof c.sc === "number" ? { sc: c.sc } : {}, prim: !!c.prim, cov: c.cov || 0, ...c.other ? { other: true } : {} }));
   const on = out.findIndex((c) => c.q.toLowerCase() === s);
   return on < 0 ? null : out.map((c, i) => ({ ...c, cur: i === on }));
 };
@@ -4694,15 +4670,20 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
 // with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
 const EMBC = new Lru(2000);
 let EMB_M = "";
-export const embFor = async (texts, ms = 1500) => {
-  const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(t));
-  if (want.length) {
-    const j = await vis("/embed", { q: want.slice(0, 64) }, ms);
+// task 158: `task` = the instruction the vectors are made under (ct-vision's own default when empty); kept apart in memory
+export const embFor = async (texts, ms = 1500, task = "") => {
+  const key = (t) => `${task}\n${String(t || "").slice(0, 400)}`;
+  const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(key(t)));
+  // ct-vision takes 64 texts a call: more go in parallel calls (it runs them one after another on the GPU)
+  const parts = []; for (let i = 0; i < want.length; i += 64) parts.push(want.slice(i, i + 64));
+  const got = await Promise.all(parts.map((p) => vis("/embed", { q: p, ...(task ? { task } : {}) }, ms)));
+  for (let k = 0; k < parts.length; k++) {
+    const j = got[k];
     if (!j || !Array.isArray(j.v)) return null;
     EMB_M = String(j.model || "");
-    want.slice(0, 64).forEach((t, i) => { if (typeof j.v[i] === "string") EMBC.set(t, j.v[i]); });
+    parts[k].forEach((t, i) => { if (typeof j.v[i] === "string") EMBC.set(key(t), j.v[i]); });
   }
-  const out = texts.map((t) => EMBC.get(String(t || "").slice(0, 400)) || null);
+  const out = texts.map((t) => EMBC.get(key(t)) || null);
   out.m = EMB_M;
   return out;
 };
@@ -4738,42 +4719,77 @@ export const ctxFor = async (q, prev, alts) => {
   const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
   return i >= 0 ? String(alts[i].id || "") : "";
 };
-// v194 (the user: replace word-overlap coverage): which meaning of a name this search's results are about. Each
-// meaning's text (label: description + the start of its Wikipedia extract when its card is in hand) and each of the
-// top 10 results (title + snippet) get /embed vectors; every result counts for the meaning it is closest to (cosine).
-// Wikipedia's primary topic (answers.js prim) adds one prior count, so it wins only ties and thin evidence. Returns
-// {id: share of (results + prior)}; null when /embed is down or too few results (the page then uses word coverage).
+// v194 / task 158 (Alex 2026-12-21: "each pill shows only its own results"): which meaning each
+// result is about, by /embed vectors made under MEAN_TASK. Each meaning's text (label: description + the start of its
+// Wikipedia extract when its card is in hand) and MEAN_KIND under the name ("Mercury: a company or product brand": what a
+// result of no listed meaning is closest to) against each result's title + snippet (cosine). Measured on 376 real
+// results of 12 public names, labelled by hand (test/means-labels.json; tuned on 6 names, reported on the other 6):
+// - Other (fits none of the meanings): the closest kind beats the closest meaning by more than MEAN_OTHER;
+// - else the meaning with the best cosine - MEAN_RANK * ln(1 + its place in Wikidata's order) + MEAN_SHARE * its share
+//   (siblings: "City of Phoenix" is as close to "Phoenix, Oregon" as to "Phoenix, Arizona"; Wikidata lists the one
+//   most people mean first, and the results' own majority leans the same way);
+// - and the default meaning when it is within MEAN_DEF of the chosen one (a page about the name as a whole stays there).
+// Held-out names: results in a pill not their own 58.7% -> 22.3% (good results alone 48.3% -> 6.8%), good results
+// moved to Other 0.7% (test/means.test.js holds these numbers on the labelled set).
+// Tried and not better (task 211): every meaning described by the start of its own Wikipedia article (fetched for all,
+// not only the cards in hand): held-out 22.8% with these margins, 26% and up re-tuned.
+export const MEAN_TASK = "Identify which thing with this name the text is about";
+export const MEAN_KIND = ["a company or product brand", "a website, app or software", "a song, album or band", "a film, show, book or game", "a sports team", "a person", "a shop, restaurant or local business", "a school or organization", "a page listing everything with this name"];
+export const MEAN_OTHER = 0.12, MEAN_RANK = 0.04, MEAN_SHARE = 0.05, MEAN_DEF = 0.02;
 // what a meaning's vector is made of: "label: description" + the start of its Wikipedia extract when its card is in hand
-const meanTexts = (kp, alts) => alts.map((a) => { const c = (kp.cards && kp.cards[a.id]) || (kp.qid === a.id && kp.title ? kp : null); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+export const meanTexts = (kp, alts) => alts.map((a) => { const c = (kp.cards && kp.cards[a.id]) || (kp.qid === a.id && kp.title ? kp : null); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
+// one result's place: `row` = its cosine to each of the n meanings, then to each kind; `sh` = each meaning's share (or
+// null); `def` = the default meaning's index (or -1). Returns the meaning's index, or -1 = Other.
+export const meanPlace = (row, n, sh, def = -1) => {
+  const m = row.slice(0, n), k = row.slice(n);
+  if (!m.length) return -1;
+  if (k.length && Math.max(...k) - Math.max(...m) > MEAN_OTHER) return -1;
+  let b = 0, bs = -Infinity;
+  m.forEach((x, j) => { const s = x - MEAN_RANK * Math.log(1 + j) + MEAN_SHARE * ((sh && sh[j]) || 0); if (s > bs) { bs = s; b = j; } });
+  return def >= 0 && def < n && b !== def && m[b] - m[def] < MEAN_DEF ? def : b;
+};
+// each meaning's share of the top results: their places without shares (Other counts for no meaning), plus one prior
+// count for Wikipedia's primary topic (answers.js prim), so it wins only ties and thin evidence
+export const meanShares = (rows, alts) => {
+  const n = alts.length, c = alts.map(() => 0);
+  for (const r of rows) { const p = meanPlace(r, n, null); if (p >= 0) c[p]++; }
+  const pri = alts.map((a) => (prim(a) ? 1 : 0)), tot = c.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0);
+  return alts.map((a, i) => (tot ? (c[i] + pri[i]) / tot : 0));
+};
+// the default pill: highest share, ties = Wikipedia's primary topic, then Wikidata's order (answers.js meaningRow)
+export const meanDef = (alts, ms) => {
+  if (!ms || !alts.every((a) => typeof ms[a.id] === "number")) return -1;
+  return alts.map((a, i) => i).sort((i, j) => ms[alts[j].id] - ms[alts[i].id] || prim(alts[j]) - prim(alts[i]) || i - j)[0];
+};
+// cosine rows of `texts` against the name's meanings + kinds (one /embed call; meanings and kinds come from memory
+// after the first search for the name); null when /embed is down or slower than `ms`
+const meanRows = async (kp, alts, texts, ms) => {
+  const name = alts[0].label || "", ref = [...meanTexts(kp, alts), ...MEAN_KIND.map((k) => `${name}: ${k}`)];
+  const e = await embFor([...ref, ...texts], ms, MEAN_TASK);
+  if (!e || e.slice(0, ref.length).some((x) => !x)) return null;
+  const rv = e.slice(0, ref.length).map(f16);
+  return e.slice(ref.length).map((x) => { if (!x) return null; const d = f16(x); return rv.map((r) => dot(d, r)); });
+};
+// {id: share} of this search's top 10 results; null when /embed is down or too few results (the page then uses word coverage)
 export const meanScores = async (kp, rs) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2) return null;
   const docs = (rs || []).slice(0, 10).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
   if (docs.length < 2) return null;
-  const al = alts.slice(0, 64 - docs.length);
-  const mt = meanTexts(kp, al);
-  const e = await embFor([...mt, ...docs]);
-  if (!e || e.some((x) => !x)) return null;
-  const v = e.map(f16), mv = v.slice(0, al.length), n = al.map(() => 0);
-  for (const d of v.slice(al.length)) { let b = 0, bs = -Infinity; mv.forEach((m, i) => { const x = dot(d, m); if (x > bs) { bs = x; b = i; } }); n[b]++; }
-  const pri = al.map((a) => (prim(a) ? 1 : 0)), tot = docs.length + pri.reduce((x, y) => x + y, 0);
-  return Object.fromEntries(al.map((a, i) => [a.id, (n[i] + pri[i]) / tot]));
+  const al = alts.slice(0, 64 - MEAN_KIND.length);
+  const rows = await meanRows(kp, al, docs, 1500);
+  if (!rows || rows.some((x) => !x)) return null;
+  const sh = meanShares(rows, al);
+  return Object.fromEntries(al.map((a, i) => [a.id, sh[i]]));
 };
-// ⚑ 1797665350225: for each text, the index of the meaning its vector is closest to (the same texts per meaning as
-// meanScores, so the already-embedded ones come from memory); null when /embed is down or slower than `ms`
-export const meanNear = async (kp, texts, ms = 1500) => {
-  const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
+// ⚑ 1797665350225 / task 158: each text's place (meaning index, -1 = Other, null = no vector) given the shares `ms`
+// ({id: share}); null when /embed is down or slower than `wait`
+export const meanNear = async (kp, texts, ms, wait = 1500) => {
+  const alts = kp && Array.isArray(kp.alts) ? kp.alts.slice(0, 64 - MEAN_KIND.length) : null;
   if (!alts || alts.length < 2 || !texts.length) return null;
-  const mt = meanTexts(kp, alts);
-  const e = await embFor([...mt, ...texts], ms);
-  if (!e || e.slice(0, mt.length).some((x) => !x)) return null;
-  const mv = e.slice(0, mt.length).map(f16);
-  return e.slice(mt.length).map((x) => {
-    if (!x) return null;
-    const d = f16(x); let b = 0, bs = -Infinity;
-    mv.forEach((m, i) => { const s = dot(d, m); if (s > bs) { bs = s; b = i; } });
-    return b;
-  });
+  const sh = alts.map((a) => (ms && typeof ms[a.id] === "number" ? ms[a.id] : 0)), def = meanDef(alts, ms);
+  const rows = await meanRows(kp, alts, texts, wait);
+  return rows ? rows.map((r) => (r ? meanPlace(r, alts.length, sh, def) : null)) : null;
 };
 const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
 // audit U5 (SB30, SB38; task 129): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
@@ -7124,7 +7140,8 @@ const ctResults0 = async (result, query, params, judge = query) => {
   const bundle = kn || ent ? Promise.all([vP, entP, msP]).then(([v, rc, ms]) => kpMake(v, rc, ms), () => null) : null;
   if (bundle) kpbPut([n, kn && kn.toLowerCase(), q.toLowerCase(), tn, typed.toLowerCase()], bundle);
   const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
-  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: cxSend(kp) }; }), wait()]) : null;
+  let oth = 0; // task 158: how many of this page's results fit no meaning (the Other pill shows when > 0)
+  const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: oth ? { ...cxSend(kp), oth } : cxSend(kp) }; }), wait()]) : null;
   // (a meant search's lookup starts only now, not before the engines: the results never wait for it)
   const meanW = kn && same ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
   // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
@@ -7142,7 +7159,9 @@ const ctResults0 = async (result, query, params, judge = query) => {
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
     await doi;
     if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
-    meanCut(result, await mdP); // after the reranker's own reorder, so nothing puts them back
+    const md = await mdP;
+    meanCut(result, md); // after the reranker's own reorder, so nothing puts them back
+    if (md && md.oth) { oth = md.oth; if (result.ctKp && result.ctKp.kp) result.ctKp.kp = { ...result.ctKp.kp, oth }; }
     const side = [kpw, pw].filter(Boolean);
     if (side.length) {
       const held = await Promise.race([Promise.all(side).then(() => false), new Promise((r) => setTimeout(() => r(true), 0))]);
@@ -7150,26 +7169,50 @@ const ctResults0 = async (result, query, params, judge = query) => {
     }
   }
 };
-// ⚑ 1797665350225 (Alex 2026-12-19, "hello" showed Adele's song under the marked "salutation or greeting" pill): while
-// the plain search is on (= the meanings row's default pill), results that are another pill's meaning (answers.js
-// meanOther: closest meaning vector + that meaning's own words) leave the results; the pill tap brings them (it is a
-// search of its own). Page 1 uses this search's own lookup and shares; later pages (endless scroll) the name's kept
-// ones (kpPeek, MEANW). A pill's search ("hello Adele song"), one meaning, no shares or a late answer: unchanged.
+// ⚑ 1797665350225 (Alex 2026-12-19, "hello" showed Adele's song under the marked "salutation or greeting" pill) and task
+// 158 (Alex 2026-12-21: pills truly filter + an Other pill): every result goes to its closest meaning (server/08
+// meanNear: vectors with measured margins) and each pill shows only its own, on every tab and every endless-scroll page:
+// the plain search = the default pill (highest share), "<name> <chip>" = that pill (meanPillOf), "<name> Other" = what
+// fits no meaning (the engines get the plain name: meanQual). A result without a vector stays; /embed down or no
+// shares for the name: unchanged. A filter that would leave nothing changes nothing (never an empty page).
+// Before task 158 only the plain search was filtered, and only when the result also named the other meaning's own
+// words: feed mdrop stayed s:0 n:0 (step 1: the probe saw 31 of 376 results it WOULD drop, real searches none).
 // Status `mdrop`: searches that lost one, results dropped.
 export const MDROP = { s: 0, n: 0 };
+export const MEAN_OTHER_PILL = "Other";
+// which pill a search is: {base, v, pill: meaning index | -1 (Other)} for "<name> <chip>" / "<name> Other" when the
+// name's meanings are already in hand (kpPeek), "def" for the plain name, else null
+export const meanPillOf = (q) => {
+  const s = String(q || "").trim().replace(/\s+/g, " "), w = s.split(" ");
+  for (let k = w.length - 1; k >= 1; k--) {
+    const base = w.slice(0, k).join(" "), rest = w.slice(k).join(" ").toLowerCase(), v = kpPeek(base);
+    if (!v || !Array.isArray(v.alts) || v.alts.length < 2) continue;
+    if (rest === MEAN_OTHER_PILL.toLowerCase()) return { base, v, pill: -1 };
+    const i = v.alts.findIndex((a) => chipText(a).toLowerCase() === rest);
+    if (i >= 0) return { base, v, pill: i };
+  }
+  const kn = kpQuery(s);
+  return kn && kn.toLowerCase() === s.toLowerCase() ? { base: kn, v: null, pill: "def" } : null;
+};
 export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
   try {
-    const s = String(q || "").trim(), kn = kpQuery(s);
-    if (!kn || kn.toLowerCase() !== s.toLowerCase() || !rs || !rs.length) return;
-    const n = kn.toLowerCase();
-    const [v, ms] = await Promise.all([vP || kpPeek(kn), msP ? msP.then((x) => x || MEANW.get(n)) : MEANW.get(n)]);
+    const s = String(q || "").trim(), p = meanPillOf(s);
+    if (!p || !rs || !rs.length) return;
+    const n = p.base.toLowerCase();
+    const [v, ms] = p.v ? [p.v, MEANW.get(n)] : await Promise.all([vP || kpPeek(p.base), msP ? msP.then((x) => x || MEANW.get(n)) : MEANW.get(n)]);
     if (!v || !Array.isArray(v.alts) || v.alts.length < 2 || !ms) return;
+    const target = p.pill === "def" ? meanDef(v.alts, ms) : p.pill;
+    if (target === -1 && p.pill === "def") return;
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
-    const nr = await near(v, texts, RANK_WAIT_MS).catch(() => null);
-    const off = meanOther(s, v.alts, ms, texts, nr);
-    const gone = [...off].map((i) => rs[i]);
+    const at = await near(v, texts, ms, RANK_WAIT_MS).catch(() => null);
+    if (!at) return null;
+    const gone = rs.filter((r, i) => typeof at[i] === "number" && at[i] !== target);
+    if (gone.length === rs.length) return null; // never an empty page
     if (mnWatch(s, gone)) return null; // task 158's measurement (server/21d): noted, not dropped
-    return off.size ? new Set(gone) : null;
+    if (!gone.length) return null;
+    const out = new Set(gone);
+    if (p.pill === "def") out.oth = at.filter((x) => x === -1).length; // the Other pill shows only when it holds something
+    return out;
   } catch { return null; }
 };
 export const meanCut = (result, gone) => {
@@ -7234,6 +7277,8 @@ export const meanFor = async (n, v, rs, web = true, score = meanScores) => {
 const MEAN_QT = new Set(["images", "videos", "news"]);
 export const meanQual = (q, type, page) => {
   try {
+    const op = meanPillOf(q); // task 158: the Other pill's search asks the engines for the plain name
+    if (op && op.pill === -1) return op.base;
     if (!MEAN_QT.has(String(type || "")) || Number(page || 1) > 1) return q;
     const s = String(q || "").trim(), kn = kpQuery(s);
     if (!kn || kn.toLowerCase() !== s.toLowerCase()) return q;
@@ -10107,7 +10152,7 @@ export const cxStatus = () => {
 const MN_V = 1, MN_TRIES = 3, MN_KEEP = 3 * 86400e3, MN_PART = 3200;
 export const MN_Q = ["mercury", "hello", "something", "python", "jaguar", "phoenix", "saturn", "oasis", "delta", "mustang", "titan", "nirvana"];
 const MN_TABS = [["images", 6], ["videos", 6], ["web", 12], ["web&page=2", 8]];
-export const MN_KIND = ["a company or product brand", "a website, app or software", "a song, album or band", "a film, show, book or game", "a sports team", "a person", "a shop, restaurant or local business", "a school or organization", "a page listing everything with this name"];
+export const MN_KIND = MEAN_KIND; // server/08: the same kinds the pills use
 const MN_TASK = "Identify which thing with this name the text is about";
 const mnNew = () => ({ v: MN_V, sets: {}, tries: {}, err: "", end: 0, at: 0 });
 let MN = mnNew(), MN_DIR = "", MN_OPT = {}, MN_SEE = null, MN_RUN = null, MN_POSTING = false;

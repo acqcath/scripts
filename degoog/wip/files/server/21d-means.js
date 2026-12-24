@@ -12,7 +12,7 @@
 const MN_V = 1, MN_TRIES = 3, MN_KEEP = 3 * 86400e3, MN_PART = 3200;
 export const MN_Q = ["mercury", "hello", "something", "python", "jaguar", "phoenix", "saturn", "oasis", "delta", "mustang", "titan", "nirvana"];
 const MN_TABS = [["images", 6], ["videos", 6], ["web", 12], ["web&page=2", 8]];
-export const MN_KIND = ["a company or product brand", "a website, app or software", "a song, album or band", "a film, show, book or game", "a sports team", "a person", "a shop, restaurant or local business", "a school or organization", "a page listing everything with this name"];
+export const MN_KIND = MEAN_KIND; // server/08: the same kinds the pills use
 const MN_TASK = "Identify which thing with this name the text is about";
 const mnNew = () => ({ v: MN_V, sets: {}, tries: {}, err: "", end: 0, at: 0 });
 let MN = mnNew(), MN_DIR = "", MN_OPT = {}, MN_SEE = null, MN_RUN = null, MN_POSTING = false;
