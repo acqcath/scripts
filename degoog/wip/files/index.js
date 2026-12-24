@@ -4513,7 +4513,14 @@ export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
     changed++;
     if (!typedOk(a[i])) { out.why = `short:${a[i].slice(0, 20)}`; return null; }
     if (common(a[i])) { out.why = `common:${a[i].slice(0, 20)}`; return null; } // a word the web knows as typed stays
-    const tn = has(a[i]), cn = has(b[i]);
+    const tn = has(a[i]);
+    let cn = has(b[i]);
+    // task 224 (m75 v3): the corrected word on fewer than 3 pages counts the pages with its plural too (restraunt: 1 page
+    // "restaurant", more with "restaurants"); a word on 3 or more pages is counted as before
+    if (cn < 3 && !b[i].includes(" ")) {
+      const w = b[i], pl = /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
+      cn = docs.filter((d) => d.has(w) || d.has(pl)).length;
+    }
     out.why = `t${tn}c${cn}`;
     // task 84 (m75 v2): a common misspelling sits on a few pages too (recieve t3c6): up to 3 of 10 typed, if the
     // corrected word is on at least twice as many. Never with the corrected word on few pages (restraunt t0c1,
@@ -6624,7 +6631,7 @@ const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 // ai (v217): the top box's model answers on ct-vision's chat model, per kind (aiw = the streamed answer): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
-export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] }, mean: { mn: 0, mmiss: 0, mw: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
 const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
 export const spdHook = (result, params, pk, h, ph) => {
   const e = Math.max(0, ...((result && result.engineTimings) || []).map((t) => (t && +t.time) || 0));
@@ -6680,9 +6687,13 @@ const predSum = (o) => ({
   cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null, bRate: v.b ? Math.round((v.bOk / v.b) * 100) / 100 : null, bPred: v.b || 0, bhMean: v.bhN ? Math.round(v.bh / v.bhN) : null }])),
 });
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [quantile(v, 0.5), quantile(v, 0.9)] : v; return r; };
+// task 224: the pill row's wait. mn = real searches that waited for the meanings row's data, mmiss = how many of them
+// went on without it (the timer won), mw = ms the results waited for it [p50, p90]. Own feed field `spd.mean`.
+const meanSum = () => { const o = SPDS.mean || {}; return { mn: o.mn || 0, mmiss: o.mmiss || 0, mw: [quantile(o.mw || [], 0.5), quantile(o.mw || [], 0.9)] }; };
+export const meanWaited = (ms, missed) => { const o = SPDS.mean && typeof SPDS.mean === "object" ? SPDS.mean : (SPDS.mean = { mn: 0, mmiss: 0, mw: [] }); if (!Array.isArray(o.mw)) o.mw = []; o.mn = (o.mn || 0) + 1; if (missed) o.mmiss = (o.mmiss || 0) + 1; spdPush(o, "mw", ms); };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
 };
 // One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
@@ -7164,7 +7175,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   let oth = 0; // task 158: how many of this page's results fit no meaning (the Other pill shows when > 0)
   const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: oth ? { ...cxSend(kp), oth } : cxSend(kp) }; }), wait()]) : null;
   // (a meant search's lookup starts only now, not before the engines: the results never wait for it)
-  const meanW = kn && same ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
+  const meanW = kn && same ? Promise.race([Promise.all([vP, msP]).then(() => false), wait().then(() => true)]) : null;
   // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
   const mdP = !same ? null : Promise.race([meanDrop(q, rs, kn ? vP : null, kn ? msP : null), wait()]);
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
@@ -7179,7 +7190,10 @@ const ctResults0 = async (result, query, params, judge = query) => {
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
     await doi;
-    if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
+    if (meanW) { // v232: the meanings row's data before the results leave (rule 1)
+      const w0 = Date.now(), missed = await meanW;
+      if (!(() => { try { return probeKind(query); } catch { return ""; } })()) { meanWaited(Date.now() - w0, missed); try { ctrSave(); } catch {} } // task 224
+    }
     const md = await mdP;
     meanCut(result, md); // after the reranker's own reorder, so nothing puts them back
     if (md && md.oth) { oth = md.oth; if (result.ctKp && result.ctKp.kp) result.ctKp.kp = { ...result.ctKp.kp, oth }; }
@@ -7485,15 +7499,20 @@ export const statusSplit = (st) => {
   }
   const parts = [];
   let cur = {};
-  const put = (k, v) => {
-    const next = { ...cur, [k]: cur[k] && typeof v === "object" ? { ...cur[k], ...v } : v };
+  // task 224: an entry is cut only as a last resort: first it goes whole (up to STATUS_MAX - 400 bytes), then its own entries
+  // go one by one (nested, readers merge the parts at every level), only a long string is cut (3000 chars)
+  const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+  const deep = (a, b) => (isObj(a) && isObj(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((x) => [x, x in b ? deep(a[x], b[x]) : a[x]])) : b);
+  const wrap = (path, v) => path.reduceRight((x, key) => ({ [key]: x }), v);
+  const put = (path, v) => {
+    const k = path[0], w = wrap(path, v)[k];
+    const next = { ...cur, [k]: k in cur ? deep(cur[k], w) : w };
     if (bytes(next) <= STATUS_MAX - 100) { cur = next; return; }
-    if (Object.keys(cur).length) { parts.push(cur); cur = {}; return put(k, v); }
-    // one value too big by itself: its entries go one by one (readers merge the parts), a long string is cut
-    if (v && typeof v === "object") { for (const [kk, vv] of Object.entries(v)) put(k, { [kk]: bytes(vv) > STATUS_MAX / 2 ? JSON.stringify(vv).slice(0, 1500) : vv }); }
-    else cur = { [k]: String(v).slice(0, 1500) };
+    if (Object.keys(cur).length) { parts.push(cur); cur = {}; return put(path, v); }
+    if (isObj(v) && Object.keys(v).length) { for (const [kk, vv] of Object.entries(v)) put([...path, kk], vv); }
+    else cur = { [k]: wrap(path, typeof v === "string" ? v.slice(0, 3000) : JSON.stringify(v).slice(0, 3000))[k] };
   };
-  for (const k of rest) put(k, st[k]);
+  for (const k of rest) put([k], st[k]);
   if (Object.keys(cur).length) parts.push(cur);
   if (rest.length) core.more = rest;
   return { core: JSON.stringify(core), parts: parts.map((p, i) => JSON.stringify({ part: `${i + 1}/${parts.length}`, ver: st.ver, ...p })) };
@@ -8787,7 +8806,7 @@ export const MEAS = {};
 //   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
 //   Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
 //   would win. Public made-up searches, never Alex's.
-MEAS.m75 = { v: "v2", type: "web", e: {
+MEAS.m75 = { v: "v3", type: "web", e: {
   "recieve pakage tracking": "receive package tracking", "accomodation rome": "accommodation rome",
   "definately maybe album": "definitely maybe album", "seperate bank acount": "separate bank account",
   "restraunt near times square": "restaurant near times square", "begginer guitar chords": "beginner guitar chords",
@@ -8844,7 +8863,7 @@ export const measRun = async (search = measSearch) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]]));
-  return { v: R.v, ...(R.ver !== undefined ? { ver: R.ver, at: R.at } : {}), n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
+  return { v: R.v, gb, ...(R.ver !== undefined ? { ver: R.ver, at: R.at } : {}), n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, ...R.s };
 };
 let PRB_RUN = null;
 export const probeKick = () => {
@@ -9917,7 +9936,8 @@ export const rdOut = () => { rdLoad(); return LLP_MODELS.filter((M) => rdFull(M.
 // Each kind is run again after CX_WEEK, one that had a wrong show after CX_DAY. Saved in counters.json (key cx), by row number.
 // Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
 // CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
-const CX_V = 2, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
+const CX_V = 3, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -10164,7 +10184,9 @@ export const cxRun = async (now = Date.now) => {
       CX_ST = "run";
       const i = x.n.length, id = `${k}${i}`;
       let c = "";
-      try { c = await cxOne(k, rows[i]); down = 0; } catch (e) {
+      const t0 = Date.now();
+      if (!i) x.ms = 0;
+      try { c = await cxOne(k, rows[i]); down = 0; x.ms = (x.ms || 0) + Date.now() - t0; } catch (e) {
         CX_ERR = `${rows[i].q.slice(0, 20)}: ${String((e && e.message) || e).slice(0, 80)}`;
         // three in a row = the search is down, not these searches: none of them counts, on at the next wake
         if (++down >= 3) { CX_TRY = {}; CX_ST = "search failed"; ctrSave(); return; }
@@ -10181,7 +10203,7 @@ export const cxRun = async (now = Date.now) => {
 // the first full run, for the done-by time
 export const cxProg = () => { const ks = Object.keys(CX_SET), d = (k) => { const x = CXR.k[k]; return !x ? 0 : x.r.length ? CX_SET[k].length : x.n.length; }; return [ks.reduce((a, k) => a + d(k), 0), ks.reduce((a, k) => a + CX_SET[k].length, 0)]; };
 export const cxStatus = () => {
-  const [d, n] = cxProg(), ai = {}, none = {}, ks = {}, low = [], bad = [];
+  const [d, n] = cxProg(), ai = {}, none = {}, ks = {}, low = [], bad = [], fail = [], ms = {};
   for (const [k, rows] of Object.entries(CX_SET)) {
     const r = (CXR.k[k] || {}).r || [];
     if (!r.length) continue;
@@ -10192,9 +10214,10 @@ export const cxStatus = () => {
     for (const c of miss) { const o = none[k] || (none[k] = {}), w = c.slice(2) || "?"; o[w] = (o[w] || 0) + 1; }
     ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${miss.length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
     if (must.length && (show + other) * 2 < must.length) low.push(k);
-    r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); });
+    r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); if (rows[i] && rows[i].want && c !== "s" && c !== "x" && !c.startsWith("w:") && !c.startsWith("o:")) fail.push(`${k}: ${rows[i].q} = ${c}`); });
+    if (typeof CXR.k[k].ms === "number") ms[k] = CXR.k[k].ms;
   }
-  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, ...(CX_ERR ? { err: CX_ERR } : {}) };
+  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, fail, ms, ...(CX_ERR ? { err: CX_ERR } : {}) };
 };
 // ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? -----
 // Why: "each pill shows only its own, the rest in an Other pill" needs a margin measured on real results with the PC's

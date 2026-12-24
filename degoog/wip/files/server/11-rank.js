@@ -75,7 +75,7 @@ const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
 // ai (v217): the top box's model answers on ct-vision's chat model, per kind (aiw = the streamed answer): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
-export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] }, mean: { mn: 0, mmiss: 0, mw: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
 const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
 export const spdHook = (result, params, pk, h, ph) => {
   const e = Math.max(0, ...((result && result.engineTimings) || []).map((t) => (t && +t.time) || 0));
@@ -131,9 +131,13 @@ const predSum = (o) => ({
   cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null, bRate: v.b ? Math.round((v.bOk / v.b) * 100) / 100 : null, bPred: v.b || 0, bhMean: v.bhN ? Math.round(v.bh / v.bhN) : null }])),
 });
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [quantile(v, 0.5), quantile(v, 0.9)] : v; return r; };
+// task 224: the pill row's wait. mn = real searches that waited for the meanings row's data, mmiss = how many of them
+// went on without it (the timer won), mw = ms the results waited for it [p50, p90]. Own feed field `spd.mean`.
+const meanSum = () => { const o = SPDS.mean || {}; return { mn: o.mn || 0, mmiss: o.mmiss || 0, mw: [quantile(o.mw || [], 0.5), quantile(o.mw || [], 0.9)] }; };
+export const meanWaited = (ms, missed) => { const o = SPDS.mean && typeof SPDS.mean === "object" ? SPDS.mean : (SPDS.mean = { mn: 0, mmiss: 0, mw: [] }); if (!Array.isArray(o.mw)) o.mw = []; o.mn = (o.mn || 0) + 1; if (missed) o.mmiss = (o.mmiss || 0) + 1; spdPush(o, "mw", ms); };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
 };
 // One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
@@ -615,7 +619,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   let oth = 0; // task 158: how many of this page's results fit no meaning (the Other pill shows when > 0)
   const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: oth ? { ...cxSend(kp), oth } : cxSend(kp) }; }), wait()]) : null;
   // (a meant search's lookup starts only now, not before the engines: the results never wait for it)
-  const meanW = kn && same ? Promise.race([Promise.all([vP, msP]), wait()]) : null;
+  const meanW = kn && same ? Promise.race([Promise.all([vP, msP]).then(() => false), wait().then(() => true)]) : null;
   // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
   const mdP = !same ? null : Promise.race([meanDrop(q, rs, kn ? vP : null, kn ? msP : null), wait()]);
   // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
@@ -630,7 +634,10 @@ const ctResults0 = async (result, query, params, judge = query) => {
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
     await doi;
-    if (meanW) await meanW; // v232: the meanings row's data before the results leave (rule 1)
+    if (meanW) { // v232: the meanings row's data before the results leave (rule 1)
+      const w0 = Date.now(), missed = await meanW;
+      if (!(() => { try { return probeKind(query); } catch { return ""; } })()) { meanWaited(Date.now() - w0, missed); try { ctrSave(); } catch {} } // task 224
+    }
     const md = await mdP;
     meanCut(result, md); // after the reranker's own reorder, so nothing puts them back
     if (md && md.oth) { oth = md.oth; if (result.ctKp && result.ctKp.kp) result.ctKp.kp = { ...result.ctKp.kp, oth }; }

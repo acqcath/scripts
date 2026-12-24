@@ -282,7 +282,7 @@ test("meanings row v232: the page has no All pill, no in-card swap; the server w
   const fs = require("fs"), page = fs.readFileSync(`${__dirname}/../files/page/10-panels.js`, "utf8"), srv = fs.readFileSync(`${__dirname}/../files/server/11-rank.js`, "utf8");
   expect(page.includes("All meanings")).toBe(false);
   expect(/glanceSwap|kpSel\(/.test(page)).toBe(false);
-  expect(srv.includes("if (meanW) await meanW;")).toBe(true);
+  expect(srv.includes("if (meanW) {")).toBe(true);
   expect(/kn = pg1 \? kpQuery\(q\)/.test(srv)).toBe(true);
   expect(fs.readFileSync(`${__dirname}/../../install.ps1`, "utf8").includes("__ctPre?.(query")).toBe(true);
 });

@@ -46,15 +46,20 @@ export const statusSplit = (st) => {
   }
   const parts = [];
   let cur = {};
-  const put = (k, v) => {
-    const next = { ...cur, [k]: cur[k] && typeof v === "object" ? { ...cur[k], ...v } : v };
+  // task 224: an entry is cut only as a last resort: first it goes whole (up to STATUS_MAX - 400 bytes), then its own entries
+  // go one by one (nested, readers merge the parts at every level), only a long string is cut (3000 chars)
+  const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+  const deep = (a, b) => (isObj(a) && isObj(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((x) => [x, x in b ? deep(a[x], b[x]) : a[x]])) : b);
+  const wrap = (path, v) => path.reduceRight((x, key) => ({ [key]: x }), v);
+  const put = (path, v) => {
+    const k = path[0], w = wrap(path, v)[k];
+    const next = { ...cur, [k]: k in cur ? deep(cur[k], w) : w };
     if (bytes(next) <= STATUS_MAX - 100) { cur = next; return; }
-    if (Object.keys(cur).length) { parts.push(cur); cur = {}; return put(k, v); }
-    // one value too big by itself: its entries go one by one (readers merge the parts), a long string is cut
-    if (v && typeof v === "object") { for (const [kk, vv] of Object.entries(v)) put(k, { [kk]: bytes(vv) > STATUS_MAX / 2 ? JSON.stringify(vv).slice(0, 1500) : vv }); }
-    else cur = { [k]: String(v).slice(0, 1500) };
+    if (Object.keys(cur).length) { parts.push(cur); cur = {}; return put(path, v); }
+    if (isObj(v) && Object.keys(v).length) { for (const [kk, vv] of Object.entries(v)) put([...path, kk], vv); }
+    else cur = { [k]: wrap(path, typeof v === "string" ? v.slice(0, 3000) : JSON.stringify(v).slice(0, 3000))[k] };
   };
-  for (const k of rest) put(k, st[k]);
+  for (const k of rest) put([k], st[k]);
   if (Object.keys(cur).length) parts.push(cur);
   if (rest.length) core.more = rest;
   return { core: JSON.stringify(core), parts: parts.map((p, i) => JSON.stringify({ part: `${i + 1}/${parts.length}`, ver: st.ver, ...p })) };

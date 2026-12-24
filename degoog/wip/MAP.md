@@ -250,7 +250,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (1059 lines)
+## server/07-typo.js (1066 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -330,7 +330,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `_gspClear` :967
   - `gspWhy` :969
   - `gspBacked` :972
-  - `meantSwap` :1004
+  - `meantSwap` :1011
 
 ## server/08-vision.js (279 lines)
   - `_setVis` :6
@@ -568,7 +568,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :346
   - `aiwStatus` :353
 
-## server/11-rank.js (891 lines)
+## server/11-rank.js (898 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -586,72 +586,74 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `spdPred` :112
   - `predSum` :127
   - `spdSum` :133
-  - `spdStatus` :134
-  - `rankSample` :140
-  - `rankWait` :141
-  - `dictDrop` :145
-  - `qOnlyDrop` :158
-  - `globalThis.__ctResults` :164
-- **Video channels (v164)** :241
-  - `ytId` :249
-  - `chOf` :259
-  - `chWith` :272
-  - `chFor` :283
-- **Thin Web results look wider (v160)** :289
-  - `relaxQ` :298
-  - `aiOnTopic` :306
-  - `widen` :307
-- **Google's order leads (v153)** :337
-  - `queryIntent` :367
-  - `leadHost` :376
-  - `engPos` :377
-  - `siteName` :379
-  - `leadScore` :380
-  - `googleLead` :418
-  - `leadStatus` :432
-- **Engine health from your own searches (v152)** :434
-  - `engFailing` :440
-  - `engAdd` :441
-  - `engStatus` :455
-  - `ctResults` :461
-  - `siteOf` :473
-  - `onSite` :474
-  - `wikiSearch` :475
-  - `siteOnly` :481
-  - `minusToks` :504
-  - `minusIn` :506
-  - `minusDrop` :510
-  - `notTok` :531
-  - `notState` :533
-  - `notOf` :534
-  - `notHit` :550
-  - `notFold` :564
-  - `ctResults0` :581
-  - `meanPillOf` :657
-  - `meanDrop` :669
-  - `meanCut` :690
-  - `kpMake` :699
-  - `kpbPut` :709
-  - `kpbPend` :714
-  - `kpbOpen` :719
-  - `kpBundle` :722
-  - `_meanHs` :743
-  - `meanSeed` :744
-  - `meanTab` :746
-  - `meanSide` :760
-  - `meanKey` :761
-  - `meanFor` :762
-  - `meanQual` :780
-  - `globalThis.__ctQ` :796
-  - `globalThis.__ctPre` :799
-  - `fixWith` :820
-  - `prbPut` :832
-  - `prodBundle` :833
-  - `prodWith` :838
-  - `relBundle` :852
-  - `rankPart` :858
+  - `meanSum` :136
+  - `meanWaited` :137
+  - `spdStatus` :138
+  - `rankSample` :144
+  - `rankWait` :145
+  - `dictDrop` :149
+  - `qOnlyDrop` :162
+  - `globalThis.__ctResults` :168
+- **Video channels (v164)** :245
+  - `ytId` :253
+  - `chOf` :263
+  - `chWith` :276
+  - `chFor` :287
+- **Thin Web results look wider (v160)** :293
+  - `relaxQ` :302
+  - `aiOnTopic` :310
+  - `widen` :311
+- **Google's order leads (v153)** :341
+  - `queryIntent` :371
+  - `leadHost` :380
+  - `engPos` :381
+  - `siteName` :383
+  - `leadScore` :384
+  - `googleLead` :422
+  - `leadStatus` :436
+- **Engine health from your own searches (v152)** :438
+  - `engFailing` :444
+  - `engAdd` :445
+  - `engStatus` :459
+  - `ctResults` :465
+  - `siteOf` :477
+  - `onSite` :478
+  - `wikiSearch` :479
+  - `siteOnly` :485
+  - `minusToks` :508
+  - `minusIn` :510
+  - `minusDrop` :514
+  - `notTok` :535
+  - `notState` :537
+  - `notOf` :538
+  - `notHit` :554
+  - `notFold` :568
+  - `ctResults0` :585
+  - `meanPillOf` :664
+  - `meanDrop` :676
+  - `meanCut` :697
+  - `kpMake` :706
+  - `kpbPut` :716
+  - `kpbPend` :721
+  - `kpbOpen` :726
+  - `kpBundle` :729
+  - `_meanHs` :750
+  - `meanSeed` :751
+  - `meanTab` :753
+  - `meanSide` :767
+  - `meanKey` :768
+  - `meanFor` :769
+  - `meanQual` :787
+  - `globalThis.__ctQ` :803
+  - `globalThis.__ctPre` :806
+  - `fixWith` :827
+  - `prbPut` :839
+  - `prodBundle` :840
+  - `prodWith` :845
+  - `relBundle` :859
+  - `rankPart` :865
 
-## server/12-feed.js (161 lines)
+## server/12-feed.js (166 lines)
 - **Status feed (v106)** :2
   - `natCards` :10
   - `pluginVerStr` :11
@@ -659,18 +661,18 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusNow` :18
   - `bytes` :38
   - `statusSplit` :40
-  - `statusText` :62
-  - `statusReal` :68
-  - `FEED_KEY` :74
-  - `feedKey` :76
-  - `feedSign` :87
-  - `feedCheck` :92
-  - `ntfy` :100
-  - `statusKey` :115
-  - `statusWhen` :116
-  - `statusPush` :125
-  - `statusSoon` :158
-  - `globalThis.__ctStatusSoon` :159
+  - `statusText` :67
+  - `statusReal` :73
+  - `FEED_KEY` :79
+  - `feedKey` :81
+  - `feedSign` :92
+  - `feedCheck` :97
+  - `ntfy` :105
+  - `statusKey` :120
+  - `statusWhen` :121
+  - `statusPush` :130
+  - `statusSoon` :163
+  - `globalThis.__ctStatusSoon` :164
 
 ## server/12-routes.js (717 lines)
   - `qsWords` :7
@@ -945,21 +947,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdProg` :319
   - `rdOut` :321
 
-## server/21d-exam.js (296 lines)
-  - `cxParse` :218
-  - `_cxSet` :230
-  - `cxSnap` :231
-  - `cxPut` :232
-  - `cxOf` :233
-  - `cxWrong` :234
-  - `cxOff` :236
-  - `cxSend` :239
-  - `cxCode` :242
-  - `cxOne` :249
-  - `cxDue` :254
-  - `cxRun` :255
-  - `cxProg` :279
-  - `cxStatus` :280
+## server/21d-exam.js (300 lines)
+  - `cxParse` :219
+  - `_cxSet` :231
+  - `cxSnap` :232
+  - `cxPut` :233
+  - `cxOf` :234
+  - `cxWrong` :235
+  - `cxOff` :237
+  - `cxSend` :240
+  - `cxCode` :243
+  - `cxOne` :250
+  - `cxDue` :255
+  - `cxRun` :256
+  - `cxProg` :282
+  - `cxStatus` :283
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17

@@ -407,6 +407,22 @@ test("needs: the PC job's notes and lane starts reach only the status feed (need
   expect(srv.needsRead().at).toBe("");
 });
 
+test("status feed (task 224): probe rows, every m75 reason and the phone rows reach the feed whole, never cut at 1500 characters", async () => {
+  const srv = await import("../files/index.js");
+  const m75 = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [`search number ${i}`, `ok g:- d:search number ${i} b:t0c3:word${i}`]));
+  m75.gb = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [`s${i}`, `t${i}c${i}:wordnumber${i}`]));
+  const m165 = { fail: Array.from({ length: 30 }, (_, i) => `place: iceland ${i} = m:step ${i}`), ms: { place: 4321 } };
+  const spd = { pg: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`web|phone${i}`, { n: 9, load: [100, 200], first: [50, 90], box: [40, 80], note: "z".repeat(150) }])), mean: { mn: 5, mmiss: 1, mw: [10, 20] } };
+  const st = { ver: "v1", probe: { m75, m165 }, spd, flags: 0 };
+  const s = srv.statusSplit(st), all = [s.core, ...s.parts];
+  for (const m of all) expect(Buffer.byteLength(m)).toBeLessThanOrEqual(3900);
+  const deep = (a, b) => (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, k in b ? deep(a[k], b[k]) : a[k]])) : b);
+  let merged = {};
+  for (const m of all) { const j = JSON.parse(m); delete j.part; delete j.more; merged = deep(merged, j); }
+  expect(merged.probe).toEqual(st.probe);
+  expect(merged.spd).toEqual(st.spd);
+});
+
 test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits are read, PS string objects are plain", async () => {
   const fs2 = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
   const srv = await import("../files/index.js");

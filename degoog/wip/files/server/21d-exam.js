@@ -14,7 +14,8 @@
 // Each kind is run again after CX_WEEK, one that had a wrong show after CX_DAY. Saved in counters.json (key cx), by row number.
 // Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
 // CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
-const CX_V = 2, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
+const CX_V = 3, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -261,7 +262,9 @@ export const cxRun = async (now = Date.now) => {
       CX_ST = "run";
       const i = x.n.length, id = `${k}${i}`;
       let c = "";
-      try { c = await cxOne(k, rows[i]); down = 0; } catch (e) {
+      const t0 = Date.now();
+      if (!i) x.ms = 0;
+      try { c = await cxOne(k, rows[i]); down = 0; x.ms = (x.ms || 0) + Date.now() - t0; } catch (e) {
         CX_ERR = `${rows[i].q.slice(0, 20)}: ${String((e && e.message) || e).slice(0, 80)}`;
         // three in a row = the search is down, not these searches: none of them counts, on at the next wake
         if (++down >= 3) { CX_TRY = {}; CX_ST = "search failed"; ctrSave(); return; }
@@ -278,7 +281,7 @@ export const cxRun = async (now = Date.now) => {
 // the first full run, for the done-by time
 export const cxProg = () => { const ks = Object.keys(CX_SET), d = (k) => { const x = CXR.k[k]; return !x ? 0 : x.r.length ? CX_SET[k].length : x.n.length; }; return [ks.reduce((a, k) => a + d(k), 0), ks.reduce((a, k) => a + CX_SET[k].length, 0)]; };
 export const cxStatus = () => {
-  const [d, n] = cxProg(), ai = {}, none = {}, ks = {}, low = [], bad = [];
+  const [d, n] = cxProg(), ai = {}, none = {}, ks = {}, low = [], bad = [], fail = [], ms = {};
   for (const [k, rows] of Object.entries(CX_SET)) {
     const r = (CXR.k[k] || {}).r || [];
     if (!r.length) continue;
@@ -289,7 +292,8 @@ export const cxStatus = () => {
     for (const c of miss) { const o = none[k] || (none[k] = {}), w = c.slice(2) || "?"; o[w] = (o[w] || 0) + 1; }
     ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${miss.length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
     if (must.length && (show + other) * 2 < must.length) low.push(k);
-    r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); });
+    r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); if (rows[i] && rows[i].want && c !== "s" && c !== "x" && !c.startsWith("w:") && !c.startsWith("o:")) fail.push(`${k}: ${rows[i].q} = ${c}`); });
+    if (typeof CXR.k[k].ms === "number") ms[k] = CXR.k[k].ms;
   }
-  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, ...(CX_ERR ? { err: CX_ERR } : {}) };
+  return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, fail, ms, ...(CX_ERR ? { err: CX_ERR } : {}) };
 };

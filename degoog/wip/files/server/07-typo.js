@@ -990,7 +990,14 @@ export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
     changed++;
     if (!typedOk(a[i])) { out.why = `short:${a[i].slice(0, 20)}`; return null; }
     if (common(a[i])) { out.why = `common:${a[i].slice(0, 20)}`; return null; } // a word the web knows as typed stays
-    const tn = has(a[i]), cn = has(b[i]);
+    const tn = has(a[i]);
+    let cn = has(b[i]);
+    // task 224 (m75 v3): the corrected word on fewer than 3 pages counts the pages with its plural too (restraunt: 1 page
+    // "restaurant", more with "restaurants"); a word on 3 or more pages is counted as before
+    if (cn < 3 && !b[i].includes(" ")) {
+      const w = b[i], pl = /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
+      cn = docs.filter((d) => d.has(w) || d.has(pl)).length;
+    }
     out.why = `t${tn}c${cn}`;
     // task 84 (m75 v2): a common misspelling sits on a few pages too (recieve t3c6): up to 3 of 10 typed, if the
     // corrected word is on at least twice as many. Never with the corrected word on few pages (restraunt t0c1,

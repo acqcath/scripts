@@ -62,7 +62,7 @@ export const MEAS = {};
 //   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
 //   Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
 //   would win. Public made-up searches, never Alex's.
-MEAS.m75 = { v: "v2", type: "web", e: {
+MEAS.m75 = { v: "v3", type: "web", e: {
   "recieve pakage tracking": "receive package tracking", "accomodation rome": "accommodation rome",
   "definately maybe album": "definitely maybe album", "seperate bank acount": "separate bank account",
   "restraunt near times square": "restaurant near times square", "begginer guitar chords": "beginner guitar chords",
@@ -119,7 +119,7 @@ export const measRun = async (search = measSearch) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]]));
-  return { v: R.v, ...(R.ver !== undefined ? { ver: R.ver, at: R.at } : {}), n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
+  return { v: R.v, gb, ...(R.ver !== undefined ? { ver: R.ver, at: R.at } : {}), n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, ...R.s };
 };
 let PRB_RUN = null;
 export const probeKick = () => {

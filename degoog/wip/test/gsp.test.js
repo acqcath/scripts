@@ -63,6 +63,12 @@ test("gspBacked: Google corrects AND the results back it; a word the web knows a
   expect(S.gspBacked("sikology tracking", "sociology tracking", tc("sikology", "sociology", 2, 3), common)).toBe(null); // under 2x
   expect(S.gspBacked("sikology tracking", "sociology tracking", tc("sikology", "sociology", 4, 9), common)).toBe(null); // typed on 4: the web knows it
   expect(w("dyabeetus tracking", "diabeetus tracking", tc("dyabeetus", "diabeetus", 8, 0))).toBe("t8c0:dyabeetus");
+  // task 224 (m75 v3): the corrected word on fewer than 3 pages counts the pages with its plural too (restraunt)
+  const pl = (typed, one, many, tn) => Array.from({ length: 10 }, (_, i) => R(`page ${i} ${i < tn ? typed : ""} ${i === 9 ? one : i >= 7 ? many : ""} tracking`, "about it", `https://q${i}.example`));
+  expect(S.gspBacked("restraunt tracking", "restaurant tracking", pl("restraunt", "restaurant", "restaurants", 0), common)).toBe("restaurant tracking"); // c1 + 2 plural = 3
+  expect(w("restraunt tracking", "restaurant tracking", pl("restraunt", "restaurant", "restaurants", 0))).toBe("t0c3");
+  expect(S.gspBacked("restraunt tracking", "restaurant tracking", tc("restraunt", "restaurant", 0, 1), common)).toBe(null); // no plural pages: still refused
+  expect(S.gspBacked("dyabeetus tracking", "diabeetus tracking", pl("dyabeetus", "diabeetus", "diabeetuses", 8), common)).toBe(null); // typed on 8: refused
 });
 
 test("Startpage Web is wrapped only to read Google's correction; meantSwap switches on it with the undo line", async () => {
