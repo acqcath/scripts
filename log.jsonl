@@ -171,3 +171,4 @@
 {"t":1798152964574,"k":"pc","id":"pc","busy":false,"ver":"v471"}
 {"t":1798153253805,"k":"end","id":"224","h":"f2aa7c797b","cost":0.6064,"turns":34,"refused":[],"did":"The feed now records the pill-row wait (`spd.mean`: mn, mmiss, mw), names failing exam rows and exam time in `probe.m165` (CX_V 3), and `gspBacked` counts plural pages (\"restraunt\" now switches). Feed strings and nested m75/phone rows are no longer cut at 1500 characters.","more":[],"say":[],"out":"done","v":"v472","pr":1179,"worked":true,"min":11.2,"est":30}
 {"t":1798153257638,"k":"pc","id":"pc","busy":false,"ver":"v472"}
+{"t":1798153257638,"k":"start","id":"226","h":"b100c8b50a","m":"opus"}
