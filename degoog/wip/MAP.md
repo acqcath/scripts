@@ -1388,7 +1388,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltVal` :27
   - `fltFill` :29
 
-## page/09l-snippet.js (290 lines)
+## page/09l-snippet.js (293 lines)
   - `glHead` :6
   - `glVal` :17
   - `glKV` :18
@@ -1398,16 +1398,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glSum` :46
   - `snipBody` :47
   - `infoTop` :108
-  - `snipFit` :147
-  - `moreLines` :187
-  - `moreWords` :204
-  - `snipMore` :205
-  - `litNorm` :228
-  - `litFind` :229
-  - `litKey` :239
-  - `litUrls` :240
-  - `litUp` :245
-  - `aiOpen` :285
+  - `snipFit` :150
+  - `moreLines` :190
+  - `moreWords` :207
+  - `snipMore` :208
+  - `litNorm` :231
+  - `litFind` :232
+  - `litKey` :242
+  - `litUrls` :243
+  - `litUp` :248
+  - `aiOpen` :288
 
 ## page/09m-ai-answer.js (294 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
@@ -1452,7 +1452,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing** :67
   - `factCard` :72
 
-## page/10-panels.js (430 lines)
+## page/10-panels.js (433 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :68
@@ -1473,15 +1473,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glanceOn` :216
   - `cardWhy` :223
   - `kpPass` :224
-  - `vsSide` :293
-  - `vsProd` :297
-  - `vsPass` :302
-  - `prodAbout` :323
-  - `prodCard` :335
-  - `picPk` :336
-  - `prodEarly` :338
-  - `productPass` :346
-  - `sideRow` :394
+  - `vsSide` :296
+  - `vsProd` :300
+  - `vsPass` :305
+  - `prodAbout` :326
+  - `prodCard` :338
+  - `picPk` :339
+  - `prodEarly` :341
+  - `productPass` :349
+  - `sideRow` :397
 
 ## page/11-init.js (212 lines)
   - `tabKind` :2
