@@ -11,7 +11,7 @@ const shapeAsk = (g, key) => {
     if (AIS.key !== key) return;
     const a = j && j.a, box = [...g.children].find((c) => c.classList.contains("ct-ai"));
     if (!a || !box) return back();
-    box.querySelector(".ct-ai-label").replaceChildren(mk("span", "ct-ai-star", "✦"), ` AI summary · ${SHAPE_NAME[a.k] || ""}`);
+    box.setAttribute("aria-label", `AI answer · ${SHAPE_NAME[a.k] || ""}`); // task 220: the heading stays "✦ AI answer"
     box.querySelector(".ct-ai-text").append(shapeBody(a, rs));
     box.classList.add("ct-shaped");
     const tx = box.querySelector(".ct-ai-text");

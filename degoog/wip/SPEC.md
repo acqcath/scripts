@@ -141,7 +141,7 @@ The boards for the card, the meanings row and the AI answer were approved: "Appr
   shown is never replaced and never moves. A meaning tap is yours and isn't held to it.
 
 ### Size and loading
-"shoudlnt they all bethe same size or nah" -> no: as tall as what it holds; same width, 24 px grid, same spots for name, action and ✦;
+"shoudlnt they all bethe same size or nah" -> no: as tall as what it holds; same width, 24 px grid, same spots for name, action and the follow-up field;
 the same kind always the same height (same fields).
 "why does the snippet format allow blank space"
 - Exactly as tall as what it holds (up to 6 lines closed; your tap opens the rest). No minimum height, no padding to a size.
@@ -156,7 +156,7 @@ the same kind always the same height (same fields).
 - "remember  the info should be stuff that is not too in depth just stuff that i actually want to know from surface level scan that way if i want to do more reserach i can look at other websites. insetad include the most important info at a glance for a quick search"
 - It is a wiki card about the thing, identical whatever the wording: "i dont think the asked value should be the eadline. thesnippet should be the same no matter what. its basiaclly like a wiki card remmber that". The field the search asks
   for is only highlighted, cleanly; rows and order never change: "i think b makes sense but only because of the highlight. i think in principel it should be the same exact card no priority in order. simply highlighted clenly."
-- Name line = name · kind (body size, semibold: "idk if the big font really is doing it for me for the snippet"), one action + ✦ at the right; one-line description
+- Name line = name · kind (body size, semibold: "idk if the big font really is doing it for me for the snippet"), one action at the right; one-line description
   (Wikidata's description made short, "Song by George Harrison"); facts in aligned label/value pairs (labels capitalized, filler
   words like "currently" out of values; 2 columns on PC when short, 1 on phone). A fact whose value is already in the name line
   is dropped. No header label ("At a glance", "From ..."; screen readers keep it), no Wikipedia paragraph, no summary that only
@@ -173,9 +173,15 @@ the same kind always the same height (same fields).
   not already shown and a shown result says it. At most 3, only whole empty lines.
 - "yes i like 2, but compare with s/m/l and pick best option. explain 3 better. agree with 4 but some formats should prolly always have a certain action. idk u figure it out. i always prioritize consisteny and sensibility, u oughta figure out how to determine that. im not  so sure about 5 if worth. i like taps, great ideas keep coming up with creative ideas like this. idk about 7 i feel like theres a better way to go about this, like revise how u look up info somehow, im not exaclty sure ur doing the best thing for the snippets, but i really like the idea of always having a snippet to reduce work the user has to do, so ifgure out how to achieve this goal if possible, ur option is more of a give up option which is practical and we should implement if we cannopt achieve our goal, basically try to achieve our goal but always see if its practical and if not then do a practical option that gives up like u just stated."
   Taps: tap a fact = its result lights up below (scroll to it; a best-X row = every result naming it); long-press a fact = copy;
-  ✦ = the AI answer about the thing in place (back arrow, the box keeps its spot); keep inventing tap ideas. Actions: one fixed
+  nothing opens on a tap of the box itself; keep inventing tap ideas. Actions: one fixed
   action per kind in the same spot, only where one next step dominates (song: Lyrics); kinds with no dominant next step (person,
   concept, contested) never get one. Long names wrap to 2 lines, then "· kind" goes; never "…".
+- Ask a follow-up (task 220, 2026-12-23, drawing D: https://claude.ai/artifact/4NatyPb8ZmN1gxyeiidonL top row): "what if like c, but it just has follow up button instead of ai. but then when its ai ts kinda same size but its like gemini and shows instnatly its ai insetad of a fact being ther"; "i dont like its like after u tap or some bs like that"; "yes i love d".
+  No switch between facts and AI anywhere (no ✦ AI / Info / Snippet pill, no ✦ with a back arrow). Every facts box (text card,
+  picture card, glance card) is one box, #28293a (--bg-light 55% over --bg), 18 px corners, 16 px padding; 12 px under the facts
+  the AI box's own "Ask a follow-up" field (44 px). Nothing opens on a tap and no AI text is written until something is asked. A
+  question puts itself and its answer (a blue ✦ before it) under the facts over a thin line, the field under that; the facts stay
+  where they are. The answer uses the card's facts plus the top results. Drawing: facts 232 px; no padding to force any height.
 - Scan first: every element makes the information faster to read, inside the type scale (no oversized numbers except a category
   card's value), one action per box, everything on the 24 px grid, no nested boxes. Ratings as "4.6 ★", steps with grey numbers,
   kind labels never split across lines.
@@ -202,7 +208,8 @@ The familiar Google/Apple layout: flat card, 18 px corners, 16 px padding, theme
 "2026 · R · 2 h 53 min" then the director; album: "Album · 2024 · 11 songs" then the artist; place: what it is, then Open until, in
 green). Film scores under that as plain 19 px numbers with 12 px names. Two pill buttons 44 px high, the first filled blue (film
 Watch + Trailer; album Spotify + Apple Music; place Directions + Call). Film/show: a row of 4 round 60 px cast photos, name and
-role. Tapping the card slides a sheet up over the dimmed page with the other facts. No plot paragraph, no stat tiles. A kind gets
+role. Under it the "Ask a follow-up" field (task 220); a tap on the field, its text or its button never opens the sheet.
+Tapping the rest of the card slides a sheet up over the dimmed page with the other facts. No plot paragraph, no stat tiles. A kind gets
 it once the PC's picture probe finds a right picture for >= 60% of its fixed searches; the rest keep the plain card.
 
 ## 6. The AI answer
@@ -211,6 +218,10 @@ it once the PC's picture probe finds a right picture for >= 60% of its fixed sea
   who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8
   numbered lines. Then the follow-up field. Text past the size = Show more on your tap; it never closes or grows by itself.
   Compare uses the compare rows, not a size.
+- Says it is AI at once (task 220, "its like gemini and shows instnatly its ai insetad of a fact being ther"; replaces v285's "no
+  label"): the heading "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px) above the text, on a blue-tinted box (link blue mixed
+  into the facts box colour, #293149 in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
+  there while the answer loads, so nothing moves. Plain and shaped answers alike; a facts search never turns into this box.
 - Roomy, Gemini-like or better: "i like designs tho. make sure it aint cramped tho and the box has good design qualities and it shoudld feel like gemini, possibly better than it"
 - Sourced, invisibly: "i dont understand the w's or b's and h's in the ai thing. literally do not cite your sources, just have sources. idont care to see them." / "also i dont care to see the sources fior the ai shit. just have sources." / "No source line or result counts".
   Every sentence is checked against the results before it shows (names and numbers must appear in the results; a sentence that

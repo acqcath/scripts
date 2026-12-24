@@ -55,8 +55,9 @@ const picCard = (g, a, res = picRes()) => {
     for (const c of cast) { const m = mk("div", "ct-pc-cm"), f = mk("div", "ct-pc-face"); if (picSrcOk(c.p)) f.append(picImg(c.p, "")); m.append(f, mk("div", "ct-pc-cn", c.n)); if (c.r) m.append(mk("div", "ct-pc-cr", c.r)); row.append(m); }
     box.append(row);
   }
+  box.append(factsAsk(g)); // task 220: "Ask a follow-up" under the facts (it never opens the sheet)
   box.tabIndex = 0; box.setAttribute("role", "button"); box.setAttribute("aria-label", `${g.name}: more about it`);
-  const go = (e) => { if (e.target.closest("a, button")) return; picSheet(g, rest); };
+  const go = (e) => { if (e.target.closest("a, button, .ct-fa")) return; picSheet(g, rest); };
   box.addEventListener("click", go);
   box.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === box) { e.preventDefault(); picSheet(g, rest); } });
   box._ans = a;

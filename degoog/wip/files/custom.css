@@ -760,22 +760,16 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-lines, 6); line-clamp: var(--ct-lines, 6); }
 .ct-ans-title:hover { text-decoration: underline; }
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
-   122 px), so the snippet, the "random letters" note, the ✦ AI switch and its loading lines never move anything. The
-   source line is one line (…) beside the switch. A tap on the AI's clamped text opens the rest (user action only). */
+   122 px), so the snippet, the "random letters" note and its loading lines never move anything. No source line
+   (v187). A tap on the clamped text opens the rest (user action only). Task 220: no switch to the AI. */
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip { max-height: none !important; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
-.ct-snip-aion:not(.ct-snip-load) .ct-snip.ct-clamp { cursor: pointer; }
 .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; }
 .ct-snip .ct-ai-line { flex: none; margin: 7px 0; } /* one waiting line = one 24 px text line */
-/* v178 ⚑ (a tap on its edge missed it): one width for every label (✦ AI / Info / Snippet / Hide AI), so it never
-   moves under the finger, and an 8px hit area around it on every pointer */
-.ct-snip-ai { position: relative; box-sizing: border-box; min-width: 84px; text-align: center; flex: none; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: var(--bg-light); color: var(--text-primary); font-size: 13px; line-height: 28px; cursor: pointer; white-space: nowrap; }
-.ct-snip-ai[aria-pressed="true"] { color: var(--text-link); }
-.ct-snip-ai::after { content: ""; position: absolute; inset: -8px; }
 /* v404: quick repeat taps on the answer boxes' controls are taps, never a double-tap zoom that eats the click (iOS) */
-.ct-snip-ai, .ct-aiw button, .ct-aiw input, #at-a-glance button { touch-action: manipulation; }
+.ct-aiw button, .ct-aiw input, #at-a-glance button, #at-a-glance input { touch-action: manipulation; }
 .ct-info-n { font-weight: 600; text-decoration: none; }
 .ct-info-k { color: var(--text-secondary); }
 /* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
@@ -1081,7 +1075,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-kp-type { margin-top: 1px; font-size: 13px; line-height: 18px; color: var(--text-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* Glance card (v104): name, muted what-it-is, label (muted) + value (bold) rows, one action + the source on the
    right; the same at the top of the results on phone and PC */
-.ct-glance { padding: 12px 16px; border: 1px solid var(--border-light, rgba(127,127,127,.25)); border-radius: 12px; }
+.ct-glance { margin-bottom: 12px; }
 .ct-gl-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 8px 0 0; padding: 0; font-size: 14px; line-height: 20px; }
 .ct-gl-f { display: contents; }
 .ct-gl-f dt { color: var(--text-secondary); display: flex; align-items: center; }
@@ -1142,34 +1136,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }
 /* the glance card's meanings (v135): the same chips, one swipe row under the facts */
 .ct-mean .ct-mean-a[aria-busy] { opacity: .6; }
-/* Ask AI in the glance card (v140): the button sits with the action; answers stack above one text box */
-.ct-gl-ask { margin: 0; background: none; font-family: inherit; cursor: pointer; }
-.ct-gl-log:empty { display: none; }
-.ct-gl-log { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-.ct-gl-qq { font-size: 13px; line-height: 18px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.ct-gl-qt { font-size: 15px; line-height: 22px; color: var(--text-primary); overflow-wrap: anywhere; text-wrap-style: pretty; }
-.ct-gl-qa[aria-busy] .ct-gl-qt { display: flex; flex-direction: column; justify-content: space-around; height: 44px; }
-.ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 60%; }
-.ct-gl-askf { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-/* ✦ in place (Round 2 rule 13, task 41): the card body swaps to the AI answer; name line and spot stay */
-.ct-gl-aiv { display: none; }
-.ct-glance.ct-gl-ai > .ct-gl-aiv { display: block; }
-.ct-glance.ct-gl-ai > .ct-gl-facts, .ct-glance.ct-gl-ai > .ct-gl-foot, .ct-glance.ct-gl-ai > .ct-mean { display: none; }
-.ct-gl-aitop { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
-.ct-gl-back { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 0 0 -8px; padding: 0; border: 0; border-radius: 18px; background: none; color: var(--text-primary); cursor: pointer; }
-.ct-gl-back:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
-.ct-gl-back .ct-gl-ic { width: 20px; height: 20px; margin: 0; }
-@media (pointer: coarse) { .ct-gl-back { width: 44px; height: 44px; } }
-.ct-gl-aiv .ct-gl-log { margin-top: 4px; }
-.ct-gl-aiv .ct-gl-qa:first-child .ct-gl-qt:not(.ct-gl-open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt { display: flex; height: 66px; -webkit-line-clamp: none; }
-.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(2) { width: 100%; }
-.ct-gl-aiv .ct-gl-qa[aria-busy] .ct-gl-qt .ct-ai-line:nth-of-type(3) { width: 60%; }
-.ct-gl-more { margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; line-height: 20px; color: var(--text-link); cursor: pointer; }
-.ct-gl-in { flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; background: none; color: var(--text-primary); font: inherit; font-size: 16px; }
-.ct-gl-in:focus-visible { outline: 2px solid var(--text-link); outline-offset: 1px; }
-.ct-gl-send { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-light, rgba(127,127,127,.12)); color: var(--text-link); font-size: 18px; line-height: 36px; cursor: pointer; }
-@media (pointer: coarse) { .ct-gl-in { height: 44px; border-radius: 22px; } .ct-gl-send { width: 44px; height: 44px; line-height: 44px; } }
 .ct-mean-a:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
 .ct-mean-cur { color: var(--text-primary) !important; border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
@@ -1314,7 +1280,7 @@ img.ct-ld { opacity: 0 !important; }
 @media (pointer: coarse) { .ct-vstack::after { content: ""; position: absolute; inset: -10px; } }
 
 /* v187 ⚑ (the user: the quote "sucks", 3 lines is too few, no source needed: "like a wiki card"): the top box is
-   176 px (label row 28 with the ✦ AI switch at its right + 4 + six lines 144), the AI spot the same 176 px; no
+   176 px (label row 28 + 4 + six lines 144), the AI spot the same 176 px; no
    source footer */
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-label { display: flex; align-items: center; gap: 12px; height: 28px; line-height: 28px; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; text-overflow: ellipsis; }
@@ -1328,16 +1294,14 @@ img.ct-ld { opacity: 0 !important; }
    Hierarchy: only result titles are link blue; the top box's name, fact values, meaning chips and related searches are
    plain text in the page's own colours; visited titles a quieter lavender (--text-link-visited, top of this file). */
 /* Top box: no header ("does it really need to say at a glance every time"): the label stays for screen readers only;
-   the ✦ AI switch sits at the top right, the first line flows around it (a float the size of the switch), and the box
+   a kind's action pill and service icons sit at the top right, the first line flows around them (a float their size), and the box
    loses the label row's 24 px (152 px: six lines + 8; the AI spot moves its ⌄ up beside its label to match) */
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-label { position: absolute; top: 0; right: 0; z-index: 1; height: 24px; line-height: 24px; gap: 0; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#at-a-glance > .ct-ans .ct-snip-ai { height: 24px; line-height: 24px; min-width: 72px; padding: 0 10px; border-radius: 12px; font-size: 12px; color: var(--text-secondary); }
-#at-a-glance > .ct-ans .ct-snip-ai[aria-pressed="true"] { color: var(--text-primary); }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; min-height: 24px; }
-#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: calc(84px + var(--ct-xw, 0px)); height: 24px; }
-/* v288 (task 24): a kind's action pill (song: Lyrics ↗) left of the switch; the first line's float makes room for both */
+#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: var(--ct-xw, 0px); height: 24px; }
+/* v288 (task 24): a kind's action pill (song: Lyrics ↗) at the top right; the first line's float makes room for it */
 #at-a-glance > .ct-ans .ct-ans-act { position: relative; box-sizing: border-box; flex: none; display: inline-block; height: 24px; line-height: 24px; margin: 0 6px 0 0; padding: 0 10px; border-radius: 12px; background: var(--bg-light); font-size: var(--ct-m, 12px); white-space: nowrap; text-decoration: none !important; color: var(--text-secondary) !important; }
 #at-a-glance > .ct-ans .ct-ans-act::after { content: ""; position: absolute; inset: -8px -3px; }
 /* task 85: Listen / Watch service icons (favicons from the results), 24 px, 6 px apart */
@@ -1345,9 +1309,9 @@ img.ct-ld { opacity: 0 !important; }
 #at-a-glance > .ct-ans .ct-ans-svc img { width: 14px; height: 14px; }
 #at-a-glance > .ct-ans .ct-ans-svc::after { content: ""; position: absolute; inset: -8px -3px; }
 #at-a-glance > .ct-ans .ct-ans-act:hover { color: var(--text-primary) !important; }
-#at-a-glance > .ct-ans.ct-has-act:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { width: calc(168px + var(--ct-xw, 0px)); }
-#at-a-glance > .ct-ans.ct-has-act.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: calc(180px + var(--ct-xw, 0px)); }
-#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: calc(96px + var(--ct-xw, 0px)); }
+#at-a-glance > .ct-ans.ct-has-act:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { width: calc(84px + var(--ct-xw, 0px)); }
+#at-a-glance > .ct-ans.ct-has-act.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: calc(96px + var(--ct-xw, 0px)); }
+#at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: var(--ct-xw, 0px); }
 .ct-tb-pic { clear: right; margin-top: 0; }
 .ct-snip .ct-ai-star { color: var(--text-secondary); }
 /* the name reads as the box's title (plain text, a link only on hover), the what-it-is line quieter */
@@ -1422,7 +1386,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-fs { line-height: var(--ct-desc-lh-phone) !important; }
 @media (min-width: 768px) { .ct-fs { line-height: 22px !important; } }
 /* meta */
-.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
+.ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, .ct-gl-src { font-size: var(--ct-m) !important; }
 
 /* ===== The AI answer box (v282, NEXT task 42; SPEC.md AI answer) =====
    Gemini-like or better, roomy (Alex: "make sure it aint cramped"): 16 px text on 26 px lines, 10 px between
@@ -1431,21 +1395,18 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
    Hide AI, no sources shown. New words fade in one after another as the answer streams. */
 #at-a-glance > .ct-ans.ct-aiw-on { height: auto; overflow: visible; }
 #at-a-glance > .ct-ans.ct-aiw-on > .ct-snip { display: none; }
-/* v404 (⚑ 1797711609111): switched back to the card = the AI box goes with it (it stayed drawn under the card) */
+/* a card that is not the AI answer never shows an AI box (task 220: no switch) */
 #at-a-glance > .ct-ans:not(.ct-aiw-on) > .ct-aiw { display: none; }
 #at-a-glance > .ct-ans.ct-aiw-on[data-kind="nosnip"] > .ct-ans-label { display: none; }
-.ct-aiw { box-sizing: border-box; padding: 14px 16px 8px; border-radius: 16px; background: color-mix(in srgb, var(--bg-light) 55%, transparent); color: var(--text-primary); }
+.ct-aiw { box-sizing: border-box; padding: 16px; border-radius: 18px; background: var(--ct-ai-box); color: var(--text-primary); }
 .ct-aiw-text { position: relative; font-size: 16px; line-height: 26px; min-height: calc(var(--ct-aiw-lines, 5) * 26px); max-height: calc(var(--ct-aiw-lines, 5) * 26px); overflow: hidden; overflow-wrap: anywhere; }
 .ct-aiw.ct-aiw-fit .ct-aiw-text { min-height: 26px; }
 .ct-aiw.ct-aiw-open .ct-aiw-text { max-height: none; }
-.ct-ans:not([data-kind="nosnip"]) > .ct-aiw .ct-aiw-text::before { content: ""; float: right; width: 84px; height: 14px; }
 .ct-aiw-text.ct-aiw-wait { display: flex; flex-direction: column; }
 .ct-aiw-text.ct-aiw-wait > .ct-ai-line { flex: none; height: 10px; margin: 8px 0; }
 .ct-aiw-text.ct-aiw-wait > .ct-ai-line:last-child { width: 62%; }
 .ct-aiw-p { margin: 0 0 10px; }
 .ct-aiw-p:last-child { margin-bottom: 0; }
-.ct-aiw-text > :first-child::before { content: "\2726\00a0"; color: var(--text-secondary); }
-.ct-aiw-text > .ct-aiw-ol:first-child::before, .ct-aiw-text > .ct-aiw-ul:first-child::before { content: none; }
 .ct-aiw-ol, .ct-aiw-ul { margin: 0 0 10px; padding-left: 24px; }
 .ct-aiw-ol { list-style: decimal outside; }
 .ct-aiw-ul { list-style: disc outside; }
@@ -1550,7 +1511,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 
 /* task 175: the picture card (SPEC.md The picture card): flat, 18 px corners, 16 px padding, theme colours. Picture 104 px
    wide, 12 px corners (poster 2:3; album, place, product, person square), its frame there before the picture is. */
-#at-a-glance .ct-ans.ct-pc { margin: 16px 0 8px; padding: 16px; border-radius: 18px; background: var(--ct-tile); cursor: pointer; }
+#at-a-glance .ct-ans.ct-pc { margin: 16px 0 8px; cursor: pointer; }
 .ct-pc-main { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
 .ct-pc-pic { flex: none; width: 104px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--search-bar-bg); }
 .ct-pc-tall .ct-pc-pic { aspect-ratio: 2 / 3; }
@@ -1588,3 +1549,24 @@ a.ct-pc-name:hover { text-decoration: underline; }
 .ct-pc-f dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .ct-pc-src { display: inline-block; margin-top: 12px; font-size: 13px; color: var(--text-link); }
 @media (prefers-reduced-motion: reduce) { .ct-pc-sheet, .ct-pc-dim { transition: none; } }
+
+/* ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC.md The card, The AI answer) =====
+   One look for every facts box (text card, picture card, glance card): #28293a (--bg-light 55% over --bg), 18 px
+   corners, 16 px padding, and under the facts, 12 px down, the AI box's own "Ask a follow-up" field (44 px). What is
+   asked lands under the facts over a thin line, the field under it; nothing opens or swaps. The AI box (a search
+   with no good card) is the same box tinted blue (#293149-ish: link blue mixed in) with "✦ AI answer" on top from its
+   loading lines on, so nothing moves. Neither is padded to the other's height. */
+html:root { --ct-fact-box: color-mix(in srgb, var(--bg-light) 55%, var(--bg)); --ct-ai-box: color-mix(in srgb, var(--text-link) 8%, var(--ct-fact-box)); }
+#at-a-glance > .ct-ans[data-kind="info"]:not(.ct-aiw-on), #at-a-glance .ct-ans.ct-pc, .ct-glance { box-sizing: border-box; padding: 16px; border: 0; border-radius: 18px; background: var(--ct-fact-box); }
+#at-a-glance > .ct-ans[data-kind="info"]:not(.ct-aiw-on) > .ct-ans-label { top: 16px; right: 16px; }
+.ct-fa { margin-top: 12px; cursor: default; }
+.ct-fa > .ct-aiw-ask { margin-top: 0; }
+.ct-fa-log:empty { display: none; }
+.ct-fa-log { margin-bottom: 12px; }
+.ct-fa-turn { color: var(--text-primary); overflow-wrap: anywhere; }
+.ct-fa-a > .ct-aiw-p:first-child::before { content: "º6 a0"; color: var(--text-link); }
+.ct-fa-a > .ct-aiw-err:first-child::before { content: none; }
+.ct-aiw-h { display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 0 8px; font-size: 15px; line-height: 24px; font-weight: 600; color: var(--text-link); }
+.ct-aiw-star { font-size: 20px; line-height: 24px; font-weight: 400; }
+#at-a-glance > .ct-ai[data-mode="shape"] { box-sizing: border-box; height: 190px; padding: 16px; border-radius: 18px; background: var(--ct-ai-box); }
+#at-a-glance > .ct-ai[data-mode="shape"].ct-ai-open { height: auto; }

@@ -373,8 +373,10 @@ async function sameness(p, load, width, slow, page2, oneWay) {
         if (!g) return null;
         const boxes = [...g.children].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
         if (!boxes.length) return null;
-        // task 175: the picture card's 16 px padding is its designed frame (SPEC.md The picture card), not blank space
-        const bottom = Math.max(...[...g.children].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect().bottom - (e.matches(".ct-pc") ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0)));
+        // task 175 / task 220: a box's 16 px padding is its designed frame (SPEC.md The picture card, The card: Ask a
+        // follow-up, The AI answer), not blank space: the top box's own and that of the AI box at its end
+        const frame = (e) => { let p = 0; for (let x = e; x; x = x.lastElementChild) { p += parseFloat(getComputedStyle(x).paddingBottom) || 0; if (!x.matches(".ct-ai, .ct-ans")) break; } return p; };
+        const bottom = Math.max(...[...g.children].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect().bottom - frame(e)));
         let end = 0;
         const rg = document.createRange();
         for (const e of g.querySelectorAll("*")) {

@@ -1,5 +1,5 @@
-// clean-titles v464
-const CT_VER = "v464";
+// clean-titles v465
+const CT_VER = "v465";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6618,10 +6618,8 @@ const AIS = { key: "", open: false, shape: undefined, asked: false };
 const aiBox = (shape) => {
   const box = mk("div", "ct-ai");
   box.dataset.mode = shape ? "shape" : "aiw";
-  if (!shape) { box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); return box; } // no label (v285)
-  const label = mk("div", "ct-ai-label");
-  label.append(mk("span", "ct-ai-star", "✦"), " AI summary");
-  box.append(label);
+  if (!shape) { box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); return box; } // its heading is the answer box's own (aiwHead, task 220)
+  box.append(aiwHead()); // task 220 (replaces v285's "no label"): "✦ AI answer" from the loading lines on
   const text = mk("div", "ct-ai-text");
   text.append(...waitLines(SLOT_LINES));
   const more = mk("button", "ct-ai-more", "Show more"); // task 139 (a): one quiet "Show more ⌄" like every other more control
@@ -6665,7 +6663,7 @@ const shapeAsk = (g, key) => {
     if (AIS.key !== key) return;
     const a = j && j.a, box = [...g.children].find((c) => c.classList.contains("ct-ai"));
     if (!a || !box) return back();
-    box.querySelector(".ct-ai-label").replaceChildren(mk("span", "ct-ai-star", "✦"), ` AI summary · ${SHAPE_NAME[a.k] || ""}`);
+    box.setAttribute("aria-label", `AI answer · ${SHAPE_NAME[a.k] || ""}`); // task 220: the heading stays "✦ AI answer"
     box.querySelector(".ct-ai-text").append(shapeBody(a, rs));
     box.classList.add("ct-shaped");
     const tx = box.querySelector(".ct-ai-text");
@@ -6712,27 +6710,25 @@ const ansCard = (a) => {
     // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
     // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
     // size in every case (label, three lines, one footer line: exactly the AI spot's 122 px), so the snippet, the
-    // "random letters" note, the AI switch and its loading lines never move anything.
+    // "random letters" note and its loading lines never move anything.
     const tx = mk("div", "ct-ans-text ct-snip");
     snipBody(tx, a);
     box.append(tx);
-    // v187 ⚑ (the user: "i dont think we need a source at all ... like a wiki card"): no source footer; the switch
-    // sits at the right of the label row and the text gets that space (six lines)
-    // ✦ AI: the same spot answered by the AI instead (v161 ⚑: "there should always be an option to switch snippet to
-    // ai"); tap again for the snippet. Kept per search for this tab.
-    // v165 ⚑: always there, also with ai-summary's own panel off (this plugin's AI needs only its model); with no model
-    // the tap says so in the card instead of the button going missing
-    // v288 (task 24): a kind's fixed action (song: Lyrics, CT.songAct) sits left of the switch, same pill; the first
-    // line's float widens to match (ct-ans-act), so no line moves and the card keeps its rows and height
+    // v187 ⚑ (the user: "i dont think we need a source at all ... like a wiki card"): no source footer.
+    // Task 220 (Alex 2026-12-23, "yes i love d"): no switch to the AI any more; the facts box ends in "Ask a follow-up"
+    // (factsAsk, page/09m) and the AI writes nothing for it until something is asked. A search with no card (nosnip)
+    // is the AI answer box itself (aiwOn, its "✦ AI answer" heading).
+    // v288 (task 24): a kind's fixed action (song: Lyrics, CT.songAct) sits at the top right as a pill; the first
+    // line's float makes room for it (ct-ans-act), so no line moves and the card keeps its rows and height
     if (a.kind === "info" && a.g && a.g.act && a.g.act.fix && /^https?:\/\//.test(a.g.act.u)) { const l = mk("a", "ct-ans-act", `${a.g.act.t} ↗`); l.href = a.g.act.u; l.rel = "noopener"; label.append(l); box.classList.add("ct-has-act"); }
-    // task 85 (Round 5): Listen (song) / Watch (film) service icons from the results sit left of the pill and switch;
+    // task 85 (Round 5): Listen (song) / Watch (film) service icons from the results sit at the top right too;
     // --ct-xw adds their width to the first line's float, so no line moves
     if (a.kind === "info" && a.g && a.g.svc && a.g.svc.length) {
       const verb = a.g.kind === "film" ? "Watch" : "Listen";
       for (const v of a.g.svc) { const l = mk("a", "ct-ans-svc"); l.href = v.u; l.rel = "noopener"; l.title = `${verb} on ${v.t}`; l.setAttribute("aria-label", `${verb} on ${v.t}`); const im = mk("img"); im.alt = ""; im.src = v.f; im.onerror = () => { im.remove(); l.textContent = v.t[0]; }; if (v.f) l.append(im); else l.textContent = v.t[0]; label.append(l); }
       box.style.setProperty("--ct-xw", `${a.g.svc.length * 30}px`);
     }
-    { const k = mk("button", "ct-snip-ai", "✦ AI"); k.type = "button"; k.setAttribute("aria-pressed", "false"); label.append(k); }
+    if (a.kind === "info") box.append(factsAsk(a));
     box._ans = a;
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind === "wx") wxBody(box, label, a);
@@ -7534,7 +7530,7 @@ const infoTop = (g, kind, tapped) => {
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   // task 175: the picture card for a kind whose pictures passed the probe, only in the pass that draws the results
   // (its room is there before paint; late data or a tap keeps today's card in the room already on screen)
-  const pic = !tapped && drawnFor !== searchId() && CT.picOn(g.kind, g.pk) && snipAIWas(curQ().trim().toLowerCase()) !== true;
+  const pic = !tapped && drawnFor !== searchId() && CT.picOn(g.kind, g.pk);
   const card = pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
@@ -7543,7 +7539,6 @@ const infoTop = (g, kind, tapped) => {
   seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
-  if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
   spdMark("box");
   return true;
 };
@@ -7606,7 +7601,7 @@ const moreLines = (box) => {
 };
 const moreWords = (t) => CT.txtWords(t).join(" ");
 const snipMore = (tx, box) => {
-  if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.kind !== "info") return;
+  if (!box || box.classList.contains("ct-aiw-on") || box.classList.contains("ct-snip-open") || box.dataset.kind !== "info") return;
   const rows = moreLines(box);
   if (!rows.length) return;
   const lh = parseFloat(getComputedStyle(tx).lineHeight) || 24, top = tx.getBoundingClientRect().top;
@@ -7683,35 +7678,18 @@ document.addEventListener("touchend", (e) => {
   if (at < 0 || !nx || nx.tagName !== "A") return;
   swDone = true; nx.scrollIntoView({ block: "nearest", inline: "center" }); nx.click();
 }, { passive: true });
-// The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
-// spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
-// to the three lines; a tap on the text opens the rest. The choice is kept per search for this tab (ct-snipai).
-const SUMC = new Map();
-// Per search: true = AI chosen, false = snippet chosen (a search with no snippet starts on the AI: v165)
-const snipAIKeep = (q, on) => { try { const m = JSON.parse(sessionStorage.getItem("ct-snipai2") || "[]").filter((x) => x[0] !== q); m.push([q, !!on]); sessionStorage.setItem("ct-snipai2", JSON.stringify(m.slice(-50))); } catch {} };
-const snipAIWas = (q) => { try { const x = JSON.parse(sessionStorage.getItem("ct-snipai2") || "[]").find((y) => y[0] === q); return x ? x[1] : undefined; } catch { return undefined; } };
-const snipAI = (box, on) => {
-  const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
-  if (!a || !tx || !lab || !b) return;
-  const q = curQ().trim().toLowerCase();
+// A search with no card: the box is the AI answer itself (v282, task 42: the same streamed box as the AI spot, with
+// its "✦ AI answer" heading from the first paint, task 220). There is no way back to facts or a snippet (task 220).
+const aiOpen = (box) => {
   box.classList.remove("ct-snip-open", "ct-snip-load", "ct-gl-wait");
-  b.setAttribute("aria-pressed", on ? "true" : "false");
-  if (!on) {
-    box.classList.remove("ct-snip-aion", "ct-aiw-on"); snipAIKeep(q, false);
-    lab.textContent = a.label; b.textContent = "✦ AI";
-    snipBody(tx, a); snipFit(tx); return;
-  }
-  // v282 (task 42, ⚑ 1796849603089: the switch tapped 8 times in 9 s looking for the Gemini-like answer): the switch
-  // opens the same streamed AI answer box as a search with no card, never a short snippet of its own
-  box.classList.add("ct-snip-aion"); if (a.kind !== "nosnip") snipAIKeep(q, true);
-  lab.textContent = "AI answer"; b.textContent = a.kind === "info" ? "Info" : "Snippet";
   setLines(box, 0);
   aiwOn(box);
 };
 // ----- page/09m-ai-answer.js: the streamed AI answer box, follow-up, the answer boxes' taps -----
 // ===== The AI answer box (v282, NEXT task 42; SPEC.md AI answer) =====
 // Like Gemini's overview, or better (Alex 2026-12-10): roomy (16 px text on 26 px lines, paragraph space, padding), a
-// few short paragraphs, "- " bullets or numbered steps, no label, no "Hide AI", no sources shown ("just have sources":
+// few short paragraphs, "- " bullets or numbered steps, the heading "✦ AI answer" (task 220, Alex 2026-12-23: "like
+// gemini and shows instnatly its ai"; there from the loading lines on, so nothing moves), no "Hide AI", no sources shown ("just have sources":
 // the server checks every sentence against the results before it is sent). Its size comes from the search words
 // (core aiSize: Short 2 / Medium 5 / Steps 8 lines), reserved at first paint with loading lines, so text arriving never
 // moves the results; text past it = "Show more" (your tap); a shorter answer closes the rest once it is complete (no
@@ -7798,6 +7776,18 @@ const aiwFit = (w) => {
   const v = `${Math.max(0, Math.round(cut))}px`;
   if (tx.style.getPropertyValue("--ct-aiw-cut") !== v) tx.style.setProperty("--ct-aiw-cut", v);
 };
+// task 220: the AI box says it is AI at once: "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px), never a small ✦
+// before the first word
+const aiwHead = () => { const h = mk("div", "ct-aiw-h"); h.append(mk("span", "ct-aiw-star", "✦"), "AI answer"); return h; };
+const askForm = (label) => {
+  const ask = mk("form", "ct-aiw-ask");
+  const inp = mk("input", "ct-aiw-in");
+  inp.type = "text"; inp.placeholder = "Ask a follow-up"; inp.setAttribute("aria-label", label); inp.autocomplete = "off"; inp.maxLength = 300; inp.enterKeyHint = "send";
+  const go = mk("button", "ct-aiw-go", "↑");
+  go.type = "submit"; go.setAttribute("aria-label", "Ask");
+  ask.append(inp, go);
+  return ask;
+};
 const aiwBox = (lines) => {
   const w = mk("div", "ct-aiw");
   w.dataset.lines = String(lines);
@@ -7809,17 +7799,12 @@ const aiwBox = (lines) => {
   more.append(mk("span", "ct-chev", "⌄"));
   more.type = "button"; more.hidden = true;
   const fu = mk("div", "ct-aiw-fu");
-  const ask = mk("form", "ct-aiw-ask");
-  const inp = mk("input", "ct-aiw-in");
-  inp.type = "text"; inp.placeholder = "Ask a follow-up"; inp.setAttribute("aria-label", "Ask a follow-up"); inp.autocomplete = "off"; inp.maxLength = 300;
-  const go = mk("button", "ct-aiw-go", "↑");
-  go.type = "submit"; go.setAttribute("aria-label", "Ask");
-  ask.append(inp, go);
+  const ask = askForm("Ask a follow-up");
   // Show more lies over the faded last line (it takes no room: text arriving never moves the results), then sits under
   // the text once opened
   const body = mk("div", "ct-aiw-body");
   body.append(tx, more);
-  w.append(body, fu, ask);
+  w.append(aiwHead(), body, fu, ask);
   // a new width (phone turned, page reflowed) or a late font changes what fits: Show more and the fade follow
   if (typeof ResizeObserver === "function") { let lw = 0; new ResizeObserver(() => { if (tx.clientWidth !== lw) { lw = tx.clientWidth; aiwFit(w); } }).observe(tx); }
   return w;
@@ -7916,6 +7901,37 @@ const aiwFollow = (w, f) => {
   w.classList.add("ct-aiw-open"); aiwFit(w);
   aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, () => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment.")); });
 };
+// ===== Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer) =====
+// Alex 2026-12-23 ("yes i love d"): every facts box (text card, picture card, glance card) ends in the same field as the
+// AI box, 12 px under the facts. Nothing opens on a tap and no AI text is written until something is asked; a question
+// puts itself and its answer (a blue ✦ before it) under the facts over a thin line, the field under that. The facts
+// never move or swap. The answer comes from the card's facts plus the top results (server askFor, /askai; it answers
+// whole, so no streaming), retried once when empty.
+const factsAsk = (g) => {
+  const w = mk("div", "ct-fa");
+  const log = mk("div", "ct-fa-log");
+  log.setAttribute("aria-live", "polite");
+  w.append(log, askForm(g && g.name ? `Ask a follow-up about ${g.name}` : "Ask a follow-up"));
+  w._c = { name: (g && g.name) || "", what: (g && g.what) || "", facts: (g && Array.isArray(g.facts) ? g.facts : []).map((f) => ({ k: f.k, v: String(f.v) })), x: (g && g.x) || "" };
+  w._h = [];
+  return w;
+};
+const factsFollow = (w, f) => {
+  const log = w.querySelector(".ct-fa-log"), key = searchId();
+  if (!log) return;
+  const turn = mk("div", "ct-aiw-turn ct-fa-turn");
+  const a = mk("div", "ct-aiw-a ct-fa-a ct-aiw-wait");
+  a.append(...waitLines(2));
+  turn.append(mk("div", "ct-aiw-q", f), a);
+  log.append(turn);
+  const once = () => bridge("askai", {}, JSON.stringify({ q: curQ(), a: f, c: w._c, h: w._h.slice(-4), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null);
+  return once().then((t) => t || once()).then((t) => {
+    if (!turn.isConnected || searchId() !== key) return;
+    a.classList.remove("ct-aiw-wait");
+    if (t) { w._h.push([f, t]); a.replaceChildren(mk("p", "ct-aiw-p", t)); }
+    else a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment."));
+  });
+};
 document.addEventListener("submit", (e) => {
   const f = e.target && e.target.closest && e.target.closest(".ct-aiw-ask");
   if (!f) return;
@@ -7923,7 +7939,8 @@ document.addEventListener("submit", (e) => {
   const inp = f.querySelector(".ct-aiw-in"), v = inp ? inp.value.trim() : "";
   if (!v) return;
   inp.value = "";
-  aiwFollow(f.closest(".ct-aiw"), v);
+  const fa = f.closest(".ct-fa");
+  if (fa) factsFollow(fa, v); else aiwFollow(f.closest(".ct-aiw"), v);
 });
 onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
   const mo = t.closest(".ct-aiw-more");
@@ -7935,13 +7952,17 @@ onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends
     if (f && !t.closest(".ct-aiw-in, button, a, input") && (t.closest(".ct-aiw-ask") || (t === aw && e.clientY >= ask.getBoundingClientRect().top - 12))) f.focus();
     return;
   }
-  const b = t && t.closest(".ct-snip-ai");
-  if (b) { const box = b.closest(".ct-ans"); if (box) { box._tapped = true; setLines(box, 0); snipAI(box, !box.classList.contains("ct-snip-aion")); } return; }
+  const fa = t && t.closest(".ct-fa");
+  if (fa) { // the facts box's field and what was asked: no fact lights up, nothing opens (task 220)
+    const f = fa.querySelector(".ct-aiw-in");
+    if (f && t.closest(".ct-aiw-ask") && !t.closest("input, button")) f.focus();
+    return;
+  }
   const cp = t && t.closest(".ct-tb-copy");
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
   if (lpDone || swDone) { lpDone = swDone = false; return; }
-  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-ol > li');
+  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-ol > li');
   if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
   if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b") || {}).textContent, fv.matches("li")))) return;
   // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
@@ -8029,11 +8050,10 @@ const ansPass = () => {
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
-  const was = snipAIWas(curQ().trim().toLowerCase());
   // v282 (task 42): no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
   // v278 sample, and waiting for them was most of the box's 3.7 s)
-  if (ansVal.kind === "nosnip") { card._auto = true; snipAI(card, true); }
-  else if (card.querySelector(".ct-snip-ai") && was === true) snipAI(card, true);
+  // task 220: a facts box never turns into the AI answer (its follow-up field asks under the facts)
+  if (ansVal.kind === "nosnip") { card._auto = true; aiOpen(card); }
 };
 // Task 49 (SPEC.md AI answer: a slot never loads forever): the box's loading lines end by a deadline, whatever
 // the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,
@@ -8170,8 +8190,9 @@ const picCard = (g, a, res = picRes()) => {
     for (const c of cast) { const m = mk("div", "ct-pc-cm"), f = mk("div", "ct-pc-face"); if (picSrcOk(c.p)) f.append(picImg(c.p, "")); m.append(f, mk("div", "ct-pc-cn", c.n)); if (c.r) m.append(mk("div", "ct-pc-cr", c.r)); row.append(m); }
     box.append(row);
   }
+  box.append(factsAsk(g)); // task 220: "Ask a follow-up" under the facts (it never opens the sheet)
   box.tabIndex = 0; box.setAttribute("role", "button"); box.setAttribute("aria-label", `${g.name}: more about it`);
-  const go = (e) => { if (e.target.closest("a, button")) return; picSheet(g, rest); };
+  const go = (e) => { if (e.target.closest("a, button, .ct-fa")) return; picSheet(g, rest); };
   box.addEventListener("click", go);
   box.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === box) { e.preventDefault(); picSheet(g, rest); } });
   box._ans = a;
@@ -8387,83 +8408,10 @@ const glanceCard = (g, kind) => {
   }
   const foot = mk("div", "ct-gl-foot");
   if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act"); b.append(glIcon(g.act.t), g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
-  if (AI_ON.on) { const k = mk("button", "ct-gl-act ct-gl-ask", "✦ AI"); k.type = "button"; k.setAttribute("aria-label", `AI answer about ${g.name}`); k.setAttribute("aria-expanded", "false"); k.addEventListener("click", () => askOpen(box, g)); foot.append(k); }
   if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
   if (foot.childElementCount) box.append(foot);
+  box.append(factsAsk(g)); // task 220: the same "Ask a follow-up" as every facts box (no ✦ swap any more)
   return box;
-};
-// ✦ on a card (Round 2 rule 13, task 41): "AI answer about it, in place": the card body (facts + actions) swaps to an
-// AI answer about the thing with a back arrow; the name line and the box's spot stay (min-height = the card's height,
-// so nothing below moves up). The answer is ai-summary's model (server askFor) from the card's facts and summary +
-// the top results: 3 lines, then Show more when longer (rule 8), and the "Ask a follow-up" field under it; follow-ups
-// stack above the field (your tap, so it may grow). No answer = retried once at once (rule 8), then a short line with
-// Load again in the same slot. ← restores the card as it was; ✦ again shows the same answer (no second request).
-const askOpen = (box, g) => {
-  let v = box.querySelector(".ct-gl-aiv");
-  if (!v) {
-    v = mk("div", "ct-gl-aiv");
-    const top = mk("div", "ct-gl-aitop");
-    const back = mk("button", "ct-gl-back"); back.type = "button"; back.setAttribute("aria-label", `Back to the ${g.name} card`);
-    back.append(glIcon("", "M15 5l-7 7 7 7"));
-    back.addEventListener("click", () => { box.classList.remove("ct-gl-ai"); box.style.minHeight = ""; const k = box.querySelector(".ct-gl-ask"); if (k) { k.setAttribute("aria-expanded", "false"); k.focus({ preventScroll: true }); } });
-    top.append(back, mk("span", "ct-gl-ailab", "✦ AI answer"));
-    const log = mk("div", "ct-gl-log"); log.setAttribute("aria-live", "polite");
-    const hist = [];
-    const c = { name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "" };
-    const ask = (a) => bridge("askai", {}, JSON.stringify({ q: curQ(), a, c, h: hist, r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a : null), () => null);
-    // one turn: the asked line (follow-ups only), 3 shimmer lines at the answer's final size, the answer; retry once
-    const turn = (a, shown) => {
-      const qa = mk("div", "ct-gl-qa"), ans = mk("div", "ct-gl-qt");
-      const wait = () => { qa.setAttribute("aria-busy", "true"); ans.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line")); };
-      wait();
-      if (shown) qa.append(mk("div", "ct-gl-qq", shown));
-      qa.append(ans);
-      log.append(qa);
-      const run = () => ask(a).then((t) => t || ask(a)).then((t) => {
-        qa.removeAttribute("aria-busy");
-        if (t) {
-          hist.push([a, t]);
-          ans.replaceChildren(t);
-          if (!shown && ans.scrollHeight > ans.clientHeight + 2) {
-            const more = mk("button", "ct-gl-more", "Show more"); more.type = "button";
-            more.addEventListener("click", () => { ans.classList.add("ct-gl-open"); more.remove(); });
-            qa.append(more);
-          }
-        } else {
-          const again = mk("button", "ct-gl-more", "Load again"); again.type = "button";
-          again.addEventListener("click", () => { wait(); run(); });
-          ans.replaceChildren("Couldn't write an answer yet. ", again);
-        }
-        return t;
-      });
-      return run();
-    };
-    const f = mk("form", "ct-gl-askf");
-    const inp = mk("input", "ct-gl-in");
-    Object.assign(inp, { type: "text", name: "a", autocomplete: "off", maxLength: 300, placeholder: "Ask a follow-up" });
-    inp.enterKeyHint = "send";
-    inp.setAttribute("aria-label", `Ask a follow-up about ${g.name}`);
-    const go = mk("button", "ct-gl-send", "↑"); go.type = "submit"; go.setAttribute("aria-label", "Ask");
-    f.append(inp, go);
-    f.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const a = inp.value.trim();
-      if (!a || f.dataset.busy) return;
-      inp.value = ""; f.dataset.busy = "1";
-      turn(a, a).then(() => { delete f.dataset.busy; });
-    });
-    v.append(top, log, f);
-    box.append(v);
-    box.style.minHeight = `${box.offsetHeight}px`;
-    box.classList.add("ct-gl-ai");
-    f.dataset.busy = "1";
-    turn(`What is ${g.name}${g.what ? ` (${g.what})` : ""}? The short answer, then what matters most about it.`, "").then(() => { delete f.dataset.busy; });
-  } else {
-    box.style.minHeight = `${box.offsetHeight}px`;
-    box.classList.add("ct-gl-ai");
-  }
-  const k = box.querySelector(".ct-gl-ask"); if (k) k.setAttribute("aria-expanded", "true");
-  const back = v.querySelector(".ct-gl-back"); if (back) back.focus({ preventScroll: true });
 };
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
 // The top spot of Web (v140): the card when there is one, else the AI answer (page/09a: its spot is drawn from the
