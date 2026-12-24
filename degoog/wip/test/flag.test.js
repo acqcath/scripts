@@ -709,3 +709,12 @@ test("⚑ one report by its number, sent or not, with the ones just before it (2
   expect(p.ids).toBe(String(b.id)); expect(p.prompt).toContain("it didnt work"); expect(p.prompt).toContain("dates are too long"); expect(p.prompt).toContain("may carry on from one");
   expect((await flags("prompt=1&only=5")).ids).toBe("");
 });
+
+test("⚑ note limit: generous, and Enter never sends a note sitting at the limit (2026-12-24)", () => {
+  const src = fs.readFileSync(new URL("../files/page/06-flag.js", import.meta.url), "utf8");
+  const max = +/const FLAG_NOTE_MAX = (\d+)/.exec(src)[1];
+  expect(max).toBeGreaterThanOrEqual(10000);
+  expect(src).toContain("t.maxLength = FLAG_NOTE_MAX");
+  expect(src).toContain("t.value.length < FLAG_NOTE_MAX) box.requestSubmit()");
+  expect(fs.readFileSync(new URL("../files/index.js", import.meta.url), "utf8")).toContain(`trim().slice(0, ${max}), ctx: flagCtxClean`);
+});
