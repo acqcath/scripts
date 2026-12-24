@@ -239,7 +239,8 @@ test("page M4: a shaped answer fills the AI spot (same box), falls back to ai-su
   const box = a.document.querySelector("#at-a-glance > .ct-ai");
   expect(box.classList.contains("ct-shaped")).toBe(true);
   expect(box.querySelectorAll(".ct-sh-steps li").length).toBe(3);
-  expect(box.querySelector(".ct-ai-label").textContent).toContain("Steps");
+  expect(box.querySelector(".ct-aiw-h").textContent).toBe("✦AI answer"); // task 220: the AI box's heading
+  expect(box.getAttribute("aria-label")).toContain("Steps");
   const b = await run("how to tie a tie", { res, store, engines: 40, bridge: { needs: { data: needs, delay: 5 }, shape: { data: { a: null }, delay: 5 } } });
   await new Promise((r) => setTimeout(r, 40));
   const box2 = b.document.querySelector("#at-a-glance > .ct-ai");
@@ -633,15 +634,11 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(top.length).toBe(1);
   expect(top[0].dataset.kind).toBe("info");
   expect(top[0].textContent).toContain("700 W");
-  expect(top[0].querySelector(".ct-snip-ai")?.textContent).toBe("✦ AI");
+  // task 220: no ✦ AI switch; the facts box ends in "Ask a follow-up"
+  expect(top[0].querySelector(".ct-snip-ai")).toBeNull();
+  expect(top[0].querySelector(".ct-fa .ct-aiw-in")?.placeholder).toBe("Ask a follow-up");
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
   expect(document.querySelector("#at-a-glance .ct-ai")).toBeNull();
-  // ✦ AI and back in the same box
-  const sb = top[0].querySelector(".ct-snip-ai");
-  sb.dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
-  expect(top[0].querySelector(".ct-snip-ai").textContent).toBe("Info");
-  top[0].querySelector(".ct-snip-ai").dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
-  expect(top[0].textContent).toContain("700 W");
   // task 165: the same card without its price (a product's must-have) is not good enough: the AI answer keeps the box
   ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v: { ...v, price: null }, src: null }]] }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
@@ -838,7 +835,8 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
   expect(top[0].dataset.kind).toBe("info");
   expect(top[0].querySelector(".ct-info-n")?.textContent).toBe("Zorbel");
   expect(top[0].querySelector(".ct-ans-l").textContent).toBe("From Wikipedia");
-  expect(top[0].querySelector(".ct-snip-ai")).not.toBeNull();
+  expect(top[0].querySelector(".ct-snip-ai")).toBeNull(); // task 220: no switch, the follow-up field instead
+  expect(top[0].querySelector(".ct-fa .ct-aiw-ask")).not.toBeNull();
   expect(a.document.querySelector("#results-list > .ct-kp")).toBeNull();
   // lyrics: no Wikipedia page among lyrics sites, but the song by that name is the card
   const lres = [
@@ -1478,6 +1476,11 @@ test("page: task 175 picture card for a film whose kind passed the picture probe
   expect(bs.map((x) => [x.textContent, x.getAttribute("href"), x.classList.contains("ct-pc-fill")])).toEqual([["Watch", "https://www.netflix.com/title/81234567", true], ["Trailer", "https://www.youtube.com/watch?v=abc123", false]]);
   expect([...c.querySelectorAll(".ct-pc-cn")].map((x) => x.textContent)).toEqual(["Ann Lee", "Bo Park", "Cy Moss", "Di Fox"]);
   expect(c.querySelectorAll(".ct-pc-face img").length).toBe(3); // no photo = the round frame alone
+  // task 220: the field under the facts; a tap on it, its text or its button never opens the sheet
+  const fa = c.querySelector(".ct-fa");
+  expect(fa && fa.querySelector(".ct-aiw-in").placeholder).toBe("Ask a follow-up");
+  for (const el of [fa.querySelector(".ct-aiw-in"), fa.querySelector(".ct-aiw-go"), fa.querySelector(".ct-aiw-ask"), fa]) el.dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+  expect(a.document.querySelector(".ct-pc-sheet")).toBeNull();
   c.querySelector(".ct-pc-line").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
   const sh = a.document.querySelector(".ct-pc-sheet");
   expect(sh && sh.textContent).toContain("Starring");
@@ -1491,6 +1494,59 @@ test("page: task 175 picture card for a film whose kind passed the picture probe
   const nc = n.document.querySelector("#at-a-glance > .ct-pc");
   expect(nc && nc.querySelector(".ct-pc-name").textContent).toBe("Zorbel");
   expect(nc.querySelector(".ct-pc-pic")).toBeNull();
+});
+
+// Task 220 (Alex 2026-12-23, "yes i love d"; SPEC.md The card, The AI answer): every facts box ends in "Ask a follow-up";
+// nothing is asked until you ask, the question and its answer land under the facts (which stay), and a search with no
+// card gets the AI box with its "✦ AI answer" heading already there while it loads. FAILS before task 220 (✦ AI switch).
+test("page: task 220 facts box asks under the facts; the AI box says it is AI while it loads", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Zorbel", title: "Zorbel - Wikipedia", snippet: "A zorbel is a small round counter used in old board games." },
+    { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
+    { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
+  ];
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }] };
+  for (const pk of [undefined, ["game"]]) { // the text card, then the picture card
+    const calls = [];
+    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, askai: { data: { a: "It moves clockwise, one space a turn." }, delay: 5 } } });
+    expect(a.errors).toEqual([]);
+    const box = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+    expect(box).not.toBeNull();
+    expect(box.classList.contains("ct-pc")).toBe(!!pk);
+    expect(box.querySelector(".ct-snip-ai, .ct-gl-ask")).toBeNull(); // no switch of any kind
+    const fa = box.querySelector(".ct-fa");
+    expect(fa && fa.querySelector(".ct-aiw-in").placeholder).toBe("Ask a follow-up");
+    expect(fa.previousElementSibling).not.toBeNull(); // under the facts
+    const facts = [...box.children].filter((x) => x !== fa);
+    const before = facts.map((x) => x.outerHTML).join("");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(calls.some((c) => c.route === "askai")).toBe(false); // no AI text until something is asked
+    expect(box.classList.contains("ct-aiw-on")).toBe(false);
+    expect(a.document.querySelector("#at-a-glance .ct-aiw")).toBeNull();
+    fa.querySelector(".ct-aiw-in").value = "how does it move";
+    fa.querySelector(".ct-aiw-ask").dispatchEvent(new a.win.Event("submit", { bubbles: true, cancelable: true }));
+    const turn = fa.querySelector(".ct-fa-log > .ct-fa-turn");
+    expect(turn && turn.querySelector(".ct-aiw-q").textContent).toBe("how does it move");
+    expect(turn.querySelector(".ct-ai-line")).not.toBeNull(); // waiting
+    for (let i = 0; i < 20 && turn.querySelector(".ct-ai-line"); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(turn.querySelector(".ct-fa-a").textContent).toBe("It moves clockwise, one space a turn.");
+    expect(fa.lastElementChild.classList.contains("ct-aiw-ask")).toBe(true); // the field under the answer
+    expect(facts.every((x) => x.isConnected && x.parentNode === box)).toBe(true); // the facts stay where they are
+    expect(facts.map((x) => x.outerHTML).join("")).toBe(before);
+    const asked = calls.find((c) => c.route === "askai");
+    const body = JSON.parse(asked.params.get("__body"));
+    expect(body.a).toBe("how does it move");
+    expect(body.c.name).toBe("Zorbel");
+    expect(body.r.length).toBeGreaterThan(0); // the card's facts plus the top results
+    expect(a.document.querySelector(".ct-pc-sheet")).toBeNull();
+  }
+  // no card: the AI box, its heading there while the answer still loads (nothing moves when the text comes)
+  const ai = await run("how do board game counters work", { res, engines: 40, bridge: { aiw: { data: { t: "Counters mark a player's place.", d: 1, x: 0, s: "medium" }, delay: 200 } } });
+  const w = ai.document.querySelector("#at-a-glance .ct-aiw");
+  expect(w).not.toBeNull();
+  expect(w.querySelector(".ct-aiw-text .ct-ai-line")).not.toBeNull(); // still loading
+  expect(w.firstElementChild.classList.contains("ct-aiw-h")).toBe(true);
+  expect(w.querySelector(".ct-aiw-h").textContent).toBe("✦AI answer");
 });
 
 // Task 189: "headphones without bluetooth": the pages the server's reranker found to have Bluetooth (score -1, server/11

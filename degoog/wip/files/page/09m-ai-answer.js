@@ -1,7 +1,8 @@
 // ----- page/09m-ai-answer.js: the streamed AI answer box, follow-up, the answer boxes' taps -----
 // ===== The AI answer box (v282, NEXT task 42; SPEC.md AI answer) =====
 // Like Gemini's overview, or better (Alex 2026-12-10): roomy (16 px text on 26 px lines, paragraph space, padding), a
-// few short paragraphs, "- " bullets or numbered steps, no label, no "Hide AI", no sources shown ("just have sources":
+// few short paragraphs, "- " bullets or numbered steps, the heading "✦ AI answer" (task 220, Alex 2026-12-23: "like
+// gemini and shows instnatly its ai"; there from the loading lines on, so nothing moves), no "Hide AI", no sources shown ("just have sources":
 // the server checks every sentence against the results before it is sent). Its size comes from the search words
 // (core aiSize: Short 2 / Medium 5 / Steps 8 lines), reserved at first paint with loading lines, so text arriving never
 // moves the results; text past it = "Show more" (your tap); a shorter answer closes the rest once it is complete (no
@@ -88,6 +89,18 @@ const aiwFit = (w) => {
   const v = `${Math.max(0, Math.round(cut))}px`;
   if (tx.style.getPropertyValue("--ct-aiw-cut") !== v) tx.style.setProperty("--ct-aiw-cut", v);
 };
+// task 220: the AI box says it is AI at once: "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px), never a small ✦
+// before the first word
+const aiwHead = () => { const h = mk("div", "ct-aiw-h"); h.append(mk("span", "ct-aiw-star", "✦"), "AI answer"); return h; };
+const askForm = (label) => {
+  const ask = mk("form", "ct-aiw-ask");
+  const inp = mk("input", "ct-aiw-in");
+  inp.type = "text"; inp.placeholder = "Ask a follow-up"; inp.setAttribute("aria-label", label); inp.autocomplete = "off"; inp.maxLength = 300; inp.enterKeyHint = "send";
+  const go = mk("button", "ct-aiw-go", "↑");
+  go.type = "submit"; go.setAttribute("aria-label", "Ask");
+  ask.append(inp, go);
+  return ask;
+};
 const aiwBox = (lines) => {
   const w = mk("div", "ct-aiw");
   w.dataset.lines = String(lines);
@@ -99,17 +112,12 @@ const aiwBox = (lines) => {
   more.append(mk("span", "ct-chev", "⌄"));
   more.type = "button"; more.hidden = true;
   const fu = mk("div", "ct-aiw-fu");
-  const ask = mk("form", "ct-aiw-ask");
-  const inp = mk("input", "ct-aiw-in");
-  inp.type = "text"; inp.placeholder = "Ask a follow-up"; inp.setAttribute("aria-label", "Ask a follow-up"); inp.autocomplete = "off"; inp.maxLength = 300;
-  const go = mk("button", "ct-aiw-go", "↑");
-  go.type = "submit"; go.setAttribute("aria-label", "Ask");
-  ask.append(inp, go);
+  const ask = askForm("Ask a follow-up");
   // Show more lies over the faded last line (it takes no room: text arriving never moves the results), then sits under
   // the text once opened
   const body = mk("div", "ct-aiw-body");
   body.append(tx, more);
-  w.append(body, fu, ask);
+  w.append(aiwHead(), body, fu, ask);
   // a new width (phone turned, page reflowed) or a late font changes what fits: Show more and the fade follow
   if (typeof ResizeObserver === "function") { let lw = 0; new ResizeObserver(() => { if (tx.clientWidth !== lw) { lw = tx.clientWidth; aiwFit(w); } }).observe(tx); }
   return w;
@@ -206,6 +214,37 @@ const aiwFollow = (w, f) => {
   w.classList.add("ct-aiw-open"); aiwFit(w);
   aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, () => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment.")); });
 };
+// ===== Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer) =====
+// Alex 2026-12-23 ("yes i love d"): every facts box (text card, picture card, glance card) ends in the same field as the
+// AI box, 12 px under the facts. Nothing opens on a tap and no AI text is written until something is asked; a question
+// puts itself and its answer (a blue ✦ before it) under the facts over a thin line, the field under that. The facts
+// never move or swap. The answer comes from the card's facts plus the top results (server askFor, /askai; it answers
+// whole, so no streaming), retried once when empty.
+const factsAsk = (g) => {
+  const w = mk("div", "ct-fa");
+  const log = mk("div", "ct-fa-log");
+  log.setAttribute("aria-live", "polite");
+  w.append(log, askForm(g && g.name ? `Ask a follow-up about ${g.name}` : "Ask a follow-up"));
+  w._c = { name: (g && g.name) || "", what: (g && g.what) || "", facts: (g && Array.isArray(g.facts) ? g.facts : []).map((f) => ({ k: f.k, v: String(f.v) })), x: (g && g.x) || "" };
+  w._h = [];
+  return w;
+};
+const factsFollow = (w, f) => {
+  const log = w.querySelector(".ct-fa-log"), key = searchId();
+  if (!log) return;
+  const turn = mk("div", "ct-aiw-turn ct-fa-turn");
+  const a = mk("div", "ct-aiw-a ct-fa-a ct-aiw-wait");
+  a.append(...waitLines(2));
+  turn.append(mk("div", "ct-aiw-q", f), a);
+  log.append(turn);
+  const once = () => bridge("askai", {}, JSON.stringify({ q: curQ(), a: f, c: w._c, h: w._h.slice(-4), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null);
+  return once().then((t) => t || once()).then((t) => {
+    if (!turn.isConnected || searchId() !== key) return;
+    a.classList.remove("ct-aiw-wait");
+    if (t) { w._h.push([f, t]); a.replaceChildren(mk("p", "ct-aiw-p", t)); }
+    else a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment."));
+  });
+};
 document.addEventListener("submit", (e) => {
   const f = e.target && e.target.closest && e.target.closest(".ct-aiw-ask");
   if (!f) return;
@@ -213,7 +252,8 @@ document.addEventListener("submit", (e) => {
   const inp = f.querySelector(".ct-aiw-in"), v = inp ? inp.value.trim() : "";
   if (!v) return;
   inp.value = "";
-  aiwFollow(f.closest(".ct-aiw"), v);
+  const fa = f.closest(".ct-fa");
+  if (fa) factsFollow(fa, v); else aiwFollow(f.closest(".ct-aiw"), v);
 });
 onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
   const mo = t.closest(".ct-aiw-more");
@@ -225,13 +265,17 @@ onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends
     if (f && !t.closest(".ct-aiw-in, button, a, input") && (t.closest(".ct-aiw-ask") || (t === aw && e.clientY >= ask.getBoundingClientRect().top - 12))) f.focus();
     return;
   }
-  const b = t && t.closest(".ct-snip-ai");
-  if (b) { const box = b.closest(".ct-ans"); if (box) { box._tapped = true; setLines(box, 0); snipAI(box, !box.classList.contains("ct-snip-aion")); } return; }
+  const fa = t && t.closest(".ct-fa");
+  if (fa) { // the facts box's field and what was asked: no fact lights up, nothing opens (task 220)
+    const f = fa.querySelector(".ct-aiw-in");
+    if (f && t.closest(".ct-aiw-ask") && !t.closest("input, button")) f.focus();
+    return;
+  }
   const cp = t && t.closest(".ct-tb-copy");
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
   if (lpDone || swDone) { lpDone = swDone = false; return; }
-  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-snip-aion) .ct-tb-ol > li');
+  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-ol > li');
   if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
   if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b") || {}).textContent, fv.matches("li")))) return;
   // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes

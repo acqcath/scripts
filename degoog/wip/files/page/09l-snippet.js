@@ -130,7 +130,7 @@ const infoTop = (g, kind, tapped) => {
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   // task 175: the picture card for a kind whose pictures passed the probe, only in the pass that draws the results
   // (its room is there before paint; late data or a tap keeps today's card in the room already on screen)
-  const pic = !tapped && drawnFor !== searchId() && CT.picOn(g.kind, g.pk) && snipAIWas(curQ().trim().toLowerCase()) !== true;
+  const pic = !tapped && drawnFor !== searchId() && CT.picOn(g.kind, g.pk);
   const card = pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
@@ -139,7 +139,6 @@ const infoTop = (g, kind, tapped) => {
   seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
-  if (snipAIWas(curQ().trim().toLowerCase()) === true) snipAI(card, true);
   spdMark("box");
   return true;
 };
@@ -202,7 +201,7 @@ const moreLines = (box) => {
 };
 const moreWords = (t) => CT.txtWords(t).join(" ");
 const snipMore = (tx, box) => {
-  if (!box || box.classList.contains("ct-snip-aion") || box.classList.contains("ct-snip-open") || box.dataset.kind !== "info") return;
+  if (!box || box.classList.contains("ct-aiw-on") || box.classList.contains("ct-snip-open") || box.dataset.kind !== "info") return;
   const rows = moreLines(box);
   if (!rows.length) return;
   const lh = parseFloat(getComputedStyle(tx).lineHeight) || 24, top = tx.getBoundingClientRect().top;
@@ -279,28 +278,10 @@ document.addEventListener("touchend", (e) => {
   if (at < 0 || !nx || nx.tagName !== "A") return;
   swDone = true; nx.scrollIntoView({ block: "nearest", inline: "center" }); nx.click();
 }, { passive: true });
-// The snippet's ✦ AI switch (v161): label, text and button swap in place; the AI's three loading lines are the AI
-// spot's own (same place, same size), then its answer (ai-summary's model via /sumai, from the top results), clamped
-// to the three lines; a tap on the text opens the rest. The choice is kept per search for this tab (ct-snipai).
-const SUMC = new Map();
-// Per search: true = AI chosen, false = snippet chosen (a search with no snippet starts on the AI: v165)
-const snipAIKeep = (q, on) => { try { const m = JSON.parse(sessionStorage.getItem("ct-snipai2") || "[]").filter((x) => x[0] !== q); m.push([q, !!on]); sessionStorage.setItem("ct-snipai2", JSON.stringify(m.slice(-50))); } catch {} };
-const snipAIWas = (q) => { try { const x = JSON.parse(sessionStorage.getItem("ct-snipai2") || "[]").find((y) => y[0] === q); return x ? x[1] : undefined; } catch { return undefined; } };
-const snipAI = (box, on) => {
-  const a = box._ans, tx = box.querySelector(".ct-snip"), lab = box.querySelector(".ct-ans-l"), b = box.querySelector(".ct-snip-ai");
-  if (!a || !tx || !lab || !b) return;
-  const q = curQ().trim().toLowerCase();
+// A search with no card: the box is the AI answer itself (v282, task 42: the same streamed box as the AI spot, with
+// its "✦ AI answer" heading from the first paint, task 220). There is no way back to facts or a snippet (task 220).
+const aiOpen = (box) => {
   box.classList.remove("ct-snip-open", "ct-snip-load", "ct-gl-wait");
-  b.setAttribute("aria-pressed", on ? "true" : "false");
-  if (!on) {
-    box.classList.remove("ct-snip-aion", "ct-aiw-on"); snipAIKeep(q, false);
-    lab.textContent = a.label; b.textContent = "✦ AI";
-    snipBody(tx, a); snipFit(tx); return;
-  }
-  // v282 (task 42, ⚑ 1796849603089: the switch tapped 8 times in 9 s looking for the Gemini-like answer): the switch
-  // opens the same streamed AI answer box as a search with no card, never a short snippet of its own
-  box.classList.add("ct-snip-aion"); if (a.kind !== "nosnip") snipAIKeep(q, true);
-  lab.textContent = "AI answer"; b.textContent = a.kind === "info" ? "Info" : "Snippet";
   setLines(box, 0);
   aiwOn(box);
 };

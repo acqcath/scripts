@@ -79,11 +79,10 @@ const ansPass = () => {
   card.querySelectorAll(".ct-fit").forEach(fitLine);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
-  const was = snipAIWas(curQ().trim().toLowerCase());
   // v282 (task 42): no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
   // v278 sample, and waiting for them was most of the box's 3.7 s)
-  if (ansVal.kind === "nosnip") { card._auto = true; snipAI(card, true); }
-  else if (card.querySelector(".ct-snip-ai") && was === true) snipAI(card, true);
+  // task 220: a facts box never turns into the AI answer (its follow-up field asks under the facts)
+  if (ansVal.kind === "nosnip") { card._auto = true; aiOpen(card); }
 };
 // Task 49 (SPEC.md AI answer: a slot never loads forever): the box's loading lines end by a deadline, whatever
 // the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,

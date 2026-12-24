@@ -193,8 +193,9 @@ test("page: product glance card in the list on PC too (no side column), arriving
   expect(card.previousElementSibling && card.previousElementSibling.classList.contains("result-item")).toBe(true); // nothing on screen pushed down
 });
 
-// Round 2 rule 13 (task 41): ✦ on a card = the AI answer about it in place (body swaps, back arrow restores), retried once
-test("page: card ✦ swaps the body to the AI answer in place, retries once, back arrow restores", async () => {
+// Task 220 (replaces Round 2 rule 13's ✦ swap): the glance card ends in "Ask a follow-up"; the answer lands under the
+// facts (which stay), retried once when empty; no ✦ button, no back arrow
+test("page: glance card asks a follow-up under its facts, retries once, never swaps", async () => {
   const win = new Window({ url: "https://degoog.local/search?q=yamaha%20dbr10%20release", width: 1400, height: 900 });
   const { document } = win;
   win.localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: [], ai: { on: true } }));
@@ -220,20 +221,19 @@ test("page: card ✦ swaps the body to the AI answer in place, retries once, bac
   win.HTMLElement.prototype.getBoundingClientRect = gbcr0;
   const card = document.querySelector(".ct-glance");
   expect(card).toBeTruthy();
-  const star = card.querySelector(".ct-gl-ask");
-  expect(star).toBeTruthy();
-  star.click();
-  expect(card.classList.contains("ct-gl-ai")).toBe(true);
-  expect(card.querySelector(".ct-gl-aiv .ct-gl-qa[aria-busy] .ct-ai-line")).toBeTruthy(); // waits at its final size
-  for (let i = 0; i < 10 && card.querySelector(".ct-gl-qa[aria-busy]"); i++) await new Promise((r) => setTimeout(r, 20));
+  expect(card.querySelector(".ct-gl-ask, .ct-gl-back")).toBeNull();
+  const fa = card.querySelector(".ct-fa");
+  expect(fa && fa.querySelector(".ct-aiw-in").placeholder).toBe("Ask a follow-up");
+  expect(asks).toBe(0); // nothing asked until you ask
+  const facts = card.querySelector(".ct-gl-facts, .ct-kp-head");
+  fa.querySelector(".ct-aiw-in").value = "how loud is it";
+  fa.querySelector(".ct-aiw-ask").dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
+  expect(fa.querySelector(".ct-fa-turn .ct-ai-line")).toBeTruthy(); // waits
+  for (let i = 0; i < 10 && fa.querySelector(".ct-fa-turn .ct-ai-line"); i++) await new Promise((r) => setTimeout(r, 20));
   expect(asks).toBe(2); // the null answer was retried once at once
-  expect(card.querySelector(".ct-gl-aiv .ct-gl-qt").textContent).toBe("A 10-inch powered PA speaker.");
-  expect(card.querySelector(".ct-gl-in").placeholder).toBe("Ask a follow-up");
-  card.querySelector(".ct-gl-back").click();
+  expect(fa.querySelector(".ct-fa-a").textContent).toBe("A 10-inch powered PA speaker.");
+  expect(facts.isConnected && facts.parentNode === card).toBe(true);
   expect(card.classList.contains("ct-gl-ai")).toBe(false);
-  expect(card.querySelector(".ct-gl-facts")).toBeTruthy();
-  star.click();
-  expect(asks).toBe(2); // the same answer again, no second request
 });
 
 test("flag: a fixed report shows one small note at the bottom (told once by the server)", async () => {

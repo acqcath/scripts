@@ -30,10 +30,8 @@ const AIS = { key: "", open: false, shape: undefined, asked: false };
 const aiBox = (shape) => {
   const box = mk("div", "ct-ai");
   box.dataset.mode = shape ? "shape" : "aiw";
-  if (!shape) { box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); return box; } // no label (v285)
-  const label = mk("div", "ct-ai-label");
-  label.append(mk("span", "ct-ai-star", "✦"), " AI summary");
-  box.append(label);
+  if (!shape) { box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); return box; } // its heading is the answer box's own (aiwHead, task 220)
+  box.append(aiwHead()); // task 220 (replaces v285's "no label"): "✦ AI answer" from the loading lines on
   const text = mk("div", "ct-ai-text");
   text.append(...waitLines(SLOT_LINES));
   const more = mk("button", "ct-ai-more", "Show more"); // task 139 (a): one quiet "Show more ⌄" like every other more control
