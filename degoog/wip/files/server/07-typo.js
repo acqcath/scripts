@@ -1015,10 +1015,10 @@ export const meantSwap = async (result, query, params, hs) => {
   // themselves); with fewer behind it, the second search meantFrom would do anyway runs with the whole reading
   // (meantFrom sees at most two words: "newyorkpizza" was "york pizza")
   const ri = {}, rd = readMeant(qn, rs, _fix.get(qn) || localFix(qn, new Set()), ri);
-  if (rd && rd !== qn && (!m || ri.share >= 0.75)) { READ.set(qn, rd); result.ctMeant = { q: qn, to: rd }; if (!probeKind(query)) MEANT.rd++; return; }
+  if (rd && rd !== qn && (!m || ri.share >= 0.75)) { READ.set(qn, rd); GSPW.set(qn, "read"); result.ctMeant = { q: qn, to: rd }; if (!probeKind(query)) MEANT.rd++; return; }
   if (rd && m) m = rd;
   const gw = {};
-  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } } // task 75
+  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } else if (!g) gw.why = "nog"; } // task 75; task 151: "nog" = Google's correction wasn't in hand when the results came
   else gw.why = "res"; // the results alone said it
   // Task 149: a "Did you mean" whose typed search found (almost) nothing is searched as meant (the strong signal after
   // searching). The typo check started before the engines (server/11 __ctPre), so it is normally in hand already
