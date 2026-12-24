@@ -176,11 +176,13 @@ const relPass = () => {
   if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
   // Task 226 (task 159's exam): a result lacking what the search insists on (a quoted phrase, site:, a part code 3+
   // of the first 10 hold; server/11 exactFold, read by code, inline.js __ctMISSW) folds, and the row says what it
-  // lacks. Only what THIS search insists on (core exactOf), and a batch never folds all of its results.
-  const need = new Set(CT.exactOf(qRaw()).map((c) => c.lab)), MW = globalThis.__ctMISSW;
-  if (need.size && MW && MW.size) {
+  // lacks. Only what THIS search insists on (the mark names a phrase, code or site: typed in it), and a batch never
+  // folds all of its results.
+  const MW = globalThis.__ctMISSW, tq = qRaw().toLowerCase();
+  const mine = (m) => { const x = /^without (.+)$/.exec(m || ""), d = /^not on (.+)$/.exec(m || ""); return x ? tq.includes(x[1].toLowerCase()) : !!d && tq.includes(`site:${d[1]}`); };
+  if (MW && MW.size) {
     const vis = fresh.filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
-    const xs = vis.filter((el) => need.has(MW.get(aiKey(resultUrl(el))) || ""));
+    const xs = vis.filter((el) => mine(MW.get(aiKey(resultUrl(el)))));
     if (xs.length && xs.length < vis.length) {
       for (const el of xs) { relPlanned.add(el); el.style.display = "none"; el.dataset.ctUnrel = "1"; }
       ufAdd(UF, xs, "x");

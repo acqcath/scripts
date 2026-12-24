@@ -5,10 +5,9 @@
 import { test, expect } from "bun:test";
 process.env.CT_NO_TIMERS = "1";
 const S = await import("../files/index.js");
-const C = await import("../files/core.js");
 
 const R = (url, title, snippet = "") => ({ url, title, snippet, score: 10, ctPos: {} });
-const miss = (q, rs) => C.exactMiss(q, rs);
+const miss = (q, rs) => S.exactMiss(q, rs);
 
 test("a part code 3+ of the first 10 hold is required; the rest fold, saying what they lack", () => {
   const rs = [R("https://ti.example/lm317", "LM317T datasheet"), R("https://a.example/x", "LM317 T pinout", "3-terminal regulator"),
@@ -26,7 +25,7 @@ test("a part code 3+ of the first 10 hold is required; the rest fold, saying wha
   expect(miss("Cardone 22242", num)).toEqual(["", "", "", "without 22242"]);
   expect(miss("cardone axle shaft front left 22242", num)).toEqual(["", "", "", ""]);
   // an excluded code is not a required one
-  expect(C.exactOf("regulator -LM317T").filter((c) => c.k === "c")).toEqual([]);
+  expect(S.exactOf("regulator -LM317T").filter((c) => c.k === "c")).toEqual([]);
 });
 
 test("a quoted phrase and site: are required when any result holds them; held by none, all stay (SPEC 3)", () => {
@@ -36,7 +35,7 @@ test("a quoted phrase and site: are required when any result holds them; held by
   // exam row 3: no result holds the phrase -> nothing folds (the closest just show)
   expect(miss('"i luv argu"', [R("https://www.instagram.com/", "Instagram"), R("https://www.icloud.com", "iCloud")])).toEqual(["", ""]);
   // an excluded phrase is not a required one
-  expect(C.exactOf('python -"pdf library"')).toEqual([]);
+  expect(S.exactOf('python -"pdf library"')).toEqual([]);
   const st = [R("https://www.tbray.org/ongoing/stifado", "Stifado"), R("https://realgreekrecipes.com/stifado", "Stifado"), R("https://blog.tbray.org/x", "stew")];
   expect(miss("stifado site:tbray.org", st)).toEqual(["", "not on tbray.org", ""]);
   // exam row 113: nothing on the site -> nothing folds

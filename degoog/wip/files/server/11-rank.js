@@ -583,8 +583,52 @@ export const notFold = async (result, q) => {
   if (n) { result.ctAi = 1; NOTQ.n += n; }
   return n;
 };
+// Task 226 (task 159's exam, fixes 1 and 2; RESEARCH.md row 1): what the search insists on, checked by plain code on
+// each result's address, title and snippet, never by a model (models can't be trusted with exactness). A quoted
+// phrase (not an excluded -"x"), site:, and a part or model code (letters and digits, 5+ characters: "LM317T",
+// "AR05CA-LF"; a pure number of 5+ digits only when the search has 2 or fewer other words). Spaces, dashes and dots
+// never count ("ar05ca lf" holds AR05CA-LF); a code's trailing 1-2 letter suffix may be missing (LM317T -> LM317).
+// A code is required only when 3+ of the first 10 results hold it (without that, tyre-size and zip-code pages that
+// were right folded: 19-28 of them). A phrase or site that no result holds requires nothing: SPEC 3, when nothing
+// fits exactly the closest just show. Measured on task 159's 122 exam searches: 9 of 82 wrong results fold, 0 of
+// 1,107 right ones (the quoted and site: rows there had no result holding them, so they stay as they are).
+// exactMiss -> per result "" (it holds everything) or what it lacks, as the folded row says it ('without "x"').
+const EX_MINUS = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu; // core MINUS_RE: excluded words are not required ones
+const exN = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+export const exactOf = (q) => {
+  const s = String(q || ""), out = [];
+  const d = siteOf(s);
+  if (d) out.push({ k: "s", d, lab: `not on ${d}` });
+  const rest = s.replace(/(?:^|\s)site:\S+/gi, " ").replace(EX_MINUS, " ");
+  for (const m of rest.matchAll(/"([^"]+)"/g)) { const n = exN(m[1]); if (n) out.push({ k: "p", v: [n], lab: `without "${m[1].trim()}"` }); }
+  const toks = rest.replace(/"/g, " ").match(/[A-Za-z0-9][A-Za-z0-9.\-]*[A-Za-z0-9]/g) || [];
+  const codes = [];
+  for (const x of toks) {
+    const n = exN(x);
+    if (!((/\d/.test(x) && /[a-z]/i.test(x) && n.length >= 5) || (/^\d{5,}$/.test(x)))) continue;
+    const v = [n], m = /^(.*\d)[a-z]{1,2}$/.exec(n);
+    if (m && m[1].length >= 5) v.push(m[1]);
+    codes.push({ k: "c", v, lab: `without ${x}` });
+  }
+  const other = (rest.match(/[\p{L}\p{N}_]+/gu) || []).length - codes.length;
+  return out.concat(codes.filter((c) => /[a-z]/.test(c.v[0]) || other <= 2));
+};
+export const exactMiss = (q, items) => {
+  const xs = Array.isArray(items) ? items : [], need = exactOf(q), no = xs.map(() => "");
+  if (!need.length || !xs.length) return no;
+  const txt = xs.map((r) => exN(`${(r && r.url) || ""} ${(r && r.title) || ""} ${(r && r.snippet) || ""}`));
+  const has = (c, i) => (c.k === "s" ? !!xs[i] && onSite(xs[i].url, c.d) : c.v.some((y) => txt[i].includes(y)));
+  for (const c of need.filter((c) => c.k !== "c")) {
+    const by = xs.map((_, i) => has(c, i));
+    if (by.some(Boolean)) by.forEach((h, i) => { if (!h && !no[i]) no[i] = c.lab; });
+  }
+  // codes: one held by 3+ of the first 10 is required; a result holding any such code stays
+  const sup = need.filter((c) => c.k === "c" && xs.slice(0, 10).filter((_, i) => has(c, i)).length >= 3);
+  if (sup.length) xs.forEach((_, i) => { if (!no[i] && !sup.some((c) => has(c, i))) no[i] = sup[0].lab; });
+  return no;
+};
 // Task 226 (task 159's exam: Startpage sends nothing for a quoted phrase or site:, and a neighbouring part number
-// from the same brand scored 0.99): core exactMiss reads what the search insists on (a quoted phrase, site:, a part
+// from the same brand scored 0.99): exactMiss above reads what the search insists on (a quoted phrase, site:, a part
 // code 3+ of the first 10 hold); a result lacking it carries ctMiss (what it lacks: the page folds it under the
 // row that says so, page/02 relPass) and, once the scores are in (fin), the score -1 that keeps it out of every box
 // and the AI answer's input (page/02 aiAbout). Plain string checks on the list in hand: no wait. Status `exact`.
