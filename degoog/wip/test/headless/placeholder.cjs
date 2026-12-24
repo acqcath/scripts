@@ -48,7 +48,7 @@ setTimeout(() => {
 `;
 const page = () => {
   const html = Object.fromEntries(["web", "forums", "news"].map((t) => [t, rows(t).map((r, i) => render(TPL, ctx(r, i))).join("")]));
-  return `<!doctype html><html><head><script>${EARLY}</script><meta name="viewport" content="width=device-width"><style id="degoog-custom-css">${CSS}</style>
+  return `<!doctype html><html><head><meta charset="utf-8"><script>${EARLY}</script><meta name="viewport" content="width=device-width"><style id="degoog-custom-css">${CSS}</style>
 <script>window.CT_PSL=${JSON.stringify(PSL)};window.__html=${JSON.stringify(html)};window.__cls=0;new PerformanceObserver((l)=>{for(const e of l.getEntries())if(!e.hadRecentInput){window.__cls+=e.value;(window.__ls=window.__ls||[]).push([Math.round(e.startTime),Math.round(e.value*1000)/1000,(e.sources||[]).map((x)=>x.node&&x.node.nodeType===1?(x.node.id||x.node.className||x.node.tagName):"?").join(",").slice(0,120)])}}).observe({type:"layout-shift",buffered:true});</script></head>
 <body><div id="app"><div id="results-page"><div id="results-header"></div><div id="results-tabs"></div><div id="results-meta"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div><div id="slot-above-results"></div><div id="results-list"></div><div id="pagination"></div></div><div id="sidebar-col"><div id="results-sidebar"></div></div></div></div></div>
 <script type="module">${fake}</script><script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script></body></html>`;
