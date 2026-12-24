@@ -295,7 +295,7 @@ const nameKey = (t) => txtWords(t).join(" ");
 // a product page's result URL (the one shown in the list), else its own
 const pgUrl = (m) => (m && (m.ru || m.url)) || "";
 const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true, us: [pgUrl(m)].filter(Boolean) } : null; };
-// v231 (SNIPPETS Round 2 rules 6 + 10: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
+// v231 (SPEC.md The card: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
 // among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
 // pages) = that price, otherwise the range lo–hi, never one shop at random
 export const shopPrice = (ps) => {
@@ -374,7 +374,7 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
 const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
 const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
-// Round 5 recipes (task 85, SNIPPETS 5.1 #11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
+// Round 5 recipes (task 85, SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
 // of the top pages' own Recipe data, in the results' order, each with at least a rating, time or calories. Under 2
 // there is nothing to compare: no card. Every such search counted in WHY.rcp (kill signal: < 70% give a list).
 export const recipeRow = (d, u, drinkQ) => {
@@ -390,7 +390,7 @@ export const recipeRow = (d, u, drinkQ) => {
 };
 export const recipeList = (rows) => { const list = rows.filter(Boolean).slice(0, 3); return list.length >= (list.some((x) => x.drink) ? 1 : 2) ? { kind: "recipes", list } : null; };
 const RST = { n: 0, ok: 0 };
-// Round 5 films (task 85, SNIPPETS 5.1 #13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
+// Round 5 films (task 85, SPEC.md Category cards 13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
 // number off that site's own result page (its Movie/TVSeries aggregateRating, shown as the site shows it: IMDb /10, RT %,
 // Metacritic /100). A site not in the results, blocked or without the data drops out of the line; none = no fact.
 const FILM_SITES = [["imdb.com", "IMDb", ""], ["rottentomatoes.com", "RT", "%"], ["metacritic.com", "Metacritic", ""]];

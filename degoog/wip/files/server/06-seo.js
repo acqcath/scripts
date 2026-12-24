@@ -121,7 +121,7 @@ export const seoGiveBack = () => queueSites(async () => {
 // Task 91 (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
 // PICTURE sources (whole openai.com, claude.ai, huggingface.co on it): the Images tab only. A site the search names is
 // never lowered by a list (server/11 leadScore).
-// Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
+// Not built: a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
 // 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
 // normal sites can show more than ~1,500. (The re-check of that arithmetic on each refresh, seoListBase, went in task 143.)
 export const SEO_LIST_URLS = [

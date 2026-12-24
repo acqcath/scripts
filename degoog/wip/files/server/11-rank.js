@@ -65,7 +65,7 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // the scores are kept for the next request.
 const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
-// ===== Speed where Alex waits (v213, NEXT task 19; GATE.md v213) =====
+// ===== Speed where Alex waits (v213, NEXT task 19) =====
 // Real searches only (never probe or self-check ones). srv: per tab, the engines' wait (slowest engine's time, from
 // degoog's engineTimings) and the results hook's time and its parts (meant = typo re-search, rank = reranker + side
 // asks, widen = extra searches when few results are on topic). pg: per tab and phone/PC, what the page saw (page/04
@@ -104,7 +104,7 @@ export const spdPage = (b) => {
   try { ctrSave(); } catch {}
   return true;
 };
-// task 76 (GATE.md v284): the skeleton's prediction vs the final page, per tab|phone/PC: n searches with a skeleton,
+// task 76: the skeleton's prediction vs the final page, per tab|phone/PC: n searches with a skeleton,
 // skt = ms from the request to the skeleton on screen, sh = the first result's shift from where the skeleton put it (px),
 // per word class (page CT.predClass): m = meanings row predicted and right / predicted / n, t = searches whose offset
 // was predicted; cols = picture grid columns right / n. Status: rates and the shift's p50/p90 + mean.
@@ -139,7 +139,7 @@ export const spdStatus = () => {
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
 export const rankSample = (ok, ms) => (ok || ms >= RANK_RUN_MS - 100 ? ms : null);
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
-// v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
+// v216 (NEXT task 17; SPEC.md Dictionary-like things): dictionary pages (core dictOff) are dropped from the results on every tab
 // unless the search asks about the word; never folded. Status `dict`: searches that lost one, pages dropped
 export const DICTN = { s: 0, n: 0 };
 const dictDrop = (result, query) => {
@@ -341,12 +341,12 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // the reranker's score moves nothing (relLead removed by task 152: probe m89, 11 wins vs 15 losses on fixed labels).
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
-// v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
+// v211 (NEXT task 14): a search that is a site's name gets that site first (navLead): Alex's screenshot
 // "something borrowed blooms" had 2 reddit threads above the brand's own site, and the ranking check (rk.nav, 2026-12-07)
 // had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
 // has that site in its own top 3, so a look-alike name deep in the list never jumps up; pictures stay first. Its first result moves; the rest of the order is unchanged.
 // v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
-// task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v329) replayed each alone on test/replay.js (14 searches
+// task 88 (Alex 2026-12-11 "rework this thing entirely") replayed each alone on test/replay.js (14 searches
 // incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
 // 62/84 vs 56/84 = gain). The named-site lift clearly helped (12/14 vs Google's 8/14); agreement (4/14), forum (9/14,
 // wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
@@ -539,7 +539,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
   // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
   // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
-  // v232 (SNIPPETS Round 2 rule 1): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
+  // v232 (SPEC.md Meanings): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
   // (up to sideWait; kpFor already started before the engines, __ctPre), so it is drawn with them, never later.
   // The meanings' shares are a function of the meanings + the Web results (meanFor, task 69): every tab and device
   // orders the pills, and picks the default, the same way.

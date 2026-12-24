@@ -33,7 +33,7 @@ const glCmd = (cmd) => {
 };
 // The closing summary only when it says something the facts don't (v210, Alex: "the summary sentence just repeats the
 // three facts"): most of its words already in the name/facts = left out. Never the Wikipedia article's own paragraph
-// (SNIPPETS: no quote, the card's facts are the answer; snipBody passes no text for kind "kp").
+// (SPEC.md: no quote, the card's facts are the answer; snipBody passes no text for kind "kp").
 const SUM_STOP = new Set("the and for with from that this are was were has have its it's into than then their there also which who what when where about over more most very can will been being such other".split(" "));
 const glSumNew = (t, facts, name) => {
   const ws = CT.txtWords;
@@ -148,7 +148,7 @@ const snipFit = (tx) => {
   const ss = [...tx.querySelectorAll(".ct-snip-s")], pic = tx.querySelector(".ct-tb-pic"), box = tx.closest(".ct-ans");
   const over = () => tx.scrollHeight > tx.clientHeight + 1;
   tx.classList.remove("ct-clamp");
-  // v212 (SNIPPETS 2026-12-06 picks, long names): the name wraps to 2 lines; still too long = "· kind" goes first
+  // v212 (SPEC.md The card, long names): the name wraps to 2 lines; still too long = "· kind" goes first
   const hd = tx.querySelector(".ct-tb-h"), kd = hd && hd.querySelector(".ct-tb-mut");
   if (kd) { kd.hidden = false; if (hd.scrollHeight > hd.clientHeight + 1) kd.hidden = true; }
   ss.forEach((x) => { x.hidden = false; if (x.style.webkitLineClamp) { x.classList.remove("ct-tb-clamp"); x.style.webkitLineClamp = ""; } });
@@ -175,7 +175,7 @@ const snipFit = (tx) => {
   if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
   if (!cut && !trunc && !over()) snipMore(tx, box);
 };
-// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"; Alex ⚑ 1796889660859 ideas (1)+(2)): whole lines
+// v296 (task 72, SPEC.md The card, spare lines; Alex ⚑ 1796889660859 ideas (1)+(2)): whole lines
 // the card leaves empty hold the next facts people ask about the thing, each WITH its answer ("Written by Paul
 // McCartney"), no tap needed. From the card's own data (server KP_SPARE: same item, same fetch), never a new request.
 // A line shows only when it adds something the card doesn't say (new label, value not in the name line, rows or the
@@ -221,7 +221,7 @@ const snipMore = (tx, box) => {
   while (put.length && tx.scrollHeight > tx.clientHeight + 1) put.pop().remove();
   if (!kv && !put.length) wrap.remove();
 };
-// v212 (SNIPPETS 2026-12-06: taps): tap a fact = the result it came from (the first shown result whose title or text
+// v212 (SPEC.md The card: taps): tap a fact = the result it came from (the first shown result whose title or text
 // carries the value, else all its words) scrolls into view and lights up; a "best" row lights up every result naming
 // it. Nothing found = the tap does what it did (opens the card).
 const litNorm = (t) => CT.txtFold(t).replace(/[^\p{L}\p{N}.%$€£]+/gu, " ").trim();

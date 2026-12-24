@@ -19,7 +19,7 @@ const aiWanted = (q) => {
 // once the results are on the page (the model answers from them). ai-summary's own panel (switched off by safeoff.js;
 // if switched on again) is never shown: no 12 s wait for it, no hiding when it errs, no 1.5 s hug of its text.
 // A shaped answer (M4: steps, table... picked by the needs call) keeps the older fixed spot (.ct-ai-text, 4 lines).
-// v222 (task 29, Alex: "why does the snippet format allow blank space"; SNIPPETS "No blank space"): the top box is as
+// v222 (task 29, Alex: "why does the snippet format allow blank space"; SPEC.md Size and loading): the top box is as
 // tall as what it holds and no taller. Only while an answer is still coming does it keep a slot.
 const SLOT_LINES = 4;
 const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style.setProperty("--ct-lines", String(n)); } else { delete box.dataset.lines; box.style.removeProperty("--ct-lines"); } };

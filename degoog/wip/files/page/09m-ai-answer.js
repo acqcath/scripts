@@ -1,5 +1,5 @@
 // ----- page/09m-ai-answer.js: the streamed AI answer box, follow-up, the answer boxes' taps -----
-// ===== The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282) =====
+// ===== The AI answer box (v282, NEXT task 42; SPEC.md AI answer) =====
 // Like Gemini's overview, or better (Alex 2026-12-10): roomy (16 px text on 26 px lines, paragraph space, padding), a
 // few short paragraphs, "- " bullets or numbered steps, no label, no "Hide AI", no sources shown ("just have sources":
 // the server checks every sentence against the results before it is sent). Its size comes from the search words

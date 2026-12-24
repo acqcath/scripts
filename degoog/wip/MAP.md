@@ -539,7 +539,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `proveFrom` :529
 
 ## server/11-aiw.js (342 lines)
-- **The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282)** :2
+- **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `numIn` :35
   - `aiwWs` :46
@@ -574,7 +574,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `askFor` :40
   - `sideWait` :62
   - `speedAdd` :67
-- **Speed where Alex waits (v213, NEXT task 19; GATE.md v213)** :68
+- **Speed where Alex waits (v213, NEXT task 19)** :68
   - `spdPush` :79
   - `spdHook` :80
   - `spdPage` :89
@@ -1135,7 +1135,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 ## page/04-early.js (444 lines)
   - `bangFor` :5
   - `markDrawn` :26
-- **Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213)** :34
+- **Speed, measured where Alex waits (v213, NEXT task 19)** :34
   - `spdSend` :43
   - `spdTh` :55
   - `spdBoxBusy` :65
@@ -1233,7 +1233,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `skelHeld` :249
   - `devW` :259
   - `skel` :265
-- **Right expectations before anything loads (task 76; GATE.md v284)** :332
+- **Right expectations before anything loads (task 76)** :332
   - `predGet` :338
   - `predK` :339
   - `predNote` :341
@@ -1297,7 +1297,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fitLine` :75
 
 ## page/09d-convert.js (145 lines)
-- **Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter)** :2
+- **Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter)** :2
   - `cvOpts` :8
   - `cvPick` :9
   - `cvBody` :17
@@ -1311,7 +1311,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cvEdit` :125
 
 ## page/09e-dict.js (61 lines)
-- **Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9: only when the search asks about the word)** :2
+- **Dictionary card (Round 5 5.1.9, task 85; SPEC.md Category cards 9: only when the search asks about the word)** :2
   - `dictLink` :9
   - `dictBody` :10
 
@@ -1321,7 +1321,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rcpFirst` :33
 
 ## page/09g-weather.js (71 lines)
-- **Weather card (Round 5 5.1.2, task 85; SNIPPETS.md Round 5, Alex 2026-12-10: flat card, value size, hourly strip)** :2
+- **Weather card (Round 5 5.1.2, task 85; SPEC.md Category cards, Alex 2026-12-10: flat card, value size, hourly strip)** :2
   - `wxIco` :18
   - `wxF` :19
   - `wxVal` :20
@@ -1329,7 +1329,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `wxFill` :62
 
 ## page/09h-stock.js (137 lines)
-- **Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart)** :2
+- **Stock card (Round 5 5.1.1, task 85; SPEC.md Category cards: value size, flat card, one piece = the chart)** :2
   - `stkVal` :10
   - `stkSvg` :12
   - `stkChart` :15
@@ -1379,7 +1379,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `snipAI` :289
 
 ## page/09m-ai-answer.js (241 lines)
-- **The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE.md v282)** :2
+- **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwRun` :20
   - `aiwBlocks` :36
   - `aiwDraw` :51
@@ -1406,7 +1406,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `chBody` :15
 
 ## page/09q-pic.js (65 lines)
-- **task 175: the picture card (SNIPPETS 2026-12-22 "picture card")** :1
+- **task 175: the picture card (SPEC.md The picture card)** :1
   - `picRes` :8
   - `picSrcOk` :9
   - `picImg` :10
@@ -1588,7 +1588,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `prodShow` :886
   - `resultsSubject` :891
   - `cardOff` :906
-- **The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here")** :912
+- **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :912
   - `aiSize` :922
 
 ## answers/01-math.js (102 lines)
@@ -1941,17 +1941,17 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Meaning chips :1370
 - Box headings ("More from <site>", Discussions, Videos :1377
 - v249 (task 55, Google-style left; re-landed v261, task 61) :1383
-- v212 (SNIPPETS 2026-12-06 picks) :1391
+- v212 (SPEC :1391
 - v222 :1396
-- ===== v229 (DESIGN :1403
+- ===== v229 (SPEC :1403
 - headings :1412
 - titles :1414
 - the name line :1417
 - body :1420
 - meta :1424
-- ===== The AI answer box (v282, NEXT task 42; SNIPPETS :1427
+- ===== The AI answer box (v282, NEXT task 42; SPEC :1427
 - v404 (⚑ 1797711609111) :1434
-- v282 (task 42, SNIPPETS 4 :1477
+- v282 (task 42, SPEC :1477
 - Round 5 package card (task 85) :1480
 - Round 5 flight card (task 85) :1497
 - Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1518

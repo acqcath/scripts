@@ -85,7 +85,7 @@ const ansPass = () => {
   if (ansVal.kind === "nosnip") { card._auto = true; snipAI(card, true); }
   else if (card.querySelector(".ct-snip-ai") && was === true) snipAI(card, true);
 };
-// Task 49 (SNIPPETS Round 2 rule 8: a slot never loads forever): the box's loading lines end by a deadline, whatever
+// Task 49 (SPEC.md AI answer: a slot never loads forever): the box's loading lines end by a deadline, whatever
 // the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,
 // or no box at all; your tap says "unavailable"). A late answer still lands in the server's cache for the next load.
 const SLOT_MS = globalThis.CT_SLOT_MS || 30000; // (a test sets CT_SLOT_MS)

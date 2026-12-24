@@ -1,4 +1,4 @@
-// ----- server/21b-samples.js: task 154's AI samples: what each model WRITES for 16 fixed public searches (GATE.md v391) -----
+// ----- server/21b-samples.js: task 154's AI samples: what each model WRITES for 16 fixed public searches -----
 // Why: the old model probe kept counts only; the top box is designed from real texts (Alex 2026-12-21). Public made-up searches,
 // never Alex's. Each search is captured once by the PC's own /api/search, tagged like the m75 probe (never recorded or
 // personalized): the 6 results today's box gets + the card the page would show (smCard: the page's own rules). Then the

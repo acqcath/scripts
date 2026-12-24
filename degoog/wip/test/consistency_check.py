@@ -2,7 +2,7 @@
 """Task 130: two cheap whole-repo checks run by check.sh.
  dead route : a route in files/server/12-routes.js (`path: "/x"`) that no caller names (page `bridge("x"`, a .ps1/.py/.sh
               that says /x or `bridge x`, a test) = dead code: delete it or add its caller.
- drift      : a comment in code, or a living doc (CODE.md, DESIGN, PRINCIPLES, DG), that names `fn()` or a
+ drift      : a comment in code, or a living doc (CODE.md, SPEC.md, DG), that names `fn()` or a
               /route that no longer exists in code. Lines saying it was removed/old/dropped are history, not drift.
 Known leftovers: test/consistency_allow.txt (one `drift:<name>` or `route:<name>` per line); the list may only shrink.
 Exit 1 + one line per problem."""
@@ -61,7 +61,7 @@ for p, t in texts.items():
     rel = p[len(W)+1:] if p.startswith(W) else os.path.basename(p)
     for i, l in comments(t, p):
         for n in named(l): chk(rel, n, l, f"{rel}:{i}")
-for d in ("CODE.md", "DESIGN.md", "PRINCIPLES.md", "DG.md"):
+for d in ("CODE.md", "SPEC.md", "DG.md"):
     for i, l in enumerate(rd(W + "/" + d).splitlines(), 1):
         for n in named(l): chk(d, n, l, f"{d}:{i}")
         for m in re.finditer(r"`/(?:bridge/)?([a-z][\w-]{2,})`", l):

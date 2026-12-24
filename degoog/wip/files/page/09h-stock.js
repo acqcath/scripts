@@ -1,5 +1,5 @@
 // ----- page/09h-stock.js: stock card (chart, range chips, crosshair) -----
-// ===== Stock card (Round 5 5.1.1, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the chart) =====
+// ===== Stock card (Round 5 5.1.1, task 85; SPEC.md Category cards: value size, flat card, one piece = the chart) =====
 // Head: the name in title size + "AAPL · NASDAQ" after it, the source at the right ("Delayed 15 min" / "Yahoo Finance").
 // Value row: the price in value size + currency; the change (▲/▼ + colour) for the chosen range; one meta line (as of /
 // at close, after hours when the market is closed and it differs). Chart: line + faint fill in the range's colour,

@@ -891,7 +891,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-sp-score { font-size: 36px; line-height: 44px; }
   .ct-sp-row { grid-template-columns: 36px minmax(0, max-content) auto minmax(0, 1fr); gap: 8px; }
 }
-/* ===== Dictionary card (Round 5 5.1.9, task 85; SNIPPETS.md Round 5 9). Flat like every answer. Head = the wx head
+/* ===== Dictionary card (Round 5 5.1.9, task 85; SPEC.md Category cards 9). Flat like every answer. Head = the wx head
    (word at 18/24 title size, IPA in meta grey, play button, source right); meanings on the 22 px body line, examples
    in grey on 20, grey numbers (the steps style); 2 a group until "More meanings" (your tap opens the rest in place). */
 .ct-ans[data-kind=dict] { cursor: default; }
@@ -1388,7 +1388,7 @@ img.ct-ld { opacity: 0 !important; }
   /* id twice: beats the shared gutter rule above, whose :is() counts as two ids (#results-tabs + #tools-panel), v259 */
   #results-page #results-layout#results-layout.media-mode { padding-inline: var(--ct-gut) 1rem !important; }
 }
-/* v212 (SNIPPETS 2026-12-06 picks): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
+/* v212 (SPEC.md The card): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
    spare whole lines hold the next facts with their answers (v296, task 72);
    a tapped fact lights up the result it came from */
 .ct-snip > .ct-tb-h.ct-snip-s:not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
@@ -1400,7 +1400,7 @@ img.ct-ld { opacity: 0 !important; }
 #results-list .result-item.ct-lit { animation: ct-lit 2.2s ease-out; border-radius: 8px; }
 @keyframes ct-lit { 0%, 35% { background: color-mix(in srgb, var(--text-link, #1a73e8) 14%, transparent); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { #results-list .result-item.ct-lit { animation: none; outline: 2px solid color-mix(in srgb, var(--text-link, #1a73e8) 40%, transparent); } }
-/* ===== v229 (DESIGN.md: "one type scale and spacing, phone + PC"; Alex: the top box "tighter and smaller than the
+/* ===== v229 (SPEC.md: "one type scale and spacing, phone + PC"; Alex: the top box "tighter and smaller than the
    results under it", forum text "a smidge too small", headings below the titles they group) =====
    Four sizes, set by role, the same roles on every tab; only the values differ between phone and PC:
    heading (a block's name, above what it groups) > title (every title: results, threads) > body
@@ -1424,7 +1424,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 /* meta */
 .ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, #at-a-glance > .ct-ans .ct-snip-ai, .ct-gl-src { font-size: var(--ct-m) !important; }
 
-/* ===== The AI answer box (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6) =====
+/* ===== The AI answer box (v282, NEXT task 42; SPEC.md AI answer) =====
    Gemini-like or better, roomy (Alex: "make sure it aint cramped"): 16 px text on 26 px lines, 10 px between
    paragraphs, 16 px padding in a quiet rounded panel; its text area is reserved at first paint at its size (Short 2 /
    Medium 5 / Steps 8 lines, page/09 aiwOn) and never grows by itself; Show more (your tap) opens the rest. No label, no
@@ -1474,7 +1474,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-aiw-err { color: var(--text-secondary); }
 .ct-aiw-err::before { content: none !important; }
 .ct-aiw-again { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; cursor: pointer; }
-/* v282 (task 42, SNIPPETS 4.5 D1): the fact the search asks for ("golden gate bridge height"), highlighted where it is:
+/* v282 (task 42, SPEC.md The card): the fact the search asks for ("golden gate bridge height"), highlighted where it is:
    same card, same rows, same order; its value on a soft tint of the link colour, bold */
 .ct-tb-f.ct-tb-asked > b { font-weight: 700; color: var(--text-primary); background: color-mix(in srgb, var(--text-link) 20%, transparent); border-radius: 4px; padding: 0 4px; margin-left: -4px; }
 /* Round 5 package card (task 85): fixed rows, one size in every state */
@@ -1548,7 +1548,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
   #results-search-clear-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }
 
-/* task 175: the picture card (SNIPPETS 2026-12-22): flat, 18 px corners, 16 px padding, theme colours. Picture 104 px
+/* task 175: the picture card (SPEC.md The picture card): flat, 18 px corners, 16 px padding, theme colours. Picture 104 px
    wide, 12 px corners (poster 2:3; album, place, product, person square), its frame there before the picture is. */
 #at-a-glance .ct-ans.ct-pc { margin: 16px 0 8px; padding: 16px; border-radius: 18px; background: var(--ct-tile); cursor: pointer; }
 .ct-pc-main { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }

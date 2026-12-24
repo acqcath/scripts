@@ -1793,7 +1793,7 @@ const KP_TYPES = [
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
-// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): per kind, the next facts people ask about a thing
+// v296 (task 72, SPEC.md The card, spare lines): per kind, the next facts people ask about a thing
 // that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
 // already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
 // card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
@@ -1943,9 +1943,9 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   return "";
 }).filter(Boolean).join(", ");
 const _kp = new Lru(1000);
-// v220 (NEXT task 21, GATE v220): how often each kind's fields get a value, per source (s = structured: Wikidata/
+// v220 (NEXT task 21): how often each kind's fields get a value, per source (s = structured: Wikidata/
 // Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
-// kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SNIPPETS REPLACED): a field filled rarely leaves its kind.
+// kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SPEC.md The card): a field filled rarely leaves its kind.
 export const FILL = { s: {}, a: {} };
 export const fillAdd = (src, kind, facts) => {
   if (!kind) return;
@@ -2445,7 +2445,7 @@ const nameKey = (t) => txtWords(t).join(" ");
 // a product page's result URL (the one shown in the list), else its own
 const pgUrl = (m) => (m && (m.ru || m.url)) || "";
 const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true, us: [pgUrl(m)].filter(Boolean) } : null; };
-// v231 (SNIPPETS Round 2 rules 6 + 10: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
+// v231 (SPEC.md The card: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
 // among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
 // pages) = that price, otherwise the range lo–hi, never one shop at random
 export const shopPrice = (ps) => {
@@ -2524,7 +2524,7 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
 const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
 const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
-// Round 5 recipes (task 85, SNIPPETS 5.1 #11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
+// Round 5 recipes (task 85, SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
 // of the top pages' own Recipe data, in the results' order, each with at least a rating, time or calories. Under 2
 // there is nothing to compare: no card. Every such search counted in WHY.rcp (kill signal: < 70% give a list).
 export const recipeRow = (d, u, drinkQ) => {
@@ -2540,7 +2540,7 @@ export const recipeRow = (d, u, drinkQ) => {
 };
 export const recipeList = (rows) => { const list = rows.filter(Boolean).slice(0, 3); return list.length >= (list.some((x) => x.drink) ? 1 : 2) ? { kind: "recipes", list } : null; };
 const RST = { n: 0, ok: 0 };
-// Round 5 films (task 85, SNIPPETS 5.1 #13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
+// Round 5 films (task 85, SPEC.md Category cards 13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
 // number off that site's own result page (its Movie/TVSeries aggregateRating, shown as the site shows it: IMDb /10, RT %,
 // Metacritic /100). A site not in the results, blocked or without the data drops out of the line; none = no fact.
 const FILM_SITES = [["imdb.com", "IMDb", ""], ["rottentomatoes.com", "RT", "%"], ["metacritic.com", "Metacritic", ""]];
@@ -2668,7 +2668,7 @@ export const srcFor = async (urls) => {
   return v;
 };
 // ----- server/05-dict.js: dictionary card data (Round 5 5.1.9, task 85): the word -> Wiktionary, cached forever -----
-// SNIPPETS.md Round 5 9 + the 2026-12-07 rule (only on a search that asks about the word: core dictAsk + answers
+// SPEC.md Category cards 9 + the 2026-12-07 rule (only on a search that asks about the word: core dictAsk + answers
 // dictQuery decide that on the page; only the word comes here). Meanings + examples from Wiktionary's REST
 // definitions (no key); IPA, the audio file's name and synonyms from the same page's English wikitext (the REST
 // definitions carry none of them). Found words are kept forever in dict.json (a dictionary entry doesn't change for a
@@ -3015,7 +3015,7 @@ export const aiStatus = () => { const model = !!(AICL.base && AICL.model); retur
 export const aiWith = (st, chat = visChatName) => { const m = st.model || !!chat(); return { ...st, on: m, model: m }; };
 
 // ----- server/05-stk.js: stock / index / crypto card data (Round 5 5.1.1, task 85): name -> symbol on this server, Yahoo chart -----
-// SNIPPETS.md Round 5 5.1.1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
+// SPEC.md Category cards 1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
 // Nasdaq Trader's symbol directory (every US-listed security, no key, downloaded once and kept a week in the data
 // dir), indices and coins from the short lists below. Only the symbol goes to Yahoo's chart JSON (no key, like ESPN).
 // Replies cached 60 s while the market trades, 15 min otherwise; the last one stays as the answer (its own time) when
@@ -3190,7 +3190,7 @@ export const stkFor = async (words, r = "1d", now = Date.now()) => {
   return hit ? { ...at, ...hit, name: at.name || hit.name } : null; // Yahoo down: the last answer, with its own time
 };
 // ----- server/05-wx.js: weather card data (Round 5, task 85): place -> position on this server, Open-Meteo forecast -----
-// SNIPPETS.md Round 5 5.1.2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
+// SPEC.md Category cards 2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
 // downloaded once, kept in the data dir, refreshed monthly); Open-Meteo's geocoder only for a place not in it (then
 // kept forever in wx-geo.json). Only a position rounded to 0.1° (~10 km) goes to Open-Meteo; replies are cached per
 // position 15 min, and the last one stays as the answer (its own "as of" time) when Open-Meteo doesn't answer.
@@ -3451,7 +3451,7 @@ export const seoGiveBack = () => queueSites(async () => {
 // Task 91 (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
 // PICTURE sources (whole openai.com, claude.ai, huggingface.co on it): the Images tab only. A site the search names is
 // never lowered by a list (server/11 leadScore).
-// Not built (GATE.md v185): a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
+// Not built: a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
 // 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
 // normal sites can show more than ~1,500. (The re-check of that arithmetic on each refresh, seoListBase, went in task 143.)
 export const SEO_LIST_URLS = [
@@ -6173,14 +6173,14 @@ export const proveFrom = (H, gate = null) => {
   return { seo: c.seo.join("/"), lower: c.lower.join("/"), fold: c.fold.join("/"), widen: c.widen.join("/"), flag };
 };
 // ----- server/11-aiw.js: the top box's AI answer, streamed (v282) -----
-// ===== The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282) =====
+// ===== The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer) =====
 // Alex 2026-12-10: "3.7 seconds is ufcking atrocious"; "it shoudld feel like gemini, possibly better"; "literally do not
 // cite your sources, just have sources". One answer job per search words (+ follow-up), started by the results hook the
 // moment the engines answer (it replaced the glance ask there: model-filled cards were 1 in the v278 sample, and the
 // glance answer queued ahead of this one on the same GPU), streamed from ct-vision at the box's priority. The page
 // long-polls /aiw (degoog's command bridge can't stream) and gets the text shown so far.
 // Checked before shown (D3 C, invisible): each sentence's numbers and names must be in the results (or the search); a
-// sentence that fails is dropped, never shown then removed. Size (core aiSize, SNIPPETS 4.6): the page reserved it
+// sentence that fails is dropped, never shown then removed. Size (core aiSize, SPEC.md AI answer): the page reserved it
 // from the same words; the model is told the budget in words. Kept with the results at temperature 0 (task 39): a
 // reload gets the same text from the cache.
 // Never fails visibly (rule 8): no first words in 10 s or an error = ask again at once (greedy: the same words, so only
@@ -6580,7 +6580,7 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // the scores are kept for the next request.
 const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
-// ===== Speed where Alex waits (v213, NEXT task 19; GATE.md v213) =====
+// ===== Speed where Alex waits (v213, NEXT task 19) =====
 // Real searches only (never probe or self-check ones). srv: per tab, the engines' wait (slowest engine's time, from
 // degoog's engineTimings) and the results hook's time and its parts (meant = typo re-search, rank = reranker + side
 // asks, widen = extra searches when few results are on topic). pg: per tab and phone/PC, what the page saw (page/04
@@ -6619,7 +6619,7 @@ export const spdPage = (b) => {
   try { ctrSave(); } catch {}
   return true;
 };
-// task 76 (GATE.md v284): the skeleton's prediction vs the final page, per tab|phone/PC: n searches with a skeleton,
+// task 76: the skeleton's prediction vs the final page, per tab|phone/PC: n searches with a skeleton,
 // skt = ms from the request to the skeleton on screen, sh = the first result's shift from where the skeleton put it (px),
 // per word class (page CT.predClass): m = meanings row predicted and right / predicted / n, t = searches whose offset
 // was predicted; cols = picture grid columns right / n. Status: rates and the shift's p50/p90 + mean.
@@ -6654,7 +6654,7 @@ export const spdStatus = () => {
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
 export const rankSample = (ok, ms) => (ok || ms >= RANK_RUN_MS - 100 ? ms : null);
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
-// v216 (NEXT task 17; SNIPPETS.md 2026-12-07): dictionary pages (core dictOff) are dropped from the results on every tab
+// v216 (NEXT task 17; SPEC.md Dictionary-like things): dictionary pages (core dictOff) are dropped from the results on every tab
 // unless the search asks about the word; never folded. Status `dict`: searches that lost one, pages dropped
 export const DICTN = { s: 0, n: 0 };
 const dictDrop = (result, query) => {
@@ -6856,12 +6856,12 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // the reranker's score moves nothing (relLead removed by task 152: probe m89, 11 wins vs 15 losses on fixed labels).
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
-// v211 (NEXT task 14, GATE v211): a search that is a site's name gets that site first (navLead): Alex's screenshot
+// v211 (NEXT task 14): a search that is a site's name gets that site first (navLead): Alex's screenshot
 // "something borrowed blooms" had 2 reddit threads above the brand's own site, and the ranking check (rk.nav, 2026-12-07)
 // had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
 // has that site in its own top 3, so a look-alike name deep in the list never jumps up; pictures stay first. Its first result moves; the rest of the order is unchanged.
 // v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
-// task 88 (Alex 2026-12-11 "rework this thing entirely", GATE v329) replayed each alone on test/replay.js (14 searches
+// task 88 (Alex 2026-12-11 "rework this thing entirely") replayed each alone on test/replay.js (14 searches
 // incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
 // 62/84 vs 56/84 = gain). The named-site lift clearly helped (12/14 vs Google's 8/14); agreement (4/14), forum (9/14,
 // wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
@@ -7054,7 +7054,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
   // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
   // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
-  // v232 (SNIPPETS Round 2 rule 1): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
+  // v232 (SPEC.md Meanings): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
   // (up to sideWait; kpFor already started before the engines, __ctPre), so it is drawn with them, never later.
   // The meanings' shares are a function of the meanings + the Web results (meanFor, task 69): every tab and device
   // orders the pills, and picks the default, the same way.
@@ -8376,7 +8376,7 @@ export const kindYes = (k, s) => s >= kindCut(k);
 
 // ----- server/14-etrial.js: degoog's own engine modules (etrDegoog), for server/18-meta -----
 // v349 (task 113): the engine trial runner (every engine worth trying, measured on the eval's public searches; ran once at
-// v189, GATE.md v189) is gone with its candidates list, keep rule and metrics; only the handle on degoog's engine
+// v189) is gone with its candidates list, keep rule and metrics; only the handle on degoog's engine
 // modules stays: the engine list for 18-meta.
 let _etrDg = null;
 export const _setEtrDegoog = (x) => { _etrDg = Promise.resolve(x); }; // tests
@@ -8470,7 +8470,7 @@ export const egRun = async () => {
   } catch (e) { EG = { st: "err", err: String((e && e.message) || e).slice(0, 200) }; } // not saved: tried again at the next start
   return EG;
 };
-// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207, GATE.md v207) -----
+// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207) -----
 // Alex (2026-12-07): "can u review that the rankings for shit are actually helpful". For every page-1 Web search the
 // result that best serves the search's intent is picked WITHOUT looking at any order (rkTarget):
 //   nav  = the search is a site's name (core navName, "asura scans" -> asurascans): that site's first result
@@ -8718,7 +8718,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   return out;
 };
 export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus() });
-// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----
+// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
 // while the answer is still on its way to the page, and kept on disk (DIR/thumbs, newest TH_MAX bytes; the engines'
@@ -9154,7 +9154,7 @@ export const hedge = async (run, tP, frac = 0.6) => {
 globalThis.__ctHedge = hedge;
 export const hedgeStatus = () => { const h = hedgeC(); return h.n ? `${h.hedged}+${h.retried}/${h.n} saved ${h.saved}` : ""; };
 // ----- server/20-llmp.js: what the model probes share (21b-samples.js, 21c-reads.js) -----
-// Task 95's probe (the 4B on llama.cpp vs HF, GATE.md v335) lived here and was retired in v393 (task 162): Alex dropped the
+// Task 95's probe (the 4B on llama.cpp vs HF) lived here and was retired in v393 (task 162): Alex dropped the
 // small model. Its file llm-probe-1.json stays: rec = 20 real box prompts ({q, results, size}: what aiwMsgs builds the
 // messages from), hf = the 4B's own measured row on them.
 const LLP_V = 1, LLP_N = 20, LLP_POLL = 30000;
@@ -9230,7 +9230,7 @@ const llpSum = (xs, ll) => {
   if (ll) o.dec = quantile(ok.map((x) => x.dec).filter((v) => v > 0), 0.5);
   return o;
 };
-// ----- server/21b-samples.js: task 154's AI samples: what each model WRITES for 16 fixed public searches (GATE.md v391) -----
+// ----- server/21b-samples.js: task 154's AI samples: what each model WRITES for 16 fixed public searches -----
 // Why: the old model probe kept counts only; the top box is designed from real texts (Alex 2026-12-21). Public made-up searches,
 // never Alex's. Each search is captured once by the PC's own /api/search, tagged like the m75 probe (never recorded or
 // personalized): the 6 results today's box gets + the card the page would show (smCard: the page's own rules). Then the
@@ -9423,7 +9423,7 @@ export const smPost = async (now = Date.now(), send = (p) => ntfy(`${STATUS_TOPI
   catch (e) { SM.err = `post: ${String((e && e.message) || e).slice(0, 80)}`; return 0; } finally { SM_POSTING = false; }
 };
 { const iv = setInterval(() => { smPost().catch(() => {}); }, 30 * 60000); if (iv.unref) iv.unref(); }
-// ----- server/21c-reads.js: task 162's reading test: can the bigger model read a search? (GATE.md v393) -----
+// ----- server/21c-reads.js: task 162's reading test: can the bigger model read a search? -----
 // Each candidate model, while it is up, reads RD_SET: FIXED PUBLIC searches, never Alex's, each with its right
 // reading beside it. It answers one line, "SEARCH | KIND | MEANING". Nothing here touches the search path.
 // Then every RD_EVERY-th search again at the front of the queue: a box answer is being written, it is cancelled (one slot:
@@ -9745,7 +9745,7 @@ export const rdProg = () => (["done", "failed"].includes(rdState()) ? [0, 0] : L
 // what smPost sends along with the samples: every complete model's score and its misses (public searches only)
 export const rdOut = () => { rdLoad(); return LLP_MODELS.filter((M) => rdFull(M.m)).map((M) => ({ ...rdRow(M.m), miss: rdMiss(M.m) })); };
 // ----- server/21d-exam.js: task 170's card exam: does each kind of top-box card show when it must and stay away when it must not? -----
-// (GATE.md v410.) FIXED PUBLIC searches, never Alex's, run on the PC by degoog's own /api/search: idle-gated and tagged like
+// FIXED PUBLIC searches, never Alex's, run on the PC by degoog's own /api/search: idle-gated and tagged like
 // the m75 probe (never recorded or personalized). Each answer goes through smCard (the page's own card rules, CT.cardGood
 // included). Per kind: 6 searches where its card must show ("search|words the card's name holds", "/" between accepted
 // ones) and 4 look-alikes ("-search") where a card of that kind is wrong.
@@ -10039,7 +10039,7 @@ export const cxStatus = () => {
   }
   return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, ...(CX_ERR ? { err: CX_ERR } : {}) };
 };
-// ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? (GATE.md v409) -----
+// ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? -----
 // Why: "each pill shows only its own, the rest in an Other pill" needs a margin measured on real results with the PC's
 // own embed model; no cloud chat can reach either. Fixed public names, never Alex's. Each is asked through the PC's own
 // /api/search, tagged like the m75 probe (never recorded or personalized): Images and Videos first (before Web's shares
@@ -10516,7 +10516,7 @@ export const ccProbe = (result) => {
 };
 export const ccStatus = () => ({ rows: { ...CCR }, eng: { ...CCE } });
 // ----- server/24-pics.js: task 175's picture card: where its pictures come from, and the probe that decides which kinds get it -----
-// (SNIPPETS 2026-12-22 "picture card".) Pictures, no key, no sign-up: the JSON-LD image of the result pages the product
+// (SPEC.md The picture card.) Pictures, no key, no sign-up: the JSON-LD image of the result pages the product
 // reader already fetches (server/04 qvFrom img -> ld.pic), album covers from the Cover Art Archive (Wikidata P436 =
 // the MusicBrainz release group), people, places and cast photos from Wikidata P18 (Wikimedia Commons). Every picture
 // goes to the phone through the PC's thumbnail route (degoog's signed image proxy, kept on disk by server/17), never

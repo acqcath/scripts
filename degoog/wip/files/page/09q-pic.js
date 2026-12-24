@@ -1,4 +1,4 @@
-// ===== task 175: the picture card (SNIPPETS 2026-12-22 "picture card") =====
+// ===== task 175: the picture card (SPEC.md The picture card) =====
 // The familiar Google/Apple card in the top box: picture on the left (104 px wide, its frame reserved before paint, so
 // the text never waits for it and nothing moves when it lands), name, one or two quiet lines, a film's scores, two pill
 // buttons (first filled), a film/show's 4 cast photos. Tapping it slides a sheet up over the dimmed page with the other

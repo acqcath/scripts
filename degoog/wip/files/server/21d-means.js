@@ -1,4 +1,4 @@
-// ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? (GATE.md v409) -----
+// ----- server/21d-means.js: task 158's measurement: which meaning is each real result about? -----
 // Why: "each pill shows only its own, the rest in an Other pill" needs a margin measured on real results with the PC's
 // own embed model; no cloud chat can reach either. Fixed public names, never Alex's. Each is asked through the PC's own
 // /api/search, tagged like the m75 probe (never recorded or personalized): Images and Videos first (before Web's shares

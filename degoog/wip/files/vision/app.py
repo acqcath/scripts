@@ -68,16 +68,16 @@ def load_chat():
         except Exception:
             if dev == "cuda": torch.cuda.empty_cache()
     CH["state"] = "none"
-# v217 (NEXT task 19, GATE.md v217): prompt lookup decoding. The top box's answer is mostly copied from the results it
+# v217 (NEXT task 19): prompt lookup decoding. The top box's answer is mostly copied from the results it
 # reads (names, numbers, the JSON keys of the prompt), so each step drafts the next tokens from where the last words
 # already occur in the prompt and the model checks them all in one pass (HF generate's prompt_lookup_num_tokens; no
 # second model). Greedy output stays the same token for token (test/chat_check.py); ~2x fewer model passes on
-# glance-like answers (GATE v217 probe). It fails soft: any error from it = plain generate from then on.
+# glance-like answers (the v217 probe). It fails soft: any error from it = plain generate from then on.
 CH_LOOKUP = int(os.environ.get("CT_CHAT_LOOKUP", "10"))
-# The before/after judge (GATE v217 review): every 5th answer, until 20 of them since start, is decoded plain, so the
+# The before/after judge (the v217 review): every 5th answer, until 20 of them since start, is decoded plain, so the
 # feed's spd.ai compares ms per token with and without lookup on the same GPU, model and load (mptOff vs mpt)
 CH_STAT = {"lookup": CH_LOOKUP > 0, "toks": 0, "used": False, "n": 0, "plain": 0}
-# v282 (NEXT task 42, GATE.md v282): the top box's answer is streamed. Emit gets the model's tokens as generate writes
+# v282 (NEXT task 42): the top box's answer is streamed. Emit gets the model's tokens as generate writes
 # them (prompt lookup drafts arrive several at a time) and hands on only the new text: the whole answer is decoded
 # again each time (a few hundred tokens: microseconds) so a character split over two tokens is never sent half.
 class Emit:
@@ -298,7 +298,7 @@ def vram():
 async def health():
     return {"ok": True, "device": dev, "gpu": gpu, "vram": vram(), "model": MODEL, "rerank": RERANK, "embed": EMBED if emodel is not None else "", "chat": CH["name"], "chat_state": CH["state"], "cached": len(IMG), "load_s": LOAD_S, "up_s": round(time.time() - T_BOOT)}
 
-# v335 (task 95, GATE.md v335): the llama.cpp probe needs the GPU memory the chat model holds (the real ct-llm would
+# v335 (task 95): the llama.cpp probe needs the GPU memory the chat model holds (the real ct-llm would
 # replace it, so the probe runs the way it would: chat model out, llama.cpp in). /chat/park {on: 1} waits for the
 # running answer, unloads the model (/chat then says 503 "chat parked"); {on: 0} loads it again once the GPU has room
 # for the model it had (the probe's llama.cpp container may still be stopping). A park left on 20 min ends by itself

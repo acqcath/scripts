@@ -1,12 +1,12 @@
 // ----- server/11-aiw.js: the top box's AI answer, streamed (v282) -----
-// ===== The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282) =====
+// ===== The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer) =====
 // Alex 2026-12-10: "3.7 seconds is ufcking atrocious"; "it shoudld feel like gemini, possibly better"; "literally do not
 // cite your sources, just have sources". One answer job per search words (+ follow-up), started by the results hook the
 // moment the engines answer (it replaced the glance ask there: model-filled cards were 1 in the v278 sample, and the
 // glance answer queued ahead of this one on the same GPU), streamed from ct-vision at the box's priority. The page
 // long-polls /aiw (degoog's command bridge can't stream) and gets the text shown so far.
 // Checked before shown (D3 C, invisible): each sentence's numbers and names must be in the results (or the search); a
-// sentence that fails is dropped, never shown then removed. Size (core aiSize, SNIPPETS 4.6): the page reserved it
+// sentence that fails is dropped, never shown then removed. Size (core aiSize, SPEC.md AI answer): the page reserved it
 // from the same words; the model is told the budget in words. Kept with the results at temperature 0 (task 39): a
 // reload gets the same text from the cache.
 // Never fails visibly (rule 8): no first words in 10 s or an error = ask again at once (greedy: the same words, so only
