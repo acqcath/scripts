@@ -1562,3 +1562,19 @@ test("page: words that leave something out fold the pages that have it (score -1
   expect(items.length).toBe(6);
   expect(items.filter((el) => el.dataset.ctUnrel).map((el) => el.querySelector("a.result-title").textContent)).toEqual(["Best Bluetooth headphones 2026", "Bluetooth headphones deals"]);
 });
+
+test("⚑ 1798087867029: a tap within 16 px of the follow-up field, on the box around it, focuses the field", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Router reset guide ${i + 1}`, url: `https://rr${i}.example.com/reset-${i}`, snippet: "Unplug the router, wait, plug it back in." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t: "Unplug it and wait.", d: 1, x: 0, s: "steps" }, delay: 5 } } });
+  const inp = a.document.querySelector("#at-a-glance .ct-aiw-in"), box = a.document.querySelector("#at-a-glance > .ct-ans, #at-a-glance > .ct-ai") || a.document.querySelector("#at-a-glance");
+  inp.getBoundingClientRect = () => ({ left: 100, right: 400, top: 200, bottom: 244, width: 300, height: 44 });
+  const tap = (x, y) => box.dispatchEvent(new a.win.MouseEvent("click", { bubbles: true, clientX: x, clientY: y }));
+  tap(414, 250); // 14 px right of the field, 6 px below: the box's padding
+  expect(a.document.activeElement).toBe(inp);
+  inp.blur();
+  tap(500, 300); // far away: nothing
+  expect(a.document.activeElement).not.toBe(inp);
+  tap(410, 230); // 10 px right of it
+  expect(a.document.activeElement).toBe(inp);
+});
