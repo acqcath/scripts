@@ -157,3 +157,5 @@
 {"t":1798135389090,"k":"start","id":"r1798134850195","h":"46d4c4fe6d","m":"sonnet","title":"fix: report 1798134850195","min":25}
 {"t":1798135978442,"k":"end","id":"r1798134850195","h":"46d4c4fe6d","cost":0.1306,"turns":14,"refused":[],"did":"The report box note limit goes from 1000 to 20000 characters (page and server), and Enter no longer sends a note that is at the limit.","more":[],"say":["I couldn't reproduce the auto-submit. The cause I found: on a phone the keyboard's send key sends the note, and the old 1000-character cap made it easy to reach the end of the box. I raised the cap to 20000 characters as an accident guard. Enter also no longer sends a note that is at the cap."],"see":"Open ⚑ and type or paste a very long note, such as a whole paragraph for \"some song lyrics\". It no longer cuts off at 1000 or sends itself.","out":"done","v":"v469","pr":1176,"worked":true,"min":9.8,"est":25}
 {"t":1798136158088,"k":"pc","id":"pc","busy":false,"ver":"v469"}
+{"t":1798143905903,"k":"start","id":"159","h":"33193a8e55","m":"opus"}
+{"t":1798143905903,"k":"start","id":"221","h":"67720dd3a0","m":"opus"}
