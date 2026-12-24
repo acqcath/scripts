@@ -131,3 +131,4 @@
 {"t":1798078307813,"k":"end","id":"215","h":"3a40129842","cost":0.088,"turns":12,"refused":[],"did":"After \"not\", a verb form (ending -ing or -ed, or a participle like found or broken) now means a state, so \"file not found error\", \"wifi not working\" and \"page not loading\" leave nothing out.","more":[],"say":[],"see":"\"file not found error\" no longer folds results mentioning \"found error\"; \"headphones without bluetooth\" still folds Bluetooth pages.","out":"done","v":"v460","pr":1167,"worked":true,"min":13.3,"est":15}
 {"t":1798078314073,"k":"start","id":"217","h":"f9b67d0d45","m":"sonnet"}
 {"t":1798078321952,"k":"end","id":"217","h":"f9b67d0d45","out":"done","did":"2026-12-24T02:11:58.079Z start 217","cost":0,"turns":0,"min":0.1,"est":1}
+{"t":1798078521776,"k":"pc","id":"pc","busy":false,"ver":"v460"}
