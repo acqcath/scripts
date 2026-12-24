@@ -53,7 +53,7 @@ export const meaningSwitch = (q, alts, texts, ms) => {
     if (!t) return;
     const nq = i === cur ? s : `${s} ${t}`;
     if (chips.some((c) => c.text.toLowerCase() === t.toLowerCase() || c.q.toLowerCase() === nq.toLowerCase())) return;
-    chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a), ...(scored ? { sc: sc[i] } : {}) });
+    chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a), ...(a.of ? { of: a.of } : {}), ...(scored ? { sc: sc[i] } : {}) });
   });
   if (scored) chips.sort((x, y) => y.sc - x.sc);
   return chips.length >= 2 ? chips : null;
@@ -89,9 +89,13 @@ export const meanOther = (chips, oth) => (!Array.isArray(chips) || !(oth > 0) ||
 // the shop chain, "kyoto" between the city and the protocol, and the country / city still has most results)
 export const meanLead = (chips, best) => {
   if (!best || typeof best.sc !== "number") return false;
-  if (best.sc > 0.5) return true;
-  const rest = (chips || []).filter((c) => c.text !== best.text && typeof c.sc === "number" && !c.other).map((c) => c.sc);
-  return best.sc >= 0.3 && best.sc >= 1.5 * Math.max(0, ...rest);
+  // task 227: a country and its own main island (server/03 islandOf: `of`) are one meaning in this vote
+  const one = (c) => c.text === best.text || (!!best.id && (c.of === best.id || (!!best.of && (c.id === best.of || c.of === best.of))));
+  const cs = (chips || []).filter((c) => typeof c.sc === "number" && !c.other);
+  const sc = Math.max(best.sc, cs.filter(one).reduce((x, c) => x + c.sc, 0));
+  if (sc > 0.5) return true;
+  const rest = cs.filter((c) => !one(c)).map((c) => c.sc);
+  return sc >= 0.3 && sc >= 1.5 * Math.max(0, ...rest);
 };
 export const meaningRow = (chips, base, q) => {
   if (!Array.isArray(chips) || chips.length < 2) return null;
@@ -100,7 +104,7 @@ export const meaningRow = (chips, base, q) => {
   const share = chips.every((c) => typeof c.sc === "number") ? (c) => c.sc : (c) => c.cov || 0;
   const ord = chips.map((c, i) => [c, i]).sort(([x, i], [y, j]) => share(y) - share(x) || !!y.prim - !!x.prim || i - j).map(([c]) => c);
   if (ord[0] && ord[0].other) return null; // only the Other pill would be the default: no row
-  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...(typeof c.sc === "number" ? { sc: c.sc } : {}), prim: !!c.prim, cov: c.cov || 0, ...(c.other ? { other: true } : {}) }));
+  const out = ord.map((c, i) => ({ text: c.text, q: i === 0 ? b : `${b} ${c.text}`, title: c.title || "", id: c.id || "", ...(typeof c.sc === "number" ? { sc: c.sc } : {}), prim: !!c.prim, cov: c.cov || 0, ...(c.of ? { of: c.of } : {}), ...(c.other ? { other: true } : {}) }));
   const on = out.findIndex((c) => c.q.toLowerCase() === s);
   return on < 0 ? null : out.map((c, i) => ({ ...c, cur: i === on }));
 };
