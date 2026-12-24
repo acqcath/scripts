@@ -75,7 +75,3 @@ test("the results hook drops them on every tab", async () => {
 test("replay rows unchanged by the drop (none has a minus)", () => {
   for (const row of REPLAY) { const r = fresh(row); expect(S.minusDrop(r, row.q)).toBe(0); S.googleLead(r, row.q); expect([row.id, hits(row, r.results)]).toEqual([row.id, true]); }
 });
-
-test("the server reads a minus the same way as core", () => {
-  for (const q of ["headphones -bluetooth", 'python -"pdf library"', "jaguar -car -cars", "-webkit-overflow-scrolling", "git rebase --onto example", "-bluetooth", "F# pattern matching"]) expect([q, S.minusTerms(q)]).toEqual([q, C.minusOf(q)]);
-});
