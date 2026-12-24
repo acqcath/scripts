@@ -597,7 +597,7 @@ test("typo fixer data is fetched by the plugin when missing (not by the installe
   const ok = await srv.ensureData((cmd) => { spawned.push(cmd); fs.writeFileSync(path.join(dir, "names.txt"), "openai"); return { exited: Promise.resolve(0) }; });
   expect(ok).toBe(true);
   expect(asked.map((u) => u.split("/").pop())).toEqual(["frequency_dictionary_en_82_765.txt", "frequency_bigramdictionary_en_243_342.txt"]);
-  expect(spawned[0]).toEqual(["bun", path.join(dir, "names.js")]);
+  expect(spawned[0].map((x) => x.replaceAll("\\", "/"))).toEqual(["bun", path.join(dir, "names.js").replaceAll("\\", "/")]);
   expect(fs.readFileSync(path.join(dir, "words.txt"), "utf8").split("\n").length).toBe(50001);
 });
 

@@ -1,5 +1,6 @@
 // degoog/runner.js (plan step 2): the real script against a real git remote, a fake Claude CLI and a fake GitHub. Every way a
 // chat can end that once stayed hidden from Alex is forced here (2026-12-22).
+import { fwd, fakeExe } from "./winenv.js";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
@@ -7,7 +8,7 @@ import path from "node:path";
 import { spawnSync, spawn } from "node:child_process";
 import * as R from "../../runner.js";
 
-const T = fs.mkdtempSync(path.join(os.tmpdir(), "ct-runner-")), RUN = path.resolve(import.meta.dir, "../../runner.js");
+const T = fwd(fs.mkdtempSync(path.join(os.tmpdir(), "ct-runner-"))), RUN = path.resolve(import.meta.dir, "../../runner.js");
 const sh = (c, cwd = T) => { const r = spawnSync("sh", ["-c", c], { cwd, encoding: "utf8" }); if (r.status) throw new Error(`${c}\n${r.stderr}`); return r.stdout.trim(); };
 // the fake chat: acts on the word after "ACT" in its prompt; a resumed one reads "ACT2" from its first prompt
 const FAKE = `#!${process.execPath}
@@ -42,9 +43,9 @@ if (act === "die") { put(); process.exit(1); }
 if (act === "hang") { put(); setInterval(() => {}, 1000); }
 if (act === "chatty") out({ result: "All done!" });
 `;
-let api, prs = [], mainLog = ["notes: x"], verdict = () => "Released v900 (abc).", dispatched = 0;
+let CLAUDE, PODMAN, api, prs = [], mainLog = ["notes: x"], verdict = () => "Released v900 (abc).", dispatched = 0;
 const env = (o = {}) => ({ ...process.env, GH_TOKEN: "secret", CTR_REPO: `${T}/remote.git`, CTR_API: `http://127.0.0.1:${api.port}`, CTR_FEED: `http://127.0.0.1:${api.port}/feed`, CTR_WAKE: `http://127.0.0.1:${api.port}/wake`,
-  CTR_HOME: `${T}/home`, CTR_QUEUE: `${T}/dg`, CTR_CLAUDE: `${T}/claude`, CTR_NEXT: `${T}/next-run.txt`, CTR_PORT: String(20000 + (process.pid % 20000)), CTR_POLL: "30",
+  CTR_HOME: `${T}/home`, CTR_QUEUE: `${T}/dg`, CTR_CLAUDE: CLAUDE, CTR_NEXT: `${T}/next-run.txt`, CTR_PORT: String(20000 + (process.pid % 20000)), CTR_POLL: "30",
   // as PowerShell hands it over: the empty value is gone, so git refuses to run unless the runner drops these
   GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "credential.helper", GIT_CONFIG_VALUE_0: undefined, GIT_CONFIG_KEY_1: "a.b", GIT_CONFIG_VALUE_1: "x", ...o });
 const cmd = (a, o) => new Promise((r) => { const p = spawn(process.execPath, [RUN, ...a], { env: env(o) }); let t = ""; p.stdout.on("data", (b) => (t += b)); p.stderr.on("data", (b) => (t += b)); p.on("close", (code) => r({ code, t: t.trim() })); });
@@ -68,15 +69,15 @@ beforeAll(async () => {
     return new Response("?", { status: 404 });
   } });
   // degoog's own container, as podman shows it: one report waiting, its picture encrypted the way server/09b seals it
-  fs.writeFileSync(`${T}/podman`, `#!${process.execPath}
+  PODMAN = fakeExe(`${T}/podman`, `#!${process.execPath}
 const fs = require("fs"), a = process.argv.slice(2), qs = a.at(-1), st = "${T}/rep.json";
 if (a[0] === "ps") { console.log("abc123"); process.exit(0); }
 fs.appendFileSync("${T}/podman.log", qs + "\\n");
 const j = JSON.parse(fs.readFileSync(st, "utf8"));
 if (/^sent=1/.test(qs)) { j.sent = true; fs.writeFileSync(st, JSON.stringify(j)); console.log("{}"); }
 else { const only = (qs.match(/only=(\\d+)/) || [])[1]; console.log(JSON.stringify(only ? { ids: only, prompt: "ACT work private zebra " + only } : j.sent ? { ids: "", issue: true } : { ids: j.ids, prompt: j.prompt })); }
-`, { mode: 0o755 });
-  fs.writeFileSync(`${T}/claude`, FAKE, { mode: 0o755 });
+`);
+  CLAUDE = fakeExe(`${T}/claude`, FAKE);
   sh(`git init -q -b main src && mkdir -p src/degoog/wip/files && cd src && echo one > degoog/wip/files/core.js && echo r > degoog/runner.js && echo old > CLAUDE.md && printf 'degoog/install.ps1\n' > degoog/wip/gen.list && echo gen > degoog/install.ps1
     git add -A && git -c user.name=t -c user.email=t@t commit -qm one && git clone -q --bare . ${T}/remote.git && git -C ${T}/remote.git config uploadpack.allowFilter true`);
   expect((await cmd(["init"])).t).toBe("queue branch made");
@@ -276,7 +277,7 @@ test("runner: a script task needs no chat; a missing tool, too little memory or 
 }, 60000);
 
 test("runner: a report becomes a task by itself; its text never leaves the PC; a second try and a drop work from the dg chat", async () => {
-  reset(); prs.length = prs.length; const E = { CTR_ENGINE: `${T}/podman` };
+  reset(); prs.length = prs.length; const E = { CTR_ENGINE: PODMAN };
   const rep = (o) => fs.writeFileSync(`${T}/rep.json`, JSON.stringify(o));
   rep({ ids: "1799,1800", prompt: "ACT work\\nnote: the box jumps when I search private zebra" });
   await cmd(["run"], E);

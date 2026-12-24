@@ -16,7 +16,7 @@ const STUB_T = ["what it is and how it works", "a beginner's tutorial", "common 
 const STUB_S = ["Start here if you are new.", "Written by the maintainers.", "Benchmarks on three machines.", "Answers from the community forum.", "Video walkthrough with a transcript.", "Updated for the latest release.", "Includes a printable cheat sheet.", "Ten pitfalls and how to spot them.", "A history of the project.", "Copy-paste snippets for every case.", "Opinionated, with sources.", "Compared side by side in a table."];
 const stubRec = (qs) => ({
   css: {},
-  page: '<!doctype html><html><head><meta name="viewport" content="width=device-width"><style id="degoog-custom-css"></style></head><body><div id="results-page">' +
+  page: '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="degoog-custom-css"></style></head><body><div id="results-page">' +
     '<div id="results-header"></div><div id="results-tabs"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div>' +
     '<div id="results-list"></div></div><div id="sidebar-col"><div id="results-sidebar"></div></div></div></div></body></html>',
   // titles differ enough that they don't fold as copies of each other (the list then looks like a real page)

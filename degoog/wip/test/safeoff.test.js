@@ -10,7 +10,7 @@ test("safeoff: At a Glance and AI Summary off (task 132), other settings kept", 
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "so-"));
   fs.mkdirSync(`${d}/engines`); fs.mkdirSync(`${d}/plugins`);
   fs.writeFileSync(`${d}/plugin-settings.json`, JSON.stringify({ "ai-summary-slot": { model: "m" }, "at-a-glance-slot": { snippetLength: "300" } }));
-  const r = spawnSync("node", [path.join(import.meta.dir, "../files/safeoff.js")], { env: { ...process.env, DEGOOG_DATA_DIR: d, DEGOOG_WIKI_UA_SKIP: "1" }, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [path.join(import.meta.dir, "../files/safeoff.js")], { env: { ...process.env, DEGOOG_DATA_DIR: d, DEGOOG_WIKI_UA_SKIP: "1" }, encoding: "utf8" });
   expect(r.status).toBe(0);
   const s = JSON.parse(fs.readFileSync(`${d}/plugin-settings.json`, "utf8"));
   expect(s["at-a-glance-slot"]).toEqual({ snippetLength: "300", disabled: "true" });

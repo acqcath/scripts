@@ -1,4 +1,5 @@
 // v409 (task 158): the meanings measurement (server/21d-means.js). Fails on v408 (no mnKick / probe.m158).
+import { python, fromUrl } from "./winenv.js";
 import { test, expect } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -47,7 +48,7 @@ test("m158: every name on 4 pages, today's filter noted and not applied, texts p
   expect(await S.mnPost(Date.now() + 3600e3, async () => {}, () => true)).toBe(0);
   expect(await S.mnPost(Date.now() + 5 * 86400e3, async () => {}, () => true)).toBe(0);
   // the lane's reader
-  const py = spawnSync("python3", ["-c", "import json,sys,samples as s; d=s.sets([(0,json.loads(x)) for x in json.load(sys.stdin)],'mn'); print(s.means(d,'zorbela'))"], { input: JSON.stringify(got), encoding: "utf8", cwd: `${import.meta.dir}/..` });
+  const py = spawnSync(python(), ["-c", "import json,sys,samples as s; d=s.sets([(0,json.loads(x)) for x in json.load(sys.stdin)],'mn'); print(s.means(d,'zorbela'))"], { input: JSON.stringify(got), encoding: "utf8", cwd: `${import.meta.dir}/..` });
   expect(py.stderr).toBe("");
   expect(py.stdout).toContain("- web WOULD DROP a[m1 1000");
   // outside the measurement the same search is filtered as before

@@ -2,6 +2,7 @@
 // real page: inline.js's early listener (written after the demo, so its fetch is the demo's), degoog's stream answer
 // rendered with degoog's result template, then the built page script; the kind must be drawn. The gallery page's list
 // and the packs stay the same, and the alone view keeps only the kind.
+import { fwd } from "./winenv.js";
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
@@ -17,7 +18,7 @@ const DEMO = fs.readFileSync(new URL("../files/demo.js", import.meta.url), "utf8
 
 // inline.js run on a stand-in degoog (as test/speed.test.js does): the early listener and the demo file it writes
 const built = (() => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ct-demo-"));
+  const root = fwd(fs.mkdtempSync(path.join(os.tmpdir(), "ct-demo-")));
   const src = `${root}/app/src`, tmp = `${root}/tmp/`;
   fs.mkdirSync(`${src}/public/themes/degoog-theme`, { recursive: true }); fs.mkdirSync(`${src}/server`, { recursive: true }); fs.mkdirSync(tmp, { recursive: true });
   fs.writeFileSync(`${src}/public/themes/degoog-theme/layout.html`, "<html><head>\n__CUSTOM_CSS__\n</head><body>__PAGE_CONTENT__</body></html>");

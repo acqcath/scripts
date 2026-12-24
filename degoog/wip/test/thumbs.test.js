@@ -1,4 +1,5 @@
 // v243 (task 40): Images thumbnails fetched and kept on the PC; degoog's proxy serves them from disk
+import { fwd } from "./winenv.js";
 import { test, expect } from "bun:test";
 import fs from "fs";
 import os from "os";
@@ -70,7 +71,7 @@ test("thumbnails: inline.js patches degoog's real image proxy to ask the plugin 
   const src = fs.readFileSync(`${__dirname}/../files/inline.js`, "utf8");
   const i = src.indexOf("// v243 (task 40): degoog's image proxy"), j = src.indexOf("// Google's order (v153)");
   const part = src.slice(i, j).replace(/\/app\/src\/server\/routes\/proxy\.ts/g, "__PF__");
-  const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ct-px-")), "proxy.ts");
+  const tmp = fwd(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ct-px-")), "proxy.ts"));
   fs.copyFileSync(`${__dirname}/fixtures/degoog-proxy.ts`, tmp);
   const logs = [];
   const run = () => vm.runInNewContext(part.replace(/__PF__/g, tmp), { fs, console: { log: (m) => logs.push(m) } });
