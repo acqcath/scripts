@@ -428,6 +428,13 @@ test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits ar
   expect(srv.needsRead().pc).toEqual(["a b"]);
   expect(srv.needsRead().lanes).toEqual(["lane started: task 3"]);
   expect(srv.needsRead().waits).toEqual([{ n: "24", when: "actw.at=456/456" }]);
+  // a wait is checked whenever the status is read, not only when a post goes out: with ntfy over its daily limit six tasks stood still (2026-12-23)
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ lanes: ["runner: started"], waits: [{ n: "151", when: "job.lanes~runner: started" }, { n: "9", when: "job.lanes~nope" }] }));
+  srv.NTFY.hit = Date.now();
+  await (await import("../files/index.js")).routes.find((x) => x.path === "/status").handler(new Request("http://x/status")); srv.NTFY.hit = 0;
+  expect(JSON.parse(fs2.readFileSync(`${dir}/pc.json`, "utf8")).met).toEqual(["151"]);
+  const push = fs2.readFileSync(path.join(import.meta.dir, "../files/server/12-feed.js"), "utf8").split("const statusPush =")[1];
+  expect(push.indexOf("await statusText()")).toBeLessThan(push.indexOf("QUIET_429")); // the PC job's own call (push=1) checks them too
 });
 
 // NEXT task 33 (Alex: "i just got a couldnt send error in reports"): degoog restarting for an update never fails a report
