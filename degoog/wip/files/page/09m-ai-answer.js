@@ -258,6 +258,15 @@ document.addEventListener("submit", (e) => {
 onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
   const mo = t.closest(".ct-aiw-more");
   if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); { const op = w.classList.contains("ct-aiw-open"); mo.replaceChildren(op ? "Show less" : "Show more", mk("span", op ? "ct-chev ct-chev-up" : "ct-chev", "⌄")); } aiwFit(w); } return; }
+  // ⚑ 1798087867029: a finger that lands within 16 px of ANY follow-up field (on the box's own padding, the answer, the
+  // facts) is meant for it: it focuses, in the AI box, the facts box and both card shells, phone and PC
+  if (t && !t.closest(".ct-aiw-in, button, a, input, .ct-aiw-more") && typeof e.clientX === "number") {
+    for (const f of document.querySelectorAll(".ct-aiw-in")) {
+      const r = f.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      if (e.clientX >= r.left - 16 && e.clientX <= r.right + 16 && e.clientY >= r.top - 16 && e.clientY <= r.bottom + 16) { f.focus(); return; }
+    }
+  }
   const aw = t && t.closest(".ct-aiw");
   if (aw) { // the answer box's own taps (follow-up field, Load again) do nothing else
     // task 164: a tap on the field's rim (its padding, around the ↑) or just above or below it focuses the field
