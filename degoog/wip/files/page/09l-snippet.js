@@ -131,13 +131,16 @@ const infoTop = (g, kind, tapped) => {
   // task 175: the picture card for a kind whose pictures passed the probe, only in the pass that draws the results
   // (its room is there before paint; late data or a tap keeps today's card in the room already on screen)
   // task 221: every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
-  const fresh = !tapped && drawnFor !== searchId(), fc = (fresh || tapped) && !!CT.factKind(g);
+  const fresh = !tapped && drawnFor !== searchId(), fc = !!CT.factKind(g); // task 228: late data too (same card, in the room already on screen)
   const pic = !fc && fresh && CT.picOn(g.kind, g.pk);
   const card = fc ? factCard(g, a) : pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
   if (!pic && !fc) setLines(card, lines);
+  // task 228: late data takes the height of the box it replaces, so nothing seen moves (what doesn't fit is cut off the end)
+  const room = fc && !fresh && !tapped && spot && spot.dataset.seen ? Math.round(spot.getBoundingClientRect().height) : 0;
   top.style.display = ""; top.prepend(card);
+  if (room > 0) { card.style.height = `${room}px`; card.style.overflow = "hidden"; }
   seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);

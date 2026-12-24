@@ -1,5 +1,5 @@
-// clean-titles v472
-const CT_VER = "v472";
+// clean-titles v473
+const CT_VER = "v473";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4338,7 +4338,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
+  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "wd" && !(e.data && e.data.d)) safe("kp", kpPass); if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -4412,7 +4412,7 @@ const earlyStart = () => {
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
     const vq = SHOW.kp !== false && CT.vsQuery(q);
     if (vq) ask("kpvs", key, { a: vq[0], b: vq[1] });
-    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || cq) early.get("kp").meanOnly = true; else if (wq) early.get("kp").wdOwn = true; }
     // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the
     // whole search's words; nothing extra is asked from here). Not for searches another answer or a site owns.
     else if (SHOW.kp !== false && kpAny(q)) early.set("kp", { key, data: undefined, sig: JSON.stringify({ q: q.toLowerCase() }) });
@@ -7561,13 +7561,16 @@ const infoTop = (g, kind, tapped) => {
   // task 175: the picture card for a kind whose pictures passed the probe, only in the pass that draws the results
   // (its room is there before paint; late data or a tap keeps today's card in the room already on screen)
   // task 221: every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
-  const fresh = !tapped && drawnFor !== searchId(), fc = (fresh || tapped) && !!CT.factKind(g);
+  const fresh = !tapped && drawnFor !== searchId(), fc = !!CT.factKind(g); // task 228: late data too (same card, in the room already on screen)
   const pic = !fc && fresh && CT.picOn(g.kind, g.pk);
   const card = fc ? factCard(g, a) : pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
   if (!pic && !fc) setLines(card, lines);
+  // task 228: late data takes the height of the box it replaces, so nothing seen moves (what doesn't fit is cut off the end)
+  const room = fc && !fresh && !tapped && spot && spot.dataset.seen ? Math.round(spot.getBoundingClientRect().height) : 0;
   top.style.display = ""; top.prepend(card);
+  if (room > 0) { card.style.height = `${room}px`; card.style.overflow = "hidden"; }
   seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
@@ -8503,7 +8506,10 @@ const kpPass = () => {
   const late = drawnFor === key;
   if (!list || !webTab || SHOW.kp === false || glanceOn(list) || (late && kpLateKey === key)) return;
   const d = ready("kp", key), kp0 = d && d.kp;
-  if (!kp0 || (early.get("kp") || {}).meanOnly || CT.vsQuery(curQ())) return; // "X vs Y": the compare card's spot (vsPass)
+  // task 228: a field question ("qellan bridge height") is the fact answer's while it holds an answer (or is on its way);
+  // when it has none, the card of the thing keeps its good data (it used to be dropped)
+  const wdE = early.get("wd"), wdOwns = !!((early.get("kp") || {}).wdOwn && wdE && wdE.key === key && (wdE.data === undefined || (wdE.data && wdE.data.d)));
+  if (!kp0 || (early.get("kp") || {}).meanOnly || wdOwns || CT.vsQuery(curQ())) return; // "X vs Y": the compare card's spot (vsPass)
   kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;

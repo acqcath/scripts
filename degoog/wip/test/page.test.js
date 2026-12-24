@@ -1621,6 +1621,31 @@ test("page: task 221 one facts look, facts always showing, no sheet, same markup
   expect(css).toMatch(/\.ct-fc-f > dt \{[^}]*white-space: nowrap;/);
 });
 
+// Task 228: data that lands after the results are drawn gets the same facts card as data that is there at paint, and a
+// field question ("qellan bridge height") keeps the card its data holds. FAILS before task 228 (late = the old text card).
+test("page: task 228 facts card is the same for early and late data; a field question keeps its card", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Qellan_Bridge", title: "Qellan Bridge - Wikipedia", snippet: "The Qellan Bridge is a suspension bridge in Vorrik, opened in 1931." },
+    { url: "https://bridges.example.com/qellan", title: "Qellan Bridge facts", snippet: "The Qellan Bridge in Vorrik is 227 m tall and opened in 1931." },
+    { url: "https://travel.example.com/vorrik", title: "Visit Vorrik", snippet: "The Qellan Bridge is the best known sight in Vorrik." },
+  ];
+  const kp = { qid: "Q999222", title: "Qellan Bridge", name: "Qellan Bridge", type: "structure", desc: "suspension bridge in Vorrik",
+    facts: [{ k: "Location", v: "Vorrik" }, { k: "Height", v: "227 m" }, { k: "Opened", v: "1931" }, { k: "Architect", v: "Bo Park" }] };
+  const get = async (q, delay) => {
+    const calls = [], a = await run(q, { res, engines: 40, calls, bridge: { kp: { data: { kp }, delay } } });
+    await new Promise((x) => setTimeout(x, delay + 80));
+    expect(a.errors).toEqual([]);
+    return a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+  };
+  const early = await get("qellan bridge", 5), late = await get("qellan bridge", 400);
+  expect(early && early.classList.contains("ct-fc")).toBe(true);
+  expect(late && late.classList.contains("ct-fc")).toBe(true);
+  const bare = (c) => { const x = c.cloneNode(true); x.removeAttribute("data-seen"); x.removeAttribute("data-lines"); x.removeAttribute("style"); return x.outerHTML; };
+  expect(bare(late)).toBe(bare(early));
+  const field = await get("qellan bridge height", 5);
+  expect(field && field.classList.contains("ct-fc")).toBe(true);
+});
+
 // Task 189: "headphones without bluetooth": the pages the server's reranker found to have Bluetooth (score -1, server/11
 // notFold) fold into the bottom row even with no fold line yet and sharing every topic word; nothing is removed
 test("page: words that leave something out fold the pages that have it (score -1), never remove them", async () => {
