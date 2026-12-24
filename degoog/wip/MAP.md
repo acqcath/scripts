@@ -567,7 +567,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :334
   - `aiwStatus` :341
 
-## server/11-rank.js (853 lines)
+## server/11-rank.js (854 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -621,31 +621,31 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `minusIn` :505
   - `minusDrop` :509
   - `notTok` :530
-  - `notState` :531
-  - `notOf` :532
-  - `notHit` :548
-  - `notFold` :562
-  - `ctResults0` :579
-  - `meanPillOf` :654
-  - `meanDrop` :666
-  - `meanCut` :687
-  - `kpMake` :696
-  - `kpbPut` :706
-  - `kpbPend` :711
-  - `kpbOpen` :716
-  - `kpBundle` :719
-  - `meanSeed` :730
-  - `meanKey` :731
-  - `meanFor` :732
-  - `meanQual` :747
-  - `globalThis.__ctQ` :763
-  - `globalThis.__ctPre` :766
-  - `fixWith` :782
-  - `prbPut` :794
-  - `prodBundle` :795
-  - `prodWith` :800
-  - `relBundle` :814
-  - `rankPart` :820
+  - `notState` :532
+  - `notOf` :533
+  - `notHit` :549
+  - `notFold` :563
+  - `ctResults0` :580
+  - `meanPillOf` :655
+  - `meanDrop` :667
+  - `meanCut` :688
+  - `kpMake` :697
+  - `kpbPut` :707
+  - `kpbPend` :712
+  - `kpbOpen` :717
+  - `kpBundle` :720
+  - `meanSeed` :731
+  - `meanKey` :732
+  - `meanFor` :733
+  - `meanQual` :748
+  - `globalThis.__ctQ` :764
+  - `globalThis.__ctPre` :767
+  - `fixWith` :783
+  - `prbPut` :795
+  - `prodBundle` :796
+  - `prodWith` :801
+  - `relBundle` :815
+  - `rankPart` :821
 
 ## server/12-feed.js (159 lines)
 - **Status feed (v106)** :2

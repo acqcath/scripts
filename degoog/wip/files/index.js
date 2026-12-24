@@ -7059,7 +7059,8 @@ const NOT_MARK = new Set(["without", "no", "not", "w/o"]);
 const NOT_FRAME = new Set("how why what whats who whos where when which whom whose can could should would will shall is are was were do does did am to i im ive my we you your if please".split(" "));
 const NOT_FN = new Set("a an the and or of for in on at by to with from it its is are was were be been am do does did can could will would should must may might have has had i you we they he she this that these those there here so but if then than as just also very really".split(" "));
 const notTok = (t) => String(t || "").toLowerCase().split(/\s+/).map((w) => (w === "w/o" ? w : w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))).filter(Boolean);
-const notState = (w) => (w.length > 5 && /ing$/.test(w)) || (w.length > 4 && /ed$/.test(w));
+const NOT_PART = new Set("found broken taken given shown known written built sent lost done gone made seen set run shut bought held kept left put read sold told thrown stuck frozen hidden chosen driven fallen forgotten stolen torn worn begun".split(" "));
+const notState = (w, mark) => (w.length > 5 && /ing$/.test(w)) || (w.length > 4 && /ed$/.test(w)) || (mark === "not" && (/^[a-z]{3,}ing$/.test(w) || /^[a-z]{3,}ed$/.test(w) || NOT_PART.has(w))); // after "not" a verb form is a state ("file not found")
 export const notOf = (q) => {
   const t = notTok(qPlus(q));
   if (t.length < 3 || NOT_FRAME.has(t[0])) return { terms: [], rest: "" };
@@ -7068,7 +7069,7 @@ export const notOf = (q) => {
     if (!NOT_MARK.has(t[i]) || NOT_FN.has(t[i - 1]) || NOT_MARK.has(t[i - 1])) continue; // a term before it is fine: "no eggs no dairy"
     const x = [];
     for (let j = i + 1; j < t.length && x.length < 2 && !NOT_MARK.has(t[j]) && /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(t[j]) && !(x.length && NOT_FN.has(t[j])); j++) x.push(t[j]);
-    if (!x.length || NOT_FN.has(x[0]) || notState(x[0])) continue;
+    if (!x.length || NOT_FN.has(x[0]) || notState(x[0], t[i])) continue;
     terms.push(minusToks(x.join(" ")));
     for (let j = i; j <= i + x.length; j++) gone.add(j);
   }
