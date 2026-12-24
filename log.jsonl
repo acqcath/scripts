@@ -134,3 +134,4 @@
 {"t":1798078521776,"k":"pc","id":"pc","busy":false,"ver":"v460"}
 {"t":1798078806281,"k":"start","id":"218","h":"c0c904721f","m":"opus"}
 {"t":1798078873167,"k":"start","id":"151","h":"c990b5b1b7","m":"sonnet"}
+{"t":1798079518433,"k":"end","id":"151","h":"c990b5b1b7","cost":0.1787,"turns":13,"refused":[],"did":"The kill signal is not hit on the v448 numbers, so the v388 rule stays, and the probe now records why Google's correction was missing or not used.","more":["Let has() count a plural (restaurants) only when the Google-corrected word is on fewer than 3 pages, keeping cn at 3 or more, once the next m75 run shows the restraunt reason.","Read the new gb reason for recieve pakage tracking on the next m75 run (v462 or later) and fix whatever it names."],"say":[],"out":"done","v":"v462","pr":1169,"worked":true,"min":10.8,"est":15}
