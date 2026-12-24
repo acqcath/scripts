@@ -42,6 +42,10 @@ test("exam: right, sent to the AI and wrong cards counted; a wrong show turns th
   let m = S.probeStatus().m165;
   expect(m).toMatchObject({ st: "done", n: "7/7", off: ["song"], low: ["product"], ai: { product: { "no Price": 2 } }, bad: ["song: glass repair"] });
   expect(m.k).toEqual({ song: "show 2/2 ai 0 none 0 | wrong 1/3", product: "show 1/3 ai 2 none 0 | wrong 0/4" });
+  // task 224: the rows that did not show, with the step they dropped at, and the kind's exam time
+  expect(m.v).toBe(3);
+  expect(m.fail).toEqual(["product: acme zx50 = a:no Price", "product: acme zx60 = a:no Price"]);
+  expect(Object.keys(m.ms)).toEqual(["song", "product"]); expect(typeof m.ms.song).toBe("number");
   expect(S.progStatus(2000).m165).toBeUndefined();
   // on the card data, for the page; a kind that shows rarely but right stays on
   expect(S.cxSend({ kp: 1 })).toEqual({ kp: 1, off: ["song"] }); expect(S.cxSend(null)).toBe(null);
@@ -120,5 +124,5 @@ test("exam: a row with no card says the step that dropped it, and the feed count
   const m = S.probeStatus().m165;
   expect(m.none).toEqual({ song: { "no kind/no page data": 1 } });
   expect(m.k.song).toBe("show 1/2 ai 0 none 1 | wrong 0/3");
-  expect(m.v).toBe(2);
+  expect(m.v).toBe(3);
 });

@@ -79,6 +79,10 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
     expect(took).toBeLessThan(700); // v212 waited ~1500 ms here
     expect(r.ctAi).toBe(1); // the reranker's part is still waited for
     expect(r.ctT.h).toBeLessThan(700);
+    // task 224: the pill row's wait is counted in its own field (a search without the row has none: stays 0)
+    expect(S2.spdStatus().mean).toEqual({ mn: expect.any(Number), mmiss: expect.any(Number), mw: [expect.anything(), expect.anything()] });
+    S2.meanWaited(120, true); S2.meanWaited(40, false);
+    const mm = S2.spdStatus().mean; expect(mm.mmiss).toBeGreaterThanOrEqual(1); expect(mm.mn).toBeGreaterThanOrEqual(2); expect(mm.mw[1]).toBeGreaterThanOrEqual(40);
     expect(typeof S2.spdStatus().late).toBe("number"); // (v232: Wikidata answers at once here, so nothing counts as late)
   } finally { globalThis.fetch = real; }
 }, 10000);
