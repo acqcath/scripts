@@ -19,6 +19,7 @@ const run = async (q, opts = {}) => {
   const { document } = win;
   document.body.innerHTML = '<div id="results-main"><div id="at-a-glance"></div><div id="results-list"></div></div>'; // degoog's search.html
   if (!opts.noPsl) win.CT_PSL = PSL;
+  if (opts.pre) opts.pre(win, document);
   if (opts.sites) win.localStorage.setItem("ct-sites", JSON.stringify(opts.sites));
   for (const [k, v] of Object.entries(opts.store || {})) win.localStorage.setItem(k, v);
   for (const [k, v] of Object.entries(opts.session || {})) if (v != null) win.sessionStorage.setItem(k, v);
@@ -1644,6 +1645,32 @@ test("page: task 228 facts card is the same for early and late data; a field que
   expect(bare(late)).toBe(bare(early));
   const field = await get("qellan bridge height", 5);
   expect(field && field.classList.contains("ct-fc")).toBe(true);
+});
+
+// Task 229: a late facts card taller than the box it replaced keeps that box's height (nothing moves) but is never cut
+// off: every fact and the follow-up field stay reachable inside it. FAILS before task 229 (overflow hidden).
+test("page: task 229 a late facts card taller than its box scrolls inside it, nothing cut off", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Qellan_Bridge", title: "Qellan Bridge - Wikipedia", snippet: "The Qellan Bridge is a suspension bridge in Vorrik, opened in 1931." },
+    { url: "https://bridges.example.com/qellan", title: "Qellan Bridge facts", snippet: "The Qellan Bridge in Vorrik is 227 m tall and opened in 1931." },
+    { url: "https://travel.example.com/vorrik", title: "Visit Vorrik", snippet: "The Qellan Bridge is the best known sight in Vorrik." },
+  ];
+  const kp = { qid: "Q999222", title: "Qellan Bridge", name: "Qellan Bridge", type: "structure", desc: "suspension bridge in Vorrik",
+    facts: [{ k: "Location", v: "Vorrik" }, { k: "Height", v: "227 m" }, { k: "Opened", v: "1931" }, { k: "Architect", v: "Bo Park" }, { k: "Length", v: "900 m" }, { k: "Spans", v: "3" }] };
+  const pre = (win, d) => {
+    d.getElementById("at-a-glance").innerHTML = '<div class="ct-ans" data-kind="nosnip" data-seen="1"></div>';
+    win.HTMLElement.prototype.getBoundingClientRect = function () { const h = this.classList.contains("ct-fc") ? 400 : this.id === "at-a-glance" || this.classList.contains("ct-ans") ? 60 : 0; return { top: 0, bottom: h, left: 0, right: 0, width: 300, height: h }; };
+  };
+  const a = await run("qellan bridge", { res, engines: 40, pre, bridge: { kp: { data: { kp }, delay: 400 } } });
+  await new Promise((x) => setTimeout(x, 480));
+  expect(a.errors).toEqual([]);
+  const c = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+  expect(c && c.classList.contains("ct-fc")).toBe(true);
+  expect(c.style.height).toBe("60px"); // nothing moves
+  expect(c.style.overflow).not.toBe("hidden");
+  expect(c.style.overflowY).toBe("auto"); // the rest is reachable by scrolling inside
+  expect(c.querySelectorAll(".ct-fc-f").length).toBeGreaterThanOrEqual(3);
+  expect(c.querySelector("input, textarea, [contenteditable]")).not.toBe(null);
 });
 
 // Task 189: "headphones without bluetooth": the pages the server's reranker found to have Bluetooth (score -1, server/11
