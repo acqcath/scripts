@@ -7405,7 +7405,10 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  const st = ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  // here, not where the post is made: a post ntfy refuses (its daily limit) must not stop the tasks that wait for a number (2026-12-23)
+  try { waitsCheck(st); } catch {}
+  return st;
 };
 let statusT = 0, statusLast = "";
 // Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
@@ -7443,7 +7446,6 @@ export const statusSplit = (st) => {
 const statusText = async () => {
   const st = await statusNow(); delete st.aiMs; delete st.up;
   st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
-  try { waitsCheck(st); } catch {}
   return statusSplit(st);
 };
 // only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
@@ -7509,11 +7511,11 @@ const statusPush = async (force) => {
   if (!statusReal()) return { ok: false, why: "test" };
   let txt = "";
   const now = Date.now();
-  if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
-  if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
-  if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
   try {
-    const s = await statusText(); txt = s.core;
+    const s = await statusText(); txt = s.core; // first, also when nothing may be posted: it checks the waits
+    if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
+    if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
+    if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
     const parts = s.parts.join("\n"), age = now - NTFY.st;
     if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats))) {
       for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);

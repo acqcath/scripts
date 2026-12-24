@@ -647,26 +647,26 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `relBundle` :815
   - `rankPart` :821
 
-## server/12-feed.js (159 lines)
+## server/12-feed.js (161 lines)
 - **Status feed (v106)** :2
   - `natCards` :10
   - `pluginVerStr` :11
   - `pluginVer` :17
   - `statusNow` :18
-  - `bytes` :35
-  - `statusSplit` :37
-  - `statusText` :59
-  - `statusReal` :66
-  - `FEED_KEY` :72
-  - `feedKey` :74
-  - `feedSign` :85
-  - `feedCheck` :90
-  - `ntfy` :98
-  - `statusKey` :113
-  - `statusWhen` :114
-  - `statusPush` :123
-  - `statusSoon` :156
-  - `globalThis.__ctStatusSoon` :157
+  - `bytes` :38
+  - `statusSplit` :40
+  - `statusText` :62
+  - `statusReal` :68
+  - `FEED_KEY` :74
+  - `feedKey` :76
+  - `feedSign` :87
+  - `feedCheck` :92
+  - `ntfy` :100
+  - `statusKey` :115
+  - `statusWhen` :116
+  - `statusPush` :125
+  - `statusSoon` :158
+  - `globalThis.__ctStatusSoon` :159
 
 ## server/12-routes.js (717 lines)
   - `qsWords` :7
