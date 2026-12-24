@@ -197,6 +197,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { ccProbe(result); } catch {} // task 167: which engines' Reddit results carry a comment count (status cc.eng)
   try { if (!pk && !result.results.length) { await mtFill(result, jq, params, hs); dictDrop(result, jq); } } catch {}
   try { minusDrop(result, query); } catch {} // task 171: excluded words, before the AI answer's input and the ranking
+  try { exactFold(result, query); } catch {} // task 226: what the search insists on, before the AI answer's input
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
@@ -216,7 +217,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try {
       const gq = String(query || "").trim();
       if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
-        aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
+        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
     const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
@@ -226,6 +227,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { dictDrop(result, jq); } catch {} // widen can bring more
     try { minusDrop(result, query); } catch {} // task 171: so can it here
     try { await notFold(result, query); } catch {} // task 189: "without x" folds the pages that have x (after the scores)
+    try { exactFold(result, query, true); } catch {} // task 226: again after widen, with the score that keeps them out of boxes
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -579,6 +581,20 @@ export const notFold = async (result, q) => {
   let n = 0;
   rs.forEach((r, i) => { if (typeof no.s[i] === "number" && typeof yes.s[i] === "number" && yes.s[i] - no.s[i] > NOT_MARGIN) { r.ctRel = -1; delete r.ctBest; n++; } });
   if (n) { result.ctAi = 1; NOTQ.n += n; }
+  return n;
+};
+// Task 226 (task 159's exam: Startpage sends nothing for a quoted phrase or site:, and a neighbouring part number
+// from the same brand scored 0.99): core exactMiss reads what the search insists on (a quoted phrase, site:, a part
+// code 3+ of the first 10 hold); a result lacking it carries ctMiss (what it lacks: the page folds it under the
+// row that says so, page/02 relPass) and, once the scores are in (fin), the score -1 that keeps it out of every box
+// and the AI answer's input (page/02 aiAbout). Plain string checks on the list in hand: no wait. Status `exact`.
+export const EXACTQ = { s: 0, n: 0 };
+export const exactFold = (result, q, fin) => {
+  if (!result || !Array.isArray(result.results) || !result.results.length) return 0;
+  const rs = result.results, miss = exactMiss(q, rs.map((r) => ({ url: (r && r.url) || "", title: stripT((r && r.title) || ""), snippet: stripT((r && (r.snippet || r.description)) || "") })));
+  let n = 0;
+  rs.forEach((r, i) => { if (!r) return; if (miss[i]) { r.ctMiss = miss[i]; n++; if (fin) { r.ctRel = -1; delete r.ctBest; } } else delete r.ctMiss; });
+  if (fin) { EXACTQ.s++; EXACTQ.n += n; if (n) result.ctAi = 1; }
   return n;
 };
 // judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key

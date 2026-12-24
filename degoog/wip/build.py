@@ -56,7 +56,7 @@ if 'next' in fixed.values():
 # (and gets `export` in its file); bun fails the build if a name is missing.
 SHARED = {
     'core.js': 'txtFold txtWords seoVerdict betaAbove betaGreater betaDraw median quantile PAYWALL_SITES SCHOLAR kindHost '
-               'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly aiSize namesIt prodShow shapeOf filterSite FLAG_KINDS pubStamp commentCut minusOf qPlus',
+               'navName navDist regDomain seoSigns dictAsk dictOff relWords matchShare qOnly aiSize namesIt prodShow shapeOf filterSite FLAG_KINDS pubStamp commentCut minusOf qPlus exactMiss',
     'answers.js': 'kpQuery meanWords sameMeaning kpFromResults prim kindFacts chipText meanOther '
                   'kpMatch kpAgree kpGlance kpCompare kpSongAsk vsQuery cardKind cardGood glanceKind glanceClean meaningSwitch meaningRow prodGlance srcGlance ldGlance',
 }
