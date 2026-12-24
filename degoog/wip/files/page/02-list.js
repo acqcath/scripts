@@ -76,7 +76,8 @@ const tabPass = () => {
 // Images/Videos (mediaEnd) its sentinel sits in reach with no load running and no card has come for 1.5 s. One tap
 // restores them in place; the row stays where it was on screen (the page is scrolled by what opened above it).
 // st: { key, out: [elements], why: Map(el -> "u" | "d"), row, open, since }
-const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null });
+// task 226: why "x" = it lacks what the search insists on; st.miss = what (the row says it: 'without "i luv argu"')
+const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null, miss: new Set() });
 const UF = ufNew("");
 const ufFlag = (w) => (w === "d" ? "ctDup" : "ctUnrel");
 const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el) && !el.dataset.ctHide) { st.why.set(el, why); st.out.push(el); } };
@@ -86,7 +87,7 @@ const ufRow = (st, cls) => {
   b.type = "button"; b.setAttribute("aria-expanded", "false");
   row.append(b);
   st.lab = () => {
-    const n = st.out.length, ks = ["u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : "off-topic"));
+    const n = st.out.length, ks = ["x", "u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : w === "x" ? [...st.miss].join(", ") : "off-topic"));
     const text = st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`;
     // v221 (⚠ the page froze): lab runs in every DOM-change pass, so it writes ONLY when what it says changed. Writing
     // the same words again is itself a DOM change, which ran the pass again, forever (the browser's "page is slowing
@@ -173,6 +174,21 @@ const relPass = () => {
   if (RP.key !== key) RP = rpNew(key);
   // Forums: every thread stays (the user, v142); its own fold is per community (forumPass)
   if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
+  // Task 226 (task 159's exam): a result lacking what the search insists on (a quoted phrase, site:, a part code 3+
+  // of the first 10 hold; server/11 exactFold, read by code, inline.js __ctMISSW) folds, and the row says what it
+  // lacks. Only what THIS search insists on (the mark names a phrase, code or site: typed in it), and a batch never
+  // folds all of its results.
+  const MW = globalThis.__ctMISSW, tq = qRaw().toLowerCase();
+  const mine = (m) => { const x = /^without (.+)$/.exec(m || ""), d = /^not on (.+)$/.exec(m || ""); return x ? tq.includes(x[1].toLowerCase()) : !!d && tq.includes(`site:${d[1]}`); };
+  if (MW && MW.size) {
+    const vis = fresh.filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
+    const xs = vis.filter((el) => mine(MW.get(aiKey(resultUrl(el)))));
+    if (xs.length && xs.length < vis.length) {
+      for (const el of xs) { relPlanned.add(el); el.style.display = "none"; el.dataset.ctUnrel = "1"; }
+      ufAdd(UF, xs, "x");
+      for (const el of xs) UF.miss.add(MW.get(aiKey(resultUrl(el))));
+    }
+  }
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
   const fixQ = document.querySelector("#ct-fix a")?.textContent || "";
   const words = [...new Set([...qWords, ...CT.relWords(fixQ)])];

@@ -6753,6 +6753,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   try { ccProbe(result); } catch {} // task 167: which engines' Reddit results carry a comment count (status cc.eng)
   try { if (!pk && !result.results.length) { await mtFill(result, jq, params, hs); dictDrop(result, jq); } } catch {}
   try { minusDrop(result, query); } catch {} // task 171: excluded words, before the AI answer's input and the ranking
+  try { exactFold(result, query); } catch {} // task 226: what the search insists on, before the AI answer's input
   const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
   let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
@@ -6772,7 +6773,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try {
       const gq = String(query || "").trim();
       if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
-        aiwJob({ q: gq, r: result.results.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
+        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
     const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
@@ -6782,6 +6783,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { dictDrop(result, jq); } catch {} // widen can bring more
     try { minusDrop(result, query); } catch {} // task 171: so can it here
     try { await notFold(result, query); } catch {} // task 189: "without x" folds the pages that have x (after the scores)
+    try { exactFold(result, query, true); } catch {} // task 226: again after widen, with the score that keeps them out of boxes
     try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -7137,6 +7139,64 @@ export const notFold = async (result, q) => {
   if (n) { result.ctAi = 1; NOTQ.n += n; }
   return n;
 };
+// Task 226 (task 159's exam, fixes 1 and 2; RESEARCH.md row 1): what the search insists on, checked by plain code on
+// each result's address, title and snippet, never by a model (models can't be trusted with exactness). A quoted
+// phrase (not an excluded -"x"), site:, and a part or model code (letters and digits, 5+ characters: "LM317T",
+// "AR05CA-LF"; a pure number of 5+ digits only when the search has 2 or fewer other words). Spaces, dashes and dots
+// never count ("ar05ca lf" holds AR05CA-LF); a code's trailing 1-2 letter suffix may be missing (LM317T -> LM317).
+// A code is required only when 3+ of the first 10 results hold it (without that, tyre-size and zip-code pages that
+// were right folded: 19-28 of them). A phrase or site that no result holds requires nothing: SPEC 3, when nothing
+// fits exactly the closest just show. Measured on task 159's 122 exam searches: 9 of 82 wrong results fold, 0 of
+// 1,107 right ones (the quoted and site: rows there had no result holding them, so they stay as they are).
+// exactMiss -> per result "" (it holds everything) or what it lacks, as the folded row says it ('without "x"').
+const EX_MINUS = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu; // core MINUS_RE: excluded words are not required ones
+const exN = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+export const exactOf = (q) => {
+  const s = String(q || ""), out = [];
+  const d = siteOf(s);
+  if (d) out.push({ k: "s", d, lab: `not on ${d}` });
+  const rest = s.replace(/(?:^|\s)site:\S+/gi, " ").replace(EX_MINUS, " ");
+  for (const m of rest.matchAll(/"([^"]+)"/g)) { const n = exN(m[1]); if (n) out.push({ k: "p", v: [n], lab: `without "${m[1].trim()}"` }); }
+  const toks = rest.replace(/"/g, " ").match(/[A-Za-z0-9][A-Za-z0-9.\-]*[A-Za-z0-9]/g) || [];
+  const codes = [];
+  for (const x of toks) {
+    const n = exN(x);
+    if (!((/\d/.test(x) && /[a-z]/i.test(x) && n.length >= 5) || (/^\d{5,}$/.test(x)))) continue;
+    const v = [n], m = /^(.*\d)[a-z]{1,2}$/.exec(n);
+    if (m && m[1].length >= 5) v.push(m[1]);
+    codes.push({ k: "c", v, lab: `without ${x}` });
+  }
+  const other = (rest.match(/[\p{L}\p{N}_]+/gu) || []).length - codes.length;
+  return out.concat(codes.filter((c) => /[a-z]/.test(c.v[0]) || other <= 2));
+};
+export const exactMiss = (q, items) => {
+  const xs = Array.isArray(items) ? items : [], need = exactOf(q), no = xs.map(() => "");
+  if (!need.length || !xs.length) return no;
+  const txt = xs.map((r) => exN(`${(r && r.url) || ""} ${(r && r.title) || ""} ${(r && r.snippet) || ""}`));
+  const has = (c, i) => (c.k === "s" ? !!xs[i] && onSite(xs[i].url, c.d) : c.v.some((y) => txt[i].includes(y)));
+  for (const c of need.filter((c) => c.k !== "c")) {
+    const by = xs.map((_, i) => has(c, i));
+    if (by.some(Boolean)) by.forEach((h, i) => { if (!h && !no[i]) no[i] = c.lab; });
+  }
+  // codes: one held by 3+ of the first 10 is required; a result holding any such code stays
+  const sup = need.filter((c) => c.k === "c" && xs.slice(0, 10).filter((_, i) => has(c, i)).length >= 3);
+  if (sup.length) xs.forEach((_, i) => { if (!no[i] && !sup.some((c) => has(c, i))) no[i] = sup[0].lab; });
+  return no;
+};
+// Task 226 (task 159's exam: Startpage sends nothing for a quoted phrase or site:, and a neighbouring part number
+// from the same brand scored 0.99): exactMiss above reads what the search insists on (a quoted phrase, site:, a part
+// code 3+ of the first 10 hold); a result lacking it carries ctMiss (what it lacks: the page folds it under the
+// row that says so, page/02 relPass) and, once the scores are in (fin), the score -1 that keeps it out of every box
+// and the AI answer's input (page/02 aiAbout). Plain string checks on the list in hand: no wait. Status `exact`.
+export const EXACTQ = { s: 0, n: 0 };
+export const exactFold = (result, q, fin) => {
+  if (!result || !Array.isArray(result.results) || !result.results.length) return 0;
+  const rs = result.results, miss = exactMiss(q, rs.map((r) => ({ url: (r && r.url) || "", title: stripT((r && r.title) || ""), snippet: stripT((r && (r.snippet || r.description)) || "") })));
+  let n = 0;
+  rs.forEach((r, i) => { if (!r) return; if (miss[i]) { r.ctMiss = miss[i]; n++; if (fin) { r.ctRel = -1; delete r.ctBest; } } else delete r.ctMiss; });
+  if (fin) { EXACTQ.s++; EXACTQ.n += n; if (n) result.ctAi = 1; }
+  return n;
+};
 // judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key
 const ctResults0 = async (result, query, params, judge = query) => {
   const type = mtType(params);
@@ -7474,7 +7534,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  const st = ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  const st = ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, exact: { ...EXACTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
   // here, not where the post is made: a post ntfy refuses (its daily limit) must not stop the tasks that wait for a number (2026-12-23)
   try { waitsCheck(st); } catch {}
   return st;

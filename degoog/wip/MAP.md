@@ -568,7 +568,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :346
   - `aiwStatus` :353
 
-## server/11-rank.js (898 lines)
+## server/11-rank.js (958 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -594,64 +594,68 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `dictDrop` :149
   - `qOnlyDrop` :162
   - `globalThis.__ctResults` :168
-- **Video channels (v164)** :245
-  - `ytId` :253
-  - `chOf` :263
-  - `chWith` :276
-  - `chFor` :287
-- **Thin Web results look wider (v160)** :293
-  - `relaxQ` :302
-  - `aiOnTopic` :310
-  - `widen` :311
-- **Google's order leads (v153)** :341
-  - `queryIntent` :371
-  - `leadHost` :380
-  - `engPos` :381
-  - `siteName` :383
-  - `leadScore` :384
-  - `googleLead` :422
-  - `leadStatus` :436
-- **Engine health from your own searches (v152)** :438
-  - `engFailing` :444
-  - `engAdd` :445
-  - `engStatus` :459
-  - `ctResults` :465
-  - `siteOf` :477
-  - `onSite` :478
-  - `wikiSearch` :479
-  - `siteOnly` :485
-  - `minusToks` :508
-  - `minusIn` :510
-  - `minusDrop` :514
-  - `notTok` :535
-  - `notState` :537
-  - `notOf` :538
-  - `notHit` :554
-  - `notFold` :568
-  - `ctResults0` :585
-  - `meanPillOf` :664
-  - `meanDrop` :676
-  - `meanCut` :697
-  - `kpMake` :706
-  - `kpbPut` :716
-  - `kpbPend` :721
-  - `kpbOpen` :726
-  - `kpBundle` :729
-  - `_meanHs` :750
-  - `meanSeed` :751
-  - `meanTab` :753
-  - `meanSide` :767
-  - `meanKey` :768
-  - `meanFor` :769
-  - `meanQual` :787
-  - `globalThis.__ctQ` :803
-  - `globalThis.__ctPre` :806
-  - `fixWith` :827
-  - `prbPut` :839
-  - `prodBundle` :840
-  - `prodWith` :845
-  - `relBundle` :859
-  - `rankPart` :865
+- **Video channels (v164)** :247
+  - `ytId` :255
+  - `chOf` :265
+  - `chWith` :278
+  - `chFor` :289
+- **Thin Web results look wider (v160)** :295
+  - `relaxQ` :304
+  - `aiOnTopic` :312
+  - `widen` :313
+- **Google's order leads (v153)** :343
+  - `queryIntent` :373
+  - `leadHost` :382
+  - `engPos` :383
+  - `siteName` :385
+  - `leadScore` :386
+  - `googleLead` :424
+  - `leadStatus` :438
+- **Engine health from your own searches (v152)** :440
+  - `engFailing` :446
+  - `engAdd` :447
+  - `engStatus` :461
+  - `ctResults` :467
+  - `siteOf` :479
+  - `onSite` :480
+  - `wikiSearch` :481
+  - `siteOnly` :487
+  - `minusToks` :510
+  - `minusIn` :512
+  - `minusDrop` :516
+  - `notTok` :537
+  - `notState` :539
+  - `notOf` :540
+  - `notHit` :556
+  - `notFold` :570
+  - `exN` :597
+  - `exactOf` :598
+  - `exactMiss` :616
+  - `exactFold` :636
+  - `ctResults0` :645
+  - `meanPillOf` :724
+  - `meanDrop` :736
+  - `meanCut` :757
+  - `kpMake` :766
+  - `kpbPut` :776
+  - `kpbPend` :781
+  - `kpbOpen` :786
+  - `kpBundle` :789
+  - `_meanHs` :810
+  - `meanSeed` :811
+  - `meanTab` :813
+  - `meanSide` :827
+  - `meanKey` :828
+  - `meanFor` :829
+  - `meanQual` :847
+  - `globalThis.__ctQ` :863
+  - `globalThis.__ctPre` :866
+  - `fixWith` :887
+  - `prbPut` :899
+  - `prodBundle` :900
+  - `prodWith` :905
+  - `relBundle` :919
+  - `rankPart` :925
 
 ## server/12-feed.js (166 lines)
 - **Status feed (v106)** :2
@@ -1057,7 +1061,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `pcProg` :160
   - `pcStatus` :161
 
-## page/01-base.js (307 lines)
+## page/01-base.js (308 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
   - `bridge` :17
@@ -1068,68 +1072,68 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tabPrev` :35
   - `aiKey` :46
   - `mediaEarly` :51
-  - `fadeIn` :112
-  - `edgeRow` :116
-  - `favOf` :127
-  - `lineUp` :134
-  - `urlId` :146
-  - `sgKey` :155
-  - `settingsRet` :174
-  - `searchId` :186
-  - `keyURL` :188
-  - `sameSearch` :189
-  - `qRaw` :192
-  - `curQ` :193
-  - `hostOf` :197
-  - `goTo` :200
-  - `idle` :208
-  - `pageOf` :209
-  - `onClick` :213
-  - `resultUrl` :218
-  - `shaped` :219
-  - `nameLike` :228
-  - `stripTail` :229
-  - `cleanTitle0` :240
-  - `cleanTitle` :283
-  - `readQuery` :286
-  - `junk` :299
+  - `fadeIn` :113
+  - `edgeRow` :117
+  - `favOf` :128
+  - `lineUp` :135
+  - `urlId` :147
+  - `sgKey` :156
+  - `settingsRet` :175
+  - `searchId` :187
+  - `keyURL` :189
+  - `sameSearch` :190
+  - `qRaw` :193
+  - `curQ` :194
+  - `hostOf` :198
+  - `goTo` :201
+  - `idle` :209
+  - `pageOf` :210
+  - `onClick` :214
+  - `resultUrl` :219
+  - `shaped` :220
+  - `nameLike` :229
+  - `stripTail` :230
+  - `cleanTitle0` :241
+  - `cleanTitle` :284
+  - `readQuery` :287
+  - `junk` :300
 
-## page/02-list.js (683 lines)
+## page/02-list.js (699 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
   - `takeSites` :21
   - `sitePrefs` :32
   - `tabPass` :39
-  - `ufNew` :79
-  - `ufFlag` :81
-  - `ufAdd` :82
-  - `ufRow` :83
-  - `ufCheck` :112
-  - `aiAbout` :136
-  - `aiKeep` :141
-  - `aiWeak` :143
-  - `rpNew` :145
-  - `relLate` :152
-  - `relPass` :166
-  - `forumPass` :250
-  - `forumLab` :279
-  - `listPass` :285
-  - `siteBox` :335
-  - `foldPass` :358
-  - `canHD` :424
-  - `sizeHint` :436
-  - `lowres` :444
-  - `hdImg` :445
-  - `newsPic` :493
-  - `picKey` :512
-  - `hang` :524
-  - `row` :535
-- **Reply counts on forum rows (task 167, server/23-cc)** :638
-  - `comPut` :642
-  - `ccWant` :657
-  - `ccAsk` :662
-  - `aiImg` :682
+  - `ufNew` :80
+  - `ufFlag` :82
+  - `ufAdd` :83
+  - `ufRow` :84
+  - `ufCheck` :113
+  - `aiAbout` :137
+  - `aiKeep` :142
+  - `aiWeak` :144
+  - `rpNew` :146
+  - `relLate` :153
+  - `relPass` :167
+  - `forumPass` :266
+  - `forumLab` :295
+  - `listPass` :301
+  - `siteBox` :351
+  - `foldPass` :374
+  - `canHD` :440
+  - `sizeHint` :452
+  - `lowres` :460
+  - `hdImg` :461
+  - `newsPic` :509
+  - `picKey` :528
+  - `hang` :540
+  - `row` :551
+- **Reply counts on forum rows (task 167, server/23-cc)** :654
+  - `comPut` :658
+  - `ccWant` :673
+  - `ccAsk` :678
+  - `aiImg` :698
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -1817,9 +1821,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `each` :14
   - `cand` :24
 
-## inline.js (300 lines)
+## inline.js (301 lines)
   - `put` :12
-  - `cssTag` :120
+  - `cssTag` :121
 
 ## safeoff.js (154 lines)
   - `wikiHits` :45

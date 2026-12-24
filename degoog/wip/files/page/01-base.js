@@ -71,6 +71,7 @@ window.fetch = async (input, init) => {
         const j = await r.clone().json();
         if (j && (j.ctAi || j.ctPub) && Array.isArray(j.results)) for (const x of j.results) if (x && x.url) {
           if (typeof x.ctRel === "number") AIW.set(aiKey(x.url), { p: x.ctRel, best: x.ctBest || null });
+          if (x.ctMiss) (globalThis.__ctMISSW ||= new Map()).set(aiKey(x.url), String(x.ctMiss)); // task 226 (inline.js reads it first)
           if (x.ctPub) PUBW.set(aiKey(x.url), String(x.ctPub) + (x.ctFav ? `\n${x.ctFav}` : ""));
         }
         if (AIW.size > 3000) for (const k of [...AIW.keys()].slice(0, 1000)) AIW.delete(k);

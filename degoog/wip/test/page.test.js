@@ -98,6 +98,7 @@ const run = async (q, opts = {}) => {
   globalThis.__ctAIW = win.__ctAIW = opts.aiw ? new Map(opts.aiw) : new Map(); // the page reads globalThis (the window, in a browser)
   globalThis.__ctPUBW = win.__ctPUBW = new Map(opts.pubw || []); // doi.org result -> publisher name from the server
   globalThis.__ctPRW = win.__ctPRW = new Map(opts.prw || []); // search -> product/repo card data from the server (v149)
+  globalThis.__ctMISSW = win.__ctMISSW = new Map(opts.missw || []); // result -> what it lacks of the search (task 226)
   globalThis.__ctCHW = win.__ctCHW = new Map(opts.chw || []); // video address / thumbnail -> channel from the server (v164)
   globalThis.__ctIMGU = win.__ctIMGU = new Map((opts.res || []).filter((r) => r.thumbnail).map((r) => [r.thumbnail, r.url]));
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\n}`)(scope);
@@ -440,6 +441,23 @@ test("a result naming nothing of the search folds despite an AI yes and two engi
   expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["Thing 0", "Thing 4", "Thing 5"]);
   await until(() => document.querySelector(".ct-fold-end"));
   expect(document.querySelector(".ct-fold-end").textContent).toContain("1 folded · off-topic");
+});
+
+// Task 226 (task 159's exam: "LM317T pinout" showed LM337 and LM350 pages in Google's order, scored 0.99): a result
+// the server found lacking what the search insists on (ctMiss) folds, and the row says what it lacks. Made-up results.
+test("a result lacking the searched part code folds, and the folded row says so", async () => {
+  const on = (i) => ({ title: `LM317T pinout ${i}`, url: `https://parts${i}.example/lm317t`, snippet: `LM317T regulator pins ${i}.`, engines: ["a"] });
+  const off = (i) => ({ title: `LM337 pinout ${i}`, url: `https://other${i}.example/lm337`, snippet: `Negative regulator pinout ${i}.`, engines: ["a"] });
+  const res = [on(0), off(1), on(2), on(3), off(4), on(5)];
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const missw = res.filter((r) => r.url.includes("lm337")).map((r) => [r.url.replace(/^https:\/\//, ""), "without LM317T"]);
+  const { visible, document } = await run("LM317T pinout", { globals: { CT_UF_MS: 60 }, res, aiw, missw });
+  expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["LM317T pinout 0", "LM317T pinout 2", "LM317T pinout 3", "LM317T pinout 5"]);
+  await until(() => document.querySelector(".ct-fold-end"));
+  expect(document.querySelector(".ct-fold-end").textContent).toContain("2 folded · without LM317T");
+  // a mark for what another search insisted on folds nothing here
+  const r2 = await run("lm317 regulator", { globals: { CT_UF_MS: 60 }, res, aiw, missw });
+  expect(r2.visible.length).toBe(6);
 });
 
 // v145 ⚑: a card for another place than the search means ("pgh" read as an airport code's city) is asked again for
