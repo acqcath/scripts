@@ -1,5 +1,5 @@
 // ----- page/09d-convert.js: converter card (units, cooking, currency, time zones) + FX chart -----
-// ===== Converter card (Round 5 5.1.4/5/7, task 85; SNIPPETS.md Round 5: value size, flat card, one piece = the converter) =====
+// ===== Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter) =====
 // Units, cooking, currency and time zones are one card: head "Inches to centimeters" in title size (source at the
 // right: "ECB · Dec 10"), the lead line "[12] [inches] =" whose amount and unit are edited in place, the answer in
 // value size (tap it to pick the other unit; ⇅ swaps), then the rule line ("1 in = 2.54 cm"). Everything is worked out

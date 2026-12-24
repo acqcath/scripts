@@ -7,7 +7,7 @@ slowed to small ones (round 2: six, each 1-2 accounts), not fully stopped.
 
 ## The one idea
 Google's order is good and degoog has never beaten it by re-judging: relLead 11 wins / 15 losses, answerFirst 2 / 6 (probe m89),
-server order 652/1590 vs Google 665/1590 (GATE v329). What people hate is different: a result that BREAKS what they asked, shown as if
+server order 652/1590 vs Google 665/1590. What people hate is different: a result that BREAKS what they asked, shown as if
 it fits, and an engine that never says so. So: **Google picks the order; degoog proves what is broken, removes it, goes and
 finds what is missing, and says so.** Act on provable breaks only, never on taste.
 

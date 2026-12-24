@@ -1,4 +1,4 @@
-// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40, GATE v243) -----
+// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
 // while the answer is still on its way to the page, and kept on disk (DIR/thumbs, newest TH_MAX bytes; the engines'

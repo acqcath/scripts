@@ -62,7 +62,7 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
     const u = String(url);
     if (u.includes("/rank")) { await slow(40); return new Response(JSON.stringify({ s: [0.9, 0.8, 0.7, 0.6], ms: 40 })); }
     if (u.includes("ct-vision")) return new Response("", { status: 404 });
-    // v232 (SNIPPETS Round 2 rule 1): the meanings row's Wikidata lookup IS waited for (it starts before the engines,
+    // v232 (SPEC.md Meanings): the meanings row's Wikidata lookup IS waited for (it starts before the engines,
     // __ctPre), so here it answers at once (no meanings); the card's page reads stay slow and are not waited for
     if (u.includes("wikidata.org")) return new Response(JSON.stringify({ search: [] }), { status: 200 });
     await slow(1500); // result pages, Wikipedia: slow

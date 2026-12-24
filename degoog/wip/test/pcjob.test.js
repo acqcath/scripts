@@ -1,6 +1,6 @@
 // NEXT task 45 (2026-12-08): the PC job kept running while job.lanes went silent for hours and v229 never installed.
 // The PC job is PowerShell (not runnable here), so these are static checks on ../autoupdate-job.ps1 that FAIL on the
-// build before task 45 (CT_PCJOB=<old copy> bun test test/pcjob.test.js) and pass now. GATE.md v230 names them.
+// build before task 45 (CT_PCJOB=<old copy> bun test test/pcjob.test.js) and pass now.
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";

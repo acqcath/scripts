@@ -1,5 +1,5 @@
 // ----- page/09f-recipe.js: Top recipes card -----
-// Round 5 "Top recipes" (task 85, SNIPPETS 5.1 #11): one row a recipe (site icon, name, rating · time · calories),
+// Round 5 "Top recipes" (task 85, SPEC.md Category cards 11): one row a recipe (site icon, name, rating · time · calories),
 // compared before opening one; a tap opens the page and lights its result (Round 2 tap rule). Data with the results:
 // drawn with them. Still being read: its 3 rows open at their final size and fill in place; fewer than 2 recipes
 // closes it. A search naming another type or a site ("… recipe reddit") stays a plain list.

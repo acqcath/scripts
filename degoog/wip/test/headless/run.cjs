@@ -373,7 +373,7 @@ async function sameness(p, load, width, slow, page2, oneWay) {
         if (!g) return null;
         const boxes = [...g.children].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
         if (!boxes.length) return null;
-        // task 175: the picture card's 16 px padding is its designed frame (SNIPPETS 2026-12-22), not blank space
+        // task 175: the picture card's 16 px padding is its designed frame (SPEC.md The picture card), not blank space
         const bottom = Math.max(...[...g.children].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect().bottom - (e.matches(".ct-pc") ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0)));
         let end = 0;
         const rg = document.createRange();

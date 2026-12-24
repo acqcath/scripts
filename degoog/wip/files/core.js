@@ -623,7 +623,7 @@ export const kindHost = (re, h) => re.test(h);
 // number: every word has a digit) and the result is in the engines' top 3 (they look identifiers up directly).
 const REL_STOP = new Set("the and for with from what whats how who whos why when where which this that these those are was were you your can does did will about into than then there many much".split(" "));
 // ===== Dictionary pages: dropped unless the search asks about the word =====
-// v216 (NEXT task 17; SNIPPETS.md 2026-12-07, Alex: "i thought dictionary shouldnt show up ever unless i do [a
+// v216 (NEXT task 17; SPEC.md Dictionary-like things, Alex: "i thought dictionary shouldnt show up ever unless i do [a
 // definition] search"): dictionary, thesaurus, spelling, pronunciation and acronym pages are DROPPED (not folded:
 // this beats "fold, never hide") from every tab, box, card, the top box's inputs and the folded row, unless the search
 // asks about a word. One rule for the server (copied into index.js by build.py: server/11 drops them right after the
@@ -706,7 +706,7 @@ export const qOnly = (q, text) => {
   const frame = new Set(t.filter((w) => Q_FRAME.has(w) && w.length >= 3));
   return relToks(text).some((w) => frame.has(w));
 };
-// v229 (DESIGN.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
+// v229 (SPEC.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
 // specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
 // other ("dbr10 review" / "Yamaha DBR10"). A word or two in common is not naming it ("wearing sports goggles uncomfy"
 // vs a paper on eye pressure under swimming goggles).
@@ -821,7 +821,7 @@ export const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x)
 // What a box holds (user, 2026-11-28: no more than is worth it): every item costs the reader the result it pushes
 // down, so an item stays only while it's worth (share x fit) at least that result's worth (nw); best fit first.
 // Fewer than min (2 for a new box: one item is just a result) = none. No fit scores (no AI) = degoog's order up to cap.
-// v229 (DESIGN.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
+// v229 (SPEC.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
 // the box would push down, in order from its spot) item k must beat the k-th of them, so each extra item has to be
 // worth the next result it costs; the count falls out of the scores and no hand-picked cap applies. The cap only
 // limits the no-AI fallback.
@@ -909,7 +909,7 @@ export const cardOff = (heading, arg, subject) => {
   if (h.includes(subject.toLowerCase())) return false;
   return !words.some((w) => w.length >= 3 && h.split(/[^\p{L}\p{N}]+/u).some((t) => t && (t === w || (w.length >= 4 && t.startsWith(w)))));
 };
-// ===== The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here") =====
+// ===== The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here") =====
 // Three sizes named by what the question needs, decided from the search words alone, so the page reserves the box at
 // its final height in the first paint and the server tells the model the same budget (one rule: build.py copies this
 // into the server). Steps (how to, lists) = 8 numbered lines; Short (facts: how tall, when, who, yes/no, define) = 2

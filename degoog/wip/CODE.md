@@ -1,11 +1,11 @@
 # degoog's code: what a task needs to know
 
 Code: [MAP.md](MAP.md) lists every section, function and route with file:line (rebuilt by build.py): `grep -n <name> MAP.md`, then read only
-those lines. Never read install.ps1, MAP.md, SNIPPETS.md or NOTES.md whole: grep the heading or word, cap output (`| head -c 3000`).
+those lines. Never read install.ps1, MAP.md, SPEC.md or NOTES.md whole: grep the heading or word, cap output (`| head -c 3000`).
 How the work runs (tasks, releases, the PC): DG.md.
 
-- A design or behaviour change: PRINCIPLES.md (short) first, then the section of SNIPPETS.md it touches (Alex's decisions word for word: top box,
-  meanings, folding). How each feature must behave: FEATURES.md. Cut features: CUTS.md (a cut adds its row in the same change).
+- A design or behaviour change: SPEC.md's principles first, then the section it touches (Alex's decisions, in his words: top box,
+  meanings, folding, tabs...); a new decision of his goes there in the same change. How each feature works now: FEATURES.md. Cut features: CUTS.md (a cut adds its row in the same change).
 - Fix the cause for every place it can happen (all tabs, titles, snippets, rows, cards, phone and PC), driven by a real signal, never a one-off
   pattern or word list. Every complaint leaves one permanent test.
 

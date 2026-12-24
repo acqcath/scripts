@@ -194,7 +194,7 @@ try {
     else console.log("results hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`results hook: not patched (${e.message})`); }
-// v232 (SNIPPETS Round 2 rule 1): a pre-search hook, so the name's Wikidata lookup (the meanings row the results wait
+// v232 (SPEC.md Meanings): a pre-search hook, so the name's Wikidata lookup (the meanings row the results wait
 // for) runs during the engine wait (server/11 __ctPre). Idempotent; degoog's code changed = not patched (the lookup
 // then starts with the results hook, as before).
 try {

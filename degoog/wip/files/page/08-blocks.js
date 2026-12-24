@@ -298,7 +298,7 @@ const groups = () => {
   const late = rows.some((r) => painted(r.el));
 
   // Sitelinks: the top result's other pages from your results, under it (they leave the list, so no repeats)
-  // Task 86 slice b (⚑ 'desmos', GATE v307): on a site search (planPage's ctx.navSite, page 1) they go under the site
+  // Task 86 slice b (⚑ 'desmos'): on a site search (planPage's ctx.navSite, page 1) they go under the site
   // meant's own first row, wherever it ranks, and are its other pages in the engines' order, up to 6, with no worth
   // check against the result below: the AI scored all 30 'desmos' results 0.97-1.0, so "fits better than what it
   // pushes down" dropped them and the site's pages became one "N more from desmos.com" line. They are what a site
@@ -426,7 +426,7 @@ const groups = () => {
     const th = visThr();
     const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg(hostOf(x.url))).slice(0, 12) : [];
     // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
-    // v229 (DESIGN.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
+    // v229 (SPEC.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
     // the row shows only when the search's needs say pictures help and they're worth the results they push down; no
     // worth data = no row (it used to show a full row on a guess). The Images tab is one tap away either way.
     const keep = at && typeof at.nw === "number" ? new Set(CT.blockPick(pics.map((x) => ({ x, ai: x.ctRel })), at.share, at.nw, pics.length).map((p) => p.x)) : null;
