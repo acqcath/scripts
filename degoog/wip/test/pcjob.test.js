@@ -1,6 +1,7 @@
 // NEXT task 45 (2026-12-08): the PC job kept running while job.lanes went silent for hours and v229 never installed.
 // The PC job is PowerShell (not runnable here), so these are static checks on ../autoupdate-job.ps1 that FAIL on the
 // build before task 45 (CT_PCJOB=<old copy> bun test test/pcjob.test.js) and pass now.
+import { fwd } from "./winenv.js";
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
@@ -180,7 +181,7 @@ test("an update sets the files' owner before the restart, so degoog's start scri
   const inst = fs.readFileSync(path.join(import.meta.dir, "../../install.ps1"), "utf8"), line = inst.match(/^docker exec -u 0 \$c sh -c '(grep -q ct-owned .*)'$/m)[1].replaceAll("''", "'");
   expect(line).not.toContain('"'); // Windows PowerShell drops double quotes on the way to a program
   expect(inst.indexOf("ct-owned")).toBeLessThan(inst.indexOf("docker restart -t 2 $c"));
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "own-")), at = (x) => x.replaceAll("/entrypoint.sh", `${d}/entry.sh`).replaceAll("/tmp/ct-owned", `${d}/ct-owned`).replaceAll("/app/data", `${d}/data`);
+  const d = fwd(fs.mkdtempSync(path.join(os.tmpdir(), "own-"))), at = (x) => x.replaceAll("/entrypoint.sh", `${d}/entry.sh`).replaceAll("/tmp/ct-owned", `${d}/ct-owned`).replaceAll("/app/data", `${d}/data`);
   fs.mkdirSync(`${d}/bin`); for (const n of ["chown", "su-exec"]) fs.writeFileSync(`${d}/bin/${n}`, `#!/bin/sh\necho ${n} >> ${d}/calls\n`, { mode: 0o755 });
   fs.writeFileSync(`${d}/entry.sh`, at("#!/bin/sh\nPUID=${PUID:-1000}\nPGID=${PGID:-1000}\n\nmkdir -p /app/data\nchown -R ${PUID}:${PGID} /app/data\n\nexec su-exec ${PUID}:${PGID} bun run src/server/index.ts\n"));
   const sh = (a) => { const r = spawnSync("sh", a, { encoding: "utf8", env: { ...process.env, PATH: `${d}/bin:${process.env.PATH}` } }); expect([r.status, r.stderr]).toEqual([0, ""]); };

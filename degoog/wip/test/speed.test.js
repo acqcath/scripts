@@ -1,4 +1,5 @@
 // v212 speed (NEXT task 19): where the wait is, measured; the product card's page reads shared, never done twice
+import { python, fromUrl, fwd } from "./winenv.js";
 import { test, expect } from "bun:test";
 import fs from "fs";
 import os from "os";
@@ -93,9 +94,9 @@ test("speed: ct-vision's chat uses prompt lookup decoding with a plain fallback 
   expect(fn).toContain("prompt_lookup_num_tokens=CH_LOOKUP");
   expect(fn).toMatch(/CH_STAT\["lookup"\] = False/);
   expect(fn).toMatch(/if out is None: out = m\.generate\(\*\*x, .*\*\*kw\)/);
-  const py = Bun.spawnSync(["python3", "-c", "import torch, transformers"]);
+  const py = Bun.spawnSync([python(), "-c", "import torch, transformers"]);
   if (py.exitCode !== 0) return; // no torch in this sandbox
-  const r = Bun.spawnSync(["python3", "test/chat_check.py", "files/vision/app.py"], { cwd: new URL("..", import.meta.url).pathname });
+  const r = Bun.spawnSync([python(), "test/chat_check.py", "files/vision/app.py"], { cwd: fromUrl("..", import.meta.url) });
   expect(r.stdout.toString()).toContain("chat lookup ok");
   // v282 (task 42): streamed answers match the whole answer, the stop event ends one, the box's asks go first
   for (const ok of ["chat stream ok, lookup", "chat stream ok, plain", "chat stop ok", "chat lock ok"]) expect(r.stdout.toString()).toContain(ok);
@@ -105,7 +106,7 @@ test("speed: ct-vision's chat uses prompt lookup decoding with a plain fallback 
 // (degoog's `/public/*.js` cache rule misses files in folders) nor 148 KB of inline custom CSS: inline.js adds one
 // cache rule to degoog's server and links custom.css as a content-named file where degoog's <style> went.
 test("v335 page assets cached: public cache rule + custom.css as a cached file at degoog's own spot", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ct-inl-"));
+  const root = fwd(fs.mkdtempSync(path.join(os.tmpdir(), "ct-inl-")));
   const src = `${root}/app/src`, tmp = `${root}/tmp/`;
   fs.mkdirSync(`${src}/public/themes/degoog-theme`, { recursive: true }); fs.mkdirSync(`${src}/server`, { recursive: true }); fs.mkdirSync(tmp, { recursive: true });
   const layout = `<html><head>\n<link rel="stylesheet" href="/public/themes/degoog-theme/style.css?v=1" />\n    __THEME_CSS__ __PLUGIN_ASSETS__ __CUSTOM_CSS__\n  </head><body>__PAGE_CONTENT__</body></html>`;

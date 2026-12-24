@@ -3,7 +3,8 @@
 // Every Set-Clipboard in degoog's PowerShell scripts must be guarded so a clipboard can never fail a run.
 import { test, expect } from "bun:test";
 import { readFileSync, readdirSync } from "fs";
-const dir = new URL("../../", import.meta.url).pathname;
+import { fromUrl } from "./winenv.js";
+const dir = fromUrl("../../", import.meta.url);
 
 test("clip: every Set-Clipboard in degoog/*.ps1 is inside try with -ErrorAction Stop", () => {
   const bad = [];

@@ -12,7 +12,7 @@ const HDR = fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8");
 const CODE = fs.readFileSync(path.join(W, "files/ct-page.js"), "utf8");
 const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8");
 const PSL = fs.readFileSync(path.join(W, "psl.enc"), "utf8").trim();
-const PAGE = '<!doctype html><html><head><meta name="viewport" content="width=device-width"><style id="degoog-custom-css"></style></head><body class="has-results"><div id="results-page">' +
+const PAGE = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="degoog-custom-css"></style></head><body class="has-results"><div id="results-page">' +
   '<div id="results-header"></div><div id="results-tabs"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div>' +
   '<div id="results-list"></div></div><div id="sidebar-col"><div id="results-sidebar"></div></div></div></div></body></html>';
 const out = process.argv[2] || "/tmp/ct-shot";
