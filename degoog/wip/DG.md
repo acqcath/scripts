@@ -42,7 +42,7 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 
 ## Releases
 - One route: a PR from `task/…` (the runner's) or `system/…` (the dg chat's: the runner, the PC job, the check, the build) with a title
-  starting `fix: `, `add: ` or `tidy: `. Start the check: `gh api -X POST repos/acqcath/scripts/actions/workflows/degoog-release.yml/dispatches
+  starting `fix: `, `add: ` or `tidy: `. Open it with `gh api repos/acqcath/scripts/pulls -f title= -f head= -f base=main -f body=` (`gh pr` is refused). Start the check: `gh api -X POST repos/acqcath/scripts/actions/workflows/degoog-release.yml/dispatches
   -f ref=main -f 'inputs[pr]=N'`. It answers on the PR: "Released vN" or "**Not released.**" with why. A fix or an addition needs a test
   that fails on main.
 - `.github/` is the one thing that check may not change itself (GitHub gives it no right to): the dg chat runs `sh check.sh`, merges by
