@@ -2,7 +2,7 @@
 // Why: the reranker's yes-probability on judgment prompts never reached 1/2 (seo 0/1136, every kind 0/876 on the live
 // feed), so the p >= 1/2 cuts were inert. A cut has to come from labeled data scored by the model that makes the call,
 // and that model only runs on the PC. So the server fetches public labeled sets, scores them with ct-vision's /rank at
-// idle (never while a search is answered: SEO_BUSY, and 15 s after the last search, the installer's idle rule), and
+// idle (never while a search is answered: SEO_BUSY, and 15 s after the last search), and
 // posts only metrics to the status feed (`eval`). Nothing from your searches is read or written here.
 // Sets (all public):
 // - rel: TREC Deep Learning 2019 passage ranking (NIST qrels: grade 0 = off topic, 1 = related, 2-3 = relevant; texts

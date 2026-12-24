@@ -75,13 +75,18 @@ export const shotLinks = async (f, put, now = Date.now()) => {
 // Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
 // 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
 // (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
-export const NTFY = { log: [], hit: 0 };
+// Kept in a file (2026-12-23): in memory it began at 0 after every install, so on a day with 22 releases the limit never held,
+// ntfy refused the rest and the status stood still for hours. st = when the -stats parts last went out.
+export const NTFY = { log: [], hit: 0, st: 0 };
+const ntfyF = () => `${DIR}/ntfy.json`;
+export const ntfyLoad = () => { try { const j = JSON.parse(fs.readFileSync(ntfyF(), "utf8")); NTFY.log = (j.log || []).filter(Number.isFinite); NTFY.hit = +j.hit || 0; NTFY.st = +j.st || 0; } catch {} };
+export const ntfySave = () => { try { ntfyUsed(); fs.writeFileSync(ntfyF(), JSON.stringify(NTFY)); } catch {} };
 export const FEED_DAY = 90;
 export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
 export const shotPut = async (blob) => {
-  NTFY.log.push(Date.now());
+  NTFY.log.push(Date.now()); ntfySave();
   const r = await fetch(`https://ntfy.sh/${shotTopic()}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
-  if (r.status === 429) NTFY.hit = Date.now();
+  if (r.status === 429) { NTFY.hit = Date.now(); ntfySave(); }
   if (!r.ok) throw new Error(`ntfy http ${r.status}`);
   const j = await r.json(), url = j && j.attachment && j.attachment.url;
   if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");

@@ -684,6 +684,7 @@ export default {
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
     try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {} // task 44
     try { if (!process.env.CT_NO_TIMERS) { const g = setTimeout(() => egRun().catch(() => {}), 60000); if (g.unref) g.unref(); } } catch {} // task 178: once, after degoog has loaded its engines
+    ntfyLoad();
     try { ctrLoad(); } catch {} // v205: blocked-site and ranking counts survive restarts (server/16-probe.js)
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it

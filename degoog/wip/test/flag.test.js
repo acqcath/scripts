@@ -569,6 +569,8 @@ test("status feed quota (v237): only key changes post at once, the rest every 20
   expect(srv.statusWhen(t + 1000, { ...st, txt: c, quiet: t + 5000 }).post).toBe(false); // after a 429
   srv.NTFY.log.length = 0; for (let i = 0; i < srv.FEED_DAY; i++) srv.NTFY.log.push(t); // task 59: the feed's share of the day is counted
   expect(srv.ntfyUsed(t + 1000)).toBe(srv.FEED_DAY); expect(srv.ntfyUsed(t + 864e5 + 1)).toBe(0); srv.NTFY.log.length = 0;
+  // it survives a restart: in memory it began at 0 after each of 22 installs in a day, ntfy refused the rest (2026-12-23)
+  srv.NTFY.log.push(Date.now()); srv.NTFY.st = 5; srv.ntfySave(); srv.NTFY.log = []; srv.NTFY.st = 0; srv.ntfyLoad(); expect([srv.NTFY.log.length, srv.NTFY.st]).toEqual([1, 5]); srv.NTFY.log.length = 0; srv.NTFY.st = 0; srv.ntfySave();
 });
 
 test("v257 (Round 2 rule 3): fact labels carry meaning icons (clock/people/flame; pin/phone replace Address/Phone)", async () => {

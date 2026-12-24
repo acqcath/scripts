@@ -5150,13 +5150,18 @@ export const shotLinks = async (f, put, now = Date.now()) => {
 // Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
 // 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
 // (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
-export const NTFY = { log: [], hit: 0 };
+// Kept in a file (2026-12-23): in memory it began at 0 after every install, so on a day with 22 releases the limit never held,
+// ntfy refused the rest and the status stood still for hours. st = when the -stats parts last went out.
+export const NTFY = { log: [], hit: 0, st: 0 };
+const ntfyF = () => `${DIR}/ntfy.json`;
+export const ntfyLoad = () => { try { const j = JSON.parse(fs.readFileSync(ntfyF(), "utf8")); NTFY.log = (j.log || []).filter(Number.isFinite); NTFY.hit = +j.hit || 0; NTFY.st = +j.st || 0; } catch {} };
+export const ntfySave = () => { try { ntfyUsed(); fs.writeFileSync(ntfyF(), JSON.stringify(NTFY)); } catch {} };
 export const FEED_DAY = 90;
 export const ntfyUsed = (now = Date.now()) => { while (NTFY.log.length && now - NTFY.log[0] > 864e5) NTFY.log.shift(); return NTFY.log.length; };
 export const shotPut = async (blob) => {
-  NTFY.log.push(Date.now());
+  NTFY.log.push(Date.now()); ntfySave();
   const r = await fetch(`https://ntfy.sh/${shotTopic()}`, { method: "PUT", body: blob, headers: { Filename: `${randomBytes(6).toString("hex")}.bin` }, signal: AbortSignal.timeout(20000) });
-  if (r.status === 429) NTFY.hit = Date.now();
+  if (r.status === 429) { NTFY.hit = Date.now(); ntfySave(); }
   if (!r.ok) throw new Error(`ntfy http ${r.status}`);
   const j = await r.json(), url = j && j.attachment && j.attachment.url;
   if (!/^https:\/\//.test(url || "")) throw new Error("ntfy gave no attachment link");
@@ -7376,10 +7381,10 @@ export const feedCheck = (topic, body, pub) => {
   } catch { return null; }
 };
 const ntfy = async (topic, payload) => {
-  NTFY.log.push(Date.now());
+  NTFY.log.push(Date.now()); ntfySave();
   const body = feedSign(topic, payload);
   const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
-  if (r.status === 429) NTFY.hit = Date.now();
+  if (r.status === 429) { NTFY.hit = Date.now(); ntfySave(); }
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
 // Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
@@ -7410,10 +7415,10 @@ const statusPush = async (force) => {
   if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
   try {
     const s = await statusText(); txt = s.core;
-    const parts = s.parts.join("\n"), age = now - statusPush.statsAt;
+    const parts = s.parts.join("\n"), age = now - NTFY.st;
     if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats))) {
       for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
-      statusPush.stats = parts; statusPush.statsAt = now;
+      statusPush.stats = parts; NTFY.st = now; ntfySave();
     }
     const w = statusWhen(now, { txt, last: statusLast, lastKey: statusPush.key, at: statusPush.at, force });
     if (!w.post) {
@@ -7431,7 +7436,7 @@ const statusPush = async (force) => {
     return { ok: false, txt, signed: txt ? feedSign(STATUS_TOPIC, txt) : "", why: STATUS_ERR.why };
   }
 };
-statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;
+statusPush.at = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;
 // a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
 const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
 globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering
@@ -8122,6 +8127,7 @@ export default {
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
     try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {} // task 44
     try { if (!process.env.CT_NO_TIMERS) { const g = setTimeout(() => egRun().catch(() => {}), 60000); if (g.unref) g.unref(); } } catch {} // task 178: once, after degoog has loaded its engines
+    ntfyLoad();
     try { ctrLoad(); } catch {} // v205: blocked-site and ranking counts survive restarts (server/16-probe.js)
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
@@ -8155,7 +8161,7 @@ export default {
 // Why: the reranker's yes-probability on judgment prompts never reached 1/2 (seo 0/1136, every kind 0/876 on the live
 // feed), so the p >= 1/2 cuts were inert. A cut has to come from labeled data scored by the model that makes the call,
 // and that model only runs on the PC. So the server fetches public labeled sets, scores them with ct-vision's /rank at
-// idle (never while a search is answered: SEO_BUSY, and 15 s after the last search, the installer's idle rule), and
+// idle (never while a search is answered: SEO_BUSY, and 15 s after the last search), and
 // posts only metrics to the status feed (`eval`). Nothing from your searches is read or written here.
 // Sets (all public):
 // - rel: TREC Deep Learning 2019 passage ranking (NIST qrels: grade 0 = off topic, 1 = related, 2-3 = relevant; texts
