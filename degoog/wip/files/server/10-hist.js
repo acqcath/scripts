@@ -106,7 +106,7 @@ export const histCount = () => histLines().length;
 // the device's light/dark setting), so this page uses the same colours and pill-shaped buttons like its others,
 // instead of Google's palette that turned white on a light-mode device.
 export const histPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Browser history</title>
-<style>:root{color-scheme:dark;--fg:#cdd6f4;--mut:#a6adc8;--bg:#1e1e2e;--line:#585b70;--acc:#89b4fa;--bad:#f38ba8}
+<style>:root{color-scheme:dark;--fg:#cdd6f4;--mut:#a6adc8;--bg:#1e1e2e;--line:#4f5782;--acc:#89b4fa;--bad:#f38ba8}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px}h1{font-size:20px;margin:0 0 4px}p,li{color:var(--mut)}h2{font-size:16px;margin:24px 0 4px}
 button,label.b{display:inline-block;font:inherit;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--acc);cursor:pointer}button.del{color:var(--bad)}#st{min-height:1.5em;color:var(--fg)}input[type=file]{display:none}</style></head><body><main>
 <h1>Browser history</h1><p id="n"></p>

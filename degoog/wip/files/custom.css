@@ -1,10 +1,10 @@
 /* Catppuccin Mocha colors */
 html:root {
   --bg: #1e1e2e !important;
-  --bg-light: #313244 !important;
-  --bg-hover: #45475a !important;
-  --border: #585b70 !important;
-  --border-light: #313244 !important;
+  --bg-light: #2b3048 !important;
+  --bg-hover: #3a4160 !important;
+  --border: #4f5782 !important;
+  --border-light: #2b3048 !important;
   --text-primary: #cdd6f4 !important;
   --text-secondary: #a6adc8 !important;
   --text-snippet: #bac2de !important;
@@ -13,12 +13,12 @@ html:root {
   --text-link-visited: #b4befe !important; /* v210: lavender, quieter than mauve (task 13e) */
   --primary: #89b4fa !important;
   --primary-hover: #74c7ec !important;
-  --search-bar-bg: #313244 !important;
-  --search-bar-bg-hover: #45475a !important;
-  --btn-bg: #313244 !important;
+  --search-bar-bg: #2b3048 !important;
+  --search-bar-bg-hover: #3a4160 !important;
+  --btn-bg: #2b3048 !important;
   --modal-footer: #181825 !important;
 }
-html:root { --ct-good: #a6e3a1; --ct-bad: #f38ba8; --ct-ink: #11111b; --ct-line: rgba(88, 91, 112, .45); --ct-line-s: rgba(88, 91, 112, .6); --ct-tile: rgba(49, 50, 68, .45); } /* U12: the palette literals used more than twice, defined once */
+html:root { --ct-good: #a6e3a1; --ct-bad: #f38ba8; --ct-ink: #11111b; --ct-line: rgba(79, 87, 130, .45); --ct-line-s: rgba(79, 87, 130, .6); --ct-tile: rgba(43, 48, 72, .45); } /* U12: the palette literals used more than twice, defined once */
 
 /* DESCRIPTION SIZE: --ct-b (type scale at the end) is the one body size, on every tab and width */
 /* Lines a description may use (every tab, results and answer blocks): phones get 3 lines of slightly smaller text (v141, ⚑: 2 lines cut most descriptions mid-sentence on a phone) */
@@ -157,7 +157,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 /* Summary box */
 #at-a-glance > :not(.ct-ans, .ct-ai) {
   margin: 16px 0 0 -16px !important;
-  background: rgba(49, 50, 68, 0.85) !important;
+  background: rgba(43, 48, 72, 0.85) !important;
   border: none !important; border-radius: 12px !important;
 }
 
@@ -330,7 +330,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   & :has(> .result-item) > :not(.result-item) { grid-column: 1 / -1 !important; }
   & .result-item { padding: 0 !important; border: 0 !important; border-radius: 12px !important; background: var(--ct-tile) !important; overflow: hidden !important; }
   & .result-item::before { inset: 0; border-radius: 12px; }
-  & .result-item:hover::before { background-color: rgba(69, 71, 90, .35); }
+  & .result-item:hover::before { background-color: rgba(58, 65, 96, .35); }
   & .result-item-inner { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; height: 100% !important; }
   & .result-body { flex: 1 !important; min-width: 0 !important; width: auto !important; max-width: none !important; box-sizing: border-box !important; padding: 14px 16px 16px !important; }
   & .result-thumbnail-wrap {
@@ -459,7 +459,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* AI summary sources, Google AI Overview style: a small link icon right after the sentence
    it supports (site name and details pop up on hover / tap), so the text reads cleanly and
    icons never wrap onto a line of their own. "+1" stays when a sentence has more sources */
-.glance-ai .glance-ai-cite { background: rgba(69, 71, 90, .55) !important; border-radius: 999px !important; padding: 0 5px !important; margin: 0 0 0 3px !important; gap: 3px !important; height: 20px !important; min-width: 20px !important; max-width: none !important; justify-content: center !important; vertical-align: -3px !important; color: var(--text-secondary) !important; transition: background-color .15s; }
+.glance-ai .glance-ai-cite { background: rgba(58, 65, 96, .55) !important; border-radius: 999px !important; padding: 0 5px !important; margin: 0 0 0 3px !important; gap: 3px !important; height: 20px !important; min-width: 20px !important; max-width: none !important; justify-content: center !important; vertical-align: -3px !important; color: var(--text-secondary) !important; transition: background-color .15s; }
 .glance-ai .glance-ai-cite .glance-ai-cite-host { display: none !important; }
 .glance-ai .glance-ai-cite .glance-ai-cite-more { font-size: 11.5px !important; line-height: 18px !important; color: var(--text-secondary) !important; opacity: 1 !important; padding-right: 1px; }
 .glance-ai .glance-ai-cite-favicon { width: 13px !important; height: 13px !important; border-radius: 3px !important; }
@@ -549,9 +549,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .result-actions-toggle { width: 16px !important; height: 16px !important; min-width: 0 !important; padding: 0 !important; margin: 0 0 0 4px !important; border: 0 !important; background: none !important; font-size: 12px !important; line-height: 16px !important; color: var(--text-cite) !important; opacity: .5; }
 .result-actions-toggle:hover, .result-actions-toggle[aria-expanded="true"] { opacity: 1; }
 .result-actions-menu:has(.ct-seg) > .result-actions-item { display: none !important; }
-.ct-seg { display: grid; grid-template-columns: repeat(4, 1fr); margin: 6px; border: 1px solid rgba(88, 91, 112, .7); border-radius: 999px; overflow: hidden; min-width: 280px; }
+.ct-seg { display: grid; grid-template-columns: repeat(4, 1fr); margin: 6px; border: 1px solid rgba(79, 87, 130, .7); border-radius: 999px; overflow: hidden; min-width: 280px; }
 .ct-seg-b { font: inherit; font-size: 13px; line-height: 18px; padding: 7px 10px; min-height: 32px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
-.ct-seg-b + .ct-seg-b { border-left: 1px solid rgba(88, 91, 112, .7); }
+.ct-seg-b + .ct-seg-b { border-left: 1px solid rgba(79, 87, 130, .7); }
 .ct-seg-b:hover { color: var(--text-primary); }
 .ct-seg-b[aria-pressed="true"] { background: rgba(205, 214, 244, .14); color: var(--text-primary); font-weight: 600; }
 .ct-seg-b:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
@@ -597,7 +597,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-src + .ct-when::before, .ct-when + .ct-when::before { content: "·"; margin-right: 6px; }
 .ct-more { align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--ct-line); background: transparent; font: inherit; cursor: pointer; }
 .ct-more::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
-.ct-more:hover { background: rgba(69, 71, 90, .35); }
+.ct-more:hover { background: rgba(58, 65, 96, .35); }
 /* Discussions: rows split by the same thin lines as People also ask */
 .ct-list { border-top: 1px solid var(--ct-line); }
 /* no dead strip between a list and its "More …" button: the button's tap area takes the 12 px above it (v116: a tap
@@ -614,7 +614,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-row { display: grid; grid-auto-flow: column; grid-auto-columns: max(calc((100% - 24px) / 3), 200px); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .ct-row::-webkit-scrollbar { display: none; }
 .ct-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-bottom: 12px; border-radius: 12px; background: var(--ct-tile); overflow: hidden; text-decoration: none; scroll-snap-align: start; }
-.ct-card:hover { background: rgba(69, 71, 90, .45); }
+.ct-card:hover { background: rgba(58, 65, 96, .45); }
 .ct-card > :not(.ct-pic) { margin: 0 12px; }
 .ct-pic { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--bg-light); overflow: hidden; }
 .ct-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -1087,9 +1087,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-gl-2c > .ct-gl-f:nth-child(even) > dt { padding-left: 12px; }
 }
 .ct-gl-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-.ct-gl-act { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 18px; font-size: 14px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
+.ct-gl-act { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--border, rgba(79, 87, 130,.4)); border-radius: 18px; font-size: 14px; color: var(--text-link) !important; text-decoration: none; white-space: nowrap; }
 .ct-gl-ic { width: 16px; height: 16px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.ct-gl-act:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
+.ct-gl-act:hover { background: var(--bg-light, rgba(79, 87, 130,.08)); }
 .ct-gl-src { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--text-cite) !important; text-decoration: none; white-space: nowrap; }
 .ct-gl-src:hover { text-decoration: underline; }
 @media (pointer: coarse) { .ct-gl-act { min-height: 44px; } .ct-gl-src { min-height: 44px; display: inline-flex; align-items: center; } }
@@ -1133,10 +1133,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 :is(#results-list, #results-main) > .ct-mean { grid-column: 1 / -1; }
 .ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 0; }
 .ct-mean::-webkit-scrollbar { display: none; }
-.ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(127,127,127,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }
+.ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(79, 87, 130,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }
 /* the glance card's meanings (v135): the same chips, one swipe row under the facts */
 .ct-mean .ct-mean-a[aria-busy] { opacity: .6; }
-.ct-mean-a:hover { background: var(--bg-light, rgba(127,127,127,.08)); }
+.ct-mean-a:hover { background: var(--bg-light, rgba(79, 87, 130,.08)); }
 .ct-mean-cur { color: var(--text-primary) !important; border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
 
@@ -1334,7 +1334,7 @@ img.ct-ld { opacity: 0 !important; }
 /* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
    never cut mid-word at a hard edge */
 .ct-mean-a { color: var(--text-primary) !important; border-color: var(--ct-line-s); }
-.ct-mean-cur { background: var(--bg-hover, #45475a); }
+.ct-mean-cur { background: var(--bg-hover, #3a4160); }
 .ct-mean.ct-edge-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
 .ct-mean.ct-edge-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
 .ct-mean.ct-edge-l.ct-edge-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
@@ -1551,7 +1551,7 @@ a.ct-pc-name:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .ct-pc-sheet, .ct-pc-dim { transition: none; } }
 
 /* ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC.md The card, The AI answer) =====
-   One look for every facts box (text card, picture card, glance card): #28293a (--bg-light 55% over --bg), 18 px
+   One look for every facts box (text card, picture card, glance card): #262a40 (--bg-light 55% over --bg), 18 px
    corners, 16 px padding, and under the facts, 12 px down, the AI box's own "Ask a follow-up" field (44 px). What is
    asked lands under the facts over a thin line, the field under it; nothing opens or swaps. The AI box (a search
    with no good card) is the same box tinted blue (#293149-ish: link blue mixed in) with "✦ AI answer" on top from its

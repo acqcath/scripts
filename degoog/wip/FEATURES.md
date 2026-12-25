@@ -218,3 +218,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Where: `../runner.js :: loop` `../runner.js :: status` `../autoupdate-job.ps1 :: Start-Runner` `files/server/09c-pcwake.js :: `
 - Guard: `test/runner.test.js :: ` `test/leftovers.test.js :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
 - Gap: none
+
+### 27. One palette for every control (task 233)
+- Does: the search bar, tabs, pills, chips, buttons, inputs and card fills all take their fill and border from one blue-tinted palette in custom.css; no neutral gray.
+- Always true: every fill and border colour in custom.css has some blue in it (saturation 0.2 or more); only black shadows and white ink are exempt.
+- Where: `files/custom.css :: --search-bar-bg`
+- Guard: `test/colors.test.js :: no control, fill or border keeps an odd gray` `test/colors.test.js :: the search bar and pills use the palette's tokens`
+- Gap: none
