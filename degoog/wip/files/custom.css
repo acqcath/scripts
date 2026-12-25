@@ -297,7 +297,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 .result-item .result-thumbnail-wrap { width: 92px !important; height: 92px !important; border-radius: 8px !important; overflow: hidden !important; }
 .result-item .result-thumbnail-wrap img { width: 100% !important; height: 100% !important; object-fit: cover !important; }
 /* AI summary "Read more": filled grey pill, centred, no blue outline */
-#at-a-glance :is(button, a):is([class*="more" i], [class*="expand" i]):not([hidden], .ct-ai-more, .ct-aiw-more, .ct-fold-b) { border: 0 !important; outline: 0 !important; background: var(--bg-light) !important; color: var(--text-primary) !important; border-radius: 999px !important; width: auto !important; margin-inline: auto !important; padding: 8px 20px !important; display: flex !important; }
+#at-a-glance :is(button, a):is([class*="more" i], [class*="expand" i]):not([hidden], .ct-aiw-more, .ct-fold-b) { border: 0 !important; outline: 0 !important; background: var(--bg-light) !important; color: var(--text-primary) !important; border-radius: 999px !important; width: auto !important; margin-inline: auto !important; padding: 8px 20px !important; display: flex !important; }
 
 /* Science: shared look, plus Scholar's green source line */
 #results-page:is(:has(.results-tab.active[data-type="tab:engine:science"]), :not(:has(.results-tab.active)):has(.result-item:is([data-result-url*="doi.org/"], [data-result-url*="openalex.org/"], [data-result-url*="semanticscholar.org/"], [data-result-url*="ncbi.nlm.nih.gov/"], [data-result-url*="arxiv.org/"], [data-result-url*="researchhub.com/"]))) {
@@ -774,11 +774,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-info-k { color: var(--text-secondary); }
 /* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
    grid cells or list items that page/09 snipFit hides from the end; the picture floats right and goes first */
-.ct-snip > .ct-snip-s:not(span), .ct-tb-kv, .ct-tb-ol, .ct-tb-ul { display: block; }
+.ct-snip > .ct-snip-s:not(span), .ct-tb-kv { display: block; }
 .ct-snip .ct-snip-s[hidden], .ct-tb-pic[hidden] { display: none !important; }
 .ct-tb-mut { color: var(--text-secondary); }
 .ct-tb-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-tb-big { font-size: 30px; line-height: 40px; font-weight: 600; letter-spacing: -.01em; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v191 ⚑ (393 px iPhone: "a type of granola cookie" ran under the next fact's key): each fact row is one flex line in
    its own grid cell; the key keeps its width (at most half the cell), the value itself is clipped with "…" inside
    the cell (min-width 0 + overflow hidden on the value, not only the row); opened by tap, the value wraps in its cell */
@@ -786,18 +785,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-tb-f > .ct-info-k { flex: 0 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .ct-tb-f > b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-snip-open .ct-tb-f > b { white-space: normal; overflow-wrap: anywhere; }
-.ct-snip-open .ct-tb-h, .ct-snip-open .ct-tb-vs > div { white-space: normal; }
-.ct-tb-kv .ct-info-k, .ct-tb-vs .ct-info-k { font-size: 14px; }
-.ct-snip > .ct-tb-ol, .ct-snip > .ct-tb-ul { margin: 0; padding-left: 0; list-style-position: inside; } /* inside: each item clips its own overflow ("…"), which would hide an outside number */
-.ct-tb-ol > li, .ct-tb-ul > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-snip-open .ct-tb-ol > li, .ct-snip-open .ct-tb-ul > li { white-space: normal; }
+.ct-snip-open .ct-tb-h { white-space: normal; }
+.ct-tb-kv .ct-info-k { font-size: 14px; }
 .ct-snip > .ct-tb-cmd { display: flex; align-items: center; gap: 8px; height: 24px; margin: 0; padding: 0 1px 0 8px; border-radius: 6px; background: var(--bg-light); }
 .ct-tb-cmd > code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-copy { position: relative; flex: none; height: 22px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .ct-tb-copy::after { content: ""; position: absolute; inset: -6px; }
-.ct-snip > .ct-tb-vs { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; }
-.ct-tb-vs > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-tb-vh { font-weight: 600; }
 /* Round 2 rule 5 (task 41): compare card, mirrored rows, the field in the middle; values clip with "…" in their cell */
 .ct-snip > .ct-cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 16px; }
 .ct-cmp > .ct-cmp-r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
@@ -816,16 +809,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }
 
 /* ===== AI spot: reserved before the results are drawn. Task 132: it holds our streamed answer box (.ct-aiw, its own
-   size from core aiSize); a shaped answer (M4) keeps the fixed 4-line text below. ai-summary's panel is never shown. */
+   size from core aiSize; task 244 cut the shaped answers). ai-summary's panel is never shown. */
 #at-a-glance:has(> .ct-ai) { position: relative; display: flex; flex-direction: column; }
-#at-a-glance > .ct-ai { order: -1; position: relative; margin: 16px 0 8px; overflow: hidden; }
+#at-a-glance > .ct-ai { order: -1; position: relative; margin: 16px 0 8px; }
 .ct-ai-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* v222: screen readers only, as on the card */
-.ct-ai-text { position: relative; display: flex; flex-direction: column; height: 96px; overflow: hidden; }
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
-.ct-ai-text > .ct-ai-line { flex: none; margin: 7px 0; }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
-.ct-ai-more { display: none; position: absolute; right: 0; bottom: 0; z-index: 2; width: auto; margin: 0; border-radius: 4px; height: 24px; min-width: 44px; padding: 0; border: 0; background: var(--bg); color: var(--text-link); font-size: 18px; line-height: 20px; cursor: pointer; }
-.ct-ai-more:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
 /* .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) */
 @keyframes ctPulse { 50% { opacity: .5; } }
 
@@ -1165,11 +1154,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    ragged last line never shows, and full-width lines fit the most text. Full paragraphs (answers) keep pretty. */
 .result-item .result-title, .ct-ct, .ct-ans-title, .ct-gh, #ct-qa summary, .ct-sl-t, .ct-kp :is(h2, h3), .ct-sc .ct-ct { text-wrap-style: pretty; }
 .result-snippet, .ct-fs { text-wrap-style: auto; }
-.ct-ans-text, .ct-ai-text, .ct-kp p { text-wrap-style: pretty; }
+.ct-ans-text, .ct-kp p { text-wrap-style: pretty; }
 /* Long unbroken strings (URLs, hashes, model numbers) wrap inside the column instead of running past it; descriptions
    hyphenate long words on narrow screens so lines stay even instead of ragged */
-.result-item :is(.result-title, .result-snippet), .ct-ct, .ct-ans-text, .ct-kp, .ct-ai-text { overflow-wrap: anywhere; }
-@media (max-width: 767px) and (pointer: coarse) { .result-snippet, .ct-ans-text, .ct-ai-text { hyphens: auto; } }
+.result-item :is(.result-title, .result-snippet), .ct-ct, .ct-ans-text, .ct-kp { overflow-wrap: anywhere; }
+@media (max-width: 767px) and (pointer: coarse) { .result-snippet, .ct-ans-text { hyphens: auto; } }
 /* Phones: the answer area (answer card, AI summary, knowledge panel) keeps the same 24px before what follows as on
    PC (degoog's own 1rem made it 16 on phones only) */
 @media (max-width: 767px) {
@@ -1195,30 +1184,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 :is(.image-card, .video-card).ct-vpend { visibility: hidden; }
 :is(.image-card, .video-card).ct-vpend :is(.image-thumb-wrap, .video-thumb-wrap) { visibility: visible; }
 :is(.image-card, .video-card) img { transition: opacity var(--ct-dur) var(--ct-ease); }
-
-/* ===== M4: shaped answer in the AI spot (same 122px box; ⌄ opens it), both-sides panel ===== */
-#at-a-glance > .ct-ai.ct-shaped .ct-ai-line { display: none; }
-#at-a-glance > .ct-ai.ct-shaped .ct-ai-text { display: block; height: auto; max-height: 96px; overflow: hidden; }
-#at-a-glance > .ct-ai.ct-shape.ct-ai-open { height: auto; }
-#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-text { height: auto; max-height: none; }
-#at-a-glance > .ct-ai.ct-shape.ct-ai-open .ct-ai-more { display: none; }
-.ct-sh { font-size: 15px; line-height: 24px; color: var(--text-primary); }
-.ct-sh ol { margin: 0; padding: 0 0 0 22px; }
-.ct-sh-time { list-style: none; padding: 0 !important; }
-.ct-sh-time li { display: flex; gap: 12px; }
-.ct-sh-d { flex: 0 0 auto; min-width: 56px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.ct-sh-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14px; line-height: 24px; }
-.ct-sh-table th, .ct-sh-table td { padding: 0 8px 0 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.ct-sh-table th { font-weight: 500; color: var(--text-secondary); }
-.ct-sh-bars { display: grid; gap: 0; }
-.ct-sh-bar { display: grid; grid-template-columns: minmax(0, 30%) 1fr auto; align-items: center; gap: 8px; height: 24px; font-size: 14px; }
-.ct-sh-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
-.ct-sh-tr { height: 10px; border-radius: 5px; background: var(--bg-light); overflow: hidden; }
-.ct-sh-fill { display: block; height: 100%; border-radius: 5px; background: var(--text-link); }
-.ct-sh-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ct-sh-src { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
-.ct-sh-src a { color: var(--text-link) !important; text-decoration: none; }
-.ct-sh-src a:hover { text-decoration: underline; }
 
 /* CJK opening bracket first in a title or snippet: pulled back by its built-in blank half (script.js hang) */
 .ct-hang { margin-left: -0.5em; }
@@ -1326,11 +1291,6 @@ img.ct-ld { opacity: 0 !important; }
   .ct-snip > .ct-tb-kv > .ct-tb-f { display: flex; }
   .ct-tb-f > .ct-info-k { flex: 0 0 8.5em; }
 }
-/* AI spot: ⌄ beside its label, the spot 152 px like the box above (no shift when one replaces the other) */
-#at-a-glance > .ct-ai { height: 152px; }
-#at-a-glance > .ct-ai[data-mode="aiw"] { height: auto; overflow: visible; }
-#at-a-glance > .ct-ai > .ct-ai-more { position: absolute; top: 0; right: 0; height: 22px; line-height: 22px; min-width: 44px; text-align: right; font-size: 16px; color: var(--text-secondary); }
-#at-a-glance > .ct-ai > .ct-ai-more::after { content: ""; position: absolute; }
 /* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
    never cut mid-word at a hard edge */
 .ct-mean-a { color: var(--text-primary) !important; border-color: var(--ct-line-s); }
@@ -1477,25 +1437,20 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-flt-foot { display: flex; justify-content: space-between; gap: 12px; height: 20px; margin-top: 8px; font-size: 14px; color: var(--text-secondary); }
 @media (max-width: 600px) { .ct-flt-main { gap: 8px; } .ct-flt-t { font-size: 24px; } }
 /* Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing: smaller, quieter, blended, clean and unified": every
-   "more" control (site/unrelated folds, the AI box's Show more, a shaped answer's Show more) is one quiet text control:
+   "more" control (site/unrelated folds, the AI box's Show more) is one quiet text control:
    13px, secondary gray, no fill, border or shadow, a small chevron; it darkens on hover. The tap area stays 44 px
-   (an invisible ::after), so only the look shrinks. The shaped answer's control sits under its text in the box's spare
-   room (it used to lie on the first line: the snapshot's "overlap li vs button.ct-ai-more"). */
+   (an invisible ::after), so only the look shrinks. */
 .ct-fold-b, .ct-fold-unrel .ct-fold-b, .ct-fold-img .ct-fold-b { position: relative; gap: 6px; min-height: 24px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--text-secondary); }
 .ct-fold-b:hover, .ct-fold-unrel .ct-fold-b:hover, .ct-fold-img .ct-fold-b:hover { background: none; color: var(--text-primary); }
 .ct-fold-b::after { content: ""; position: absolute; inset: -10px -4px; }
 .ct-fold-ic { width: 14px; height: 14px; border-radius: 3px; opacity: .85; }
-.ct-fold-b .ct-chev, .ct-aiw-more .ct-chev, .ct-ai-more .ct-chev { font-size: 12px; line-height: 1; color: inherit; }
+.ct-fold-b .ct-chev, .ct-aiw-more .ct-chev { font-size: 12px; line-height: 1; color: inherit; }
 @media (max-width: 767px) and (pointer: coarse) { .ct-fold-b { min-height: 24px; padding: 0; } .ct-fold-b::after { inset: -10px -4px; } }
 .ct-aiw-more { left: 0; transform: none; height: 24px; padding: 0 8px 0 0; border-radius: 0; background: none; color: var(--text-secondary); font-size: 13px; line-height: 24px; box-shadow: none; display: inline-flex; align-items: center; gap: 4px; }
 .ct-aiw-more:hover { color: var(--text-primary); }
 .ct-aiw-more::after { inset: -10px -4px; }
 .ct-aiw.ct-aiw-open .ct-aiw-more { display: inline-flex; margin: 6px 0 0; }
 .ct-aiw-more[hidden] { display: none; }
-#at-a-glance > .ct-ai > .ct-ai-more, .ct-ai-more { position: relative; top: auto; right: auto; bottom: auto; align-self: flex-start; height: 24px; min-width: 0; margin: 4px 0 0; padding: 0; background: none; border-radius: 0; font-size: 13px; line-height: 24px; text-align: left; color: var(--text-secondary); gap: 4px; align-items: center; }
-.ct-ai.ct-ai-clip > .ct-ai-more { display: inline-flex; }
-.ct-ai-more:hover { color: var(--text-primary); }
-#at-a-glance > .ct-ai > .ct-ai-more::after { inset: -10px -4px; }
 /* Task 139 (e) ⚑ "AI request failed" on a site: search and a random-letters search, with a blank band under it:
    ai-summary's own panel (its error line and its reserved room) showed whenever our AI pass did not run for that search
    (plain-list searches return before it). It is never shown, by CSS too, whatever runs or not. */
@@ -1577,5 +1532,3 @@ html:root { --ct-fact-box: color-mix(in srgb, var(--bg-light) 55%, var(--bg)); -
 .ct-fc-f > dd { margin: 0; min-width: 0; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; cursor: pointer; -webkit-touch-callout: none; }
 .ct-aiw-h { display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 0 8px; font-size: 15px; line-height: 24px; font-weight: 600; color: var(--text-link); }
 .ct-aiw-star { font-size: 20px; line-height: 24px; font-weight: 400; }
-#at-a-glance > .ct-ai[data-mode="shape"] { box-sizing: border-box; height: 190px; padding: 16px; border-radius: 18px; background: var(--ct-ai-box); }
-#at-a-glance > .ct-ai[data-mode="shape"].ct-ai-open { height: auto; }

@@ -101,7 +101,7 @@ const flagCtx = () => {
   try {
     const key = searchId(), fx = ready("fix", key);
     if (fx) { if (fx.fix) why.searched = fx.fix; if (fx.dym) why.dym = fx.dym; if (fx.via) why.fixVia = fx.via; } else why.fix = fx === null ? "none" : "not in hand";
-    why.ai = { on: !!AI_ON.on, wanted: !!aiVal, shape: AIS.shape || "" };
+    why.ai = { on: !!AI_ON.on, wanted: !!aiVal };
     const rows = [...document.querySelectorAll("#results-list > .result-item")];
     why.scored = `${rows.filter((r) => typeof info(r)?.ai === "number").length}/${rows.length}`;
     const kd = ready("kp", key); why.kp = kd === undefined ? "not in hand" : kd && kd.kp ? (kd.kp.title ? "card" : "meanings only") : "none";

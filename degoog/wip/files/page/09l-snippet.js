@@ -23,7 +23,6 @@ const glKV = (facts) => {
   facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; if (Array.isArray(f.u) && f.u.length) c.dataset.u = f.u.join(" "); if (!lit && CT.askedField(q, k)) { lit = true; c.classList.add("ct-tb-asked"); } g.append(c); });
   return g;
 };
-const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
 const glCmd = (cmd) => {
   const r = mk("div", "ct-snip-s ct-tb-cmd");
   r.append(mk("code", "", cmd));
@@ -51,41 +50,15 @@ const snipBody = (tx, a) => {
   // v231 (Round 2 rule 3, "the images are largely unnecessary"): infoTop passes no picture, the space goes to facts
   if (a.pic) { const im = mk("img", "ct-tb-pic"); im.src = a.pic; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.onerror = () => { im.remove(); snipFit(tx); }; tx.append(im); }
   const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
-  if (f === "answer") {
-    tx.append(glHead(a));
-    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum, facts, `${a.name} ${g.lead || ""}`));
-  } else if (f === "steps") {
-    if (a.name) tx.append(glHead(a));
-    if (g.cmd) tx.append(glCmd(g.cmd));
-    if (g.steps) tx.append(glList("ol", g.steps.map((s) => mk("li", "ct-snip-s", s))));
-    put(g.ctx && muted(g.ctx));
-  } else if (f === "cmp") {
+  // Only the data compare card sets a format now (page/10: "cmp"); the AI's glance formats (answer, steps, vs, word,
+  // best, news, contested) went with glanceParse (v220) and /sides (v350), their drawing with task 244.
+  if (f === "cmp") {
     // Round 2 rule 5 (task 41): X vs Y of one kind, mirrored: A's value | the field | B's value, rows = the fields both
     // things' cards hold; a check + the bright value only on a field with a fixed better direction (CT.CMP_BETTER)
     tx.append(glHead(a));
     const grid = mk("div", "ct-cmp"), cell = (v, win, side) => { const d = mk("div", `ct-cmp-${side}${win ? " ct-cmp-win" : ""}`); if (win) d.append(glIcon("", "M5 12l5 5L20 7")); d.append(document.createTextNode(v)); d.title = v; return d; };
     for (const [k, va, vb, w] of g.rows || []) { const r = mk("div", "ct-snip-s ct-cmp-r"); r.append(cell(va, w < 0, "a"), mk("div", "ct-info-k ct-cmp-k", k), cell(vb, w > 0, "b")); r.title = `${k}: ${va} · ${vb}`; grid.append(r); }
     tx.append(grid);
-  } else if (f === "vs") {
-    const row = (cells, cls) => { const r = mk("div", `ct-snip-s ct-tb-vs ${cls || ""}`); cells.forEach((c, i) => { const d = mk("div", i ? "" : "ct-info-k", c || "—"); d.title = c || ""; r.append(d); }); return r; };
-    tx.append(row(["", ...g.cols], "ct-tb-vh"));
-    g.rows.forEach((r) => tx.append(row(r)));
-    put(g.ctx && muted(g.ctx));
-  } else if (f === "word") {
-    tx.append(glHead(a));
-    put(mk("div", "ct-snip-s", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts));
-  } else if (f === "best" || f === "news") {
-    tx.append(glList(f === "best" ? "ol" : "ul", g.items.map((it) => {
-      const li = mk("li", "ct-snip-s");
-      if (f === "best") li.append(mk("b", "", it.t), mk("span", "ct-tb-mut", ` · ${it.n} of ${g.of} results${it.note ? ` · ${it.note}` : ""}`));
-      else li.append(mk("span", "ct-tb-mut", `${it.note} · `), it.t);
-      return li;
-    })));
-    put(glSum(g.sum));
-  } else if (f === "contested") {
-    const v = mk("div", "ct-snip-s ct-tb-h"); v.append(mk("b", "", g.lead), mk("span", "ct-tb-mut", ` · ${g.n} of ${g.of} results`));
-    tx.append(v);
-    for (const [k, t] of [["For", g.pro], ["Against", g.con]]) { const d = mk("div", "ct-snip-s"); d.append(mk("span", "ct-info-k", `${k} `), t); tx.append(d); }
   } else {
     // entity, recipe, place, software, other (and Wikipedia / product / repo cards): name · type, the direct answer or
     // today's hours, the 2-column facts, an install command, the one-line summary
@@ -226,17 +199,17 @@ const snipMore = (tx, box) => {
   if (!kv && !put.length) wrap.remove();
 };
 // v212 (SPEC.md The card: taps): tap a fact = the result it came from (the first shown result whose title or text
-// carries the value, else all its words) scrolls into view and lights up; a "best" row lights up every result naming
-// it. Nothing found = the tap does what it did (opens the card).
+// carries the value, else all its words) scrolls into view and lights up.
+// Nothing found = the tap does what it did (opens the card).
 const litNorm = (t) => CT.txtFold(t).replace(/[^\p{L}\p{N}.%$€£]+/gu, " ").trim();
-const litFind = (v, all) => {
+const litFind = (v) => {
   const n = litNorm(v), ws = n.split(" ").filter((w) => w.length > 1 || /\d/.test(w));
   if (!n) return [];
   const rows = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.hidden && !x.closest("[hidden]"));
   const txt = rows.map((r) => ` ${litNorm([...r.querySelectorAll(".result-title, .result-snippet")].map((x) => x.textContent).join(" ") || r.textContent)} `);
   let hit = rows.filter((r, i) => txt[i].includes(` ${n} `) || txt[i].includes(n));
   if (!hit.length && ws.length) hit = rows.filter((r, i) => ws.every((w) => txt[i].includes(w)));
-  return all ? hit : hit.slice(0, 1);
+  return hit.slice(0, 1);
 };
 // task 41 (Round 2 rule 13): a fact that knows its source pages (data-u, product cards) lights exactly those results
 const litKey = (u) => { try { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}${x.search}`.toLowerCase(); } catch { return ""; } };

@@ -872,16 +872,6 @@ export const forumsAsked = (n) => {
   return false;
 };
 export const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
-// ===== M4: answer shape and contested check, from the needs call =====
-// The shape the AI rated best, when it beats an even split of the shapes and isn't a plain paragraph ("" = plain)
-export const shapePick = (n) => {
-  const s = n && n.s;
-  if (!s || typeof s !== "object") return "";
-  const e = Object.entries(s).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]);
-  return e.length && e[0][0] !== "plain" && e[0][1] > 1 / e.length ? e[0][0] : "";
-};
-
-
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
 export const prodShow = (p) => !!(p && p.name && (p.price || p.rating || p.rel || (p.specs && p.specs.length >= 2)));
 // What the results are about (v145 ⚑ "weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
