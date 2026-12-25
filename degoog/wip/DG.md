@@ -41,6 +41,9 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
   think it over) and never ask whether to; only taste or goal choices go back to him.
 - The PC is a server: nothing may need Alex at it. A sign-in it needs shows as a note with a link; the code he pastes back goes
   out with `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q`.
+- Showing Alex a design: ONE picture in the chat, how it is now next to your pick, big, plus one line. Other options only when he asks.
+  No canvas or link he has to open. "i need shit to be clear so i dont gotta read shit or look at shit"
+- Every other answer is as short as `?`: the bold line, then at most 3 short lines, however much got done.
 
 ## Releases
 - One route: a PR from `task/…` (the runner's) or `system/…` (the dg chat's: the runner, the PC job, the check, the build) with a title
