@@ -8,6 +8,6 @@ const render = (tpl, c) => {
 };
 const fmt = (iso) => (iso ? new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`)) : "");
 const ctx = (r, i) => ({ index: i, title: r.title, url: r.url, cite_url: r.url.replace(/^https?:\/\//, ""), snippet: r.snippet, published_at: fmt(r.publishedAt),
-  favicon_url: "", favicon_host: (() => { try { return new URL(r.url).hostname; } catch { return ""; } })(), thumbnail_url: r.thumbnail || "",
+  favicon_url: r.favicon || "", favicon_host: (() => { try { return new URL(r.url).hostname; } catch { return ""; } })(), thumbnail_url: r.thumbnail || "",
   sources: (r.sources || []).map((name) => ({ name })), duration: r.duration || "", is_video: !!r.duration, show_actions: true, action_block: true, action_score: true });
 module.exports = { esc, render, fmt, ctx };

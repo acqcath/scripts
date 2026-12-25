@@ -1731,3 +1731,20 @@ test("⚑ 1798087867029: a tap within 16 px of the follow-up field, on the box a
   tap(410, 230); // 10 px right of it
   expect(a.document.activeElement).toBe(inp);
 });
+
+// Task 231 (icons went missing): a video card whose own row has no icon (degoog swapped a failed one for a letter, or it
+// had none) shows the site's icon another result of the same site has, not a grey tile
+test("page task 231: a card without its own icon takes the site's icon from another result", async () => {
+  const res = [
+    { title: "Acme Band - Zorbel Song (Official Video)", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", snippet: "Acme Band Zorbel Song official video." },
+    { title: "Acme Band - Zorbel Song (Lyrics)", url: "https://www.youtube.com/watch?v=BBBBBBBBBBB", snippet: "Acme Band Zorbel Song with lyrics.", favicon: "https://degoog.local/proxy/fav-yt.png" },
+    { title: "Zorbel Song guitar lesson for beginners", url: "https://www.youtube.com/watch?v=CCCCCCCCCCC", snippet: "Learn Zorbel Song by Acme Band on guitar." },
+    { title: "Acme Band - Zorbel Song Lyrics", url: "https://lyricsite.example/acme-band/zorbel-song", snippet: "Zorbel Song lyrics by Acme Band: the full words of the song, verse by verse." },
+  ];
+  const asked = { needs: { data: { n: { f: { video: 0.3, image: 0, text: 0.7 }, n: {}, b: { forums: 0.6, web: 0.5 } } }, delay: 1 } };
+  const { document, errors } = await run("zorbel song lyrics", { res, bridge: asked });
+  expect(errors).toEqual([]);
+  const cards = [...document.querySelectorAll(".ct-video .ct-vc")];
+  expect(cards.length).toBeGreaterThan(1);
+  for (const c of cards) expect(c.querySelector("img.ct-fav")?.getAttribute("src")).toBe("https://degoog.local/proxy/fav-yt.png");
+});
