@@ -86,8 +86,11 @@ const info = (el) => {
       el, u, h, href: a.href, title: (el.dataset.ctCap ? cleanTitle(raw, a.href) : "") || raw,
       snippet: p ? (p.textContent || "").replace(dEl && p.contains(dEl) ? dEl.textContent : "", "").replace(/^\s*·\s*/, "").trim() : "",
       w: when(dEl ? dEl.dataset.raw || dEl.textContent : ""), thumb: el.querySelector(".result-thumbnail-wrap:not([style*='none']) img")?.src || "",
-      fav: favOf(h, el.querySelector("img.result-favicon")?.src || ""), dur: el.querySelector(".degoog-result--video-duration")?.textContent.trim() || "",
+      dur: el.querySelector(".degoog-result--video-duration")?.textContent.trim() || "",
     };
+    // The icon is read when a card is drawn, not when the row was first seen: a row whose own icon is not there (degoog
+    // swapped a failed one for a letter, or it came in late) takes the one another result of the same site has
+    Object.defineProperty(r, "fav", { get: () => { const im = el.querySelector("img.result-favicon"); return favOf(h, im && im.getAttribute("src") ? im.src : ""); }, enumerable: true });
     r.video = VIDEO_URL(u, h) || !!el.querySelector(".degoog-result--thumb--video");
     const ai = AIW.get(aiKey(resultUrl(el)));
     if (ai) { r.ai = ai.p; r.best = ai.best; }

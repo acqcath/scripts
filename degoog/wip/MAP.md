@@ -1283,7 +1283,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `thumbLoad` :404
   - `noUsage` :416
 
-## page/08-blocks.js (505 lines)
+## page/08-blocks.js (508 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
@@ -1296,25 +1296,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `qHash` :57
   - `hashStore` :58
   - `info` :76
-  - `mk` :99
-  - `favImg` :100
-  - `moreBtn` :107
-  - `scroller` :116
-  - `imFrame` :130
-  - `section` :131
-  - `forumRow` :134
-  - `siteName` :153
-  - `videoCard` :154
-  - `storyCard` :179
-  - `vidBoxStack` :191
-  - `used` :218
-  - `shown` :219
-  - `fmtNow` :223
-  - `isBox` :224
-  - `placeAt` :225
-  - `rkSlots` :243
-  - `rkReport` :253
-  - `groups` :266
+  - `mk` :102
+  - `favImg` :103
+  - `moreBtn` :110
+  - `scroller` :119
+  - `imFrame` :133
+  - `section` :134
+  - `forumRow` :137
+  - `siteName` :156
+  - `videoCard` :157
+  - `storyCard` :182
+  - `vidBoxStack` :194
+  - `used` :221
+  - `shown` :222
+  - `fmtNow` :226
+  - `isBox` :227
+  - `placeAt` :228
+  - `rkSlots` :246
+  - `rkReport` :256
+  - `groups` :269
 
 ## page/09a-ai-spot.js (65 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
