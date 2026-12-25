@@ -12,7 +12,7 @@ export const GALLERY = [
 ];
 // Same colours as degoog (Catppuccin Mocha, custom.css top block) and the Browser history page (server/10-hist)
 export const galleryPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Result types</title>
-<style>:root{color-scheme:dark;--fg:#cdd6f4;--mut:#a6adc8;--bg:#1e1e2e;--bg2:#181825;--line:#45475a;--acc:#89b4fa}
+<style>:root{color-scheme:dark;--fg:#cdd6f4;--mut:#a6adc8;--bg:#1e1e2e;--bg2:#181825;--line:#3a4160;--acc:#89b4fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
 header{max-width:1320px;margin:0 auto;padding:20px 16px 8px}h1{font-size:20px;margin:0 0 4px}p{color:var(--mut);margin:0 0 12px}
 nav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}nav a,.b{font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--acc);text-decoration:none;cursor:pointer}
