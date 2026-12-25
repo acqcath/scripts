@@ -55,10 +55,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 ## Top box and answer cards
 
 ### 7. The top box (one box, always on top)
-- Does: one box above the results: a shaped AI answer, a card, or nothing. A facts box (text card, picture card, glance card) ends in "Ask a follow-up": the question and its answer (a blue ✦ before it, from the card's facts plus the top results via /aiw, every sentence checked like the AI answer; earlier questions only tell what the new one means, task 242) land under the facts over a thin line, the field under them (task 220). The AI box (no good card) is blue-tinted with a "✦ AI answer" heading from its loading lines on.
+- Does: one box above the results: the checked AI answer, a card, or nothing (an X-vs-Y or how-to search too: the shaped AI answers were cut in task 244). A facts box (text card, picture card, glance card) ends in "Ask a follow-up": the question and its answer (a blue ✦ before it, from the card's facts plus the top results via /aiw, every sentence checked like the AI answer; earlier questions only tell what the new one means, task 242) land under the facts over a thin line, the field under them (task 220). The AI box (no good card) is blue-tinted with a "✦ AI answer" heading from its loading lines on.
 - Always true: nothing is better than something irrelevant; once drawn it never moves or is replaced; never a quoted sentence; late answers are dropped, not inserted; no switch between facts and AI anywhere, and no AI text for a facts box until something is asked; a tap on the picture card's field never opens its sheet.
-- Where: `files/page/08-blocks.js :: ` `files/page/09a-ai-spot.js :: ` `files/page/09b-shape.js :: ` `files/page/09c-card.js :: ` `files/page/09l-snippet.js :: ` `files/page/09n-place.js :: ` `files/page/09o-only.js :: ` `files/page/10-panels.js :: `
-- Guard: `test/page.test.js :: the top box is always on top` `test/page.test.js :: page: task 220 facts box asks under the facts` `test/flag.test.js :: page: glance card asks a follow-up under its facts`
+- Where: `files/page/08-blocks.js :: ` `files/page/09a-ai-spot.js :: ` `files/page/09c-card.js :: ` `files/page/09l-snippet.js :: ` `files/page/09n-place.js :: ` `files/page/09o-only.js :: ` `files/page/10-panels.js :: `
+- Guard: `test/page.test.js :: the top box is always on top` `test/page.test.js :: task 244: a how-to and an X-vs-Y search get the checked AI answer` `test/server.test.js :: task 244: the shaped answers are gone` `test/page.test.js :: page: task 220 facts box asks under the facts` `test/flag.test.js :: page: glance card asks a follow-up under its facts`
 - Gap: late answers dropped after the results are drawn (recorded-search test removed)
 
 ### 8. The AI answer

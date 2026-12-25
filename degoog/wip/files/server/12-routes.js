@@ -154,12 +154,6 @@ export const routes = [
     async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(qOf(p), String(p.get("k") || "")) }); },
   },
   {
-    // Answer card in a shape (M4): body {q, k: steps|compare|timeline|chart, r: [{t, s, u}]} -> {a: shaped answer or null}
-    method: "post",
-    path: "/shape",
-    async handler(req) { const b = await bodyOf(req); const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ a: q ? (await shapeFor(q, String(b.k || ""), resIn(b))) || null : null }); },
-  },
-  {
     // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
     // base?, c?: a facts box's card (task 242: its follow-up)} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
     // more than n characters

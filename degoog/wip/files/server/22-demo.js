@@ -6,7 +6,7 @@
 export const GALLERY = [
   ["fold", "Results with the 'N more from site' line"], ["sitelinks", "Sitelinks"], ["site", "More from site box"],
   ["forum", "Discussions and forums"], ["video", "Videos box"], ["images", "Images row"], ["news", "Top stories"],
-  ["paper", "Research papers"], ["ai", "AI answer box"], ["shape", "Shaped answer (steps)"],
+  ["paper", "Research papers"], ["ai", "AI answer box"],
   ["glance", "At a glance: Wikipedia card"], ["product", "At a glance: product card"], ["weather", "Weather card"],
   ["stock", "Stock card"], ["dict", "Dictionary card"], ["convert", "Converter card"],
 ];

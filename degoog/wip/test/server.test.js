@@ -781,16 +781,20 @@ test("M2: first-screen cutoff store keeps a running median", async () => {
   srv2.default.configure({});
 });
 
-test("M4: shaped answers are parsed strictly", async () => {
+test("task 244: the shaped answers are gone: no /shape route, no shape group in the needs call, old profiles folded", async () => {
   const S = await import("../files/index.js");
-  expect(S.shapeParse("steps", 'ok {"steps": ["Cross the wide end", "Loop it", "Pull tight"], "src": [1, 9]}', 3)).toEqual({ k: "steps", steps: ["Cross the wide end", "Loop it", "Pull tight"], src: [0] });
-  expect(S.shapeParse("steps", "{}", 3)).toBe(null);
-  expect(S.shapeParse("compare", '{"cols": ["A", "B"], "rows": [["Price", "$1", "$2"], ["Size", "S", "L"], ["bad", "x"]]}', 3).rows.length).toBe(2);
-  expect(S.shapeParse("chart", '{"unit": "%", "bars": [["a", 10], ["b", "x"], ["c", 5]]}', 3).bars).toEqual([["a", 10], ["c", 5]]);
-  expect(S.shapeParse("timeline", '{"events": [["1933", "Construction starts"], ["1937", "Opens"]]}', 3).events.length).toBe(2);
-  expect(S.shapeParse("nope", '{"steps": ["a", "b"]}', 3)).toBe(null);
+  expect(S.shapeParse).toBeUndefined();
+  expect(S.shapeFor).toBeUndefined();
+  expect(S.routes.some((r) => r.path === "/shape")).toBe(false);
+  expect(S.routes.some((r) => r.path === "/aiw")).toBe(true); // the checked answer they get instead
+  expect(Object.keys(S.NEEDS)).toEqual(["f", "n", "b"]); // one fewer reranker group per search
   const n = S.needsParse(Array.from({ length: Object.values(S.NEEDS).reduce((a, [, o]) => a + Object.keys(o).length, 0) }, () => 0.5));
-  expect(Object.values(n.s).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  expect(n.s).toBeUndefined();
+  expect(Object.values(n.f).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  // learn.json saved before the cut: "video|doing|steps" and "video|doing|plain" are one profile now
+  const L = S.learnFold({ log: [{ t: 1, q: "a", k: "video|doing|steps", open: "" }], stat: { "video|doing|steps": { video: 2 }, "video|doing|plain": { video: 1, forums: 1 }, "text|knowing": { web: 3 } } });
+  expect(L.stat).toEqual({ "video|doing": { video: 3, forums: 1 }, "text|knowing": { web: 3 } });
+  expect(L.log[0].k).toBe("video|doing");
 });
 
 import { median, rankWait } from "../files/index.js";
@@ -806,7 +810,7 @@ test("search time: the reranker wait is skipped once its measured median run is 
 import { needsKey, nudgeNeeds, learnFactors, learnWindow, sameParse, learnSearch, learnOpen, learnNudge, _learnReset } from "../files/index.js";
 test("M5: profile key, factors and nudge keep each group's total; no solves = unchanged", () => {
   const n = { f: { video: 0.5, image: 0.1, text: 0.4 }, n: { doing: 0.9, knowing: 0.2 }, s: { steps: 0.6, plain: 0.1 }, b: { forums: 0.2, web: 0.5, answer: 0.3 } };
-  expect(needsKey(n)).toBe("video|doing|steps");
+  expect(needsKey(n)).toBe("video|doing"); // task 244: the answer shape is no longer part of the profile
   expect(learnFactors({}, ["a", "b"])).toEqual({ a: 1, b: 1 });
   expect(nudgeNeeds(n, {})).toEqual(n);
   const m = nudgeNeeds(n, { answer: 4 });
@@ -1421,12 +1425,12 @@ test("F6: arms, counts, Thompson pick and flag", () => {
   let on = 0; for (let i = 0; i < 200; i++) on += armPick(log, "N");
   expect(on).toBeLessThan(10); // losing rule: nearly always off, still tried now and then
   expect(armPick([], "N", () => 0.3)).toBe(1); // no data: a fair draw (ties keep the rule)
-  _learnReset({ log, stat: { "video|doing|steps": { forums: 3 } } });
+  _learnReset({ log, stat: { "video|doing": { forums: 3 } } });
   const p = layoutProve();
   expect(p.layout).toBe("2/20 vs 20/2");
   expect(p.flag).toContain("layout");
   expect(p.flag).not.toContain("cut");
-  const n = { f: { video: 1 }, n: { doing: 1 }, s: { steps: 1 } };
+  const n = { f: { video: 1 }, n: { doing: 1 } };
   const a = layoutArms(n, "new words");
   expect(Object.keys(a)).toEqual(["N"]); // no cutoff kept: the cutoff gets no arm
   _learnReset({ log: [{ q: "same", a: { N: 0 } }], stat: {} });

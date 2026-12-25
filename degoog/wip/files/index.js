@@ -5405,9 +5405,9 @@ document.getElementById("d").onclick=async()=>{if(!confirm("Delete everything Pe
 // the page can fetch and place blocks (Videos, Images, Forums, Top stories, Papers, info panel, answer card) on one
 // scale with the results. Each question is a described option scored with its own instruction; no word lists.
 // Groups: f = format shares (sum 1), n = needs (each 0..1, independent), b = block fits (each 0..1). Cached per search.
+// (s = answer shape, for the shaped AI answers, was cut in task 244.)
 const NEED_TASK = "Given a web search query, judge whether the searcher needs this to be satisfied";
 const FMT_TASK = "Given a web search query, judge whether this kind of result is the best way to give the searcher what they need";
-const SHAPE_TASK = "Given a web search query, judge whether an answer in this shape would serve the searcher best";
 const BLOCK_TASK = "Given a web search query, judge whether this block of results would help the searcher";
 export const NEEDS = {
   f: [FMT_TASK, { video: "A video that shows it being done or demonstrated, step by step, in motion", image: "Pictures, photos, diagrams or charts that show what it looks like", text: "A written web page that explains or answers it in words" }],
@@ -5420,8 +5420,6 @@ export const NEEDS = {
     related: "Other searches people make about this, to narrow it down or look at it from another side",
     questions: "Questions other people ask about this, each with a short answer",
     web: "A list of ordinary web pages about it" }],
-  s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
-    chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],
 };
 export const needsParse = (s) => {
   let i = 0;
@@ -5430,7 +5428,7 @@ export const needsParse = (s) => {
     out[g] = {};
     for (const k of Object.keys(opts)) { const v = s[i++]; if (typeof v !== "number") return null; out[g][k] = v; }
   }
-  for (const g of ["f", "s"]) { const t = Object.values(out[g]).reduce((a, b) => a + b, 0); if (t > 0) for (const k of Object.keys(out[g])) out[g][k] /= t; }
+  for (const g of ["f"]) { const t = Object.values(out[g]).reduce((a, b) => a + b, 0); if (t > 0) for (const k of Object.keys(out[g])) out[g][k] /= t; }
   return out;
 };
 // First-screen cutoff (M2): the worth (text share x AI score) of the last result each page showed on its first screen,
@@ -5446,9 +5444,9 @@ export const _cutReset = () => { CUTS = null; };
 const NEEDC = new Lru(2000), NEEDI = new Map();
 
 // ===== Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints =====
-// The profile of a search: its top format, top need and top answer shape from the needs call ("video|doing|steps")
+// The profile of a search: its top format and top need from the needs call ("video|doing"; the answer shape went with task 244)
 const topOf = (o) => { if (!o || typeof o !== "object") return ""; const e = Object.entries(o).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]); return e.length ? e[0][0] : ""; };
-export const needsKey = (n) => (n ? [topOf(n.f), topOf(n.n), topOf(n.s)].join("|") : "");
+export const needsKey = (n) => (n ? [topOf(n.f), topOf(n.n)].join("|") : "");
 // Which block a tapped link sat in, by the page's own block classes (videos and pictures are formats, the rest blocks)
 export const LEARN_KINDS = { video: "f", image: "f", text: "f", forums: "b", news: "b", papers: "b", info: "b", answer: "b", web: "b" };
 // Each kind's factor = (searches it solved + 1) / (the mean solves per kind in that group + 1): no solves -> 1 for all;
@@ -5477,7 +5475,15 @@ export const nudgeNeeds = (n, st) => {
 // from it, and whether the next search was the same need. Words are kept 30 days, the per-profile counts for good.
 const learnFile = () => `${DIR}/learn.json`;
 let UNS = null;
-const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; } return UNS; };
+// Profiles saved before task 244 had a third part (the answer shape): folded into their two-part profile on load
+export const learnFold = (L) => {
+  const two = (k) => String(k).split("|").slice(0, 2).join("|"), st = {};
+  for (const [k, o] of Object.entries(L.stat || {})) { const t = (st[two(k)] ||= {}); for (const [b, v] of Object.entries(o || {})) t[b] = (t[b] || 0) + (+v || 0); }
+  L.stat = st;
+  for (const e of L.log) if (e && e.k) e.k = two(e.k);
+  return L;
+};
+const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; else learnFold(UNS); } return UNS; };
 let _lsT = 0;
 const learnSave = () => { clearTimeout(_lsT); _lsT = setTimeout(() => { if (UNS == null) return; try { fs.writeFileSync(`${learnFile()}.tmp`, JSON.stringify(UNS)); fs.renameSync(`${learnFile()}.tmp`, learnFile()); } catch {} }, 1000); if (_lsT.unref) _lsT.unref(); };
 // "Within minutes" = shorter than the median gap between your searches (measured from the log; 5+ gaps needed)
@@ -6602,41 +6608,13 @@ export const aiwPoll = async (b, ms = 8000) => {
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size };
 };
 export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
-// ----- server/11-rank.js: answer shape (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
-// ===== M4: the answer card's shape, written by ai-summary's model (aiAsk) =====
-// The needs call picks the shape (s: steps / compare / timeline / chart / plain); /shape asks the model to answer
-// in that shape from the top results only (JSON, checked here). (/sides, the contested check, was removed in v350.)
-const SHAPE_SYS = {
-  steps: 'Answer with the steps to do it, in order, each one short imperative sentence, at most 8. JSON only: {"steps": ["...", "..."], "src": [result numbers used]}',
-  compare: 'Answer with a comparison table of the options the search names (2 to 4 columns), at most 6 rows of aspects, each cell a few words. JSON only: {"cols": ["Option A", "Option B"], "rows": [["aspect", "A value", "B value"]], "src": [result numbers used]}',
-  timeline: 'Answer with the key dates and events in time order, at most 8, each event a few words. JSON only: {"events": [["date", "event"]], "src": [result numbers used]}',
-  chart: 'Answer with the numbers asked about as a bar chart, at most 8 bars, all in one unit. JSON only: {"unit": "unit", "bars": [["label", number]], "src": [result numbers used]}',
-};
-const SHAPE_HEAD = "You answer a web search using ONLY the numbered search results given. Never add facts they don't state. If they don't contain what the shape needs, reply {}. ";
+// ----- server/11-rank.js: results text for the model, the results hook __ctResults (reranker scores, featured snippet) -----
+// ===== Results as ai-summary's model reads them (used by /aiw and the samples probe) =====
+// (M4's shaped answers, /shape with SHAPE_SYS / shapeFor / shapeParse, were cut in task 244: unchecked tables, timelines
+// and charts; an X-vs-Y or how-to search gets the plain checked answer. /sides went in v350.)
 const cell = (x, n = 80) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, n);
-export const shapeParse = (k, txt, nres) => {
-  const m = /\{[\s\S]*\}/.exec(String(txt || ""));
-  if (!m) return null;
-  let j; try { j = JSON.parse(m[0]); } catch { return null; }
-  const src = (Array.isArray(j.src) ? j.src : []).map((i) => Math.round(+i) - 1).filter((i) => i >= 0 && i < nres).slice(0, 4);
-  if (k === "steps") { const a = (Array.isArray(j.steps) ? j.steps : []).map((x) => cell(x, 160)).filter(Boolean).slice(0, 8); return a.length >= 2 ? { k, steps: a, src } : null; }
-  if (k === "compare") {
-    const cols = (Array.isArray(j.cols) ? j.cols : []).map((x) => cell(x, 40)).filter(Boolean).slice(0, 4);
-    const rows = (Array.isArray(j.rows) ? j.rows : []).filter((r) => Array.isArray(r) && r.length === cols.length + 1).map((r) => r.map((x) => cell(x))).slice(0, 6);
-    return cols.length >= 2 && rows.length >= 2 ? { k, cols, rows, src } : null;
-  }
-  if (k === "timeline") { const e = (Array.isArray(j.events) ? j.events : []).filter((r) => Array.isArray(r) && r.length >= 2).map((r) => [cell(r[0], 30), cell(r[1], 120)]).filter((r) => r[0] && r[1]).slice(0, 8); return e.length >= 2 ? { k, events: e, src } : null; }
-  if (k === "chart") { const b = (Array.isArray(j.bars) ? j.bars : []).filter((r) => Array.isArray(r) && r.length >= 2 && Number.isFinite(+r[1]) && +r[1] >= 0).map((r) => [cell(r[0], 40), +r[1]]).filter((r) => r[0]).slice(0, 8); return b.length >= 2 && b.some((r) => r[1] > 0) ? { k, unit: cell(j.unit, 20), bars: b, src } : null; }
-  return null;
-};
 const resText = (rs) => rs.map((r, i) => `${i + 1}. ${cell(r.t, 200)} (${(() => { try { return new URL(r.u).hostname.replace(/^www\./, ""); } catch { return ""; } })()}): ${cell(r.s, 400)}`).join("\n");
 const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t: String((r && r.t) || ""), s: String((r && r.s) || ""), u: /^https?:\/\//.test(String((r && r.u) || "")) ? String(r.u) : "" })).filter((r) => r.t && r.u);
-const SHC = new Lru(500);
-const cached = (k, run) => { if (SHC.has(k)) return SHC.get(k); const p = run().then((v) => { if (v === undefined) SHC.delete(k); return v; }); SHC.set(k, p); return p; };
-export const shapeFor = (q, k, rs) => (!SHAPE_SYS[k] || rs.length < 2 ? Promise.resolve(null) : cached(`s|${k}|${q.toLowerCase()}|${rs.map((r) => r.u).join("|")}`, async () => {
-  const t = await aiAsk([{ role: "system", content: SHAPE_HEAD + SHAPE_SYS[k] }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 700);
-  return t == null ? undefined : shapeParse(k, t, rs.length); // no model answer: not cached
-}));
 // v140's /askai (askFor: unchecked, "answer from what you know") is gone: the facts box asks /aiw with its card (task 242)
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
@@ -7893,12 +7871,6 @@ export const routes = [
     method: "get",
     path: "/seen",
     async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(qOf(p), String(p.get("k") || "")) }); },
-  },
-  {
-    // Answer card in a shape (M4): body {q, k: steps|compare|timeline|chart, r: [{t, s, u}]} -> {a: shaped answer or null}
-    method: "post",
-    path: "/shape",
-    async handler(req) { const b = await bodyOf(req); const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ a: q ? (await shapeFor(q, String(b.k || ""), resIn(b))) || null : null }); },
   },
   {
     // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
@@ -10776,7 +10748,7 @@ export const esStatus = () => {
 export const GALLERY = [
   ["fold", "Results with the 'N more from site' line"], ["sitelinks", "Sitelinks"], ["site", "More from site box"],
   ["forum", "Discussions and forums"], ["video", "Videos box"], ["images", "Images row"], ["news", "Top stories"],
-  ["paper", "Research papers"], ["ai", "AI answer box"], ["shape", "Shaped answer (steps)"],
+  ["paper", "Research papers"], ["ai", "AI answer box"],
   ["glance", "At a glance: Wikipedia card"], ["product", "At a glance: product card"], ["weather", "Weather card"],
   ["stock", "Stock card"], ["dict", "Dictionary card"], ["convert", "Converter card"],
 ];
