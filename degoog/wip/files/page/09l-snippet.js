@@ -137,10 +137,10 @@ const infoTop = (g, kind, tapped) => {
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
   if (!pic && !fc) setLines(card, lines);
-  // task 228: late data takes the height of the box it replaces, so nothing seen moves (what doesn't fit is cut off the end)
+  // task 228: late data takes the height of the box it replaces, so nothing seen moves (what doesn't fit scrolls inside it: task 229, every fact and the follow-up field stay reachable)
   const room = fc && !fresh && !tapped && spot && spot.dataset.seen ? Math.round(spot.getBoundingClientRect().height) : 0;
   top.style.display = ""; top.prepend(card);
-  if (room > 0) { card.style.height = `${room}px`; card.style.overflow = "hidden"; }
+  if (room > 0) { card.style.height = `${room}px`; card.style.overflowX = "hidden"; card.style.overflowY = "auto"; }
   seen(card);
   card.querySelectorAll(".ct-snip").forEach(snipFit);
   if (fitRO) fitRO.observe(card);
