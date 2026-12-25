@@ -99,7 +99,7 @@ test("gallery: the page lists every sample pack, each in a page and alone; Setti
 });
 
 // Each kind and where it must be: the gallery's own alone selector, found on the page the pack draws
-const KINDS = ["fold", "sitelinks", "site", "forum", "video", "images", "news", "paper", "ai", "shape", "glance", "product", "weather", "stock", "dict", "convert"];
+const KINDS = ["fold", "sitelinks", "site", "forum", "video", "images", "news", "paper", "ai", "glance", "product", "weather", "stock", "dict", "convert"];
 for (const kind of KINDS) test(`gallery: '${kind}' is drawn from its sample pack, nothing sent to the server but Settings`, async () => {
   const r = await run(kind);
   const { document, P } = r;

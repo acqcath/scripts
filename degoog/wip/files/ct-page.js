@@ -1,5 +1,5 @@
-// clean-titles v483
-const CT_VER = "v483";
+// clean-titles v484
+const CT_VER = "v484";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -875,16 +875,6 @@ const forumsAsked = (n) => {
   return false;
 };
 const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
-// ===== M4: answer shape and contested check, from the needs call =====
-// The shape the AI rated best, when it beats an even split of the shapes and isn't a plain paragraph ("" = plain)
-const shapePick = (n) => {
-  const s = n && n.s;
-  if (!s || typeof s !== "object") return "";
-  const e = Object.entries(s).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]);
-  return e.length && e[0][0] !== "plain" && e[0][1] > 1 / e.length ? e[0][0] : "";
-};
-
-
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
 const prodShow = (p) => !!(p && p.name && (p.price || p.rating || p.rel || (p.specs && p.specs.length >= 2)));
 // What the results are about (v145 ⚑ "weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
@@ -2663,7 +2653,7 @@ const chance = (q) => {
   return null;
 };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cutStamp, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, qPlus, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, shapePick, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, FACT_ROWS, FACT_OWN, factKind, factRows, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, MEAN_OTHER_TEXT, meanOther, meanLead, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cutStamp, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, qPlus, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, FACT_ROWS, FACT_OWN, factKind, factRows, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, MEAN_OTHER_TEXT, meanOther, meanLead, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -5080,7 +5070,7 @@ const flagCtx = () => {
   try {
     const key = searchId(), fx = ready("fix", key);
     if (fx) { if (fx.fix) why.searched = fx.fix; if (fx.dym) why.dym = fx.dym; if (fx.via) why.fixVia = fx.via; } else why.fix = fx === null ? "none" : "not in hand";
-    why.ai = { on: !!AI_ON.on, wanted: !!aiVal, shape: AIS.shape || "" };
+    why.ai = { on: !!AI_ON.on, wanted: !!aiVal };
     const rows = [...document.querySelectorAll("#results-list > .result-item")];
     why.scored = `${rows.filter((r) => typeof info(r)?.ai === "number").length}/${rows.length}`;
     const kd = ready("kp", key); why.kp = kd === undefined ? "not in hand" : kd && kd.kp ? (kd.kp.title ? "card" : "meanings only") : "none";
@@ -6660,7 +6650,7 @@ const aiWanted = (q) => {
 // reserved at its final size (core aiSize) in the pass that clears the area, before the results; it starts asking
 // once the results are on the page (the model answers from them). ai-summary's own panel (switched off by safeoff.js;
 // if switched on again) is never shown: no 12 s wait for it, no hiding when it errs, no 1.5 s hug of its text.
-// A shaped answer (M4: steps, table... picked by the needs call) keeps the older fixed spot (.ct-ai-text, 4 lines).
+// (M4's shaped answers, steps / table / timeline / chart in the older fixed spot, were cut in task 244.)
 // v222 (task 29, Alex: "why does the snippet format allow blank space"; SPEC.md Size and loading): the top box is as
 // tall as what it holds and no taller. Only while an answer is still coming does it keep a slot.
 const SLOT_LINES = 4;
@@ -6668,89 +6658,24 @@ const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style
 const waitLines = (n) => Array.from({ length: n }, () => mk("span", "ct-ai-line"));
 // "painted" = on the screen at least one frame: from then on nothing but your tap may make it taller
 const seen = (el) => requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.seen = "1"; }));
-const AIS = { key: "", open: false, shape: undefined, asked: false };
-const aiBox = (shape) => {
+// The top results as the model sees them (title, snippet, address): the AI answer, its follow-ups, recipe and product asks
+const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)
+  .map((r) => ({ t: r.title, s: r.snippet, u: r.href, h: r.h }));
+const aiBox = () => {
   const box = mk("div", "ct-ai");
-  box.dataset.mode = shape ? "shape" : "aiw";
-  if (!shape) { box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); return box; } // its heading is the answer box's own (aiwHead, task 220)
-  box.append(aiwHead()); // task 220 (replaces v285's "no label"): "✦ AI answer" from the loading lines on
-  const text = mk("div", "ct-ai-text");
-  text.append(...waitLines(SLOT_LINES));
-  const more = mk("button", "ct-ai-more", "Show more"); // task 139 (a): one quiet "Show more ⌄" like every other more control
-  more.append(mk("span", "ct-chev", "⌄"));
-  more.type = "button";
-  more.setAttribute("aria-label", "Show the whole AI summary");
-  box.append(text, more);
-  seen(box);
+  box.dataset.mode = "aiw";
+  box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); // its heading is the answer box's own (aiwHead, task 220)
   return box;
 };
 const aiPass = (g, key) => {
-  if (AIS.key !== key) Object.assign(AIS, { key, open: false, shape: undefined, asked: false });
   // ai-summary's panel, if it is still switched on: never drawn (our box has the spot)
   for (const p of g.querySelectorAll(".glance-ai")) { const w = [...g.children].find((c) => c.contains(p)) || p; w.style.display = "none"; w.dataset.ctHid = "1"; }
   if (!aiVal) return;
   const res = drawnFor === key || !!document.querySelector("#results-list .result-item");
-  // Answer shape (M4): decided by the needs call by the time the results are drawn (not in hand then = the plain answer)
-  if (AIS.shape === undefined) { const nd = ready("needs", key); if (nd === null || (res && !nd)) AIS.shape = ""; else if (nd) AIS.shape = CT.shapePick(nd); }
-  const mode = AIS.shape ? "shape" : "aiw";
   let box = [...g.children].find((c) => c.classList.contains("ct-ai"));
-  if (box && box.dataset.mode !== mode) { box.remove(); box = null; } // a shaped answer fell through: the plain answer box in its place
-  if (!box) { g.style.display = ""; box = aiBox(mode === "shape"); g.prepend(box); }
-  if (mode === "shape") {
-    box.classList.add("ct-shape");
-    box.classList.toggle("ct-ai-open", AIS.open);
-    if (!AIS.asked && res && document.querySelector("#results-list .result-item")) shapeAsk(g, key);
-    return;
-  }
+  if (!box) { g.style.display = ""; box = aiBox(); g.prepend(box); }
   aiwOn(box, res && !!document.querySelector("#results-list .result-item"));
 };
-// ----- page/09b-shape.js: shaped answers (steps, comparison, timeline, chart) in the AI spot -----
-// The top results as the model sees them (title, snippet, address)
-const topRes = (n) => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped")).slice(0, n).map(info).filter(Boolean)
-  .map((r) => ({ t: r.title, s: r.snippet, u: r.href, h: r.h }));
-const SHAPE_NAME = { steps: "Steps", compare: "Comparison", timeline: "Timeline", chart: "Chart" };
-const shapeAsk = (g, key) => {
-  AIS.asked = true;
-  const q = curQ(), rs = topRes(6), k = AIS.shape;
-  const back = () => { if (AIS.key !== key) return; AIS.shape = ""; AIS.asked = false; aiPass(g, key); }; // no shaped answer: the plain streamed answer in the spot
-  bridge("shape", {}, JSON.stringify({ q, k, r: rs })).then((j) => {
-    if (AIS.key !== key) return;
-    const a = j && j.a, box = [...g.children].find((c) => c.classList.contains("ct-ai"));
-    if (!a || !box) return back();
-    box.setAttribute("aria-label", `AI answer · ${SHAPE_NAME[a.k] || ""}`); // task 220: the heading stays "✦ AI answer"
-    box.querySelector(".ct-ai-text").append(shapeBody(a, rs));
-    box.classList.add("ct-shaped");
-    const tx = box.querySelector(".ct-ai-text");
-    box.classList.toggle("ct-ai-clip", tx.scrollHeight > tx.clientHeight + 1);
-  }, back);
-};
-const shapeBody = (a, rs) => {
-  const body = mk("div", "ct-sh");
-  if (a.k === "steps") { const ol = mk("ol", "ct-sh-steps"); a.steps.forEach((x) => ol.append(mk("li", "", x))); body.append(ol); }
-  else if (a.k === "timeline") { const ol = mk("ol", "ct-sh-time"); a.events.forEach(([d, e]) => { const li = mk("li"); li.append(mk("span", "ct-sh-d", d), mk("span", "", e)); ol.append(li); }); body.append(ol); }
-  else if (a.k === "compare") {
-    const t = mk("table", "ct-sh-table"), hd = mk("tr");
-    hd.append(mk("th"), ...a.cols.map((c) => mk("th", "", c)));
-    t.append(hd);
-    a.rows.forEach((r) => { const tr = mk("tr"); tr.append(mk("th", "", r[0]), ...r.slice(1).map((c) => mk("td", "", c))); t.append(tr); });
-    body.append(t);
-  } else if (a.k === "chart") {
-    const max = Math.max(...a.bars.map((b) => b[1])) || 1, box = mk("div", "ct-sh-bars");
-    a.bars.forEach(([l, v]) => { const row = mk("div", "ct-sh-bar"), tr = mk("span", "ct-sh-tr"), fill = mk("span", "ct-sh-fill"); fill.style.width = `${(100 * v) / max}%`; tr.append(fill); row.append(mk("span", "ct-sh-l", l), tr, mk("span", "ct-sh-v", `${v.toLocaleString()}${a.unit ? ` ${a.unit}` : ""}`)); box.append(row); });
-    body.append(box);
-  }
-  const src = (a.src || []).map((i) => rs[i]).filter(Boolean);
-  if (src.length) { const p = mk("div", "ct-sh-src"); p.append("From "); src.forEach((r, i) => { if (i) p.append(" · "); const l = mk("a", "", r.h); l.href = r.u; l.rel = "noopener"; p.append(l); }); body.append(p); }
-  return body;
-};
-
-// The Both sides panel (M4 contested check) was replaced by the top box's contested format (v188, Alex: verdict first,
-// "Mostly no · 5 of 7 results", then For / Against): server glanceFor / glanceParse.
-onClick(".ct-ai-more", (e, b) => {
-  const g = document.getElementById("at-a-glance");
-  AIS.open = true;
-  if (g) aiPass(g, AIS.key); // a shaped answer opens in place
-});
 // ----- page/09c-card.js: the answer card's frame (ansCard) and its one-line facts (fitLine) -----
 const ansCard = (a) => {
   const box = mk("div", "ct-ans");
@@ -7477,7 +7402,6 @@ const glKV = (facts) => {
   facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; if (Array.isArray(f.u) && f.u.length) c.dataset.u = f.u.join(" "); if (!lit && CT.askedField(q, k)) { lit = true; c.classList.add("ct-tb-asked"); } g.append(c); });
   return g;
 };
-const glList = (tag, items) => { const l = mk(tag, `ct-tb-${tag}`); items.forEach((it) => l.append(it)); return l; };
 const glCmd = (cmd) => {
   const r = mk("div", "ct-snip-s ct-tb-cmd");
   r.append(mk("code", "", cmd));
@@ -7505,41 +7429,15 @@ const snipBody = (tx, a) => {
   // v231 (Round 2 rule 3, "the images are largely unnecessary"): infoTop passes no picture, the space goes to facts
   if (a.pic) { const im = mk("img", "ct-tb-pic"); im.src = a.pic; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.onerror = () => { im.remove(); snipFit(tx); }; tx.append(im); }
   const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
-  if (f === "answer") {
-    tx.append(glHead(a));
-    put(mk("div", "ct-snip-s ct-tb-big", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts), glSum(g.sum, facts, `${a.name} ${g.lead || ""}`));
-  } else if (f === "steps") {
-    if (a.name) tx.append(glHead(a));
-    if (g.cmd) tx.append(glCmd(g.cmd));
-    if (g.steps) tx.append(glList("ol", g.steps.map((s) => mk("li", "ct-snip-s", s))));
-    put(g.ctx && muted(g.ctx));
-  } else if (f === "cmp") {
+  // Only the data compare card sets a format now (page/10: "cmp"); the AI's glance formats (answer, steps, vs, word,
+  // best, news, contested) went with glanceParse (v220) and /sides (v350), their drawing with task 244.
+  if (f === "cmp") {
     // Round 2 rule 5 (task 41): X vs Y of one kind, mirrored: A's value | the field | B's value, rows = the fields both
     // things' cards hold; a check + the bright value only on a field with a fixed better direction (CT.CMP_BETTER)
     tx.append(glHead(a));
     const grid = mk("div", "ct-cmp"), cell = (v, win, side) => { const d = mk("div", `ct-cmp-${side}${win ? " ct-cmp-win" : ""}`); if (win) d.append(glIcon("", "M5 12l5 5L20 7")); d.append(document.createTextNode(v)); d.title = v; return d; };
     for (const [k, va, vb, w] of g.rows || []) { const r = mk("div", "ct-snip-s ct-cmp-r"); r.append(cell(va, w < 0, "a"), mk("div", "ct-info-k ct-cmp-k", k), cell(vb, w > 0, "b")); r.title = `${k}: ${va} · ${vb}`; grid.append(r); }
     tx.append(grid);
-  } else if (f === "vs") {
-    const row = (cells, cls) => { const r = mk("div", `ct-snip-s ct-tb-vs ${cls || ""}`); cells.forEach((c, i) => { const d = mk("div", i ? "" : "ct-info-k", c || "—"); d.title = c || ""; r.append(d); }); return r; };
-    tx.append(row(["", ...g.cols], "ct-tb-vh"));
-    g.rows.forEach((r) => tx.append(row(r)));
-    put(g.ctx && muted(g.ctx));
-  } else if (f === "word") {
-    tx.append(glHead(a));
-    put(mk("div", "ct-snip-s", g.lead), g.ctx && muted(g.ctx), facts.length && glKV(facts));
-  } else if (f === "best" || f === "news") {
-    tx.append(glList(f === "best" ? "ol" : "ul", g.items.map((it) => {
-      const li = mk("li", "ct-snip-s");
-      if (f === "best") li.append(mk("b", "", it.t), mk("span", "ct-tb-mut", ` · ${it.n} of ${g.of} results${it.note ? ` · ${it.note}` : ""}`));
-      else li.append(mk("span", "ct-tb-mut", `${it.note} · `), it.t);
-      return li;
-    })));
-    put(glSum(g.sum));
-  } else if (f === "contested") {
-    const v = mk("div", "ct-snip-s ct-tb-h"); v.append(mk("b", "", g.lead), mk("span", "ct-tb-mut", ` · ${g.n} of ${g.of} results`));
-    tx.append(v);
-    for (const [k, t] of [["For", g.pro], ["Against", g.con]]) { const d = mk("div", "ct-snip-s"); d.append(mk("span", "ct-info-k", `${k} `), t); tx.append(d); }
   } else {
     // entity, recipe, place, software, other (and Wikipedia / product / repo cards): name · type, the direct answer or
     // today's hours, the 2-column facts, an install command, the one-line summary
@@ -7680,17 +7578,17 @@ const snipMore = (tx, box) => {
   if (!kv && !put.length) wrap.remove();
 };
 // v212 (SPEC.md The card: taps): tap a fact = the result it came from (the first shown result whose title or text
-// carries the value, else all its words) scrolls into view and lights up; a "best" row lights up every result naming
-// it. Nothing found = the tap does what it did (opens the card).
+// carries the value, else all its words) scrolls into view and lights up.
+// Nothing found = the tap does what it did (opens the card).
 const litNorm = (t) => CT.txtFold(t).replace(/[^\p{L}\p{N}.%$€£]+/gu, " ").trim();
-const litFind = (v, all) => {
+const litFind = (v) => {
   const n = litNorm(v), ws = n.split(" ").filter((w) => w.length > 1 || /\d/.test(w));
   if (!n) return [];
   const rows = [...document.querySelectorAll("#results-list .result-item")].filter((x) => x.style.display !== "none" && !x.hidden && !x.closest("[hidden]"));
   const txt = rows.map((r) => ` ${litNorm([...r.querySelectorAll(".result-title, .result-snippet")].map((x) => x.textContent).join(" ") || r.textContent)} `);
   let hit = rows.filter((r, i) => txt[i].includes(` ${n} `) || txt[i].includes(n));
   if (!hit.length && ws.length) hit = rows.filter((r, i) => ws.every((w) => txt[i].includes(w)));
-  return all ? hit : hit.slice(0, 1);
+  return hit.slice(0, 1);
 };
 // task 41 (Round 2 rule 13): a fact that knows its source pages (data-u, product cards) lights exactly those results
 const litKey = (u) => { try { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}${x.search}`.toLowerCase(); } catch { return ""; } };
@@ -8027,9 +7925,9 @@ onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends
   if (cp) { e.preventDefault(); try { navigator.clipboard.writeText(cp.dataset.cmd || ""); } catch {} cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1500); return; }
   if (t && t.closest("a")) return;
   if (lpDone || swDone) { lpDone = swDone = false; return; }
-  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-fc-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-ol > li');
+  const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-fc-f');
   if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
-  if (fv && litUp(litFind(fv.matches("li") ? (fv.querySelector("b") || fv).textContent : (fv.querySelector("b, dd") || {}).textContent, fv.matches("li")))) return;
+  if (fv && litUp(litFind((fv.querySelector("b, dd") || {}).textContent))) return;
   // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
   const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");
   if (tx && tx.closest(".ct-snip-more, .ct-snip-open")) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
@@ -8093,12 +7991,10 @@ const ansPass = () => {
     }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
-    // A shaped answer picked by the needs call (steps, table...) is the richer answer for the spot: no snippet then
-    const shapeNext = aiVal && !!CT.shapePick(ready("needs", key));
     // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
-    if (!ansVal && !shapeNext && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && page <= 1
+    if (!ansVal && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && page <= 1
       && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
   }

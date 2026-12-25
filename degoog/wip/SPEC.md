@@ -230,10 +230,12 @@ searches; without one it is the same look without the left part.
   who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8
   numbered lines. Then the follow-up field. Text past the size = Show more on your tap; it never closes or grows by itself.
   Compare uses the compare rows, not a size.
+- No shaped AI answers (Alex 2026-12-24, task 244): no AI compare table, timeline, bar chart or steps list. An X-vs-Y or how-to
+  search gets this checked answer (a how-to's steps stay numbered here); X vs Y with a data compare card gets that card.
 - Says it is AI at once (task 220, "its like gemini and shows instnatly its ai insetad of a fact being ther"; replaces v285's "no
   label"): the heading "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px) above the text, on a blue-tinted box (link blue mixed
   into the facts box colour, #293149 in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
-  there while the answer loads, so nothing moves. Plain and shaped answers alike; a facts search never turns into this box.
+  there while the answer loads, so nothing moves. A facts search never turns into this box.
 - Roomy, Gemini-like or better: "i like designs tho. make sure it aint cramped tho and the box has good design qualities and it shoudld feel like gemini, possibly better than it"
 - Sourced, invisibly: "i dont understand the w's or b's and h's in the ai thing. literally do not cite your sources, just have sources. idont care to see them." / "also i dont care to see the sources fior the ai shit. just have sources." / "No source line or result counts".
   Every sentence is checked against the results before it shows (names and numbers must appear in the results; a sentence that

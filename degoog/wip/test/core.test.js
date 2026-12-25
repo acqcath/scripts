@@ -282,11 +282,8 @@ test("M3/v164: copies on other sites are hidden (the first stays); variety tie-b
   expect(C.sameCopy(C.copyKey({ title: "Home", snippet: S }), C.copyKey({ title: "Home", snippet: S }))).toBe(false); // too short to tell apart
 });
 
-test("M4: shape pick from the needs call", () => {
-  expect(C.shapePick({ s: { steps: 0.4, compare: 0.15, timeline: 0.15, chart: 0.1, plain: 0.2 } })).toBe("steps");
-  expect(C.shapePick({ s: { steps: 0.19, compare: 0.2, timeline: 0.2, chart: 0.2, plain: 0.21 } })).toBe("");
-  expect(C.shapePick({ s: { steps: 0.1, compare: 0.1, timeline: 0.1, chart: 0.1, plain: 0.6 } })).toBe("");
-  expect(C.shapePick(null)).toBe("");
+test("task 244: no shaped-answer pick in core (an X-vs-Y or how-to search gets the plain checked answer)", () => {
+  expect(C.shapePick).toBeUndefined();
 });
 
 test("boxes hold only what's worth the results they push down; never stacked", async () => {

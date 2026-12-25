@@ -3,9 +3,9 @@
 // the page can fetch and place blocks (Videos, Images, Forums, Top stories, Papers, info panel, answer card) on one
 // scale with the results. Each question is a described option scored with its own instruction; no word lists.
 // Groups: f = format shares (sum 1), n = needs (each 0..1, independent), b = block fits (each 0..1). Cached per search.
+// (s = answer shape, for the shaped AI answers, was cut in task 244.)
 const NEED_TASK = "Given a web search query, judge whether the searcher needs this to be satisfied";
 const FMT_TASK = "Given a web search query, judge whether this kind of result is the best way to give the searcher what they need";
-const SHAPE_TASK = "Given a web search query, judge whether an answer in this shape would serve the searcher best";
 const BLOCK_TASK = "Given a web search query, judge whether this block of results would help the searcher";
 export const NEEDS = {
   f: [FMT_TASK, { video: "A video that shows it being done or demonstrated, step by step, in motion", image: "Pictures, photos, diagrams or charts that show what it looks like", text: "A written web page that explains or answers it in words" }],
@@ -18,8 +18,6 @@ export const NEEDS = {
     related: "Other searches people make about this, to narrow it down or look at it from another side",
     questions: "Questions other people ask about this, each with a short answer",
     web: "A list of ordinary web pages about it" }],
-  s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
-    chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],
 };
 export const needsParse = (s) => {
   let i = 0;
@@ -28,7 +26,7 @@ export const needsParse = (s) => {
     out[g] = {};
     for (const k of Object.keys(opts)) { const v = s[i++]; if (typeof v !== "number") return null; out[g][k] = v; }
   }
-  for (const g of ["f", "s"]) { const t = Object.values(out[g]).reduce((a, b) => a + b, 0); if (t > 0) for (const k of Object.keys(out[g])) out[g][k] /= t; }
+  for (const g of ["f"]) { const t = Object.values(out[g]).reduce((a, b) => a + b, 0); if (t > 0) for (const k of Object.keys(out[g])) out[g][k] /= t; }
   return out;
 };
 // First-screen cutoff (M2): the worth (text share x AI score) of the last result each page showed on its first screen,
@@ -44,9 +42,9 @@ export const _cutReset = () => { CUTS = null; };
 const NEEDC = new Lru(2000), NEEDI = new Map();
 
 // ===== Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints =====
-// The profile of a search: its top format, top need and top answer shape from the needs call ("video|doing|steps")
+// The profile of a search: its top format and top need from the needs call ("video|doing"; the answer shape went with task 244)
 const topOf = (o) => { if (!o || typeof o !== "object") return ""; const e = Object.entries(o).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]); return e.length ? e[0][0] : ""; };
-export const needsKey = (n) => (n ? [topOf(n.f), topOf(n.n), topOf(n.s)].join("|") : "");
+export const needsKey = (n) => (n ? [topOf(n.f), topOf(n.n)].join("|") : "");
 // Which block a tapped link sat in, by the page's own block classes (videos and pictures are formats, the rest blocks)
 export const LEARN_KINDS = { video: "f", image: "f", text: "f", forums: "b", news: "b", papers: "b", info: "b", answer: "b", web: "b" };
 // Each kind's factor = (searches it solved + 1) / (the mean solves per kind in that group + 1): no solves -> 1 for all;
@@ -75,7 +73,15 @@ export const nudgeNeeds = (n, st) => {
 // from it, and whether the next search was the same need. Words are kept 30 days, the per-profile counts for good.
 const learnFile = () => `${DIR}/learn.json`;
 let UNS = null;
-const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; } return UNS; };
+// Profiles saved before task 244 had a third part (the answer shape): folded into their two-part profile on load
+export const learnFold = (L) => {
+  const two = (k) => String(k).split("|").slice(0, 2).join("|"), st = {};
+  for (const [k, o] of Object.entries(L.stat || {})) { const t = (st[two(k)] ||= {}); for (const [b, v] of Object.entries(o || {})) t[b] = (t[b] || 0) + (+v || 0); }
+  L.stat = st;
+  for (const e of L.log) if (e && e.k) e.k = two(e.k);
+  return L;
+};
+const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; else learnFold(UNS); } return UNS; };
 let _lsT = 0;
 const learnSave = () => { clearTimeout(_lsT); _lsT = setTimeout(() => { if (UNS == null) return; try { fs.writeFileSync(`${learnFile()}.tmp`, JSON.stringify(UNS)); fs.renameSync(`${learnFile()}.tmp`, learnFile()); } catch {} }, 1000); if (_lsT.unref) _lsT.unref(); };
 // "Within minutes" = shorter than the median gap between your searches (measured from the log; 5+ gaps needed)
