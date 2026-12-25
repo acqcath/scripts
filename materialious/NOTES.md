@@ -17,7 +17,9 @@
 - DEAD END, getting a cleaner WARP address: updated to 1.19.19 and restarted ct-warp 5 times (2 different exit addresses), all 6 checks refused. The one time video details did load through WARP, the video stream itself got 403. The script that did this was removed.
 - Not possible: a throwaway Google account's cookies. The app's proxy drops the Cookie header (src/routes/api/proxy, FORWARDED_HEADERS).
 - Worse than going direct: youTubeEmbedFallback loads YouTube's own player on each device.
-- Not proven: playback from the home address. A bare request from there returned the video details with no bot check, but no video has been played that way yet.
+- CORRECTION 2026-12-25: WARP is NOT proven to be the cause. After the switch to the home connection the same bare server request was refused 3 of 3 there too. The earlier "home is fine" test ran in a real browser on youtube.com, so it was not comparable.
+- The bare /player request through /api/proxy is a bad test: use it for nothing. Only a real video playing in the app counts. That has not been seen on 1.19.19, on either route.
+- If the app also fails from home, go back to WARP (it is the more private route and home gains nothing).
 - Alex approved the home address on 2026-12-25 (SPEC.md).
 - PUBLIC_DEFAULT_SETTINGS reached the app without its quotes (Windows PowerShell 5.1 strips them), so the defaults were never applied and every page logged a JSON error. Start-Materialious.ps1 now escapes them. Defaults only reach a browser on its first visit.
 - Old clean layer (removed; in git history): its own player bar showed 0:00 / 0:00 over a dead player and hid the real Retry; it added an empty "Up next" column with a left border (the lines on the right); "subscribe" and likes were fake (browser storage only); it moved the app's own page elements around.
