@@ -30,20 +30,20 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 - Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat.
 - Work he asks for = a task file, `bun degoog/runner.js add <file>`, then `bun degoog/runner.js wake`. The file format is in the header of
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
+- Before queueing anything, first check nothing already does it (code, queue, results); if something does or it isn't needed, say so
+  in one line and queue nothing.
 - A good task says: what Alex wants in his words, where it goes wrong, how we will know it worked (`Done when:`), what would prove it
   wrong, and his decisions that apply. One area per task; tasks in one area never run together. Sonnet by default; `model: opus` for
   ranking, the top box, or a second try after Sonnet failed.
 - Something only the PC can measure (engines, the graphics card, the real recordings) is a `run: ` task: a script, no chat, no tokens.
 - A number that has to come in first: `when: <feed key>>=<n>` with `by: <date>`. degoog's own server watches it and wakes the PC.
-- A ⚑ report marked Fix becomes task `r<id>` by itself; a brainstorm one shows under "To bring up". To work on one: a task with
-  `report: <id>`; the PC adds its text. Reports hold his private searches: never write them into the repo, the queue or a reply.
-  A ⚑ report, brainstorm ones too, is work he already asked for: queue it in the same reply (a `find:` task when he only wants to
-  think it over) and never ask whether to; only taste or goal choices go back to him.
+- A ⚑ report marked Fix becomes task `r<id>` by itself; a brainstorm one shows under "To bring up" and is queued in the same reply
+  (a `find:` task when he only wants to think it over), never asked whether to; only taste or goal choices go back to him. To work on
+  one: a task with `report: <id>`; the PC adds its text. Reports hold his private searches (CLAUDE.md): never in the queue or a reply either.
 - The PC is a server: nothing may need Alex at it. A sign-in it needs shows as a note with a link; the code he pastes back goes
   out with `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q`.
 - Showing Alex a design: ONE picture in the chat, how it is now next to your pick, big, plus one line. Other options only when he asks.
   No canvas or link he has to open. "i need shit to be clear so i dont gotta read shit or look at shit"
-- Every other answer is as short as `?`: the bold line, then at most 3 short lines, however much got done.
 
 ## Releases
 - One route: a PR from `task/…` (the runner's) or `system/…` (the dg chat's: the runner, the PC job, the check, the build) with a title
@@ -55,10 +55,8 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 - Never skip a refusal with another route. A rule that keeps getting in the way is changed at its source, by a release.
 
 ## On the PC
-`autoupdate-job.ps1` runs on a wake (a release or `wake`: seen on GitHub within a minute; a ⚑, a met wait, a known time): installs once
-degoog was unused for 10 min (a few seconds without search), checks itself, keeps the runner
-current (a new one must pass its own self-test first), starts it, posts the status. Its last 8 lines are on the status feed as
-`job.lanes`. The runner's own files: `%LOCALAPPDATA%\clean-titles\runner`. Feed: `https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h`,
-signed (FEED-PUB.md); it carries only part of the numbers when it is full (`more` names the rest).
+`autoupdate-job.ps1` runs on a wake (a release or `wake`: seen on GitHub within a minute; a ⚑, a met wait, a known time): installs (when: CODE.md "The PC and
+the installer"), checks itself, keeps the runner current (a new one must pass its own self-test first), starts it, posts the
+status. The runner's own files: `%LOCALAPPDATA%\clean-titlesunner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
 
 The system before this one is at commit ad2f7acf.

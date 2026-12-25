@@ -11,7 +11,7 @@ specific rule below and a principle clash, the specific rule wins (it was made f
 Decisions are not frozen: "by the way stop tlelling me about stale deicisions and holding onto them. i gave u the formats and convos as inspiration. pretend that they were form somewhere else, let nothing persist too long. i need u to make use of imagination in order to truly better this into something useable"
 Where Alex hands a call over ("make the best calls, and build them"), Claude makes it and builds it. A design that Claude already knows is bad is
 dropped without asking him: "why would u even say some bullshit like this if u already know its a dumb idea. good creativity, im glad u came up with it, but also gotta learn when to reject your own designs without asking me"
-Designs are shown to him as comparisons, today next to each option, the pick marked: "brow aht did the old news thing look like, i want comparisons thats the whole point of this shit. im giving feedback but need compariosns"
+Designs are shown to him as a comparison, today next to the pick (one picture; DG.md): "brow aht did the old news thing look like, i want comparisons thats the whole point of this shit. im giving feedback but need compariosns"
 Design over output: "ok btw it just change.d can we stop it from changing all the time esus christ. also i dont think some of these things are even relevant at all, the general condition of it is shit right now. please stop focusing on just making shit, lets focus on designing shit better"; "idk really rethink layout choices sizing of things whether thins are necessary or useful etc"
 
 ### Justified
