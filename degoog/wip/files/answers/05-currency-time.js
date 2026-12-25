@@ -22,7 +22,9 @@ const curName = (c, many) => { const n = CUR_NAME[c] || [c]; return many ? n[1] 
 export const cvCurrencies = (fx) => Object.keys(CUR_NAME).filter((c) => c === "EUR" || (fx && fx.rates && fx.rates[c])).map((c) => ({ k: c.toLowerCase(), n: `${c} · ${cap1(curName(c))}` }));
 export const currency = (q, fx) => {
   if (!fx || !fx.rates) return null;
-  const m = CUR_RE.exec(String(q).trim().toLowerCase().replace(/\s+/g, " "));
+  let t = String(q).trim().toLowerCase().replace(/\s+/g, " ");
+  if (/^[a-z]{3} (?:to|in) [a-z]{3}$/.test(t)) t = `1 ${t}`; // task 240: "usd to gbp" = the rate
+  const m = CUR_RE.exec(t);
   if (!m || !(m[1] || m[3])) return null;
   const a = CUR[m[3] || m[1]], b = CUR[m[4]], v = num(m[2]);
   const per = (c) => (c === "EUR" ? 1 : fx.rates[c]);

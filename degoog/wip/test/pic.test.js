@@ -77,7 +77,7 @@ test("probe m175: per kind, how often the right card had a picture that loads; >
   const pics = { zorbel: 1, quillborn: 1, "glass rivers film": 1, "paper moons film": "broken", "night glass album": 1 };
   const look = async (q) => {
     const n = name(q), alb = / album$/.test(q), p = pics[q] ? S.pcUrl(`https://img.example.com/${pics[q] === "broken" ? "gone" : "ok"}/${encodeURIComponent(q)}.jpg`) : "";
-    const kp = { qid: "Q1", title: n, name: n, type: alb ? "album" : "film", desc: alb ? "album by The Quills" : "film", p18: true, photo: p, facts: alb ? [{ k: "Artist", v: "The Quills" }, { k: "Released", v: "2024" }] : [{ k: "Released", v: "2031" }, { k: "Director", v: "A. Isles" }] };
+    const kp = { qid: "Q1", title: n, name: n, type: alb ? "album" : "film", desc: alb ? "album by The Quills" : "film", p18: true, photo: p, facts: alb ? [{ k: "Artist", v: "The Quills" }, { k: "Released", v: "2024" }, { k: "Label", v: "Quill Records" }] : [{ k: "Released", v: "2031" }, { k: "Director", v: "A. Isles" }, { k: "Length", v: "2 hr 1 min" }] };
     return { all: at(n), kp, prod: null, vs: null };
   };
   S._pcSet({ reset: 1, set: SET, look, gap: 0, sign, load: async (u) => (u.includes("/ok/") ? { data: new Uint8Array(1), type: "image/jpeg" } : null) });

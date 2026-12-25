@@ -24,8 +24,9 @@ const real = Object.entries(S.CX_SET);
 
 test("exam set: every must-have kind + repo and package, 6 must show and 4 look-alikes each, no search twice", () => {
   const ks = real.map(([k]) => k);
-  expect(ks.sort()).toEqual([...Object.keys(A.CARD_MUST), "repo", "package"].sort());
-  for (const [k, r] of real) expect([k, r.filter((x) => x.want).length, r.filter((x) => !x.want).length]).toEqual([k, 6, 4]);
+  // task 240: every live type of the top box (answers/13 SNIP_TYPES), 8+ must show and 12+ look-alikes each
+  expect(ks.sort()).toEqual(A.SNIP_TYPES.filter((t) => t.how === "live").map((t) => t.t).sort());
+  for (const [k, r] of real) expect([k, r.filter((x) => x.want).length >= 8, r.filter((x) => !x.want).length >= 12]).toEqual([k, true, true]);
   const qs = real.flatMap(([, r]) => r.map((x) => x.q));
   expect(new Set(qs).size).toBe(qs.length);
   // a must-show search of a shape or site filter never gets a product, repo or JSON-LD card: it would test nothing
@@ -43,12 +44,12 @@ test("exam: right, sent to the AI and wrong cards counted; a wrong show turns th
   expect(m).toMatchObject({ st: "done", n: "7/7", off: ["song"], low: ["product"], ai: { product: { "no Price": 2 } }, bad: ["song: glass repair"] });
   expect(m.k).toEqual({ song: "show 2/2 ai 0 none 0 | wrong 1/3", product: "show 1/3 ai 2 none 0 | wrong 0/4" });
   // task 224: the rows that did not show, with the step they dropped at, and the kind's exam time
-  expect(m.v).toBe(3);
+  expect(m.v).toBe(4);
   expect(m.fail).toEqual(["product: acme zx50 = a:no Price", "product: acme zx60 = a:no Price"]);
   expect(Object.keys(m.ms)).toEqual(["song", "product"]); expect(typeof m.ms.song).toBe("number");
   expect(S.progStatus(2000).m165).toBeUndefined();
   // on the card data, for the page; a kind that shows rarely but right stays on
-  expect(S.cxSend({ kp: 1 })).toEqual({ kp: 1, off: ["song"] }); expect(S.cxSend(null)).toBe(null);
+  expect(S.cxSend({ kp: 1 })).toMatchObject({ kp: 1, off: ["song"] }); expect(typeof S.cxSend({ kp: 1 }).at).toBe("number"); // task 240: + when it was sent expect(S.cxSend(null)).toBe(null);
   expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null, { off: S.cxOff() })).toBe(null);
   expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null)).toMatchObject({ kind: "song" });
   // restart
@@ -124,7 +125,7 @@ test("exam: a row with no card says the step that dropped it, and the feed count
   const m = S.probeStatus().m165;
   expect(m.none).toEqual({ song: { "no kind/no page data": 1 } });
   expect(m.k.song).toBe("show 1/2 ai 0 none 1 | wrong 0/3");
-  expect(m.v).toBe(3);
+  expect(m.v).toBe(4);
 });
 
 // task 230: smCard on a name with several meanings (scored chips) reaches meanLead: it must be a shared name, not "not defined"

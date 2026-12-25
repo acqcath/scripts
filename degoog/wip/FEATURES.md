@@ -90,6 +90,13 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/wx.test.js :: wx card data` `test/stk.test.js :: stk card data` `test/server.test.js :: sports: team names from ESPN` `test/dict.test.js :: dict query` `test/pkg.test.js :: package searches` `test/flt.test.js :: no key: nothing is asked of the provider`
 - Gap: none
 
+### 11a. Every top-box type: when it shows and whether it is useful (task 240)
+- Does: one list of every type that can fill the top box (fact cards per kind, picture, compare, weather, stocks, sports, currency, units, calculator, dates, time, flights, dictionary, recipes, tracking, packages, business, chance, patterns, the AI answer); each has 8+ searches where it must show and 12+ look-alikes; one gate, cardUseful, decides before paint whether a card is worth the box (about the search, 3+ facts, no empty/cut/repeated values, units, fresh data, agrees with the results), else the AI answer has it.
+- Always true: the types the words decide pass every row in bun; the others run on the PC's exam (probe.m165 + its own `cx` entry on the stats topic); a type with a wrong show is off until its rows pass.
+- Where: `files/answers/13-snip.js :: cardUseful` `files/answers/13-snip.js :: snipWord` `files/answers/13-snip.js :: wxQuery` `files/server/21d-exam.js :: cxLive` `files/server/21d-exam.js :: cxPost`
+- Guard: `test/snip.test.js :: snip list` `test/snip.test.js :: snip rows: every type the words decide` `test/snip.test.js :: cardUseful about`
+- Gap: none
+
 ### 11b. Coin flip, dice and random number card
 - Does: "flip a coin", "roll a die", "roll 2d6", "random number between 1 and 50" give a flat card at the top with the result and an again button; no AI, nothing else shown.
 - Always true: exact wording only (never a topic word alone); the result is drawn once per search with crypto random and kept, "again" changes only the text inside (the card keeps its size).

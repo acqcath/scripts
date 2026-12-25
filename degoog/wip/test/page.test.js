@@ -72,12 +72,17 @@ const run = async (q, opts = {}) => {
     if (!a) return new win.Response("{}", { status: 404 });
     await new Promise((r) => setTimeout(r, a.delay || 0));
     let bd = {}; try { bd = JSON.parse(new URLSearchParams(query.replace(/^!cleantitles bridge \w+ ?/, "")).get("__body") || "{}"); } catch {}
-    const html = JSON.stringify(typeof a.data === "function" ? a.data(bd) : a.data).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    // the server's cxSend (task 240): every card's data carries when it was read
+    const stamp = (o) => (o && typeof o === "object" && !Array.isArray(o) && !o.at ? { ...o, at: Date.now() } : o);
+    let dv = typeof a.data === "function" ? a.data(bd) : a.data;
+    dv = m[1] === "kp" && dv && dv.kp ? { ...dv, kp: stamp(dv.kp) } : stamp(dv);
+    const html = JSON.stringify(dv).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     return new win.Response(JSON.stringify({ html }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   win.IntersectionObserver = class { observe() {} unobserve() {} };
   const errors = [];
   win.console.error = (...a) => errors.push(a.join(" "));
+  if (process.env.UFDBG) win.__UFDBG = (...a) => console.log("UF:", ...a);
   win.console.warn = (...a) => errors.push(a.join(" "));
   win.addEventListener("error", (e) => errors.push(String(e.error && e.error.stack || e.message)));
   // Run it against this window's globals (document, location...), not the test runner's. MutationObserver is
@@ -843,7 +848,7 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
     { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
     { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
   ];
-  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }] };
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }, { k: "Platforms", v: "Tabletop" }] };
   // v234 (Round 2 rule 10): the same card with a cut kind (animal / "other": no type) is no card at all
   const cut = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, type: "" } }, delay: 5 } } });
   expect(cut.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]')).toBeNull();
@@ -863,7 +868,7 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
     { url: "https://words.example.org/zorbel-waltz", title: "Zorbel Waltz lyrics", snippet: "Full lyrics of Zorbel Waltz by Example Band." },
     { url: "https://forum.example.net/t/zorbel-waltz", title: "What is Zorbel Waltz about?", snippet: "Thread about the song." },
   ];
-  const song = { qid: "Q999002", title: "Zorbel Waltz", name: "Zorbel Waltz", type: "song", desc: "2009 single by Example Band", extract: "Zorbel Waltz is a song by Example Band.", facts: [{ k: "Artist", v: "Example Band" }, { k: "Released", v: "2009" }] };
+  const song = { qid: "Q999002", title: "Zorbel Waltz", name: "Zorbel Waltz", type: "song", desc: "2009 single by Example Band", extract: "Zorbel Waltz is a song by Example Band.", facts: [{ k: "Artist", v: "Example Band" }, { k: "Released", v: "2009" }, { k: "Length", v: "3:41" }] };
   const calls = [];
   const b = await run("zorbel waltz lyrics", { res: lres, engines: 40, calls, bridge: { kp: { data: { kp: song }, delay: 5 } } });
   expect(calls.find((x) => x.route === "kp")?.params.get("q")).toBe("zorbel waltz");
@@ -974,9 +979,9 @@ test("page v216: dictionary result on a non-definition search is dropped, not fo
 test("task 72: spare card lines = facts with answers a result says, no question lines", async () => {
   const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937. Engineer Joseph Strauss led the build." : `Visiting the Golden Gate Bridge, a suspension bridge: tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge, run by the Golden Gate Bridge District.` }));
   res.unshift({ title: "Golden Gate Bridge - Wikipedia", url: "https://en.wikipedia.org/wiki/Golden_Gate_Bridge", snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate." });
-  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Location", v: "San Francisco" }, { k: "Height", v: "1,280 m" }],
+  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Location", v: "San Francisco" }, { k: "Height", v: "1,280 m" }, { k: "Opened", v: "1937" }],
     // Built by: a result says it; Owned by: no result says it (dropped, never asked); Height: already a card row
-    more: [{ k: "Owned by", v: "Acme Holdings" }, { k: "Built by", v: "Joseph Strauss" }, { k: "Height", v: "227 m" }] };
+    more: [{ k: "Built by", v: "Joseph Strauss" }, { k: "Height", v: "227 m" }] };
   const qs = { q: ["who built the golden gate bridge", "when was the golden gate bridge built"], s: [0.9, 0.8] };
   const r = await run("golden gate bridge", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 }, qs: { data: qs, delay: 250 } } });
   await new Promise((x) => setTimeout(x, 25));
@@ -984,7 +989,7 @@ test("task 72: spare card lines = facts with answers a result says, no question 
   await new Promise((x) => setTimeout(x, 300)); // People also ask arriving changes nothing
   expect(card.querySelectorAll(".ct-tb-q, .ct-tb-qs").length).toBe(0);
   // task 221: the kind's rows, then its spare facts until 4, in the kind's order whatever People also ask asks
-  expect([...card.querySelectorAll(".ct-fc-f")].map((x) => x.title)).toEqual(["Location: San Francisco", "Height: 1,280 m", "Owned by: Acme Holdings", "Built by: Joseph Strauss"]);
+  expect([...card.querySelectorAll(".ct-fc-f")].map((x) => x.title)).toEqual(["Location: San Francisco", "Height: 1,280 m", "Opened: 1937", "Built by: Joseph Strauss"]); // task 240: 3+ facts
   const sp = [...card.querySelectorAll(".ct-fc-f")].slice(3);
   sp[0].click();
   const lit = [...r.document.querySelectorAll("#results-list .result-item.ct-lit")];
@@ -1000,7 +1005,7 @@ test("task 41: a tapped product fact lights the result pages it came from", asyn
     { url: "https://shop.example.com/acme-zx40", title: "Acme ZX40 Powered Speaker", snippet: "Free delivery on the Acme ZX40." },
     { url: "https://store2.example.net/zx40", title: "ZX40 by Acme", snippet: "In stock now." },
   ];
-  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://shop.example.com/acme-zx40", price: { lo: 329, hi: 349, cur: "USD" }, rating: null, specs: [["Power", "700 W"]], rel: "", from: ["shop.example.com", "store2.example.net"],
+  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://shop.example.com/acme-zx40", price: { lo: 329, hi: 349, cur: "USD" }, rating: null, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "", from: ["shop.example.com", "store2.example.net"],
     u: { Price: ["https://shop.example.com/acme-zx40", "https://store2.example.net/zx40/"], Power: ["https://store2.example.net/zx40"] } };
   const { document, errors } = await run("acme zx40", { res, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
   const f = [...document.querySelectorAll("#at-a-glance .ct-tb-f, #at-a-glance .ct-fc-f")];
@@ -1523,7 +1528,7 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
     { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
     { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
   ];
-  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }] };
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }, { k: "Platforms", v: "Tabletop" }] };
   for (const pk of [undefined, ["game"]]) { // the text card, then the picture card
     const calls = [];
     const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, p18: true, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, askai: { data: { a: "It moves clockwise, one space a turn." }, delay: 5 } } });

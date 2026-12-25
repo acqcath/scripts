@@ -605,6 +605,7 @@ export const kpById = async (id) => {
     const ent = e && e.entities && e.entities[id];
     if (ent) v = await kpCard({ id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
   } catch (err) { v = why("kp", `by id: ${String(err && err.message || err).slice(0, 80)}`); }
+  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // task 240: when its facts were read (cardUseful: a CEO or a population is of today)
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
@@ -642,6 +643,7 @@ export const kpByTitle = async (title) => {
     const ent = e && e.entities && Object.values(e.entities).find((x) => x && /^Q\d+$/.test(String(x.id || "")));
     if (ent) v = await kpCard({ id: ent.id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
   } catch (err) { v = why("kp", `by title: ${String(err && err.message || err).slice(0, 80)}`); }
+  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // task 240: when its facts were read (cardUseful: a CEO or a population is of today)
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };

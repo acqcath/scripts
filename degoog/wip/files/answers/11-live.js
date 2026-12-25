@@ -32,7 +32,7 @@ export const dictQuery = (q) => {
     const m = re.exec(s);
     if (!m) continue;
     const w = m[1].replace(/^(?:the word|word|a|an|the)\s+/, "").replace(/^'(.+)'$/, "$1").trim();
-    if (!w || w.split(" ").length > 3 || !/^[\p{L}][\p{L}' -]*$/u.test(w) || DICT_NOTW.test(w)) return null;
+    if (!w || w.split(" ").length > (mode === "def" ? 1 : 3) || /^(?:done|ready|success|life|christmas|easter|love|the|a|an)$/.test(w) /* task 240: a question about it, not the word */ || !/^[\p{L}][\p{L}' -]*$/u.test(w) || DICT_NOTW.test(w)) return null;
     return { w, mode };
   }
   return null;
