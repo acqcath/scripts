@@ -126,3 +126,11 @@ test("exam: a row with no card says the step that dropped it, and the feed count
   expect(m.k.song).toBe("show 1/2 ai 0 none 1 | wrong 0/3");
   expect(m.v).toBe(3);
 });
+
+// task 230: smCard on a name with several meanings (scored chips) reaches meanLead: it must be a shared name, not "not defined"
+test("smCard on a name with several meanings runs meanLead without error", () => {
+  const kp = { ...song("Ada Vell"), alts: [{ id: "Q1", label: "Ada Vell", desc: "song by The Quills", wiki: "Ada Vell" }, { id: "Q2", label: "Ada Vell", desc: "American singer", wiki: "Ada Vell (singer)" }], ms: { Q1: 0.8, Q2: 0.2 } };
+  const o = {};
+  expect(() => S.smCard("ada vell", at("Ada Vell"), kp, null, null, o)).not.toThrow();
+  expect(typeof S.meanLead).toBe("function");
+});
