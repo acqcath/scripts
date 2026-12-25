@@ -16,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($currentId)) {
     exit $LASTEXITCODE
 }
 
-& $podman pull $cfg.Image *> $null
+& $podman pull $cfg.Image | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not pull the Materialious image.' }
 $latestId = (& $podman image inspect $cfg.Image --format '{{.Id}}').Trim()
 
