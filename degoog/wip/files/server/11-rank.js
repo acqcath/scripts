@@ -33,22 +33,7 @@ export const shapeFor = (q, k, rs) => (!SHAPE_SYS[k] || rs.length < 2 ? Promise.
   const t = await aiAsk([{ role: "system", content: SHAPE_HEAD + SHAPE_SYS[k] }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 700);
   return t == null ? undefined : shapeParse(k, t, rs.length); // no model answer: not cached
 }));
-// Ask AI from the glance card (v140): a follow-up about the thing the card shows, answered by ai-summary's model
-// from the card's own facts and summary plus the top results. b = {q: search, a: question, c: {name, what, facts,
-// x: summary}, h: [[question, answer]...] earlier turns, r: results} -> text or null (no model)
-const ASK_SYS = "You answer a follow-up question asked from a search engine's info card. Use the card and the search results below first; if they don't settle it, answer from what you know and say you're not sure. Reply in at most 3 short sentences of plain text: no markdown, no lists, no preamble.";
-export const askFor = async (b) => {
-  const a = String(b.a || "").trim().slice(0, 300), c = b.c || {};
-  if (!a) return null;
-  const facts = (Array.isArray(c.facts) ? c.facts : []).slice(0, 8).map((f) => `${String(f && f.k || "").slice(0, 40)}: ${String(f && f.v || "").slice(0, 160)}`).join("\n");
-  const card = `Card: ${String(c.name || "").slice(0, 120)}${c.what ? ` (${String(c.what).slice(0, 160)})` : ""}\n${facts}${c.x ? `\n${String(c.x).slice(0, 1500)}` : ""}`;
-  const rs = resIn(b);
-  const msgs = [{ role: "system", content: ASK_SYS }, { role: "user", content: `Search: ${String(b.q || "").slice(0, 300)}\n\n${card}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }, { role: "assistant", content: "Ready." }];
-  for (const [hq, ha] of (Array.isArray(b.h) ? b.h : []).slice(-4)) if (hq && ha) msgs.push({ role: "user", content: String(hq).slice(0, 300) }, { role: "assistant", content: String(ha).slice(0, 800) });
-  msgs.push({ role: "user", content: a });
-  const t = await aiAsk(msgs, 300);
-  return t == null ? null : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 1200) || null;
-};
+// v140's /askai (askFor: unchecked, "answer from what you know") is gone: the facts box asks /aiw with its card (task 242)
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
 // the very next request for the same results (a tab switch, a reload) already has it. Same request twice at once

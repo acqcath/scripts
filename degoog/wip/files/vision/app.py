@@ -55,19 +55,27 @@ LOAD_S = round(time.time() - T_BOOT, 1)
 CHAT = os.environ.get("CT_CHAT_MODEL", "Qwen/Qwen3-4B-Instruct-2507")
 CHAT_SMALL = os.environ.get("CT_CHAT_SMALL", "Qwen/Qwen3-1.7B")
 CH = {"name": "", "tok": None, "model": None, "state": "loading"}
-def load_chat():
+# task 242: a GPU too full at start (a game, another model) used to leave the chat at "none" until the next restart, so
+# every box ask answered 503 for hours: now it says "full" (asks wait for it) and tries again every 30 s until a model fits
+def load_chat(tries=10**6):
     # No GPU: none (on the CPU it would not fit the container's 6 GB with the other models, and would be too slow)
     if dev != "cuda" and not os.environ.get("CT_CHAT_CPU"): CH["state"] = "none (no GPU)"; return
+    for k in range(tries):
+        if load_chat1() or CH["state"] != "full": return
+        time.sleep(30)
+def load_chat1():
+    full = False
     for name, need in ((CHAT, 10.0e9), (CHAT_SMALL, 4.5e9)):
         try:
-            if dev == "cuda" and torch.cuda.mem_get_info()[0] < need: continue
+            if dev == "cuda" and torch.cuda.mem_get_info()[0] < need: full = True; continue
             tok = load(AutoTokenizer.from_pretrained, name)
             m = load(AutoModelForCausalLM.from_pretrained, name, torch_dtype=torch.float16 if dev == "cuda" else torch.bfloat16, low_cpu_mem_usage=True, device_map=dev).eval()
             CH.update(name=name, tok=tok, model=m, state="ok")
-            return
+            return True
         except Exception:
             if dev == "cuda": torch.cuda.empty_cache()
-    CH["state"] = "none"
+    CH["state"] = "full" if full else "none"  # full: no room on the GPU yet (asks wait, load_chat tries again)
+    return False
 # v217 (NEXT task 19): prompt lookup decoding. The top box's answer is mostly copied from the results it
 # reads (names, numbers, the JSON keys of the prompt), so each step drafts the next tokens from where the last words
 # already occur in the prompt and the model checks them all in one pass (HF generate's prompt_lookup_num_tokens; no
@@ -397,26 +405,45 @@ async def chat_route(body: dict):
     # model. stream (v282): application/x-ndjson lines {"d": new text} as it is written, then {"end": 1, model, wait,
     # gen, first, toks, lookup} or {"err": name} (the caller keeps what it got and decides)
     t0 = time.perf_counter()
-    if CH["model"] is None: return JSONResponse({"error": "chat " + CH["state"]}, status_code=503)
+    try: pri = max(0, min(2, int(body.get("pri", 1))))
+    except Exception: pri = 1
+    if CH["model"] is None and not await chat_wait(pri): return JSONResponse({"error": "chat " + CH["state"]}, status_code=503)
     msgs = [{"role": str(m.get("role") or "user")[:20], "content": str(m.get("content") or "")[:24000]} for m in (body.get("messages") or []) if isinstance(m, dict)][:12]
     if not msgs: return {"text": "", "model": CH["name"], "ms": 0}
     n = max(16, min(800, int(body.get("max_tokens") or 300)))
-    try: pri = max(0, min(2, int(body.get("pri", 1))))
-    except Exception: pri = 1
     try: tj = float(body["t"]) if body.get("t") is not None else None
     except Exception: tj = None
     if body.get("stream"): return StreamingResponse(chat_stream(msgs, n, pri, t0, tj), media_type="application/x-ndjson")
-    await clock.acquire(pri)
-    try:
-        t1 = time.perf_counter()
-        text = await asyncio.to_thread(chat, msgs, n)
-        toks, used = CH_STAT["toks"], CH_STAT["used"]
-    finally: clock.release()
+    (text, toks, used), t1 = await held_run(pri, lambda stop: (chat(msgs, n, stop=stop), CH_STAT["toks"], CH_STAT["used"]), tj)
     t2 = time.perf_counter()
     # v217: gen = the model's own time, wait = queued behind other chat calls, toks = tokens written, lookup = prompt
     # lookup decoding in use (the feed's spd.ai shows ms per token before/after)
     return {"text": text, "model": CH["name"], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gen": round((t2 - t1) * 1000), "toks": toks, "lookup": used}
 
+# task 242: a whole (not streamed) ask - cards, facts, background jobs - held the GPU to its end, so the box's answer
+# queued behind it (feed spd.ai.aiw wait p90 ~8 s). Now it can be stopped like a stream: a box ask that comes while it
+# runs stops it at its next token, and it runs again after (greedy: the same words). fn(stop) -> its result.
+async def held_run(pri, fn, tj=None):
+    while True:
+        stop = threading.Event()
+        job = {"stop": stop, "pre": False}
+        await clock.acquire(pri, job, tj)
+        try:
+            t1 = time.perf_counter()
+            r = await asyncio.to_thread(fn, stop)
+            if not job["pre"]: job["fin"] = True; return r, t1
+        finally: clock.release()
+# task 242 (task 234: 406 http 503 on 1028 answers): /chat said 503 at once while its model loaded, was parked or found
+# the GPU full. A box ask (pri 0: someone is looking) waits for the model instead, and ends a park at once; others still
+# hear 503 at once (they never hold a person up). True = the model is there.
+async def chat_wait(pri, ms=8000):  # under the caller's 10 s for first words; longer loads: 503, the caller waits on /health
+    if pri != 0 or CH["state"].startswith("none"): return False
+    if CH["state"] == "parked":
+        CH["state"] = "loading"
+        asyncio.get_running_loop().run_in_executor(None, reload_chat)
+    end = time.time() + ms / 1000
+    while CH["model"] is None and time.time() < end and not CH["state"].startswith("none"): await asyncio.sleep(0.25)
+    return CH["model"] is not None
 async def chat_stream(msgs, n, pri, t0, tj=None):
     loop = asyncio.get_running_loop()
     q, stop, st = asyncio.Queue(), threading.Event(), {}

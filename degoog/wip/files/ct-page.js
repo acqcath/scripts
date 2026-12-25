@@ -1,5 +1,5 @@
-// clean-titles v482
-const CT_VER = "v482";
+// clean-titles v483
+const CT_VER = "v483";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7964,8 +7964,8 @@ const aiwFollow = (w, f) => {
 // Alex 2026-12-23 ("yes i love d"): every facts box (text card, picture card, glance card) ends in the same field as the
 // AI box, 12 px under the facts. Nothing opens on a tap and no AI text is written until something is asked; a question
 // puts itself and its answer (a blue ✦ before it) under the facts over a thin line, the field under that. The facts
-// never move or swap. The answer comes from the card's facts plus the top results (server askFor, /askai; it answers
-// whole, so no streaming), retried once when empty.
+// never move or swap. The answer comes from the card's facts plus the top results, checked like the AI answer (server
+// aiwJob with c, /aiw; task 242).
 const factsAsk = (g) => {
   const w = mk("div", "ct-fa");
   const log = mk("div", "ct-fa-log");
@@ -7975,21 +7975,18 @@ const factsAsk = (g) => {
   w._h = [];
   return w;
 };
+// task 242: asked through /aiw like the AI box's own follow-ups, so every sentence is checked against the card's facts
+// and the top results before it shows (askFor used to show unchecked text the model could write "from what you know")
 const factsFollow = (w, f) => {
-  const log = w.querySelector(".ct-fa-log"), key = searchId();
+  const log = w.querySelector(".ct-fa-log");
   if (!log) return;
   const turn = mk("div", "ct-aiw-turn ct-fa-turn");
   const a = mk("div", "ct-aiw-a ct-fa-a ct-aiw-wait");
   a.append(...waitLines(2));
   turn.append(mk("div", "ct-aiw-q", f), a);
   log.append(turn);
-  const once = () => bridge("askai", {}, JSON.stringify({ q: curQ(), a: f, c: w._c, h: w._h.slice(-4), r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a.trim() : null), () => null);
-  return once().then((t) => t || once()).then((t) => {
-    if (!turn.isConnected || searchId() !== key) return;
-    a.classList.remove("ct-aiw-wait");
-    if (t) { w._h.push([f, t]); a.replaceChildren(mk("p", "ct-aiw-p", t)); }
-    else a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment."));
-  });
+  const fail = () => { a.classList.remove("ct-aiw-wait"); a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment.")); };
+  aiwAsk(w, a, { q: curQ(), r: topRes(6), f, h: w._h.slice(-4), c: w._c }, (t) => { if (t.trim()) w._h.push([f, t.trim()]); else fail(); }, fail);
 };
 document.addEventListener("submit", (e) => {
   const f = e.target && e.target.closest && e.target.closest(".ct-aiw-ask");

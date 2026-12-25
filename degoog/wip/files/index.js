@@ -6251,7 +6251,12 @@ export const AIW = new Lru(300);
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
-const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; return o; };
+const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
+// task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
+// answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
+// for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
+// searches whose page showed a card instead), so a background failure never reads as a box failure
+const aiwTally = (k, job) => { const o = aiwS()[k]; o.n++; if (job.fail) o.fail++; };
 const aiwFold = txtFold;
 // Numbers: every number of 2+ digits (and any decimal) in a sentence must be in the results or the search (digits only,
 // "1,280 m" = "1280"); single digits pass (step counts, "2 times"). Names: a capitalized word that doesn't start the
@@ -6487,6 +6492,14 @@ export const aiwMsgs = (job) => {
   // task 172: when results about other people or places with the searched name were split off (aiwSplit), the model is told
   const many = job.many ? `\n\nNote: other people or places are also named ${job.many}; these results are about one of them. Answer only about this one, and add one short sentence saying there are others with the name.` : "";
   const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}${many}${!job.f && aiwOwn(job.q, job.rs) ? AIW_OWN : ""}`;
+  // task 242: a facts box's follow-up (job.card): the card's facts are its first "result" (the check reads them as one), the
+  // earlier questions are told only so the model knows what this one means (their answers are never a base)
+  if (job.card) {
+    const said = job.h.map(([x]) => x).filter(Boolean);
+    const cu = `Search: ${job.q}\n\n${job.card.t}\n${job.card.s}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}`;
+    const ask = `${said.length ? `Earlier questions (only to understand this one): ${said.join(" / ")}\n\n` : ""}Question: ${job.f}`;
+    return { msgs: enMsgs([{ role: "system", content: `${AIW_HEAD} ${AIW_FU} Use only the card and the results: never answer from what you know.` }, { role: "user", content: cu }, { role: "assistant", content: "Ready." }, { role: "user", content: ask }]), n: 160 };
+  }
   const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
     ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: job.f }]
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
@@ -6527,6 +6540,7 @@ const aiwRun = async (job) => {
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
   if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
+  if (!job.seen) aiwTally("bg", job);
   if (!job.mine) return aiwWake(job);
   const S = aiwS();
   S.n++; if (job.fail) S.fail++; S.kept += job.kept; S.drop += job.drop; if (job.d1) S.d1++; if (job.retry) S.retry++;
@@ -6552,18 +6566,27 @@ const aiwRun = async (job) => {
   try { ctrSave(); } catch {}
   aiwWake(job);
 };
-// b = {q, r: results, f?: follow-up question, h?: [[q, a]] earlier follow-ups, base?: the answer shown} -> the job
+// task 242: the facts box's card {name, what, facts: [{k, v}], x: summary} -> one result-like entry {t, s, u} (null = none)
+export const aiwCard = (c) => {
+  if (!c || typeof c !== "object" || !String(c.name || "").trim()) return null;
+  const facts = (Array.isArray(c.facts) ? c.facts : []).slice(0, 8).map((x) => `${String((x && x.k) || "").slice(0, 40)}: ${String((x && x.v) || "").slice(0, 160)}`).filter((x) => x.length > 2);
+  return { t: `Card: ${String(c.name).slice(0, 120)}${c.what ? ` (${String(c.what).slice(0, 160)})` : ""}`, s: [...facts, String(c.x || "").slice(0, 1500)].filter(Boolean).join("\n"), u: "" };
+};
+// b = {q, r: results, c?: a facts box's card (its follow-up), f?: follow-up question, h?: [[q, a]] earlier follow-ups, base?: the answer shown} -> the job
 export const aiwJob = (b) => {
   let q = String((b && b.q) || "").trim().slice(0, 300);
   if (!q) return null;
   q = readAs(q) || q; // task 163: asked as meant, by the hook and the page alike (one job)
   const f = String((b && b.f) || "").trim().slice(0, 300);
   const h = (Array.isArray(b.h) ? b.h : []).slice(-4).filter((x) => Array.isArray(x) && x[0] && x[1]).map(([x, y]) => [String(x).slice(0, 300), String(y).slice(0, 800)]);
-  const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}`;
+  const card = f ? aiwCard(b && b.c) : null;
+  const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}${card ? `|c:${card.t.toLowerCase()}` : ""}`;
   const had = AIW.get(key);
   if (had) return had;
   const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
-  const job = { key, q, f, h, many: sp.name, base: String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay: aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : ""), raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
+  // task 242: a card follow-up is checked against the card + results with only the question's own words besides (no base)
+  const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
+  const job = { key, q, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
@@ -6572,11 +6595,13 @@ export const aiwJob = (b) => {
 export const aiwPoll = async (b, ms = 8000) => {
   const job = aiwJob(b);
   if (!job) return { t: "", d: 1, x: 1 };
+  job.seen = true;
   const n = Math.max(0, Number((b && b.n) || 0));
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
+  if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
 // ----- server/11-rank.js: answer shape (aiAsk), the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== M4: the answer card's shape, written by ai-summary's model (aiAsk) =====
 // The needs call picks the shape (s: steps / compare / timeline / chart / plain); /shape asks the model to answer
@@ -6612,22 +6637,7 @@ export const shapeFor = (q, k, rs) => (!SHAPE_SYS[k] || rs.length < 2 ? Promise.
   const t = await aiAsk([{ role: "system", content: SHAPE_HEAD + SHAPE_SYS[k] }, { role: "user", content: `Search: ${q}\n\nResults:\n${resText(rs)}` }], 700);
   return t == null ? undefined : shapeParse(k, t, rs.length); // no model answer: not cached
 }));
-// Ask AI from the glance card (v140): a follow-up about the thing the card shows, answered by ai-summary's model
-// from the card's own facts and summary plus the top results. b = {q: search, a: question, c: {name, what, facts,
-// x: summary}, h: [[question, answer]...] earlier turns, r: results} -> text or null (no model)
-const ASK_SYS = "You answer a follow-up question asked from a search engine's info card. Use the card and the search results below first; if they don't settle it, answer from what you know and say you're not sure. Reply in at most 3 short sentences of plain text: no markdown, no lists, no preamble.";
-export const askFor = async (b) => {
-  const a = String(b.a || "").trim().slice(0, 300), c = b.c || {};
-  if (!a) return null;
-  const facts = (Array.isArray(c.facts) ? c.facts : []).slice(0, 8).map((f) => `${String(f && f.k || "").slice(0, 40)}: ${String(f && f.v || "").slice(0, 160)}`).join("\n");
-  const card = `Card: ${String(c.name || "").slice(0, 120)}${c.what ? ` (${String(c.what).slice(0, 160)})` : ""}\n${facts}${c.x ? `\n${String(c.x).slice(0, 1500)}` : ""}`;
-  const rs = resIn(b);
-  const msgs = [{ role: "system", content: ASK_SYS }, { role: "user", content: `Search: ${String(b.q || "").slice(0, 300)}\n\n${card}${rs.length ? `\n\nResults:\n${resText(rs)}` : ""}` }, { role: "assistant", content: "Ready." }];
-  for (const [hq, ha] of (Array.isArray(b.h) ? b.h : []).slice(-4)) if (hq && ha) msgs.push({ role: "user", content: String(hq).slice(0, 300) }, { role: "assistant", content: String(ha).slice(0, 800) });
-  msgs.push({ role: "user", content: a });
-  const t = await aiAsk(msgs, 300);
-  return t == null ? null : t.replace(/\*\*|__|^#+\s*/gm, "").trim().slice(0, 1200) || null;
-};
+// v140's /askai (askFor: unchecked, "answer from what you know") is gone: the facts box asks /aiw with its card (task 242)
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
 // the very next request for the same results (a tab switch, a reload) already has it. Same request twice at once
@@ -7891,14 +7901,8 @@ export const routes = [
     async handler(req) { const b = await bodyOf(req); const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ a: q ? (await shapeFor(q, String(b.k || ""), resIn(b))) || null : null }); },
   },
   {
-    // Ask AI from the glance card (v140): body {q, a, c, h, r} -> {a: answer text or null}
-    method: "post",
-    path: "/askai",
-    async handler(req) { const b = await bodyOf(req); return jsonOut({ a: (await askFor(b)) || null }); },
-  },
-  {
     // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
-    // base?} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
+    // base?, c?: a facts box's card (task 242: its follow-up)} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
     // more than n characters
     method: "post",
     path: "/aiw",

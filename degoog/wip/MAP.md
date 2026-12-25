@@ -544,33 +544,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (354 lines)
+## server/11-aiw.js (379 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
-  - `numIn` :35
-  - `aiwWs` :46
-  - `aiwNegAt` :47
-  - `aiwHasNeg` :48
-  - `aiwClauses` :49
-  - `aiwStem` :50
-  - `aiwOpp` :79
-  - `aiwWhy` :80
-  - `aiwCheck` :141
-  - `aiwWho` :163
-  - `aiwClash` :177
-  - `aiwSplit` :186
-  - `aiwHay` :212
-  - `aiwCut` :222
-  - `aiwFeed` :232
-  - `aiwWake` :245
-  - `aiwOwn` :249
-  - `aiwMsgs` :259
-  - `aiwRun` :269
-  - `aiwJob` :330
-  - `aiwPoll` :346
-  - `aiwStatus` :353
+  - `aiwTally` :33
+  - `numIn` :40
+  - `aiwWs` :51
+  - `aiwNegAt` :52
+  - `aiwHasNeg` :53
+  - `aiwClauses` :54
+  - `aiwStem` :55
+  - `aiwOpp` :84
+  - `aiwWhy` :85
+  - `aiwCheck` :146
+  - `aiwWho` :168
+  - `aiwClash` :182
+  - `aiwSplit` :191
+  - `aiwHay` :217
+  - `aiwCut` :227
+  - `aiwFeed` :237
+  - `aiwWake` :250
+  - `aiwOwn` :254
+  - `aiwMsgs` :264
+  - `aiwRun` :282
+  - `aiwCard` :344
+  - `aiwJob` :350
+  - `aiwPoll` :369
+  - `aiwStatus` :378
 
-## server/11-rank.js (988 lines)
+## server/11-rank.js (973 lines)
 - **M4: the answer card's shape, written by ai-summary's model (aiAsk)** :2
   - `cell` :12
   - `shapeParse` :13
@@ -578,87 +580,86 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `resIn` :29
   - `cached` :31
   - `shapeFor` :32
-  - `askFor` :40
-  - `sideWait` :62
-  - `speedAdd` :67
-- **Speed where Alex waits (v213, NEXT task 19)** :68
-  - `spdPush` :79
-  - `spdHook` :80
-  - `spdPage` :89
-  - `spdPred` :112
-  - `predSum` :127
-  - `spdSum` :133
-  - `meanSum` :136
-  - `meanWaited` :137
-  - `spdStatus` :138
-  - `rankSample` :144
-  - `rankWait` :145
-  - `dictDrop` :149
-  - `qOnlyDrop` :162
-  - `globalThis.__ctResults` :168
-- **Video channels (v164)** :247
-  - `ytId` :255
-  - `chOf` :265
-  - `chWith` :278
-  - `chFor` :289
-- **Thin Web results look wider (v160)** :295
-  - `relaxQ` :304
-  - `aiOnTopic` :312
-  - `widen` :313
-- **Google's order leads (v153)** :343
-  - `scopeHits` :374
-  - `queryIntent` :398
-  - `leadHost` :407
-  - `engPos` :408
-  - `siteName` :410
-  - `leadScore` :411
-  - `googleLead` :454
-  - `leadStatus` :468
-- **Engine health from your own searches (v152)** :470
-  - `engFailing` :476
-  - `engAdd` :477
-  - `engStatus` :491
-  - `ctResults` :497
-  - `siteOf` :509
-  - `onSite` :510
-  - `wikiSearch` :511
-  - `siteOnly` :517
-  - `minusToks` :540
-  - `minusIn` :542
-  - `minusDrop` :546
-  - `notTok` :567
-  - `notState` :569
-  - `notOf` :570
-  - `notHit` :586
-  - `notFold` :600
-  - `exN` :627
-  - `exactOf` :628
-  - `exactMiss` :646
-  - `exactFold` :666
-  - `ctResults0` :675
-  - `meanPillOf` :754
-  - `meanDrop` :766
-  - `meanCut` :787
-  - `kpMake` :796
-  - `kpbPut` :806
-  - `kpbPend` :811
-  - `kpbOpen` :816
-  - `kpBundle` :819
-  - `_meanHs` :840
-  - `meanSeed` :841
-  - `meanTab` :843
-  - `meanSide` :857
-  - `meanKey` :858
-  - `meanFor` :859
-  - `meanQual` :877
-  - `globalThis.__ctQ` :893
-  - `globalThis.__ctPre` :896
-  - `fixWith` :917
-  - `prbPut` :929
-  - `prodBundle` :930
-  - `prodWith` :935
-  - `relBundle` :949
-  - `rankPart` :955
+  - `sideWait` :47
+  - `speedAdd` :52
+- **Speed where Alex waits (v213, NEXT task 19)** :53
+  - `spdPush` :64
+  - `spdHook` :65
+  - `spdPage` :74
+  - `spdPred` :97
+  - `predSum` :112
+  - `spdSum` :118
+  - `meanSum` :121
+  - `meanWaited` :122
+  - `spdStatus` :123
+  - `rankSample` :129
+  - `rankWait` :130
+  - `dictDrop` :134
+  - `qOnlyDrop` :147
+  - `globalThis.__ctResults` :153
+- **Video channels (v164)** :232
+  - `ytId` :240
+  - `chOf` :250
+  - `chWith` :263
+  - `chFor` :274
+- **Thin Web results look wider (v160)** :280
+  - `relaxQ` :289
+  - `aiOnTopic` :297
+  - `widen` :298
+- **Google's order leads (v153)** :328
+  - `scopeHits` :359
+  - `queryIntent` :383
+  - `leadHost` :392
+  - `engPos` :393
+  - `siteName` :395
+  - `leadScore` :396
+  - `googleLead` :439
+  - `leadStatus` :453
+- **Engine health from your own searches (v152)** :455
+  - `engFailing` :461
+  - `engAdd` :462
+  - `engStatus` :476
+  - `ctResults` :482
+  - `siteOf` :494
+  - `onSite` :495
+  - `wikiSearch` :496
+  - `siteOnly` :502
+  - `minusToks` :525
+  - `minusIn` :527
+  - `minusDrop` :531
+  - `notTok` :552
+  - `notState` :554
+  - `notOf` :555
+  - `notHit` :571
+  - `notFold` :585
+  - `exN` :612
+  - `exactOf` :613
+  - `exactMiss` :631
+  - `exactFold` :651
+  - `ctResults0` :660
+  - `meanPillOf` :739
+  - `meanDrop` :751
+  - `meanCut` :772
+  - `kpMake` :781
+  - `kpbPut` :791
+  - `kpbPend` :796
+  - `kpbOpen` :801
+  - `kpBundle` :804
+  - `_meanHs` :825
+  - `meanSeed` :826
+  - `meanTab` :828
+  - `meanSide` :842
+  - `meanKey` :843
+  - `meanFor` :844
+  - `meanQual` :862
+  - `globalThis.__ctQ` :878
+  - `globalThis.__ctPre` :881
+  - `fixWith` :902
+  - `prbPut` :914
+  - `prodBundle` :915
+  - `prodWith` :920
+  - `relBundle` :934
+  - `rankPart` :940
 
 ## server/12-feed.js (166 lines)
 - **Status feed (v106)** :2
@@ -681,7 +682,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :163
   - `globalThis.__ctStatusSoon` :164
 
-## server/12-routes.js (717 lines)
+## server/12-routes.js (711 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -694,53 +695,52 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/needs` :140
   - route `/seen` :153
   - route `/shape` :159
-  - route `/askai` :165
-  - route `/aiw` :173
-  - route `/speed` :179
-  - route `/cut` :185
-  - route `/rank` :191
-  - route `/near` :201
-  - route `/fix` :210
-  - route `/qs` :231
-  - route `/relay` :245
-  - route `/sites` :265
-  - route `/why` :283
-  - route `/wd` :288
-  - route `/product` :297
-  - route `/qv` :313
-  - route `/qvs` :321
-  - route `/arch` :330
-  - route `/rel` :339
-  - route `/ch` :348
-  - route `/cc` :356
-  - route `/kp` :364
-  - route `/kpvs` :374
-  - route `/ctx` :385
-  - route `/sports` :396
-  - route `/wx` :405
-  - route `/pkg` :414
-  - route `/flt` :423
-  - route `/dict` :432
-  - route `/dicta` :441
-  - route `/fxh` :450
-  - route `/stk` :463
-  - route `/cmu` :471
-  - route `/eol` :479
-  - route `/aiimg` :489
-  - route `/seo` :499
-  - route `/history` :510
-  - route `/gallery` :516
-  - route `/import` :526
-  - route `/delete` :532
-  - route `/refind` :538
-  - route `/rec` :544
-  - route `/prefs` :549
-  - route `/spd` :555
-  - route `/rkp` :561
-  - route `/perf` :567
-  - route `/learn` :583
-  - route `/yt` :596
-  - route `/hd` :606
+  - route `/aiw` :167
+  - route `/speed` :173
+  - route `/cut` :179
+  - route `/rank` :185
+  - route `/near` :195
+  - route `/fix` :204
+  - route `/qs` :225
+  - route `/relay` :239
+  - route `/sites` :259
+  - route `/why` :277
+  - route `/wd` :282
+  - route `/product` :291
+  - route `/qv` :307
+  - route `/qvs` :315
+  - route `/arch` :324
+  - route `/rel` :333
+  - route `/ch` :342
+  - route `/cc` :350
+  - route `/kp` :358
+  - route `/kpvs` :368
+  - route `/ctx` :379
+  - route `/sports` :390
+  - route `/wx` :399
+  - route `/pkg` :408
+  - route `/flt` :417
+  - route `/dict` :426
+  - route `/dicta` :435
+  - route `/fxh` :444
+  - route `/stk` :457
+  - route `/cmu` :465
+  - route `/eol` :473
+  - route `/aiimg` :483
+  - route `/seo` :493
+  - route `/history` :504
+  - route `/gallery` :510
+  - route `/import` :520
+  - route `/delete` :526
+  - route `/refind` :532
+  - route `/rec` :538
+  - route `/prefs` :543
+  - route `/spd` :549
+  - route `/rkp` :555
+  - route `/perf` :561
+  - route `/learn` :577
+  - route `/yt` :590
+  - route `/hd` :600
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -1416,7 +1416,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `litUp` :248
   - `aiOpen` :288
 
-## page/09m-ai-answer.js (294 lines)
+## page/09m-ai-answer.js (291 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwRun` :21
   - `aiwBlocks` :37
@@ -1432,7 +1432,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwFollow` :204
 - **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :217
   - `factsAsk` :223
-  - `factsFollow` :232
+  - `factsFollow` :234
 
 ## page/09n-place.js (103 lines)
   - `endOf` :7
@@ -2006,36 +2006,39 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1553
 - task 221 (SPEC :1569
 
-## vision/app.py (449 lines)
+## vision/app.py (476 lines)
   - `load` :23
-  - `load_chat` :58
-  - `chat` :97
-  - `rerank` :129
-  - `embed` :152
-  - `public_only` :214
-  - `fetch` :230
-  - `embed_images` :242
-  - `embed_text` :251
-  - `ensure` :259
-  - `warm` :277
-  - `vram` :293
-  - route GET `/health` :297
-  - `health` :298
-  - `reload_chat` :307
-  - `unpark_after` :313
-  - `chat_park` :318
-  - route POST `/score` :335
-  - `score` :336
-  - route POST `/near` :352
-  - `near` :353
-  - route POST `/rank` :363
-  - `rank` :364
-  - route POST `/embed` :379
-  - `embed_route` :380
-  - route POST `/chat` :394
-  - `chat_route` :395
-  - `chat_stream` :420
-  - `err` :447
+  - `load_chat` :60
+  - `load_chat1` :66
+  - `chat` :105
+  - `rerank` :137
+  - `embed` :160
+  - `public_only` :222
+  - `fetch` :238
+  - `embed_images` :250
+  - `embed_text` :259
+  - `ensure` :267
+  - `warm` :285
+  - `vram` :301
+  - route GET `/health` :305
+  - `health` :306
+  - `reload_chat` :315
+  - `unpark_after` :321
+  - `chat_park` :326
+  - route POST `/score` :343
+  - `score` :344
+  - route POST `/near` :360
+  - `near` :361
+  - route POST `/rank` :371
+  - `rank` :372
+  - route POST `/embed` :387
+  - `embed_route` :388
+  - route POST `/chat` :402
+  - `chat_route` :403
+  - `held_run` :426
+  - `chat_wait` :439
+  - `chat_stream` :447
+  - `err` :474
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release, new tasks, a saved ⚑ or next-run.txt; installs after degoog is unused for 10 min and no game runs; sends reports (Issue() puts update problems on the server)
