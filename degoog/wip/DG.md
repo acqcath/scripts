@@ -37,6 +37,8 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 - A number that has to come in first: `when: <feed key>>=<n>` with `by: <date>`. degoog's own server watches it and wakes the PC.
 - A ⚑ report marked Fix becomes task `r<id>` by itself; a brainstorm one shows under "To bring up". To work on one: a task with
   `report: <id>`; the PC adds its text. Reports hold his private searches: never write them into the repo, the queue or a reply.
+  A ⚑ report, brainstorm ones too, is work he already asked for: queue it in the same reply (a `find:` task when he only wants to
+  think it over) and never ask whether to; only taste or goal choices go back to him.
 - The PC is a server: nothing may need Alex at it. A sign-in it needs shows as a note with a link; the code he pastes back goes
   out with `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q`.
 
