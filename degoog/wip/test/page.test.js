@@ -1526,7 +1526,7 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
   const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }] };
   for (const pk of [undefined, ["game"]]) { // the text card, then the picture card
     const calls = [];
-    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, p18: true, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, askai: { data: { a: "It moves clockwise, one space a turn." }, delay: 5 } } });
+    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, p18: true, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, aiw: { data: { t: "It moves clockwise, one space a turn.", d: 1, x: 0 }, delay: 5 } } });
     expect(a.errors).toEqual([]);
     const box = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
     expect(box).not.toBeNull();
@@ -1538,7 +1538,8 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
     const facts = [...box.children].filter((x) => x !== fa);
     const before = facts.map((x) => x.outerHTML).join("");
     await new Promise((r) => setTimeout(r, 30));
-    expect(calls.some((c) => c.route === "askai")).toBe(false); // no AI text until something is asked
+    const fuAsk = () => calls.find((c) => c.route === "askai" || (c.route === "aiw" && JSON.parse(c.params.get("__body")).f));
+    expect(fuAsk()).toBeUndefined(); // no AI text until something is asked
     expect(box.classList.contains("ct-aiw-on")).toBe(false);
     expect(a.document.querySelector("#at-a-glance .ct-aiw")).toBeNull();
     fa.querySelector(".ct-aiw-in").value = "how does it move";
@@ -1551,10 +1552,13 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
     expect(fa.lastElementChild.classList.contains("ct-aiw-ask")).toBe(true); // the field under the answer
     expect(facts.every((x) => x.isConnected && x.parentNode === box)).toBe(true); // the facts stay where they are
     expect(facts.map((x) => x.outerHTML).join("")).toBe(before);
-    const asked = calls.find((c) => c.route === "askai");
+    // task 242: asked through the checked /aiw route (never /askai's unchecked text), the card's facts as its base
+    expect(calls.some((c) => c.route === "askai")).toBe(false);
+    const asked = fuAsk();
     const body = JSON.parse(asked.params.get("__body"));
-    expect(body.a).toBe("how does it move");
+    expect(body.f).toBe("how does it move");
     expect(body.c.name).toBe("Zorbel");
+    expect(body.c.facts.some((x) => x.v === "1890")).toBe(true);
     expect(body.r.length).toBeGreaterThan(0); // the card's facts plus the top results
     expect(a.document.querySelector(".ct-pc-sheet")).toBeNull();
   }
