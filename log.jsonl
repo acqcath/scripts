@@ -187,3 +187,4 @@
 {"t":1798159061896,"k":"start","id":"230","h":"6b615d1b69","m":"sonnet"}
 {"t":1798159188468,"k":"start","id":"231","h":"176664667e","m":"sonnet"}
 {"t":1798159698229,"k":"end","id":"230","h":"6b615d1b69","cost":0.0921,"turns":11,"refused":[],"did":"Added meanLead to the shared answers.js names in build.py, so the server's smCard no longer stops with \"meanLead is not defined\" on names with several meanings, and added a test for it in exam.test.js.","more":[],"say":[],"see":"The card exam rows for names with several meanings (e.g. \"iceland\") now run instead of erroring.","out":"done","v":"v477","pr":1184,"worked":true,"min":10.6,"est":15}
+{"t":1798159702197,"k":"start","id":"233","h":"5efc42fcbf","m":"sonnet"}
