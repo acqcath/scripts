@@ -15,7 +15,7 @@ test("replay: every row's wanted result leads in the server's order", () => {
 });
 
 test("replay: pushes left = named site + anti-SEO; nothing else moves Google's order", () => {
-  expect(Object.keys(S.LEADW)).toEqual(["nav", "seo"]);
+  expect(Object.keys(S.LEADW)).toEqual(["nav", "seo", "scope"]); // task 232: site scope
   for (const k of ["FORUMW", "relLead", "RELW", "RELD", "answerFirst"]) expect(S[k]).toBeUndefined(); // tasks 152, 169: probe m89 relLead 11 wins / 15 losses, answerFirst 2 / 6
   for (const k of ["seoListed", "seoSigns"]) expect(typeof S[k]).toBe("function");
   // Google's order in, Google's order out, whatever the other engines, stored rules or snippets say

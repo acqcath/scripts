@@ -1,5 +1,5 @@
-// clean-titles v480
-const CT_VER = "v480";
+// clean-titles v481
+const CT_VER = "v481";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.

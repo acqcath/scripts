@@ -364,7 +364,32 @@ const LEAD = { n: 0, led: 0 };
 // Order = Google's own positions; results Google didn't rank follow in degoog's merge order WITHOUT site rules
 // (ctBase, the score before your stored Prefer/Lower: those are kept in degoog's list but no longer applied).
 // Hide is degoog's own filter. Pictures stay first. ONE place decides order: here; the page never reorders.
-export const LEADW = { nav: 12, seo: 8 };
+// Task 232 (a flagged "how to use <tool> <school>" search: the school's own page about the tool sat under forum threads
+// and other schools' pages): a search word that names a result's own site (a host label: "cmu" -> cmu.edu) scopes the
+// search to that site when the rest of the search's topic words (4+ letters, question frame dropped) are all in that
+// result's title or address. Those results (up to SCOPE_MAX, their order kept) lead; a word that names a site whose
+// page lacks the topic ("apple pie" -> apple.com) or a search with no other topic word moves nothing.
+export const LEADW = { nav: 12, seo: 8, scope: 1000 };
+const SCOPE_MAX = 3;
+export const scopeHits = (rs, q) => {
+  const ws = relWords(q).filter((w) => /\p{L}/u.test(w));
+  if (ws.length < 2) return [];
+  const toks = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+  const out = [];
+  rs.forEach((r, i) => {
+    if (!r || r.visual) return;
+    const h = leadHost(r);
+    const labels = h.split(".").slice(0, -1).filter((l) => l !== "www");
+    const site = ws.find((w) => w.length >= 3 && labels.includes(w));
+    if (!site) return;
+    const topic = ws.filter((w) => w !== site && w.length >= 4 && !labels.includes(w));
+    if (!topic.length) return;
+    let path = ""; try { path = decodeURIComponent(new URL(r.url).pathname); } catch {}
+    const have = new Set([...toks(r.title), ...toks(path)]);
+    if (topic.every((w) => have.has(w) || have.has(`${w}s`) || (w.endsWith("s") && have.has(w.slice(0, -1))))) out.push(i);
+  });
+  return out;
+};
 // Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
 const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
 const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
@@ -419,6 +444,11 @@ export const leadScore = (rs, q = "", tab = "web") => {
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
   const nx = navSite ? ks.filter((x) => !x.r.visual && !x.listed && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
+  // Task 232: a site the search is scoped to by one of its words leads with its on-topic pages (never on a site search)
+  if (!navSite) {
+    const sc = new Set(scopeHits(rs, q));
+    ks.filter((x) => sc.has(x.i) && !x.listed).sort((a, b) => a.e - b.e || a.i - b.i).slice(0, SCOPE_MAX).forEach((x) => { x.e -= LEADW.scope; x.why.push("scope"); });
+  }
   return ks;
 };
 export const googleLead = (result, q = "", tab = "web") => {
