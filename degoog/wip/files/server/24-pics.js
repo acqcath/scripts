@@ -105,6 +105,17 @@ export const pcFill = (g, ld) => {
   const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
   return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
 };
+// The server's own copy of answers priceFill (task 249; build.py's shared list stays as it is): a Wikidata product card
+// with no Price takes the shops' price when the page product is the same product (same name, a leading brand word aside)
+export const pcPrice = (g, v) => {
+  if (!g || g.kind !== "product" || !v || !v.price || !(v.price.lo > 0) || !v.name) return g;
+  if ((g.facts || []).some((f) => f.k === "Price")) return g;
+  const a = txtWords(g.name).join(" "), b = txtWords(v.name).join(" "), br = txtWords(v.brand).join(" ");
+  if (!a || !(a === b || (br && (b === `${br} ${a}` || a === `${br} ${b}`)))) return g;
+  const m = (n) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: v.price.cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${v.price.cur}`; } };
+  const { lo, hi } = v.price;
+  return { ...g, facts: [{ k: "Price", v: hi > lo ? `${m(lo)}–${m(hi)}` : m(lo) }, ...(g.facts || [])] };
+};
 export const caaUrl = (mbid) => `https://coverartarchive.org/release-group/${mbid}/front-250`;
 export const commonsUrl = (file, w = 330) => `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(file)}&width=${w}`;
 // A film/show's cast [{id, role}] -> [{n: name, r: role, p: photo}] (P18 of each actor; one labels ask + one claims ask each)

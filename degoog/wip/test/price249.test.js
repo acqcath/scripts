@@ -15,3 +15,10 @@ test("product card shows the shops' price only for the same product", () => {
   expect(price(A.priceFill(card("Zorb Watch 3"), v("Zorb Watch 3 Pro")))).toBe(undefined); // another model: never its price
   expect(price(A.priceFill(card("Zorb Watch 3"), { ...v("Zorb Watch 3"), price: null }))).toBe(undefined);
 });
+
+test("the server's copy gives the same card", async () => {
+  const S = await import("../files/index.js");
+  const g = S.pcPrice(card("Zorb Watch 3"), v("Zorb Watch 3"));
+  expect(g.facts[0]).toEqual({ k: "Price", v: "$329" });
+  expect(S.pcPrice(card("Zorb Watch 3"), v("Zorb Watch 3 Pro")).facts.some((f) => f.k === "Price")).toBe(false);
+});
