@@ -30,7 +30,8 @@
 - The PC app's built-in browser cannot load https://libre.tigon-cat.ts.net:8444 (failed again 2026-12-24); use 127.0.0.1:3011.
 - ROOT CAUSE of "stuck at 0:00, spinning" (proven 2026-12-25): nginx drops headers with underscores by default. The app base64-encodes video requests and marks them `__is_base64_encoded`; without the mark the server passes base64 text on and YouTube answers `sabr.malformed_config` (31 bytes, HTTP 200). Fix: `underscores_in_headers on;` in the nginx layer. Same video: plays on :3010 (no nginx), fails on :3011, plays on :3011 when the request is sent raw.
 - Testing playback locally works: open /watch/ID in a same-origin iframe and wrap its fetch BEFORE the app loads, giving string POSTs a content type (`application/x-protobuf` for the encoded ones, JSON otherwise). A wrapper added after load does nothing.
-- Route: the bare-request bot check said nothing about the app. Over WARP the app's own request was refused at least once on 1.19.10 and accepted once. WARP with 1.19.19 and the nginx fix is untested; it is the more private route, so test it before settling on home.
+- Route, measured 2026-12-25 on 1.19.19 with the nginx fix, the app's own requests: WARP 2 of 6 refused ("not a bot"), the same video accepted once and refused minutes later; home 0 of 10 refused. The bare-request bot check said nothing about the app. Test copy: temporary containers on 127.0.0.1:3090.
+- Donation banner: not worth code, "No thank you" hides it until next December (per browser).
 
 ## Seen on v1.19.19 over the home connection (2026-12-25)
 - The app's own /player request is answered OK for 2 videos; watch pages show 20 comments and 40+ linked videos. A playing video on the real address is still unconfirmed.
