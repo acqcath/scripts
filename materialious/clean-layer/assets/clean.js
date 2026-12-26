@@ -54,3 +54,60 @@
     return real.apply(window, arguments);
   };
 })();
+
+/* Comments and tab names. */
+(() => {
+  const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
+  // The app reads "78K" as 78. Give it whole numbers, and YouTube's exact comment total, which is in the same answer.
+  const whole = s => { const m = s.match(/^([\d.]+)([KMB])$/); return m ? String(Math.round(m[1] * { K: 1e3, M: 1e6, B: 1e9 }[m[2]])) : s; };
+  const fix = t => {
+    const total = t.match(/"commentsHeaderRenderer":\{"countText":\{"runs":\[\{"text":"([\d,]+)"/);
+    if (total) t = t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]);
+    return t.replace(/("(?:likeCountLiked|likeCountNotliked|replyCount)":")([\d.]+[KMB])"/g, (_, a, n) => a + whole(n) + '"');
+  };
+  // Like YouTube: comments are fetched at the first scroll, or at once if their place is already on screen.
+  let done = '';
+  const wanted = path => new Promise((go, stop) => {
+    const i = setInterval(() => {
+      if (location.pathname !== path) { clearInterval(i); stop(new DOMException('Left the page', 'AbortError')); return; }
+      const box = $('main article[aria-busy="true"]');
+      if ($('main.root')?.scrollTop > 0 || (box && box.getBoundingClientRect().top < innerHeight)) { clearInterval(i); done = path; go(); }
+    }, 100);
+  });
+  const real = window.fetch;
+  window.fetch = async function (u, o) {
+    const b = typeof o?.body === 'string' ? o.body : '';
+    if (!watch() || !String(u?.url || u).includes('youtubei%2Fv1%2Fnext') || !b.includes('"continuation"') || b.includes('"videoId"')) return real.apply(window, arguments);
+    if (done !== location.pathname) await wanted(location.pathname);
+    const r = await real.apply(window, arguments);
+    return r.ok ? new Response(fix(await r.text()), { status: r.status, headers: { 'content-type': 'application/json' } }) : r;
+  };
+  // The next comments load before the end of the list is reached. A failed load leaves the app's own button.
+  let list, count;
+  const more = () => {
+    const b = watch() && $('.comment-list > button');
+    if (!b || b.getBoundingClientRect().top > innerHeight * 2.5) return;
+    const l = b.parentElement, n = l.childElementCount;
+    if (l === list && n === count) return;
+    list = l; count = n; b.click();
+  };
+  addEventListener('scroll', more, { capture: true, passive: true });
+  // Tab names: the app names only its video pages.
+  const names = { '': 'Home', channel: () => $('main .author-text .bold')?.textContent.trim(), playlist: () => $('main h3')?.textContent.trim(), search: q => q, hashtag: q => '#' + q };
+  const name = () => {
+    const [a, b = ''] = location.pathname.slice(1).split('/').map(decodeURIComponent);
+    if (/^(watch|embed|tv)$/.test(a)) return;
+    const n = a in names ? names[a] : a[0].toUpperCase() + a.slice(1), t = typeof n === 'function' ? n(b) : n;
+    if (t && document.title !== t) document.title = t;
+  };
+  const tick = () => {
+    wait = 0; more(); name();
+    // 78000 is YouTube's rounded 78K, so show it that way.
+    document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
+      p.dataset.short = 1; const x = p.lastChild, n = +x.data?.replace(/\D/g, '');
+      if (n >= 1e3) x.data = ' ' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+    });
+  };
+  let wait = 0;
+  new MutationObserver(() => { wait ||= setTimeout(tick, 100); }).observe(document, { childList: true, subtree: true });
+})();
