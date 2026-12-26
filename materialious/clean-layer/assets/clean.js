@@ -117,17 +117,24 @@
 (() => {
   const step = 5, get = () => document.querySelector('#player-container video');
   const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
-  let want = null, at = 0;
+  let want = null, at = 0, sent = 0, timer = 0;
+  // While a key is held, seeks go out at most every 0.2 s or when the last one lands, always to the newest target.
+  const send = v => {
+    clearTimeout(timer);
+    if (want === null) return;
+    const left = sent + 200 - performance.now();
+    if (v.seeking && left > 0) { timer = setTimeout(send, left, v); return; }
+    if (Math.abs(clock.get.call(v) - want) > 0.5 || !v.seeking) { sent = performance.now(); clock.set.call(v, want); }
+  };
   const jump = (v, t) => {
     want = Math.max(0, Math.min(t, (v.duration || Infinity) - 0.1));
     if (!v.dataset.jump) {
       v.dataset.jump = 1;
-      // One seek at a time: while a key is held, the newest target goes out when the last seek lands.
-      v.addEventListener('seeked', () => { if (want !== null && Math.abs(clock.get.call(v) - want) > 0.5) clock.set.call(v, want); else want = null; });
-      // The app repeats a seek bar jump 0.3 s later, which would play that moment twice.
-      Object.defineProperty(v, 'currentTime', { configurable: true, get() { return clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - clock.get.call(v)) < 1.5) return; clock.set.call(v, x); } });
+      v.addEventListener('seeked', () => { if (want !== null && Math.abs(clock.get.call(v) - want) > 0.5) send(v); else want = null; });
+      // The app repeats a seek bar jump 0.3 s later, which would play that moment twice. Its other seeks replace ours.
+      Object.defineProperty(v, 'currentTime', { configurable: true, get() { return clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - (want ?? clock.get.call(v))) < 1.5) return; want = null; clock.set.call(v, x); } });
     }
-    if (!v.seeking) clock.set.call(v, want);
+    send(v);
   };
   addEventListener('keydown', e => {
     const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = dir && get(), el = e.target;
@@ -140,6 +147,7 @@
   addEventListener('pointerdown', e => { const b = e.target.closest?.('.player-slider'); bar = b && !b.closest('.volume-control') ? b : null; }, true);
   addEventListener('pointerup', () => {
     const v = bar && get(), b = bar; bar = null;
-    if (v) requestAnimationFrame(() => { const t = +b.querySelector('[role="slider"]')?.getAttribute('aria-valuenow'); if (t >= 0) { at = performance.now(); jump(v, t); } });
+    const t = v ? +b.querySelector('[role="slider"]')?.getAttribute('aria-valuenow') : NaN;
+    if (t >= 0) { at = performance.now(); sent = 0; jump(v, t); }
   }, true);
 })();
