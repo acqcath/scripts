@@ -17,8 +17,7 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 /* Comments flow with the page instead of scrolling inside a 600 px box; clean.js loads more on the way down. */
 .comment-list { max-height: none !important; overflow: visible !important; }
 
-/* Watch page: no boxes, one centred column, no side menu (the layout Alex worked out earlier, on the app's own controls). */
-.app-layout:has(.video-meta) > #left-nav { display: none !important; }
+/* Watch page: no boxes, one centred column (ideas from the layout Alex worked out earlier, on the app's own controls). */
 main > .grid:has(.video-meta) { max-width: 1480px; margin-inline: auto !important; }
 article.border:has(> details > :is(#description, #comment-section, #chapter-section)), .comment.border, .recommended article.border { border: 0 !important; background: none !important; box-shadow: none !important; }
 article.border:has(> details > :is(#description, #comment-section, #chapter-section)), .comment.border { padding: 0 !important; }
