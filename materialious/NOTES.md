@@ -41,12 +41,15 @@
 - Embeds on other sites blank in Zen: SOLVED 2026-12-25, seen playing on Know Your Meme. Cause: Firefox local network access (on with Strict protection; counts Tailscale's 100.64/10 and fc00::/7 as private). Fix, per computer: about:config `network.lna.skip-domains` = `libre.tigon-cat.ts.net` (done on the PC, not on the Mac). The uBlock exception did not help.
 - Embedded player filled only 80% of its frame: clean.css makes it fill (tested 732x412 and 340x191; the normal watch page is unaffected).
 
-## Speed layer (2026-12-26, built and tested off the PC; not yet seen on it)
+## Speed layer (2026-12-26, installed on the PC and checked with real videos)
 - The app image holds ready-made .br/.gz copies of its code; nginx hid them by clearing Accept-Encoding everywhere. Now only pages lose that header (sub_filter needs plain text). inter.ttf (854 KB) had no cache time: 30 days now.
 - clean.js loads before the app instead of deferred, so a first visit sets backend and theme with no reload.
-- Early playback token (on trial): clean.js asks /api/poToken for the video when the page or its /player request starts, and hands it over when the app asks. Any failure falls back to the app's own request. Not tested with a real video.
+- Early playback token (kept, see AFTER): clean.js asks /api/poToken for the video when the page or its /player request starts, and hands it over when the app asks. Any failure falls back to the app's own request.
 - Measured on real 1.19.19 with empty storage, 20 Mbit/40 ms, YouTube unreachable: embed 6638 KB, 2 loads, 4.3 s -> 1992 KB, 1 load, 1.9 s. Watch page 9960 KB, 6.0 s -> 2877 KB, 2.5 s (time until the network is quiet, not until playing).
 - BEFORE, on the PC, old layer, page load to playing, 2026-12-26: 4.4, 3.3, 7.1 s (aqz-KE-bpKQ, jNQXAC9IVRw, dQw4w9WgXcQ); the token was asked for at 1.5 to 2.0 s and took 0.4 to 1.5 s. Compare the same three after installing.
+- AFTER, on the PC: jNQXAC9IVRw page load to playing 2.3 s with the early token, 2.8 s with it switched off (one spaced pair, same moment); first video request at 1.3 s instead of 1.9 s. dQw4w9WgXcQ 6.4 s: YouTube answers the first video request without video and the app waits 4 s (guess: YouTube's own wait for people without ads). The aqz-KE-bpKQ times above and in "BEFORE" are not valid: it jumps to a saved spot, so a moved clock is not playing.
+- What is left before the first video request: the channel "browse" request (~0.4 s, only for the avatar) and a second token (~0.5 s) because YouTube calls the first one "pending"; it does that with and without the early token. Both are in the app's code: upstream only.
+- TRAP: the server makes one token at a time. Many video loads in a row made it fail (500 after 11 s) for about a minute; it recovered alone. Space test loads by 3 s or more, count "playing" only when currentTime moves on from its first value, and run long tests in the background (the pane's script limit is 45 s).
 
 ## Testing without the PC
 - Build the same version: clone Materialious/Materialious at its tag, node 24 (npm i node@24), PUBLIC_BUILD_WITH_BACKEND=true, npm ci --engine-strict=false --legacy-peer-deps, npm run build (~30 s), node build. Put nginx in front with the name and resolver swapped for 127.0.0.1:3000. YouTube is not reachable there, so playback and full pages still need the PC.
