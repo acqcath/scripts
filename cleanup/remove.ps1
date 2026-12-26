@@ -106,6 +106,13 @@
   $o.Add("obs-virtualcam.txt: $(Hide ((Get-Content "$R\obs-virtualcam.txt" -TotalCount 5) -join ' / '))"); $o.Add("obs running: $([bool](Get-Process obs64))")
   foreach ($d in "$env:ProgramData\Alex", "$R\Godot\app_userdata", "$R\RenPy", "$H\.android", "$L\Backup", "$L\GameAnalytics", 'C:\degoog-backups') { $o.Add("$d`: $((Get-ChildItem -LiteralPath $d -Force | Select-Object -First 15 | ForEach-Object Name) -join ', ')") }
   $o.Add("google updater serves: $((Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\Google\Update\Clients', 'HKLM:\SOFTWARE\Google\Update\Clients' | ForEach-Object { "$($_.GetValue('name')) $($_.PSChildName)" }) -join ', ')")
+  # names alone hid a 50 GB model store: every container volume and image with its size and users, every folder with size and last change
+  Write-Host '  measuring sizes (~1-2 min)...'
+  $o.Add('containers, images, volumes (LINKS/CONTAINERS 0 = nothing uses it):'); podman system df -v | ForEach-Object { if ("$_".Trim()) { $o.Add("$_") } }
+  $o.Add('folders over 100 MB (GB | last change | path):')
+  $big = foreach ($b in $H, $L, $R, $env:ProgramData, $env:ProgramFiles, $P86, 'C:\') { foreach ($d in Get-ChildItem -LiteralPath $b -Directory -Force | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $_.FullName -notmatch '^C:\\(Windows|Users|Program Files( \(x86\))?|ProgramData|\$.*|System Volume Information)$|\\(AppData|OneDrive|iCloudDrive|iCloudPhotos|WindowsApps)$' }) {
+    Write-Host "    $($d.FullName)"; $m = Get-ChildItem -LiteralPath $d.FullName -Recurse -Force -File | Measure-Object Length -Sum; if ($m.Sum -gt 100MB) { $w = (Get-ChildItem -LiteralPath $d.FullName -Recurse -Force -File | Measure-Object LastWriteTime -Maximum).Maximum; [pscustomobject]@{ G = $m.Sum / 1GB; T = "$([math]::Round($m.Sum/1GB, 1)) | $($w.ToString('yyyy-MM-dd')) | $($d.FullName)" } } } }
+  $big | Sort-Object G -Descending | ForEach-Object { $o.Add($_.T) }
   Say "free space: $([math]::Round($free0/1GB)) GB -> $([math]::Round((Get-PSDrive C).Free/1GB)) GB" Cyan
   Txt ($o -join "`r`n") | Set-Clipboard
   Write-Host ">>> DONE: output copied, paste it now <<<" -ForegroundColor Black -BackgroundColor Green; [console]::beep()

@@ -10,7 +10,11 @@ Goal (Alex, 2026-12-25): "i wanna elminate all ossoible forsm in any wya imagine
 5. Then: Zen extensions and settings, the Mac, old Claude pages.
 6. When all is done, delete this folder (and its /areas/cleanup.md in memory).
 
+## How something counts as a leftover (the first look failed here: names only, no sizes)
+Each item needs: size, what uses it, last change. No user or no recent change = flagged to Alex with its size. Kept on purpose = told to him too, with size and why, never silently.
+
 ## Known leftovers
+- PC: AI model files from the 2026-12-23 test, about 52 GB in a container volume (likely ct-llm-cache, the rerun shows it). Kept only until the shared-model decision in the dg chat (queue task t7): the losers go then.
 - PC: .NET SDK 8 is needed (icloud-app/install.ps1 builds with it): keep.
 - PC: podman image `localhost/materialious-warp-gateway` (unused; `Gateway` in materialious.json is still used as a network name). `localhost/materialious-full:known-good` is the updater's rollback image: keep. Containers mat-warp-test* remove themselves 2 h after 2026-12-25 11:34 PM ET.
 - PC: Materialious\clean-layer\nginx-backups and serve-backups (ChatGPT's old config copies).
