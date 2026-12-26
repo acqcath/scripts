@@ -133,7 +133,7 @@
     const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = dir && get(), el = e.target;
     if (!v || !v.readyState || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || el.closest?.('input, textarea, select, dialog, [role="menu"], [role="listbox"], .volume-control')) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    jump(v, (want ?? v.currentTime) + dir * step);
+    jump(v, (v.seeking && want !== null ? want : v.currentTime) + dir * step);
     v.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // shows the controls, so the new place is visible
   }, true);
   let bar = null;
