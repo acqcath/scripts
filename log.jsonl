@@ -260,3 +260,4 @@
 {"t":1798310515570,"k":"end","id":"r1796974724393","h":"f57de96ce8","out":"failed","why":"the runner could not finish it: git -c: exit 1","cost":0,"turns":0,"min":0.1,"est":25}
 {"t":1798310627901,"k":"pc","id":"pc","busy":false,"ver":"v496"}
 {"t":1798311266941,"k":"pc","id":"pc","busy":false,"ver":"v497"}
+{"t":1798311266941,"k":"start","id":"256","h":"6c6cd652f6","m":"sonnet"}
