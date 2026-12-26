@@ -26,22 +26,23 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
+const CTR_TAGS = { pb: "v203", rk: "v211", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap() });
+export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, sc: RKSC, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap(), eng: engSnap() });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
   const t = j.tags || {};
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
   if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
-  if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
+  ctrPut(RKSC, j.sc); // task 248
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
   measPut(j.meas); // task 70
   cxPut(j.cx); // task 170: the card exam
   pcPut(j.pc); // task 175: the picture probe
+  engPut(j.eng); // task 250: engine health
 };
 let _ctrT = null, CTR_LOADED = false;
 export const ctrWrite = () => { try { fs.writeFileSync(`${ctrFile()}.tmp`, JSON.stringify(ctrSnap())); fs.renameSync(`${ctrFile()}.tmp`, ctrFile()); } catch {} };
@@ -88,7 +89,7 @@ export const measTypo = (q, j, want) => {
 };
 // task 193: the code a measurement's rule is made of; a saved result made by other code (hash `h` differs) is measured again.
 // The plugin version it ran on (`ver`, a number) and when (`at`) go on its status line.
-MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc];
+MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc, meantSwap, meantFrom, readMeant, meantAll, unseenRead, usedBy, numAsTyped, bingFix, slipFix]; // task 251: the whole path a search takes
 export const measHash = (id) => createHash("sha256").update((MEAS[id].rule ? MEAS[id].rule() : []).map((f) => String(f)).join(String.fromCharCode(0))).digest("hex").slice(0, 16);
 const measNew = (id) => ({ v: MEAS[id].v, h: measHash(id), n: 0, s: {} });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));

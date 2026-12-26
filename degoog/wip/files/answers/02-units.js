@@ -96,7 +96,7 @@ export const cvUnits = (kind) => {
   return out;
 };
 export const convert = (q) => {
-  const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/degrees?\s+/g, "°");
+  const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/degrees?\s+/g, "°").replace(/^(how many \S+ (?:in|to)) an? (?=[a-z])/, "$1 1 "); // task 240: "how many ml in a cup"
   const m = UNIT_RE.exec(s);
   if (!m) return null;
   const v = num(m[2]);

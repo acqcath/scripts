@@ -271,7 +271,7 @@ const kpPass = () => {
   // answer keeps the box (decided here, in the pass that draws: nothing swaps later)
   // task 175: the kinds whose pictures passed (pk); a Wikidata card with no picture takes the top page's one of the same thing
   const pj = globalThis.__ctPRW && globalThis.__ctPRW.get(curQ().trim().toLowerCase());
-  const gl = { ...CT.picFill(CT.kpGlance(kp, q, res), pj && pj.ld), ...(kp0.pk ? { pk: kp0.pk } : {}) }, bad = CT.cardGood(gl, q, "", kp0.off);
+  const gl = { ...CT.priceFill(CT.picFill(CT.kpGlance(kp, q, res), pj && pj.ld), pj && pj.v), ...(kp0.pk ? { pk: kp0.pk } : {}) }, bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // task 240: the one gate (about it, 3+ useful facts, units, fresh, results agree)
   if (bad) { cardWhy(key, "kp", gl, bad); return; }
   if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
@@ -310,6 +310,7 @@ const vsPass = () => {
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   vsKey = key;
+  if (d && Array.isArray(d.off) && d.off.includes("compare")) return; // task 240: off until its exam rows pass
   const c = d && d.a && d.b ? CT.kpCompare(d.a, d.b) : null;
   if (!c) { const vq = CT.vsQuery(curQ()); if (vq) vsProd(key, vq[0], vq[1]); return; }
   const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
@@ -330,7 +331,7 @@ const prodAbout = (d, q0, off) => {
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
   if (!CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`)) return null;
   // task 165: about it AND good (CT.cardGood), else no card: the AI answer keeps the box
-  const bad = CT.cardGood(d, q, "", off);
+  const bad = CT.cardUseful(d, q, { off, at: d.at || Date.now() }); // task 240 (the pages' own data, read for this search)
   if (bad) { cardWhy(searchId(), "prod", d, bad); return null; }
   return d;
 };

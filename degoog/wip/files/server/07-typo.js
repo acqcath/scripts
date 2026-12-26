@@ -255,6 +255,13 @@ const suggestions0 = async (key) => {
 
 const skip = (qn) => qn.length < 3 || qn.length > 80 || /["!:\/\\@#]|https?|(^| )-\S|^[\d\s.,+\-*x^%()=]+$/.test(qn);
 
+// task 251: a fix never brings a plural (or a singular) that wasn't typed: a word the typed one only reaches through its
+// ending ("acount" -> "accounts") is that word in the typed number, when English has it ("account")
+const numAsTyped = (w, c) => {
+  if (!w || !c || w === c || /\d/.test(c)) return c;
+  const one = !/s$/.test(w) && /[^s]s$/.test(c) ? [c.replace(/ies$/, "y"), c.replace(/es$/, ""), c.slice(0, -1)].find((x) => x !== c && x.length >= 3 && WORDS.has(x)) : "";
+  return one && dist(w, one) < dist(w, c) ? one : c;
+};
 // Opinion 1: a Bing suggestion that is the same search with a few letters off (never words added or dropped)
 const bingFix = (qn, sl) => {
   load();
@@ -266,7 +273,8 @@ const bingFix = (qn, sl) => {
     const w = s.split(" ");
     for (const k of [qw.length - 1, qw.length, qw.length + 1]) {
       if (k < 1 || k > w.length) continue;
-      const cw = w.slice(0, k), cand = cw.join(" "), cs = cand.replace(/ /g, "");
+      // task 251: a word keeps the number it was typed in ("bank acount" is not "bank accounts" because people search that)
+      const cw = w.slice(0, k).map((x, i) => (k === qw.length ? numAsTyped(qw[i], x) : x)), cand = cw.join(" "), cs = cand.replace(/ /g, "");
       if (cand === qn) continue;
       // v276 (task 73d): a word you kept with "Search instead" (Personalized results on) is never changed, by any opinion
       if (qw.some((x) => learned.keep[x] && !cw.includes(x))) continue;
@@ -794,11 +802,13 @@ export const webSlip = async (w, sug = suggestions) => {
   _slip.set(w, r);
   return r;
 };
+// task 251 ("sikology" -> "skiology", a word no list holds): a word that sounds like an English word (soundAlike) was
+// spelled by ear, not slipped on a key, so the web's spellings one key away are never tried for it: the word lists' readings go to the results
 const slipFix = async (qn, r, sl) => {
   if (r.fix) return r;
   const have = new Set(sl.flatMap((s) => s.split(" ")));
   const ws = qn.split(" ");
-  const odd = ws.map((w, i) => i).filter((i) => ws[i].length >= 5 && /^[a-z]+$/.test(ws[i]) && !have.has(ws[i]) && !knownW(ws[i])).slice(0, 2);
+  const odd = ws.map((w, i) => i).filter((i) => ws[i].length >= 5 && /^[a-z]+$/.test(ws[i]) && !have.has(ws[i]) && !knownW(ws[i]) && !soundAlike(ws[i]).length).slice(0, 2);
   if (!odd.length) return r;
   const got = await Promise.all(odd.map((i) => webSlip(ws[i])));
   let sure = true, changed = false;
@@ -818,17 +828,6 @@ const slipFix = async (qn, r, sl) => {
 // The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
 export const KEPT = new Set();
 export const MEANT = { n: 0, sw: 0, kept: 0, gn: 0, g: 0, gsw: 0, gk: "", loc: 0, few: 0, rd: 0 }; // g*: task 75 (Google's correction); loc/few: task 149; rd: task 163
-// v210 (NEXT task 13c, Alex: "not sure if i really need this"): related searches judged from use. n = page-1 Web
-// searches that got related searches, click = searches that came from tapping one (saved in counters.json, tag rel)
-export const REL = { n: 0, click: 0 };
-// A suggestion is related only if it shares a word with the search (prefixes of 4+ letters count): bare names Bing
-// adds ("zayah", "nina" on a song search) are someone else's searches, not this one's
-export const relKeep = (q, s) => {
-  const ws = (t) => String(t || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
-  const qw = ws(q).filter((w) => w.length >= 2), sw = ws(s);
-  if (!qw.length) return true;
-  return sw.some((w) => qw.some((x) => x === w || (Math.min(x.length, w.length) >= 4 && (x.startsWith(w) || w.startsWith(x)))));
-};
 export const keepOnce = (q) => { const qn = norm(q); if (!qn) return; KEPT.add(qn); _fix.delete(qn); READ.delete(qn); MEANT.kept++; if (KEPT.size > 300) KEPT.delete(KEPT.values().next().value); };
 const MW = (s) => String(s || "").toLowerCase().replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{N}']+/u).map((x) => x.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean);
 const nearMeant = (w, y) => {
@@ -858,7 +857,7 @@ export const meantFrom = (q, rs, common = meantCommon) => {
     for (const [y, n] of cnt) { const d = dist(w, y.replace(/ /g, "")); if (n > bn || (n === bn && d < bd)) { best = y; bn = n; bd = d; } }
     if (!best || bn < 4 || bn * 2 < docs.length || bn < 3 * typed) return w;
     changed = true;
-    return best;
+    return best.includes(" ") ? best : numAsTyped(w, best); // task 251: in the number it was typed in
   });
   return changed ? out.join(" ") : null;
 };
@@ -1006,6 +1005,49 @@ export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
   }
   return changed ? b.join(" ") : null;
 };
+// Task 251 ("recieve pakage tracking" -> "recieve package tracking": half fixed). A reading of the results fixes the words
+// it sees clearly; a word it left as typed that no list knows, and that Google's correction or the word lists' own fix
+// (sure fix, or best reading of an unsure word) spell otherwise, gets that spelling too when the results back it (gspBacked's word rule: few pages use the typed word,
+// at least twice as many the fixed one). Every broken word gets its fix or none do by guess.
+const meantAll = (qn, m, rs) => {
+  const a = qn.split(" ");
+  let out = norm(m).split(" ");
+  if (out.length !== a.length) return m;
+  const lf = localFix(qn, new Set());
+  const best = a.map((w) => { const u = (lf.words || []).find((x) => x.w === w && !x.k && x.c && x.c.length); return u ? u.c[0] : w; }).join(" "); // its best reading of each unsure word
+  for (const src of [gspGet(qn), lf.fix, lf.dym, best]) {
+    const sw = norm(src || "").split(" ");
+    if (sw.length !== a.length) continue;
+    for (let i = 0; i < a.length; i++) {
+      if (out[i] !== a[i] || sw[i] === a[i] || WORDS.has(a[i])) continue; // names too: Wikipedia titles hold misspellings, the results decide
+      const t = out.map((x, k) => (k === i ? sw[i] : x));
+      if (gspBacked(out.join(" "), t.join(" "), rs)) out = t;
+    }
+  }
+  return out.join(" ");
+};
+// Task 251 ("dyabeetus diet" stayed): a word no list knows that NONE of the first results use, as typed, joined or as a
+// plural, wasn't found by the engines at all; the word lists' best reading of it (an everyday word) is then searched,
+// and kept only when its own results use it (meantSwap checks). A word the results use ("fizzics", a brand) stays.
+const UNSEEN_MIN = 1000000; // the reading: an everyday word (how common, words.txt counts)
+const unseenRead = (qn, rs, r) => {
+  const docs = meantDocs(rs), out = qn.split(" ");
+  if (docs.length < 5 || !r) return null;
+  let changed = false;
+  for (const { w, c, k } of r.words || []) {
+    const i = out.indexOf(w), to = c && c[0];
+    if (k || i < 0 || !to || w.length < 4 || meantCommon(w) || learned.keep[w] || KEPT.has(w) || to.split(" ").some((x) => (WORDS.get(x) || 0) < UNSEEN_MIN)) continue;
+    if (docs.some((d) => d.has(w) || d.has(`${w}s`) || [...d].some((y) => y.includes(" ") && y.replace(/ /g, "") === w))) continue;
+    out[i] = to; changed = true;
+  }
+  return changed ? out.join(" ") : null;
+};
+// the words a reading brought are on at least half of its own first results (and on 4)
+const usedBy = (qn, m, rs) => {
+  const docs = meantDocs(rs), a = qn.split(" "), came = norm(m).split(" ").filter((x) => !a.includes(x));
+  const n = docs.filter((d) => came.every((x) => d.has(x) || d.has(`${x}s`))).length;
+  return came.length > 0 && n >= 4 && n * 2 >= docs.length;
+};
 // The results hook's part: the search run again as meant (no longer than MEANT_MS), result.ctMeant for the page's line
 const MEANT_MS = 3000, FEW_N = 2; // FEW_N: task 149, "almost no results"
 export const meantSwap = async (result, query, params, hs) => {
@@ -1021,12 +1063,16 @@ export const meantSwap = async (result, query, params, hs) => {
   // Task 163: a reading most of the results already share needs no second search (the engines understood it by
   // themselves); with fewer behind it, the second search meantFrom would do anyway runs with the whole reading
   // (meantFrom sees at most two words: "newyorkpizza" was "york pizza")
-  const ri = {}, rd = readMeant(qn, rs, _fix.get(qn) || localFix(qn, new Set()), ri);
+  const ri = {}, lr = _fix.get(qn) || localFix(qn, new Set());
+  let rd = readMeant(qn, rs, lr, ri);
+  if (rd && rd !== qn) rd = meantAll(qn, rd, rs); // task 251: every broken word, not only the ones the reading saw
   if (rd && rd !== qn && (!m || ri.share >= 0.75)) { READ.set(qn, rd); GSPW.set(qn, "read"); result.ctMeant = { q: qn, to: rd }; if (!probeKind(query)) MEANT.rd++; return; }
   if (rd && m) m = rd;
   const gw = {};
   if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } else if (!g) gw.why = "nog"; } // task 75; task 151: "nog" = Google's correction wasn't in hand when the results came
   else gw.why = "res"; // the results alone said it
+  if (!m) { const u = unseenRead(qn, rs, lr); if (u) { m = u; via = "unseen"; gw.why = "unseen"; } } // task 251
+  if (m) m = meantAll(qn, m, rs); // task 251
   // Task 149: a "Did you mean" whose typed search found (almost) nothing is searched as meant (the strong signal after
   // searching). The typo check started before the engines (server/11 __ctPre), so it is normally in hand already
   if (!m && result.results.length <= FEW_N) {
@@ -1039,6 +1085,7 @@ export const meantSwap = async (result, query, params, hs) => {
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
   const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);
   if (!r2 || !Array.isArray(r2.results) || r2.results.length < 3 || (via === "few" && r2.results.length <= result.results.length)) return;
+  if (via === "unseen" && !usedBy(qn, m, r2.results)) return; // task 251: its own results must use the reading
   result.results = r2.results;
   if (r2.engineTimings) result.engineTimings = r2.engineTimings;
   result.ctMeant = { q: qn, to: m };

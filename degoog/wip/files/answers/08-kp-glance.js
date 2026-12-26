@@ -308,7 +308,8 @@ const cmpRows = (kind, na, nb, fa0, fb0) => {
     const better = d && x && y && x.u === y.u && x.n !== y.n ? (x.n - y.n) * d > 0 ? -1 : 1 : 0;
     return [k, va, vb, better];
   }).slice(0, GLANCE_ROWS * 2);
-  return rows.length >= 2 ? { kind, cols: [na, nb], rows } : null;
+  // task 240 (cardUseful's facts rule for the compare card): 3+ rows both hold (a kind with fewer fields: all of them)
+  return rows.length >= Math.min(3, CARD_KINDS[kind].length) ? { kind, cols: [na, nb], rows } : null;
 };
 // v286 (rule 5, products with no Wikidata item): two product glances (prodGlance, each from its own search's pages)
 // -> the same compare card; different products only (same name = null); rows = the product fields both hold
@@ -377,7 +378,7 @@ export const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, ...(Array.isArray(kp.cast) && kp.cast.length ? { cast: kp.cast.slice(0, 4) } : {}), link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: (kp.p18 || kp.cover) && kp.photo ? kp.photo : "" }; // task 175: cover = the Cover Art Archive's album cover
+  return { ...(kp.at ? { at: kp.at } : {}), kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, ...(Array.isArray(kp.cast) && kp.cast.length ? { cast: kp.cast.slice(0, 4) } : {}), link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: (kp.p18 || kp.cover) && kp.photo ? kp.photo : "" }; // task 175: cover = the Cover Art Archive's album cover
 };
 const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
 // Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
@@ -472,6 +473,17 @@ export const picFill = (g, ld) => {
   if (!g || g.pic || !ld || !ld.pic || !ld.title) return g;
   const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
   return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
+};
+// Task 249 (found/245: Price on 20 of 269 product cards): a Wikidata product card with no Price takes the price the result
+// pages' shops gave (server shopPrice, in the page product j.v.price) when it is the SAME product: the card's name equals
+// the page product's name (a leading brand word aside); "iPhone 15" never takes "iPhone 15 Pro"'s price.
+export const priceFill = (g, v) => {
+  if (!g || g.kind !== "product" || !v || !v.price || !(v.price.lo > 0) || !v.name) return g;
+  if ((g.facts || []).some((f) => f.k === "Price")) return g;
+  const a = txtWords(g.name).join(" "), b = txtWords(v.name).join(" "), br = txtWords(v.brand).join(" ");
+  if (!a || !(a === b || (br && (b === `${br} ${a}` || a === `${br} ${b}`)))) return g;
+  const pr = prodGlance({ name: v.name, price: v.price, url: "" }, "").facts.find((f) => f.k === "Price");
+  return pr ? { ...g, facts: [pr, ...(g.facts || [])] } : g;
 };
 // ----- task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing -----
 // Every wiki kind (a CARD_KINDS kind) but film, show and album (they keep the picture card and its sheet): the picture

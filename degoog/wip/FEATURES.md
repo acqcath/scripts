@@ -38,11 +38,11 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/server.test.js :: leadScore bounds Prefer` `test/replay.test.js :: every row's wanted result leads in the server's order` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run`
 - Gap: none
 
-### 5. Typo fixing, related searches, People also ask
+### 5. Typo fixing, People also ask (no related searches: cut v229, its fetch task 250)
 - Does: fixes a misspelled search without Google (sound-alikes, run-together words, real-word errors, Google's own correction as signal) and shows "what you meant" read from the results.
-- Always true: "Search instead" keeps your words and is never overridden; niche words the results use stay; Google's correction counts only when the results back it.
+- Always true: "Search instead" keeps your words and is never overridden; niche words the results use stay; Google's correction counts only when the results back it. Every broken word gets its fix when the results back it (task 251: never half a search), a fix is a real word (a word spelled by sound is never forced into a spelling only the web knows), a word none of the results use is searched as its reading and kept only when those results use it, and a fix keeps the number typed.
 - Where: `files/server/07-typo.js :: ` `files/server/11-rank.js :: fixWith`
-- Guard: `test/typo.test.js :: a word kept with Search instead` `test/gsp.test.js :: gspBacked` `test/server.test.js :: what you meant is read from the results`
+- Guard: `test/typo.test.js :: a word kept with Search instead` `test/gsp.test.js :: gspBacked` `test/server.test.js :: what you meant is read from the results` `test/typo251.test.js :: every broken word`
 - Gap: none
 
 ### 6. Thin results, dedupe and snippet cleanup
@@ -65,7 +65,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Does: streams an answer written from the results by the PC's model, checked sentence by sentence.
 - Always true: a sentence whose number or name is not in the results, or that says the opposite of its result (not/never, or an opposite word: alive vs died), is never shown (dropped, not shown then removed); a cut stream continues after the shown words; without a model nothing appears; the spot is reserved only when the answer is sure to come.
 - Where: `files/server/11-aiw.js :: AIW_HEAD` `files/page/09m-ai-answer.js :: ` `files/server/08a-ai.js :: ` `files/server/20-llmp.js :: ` `files/server/21b-samples.js :: SM_Q` `files/server/21c-reads.js :: RD_SET` `files/server/13-eval.js :: `
-- Guard: `test/aiw.test.js :: a sentence whose number or name is not in the results is never shown` `test/aiw.test.js :: no model at all` `test/aiw.test.js :: task 242: a box question overtakes background asks` (runs test/chat_queue_check.py on vision/app.py) `test/aiw.test.js :: task 242: the facts box's follow-up is checked` `test/aiw.test.js :: task 242: the feed counts box answers apart` `test/aiw188.test.js :: task 188: 0 opposite-word traps shown` `test/aiw188.test.js :: task 188: their right twins all kept` `test/server.test.js :: F1: eval run end to end`
+- Guard: `test/aiw.test.js :: a sentence whose number or name is not in the results is never shown` `test/aiw.test.js :: no model at all` `test/aiw.test.js :: task 242: a box question overtakes background asks` (runs test/chat_queue_check.py on vision/app.py) `test/aiw.test.js :: task 252: the small chat model swaps up to the big one` `test/aiw.test.js :: task 242: the facts box's follow-up is checked` `test/aiw.test.js :: task 242: the feed counts box answers apart` `test/aiw188.test.js :: task 188: 0 opposite-word traps shown` `test/aiw188.test.js :: task 188: their right twins all kept` `test/server.test.js :: F1: eval run end to end`
 - Own site first (report 1798134615025): when a top-3 result's domain is the searched name, the AI answer is told not to repeat that site's pitch and to add what other pages say. Guard: `test/aiwown.test.js :: own site first: the model is told not to repeat its pitch` `test/aiwown.test.js :: other searches and follow-ups are unchanged`
 - Gap: none
 
@@ -90,6 +90,13 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/wx.test.js :: wx card data` `test/stk.test.js :: stk card data` `test/server.test.js :: sports: team names from ESPN` `test/dict.test.js :: dict query` `test/pkg.test.js :: package searches` `test/flt.test.js :: no key: nothing is asked of the provider`
 - Gap: none
 
+### 11a. Every top-box type: when it shows and whether it is useful (task 240)
+- Does: one list of every type that can fill the top box (fact cards per kind, picture, compare, weather, stocks, sports, currency, units, calculator, dates, time, flights, dictionary, recipes, tracking, packages, business, chance, patterns, the AI answer); each has 8+ searches where it must show and 12+ look-alikes; one gate, cardUseful, decides before paint whether a card is worth the box (about the search, 3+ facts, no empty/cut/repeated values, units, fresh data, agrees with the results), else the AI answer has it.
+- Always true: the types the words decide pass every row in bun; the others run on the PC's exam (probe.m165 + its own `cx` entry on the stats topic); a type with a wrong show is off until its rows pass.
+- Where: `files/answers/13-snip.js :: cardUseful` `files/answers/13-snip.js :: snipWord` `files/answers/13-snip.js :: wxQuery` `files/server/21d-exam.js :: cxLive` `files/server/21d-exam.js :: cxPost`
+- Guard: `test/snip.test.js :: snip list` `test/snip.test.js :: snip rows: every type the words decide` `test/snip.test.js :: cardUseful about`
+- Gap: none
+
 ### 11b. Coin flip, dice and random number card
 - Does: "flip a coin", "roll a die", "roll 2d6", "random number between 1 and 50" give a flat card at the top with the result and an again button; no AI, nothing else shown.
 - Always true: exact wording only (never a topic word alone); the result is drawn once per search with crypto random and kept, "again" changes only the text inside (the card keeps its size).
@@ -101,7 +108,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself; film, show and album whose pictures passed the PC's picture probe (m175) get the picture card with its sheet (task 175); every other wiki kind is one facts look, with or without its picture: name 21 px, what it is, the kind's buttons, then up to 4 facts always showing in an aligned list, no sheet (task 221), the same for data that lands after the results are drawn (it takes the room already there) and for a field question the fact answer has no answer to (task 228).
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.
 - Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET` `files/server/24-pics.js :: pcOn` `files/page/09q-pic.js :: picCard` `files/page/09q-pic.js :: factCard` `files/server/21e-examrec.js :: `
-- Guard: `test/server.test.js :: knowledge panel data` `test/pic.test.js :: probe m175` `test/page.test.js :: page: task 175 picture card` `test/page.test.js :: page: task 221 one facts look` `test/page.test.js :: page: task 228 facts card is the same for early and late data` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows`
+- Guard: `test/server.test.js :: knowledge panel data` `test/pic.test.js :: probe m175` `test/page.test.js :: page: task 175 picture card` `test/page.test.js :: page: task 221 one facts look` `test/page.test.js :: page: task 228 facts card is the same for early and late data` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows` `test/price249.test.js :: product card shows the shops' price only for the same product`
 - Gap: none
 
 ### 13. Meaning switcher
@@ -200,7 +207,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route; once, the 51 switched-off trial engines of task 126 are uninstalled (m178, task 178); on 100 public exam searches the probe counts how much of Startpage's top 10 Bing also lists and which country and language each engine returns (m179, task 212).
 - Always true: every self-check search is in ctcheck.js; probe counters survive a restart; probes are never recorded or personalized.
 - Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog` `files/server/14b-egone.js :: egRun` `files/server/21f-engsplit.js :: esRun` `files/server/12-feed.js :: `
-- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts` `test/egone.test.js :: probe m178` `test/engsplit.test.js :: probe m179`
+- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/rk.test.js :: rk task 248: which box hid a lost target, and the site-lift counter` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts` `test/egone.test.js :: probe m178` `test/engsplit.test.js :: probe m179`
 - Gap: none
 
 ## Build and process

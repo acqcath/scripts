@@ -43,7 +43,8 @@ export const smLeft = (m) => { smLoad(); return smReady() ? smAsks().filter(([q,
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
 // o.lost (task 176): why no card at all, the first step that dropped the name's card (the exam's "none" rows)
 export const smCard = (q, results, kp0, prod, vs, o = {}) => {
-  const good = (g) => { const why = cardGood(g, q, "", o.off); if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
+  const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // task 240: the page's one gate
+    if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
   const rs = (results || []).filter((r) => r && r.url), urls = rs.map((r) => r.url), text = rs.map((r) => `${stripT(r.title || "")} ${stripT(r.snippet || "")}`);
   const top5 = rs.slice(0, 5).map((r, i) => ({ url: r.url, text: text[i] }));
   const out = (from, g) => { const c = g && glanceClean(g); return c && c.name && c.facts && c.facts.length ? { from, kind: glanceKind(g), name: c.name, what: c.what || "", facts: c.facts.map((f) => [f.k, String(f.v)]), ...(c.pic ? { pic: c.pic } : {}) } : null; };
@@ -66,7 +67,7 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
     const agree = song || (shared ? !!(best && kp === cards[best.id] && meanLead(chips, best)) : kpAgree(kp, top5, q));
     if (!agree) return lose(shared ? "meaning" : "results disagree");
     if (!namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return lose("not named");
-    const g = pcFill(kpGlance(kp, q, []), prod && prod.ld); // task 175: a page's picture of the same thing
+    const g = pcPrice(pcFill(kpGlance(kp, q, []), prod && prod.ld), prod && prod.v); // task 175: a page's picture of the same thing
     return good(g) ? g : null; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);

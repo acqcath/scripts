@@ -3,40 +3,40 @@
 Every section, function and route in degoog/wip/files with its line. Read the lines you need (`sed -n A,Bp file`), not whole files.
 Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN*-*.js (built into files/ct-page.js after core.js + answers.js), answers = files/answers/NN-*.js (built into files/answers.js): edit the modules.
 
-## server/01-base.js (211 lines)
-  - `braveOriginal` :15
-- **One bounded cache (audit U1: SA4, SA23, SB32; task 129)** :34
-  - `memoHit` :45
-  - `memoPut` :46
-  - `shareRun` :48
-  - `upgrade` :57
-- **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :81
-  - `plainHost` :83
-  - `sitesFromLists` :84
-  - `pagePartMissing` :100
-- **Sites in Settings: the same Show / Hide list as each result's menu** :115
-  - `cleanSite` :122
-  - `sitesOfRows` :124
-  - `rowsOfSites` :135
-  - `sameSites` :136
-  - `applySites` :142
-  - `_setDegoog` :164
-  - `degoog` :165
-  - `mirrorFile` :174
-  - `readMirror` :175
-  - `queueSites` :177
-  - `hideOnly` :179
-  - `showSites` :180
-  - `mirrorTo` :182
-  - `sitesFromSettings` :189
-  - `_sitesIdle` :206
-  - `mulberry` :210
+## server/01-base.js (214 lines)
+  - `braveOriginal` :18
+- **One bounded cache (audit U1: SA4, SA23, SB32; task 129)** :37
+  - `memoHit` :48
+  - `memoPut` :49
+  - `shareRun` :51
+  - `upgrade` :60
+- **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :84
+  - `plainHost` :86
+  - `sitesFromLists` :87
+  - `pagePartMissing` :103
+- **Sites in Settings: the same Show / Hide list as each result's menu** :118
+  - `cleanSite` :125
+  - `sitesOfRows` :127
+  - `rowsOfSites` :138
+  - `sameSites` :139
+  - `applySites` :145
+  - `_setDegoog` :167
+  - `degoog` :168
+  - `mirrorFile` :177
+  - `readMirror` :178
+  - `queueSites` :180
+  - `hideOnly` :182
+  - `showSites` :183
+  - `mirrorTo` :185
+  - `sitesFromSettings` :192
+  - `_sitesIdle` :209
+  - `mulberry` :213
 
 ## server/02-net.js (39 lines)
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (693 lines)
+## server/03-data.js (695 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -93,15 +93,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fdaFacts` :521
   - `kpCard` :535
   - `kpById` :598
-  - `kpSeed` :612
-  - `kpPeek` :613
-  - `kpFor` :621
-  - `kpByTitle` :634
-  - `wdIds` :653
-  - `islandOf` :654
-  - `kpRun` :660
+  - `kpSeed` :613
+  - `kpPeek` :614
+  - `kpFor` :622
+  - `kpByTitle` :635
+  - `wdIds` :655
+  - `islandOf` :656
+  - `kpRun` :662
 
-## server/04-pages.js (520 lines)
+## server/04-pages.js (522 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :8
   - `archFind` :10
@@ -148,14 +148,14 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `filmRating` :397
   - `filmRatings` :407
   - `productRun` :409
-  - `starLine` :459
-  - `starsFor` :465
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :477
-  - `srcKind` :480
-  - `ago` :491
-  - `num` :492
-  - `srcCard` :493
-  - `srcFor` :503
+  - `starLine` :461
+  - `starsFor` :467
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :479
+  - `srcKind` :482
+  - `ago` :493
+  - `num` :494
+  - `srcCard` :495
+  - `srcFor` :505
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10
@@ -252,7 +252,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (1066 lines)
+## server/07-typo.js (1113 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -283,58 +283,61 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `suggestions` :211
   - `suggestions0` :222
   - `skip` :256
-  - `bingFix` :259
-  - `edits` :291
-  - `byLen` :305
-  - `maskOf` :320
-  - `bits` :321
-  - `within2` :322
-  - `near2` :338
-  - `slip` :358
-- **One reading of the whole search (task 163, Alex: "lock in for the fixing spaces")** :368
-  - `formOf` :377
-  - `ear` :388
-  - `readings` :392
-  - `localFix` :483
-  - `sk` :592
-  - `soundAlike` :597
-  - `CONF` :608
-  - `realWord` :616
-  - `broken` :634
-  - `questions` :635
-  - `check` :664
-  - `forceFix` :672
-  - `check0` :701
-  - `fixFor` :750
-  - `_typoCheck` :751
-  - `keyNear` :762
-  - `slipCands` :763
-  - `knownW` :776
-  - `sugFor` :778
-  - `webSlip` :779
-  - `slipFix` :797
-- **What you meant, read from the results (v189)** :811
-  - `relKeep` :826
-  - `keepOnce` :832
-  - `MW` :833
-  - `nearMeant` :834
-  - `meantCommon` :840
-  - `meantDocs` :842
-  - `meantFrom` :848
-- **The reading the results agree on (task 163)** :865
-  - `readMeant` :874
-  - `readAs` :910
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :911
-  - `gspOk` :923
-  - `gspFrom` :938
-  - `gspPut` :955
-  - `gspGet` :966
-  - `_gspClear` :967
-  - `gspWhy` :969
-  - `gspBacked` :972
-  - `meantSwap` :1011
+  - `numAsTyped` :260
+  - `bingFix` :266
+  - `edits` :299
+  - `byLen` :313
+  - `maskOf` :328
+  - `bits` :329
+  - `within2` :330
+  - `near2` :346
+  - `slip` :366
+- **One reading of the whole search (task 163, Alex: "lock in for the fixing spaces")** :376
+  - `formOf` :385
+  - `ear` :396
+  - `readings` :400
+  - `localFix` :491
+  - `sk` :600
+  - `soundAlike` :605
+  - `CONF` :616
+  - `realWord` :624
+  - `broken` :642
+  - `questions` :643
+  - `check` :672
+  - `forceFix` :680
+  - `check0` :709
+  - `fixFor` :758
+  - `_typoCheck` :759
+  - `keyNear` :770
+  - `slipCands` :771
+  - `knownW` :784
+  - `sugFor` :786
+  - `webSlip` :787
+  - `slipFix` :807
+- **What you meant, read from the results (v189)** :821
+  - `keepOnce` :831
+  - `MW` :832
+  - `nearMeant` :833
+  - `meantCommon` :839
+  - `meantDocs` :841
+  - `meantFrom` :847
+- **The reading the results agree on (task 163)** :864
+  - `readMeant` :873
+  - `readAs` :909
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :910
+  - `gspOk` :922
+  - `gspFrom` :937
+  - `gspPut` :954
+  - `gspGet` :965
+  - `_gspClear` :966
+  - `gspWhy` :968
+  - `gspBacked` :971
+  - `meantAll` :1012
+  - `unseenRead` :1033
+  - `usedBy` :1046
+  - `meantSwap` :1053
 
-## server/08-vision.js (279 lines)
+## server/08-vision.js (293 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -353,20 +356,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `meanDef` :184
   - `meanRows` :190
   - `meanScores` :199
-  - `meanNear` :212
-  - `bodyOf` :219
-  - `selfUrl` :223
-  - `qOf` :225
-  - `jsonOut` :226
-  - `stripT` :233
-  - `sentences` :234
-  - `doiPrefixOf` :238
-  - `doihLoad` :244
-  - `doihSave` :245
-  - `doiLanding` :246
-  - `doiHostAsk` :252
-  - `favFor` :266
-  - `doiNames` :270
+  - `meanOtherLead` :215
+  - `meanNear` :226
+  - `bodyOf` :233
+  - `selfUrl` :237
+  - `qOf` :239
+  - `jsonOut` :240
+  - `stripT` :247
+  - `sentences` :248
+  - `doiPrefixOf` :252
+  - `doihLoad` :258
+  - `doihSave` :259
+  - `doiLanding` :260
+  - `doiHostAsk` :266
+  - `favFor` :280
+  - `doiNames` :284
 
 ## server/08a-ai.js (40 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -573,7 +577,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :369
   - `aiwStatus` :378
 
-## server/11-rank.js (945 lines)
+## server/11-rank.js (954 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :5
   - `resText` :6
@@ -616,48 +620,50 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Engine health from your own searches (v152)** :427
   - `engFailing` :433
   - `engAdd` :434
-  - `engStatus` :448
-  - `ctResults` :454
-  - `siteOf` :466
-  - `onSite` :467
-  - `wikiSearch` :468
-  - `siteOnly` :474
-  - `minusToks` :497
-  - `minusIn` :499
-  - `minusDrop` :503
-  - `notTok` :524
-  - `notState` :526
-  - `notOf` :527
-  - `notHit` :543
-  - `notFold` :557
-  - `exN` :584
-  - `exactOf` :585
-  - `exactMiss` :603
-  - `exactFold` :623
-  - `ctResults0` :632
-  - `meanPillOf` :711
-  - `meanDrop` :723
-  - `meanCut` :744
-  - `kpMake` :753
-  - `kpbPut` :763
-  - `kpbPend` :768
-  - `kpbOpen` :773
-  - `kpBundle` :776
-  - `_meanHs` :797
-  - `meanSeed` :798
-  - `meanTab` :800
-  - `meanSide` :814
-  - `meanKey` :815
-  - `meanFor` :816
-  - `meanQual` :834
-  - `globalThis.__ctQ` :850
-  - `globalThis.__ctPre` :853
-  - `fixWith` :874
-  - `prbPut` :886
-  - `prodBundle` :887
-  - `prodWith` :892
-  - `relBundle` :906
-  - `rankPart` :912
+  - `engSnap` :450
+  - `engPut` :451
+  - `engStatus` :455
+  - `ctResults` :463
+  - `siteOf` :475
+  - `onSite` :476
+  - `wikiSearch` :477
+  - `siteOnly` :483
+  - `minusToks` :506
+  - `minusIn` :508
+  - `minusDrop` :512
+  - `notTok` :533
+  - `notState` :535
+  - `notOf` :536
+  - `notHit` :552
+  - `notFold` :566
+  - `exN` :593
+  - `exactOf` :594
+  - `exactMiss` :612
+  - `exactFold` :632
+  - `ctResults0` :641
+  - `meanPillOf` :720
+  - `meanDrop` :732
+  - `meanCut` :753
+  - `kpMake` :762
+  - `kpbPut` :772
+  - `kpbPend` :777
+  - `kpbOpen` :782
+  - `kpBundle` :785
+  - `_meanHs` :806
+  - `meanSeed` :807
+  - `meanTab` :809
+  - `meanSide` :823
+  - `meanKey` :824
+  - `meanFor` :825
+  - `meanQual` :843
+  - `globalThis.__ctQ` :859
+  - `globalThis.__ctPre` :862
+  - `fixWith` :883
+  - `prbPut` :895
+  - `prodBundle` :896
+  - `prodWith` :901
+  - `relBundle` :915
+  - `rankPart` :921
 
 ## server/12-feed.js (166 lines)
 - **Status feed (v106)** :2
@@ -680,7 +686,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :163
   - `globalThis.__ctStatusSoon` :164
 
-## server/12-routes.js (705 lines)
+## server/12-routes.js (697 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -698,46 +704,46 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/rank` :179
   - route `/near` :189
   - route `/fix` :198
-  - route `/qs` :219
-  - route `/relay` :233
-  - route `/sites` :253
-  - route `/why` :271
-  - route `/wd` :276
-  - route `/product` :285
-  - route `/qv` :301
-  - route `/qvs` :309
-  - route `/arch` :318
-  - route `/rel` :327
-  - route `/ch` :336
-  - route `/cc` :344
-  - route `/kp` :352
-  - route `/kpvs` :362
-  - route `/ctx` :373
-  - route `/sports` :384
-  - route `/wx` :393
-  - route `/pkg` :402
-  - route `/flt` :411
-  - route `/dict` :420
-  - route `/dicta` :429
-  - route `/fxh` :438
-  - route `/stk` :451
-  - route `/cmu` :459
-  - route `/eol` :467
-  - route `/aiimg` :477
-  - route `/seo` :487
-  - route `/history` :498
-  - route `/gallery` :504
-  - route `/import` :514
-  - route `/delete` :520
-  - route `/refind` :526
-  - route `/rec` :532
-  - route `/prefs` :537
-  - route `/spd` :543
-  - route `/rkp` :549
-  - route `/perf` :555
-  - route `/learn` :571
-  - route `/yt` :584
-  - route `/hd` :594
+  - route `/qs` :211
+  - route `/relay` :225
+  - route `/sites` :245
+  - route `/why` :263
+  - route `/wd` :268
+  - route `/product` :277
+  - route `/qv` :293
+  - route `/qvs` :301
+  - route `/arch` :310
+  - route `/rel` :319
+  - route `/ch` :328
+  - route `/cc` :336
+  - route `/kp` :344
+  - route `/kpvs` :354
+  - route `/ctx` :365
+  - route `/sports` :376
+  - route `/wx` :385
+  - route `/pkg` :394
+  - route `/flt` :403
+  - route `/dict` :412
+  - route `/dicta` :421
+  - route `/fxh` :430
+  - route `/stk` :443
+  - route `/cmu` :451
+  - route `/eol` :459
+  - route `/aiimg` :469
+  - route `/seo` :479
+  - route `/history` :490
+  - route `/gallery` :496
+  - route `/import` :506
+  - route `/delete` :512
+  - route `/refind` :518
+  - route `/rec` :524
+  - route `/prefs` :529
+  - route `/spd` :535
+  - route `/rkp` :541
+  - route `/perf` :547
+  - route `/learn` :563
+  - route `/yt` :576
+  - route `/hd` :586
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -779,24 +785,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `egStatus` :20
   - `egRun` :25
 
-## server/15-rk.js (98 lines)
-  - `rkNew` :23
-  - `rkKey` :27
-  - `rkWiki` :28
-  - `rkHost` :29
-  - `rkK` :30
-  - `rkFix` :32
-  - `rkNorm` :33
-  - `rkTarget` :35
-  - `engOrder` :52
-  - `top3` :53
-  - `rkPre` :55
-  - `rkAdd` :57
-  - `rkPage` :80
-  - `rkSum` :96
-  - `rkStatus` :97
+## server/15-rk.js (119 lines)
+  - `rkNew` :28
+  - `rkKey` :32
+  - `rkWiki` :33
+  - `rkHost` :34
+  - `rkK` :35
+  - `rkFix` :37
+  - `rkNorm` :38
+  - `rkTarget` :40
+  - `engOrder` :57
+  - `top3` :58
+  - `rkPre` :60
+  - `rkAdd` :62
+  - `rkBoxOf` :95
+  - `rkPage` :96
+  - `rkSum` :117
+  - `rkStatus` :118
 
-## server/16-probe.js (153 lines)
+## server/16-probe.js (154 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -805,37 +812,39 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ctrSnap` :32
   - `ctrPut` :33
   - `ctrApply` :34
-  - `ctrWrite` :47
-  - `ctrSave` :49
-  - `ctrLoad` :50
-  - `prSleep` :53
-  - `prIdle` :54
-  - `measTypo` :83
-  - `measHash` :92
-  - `measNew` :93
-  - `_measReset` :95
-  - `measPut` :96
-  - `measSearch` :97
-  - `measRun` :102
-  - `measStatus` :119
-  - `probeKick` :125
-  - `progStatus` :133
-  - `probeStatus` :152
+  - `ctrWrite` :48
+  - `ctrSave` :50
+  - `ctrLoad` :51
+  - `prSleep` :54
+  - `prIdle` :55
+  - `measTypo` :84
+  - `measHash` :93
+  - `measNew` :94
+  - `_measReset` :96
+  - `measPut` :97
+  - `measSearch` :98
+  - `measRun` :103
+  - `measStatus` :120
+  - `probeKick` :126
+  - `progStatus` :134
+  - `probeStatus` :153
 
-## server/17-thumbs.js (106 lines)
+## server/17-thumbs.js (124 lines)
   - `thDir` :15
   - `thHash` :16
   - `thStat` :17
-  - `thIndex` :18
-  - `thTrim` :32
-  - `thOk` :42
-  - `thFetch` :43
-  - `thInner` :68
-  - `thWarm` :70
-  - `thServe` :86
-  - `globalThis.__ctImg` :103
-  - `_thFetch` :104
-  - `_thReset` :105
+  - `thFail` :22
+  - `thSniff` :24
+  - `thIndex` :33
+  - `thTrim` :47
+  - `thOk` :57
+  - `thFetch` :58
+  - `thInner` :86
+  - `thWarm` :88
+  - `thServe` :104
+  - `globalThis.__ctImg` :121
+  - `_thFetch` :122
+  - `_thReset` :123
 
 ## server/18-meta.js (281 lines)
   - `mtText` :13
@@ -903,7 +912,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `llpHealth` :69
   - `llpSum` :70
 
-## server/21b-samples.js (194 lines)
+## server/21b-samples.js (195 lines)
   - `_smSet` :25
   - `smFile` :26
   - `smLoad` :27
@@ -913,20 +922,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smHas` :37
   - `smLeft` :39
   - `smCard` :45
-  - `smLook` :81
-  - `smOne` :94
-  - `smCapture` :103
-  - `smFacts` :121
-  - `smMsgs` :122
-  - `smDrops` :129
-  - `smPut` :134
-  - `smBase` :140
-  - `smCount` :160
-  - `smFull` :161
-  - `smState` :163
-  - `smStatus` :169
-  - `smParts` :174
-  - `smPost` :181
+  - `smLook` :82
+  - `smOne` :95
+  - `smCapture` :104
+  - `smFacts` :122
+  - `smMsgs` :123
+  - `smDrops` :130
+  - `smPut` :135
+  - `smBase` :141
+  - `smCount` :161
+  - `smFull` :162
+  - `smState` :164
+  - `smStatus` :170
+  - `smParts` :175
+  - `smPost` :182
 
 ## server/21c-reads.js (322 lines)
   - `rdParse` :224
@@ -951,21 +960,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdProg` :319
   - `rdOut` :321
 
-## server/21d-exam.js (300 lines)
-  - `cxParse` :219
-  - `_cxSet` :231
-  - `cxSnap` :232
-  - `cxPut` :233
-  - `cxOf` :234
-  - `cxWrong` :235
-  - `cxOff` :237
-  - `cxSend` :240
-  - `cxCode` :243
-  - `cxOne` :250
-  - `cxDue` :255
-  - `cxRun` :256
-  - `cxProg` :282
-  - `cxStatus` :283
+## server/21d-exam.js (764 lines)
+  - `cxParse` :630
+  - `_cxSet` :642
+  - `cxSnap` :643
+  - `cxPut` :644
+  - `cxOf` :645
+  - `cxWrong` :646
+  - `cxOff` :648
+  - `cxSend` :652
+  - `cxCode` :655
+  - `cxWants` :677
+  - `cxLive` :678
+  - `cxOne` :685
+  - `cxDue` :698
+  - `cxRun` :699
+  - `cxProg` :726
+  - `cxStatus` :727
+  - `cxEntry` :751
+  - `cxPost` :755
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1042,24 +1055,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ccProbe` :98
   - `ccStatus` :110
 
-## server/24-pics.js (172 lines)
+## server/24-pics.js (183 lines)
   - `pcParse` :82
   - `_pcSet` :87
   - `pcSnap` :88
   - `pcPut` :89
   - `pcUrl` :92
   - `pcFill` :103
-  - `caaUrl` :108
-  - `commonsUrl` :109
-  - `pcCast` :111
-  - `pcOf` :121
-  - `pcCode` :123
-  - `pcOne` :132
-  - `pcCount` :136
-  - `pcOn` :138
-  - `pcRun` :139
-  - `pcProg` :160
-  - `pcStatus` :161
+  - `pcPrice` :110
+  - `caaUrl` :119
+  - `commonsUrl` :120
+  - `pcCast` :122
+  - `pcOf` :132
+  - `pcCode` :134
+  - `pcOne` :143
+  - `pcCount` :147
+  - `pcOn` :149
+  - `pcRun` :150
+  - `pcProg` :171
+  - `pcStatus` :172
 
 ## page/01-base.js (308 lines)
   - `bridgeReq` :3
@@ -1169,27 +1183,30 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :472
   - `scan` :481
 
-## page/04-early.js (444 lines)
-  - `bangFor` :5
-  - `markDrawn` :26
-- **Speed, measured where Alex waits (v213, NEXT task 19)** :34
-  - `spdSend` :43
-  - `spdTh` :55
-  - `spdBoxBusy` :65
-  - `spdMark` :66
-  - `cmdShown` :89
-  - `glance` :90
-  - `cardCheck` :129
-  - `ask` :186
-  - `kpWith` :193
-  - `fixWith` :197
-  - `imPre` :201
-  - `ready` :208
-  - `earlyStart` :210
-  - `nearWord` :319
-  - `lower` :330
-  - `wordsOf` :331
-  - `extras` :333
+## page/04-early.js (454 lines)
+  - `bangFor` :7
+  - `markDrawn` :28
+- **Speed, measured where Alex waits (v213, NEXT task 19)** :36
+  - `SPD_AT` :48
+  - `SPD_HID` :49
+  - `spdNavOk` :51
+  - `spdSend` :53
+  - `spdTh` :65
+  - `spdBoxBusy` :75
+  - `spdMark` :76
+  - `cmdShown` :99
+  - `glance` :100
+  - `cardCheck` :139
+  - `ask` :196
+  - `kpWith` :203
+  - `fixWith` :207
+  - `imPre` :211
+  - `ready` :218
+  - `earlyStart` :220
+  - `nearWord` :329
+  - `lower` :340
+  - `wordsOf` :341
+  - `extras` :343
 
 ## page/05-sites-tools.js (364 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1281,7 +1298,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `thumbLoad` :404
   - `noUsage` :416
 
-## page/08-blocks.js (508 lines)
+## page/08-blocks.js (514 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
@@ -1299,20 +1316,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `moreBtn` :110
   - `scroller` :119
   - `imFrame` :133
-  - `section` :134
-  - `forumRow` :137
-  - `siteName` :156
-  - `videoCard` :157
-  - `storyCard` :182
-  - `vidBoxStack` :194
-  - `used` :221
-  - `shown` :222
-  - `fmtNow` :226
-  - `isBox` :227
-  - `placeAt` :228
-  - `rkSlots` :246
-  - `rkReport` :256
-  - `groups` :269
+  - `section` :137
+  - `forumRow` :140
+  - `siteName` :159
+  - `videoCard` :160
+  - `storyCard` :185
+  - `vidBoxStack` :197
+  - `used` :224
+  - `shown` :225
+  - `fmtNow` :229
+  - `isBox` :230
+  - `placeAt` :231
+  - `rkBox` :250
+  - `rkSlots` :251
+  - `rkReport` :261
+  - `groups` :274
 
 ## page/09a-ai-spot.js (47 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
@@ -1426,11 +1444,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factsAsk` :223
   - `factsFollow` :234
 
-## page/09n-place.js (101 lines)
+## page/09n-place.js (104 lines)
   - `endOf` :7
   - `ansPass` :12
-  - `within` :89
-  - `ansCopy` :91
+  - `within` :92
+  - `ansCopy` :94
 
 ## page/09o-only.js (28 lines)
   - `onlyPass` :6
@@ -1451,7 +1469,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing** :67
   - `factCard` :72
 
-## page/10-panels.js (433 lines)
+## page/10-panels.js (434 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :68
@@ -1475,12 +1493,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `vsSide` :296
   - `vsProd` :300
   - `vsPass` :305
-  - `prodAbout` :326
-  - `prodCard` :338
-  - `picPk` :339
-  - `prodEarly` :341
-  - `productPass` :349
-  - `sideRow` :397
+  - `prodAbout` :327
+  - `prodCard` :339
+  - `picPk` :340
+  - `prodEarly` :342
+  - `productPass` :350
+  - `sideRow` :398
 
 ## page/11-init.js (212 lines)
   - `tabKind` :2
@@ -1625,7 +1643,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :902
   - `aiSize` :912
 
-## answers/01-math.js (102 lines)
+## answers/01-math.js (106 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
   - `fmtNum` :12
   - `exact` :25
@@ -1646,7 +1664,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cvUnits` :92
   - `convert` :98
 
-## answers/03-dates.js (109 lines)
+## answers/03-dates.js (112 lines)
   - `percent` :3
   - `monIdx` :37
   - `day0` :38
@@ -1667,20 +1685,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltUrl` :31
   - `pattern` :32
 
-## answers/05-currency-time.js (129 lines)
+## answers/05-currency-time.js (131 lines)
   - `money` :13
   - `curName` :21
   - `cvCurrencies` :22
   - `currency` :23
-  - `tzParts` :54
-  - `tzOff` :55
-  - `tzAbbr` :61
-  - `hm` :66
-  - `tzConvert` :67
-  - `CITY` :90
-  - `clockAnswer` :99
-  - `uuidAnswer` :115
-  - `toolLink` :122
+  - `tzParts` :56
+  - `tzOff` :57
+  - `tzAbbr` :63
+  - `hm` :68
+  - `tzConvert` :69
+  - `CITY` :92
+  - `clockAnswer` :101
+  - `uuidAnswer` :117
+  - `toolLink` :124
 
 ## answers/06-facts.js (135 lines)
   - `eolOf` :14
@@ -1694,7 +1712,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `hav` :90
   - `wdAnswer` :92
 
-## answers/07-cards.js (215 lines)
+## answers/07-cards.js (216 lines)
   - `pct` :6
   - `prettyName` :7
   - `cmuAgg` :8
@@ -1710,13 +1728,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `SNOWY` :113
   - `wxAnswer` :114
   - `stkQuery` :158
-  - `stkNum` :174
-  - `stkVol` :181
-  - `stkChg` :183
-  - `stkWhen` :189
-  - `stkAnswer` :191
+  - `stkNum` :175
+  - `stkVol` :182
+  - `stkChg` :184
+  - `stkWhen` :190
+  - `stkAnswer` :192
 
-## answers/08-kp-glance.js (494 lines)
+## answers/08-kp-glance.js (506 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
@@ -1742,25 +1760,26 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cmpNum` :288
   - `kpCompare` :298
   - `cmpRows` :304
-  - `prodCompare` :315
-  - `lyWords` :326
-  - `songAct` :327
-  - `svcLinks` :350
-  - `kpTrust` :375
-  - `kpGlance` :376
-  - `glMoney` :382
-  - `prodGlance` :384
-  - `srcGlance` :401
-  - `ldGlance` :406
-  - `picShape` :426
-  - `picOn` :427
-  - `picYear` :428
-  - `picScores` :430
-  - `picLines` :439
-  - `picButtons` :452
-  - `picFill` :471
-  - `factKind` :482
-  - `factRows` :489
+  - `prodCompare` :316
+  - `lyWords` :327
+  - `songAct` :328
+  - `svcLinks` :351
+  - `kpTrust` :376
+  - `kpGlance` :377
+  - `glMoney` :383
+  - `prodGlance` :385
+  - `srcGlance` :402
+  - `ldGlance` :407
+  - `picShape` :427
+  - `picOn` :428
+  - `picYear` :429
+  - `picScores` :431
+  - `picLines` :440
+  - `picButtons` :453
+  - `picFill` :472
+  - `priceFill` :480
+  - `factKind` :494
+  - `factRows` :501
 
 ## answers/09-meaning.js (151 lines)
   - `meanFold` :9
@@ -1799,6 +1818,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## answers/12-chance.js (21 lines)
   - `chance` :5
+
+## answers/13-snip.js (213 lines)
+  - `snipTypeOf` :37
+  - `wxQuery` :50
+  - `snipWord` :61
+  - `ufWords` :104
+  - `ufLev1` :105
+  - `ufNear` :115
+  - `ufAbout` :116
+  - `ufText` :124
+  - `ufDisagree` :126
+  - `ufVal` :140
+  - `ufGlance` :141
+  - `ufAnswer` :169
+  - `cardUseful` :202
 
 ## ctcheck.js (303 lines)
   - `row` :8
@@ -1841,7 +1875,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1535 lines)
+## custom.css (1537 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1911,122 +1945,129 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Sitelinks :639
 - Tools :668
 - ⚑ Flag :675
-- eight short choices in an even two-column grid, the same on phone and PC (v117) :697
-- Phone (touch) :709
-- ===== Answer card (local answers) :738
-- v226 (task 18; Alex v187 :741
-- Featured snippet :755
-- v150 :757
-- v161 ⚑ snippet card :762
-- v404 :771
-- v188 top-box formats (design canvas "degoog snippet formats") :775
-- v191 ⚑ (393 px iPhone :781
-- Round 2 rule 5 (task 41) :794
-- ===== AI spot :811
-- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :818
-- CMU card details :821
-- ===== Sports card (Round 5 5 :828
-- Task 69 iv :866
-- ===== Dictionary card (Round 5 5 :877
-- Round 5 "Top recipes" (task 85) :902
-- ===== Weather card (Round 5 5 :921
-- ===== Chance card (task 148; Alex 2026-12-19) :956
-- ===== Stock card (Round 5 5 :978
-- ===== Converter card (Round 5 5 :1028
-- Knowledge panel (spec 3) :1057
-- Glance card (v104) :1065
-- Same-shape results (spec 8) :1086
-- "Only reddit :1088
-- "Open archived copy" :1091
-- Images row (spec 12) :1095
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :1097
-- Quick view :1107
-- Meaning switcher (v105) :1120
-- the glance card's meanings (v135) :1126
-- Site icons are back (user, 2026-11-23) :1132
-- Menu lines are tap targets :1135
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1138
-- Line breaks, the middle ground (v146 ⚑) :1151
-- Phones :1162
-- Image/video preview :1168
-- Preview (v108, every tab with one, phone and PC) :1172
-- PC :1177
-- Image AI :1181
-- v132 :1183
-- CJK opening bracket first in a title or snippet :1188
-- Loading placeholders in the shape of what comes (script :1192
-- v258 (task 50, ⚑ 1796781129661 :1195
-- v237 ⚑ "loading screens not unified across all tabs" :1203
-- Task 157 :1211
-- A picture tile's frame until its picture arrives (v269 :1218
-- v249 (task 55; Alex :1220
-- "Fixed" note (page/06 fixedNote) :1228
-- The tab row and the Tools fields under it always sit above the results for taps :1239
-- v161 :1242
-- v187 ⚑ (the user :1247
-- Settings page (v206, NEXT task 12) :1253
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1258
-- Top box :1261
-- v288 (task 24) :1269
-- task 85 :1272
-- Facts :1285
-- Meaning chips :1294
-- Box headings ("More from <site>", Discussions, Videos :1301
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1307
-- v212 (SPEC :1315
-- v222 :1320
-- ===== v229 (SPEC :1327
-- headings :1336
-- titles :1338
-- the name line :1341
-- body :1344
-- meta :1348
-- ===== The AI answer box (v282, NEXT task 42; SPEC :1351
-- a card that is not the AI answer never shows an AI box (task 220 :1358
-- v282 (task 42, SPEC :1398
-- Round 5 package card (task 85) :1401
-- Round 5 flight card (task 85) :1418
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1439
-- Task 139 (e) ⚑ "AI request failed" on a site :1454
-- (task 139 a) the quiet Show more has no fill :1458
-- task 179 :1461
-- task 175 :1467
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1508
-- task 221 (SPEC :1524
+- ⚑ report 2026-12-11 :679
+- eight short choices in an even two-column grid, the same on phone and PC (v117) :699
+- Phone (touch) :711
+- ===== Answer card (local answers) :740
+- v226 (task 18; Alex v187 :743
+- Featured snippet :757
+- v150 :759
+- v161 ⚑ snippet card :764
+- v404 :773
+- v188 top-box formats (design canvas "degoog snippet formats") :777
+- v191 ⚑ (393 px iPhone :783
+- Round 2 rule 5 (task 41) :796
+- ===== AI spot :813
+- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :820
+- CMU card details :823
+- ===== Sports card (Round 5 5 :830
+- Task 69 iv :868
+- ===== Dictionary card (Round 5 5 :879
+- Round 5 "Top recipes" (task 85) :904
+- ===== Weather card (Round 5 5 :923
+- ===== Chance card (task 148; Alex 2026-12-19) :958
+- ===== Stock card (Round 5 5 :980
+- ===== Converter card (Round 5 5 :1030
+- Knowledge panel (spec 3) :1059
+- Glance card (v104) :1067
+- Same-shape results (spec 8) :1088
+- "Only reddit :1090
+- "Open archived copy" :1093
+- Images row (spec 12) :1097
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :1099
+- Quick view :1109
+- Meaning switcher (v105) :1122
+- the glance card's meanings (v135) :1128
+- Site icons are back (user, 2026-11-23) :1134
+- Menu lines are tap targets :1137
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1140
+- Line breaks, the middle ground (v146 ⚑) :1153
+- Phones :1164
+- Image/video preview :1170
+- Preview (v108, every tab with one, phone and PC) :1174
+- PC :1179
+- Image AI :1183
+- v132 :1185
+- CJK opening bracket first in a title or snippet :1190
+- Loading placeholders in the shape of what comes (script :1194
+- v258 (task 50, ⚑ 1796781129661 :1197
+- v237 ⚑ "loading screens not unified across all tabs" :1205
+- Task 157 :1213
+- A picture tile's frame until its picture arrives (v269 :1220
+- v249 (task 55; Alex :1222
+- "Fixed" note (page/06 fixedNote) :1230
+- The tab row and the Tools fields under it always sit above the results for taps :1241
+- v161 :1244
+- v187 ⚑ (the user :1249
+- Settings page (v206, NEXT task 12) :1255
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1260
+- Top box :1263
+- v288 (task 24) :1271
+- task 85 :1274
+- Facts :1287
+- Meaning chips :1296
+- Box headings ("More from <site>", Discussions, Videos :1303
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1309
+- v212 (SPEC :1317
+- v222 :1322
+- ===== v229 (SPEC :1329
+- headings :1338
+- titles :1340
+- the name line :1343
+- body :1346
+- meta :1350
+- ===== The AI answer box (v282, NEXT task 42; SPEC :1353
+- a card that is not the AI answer never shows an AI box (task 220 :1360
+- v282 (task 42, SPEC :1400
+- Round 5 package card (task 85) :1403
+- Round 5 flight card (task 85) :1420
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1441
+- Task 139 (e) ⚑ "AI request failed" on a site :1456
+- (task 139 a) the quiet Show more has no fill :1460
+- task 179 :1463
+- task 175 :1469
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1510
+- task 221 (SPEC :1526
 
-## vision/app.py (476 lines)
+## vision/app.py (526 lines)
   - `load` :23
   - `load_chat` :60
-  - `load_chat1` :66
-  - `chat` :105
-  - `rerank` :137
-  - `embed` :160
-  - `public_only` :222
-  - `fetch` :238
-  - `embed_images` :250
-  - `embed_text` :259
-  - `ensure` :267
-  - `warm` :285
-  - `vram` :301
-  - route GET `/health` :305
-  - `health` :306
-  - `reload_chat` :315
-  - `unpark_after` :321
-  - `chat_park` :326
-  - route POST `/score` :343
-  - `score` :344
-  - route POST `/near` :360
-  - `near` :361
-  - route POST `/rank` :371
-  - `rank` :372
-  - route POST `/embed` :387
-  - `embed_route` :388
-  - route POST `/chat` :402
-  - `chat_route` :403
-  - `held_run` :426
-  - `chat_wait` :439
-  - `chat_stream` :447
-  - `err` :474
+  - `load_chat1` :67
+  - `chat` :107
+  - `rerank` :139
+  - `embed` :162
+  - `public_only` :224
+  - `fetch` :240
+  - `embed_images` :252
+  - `embed_text` :261
+  - `ensure` :269
+  - `warm` :287
+  - `gpu_busy` :313
+  - `model_bytes` :316
+  - `up_due` :319
+  - `chat_drop` :325
+  - `chat_up1` :329
+  - `chat_up` :340
+  - `vram` :346
+  - route GET `/health` :350
+  - `health` :351
+  - `reload_chat` :360
+  - `unpark_after` :366
+  - `chat_park` :371
+  - route POST `/score` :388
+  - `score` :389
+  - route POST `/near` :406
+  - `near` :407
+  - route POST `/rank` :418
+  - `rank` :419
+  - route POST `/embed` :435
+  - `embed_route` :436
+  - route POST `/chat` :451
+  - `chat_route` :452
+  - `held_run` :476
+  - `chat_wait` :489
+  - `chat_stream` :497
+  - `err` :524
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release, new tasks, a saved ⚑ or next-run.txt; installs after degoog is unused for 10 min and no game runs; sends reports (Issue() puts update problems on the server)

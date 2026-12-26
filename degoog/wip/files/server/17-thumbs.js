@@ -15,6 +15,21 @@ const TH = { idx: null, bytes: 0, fly: new Map(), known: new Map() }; // idx: ha
 const thDir = () => `${DIR}/thumbs`;
 const thHash = (u) => createHash("sha1").update(u).digest("hex");
 const thStat = () => SPDS.th || (SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 });
+// Task 250 (feed: fail 352 of ~1400 downloads, reason unknown): every fail is also counted by why, spd.th.why =
+// {pub: host not public, http: the host refused (h4/h5 = 4xx/5xx), type: not a picture, size: empty or over TH_ONE,
+// net: timeout or no connection}. A fail is never a lost picture: thServe answers null and degoog fetches it itself,
+// and degoog's tile falls back to the original picture when that fails too.
+const thFail = (why) => { const st = thStat(); st.fail++; const w = st.why && typeof st.why === "object" ? st.why : (st.why = {}); w[why] = (w[why] || 0) + 1; return null; };
+// A host that labels a real picture wrong (octet-stream, text/plain, none): its first bytes say what it is
+const thSniff = (b) => {
+  const at = (i, xs) => xs.every((x, j) => b[i + j] === x);
+  if (at(0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (at(0, [0x89, 0x50, 0x4e, 0x47])) return "image/png";
+  if (at(0, [0x47, 0x49, 0x46, 0x38])) return "image/gif";
+  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return "image/webp";
+  if (at(4, [0x66, 0x74, 0x79, 0x70]) && /^avi[fs]$/.test(String.fromCharCode(...b.slice(8, 12)))) return "image/avif";
+  return "";
+};
 const thIndex = () => {
   if (TH.idx) return TH.idx;
   TH.idx = new Map(); TH.bytes = 0;
@@ -47,19 +62,22 @@ const thFetch = (u) => {
     const t0 = Date.now();
     try {
       // audit SB24: thOk only checks the name's shape; a name that resolves to this machine or the home network is refused
-      if (!(await publicUrl(u))) { thStat().fail++; return null; }
+      if (!(await publicUrl(u))) return thFail("pub");
       let o = null; try { o = new URL(u).origin + "/"; } catch {}
       const f = _fetch || fetch;
       const r = await f(u, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", ...(o ? { Referer: o } : {}) }, signal: AbortSignal.timeout(8000), redirect: "follow" });
-      const type = String((r && r.headers && r.headers.get("content-type")) || "").split(";")[0].trim().toLowerCase();
-      if (!r || !r.ok || !TH_EXT[type]) { thStat().fail++; return null; }
+      if (!r || !r.ok) return thFail(r && r.status >= 500 ? "h5" : r && r.status >= 400 ? "h4" : "http");
+      const said = String((r.headers && r.headers.get("content-type")) || "").split(";")[0].trim().toLowerCase();
+      if (said && !TH_EXT[said] && !/^(application\/octet-stream|binary\/octet-stream|text\/plain|image\/.+)$/.test(said)) return thFail("type"); // a page, not a picture
       const data = new Uint8Array(await r.arrayBuffer());
-      if (!data.length || data.length > TH_ONE) { thStat().fail++; return null; }
+      if (!data.length || data.length > TH_ONE) return thFail("size");
+      const type = TH_EXT[said] ? said : thSniff(data);
+      if (!TH_EXT[type]) return thFail("type");
       spdPush(thStat(), "up", Date.now() - t0);
       const ext = TH_EXT[type], idx = thIndex();
       try { fs.writeFileSync(`${thDir()}/${h}.${ext}.tmp`, data); fs.renameSync(`${thDir()}/${h}.${ext}.tmp`, `${thDir()}/${h}.${ext}`); const old = idx.get(h); if (old) TH.bytes -= old.size; idx.set(h, { ext, size: data.length, at: Date.now() }); TH.bytes += data.length; thTrim(); } catch {}
       return { data, type };
-    } catch { thStat().fail++; return null; }
+    } catch { return thFail("net"); }
     finally { TH.fly.delete(h); }
   })();
   TH.fly.set(h, p);
