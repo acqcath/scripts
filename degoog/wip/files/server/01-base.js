@@ -4,6 +4,9 @@ import { createHash, createCipheriv, createDecipheriv, randomBytes, generateKeyP
 import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
+// task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
+export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer } = cardGood.live;
+
 const INFO_HTML =
   `<div class="command-result"><p>Tidies result titles and loads sharper news/video thumbnails on every search page.</p></div>`;
 

@@ -82,7 +82,6 @@ const run = async (q, opts = {}) => {
   win.IntersectionObserver = class { observe() {} unobserve() {} };
   const errors = [];
   win.console.error = (...a) => errors.push(a.join(" "));
-  if (process.env.UFDBG) win.__UFDBG = (...a) => console.log("UF:", ...a);
   win.console.warn = (...a) => errors.push(a.join(" "));
   win.addEventListener("error", (e) => errors.push(String(e.error && e.error.stack || e.message)));
   // Run it against this window's globals (document, location...), not the test runner's. MutationObserver is

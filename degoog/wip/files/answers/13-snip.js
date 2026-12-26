@@ -205,5 +205,8 @@ export const cardUseful = (c, q = "", o = {}) => {
   const glance = !!(c.name && Array.isArray(c.facts) && c.kind !== "info" && !["stk", "wx", "sports"].includes(c.kind));
   const type = glance ? "" : snipTypeOf(c.kind, c);
   if (type && off.includes(type)) return `off ${type}`;
-  const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now); if (W && globalThis.__UFDBG) globalThis.__UFDBG(W, c.name || c.label, q); return W;
+  const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now); return W;
 };
+// The server's copy of these rules (task 240): build.py shares only the names on its list, and cardGood is one of them,
+// so the one gate and the live types' word and answer rules ride along on it (server/01-base.js unpacks them).
+cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer };
