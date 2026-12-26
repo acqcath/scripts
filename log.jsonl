@@ -229,3 +229,4 @@
 {"t":1798258415809,"k":"pc","id":"pc","busy":false,"ver":"v488"}
 {"t":1798258415809,"k":"start","id":"241","h":"686ba36e97","m":"opus"}
 {"t":1798258487955,"k":"end","id":"241","h":"686ba36e97","cost":0.4383,"turns":17,"refused":[],"did":"Nothing changed: there are no results yet from the task 240 exam this task is meant to fix.","more":[],"say":[],"out":"needs","why":"Run this task again once the PC's v488 exam has finished and posted its {\"cx\":...} table on the -stats topic. The status feed shows prog m165 at 0/580 rows, and at 90 s per idle row that is about 14.5 hours of degoog sitting unused.","worked":true,"min":1.2,"est":45}
+{"t":1798258493154,"k":"start","id":"249","h":"0f2a560edc","m":"sonnet"}
