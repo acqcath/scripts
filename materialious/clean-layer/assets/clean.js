@@ -146,7 +146,7 @@
   // Until the first picture there is nothing to seek: add the presses up, then go there from where the video starts.
   const ready = new WeakSet();
   let early = 0, base = 0, page = '';
-  addEventListener('emptied', e => ready.delete(e.target), true);
+  addEventListener('emptied', e => { ready.delete(e.target); if (e.target === get()) want = null; }, true);
   addEventListener('loadeddata', e => {
     const v = e.target; if (v !== get()) return;
     ready.add(v);
@@ -158,7 +158,7 @@
     if (!dir || !(v || /^\/(watch|embed)\//.test(location.pathname)) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || el.closest?.('input, textarea, select, dialog, [role="menu"], [role="listbox"], .volume-control')) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (!v) return;
-    if (ready.has(v)) { jump(v, (v.seeking && want !== null ? want : v.currentTime) + dir * step); show(v, want); return; }
+    if (ready.has(v)) { jump(v, (want ?? v.currentTime) + dir * step); show(v, want); return; }
     const b = document.querySelector('#player-controls .player-slider:not(.volume)');
     if (!early || page !== location.pathname) { early = 0; page = location.pathname; base = +b?.getAttribute('aria-valuenow') || 0; }
     early += dir * step;
