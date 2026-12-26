@@ -111,3 +111,35 @@
   let wait = 0;
   new MutationObserver(() => { wait ||= setTimeout(tick, 100); }).observe(document, { childList: true, subtree: true });
 })();
+
+/* Jumping in a video. The app's arrow keys pause, seek to an already old clock time and resume, so a tap stutters and goes nowhere;
+   its seek bar waits 0.3 s. Arrows jump 5 s like YouTube, and the bar jumps on release. */
+(() => {
+  const step = 5, get = () => document.querySelector('#player-container video');
+  const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+  let want = null, at = 0;
+  const jump = (v, t) => {
+    want = Math.max(0, Math.min(t, (v.duration || Infinity) - 0.1));
+    if (!v.dataset.jump) {
+      v.dataset.jump = 1;
+      // One seek at a time: while a key is held, the newest target goes out when the last seek lands.
+      v.addEventListener('seeked', () => { if (want !== null && Math.abs(clock.get.call(v) - want) > 0.5) clock.set.call(v, want); else want = null; });
+      // The app repeats a seek bar jump 0.3 s later, which would play that moment twice.
+      Object.defineProperty(v, 'currentTime', { configurable: true, get() { return clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - clock.get.call(v)) < 1.5) return; clock.set.call(v, x); } });
+    }
+    if (!v.seeking) clock.set.call(v, want);
+  };
+  addEventListener('keydown', e => {
+    const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = dir && get(), el = e.target;
+    if (!v || !v.readyState || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || el.closest?.('input, textarea, select, dialog, [role="menu"], [role="listbox"], .volume-control')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    jump(v, (want ?? v.currentTime) + dir * step);
+    v.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // shows the controls, so the new place is visible
+  }, true);
+  let bar = null;
+  addEventListener('pointerdown', e => { const b = e.target.closest?.('.player-slider'); bar = b && !b.closest('.volume-control') ? b : null; }, true);
+  addEventListener('pointerup', () => {
+    const v = bar && get(), b = bar; bar = null;
+    if (v) requestAnimationFrame(() => { const t = +b.querySelector('[role="slider"]')?.getAttribute('aria-valuenow'); if (t >= 0) { at = performance.now(); jump(v, t); } });
+  }, true);
+})();
