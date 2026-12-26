@@ -40,3 +40,12 @@
 - Theme: clean.js sets the app's own `advancedTheming` once per browser (flag `clean-theme`) and adds Dark Reader's official opt-out tag. Tested with empty storage, an existing user, and a theme changed later (it stays); phone search has no sideways overflow. PUBLIC_DEFAULT_SETTINGS alone can't do it: it only reaches new browsers.
 - Embeds on other sites blank in Zen: SOLVED 2026-12-25, seen playing on Know Your Meme. Cause: Firefox local network access (on with Strict protection; counts Tailscale's 100.64/10 and fc00::/7 as private). Fix, per computer: about:config `network.lna.skip-domains` = `libre.tigon-cat.ts.net` (done on the PC, not on the Mac). The uBlock exception did not help.
 - Embedded player filled only 80% of its frame: clean.css makes it fill (tested 732x412 and 340x191; the normal watch page is unaffected).
+
+## Speed layer (2026-12-26, built and tested off the PC; not yet seen on it)
+- The app image holds ready-made .br/.gz copies of its code; nginx hid them by clearing Accept-Encoding everywhere. Now only pages lose that header (sub_filter needs plain text). inter.ttf (854 KB) had no cache time: 30 days now.
+- clean.js loads before the app instead of deferred, so a first visit sets backend and theme with no reload.
+- Early playback token (on trial): clean.js asks /api/poToken for the video when the page or its /player request starts, and hands it over when the app asks. Any failure falls back to the app's own request. Not tested with a real video.
+- Measured on real 1.19.19 with empty storage, 20 Mbit/40 ms, YouTube unreachable: embed 6638 KB, 2 loads, 4.3 s -> 1992 KB, 1 load, 1.9 s. Watch page 9960 KB, 6.0 s -> 2877 KB, 2.5 s (time until the network is quiet, not until playing).
+
+## Testing without the PC
+- Build the same version: clone Materialious/Materialious at its tag, node 24 (npm i node@24), PUBLIC_BUILD_WITH_BACKEND=true, npm ci --engine-strict=false --legacy-peer-deps, npm run build (~30 s), node build. Put nginx in front with the name and resolver swapped for 127.0.0.1:3000. YouTube is not reachable there, so playback and full pages still need the PC.
