@@ -3,7 +3,7 @@
 Goal (Alex, 2026-12-25): "i wanna elminate all ossoible forsm in any wya imagineable and reduce ... clean everything only to the things i actually use and still want on my pc andn know about". All leftovers and bloat, every project and the whole PC, not just Materialious.
 
 ## Next
-1. Alex runs the look (read-only, changes nothing) on the PC and pastes the result:
+1. Alex runs the look (read-only, changes nothing) on the PC and pastes the result (a file, pc-look.txt; the first text paste, 2026-12-26, was cut off partway through step 1, so 2-9 are still unseen). The removal command also deletes %TEMP%\pc-look.txt. Never put the result in this public repo:
    `irm https://api.github.com/repos/acqcath/scripts/contents/cleanup/look.ps1 -Headers @{Accept='application/vnd.github.raw'} | iex`
 2. Compare it with memory (pc-apps, hotkeys, tech-setup, browser-setup, degoog, materialious): in use / leftover / unknown.
 3. Decide everything that is clear. Ask only about things only he can know, as one tappable card.
@@ -12,6 +12,7 @@ Goal (Alex, 2026-12-25): "i wanna elminate all ossoible forsm in any wya imagine
 6. When all is done, delete this folder (and its /areas/cleanup.md in memory).
 
 ## Known leftovers
+- PC: .NET SDK 8 is needed (icloud-app/install.ps1 builds with it): keep.
 - PC: podman image `localhost/materialious-warp-gateway` (unused; `Gateway` in materialious.json is still used as a network name). `localhost/materialious-full:known-good` is the updater's rollback image: keep. Containers mat-warp-test* remove themselves 2 h after 2026-12-25 11:34 PM ET.
 - PC: Materialious\clean-layer\nginx-backups and serve-backups (ChatGPT's old config copies).
 - Zen: the uBlock line `@@||libre.tigon-cat.ts.net:8444^$image,subdocument` in My filters did not help. Not confirmed removed.

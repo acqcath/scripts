@@ -33,6 +33,10 @@
   $o.Add('hosts:'); Add2 (Get-Content "$env:SystemRoot\System32\drivers\etc\hosts" | Where-Object { $_ -match '^\s*[^#\s]' })
   $o.Add('own firewall rules:'); Add2 (Get-NetFirewallRule | Where-Object { -not $_.Group -and $_.Enabled -eq 'True' } | ForEach-Object { "$($_.Direction) $($_.Action) $($_.DisplayName)" } | Sort-Object -Unique)
   $o.Add('tailscale serve:'); Add2 (tailscale serve status)
-  $o -join "`r`n" | Set-Clipboard
-  Write-Host ">>> DONE: $($o.Count) lines copied, paste it now <<<" -ForegroundColor Black -BackgroundColor Green; [console]::beep()
+  $f = Join-Path $env:TEMP 'pc-look.txt'
+  [IO.File]::WriteAllLines($f, $o)
+  # a file, not text: the long text paste arrived cut off (2026-12-26)
+  if ($PSVersionTable.PSVersion.Major -le 5) { Set-Clipboard -Path $f }
+  explorer.exe "/select,$f"
+  Write-Host ">>> DONE: $($o.Count) lines in pc-look.txt: paste it now (or drag it from the window) <<<" -ForegroundColor Black -BackgroundColor Green; [console]::beep()
 }
