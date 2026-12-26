@@ -12,3 +12,10 @@
 - Tab names (2026-12-26): "make it show the name f the thing not just materialous like always". Built: channel, playlist, search and page names.
 - Arrow keys (2026-12-26): "whenever i arrow key back it pauses twiceit has this weird rubbberband kinda lag. fix all bugs just in gneral make sure everythig runs somooth ly and as fast as posisble". Built: 5 s jumps like YouTube, no pause; the seek bar jumps once, on release.
 - Way of working (2026-12-26): don't end on "say go": the next task just starts.
+
+## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
+He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
+- In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
+- Already there another way: no side menu while watching (the app's wide mode); bare player controls; comments without an inner scroll box.
+- Still to talk about: "Up next" beside the video in wide mode; playback speed as a slider in the player bar; one player menu for quality, captions, picture in picture and loop; hiding sleep timer, share and save entirely.
+- Out: click the channel name to subscribe and the like buttons (both were fake, saved only in the browser); hidden like counts on comments.
