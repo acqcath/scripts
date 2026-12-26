@@ -12,6 +12,7 @@
 - Tab names (2026-12-26): "make it show the name f the thing not just materialous like always". Built: channel, playlist, search and page names.
 - Arrow keys (2026-12-26): "whenever i arrow key back it pauses twiceit has this weird rubbberband kinda lag. fix all bugs just in gneral make sure everythig runs somooth ly and as fast as posisble". Built: 5 s jumps like YouTube, no pause; the seek bar jumps once, on release.
 - Way of working (2026-12-26): don't end on "say go": the next task just starts.
+- Seek bar with arrow keys (2026-12-26): "works great. however progress on the thing should show while doing arrow keys. look at hwo youtube does it then do it better". Built: dot and clock move on the key press (before the video lands), the total of the run ("+15 s") sits above the dot, controls leave 1 s after the last key instead of 5.
 
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".

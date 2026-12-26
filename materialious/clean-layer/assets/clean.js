@@ -117,7 +117,7 @@
 (() => {
   const step = 5, get = () => document.querySelector('#player-container video');
   const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
-  let want = null, at = 0, sent = 0, timer = 0;
+  let want = null, at = 0, sent = 0, timer = 0, drawn = null;
   // While a key is held, seeks go out at most every 0.2 s or when the last one lands, always to the newest target.
   const send = v => {
     clearTimeout(timer);
@@ -132,7 +132,7 @@
       v.dataset.jump = 1;
       v.addEventListener('seeked', () => { if (want !== null && Math.abs(clock.get.call(v) - want) > 0.5) send(v); else want = null; });
       // The app repeats a seek bar jump 0.3 s later, which would play that moment twice. Its other seeks replace ours.
-      Object.defineProperty(v, 'currentTime', { configurable: true, get() { return clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - (want ?? clock.get.call(v))) < 1.5) return; want = null; clock.set.call(v, x); } });
+      Object.defineProperty(v, 'currentTime', { configurable: true, get() { return drawn ?? clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - (want ?? clock.get.call(v))) < 1.5) return; want = null; clock.set.call(v, x); } });
     }
     send(v);
   };
@@ -140,9 +140,32 @@
     const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = dir && get(), el = e.target;
     if (!v || !v.readyState || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || el.closest?.('input, textarea, select, dialog, [role="menu"], [role="listbox"], .volume-control')) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    jump(v, (v.seeking && want !== null ? want : v.currentTime) + dir * step);
-    v.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // shows the controls, so the new place is visible
+    const from = v.seeking && want !== null ? want : v.currentTime;
+    jump(v, from + dir * step);
+    show(v, want, want - from);
   }, true);
+  // The app redraws its bar only when a seek has landed. Draw the target on the key press: dot, clock, and the total of this run of taps at the dot.
+  let total = 0, last = 0, moved = 0, hide = 0;
+  const show = (v, to, by) => {
+    const now = performance.now(), box = v.closest('#player-container'), bar = box.querySelector('#player-controls .player-slider:not(.volume)');
+    total = now - last < 1000 ? total + by : by; last = now;
+    v.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // the app shows its controls
+    drawn = to; v.dispatchEvent(new Event('timeupdate')); drawn = null;
+    if (bar) {
+      const tip = bar.querySelector('.jump') || bar.appendChild(Object.assign(document.createElement('div'), { className: 'jump' })), n = Math.round(total);
+      tip.textContent = (n < 0 ? '\u2212' : '+') + Math.abs(n) + ' s';
+      tip.style.setProperty('--at', to / v.duration * 100 + '%');
+      tip.classList.add('on');
+    }
+    clearTimeout(hide);
+    hide = setTimeout(() => {
+      bar?.querySelector('.jump')?.classList.remove('on');
+      if (moved < last && !v.paused) box.dispatchEvent(new MouseEvent('mouseleave')); // keys only: don't leave the controls up for 5 s
+    }, 1000);
+  };
+  addEventListener('mousemove', e => { if (e.isTrusted) moved = performance.now(); }, { capture: true, passive: true });
+  // While a jump is on its way the video still reports older places; they would pull the dot back.
+  addEventListener('timeupdate', e => { if (e.isTrusted && want !== null && e.target === get()) e.stopImmediatePropagation(); }, true);
   let bar = null;
   addEventListener('pointerdown', e => { const b = e.target.closest?.('.player-slider'); bar = b && !b.closest('.volume-control') ? b : null; }, true);
   addEventListener('pointerup', () => {
