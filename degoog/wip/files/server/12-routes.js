@@ -202,16 +202,8 @@ export const routes = [
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
-      const seen = new Set([norm(q), norm(fix || q)]);
-      // Several suggestions that are the same search plus a different place ("... in hull", "... in surin") are a
-      // list of other people's towns, not related searches: that whole group goes ("near me" stays)
-      const all = (await suggestions(fix || q)).map(norm).filter((x) => x && !seen.has(x) && seen.add(x));
-      const placeKey = (x) => { const m = /^(.+?) (in|at|near|from) (\S+(?: \S+){0,2})$/.exec(x); return m && m[3] !== "me" ? `${m[1]} ${m[2]}` : null; };
-      const groups = new Map();
-      for (const x of all) { const k = placeKey(x); if (k) groups.set(k, (groups.get(k) || 0) + 1); }
-      const related = all.filter((x) => { const k = placeKey(x); return (!k || groups.get(k) < 2) && relKeep(fix || q, x); }).slice(0, 8);
-      if (u.searchParams.get("w") && !probeKind(q)) { if (related.length) REL.n++; if (u.searchParams.get("rel")) REL.click++; ctrSave(); }
-      return jsonOut({ fix, words, dym, via, related });
+      // task 250: no related searches any more (the row was cut in v229; 1460 sent, 0 tapped): no suggestions fetch here
+      return jsonOut({ fix, words, dym, via });
     },
   },
   {

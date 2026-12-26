@@ -445,10 +445,19 @@ const engAdd = (timings) => {
   // An engine starting or stopping to answer is news: the status feed gets it now, not at the next 6-hourly post
   if (engFailing() !== before) globalThis.__ctStatusSoon?.();
 };
+// task 250: kept with the saved counters (server/16 ctrSnap), so the last 50 answers survive an install (a release every
+// ~10 min had kept n at a handful: "always empty" could never be confirmed)
+export const engSnap = () => Object.fromEntries(ENG);
+export const engPut = (j) => {
+  if (!j || typeof j !== "object") return;
+  for (const [n, a] of Object.entries(j)) if (Array.isArray(a) && !ENG.has(n)) ENG.set(String(n).slice(0, 80), a.filter((x) => x && typeof x === "object").slice(-50).map((x) => ({ ok: !!x.ok, ms: +x.ms || 0, why: String(x.why || "").slice(0, 80) })));
+};
 export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) => [n, {
   n: a.length,
   empty: a.filter((x) => !x.ok).length,
   ms: median(a.filter((x) => x.ok).map((x) => x.ms)),
+  // task 250: the wait each engine costs a search, timeouts and empty answers included (ms above is answers only)
+  p90: Math.round(quantile(a.map((x) => x.ms), 0.9) || 0),
   ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
 }]));
 const ctResults = async (result, query, params, judge = query) => {

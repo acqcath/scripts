@@ -1765,3 +1765,21 @@ test("page task 231: a card without its own icon takes the site's icon from anot
   expect(cards.length).toBeGreaterThan(1);
   for (const c of cards) expect(c.querySelector("img.ct-fav")?.getAttribute("src")).toBe("https://degoog.local/proxy/fav-yt.png");
 });
+
+// task 250 (feed: Forums PC load p90 66.5 s while its first/net p90 were 2.2 s): a page that sat hidden (opened in a
+// background tab, restored) counted that idle time as the load; only a page that stayed in view reports it
+test("speed: load is reported only for a page that stayed in view", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Zorbel quandry thread ${i}`, url: `https://forum${i}.example/t/${i}`, snippet: "zorbel quandry talk", sources: ["bing"] }));
+  const spdOf = async (pre) => {
+    const calls = [];
+    await run("zorbel quandry", { res, type: "forums", engines: 20, calls, pre });
+    await until(() => calls.some((c) => c.route === "spd"));
+    const c = calls.find((x) => x.route === "spd");
+    return c ? JSON.parse(c.params.get("__body") || "{}") : null;
+  };
+  const shown = await spdOf();
+  expect(typeof shown.load).toBe("number");
+  const hidden = await spdOf((win, doc) => Object.defineProperty(doc, "visibilityState", { configurable: true, get: () => "hidden" }));
+  expect(hidden.ty).toBe("forums");
+  expect(hidden.load).toBe(null);
+});

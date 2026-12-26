@@ -941,12 +941,16 @@ test("server: engine health counts which engines answered, and why one didn't", 
   await run({ name: "startpage", time: 500, resultCount: 10, status: "ok" });
   await run({ name: "startpage", time: 2000, resultCount: 0, status: "error", errorReason: "captcha" });
   const e = srv.engStatus();
-  expect(e.bing).toEqual({ n: 2, empty: 0, ms: 600 });
-  expect(e.startpage).toEqual({ n: 2, empty: 1, ms: 500, why: "captcha" });
+  expect(e.bing).toEqual({ n: 2, empty: 0, ms: 600, p90: 600 });
+  expect(e.startpage).toEqual({ n: 2, empty: 1, ms: 500, p90: 2000, why: "captcha" }); // task 250: p90 counts the failed wait too
   expect(posted).toBe(1); // Startpage starting to fail is posted at once
   await run({ name: "startpage", time: 2000, resultCount: 0, status: "error", errorReason: "captcha" });
   expect(posted).toBe(1); // still failing: nothing new to post
   globalThis.__ctStatusSoon = was;
+  // task 250: kept with the saved counters, so an install doesn't start every engine at n 0
+  expect(srv.ctrSnap().eng.startpage.length).toBe(3);
+  srv.engPut({ "Slow Papers": [{ ok: false, ms: 5000, why: "Engine timeout" }, { ok: true, ms: 4400 }] });
+  expect(srv.engStatus()["Slow Papers"]).toMatchObject({ n: 2, empty: 1, p90: 5000, why: "Engine timeout" });
 });
 
 // v153: Google's (Startpage's) order leads; agreement between engines never beats it; site rules and pictures still win
@@ -1585,14 +1589,16 @@ test("v189: what you meant is read from the results; niche words the results use
   expect(res3.ctMeant).toBe(undefined);
 });
 
-import { relKeep, REL } from "../files/index.js";
-test("v210: related searches keep only suggestions that share a word with the search; counters exist", () => {
-  expect(relKeep("something borrowed blooms", "zayah")).toBe(false);
-  expect(relKeep("something borrowed blooms", "nina")).toBe(false);
-  expect(relKeep("something borrowed blooms", "something borrowed blooms coupon")).toBe(true);
-  expect(relKeep("ecoflow river3", "ecoflow river 3 plus")).toBe(true);
-  expect(relKeep("python", "pythons snake")).toBe(true);
-  expect(REL).toEqual({ n: 0, click: 0 });
+// task 250: the Related searches row was cut in v229; /fix no longer fetches or sends related searches
+test("task 250: /fix sends no related searches and keeps no related counter", async () => {
+  const srv = await import("../files/index.js");
+  srv._typoSug((q) => [q, `${q} history`, `${q} tips`, `${q} near me`]);
+  try {
+    const j = await (await srv.routes.find((x) => x.path === "/fix").handler(new Request("http://l/fix?q=zorbel%20quandry&w=1"))).json();
+    expect("related" in j).toBe(false);
+    expect("REL" in srv).toBe(false);
+    expect("rel" in srv.ctrSnap()).toBe(false);
+  } finally { srv._typoSug(null); }
 });
 
 // v216 (NEXT task 17): the server drops dictionary pages on every tab unless the search asks about the word

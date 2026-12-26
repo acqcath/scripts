@@ -38,7 +38,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/server.test.js :: leadScore bounds Prefer` `test/replay.test.js :: every row's wanted result leads in the server's order` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run`
 - Gap: none
 
-### 5. Typo fixing, related searches, People also ask
+### 5. Typo fixing, People also ask (no related searches: cut v229, its fetch task 250)
 - Does: fixes a misspelled search without Google (sound-alikes, run-together words, real-word errors, Google's own correction as signal) and shows "what you meant" read from the results.
 - Always true: "Search instead" keeps your words and is never overridden; niche words the results use stay; Google's correction counts only when the results back it.
 - Where: `files/server/07-typo.js :: ` `files/server/11-rank.js :: fixWith`
