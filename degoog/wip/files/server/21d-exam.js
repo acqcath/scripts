@@ -318,8 +318,8 @@ beef stroganoff|stroganoff
 shakshuka|shakshuka/shakshouka
 classic lasagna|lasagna/lasagne
 tiramisu|tiramisu
-chocolate chip cookies recipe|chocolate chip
-guacamole recipe|guacamole
+chocolate chip cookies|chocolate chip
+guacamole|guacamole
 -banana bread scented candle
 -lasagna pan size
 -bread maker
@@ -360,8 +360,8 @@ excalidraw|excalidraw
 llama.cpp|llama cpp
 pi-hole|pi hole
 yt-dlp|yt dlp
-home assistant github|home assistant
-vscode github|vscode
+jellyfin|jellyfin
+syncthing|syncthing
 -flask water bottle
 -dock worker salary
 -react to a bee sting
@@ -381,7 +381,7 @@ left-pad|left pad
 python requests library|requests
 date-fns|date fns
 scikit-learn|scikit
-npm install express|express
+axios|axios
 pip install numpy|numpy
 -express shipping
 -moment of inertia

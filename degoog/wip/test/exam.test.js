@@ -49,7 +49,7 @@ test("exam: right, sent to the AI and wrong cards counted; a wrong show turns th
   expect(Object.keys(m.ms)).toEqual(["song", "product"]); expect(typeof m.ms.song).toBe("number");
   expect(S.progStatus(2000).m165).toBeUndefined();
   // on the card data, for the page; a kind that shows rarely but right stays on
-  expect(S.cxSend({ kp: 1 })).toMatchObject({ kp: 1, off: ["song"] }); expect(typeof S.cxSend({ kp: 1 }).at).toBe("number"); // task 240: + when it was sent expect(S.cxSend(null)).toBe(null);
+  expect(S.cxSend({ kp: 1 })).toMatchObject({ kp: 1, off: ["song"] }); expect(typeof S.cxSend({ kp: 1 }).at).toBe("number"); expect(S.cxSend(null)).toBe(null); // task 240: + when it was sent
   expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null, { off: S.cxOff() })).toBe(null);
   expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null)).toMatchObject({ kind: "song" });
   // restart
@@ -60,7 +60,7 @@ test("exam: right, sent to the AI and wrong cards counted; a wrong show turns th
   now += 3600e3; await S.cxRun(() => now); expect(asked).toEqual([]);
   now += 20 * 3600e3; await S.cxRun(() => now); expect(asked).toEqual(["glass rivers", "paper moons song", "glass repair"]);
   expect(S.cxOff()).toEqual([]);
-  expect(S.cxSend({ kp: 1 })).toEqual({ kp: 1 });
+  expect(S.cxSend({ kp: 1 })).toEqual({ kp: 1, at: expect.any(Number) }); expect(S.cxSend({ kp: 1, at: 5 })).toEqual({ kp: 1, at: 5 });
   now += 7 * 86400e3; asked = []; await S.cxRun(() => now); expect(asked.length).toBe(7);
 });
 
