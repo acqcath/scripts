@@ -1,2 +1,15 @@
 /* Embedded player (/embed/ID): the app caps it at 80% of the frame's height, which left empty edges and cut off its controls. */
 body > div > #player-container { width: 100vw !important; height: 100dvh !important; max-width: none !important; max-height: none !important; aspect-ratio: auto !important; }
+
+/* Player controls everywhere: bare icons on a soft fade and a thin seek bar, instead of filled boxes over the video. */
+#player-top-controls { background: linear-gradient(#0009, transparent) !important; }
+#player-controls { background: linear-gradient(transparent, #000b) !important; }
+#player-top-controls > button, #mobile-time > p:last-child { display: none !important; } /* "hide controls" and the clock */
+#player-top-controls .chip, #player-controls .chip, #player-controls > nav > nav > button, #player-controls .volume-control { background: none !important; box-shadow: none !important; border: 0 !important; color: #fff !important; text-shadow: 0 1px 3px #000c; }
+#player-top-controls .player-title { margin-inline-start: 0 !important; padding-inline: 4px !important; }
+#player-controls > nav > nav > button { box-sizing: border-box !important; flex: 0 0 40px !important; inline-size: 40px !important; min-inline-size: 0 !important; padding: 0 !important; margin: 0 2px !important; }
+#player-controls .player-slider .track { height: 4px !important; top: 7px; border-radius: 2px; background: #fff4 !important; }
+#player-controls .player-slider .range { height: 4px !important; border-radius: 2px; }
+#player-controls .player-slider [id^='thumb-melt'] { width: 12px !important; height: 12px !important; border-radius: 50% !important; top: 2px !important; }
+#player-controls .buffered-bar { height: 4px !important; background: #fff !important; }
+#player-controls .chapter-marker { height: 4px !important; }
