@@ -54,3 +54,100 @@
     return real.apply(window, arguments);
   };
 })();
+
+/* Comments and tab names. */
+(() => {
+  const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
+  // The app reads "78K" as 78. Give it whole numbers, and YouTube's exact comment total, which is in the same answer.
+  const whole = s => { const m = s.match(/^([\d.]+)([KMB])$/); return m ? String(Math.round(m[1] * { K: 1e3, M: 1e6, B: 1e9 }[m[2]])) : s; };
+  const fix = t => {
+    const total = t.match(/"commentsHeaderRenderer":\{"countText":\{"runs":\[\{"text":"([\d,]+)"/);
+    if (total) t = t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]);
+    return t.replace(/("(?:likeCountLiked|likeCountNotliked|replyCount)":")([\d.]+[KMB])"/g, (_, a, n) => a + whole(n) + '"');
+  };
+  // Like YouTube: comments are fetched at the first scroll, or at once if their place is already on screen.
+  let done = '';
+  const wanted = path => new Promise((go, stop) => {
+    const i = setInterval(() => {
+      if (location.pathname !== path) { clearInterval(i); stop(new DOMException('Left the page', 'AbortError')); return; }
+      const box = $('main article[aria-busy="true"]');
+      if ($('main.root')?.scrollTop > 0 || (box && box.getBoundingClientRect().top < innerHeight)) { clearInterval(i); done = path; go(); }
+    }, 100);
+  });
+  const real = window.fetch;
+  window.fetch = async function (u, o) {
+    const b = typeof o?.body === 'string' ? o.body : '';
+    if (!watch() || !String(u?.url || u).includes('youtubei%2Fv1%2Fnext') || !b.includes('"continuation"') || b.includes('"videoId"')) return real.apply(window, arguments);
+    if (done !== location.pathname) await wanted(location.pathname);
+    const r = await real.apply(window, arguments);
+    return r.ok ? new Response(fix(await r.text()), { status: r.status, headers: { 'content-type': 'application/json' } }) : r;
+  };
+  // The next comments load before the end of the list is reached. A failed load leaves the app's own button.
+  let list, count;
+  const more = () => {
+    const b = watch() && $('.comment-list > button');
+    if (!b || b.getBoundingClientRect().top > innerHeight * 2.5) return;
+    const l = b.parentElement, n = l.childElementCount;
+    if (l === list && n === count) return;
+    list = l; count = n; b.click();
+  };
+  addEventListener('scroll', more, { capture: true, passive: true });
+  // Tab names: the app names only its video pages.
+  const names = { '': 'Home', channel: () => $('main .author-text .bold')?.textContent.trim(), playlist: () => $('main h3')?.textContent.trim(), search: q => q, hashtag: q => '#' + q };
+  const name = () => {
+    const [a, b = ''] = location.pathname.slice(1).split('/').map(decodeURIComponent);
+    if (/^(watch|embed|tv)$/.test(a)) return;
+    const n = a in names ? names[a] : a[0].toUpperCase() + a.slice(1), t = typeof n === 'function' ? n(b) : n;
+    if (t && document.title !== t) document.title = t;
+  };
+  const tick = () => {
+    wait = 0; more(); name();
+    // 78000 is YouTube's rounded 78K, so show it that way.
+    document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
+      p.dataset.short = 1; const x = p.lastChild, n = +x.data?.replace(/\D/g, '');
+      if (n >= 1e3) x.data = ' ' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+    });
+  };
+  let wait = 0;
+  new MutationObserver(() => { wait ||= setTimeout(tick, 100); }).observe(document, { childList: true, subtree: true });
+})();
+
+/* Jumping in a video. The app's arrow keys pause, seek to an already old clock time and resume, so a tap stutters and goes nowhere;
+   its seek bar waits 0.3 s. Arrows jump 5 s like YouTube, and the bar jumps on release. */
+(() => {
+  const step = 5, get = () => document.querySelector('#player-container video');
+  const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+  let want = null, at = 0, sent = 0, timer = 0;
+  // While a key is held, seeks go out at most every 0.2 s or when the last one lands, always to the newest target.
+  const send = v => {
+    clearTimeout(timer);
+    if (want === null) return;
+    const left = sent + 200 - performance.now();
+    if (v.seeking && left > 0) { timer = setTimeout(send, left, v); return; }
+    if (Math.abs(clock.get.call(v) - want) > 0.5 || !v.seeking) { sent = performance.now(); clock.set.call(v, want); }
+  };
+  const jump = (v, t) => {
+    want = Math.max(0, Math.min(t, (v.duration || Infinity) - 0.1));
+    if (!v.dataset.jump) {
+      v.dataset.jump = 1;
+      v.addEventListener('seeked', () => { if (want !== null && Math.abs(clock.get.call(v) - want) > 0.5) send(v); else want = null; });
+      // The app repeats a seek bar jump 0.3 s later, which would play that moment twice. Its other seeks replace ours.
+      Object.defineProperty(v, 'currentTime', { configurable: true, get() { return clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - (want ?? clock.get.call(v))) < 1.5) return; want = null; clock.set.call(v, x); } });
+    }
+    send(v);
+  };
+  addEventListener('keydown', e => {
+    const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = dir && get(), el = e.target;
+    if (!v || !v.readyState || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || el.closest?.('input, textarea, select, dialog, [role="menu"], [role="listbox"], .volume-control')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    jump(v, (v.seeking && want !== null ? want : v.currentTime) + dir * step);
+    v.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // shows the controls, so the new place is visible
+  }, true);
+  let bar = null;
+  addEventListener('pointerdown', e => { const b = e.target.closest?.('.player-slider'); bar = b && !b.closest('.volume-control') ? b : null; }, true);
+  addEventListener('pointerup', () => {
+    const v = bar && get(), b = bar; bar = null;
+    const t = v ? +b.getAttribute('aria-valuenow') : NaN;
+    if (t >= 0) { at = performance.now(); sent = 0; jump(v, t); }
+  }, true);
+})();

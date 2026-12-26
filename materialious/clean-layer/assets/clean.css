@@ -13,3 +13,6 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 #player-controls .player-slider [id^='thumb-melt'] { width: 12px !important; height: 12px !important; border-radius: 50% !important; top: 2px !important; }
 #player-controls .buffered-bar { height: 4px !important; background: #fff !important; }
 #player-controls .chapter-marker { height: 4px !important; }
+
+/* Comments flow with the page instead of scrolling inside a 600 px box; clean.js loads more on the way down. */
+.comment-list { max-height: none !important; overflow: visible !important; }

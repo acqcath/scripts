@@ -14,6 +14,6 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 7. His complaints and ideas go into Tasks below the same turn, in his words; done = removed here, decision in SPEC.md.
 
 ## Tasks (best first)
-1. BUG, stock app too (:3010 and :3011, 1.19.19): /watch/aqz-KE-bpKQ?time=75 hangs forever (seeking, nothing buffered, no error), and so does resuming it at its saved spot; time=0 plays, and dQw4w9WgXcQ?time=60 plays. Find how common it is (a few videos, a few positions, spaced out), then a fix in clean.js or an upstream issue.
+1. DESIGN, his pick pending: the description without a box (picture shown 2026-12-26). Then comments and chapters the same way.
 2. UI: go through home, subscriptions, search, watch, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders, big rounded buttons under the video), then one before/after picture of the whole set.
 3. UI: TikTok boxes on other sites say "Player error" in his Zen. That is TikTok's player, not ours. Only look if he brings it up.
