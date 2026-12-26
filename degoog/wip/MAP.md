@@ -779,24 +779,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `egStatus` :20
   - `egRun` :25
 
-## server/15-rk.js (98 lines)
-  - `rkNew` :23
-  - `rkKey` :27
-  - `rkWiki` :28
-  - `rkHost` :29
-  - `rkK` :30
-  - `rkFix` :32
-  - `rkNorm` :33
-  - `rkTarget` :35
-  - `engOrder` :52
-  - `top3` :53
-  - `rkPre` :55
-  - `rkAdd` :57
-  - `rkPage` :80
-  - `rkSum` :96
-  - `rkStatus` :97
+## server/15-rk.js (119 lines)
+  - `rkNew` :28
+  - `rkKey` :32
+  - `rkWiki` :33
+  - `rkHost` :34
+  - `rkK` :35
+  - `rkFix` :37
+  - `rkNorm` :38
+  - `rkTarget` :40
+  - `engOrder` :57
+  - `top3` :58
+  - `rkPre` :60
+  - `rkAdd` :62
+  - `rkBoxOf` :95
+  - `rkPage` :96
+  - `rkSum` :117
+  - `rkStatus` :118
 
-## server/16-probe.js (153 lines)
+## server/16-probe.js (154 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -805,22 +806,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ctrSnap` :32
   - `ctrPut` :33
   - `ctrApply` :34
-  - `ctrWrite` :47
-  - `ctrSave` :49
-  - `ctrLoad` :50
-  - `prSleep` :53
-  - `prIdle` :54
-  - `measTypo` :83
-  - `measHash` :92
-  - `measNew` :93
-  - `_measReset` :95
-  - `measPut` :96
-  - `measSearch` :97
-  - `measRun` :102
-  - `measStatus` :119
-  - `probeKick` :125
-  - `progStatus` :133
-  - `probeStatus` :152
+  - `ctrWrite` :48
+  - `ctrSave` :50
+  - `ctrLoad` :51
+  - `prSleep` :54
+  - `prIdle` :55
+  - `measTypo` :84
+  - `measHash` :93
+  - `measNew` :94
+  - `_measReset` :96
+  - `measPut` :97
+  - `measSearch` :98
+  - `measRun` :103
+  - `measStatus` :120
+  - `probeKick` :126
+  - `progStatus` :134
+  - `probeStatus` :153
 
 ## server/17-thumbs.js (106 lines)
   - `thDir` :15
@@ -1281,7 +1282,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `thumbLoad` :404
   - `noUsage` :416
 
-## page/08-blocks.js (508 lines)
+## page/08-blocks.js (510 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
@@ -1310,9 +1311,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fmtNow` :226
   - `isBox` :227
   - `placeAt` :228
-  - `rkSlots` :246
-  - `rkReport` :256
-  - `groups` :269
+  - `rkBox` :247
+  - `rkSlots` :248
+  - `rkReport` :258
+  - `groups` :271
 
 ## page/09a-ai-spot.js (47 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2

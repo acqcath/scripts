@@ -243,13 +243,15 @@ const placeAt = (worth, share, fmt = fmtNow()) => {
 // Once per Web search, 5 s after its first pass (boxes placed, folds done): the first 10 things in the list top to
 // bottom, a result as [its address], a box as ["box", its addresses...]. Page 1 only (endless scroll adds below).
 let RKS = "";
+// task 248: which kind of box (server RKB names)
+const rkBox = (el) => { const c = el.classList; return c.contains("ct-forum") ? "forum" : c.contains("ct-video") ? "video" : c.contains("ct-news") ? "news" : c.contains("ct-paper") ? "paper" : c.contains("ct-site") ? "site" : c.contains("ct-sl") ? "sl" : el.id === "ct-qa" ? "paa" : c.contains("ct-kp") ? "kp" : c.contains("ct-grp") ? "fold" : "other"; };
 const rkSlots = (list) => {
   const out = [];
   for (const el of list.children) {
     if (out.length >= 10) break;
     if (el.style && el.style.display === "none") continue;
     if (el.classList.contains("result-item")) { if (shown(el)) { const a = el.querySelector("a.result-title"); if (a) out.push([a.href]); } continue; }
-    if (isBox(el) || el.classList.contains("ct-grp") || el.classList.contains("ct-sl")) out.push(["box", ...[...el.querySelectorAll("a[href^='http']")].slice(0, 11).map((a) => a.href)]);
+    if (isBox(el) || el.classList.contains("ct-grp") || el.classList.contains("ct-sl")) out.push(["box:" + rkBox(el), ...[...el.querySelectorAll("a[href^='http']")].slice(0, 11).map((a) => a.href)]);
   }
   return out;
 };
