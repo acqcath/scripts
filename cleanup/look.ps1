@@ -2,7 +2,7 @@
   $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'SilentlyContinue'
   $o = New-Object System.Collections.Generic.List[string]
   function H($t) { $o.Add("## $t"); Write-Host $t }
-  function Add2($x) { foreach ($l in @($x)) { $s = "$l".Trim(); if ($s) { if ($s.Length -gt 170) { $s = $s.Substring(0, 170) }; $o.Add($s) } } }
+  function Add2($x) { foreach ($l in @($x)) { $s = ("$l" -replace "`0", '').Trim(); if ($s) { if ($s.Length -gt 170) { $s = $s.Substring(0, 170) }; $o.Add($s) } } }
   function Dirs($p, $skip) { Get-ChildItem -LiteralPath $p -Force | Where-Object { $_.Name -notmatch $skip } | ForEach-Object { "$($_.LastWriteTime.ToString('yyyy-MM-dd')) $(if ($_.PSIsContainer) { '[d]' } else { [math]::Round($_.Length/1KB).ToString() + 'k' }) $($_.Name)" } }
   Write-Host 'read-only look at your PC, nothing is changed (~1 min)'
   H '[1/9] installed apps'
@@ -35,7 +35,7 @@
   $o.Add('tailscale serve:'); Add2 (tailscale serve status)
   $f = Join-Path $env:TEMP 'pc-look.txt'
   [IO.File]::WriteAllLines($f, $o)
-  # a file, not text: the long text paste arrived cut off (2026-12-26)
+  # a file, not text: a NUL in an app name cut the text paste (2026-12-26; now stripped)
   if ($PSVersionTable.PSVersion.Major -le 5) { Set-Clipboard -Path $f }
   explorer.exe "/select,$f"
   Write-Host ">>> DONE: $($o.Count) lines in pc-look.txt: paste it now (or drag it from the window) <<<" -ForegroundColor Black -BackgroundColor Green; [console]::beep()
