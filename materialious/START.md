@@ -14,6 +14,7 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 7. His complaints and ideas go into Tasks below the same turn, in his words; done = removed here, decision in SPEC.md.
 
 ## Tasks (best first)
-1. DESIGN, his pick pending: the description without a box (picture shown 2026-12-26). Then comments and chapters the same way.
-2. UI: go through home, subscriptions, search, watch, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders, big rounded buttons under the video), then one before/after picture of the whole set.
-3. UI: TikTok boxes on other sites say "Player error" in his Zen. That is TikTok's player, not ours. Only look if he brings it up.
+1. DESIGN, brainstorm open: the watch page under the video. Ideas in SPEC.md "Old layout ideas"; draft code on branch `materialious-layout` (tested only as a drawing: check it on the PC pane at 1280, 375 and wide mode first; the Transcript tab is drawn, not built).
+2. CHECK on his PC after he runs Update-Layer.ps1: comments, tab names, arrow keys, seek bar at 1280 and 375. Then update to 1.19.20 (new home sections and search filters) before the UI pass.
+3. UI: go through home, subscriptions, search, watch, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders, big rounded buttons under the video), then one before/after picture of the whole set.
+4. UI: TikTok boxes on other sites say "Player error" in his Zen. That is TikTok's player, not ours. Only look if he brings it up.

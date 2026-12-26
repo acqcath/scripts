@@ -121,11 +121,11 @@
 })();
 
 /* Jumping in a video. The app's arrow keys pause, seek to an already old clock time and resume, so a tap stutters and goes nowhere;
-   its seek bar waits 0.3 s. Arrows jump 5 s like YouTube, and the bar jumps on release. */
+   its seek bar waits 0.3 s. Arrows jump 5 s like YouTube, and the bar jumps on release. The app never gets these keys, not even while a video loads. */
 (() => {
   const step = 5, get = () => document.querySelector('#player-container video');
   const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
-  let want = null, at = 0, sent = 0, timer = 0;
+  let want = null, at = 0, sent = 0, timer = 0, drawn = null;
   // While a key is held, seeks go out at most every 0.2 s or when the last one lands, always to the newest target.
   const send = v => {
     clearTimeout(timer);
@@ -134,23 +134,47 @@
     if (v.seeking && left > 0) { timer = setTimeout(send, left, v); return; }
     if (Math.abs(clock.get.call(v) - want) > 0.5 || !v.seeking) { sent = performance.now(); clock.set.call(v, want); }
   };
-  const jump = (v, t) => {
-    want = Math.max(0, Math.min(t, (v.duration || Infinity) - 0.1));
-    if (!v.dataset.jump) {
-      v.dataset.jump = 1;
-      v.addEventListener('seeked', () => { if (want !== null && Math.abs(clock.get.call(v) - want) > 0.5) send(v); else want = null; });
-      // The app repeats a seek bar jump 0.3 s later, which would play that moment twice. Its other seeks replace ours.
-      Object.defineProperty(v, 'currentTime', { configurable: true, get() { return clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - (want ?? clock.get.call(v))) < 1.5) return; want = null; clock.set.call(v, x); } });
-    }
-    send(v);
+  const own = v => {
+    if (v.dataset.jump) return;
+    v.dataset.jump = 1;
+    v.addEventListener('seeked', () => { if (want !== null && Math.abs(clock.get.call(v) - want) > 0.5) send(v); else want = null; });
+    // The app repeats a seek bar jump 0.3 s later, which would play that moment twice. Its other seeks replace ours.
+    Object.defineProperty(v, 'currentTime', { configurable: true, get() { return drawn ?? clock.get.call(v); }, set(x) { if (performance.now() - at < 600 && Math.abs(x - (want ?? clock.get.call(v))) < 1.5) return; want = null; clock.set.call(v, x); } });
   };
+  const jump = (v, t) => { own(v); want = Math.max(0, Math.min(t, (v.duration || Infinity) - 0.1)); send(v); };
+  // The app redraws its bar only when a seek has landed. Draw the target on the key press.
+  let last = 0, moved = 0, hide = 0;
+  const show = (v, to) => {
+    own(v); last = performance.now();
+    v.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // the app shows its controls
+    drawn = to; v.dispatchEvent(new Event('timeupdate')); drawn = null;
+    clearTimeout(hide);
+    hide = setTimeout(() => { if (moved < last && !v.paused) v.closest('#player-container')?.dispatchEvent(new MouseEvent('mouseleave')); }, 1000); // keys only: don't leave the controls up for 5 s
+  };
+  // Until the first picture there is nothing to seek: add the presses up, then go there from where the video starts.
+  const ready = new WeakSet();
+  let early = 0, base = 0, page = '';
+  addEventListener('emptied', e => { ready.delete(e.target); if (e.target === get()) want = null; }, true);
+  addEventListener('loadeddata', e => {
+    const v = e.target; if (v !== get()) return;
+    ready.add(v);
+    if (early && page === location.pathname) { jump(v, clock.get.call(v) + early); show(v, want); }
+    early = 0;
+  }, true);
   addEventListener('keydown', e => {
     const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = dir && get(), el = e.target;
-    if (!v || !v.readyState || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || el.closest?.('input, textarea, select, dialog, [role="menu"], [role="listbox"], .volume-control')) return;
+    if (!dir || !(v || /^\/(watch|embed)\//.test(location.pathname)) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || el.closest?.('input, textarea, select, dialog, [role="menu"], [role="listbox"], .volume-control')) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    jump(v, (v.seeking && want !== null ? want : v.currentTime) + dir * step);
-    v.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // shows the controls, so the new place is visible
+    if (!v) return;
+    if (ready.has(v)) { jump(v, (want ?? v.currentTime) + dir * step); show(v, want); return; }
+    const b = document.querySelector('#player-controls .player-slider:not(.volume)');
+    if (!early || page !== location.pathname) { early = 0; page = location.pathname; base = +b?.getAttribute('aria-valuenow') || 0; }
+    early += dir * step;
+    show(v, Math.max(0, Math.min(base + early, +b?.getAttribute('aria-valuemax') || Infinity)));
   }, true);
+  addEventListener('mousemove', e => { if (e.isTrusted) moved = performance.now(); }, { capture: true, passive: true });
+  // While a jump is on its way the video still reports older places; they would pull the dot back.
+  addEventListener('timeupdate', e => { if (e.isTrusted && (want !== null || early) && e.target === get()) e.stopImmediatePropagation(); }, true);
   let bar = null;
   addEventListener('pointerdown', e => { const b = e.target.closest?.('.player-slider'); bar = b && !b.closest('.volume-control') ? b : null; }, true);
   addEventListener('pointerup', () => {
