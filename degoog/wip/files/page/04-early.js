@@ -2,6 +2,8 @@
 // Weather words anywhere ("weather in nyc tomorrow"): the leftover words are the place; no place = no card
 const WX = /\b(weather|wether|forecast|temperature|temp)\b/i;
 const WX_DROP = /\b(weather|wether|forecast|temperature|temp|today|tonight|tomorrow|tommorow|tmrw|now|current|currently|this|next|week|weekend|hourly|daily|10|day|radar|what'?s|whats|what|is|the|teh|how'?s|in|for|at|of|like|will|it|be)\b/gi;
+// task 240: the types the PC's exam saw a wrong card of (server cxSend on every card route): none is drawn
+let liveOff = [];
 const bangFor = (q) => {
   const t = String(q || "").trim();
   if (!t || /(^|\s)!\S+/.test(t)) return null;
@@ -10,13 +12,13 @@ const bangFor = (q) => {
     if (!low.endsWith(" " + w)) continue;
     const rest = t.slice(0, t.length - w.length).trim();
     if (!rest || CODE_TAIL.test(rest)) return null;
+    if (trig === "weather" && !CT.wxQuery(t)) return null; // task 240
     if (/^((what'?s|whats|what|is|the|my|current|local|right|now)\s*)+$/i.test(rest)) return `!${trig}`;
     return `!${trig} ${rest}`;
   }
-  if (WX.test(t)) {
-    const place = t.replace(WX_DROP, " ").replace(/[?,.!]/g, " ").replace(/\s+/g, " ").trim();
-    if (place) return `!weather ${place}`;
-  }
+  // task 240: the weather words are CT.wxQuery's ("curie temperature", "temp agency" are not the weather)
+  const wq = CT.wxQuery(t);
+  if (wq) return `!weather ${wq.p}`;
   return null;
 };
 const cardCache = new Map();
@@ -194,7 +196,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "wd" && !(e.data && e.data.d)) safe("kp", kpPass); if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
+  bridge(route, params).then((j) => { e.data = j || null; if (j && Array.isArray(j.off)) liveOff = j.off; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "wd" && !(e.data && e.data.d)) safe("kp", kpPass); if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
