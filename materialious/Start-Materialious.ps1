@@ -8,30 +8,25 @@ $cfg = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'materialious.json
 if ([string]::IsNullOrWhiteSpace($Image)) { $Image = [string]$cfg.Image }
 $dataPath = (New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot 'data')).FullName
 
-# Replace only Materialious and its private WARP gateway.
-& $podman rm --force $cfg.App 2>$null | Out-Null
-& $podman rm --force $cfg.Gateway 2>$null | Out-Null
-
-$gatewayArgs = @(
-    'run', '--detach', '--replace', '--name', [string]$cfg.Gateway,
-    '--network', [string]$cfg.Network,
-    '--publish', "127.0.0.1:$($cfg.HostPort):3000",
-    '--cap-add', 'NET_ADMIN',
-    '--restart', 'unless-stopped',
-    'localhost/materialious-warp-gateway:latest'
-)
-& $podman @gatewayArgs | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'The Materialious WARP gateway did not start.' }
+# Runs on the home connection, not WARP: YouTube refuses WARP (repo acqcath/scripts, materialious/NOTES.md).
+# nginx still finds the app by the old gateway name, so the app carries that name as a network alias.
+& $podman rm --force --ignore $cfg.App 2>$null | Out-Null
+& $podman rm --force --ignore $cfg.Gateway 2>$null | Out-Null
 
 $appArgs = @(
     'run', '--detach', '--replace', '--name', [string]$cfg.App,
-    "--network=container:$($cfg.Gateway)",
+    '--network', [string]$cfg.Network,
+    '--network-alias', [string]$cfg.Gateway,
+    '--publish', "127.0.0.1:$($cfg.HostPort):3000",
     '--volume', "${dataPath}:/materialious-data",
     '--restart', 'unless-stopped'
 )
 foreach ($entry in $cfg.Env.PSObject.Properties) {
+    $value = [string]$entry.Value
+    # Windows PowerShell drops bare quotes in arguments, which broke the JSON in PUBLIC_DEFAULT_SETTINGS.
+    if ($PSVersionTable.PSVersion.Major -lt 7) { $value = $value.Replace('"', '\"') }
     $appArgs += '--env'
-    $appArgs += "$($entry.Name)=$([string]$entry.Value)"
+    $appArgs += "$($entry.Name)=$value"
 }
 $appArgs += $Image
 
