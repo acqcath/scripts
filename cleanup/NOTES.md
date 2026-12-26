@@ -4,7 +4,7 @@ Goal (Alex, 2026-12-25): "i wanna elminate all ossoible forsm in any wya imagine
 
 ## Next
 1. DONE 2026-12-26: the look (look.ps1) came back whole; Alex tapped which apps go. Never put his app list or the result in this public repo.
-2. Alex pastes the line that sets `$gone` and runs remove.ps1 (permanent; it prints what went, what didn't, and a last look). Waiting for that output.
+2. Alex pastes the line that sets `$gone` and runs remove.ps1 (permanent; it prints what went, what didn't, and a last look). First output (2026-12-26) was cut off by a NUL character in one app's registry name, and probably broke its uninstall. The apps listed before that one are gone. Fixed; a rerun is safe (what is gone is skipped). Waiting for the rerun output.
 3. From its last look decide: ProgramData\Alex, .android, RenPy, Local\Backup, GameAnalytics, Google updater (Chrome is not installed). Then check podman's disk file: removed images free space inside it, not on C:.
 4. OBS: Alex wants it to start by itself when his phone streams through VDO.Ninja and quit when that stops (camera for Discord and Zoom, later others), instead of always running. Its startup script is in the output of step 2; build from that.
 5. Then: Zen extensions and settings, the Mac, old Claude pages.

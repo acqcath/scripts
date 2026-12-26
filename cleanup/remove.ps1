@@ -3,7 +3,9 @@
 & {
   $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'SilentlyContinue'
   $o = New-Object System.Collections.Generic.List[string]
-  function Say($s, $c = 'Gray') { $o.Add("$s"); Write-Host "$s" -ForegroundColor $c }
+  # registry text can hold NUL characters (some apps' names do): they end a clipboard paste and break a command line
+  function Txt($s) { "$s" -replace "`0", '' }
+  function Say($s, $c = 'Gray') { $s = Txt $s; $o.Add($s); Write-Host $s -ForegroundColor $c }
   function Done1($s) { Say "removed: $s" Green }
   function Bad($s) { Say "NOT removed: $s" Yellow }
   $H = $env:USERPROFILE; $L = $env:LOCALAPPDATA; $R = $env:APPDATA; $P86 = ${env:ProgramFiles(x86)}
@@ -16,10 +18,10 @@
     if (Test-Path -LiteralPath $p) { Bad "$p (in use?)" } else { Done1 $p }
   }
   $roots = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
-  function Find-App($n) { Get-ItemProperty ($roots | ForEach-Object { "$_\*" }) | Where-Object { $_.DisplayName -and "$($_.DisplayName)".Trim() -like $n } }
+  function Find-App($n) { Get-ItemProperty ($roots | ForEach-Object { "$_\*" }) | Where-Object { $_.DisplayName -and (Txt $_.DisplayName).Trim() -like $n } }
   function Stop-In($d) { if ($d -and $d.Length -gt 6) { Get-Process | Where-Object { $_.Path -and $_.Path -like "$d\*" } | Stop-Process -Force; Start-Sleep -Milliseconds 800 } }
-  function Remove-App($a) {
-    $n = "$($a.DisplayName)".Trim(); $k = $a.PSPath; $dir = "$($a.InstallLocation)".Trim('"', ' ').TrimEnd('\'); $un = "$($a.UninstallString)"; $q = "$($a.QuietUninstallString)"
+  function Remove-App($a, $left) {
+    $n = (Txt $a.DisplayName).Trim(); $k = $a.PSPath; $dir = (Txt $a.InstallLocation).Trim('"', ' ').TrimEnd('\'); $un = (Txt $a.UninstallString).Trim(); $q = (Txt $a.QuietUninstallString).Trim()
     Write-Host "  $n (seconds to 3 min)..."
     Stop-In $dir
     if ($a.PSChildName -match '^Steam App (\d+)$') {
@@ -35,7 +37,10 @@
     elseif ($un -match '(?i)msiexec' -and $un -match '(\{[0-9A-Fa-f-]{36}\})') { Start-Process msiexec.exe -ArgumentList "/x $($Matches[1]) /qn /norestart" -Wait }
     elseif ($un -match '://' -and $dir) { Zap $dir; if (-not (Test-Path -LiteralPath $dir)) { Remove-Item -LiteralPath $k -Recurse -Force } }
     elseif ($un) { Write-Host "  its own uninstaller opens: click through it" -ForegroundColor Cyan; Start-Process cmd.exe -ArgumentList "/c `"$un`"" -WindowStyle Hidden }
-    for ($i = 0; $i -lt 180 -and (Test-Path -LiteralPath $k); $i++) { Start-Sleep 1 }
+    for ($i = 0; $i -lt 90 -and (Test-Path -LiteralPath $k); $i++) { Start-Sleep 1 }
+    # a per-user app whose own uninstaller failed: drop its entry, its approved leftover folder (which holds the app) goes next
+    $own = @("$left" -split '\|' | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) } | Where-Object { $_ -like "$L\*" -and $un -like "*$_\*" })
+    if ((Test-Path -LiteralPath $k) -and $k -match 'HKEY_CURRENT_USER' -and $own) { Stop-In $own[0]; Remove-Item -LiteralPath $k -Recurse -Force }
     if (Test-Path -LiteralPath $k) { Bad "$n | $un" } else { Done1 $n }
   }
 
@@ -47,7 +52,7 @@
   if (-not $gone) { Say 'no app list given: apps skipped' Yellow; $gone = @{} }
   foreach ($n in @($gone.Keys)) {
     if ($n -like 'Ollama*' -and $aiUsed) { Bad "$n (degoog uses it)"; continue }
-    foreach ($a in @(Find-App $n)) { if ($a) { Remove-App $a } }
+    foreach ($a in @(Find-App $n)) { if ($a) { Remove-App $a $gone[$n] } }
     if ($n -like 'appx:*') { $x = Get-AppxPackage $n.Substring(5); if ($x) { $x | Remove-AppxPackage; if (Get-AppxPackage $n.Substring(5)) { Bad $n } else { Done1 $n } }; continue }
     if (Find-App $n) { continue }
     foreach ($e in ("$($gone[$n])" -split '\|')) {
@@ -102,6 +107,6 @@
   foreach ($d in "$env:ProgramData\Alex", "$R\Godot\app_userdata", "$R\RenPy", "$H\.android", "$L\Backup", "$L\GameAnalytics", 'C:\degoog-backups') { $o.Add("$d`: $((Get-ChildItem -LiteralPath $d -Force | Select-Object -First 15 | ForEach-Object Name) -join ', ')") }
   $o.Add("google updater serves: $((Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\Google\Update\Clients', 'HKLM:\SOFTWARE\Google\Update\Clients' | ForEach-Object { "$($_.GetValue('name')) $($_.PSChildName)" }) -join ', ')")
   Say "free space: $([math]::Round($free0/1GB)) GB -> $([math]::Round((Get-PSDrive C).Free/1GB)) GB" Cyan
-  $o -join "`r`n" | Set-Clipboard
+  Txt ($o -join "`r`n") | Set-Clipboard
   Write-Host ">>> DONE: output copied, paste it now <<<" -ForegroundColor Black -BackgroundColor Green; [console]::beep()
 }
