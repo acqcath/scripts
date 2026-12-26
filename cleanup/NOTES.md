@@ -3,11 +3,10 @@
 Goal (Alex, 2026-12-25): "i wanna elminate all ossoible forsm in any wya imagineable and reduce ... clean everything only to the things i actually use and still want on my pc andn know about". All leftovers and bloat, every project and the whole PC, not just Materialious.
 
 ## Next
-1. Alex runs the look (read-only, changes nothing) on the PC and pastes the result (a file, pc-look.txt; the first text paste, 2026-12-26, was cut off partway through step 1, so 2-9 are still unseen). The removal command also deletes %TEMP%\pc-look.txt. Never put the result in this public repo:
-   `irm https://api.github.com/repos/acqcath/scripts/contents/cleanup/look.ps1 -Headers @{Accept='application/vnd.github.raw'} | iex`
-2. Compare it with memory (pc-apps, hotkeys, tech-setup, browser-setup, degoog, materialious): in use / leftover / unknown.
-3. Decide everything that is clear. Ask only about things only he can know, as one tappable card.
-4. Confirm permanent deletions once, as one list, then one removal command that prints what it removed.
+1. DONE 2026-12-26: the look (look.ps1) came back whole; Alex tapped which apps go. Never put his app list or the result in this public repo.
+2. Alex pastes the line that sets `$gone` and runs remove.ps1 (permanent; it prints what went, what didn't, and a last look). Waiting for that output.
+3. From its last look decide: ProgramData\Alex, .android, RenPy, Local\Backup, GameAnalytics, Google updater (Chrome is not installed). Then check podman's disk file: removed images free space inside it, not on C:.
+4. OBS: Alex wants it to start by itself when his phone streams through VDO.Ninja and quit when that stops (camera for Discord and Zoom, later others), instead of always running. Its startup script is in the output of step 2; build from that.
 5. Then: Zen extensions and settings, the Mac, old Claude pages.
 6. When all is done, delete this folder (and its /areas/cleanup.md in memory).
 
