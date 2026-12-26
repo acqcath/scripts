@@ -1765,3 +1765,21 @@ test("page task 231: a card without its own icon takes the site's icon from anot
   expect(cards.length).toBeGreaterThan(1);
   for (const c of cards) expect(c.querySelector("img.ct-fav")?.getAttribute("src")).toBe("https://degoog.local/proxy/fav-yt.png");
 });
+
+// ⚑ report 2026-12-11 (Alex: "a lot of things popping up in discussions and forums ... lets keep it to 3"): the Web tab's
+// Discussions box holds at most 3 threads (it held 10 with scores, 4 without)
+test("page: Discussions and forums box shows at most 3 threads", async () => {
+  const subs = ["bartenders", "Mixology", "wine", "cocktails", "brunch", "Cooking", "drinks"];
+  const res = [
+    { title: "Zorbel Fizz Recipe", url: "https://recipes.example/zorbel-fizz", snippet: "How to make a zorbel fizz at home with sparkling wine and juice." },
+    ...subs.map((r, i) => ({ title: [`Best zorbel fizz ratio? : r/${r}`, `Is a zorbel fizz worth ordering at brunch? : r/${r}`, `My zorbel fizz always goes flat : r/${r}`, `Zorbel fizz with prosecco or cava? : r/${r}`, `Cheapest sparkling wine for a zorbel fizz : r/${r}`, `Zorbel fizz pitcher for twelve people : r/${r}`, `Who invented the zorbel fizz? : r/${r}`][i], url: `https://www.reddit.com/r/${r}/comments/x${i}/zorbel_fizz_${i}/`, snippet: [`What ratio of juice do you use? I keep making it too sweet.`, `Our place charges nine dollars for one, is it worth it over a coffee?`, `Every time I pour it the bubbles die within a minute, what am I doing wrong?`, `Planning a party and wondering which sparkling wine people prefer here.`, `Looking for a bottle under ten dollars that still tastes fine mixed.`, `How much of each do I buy to fill a big pitcher for a crowd?`, `I read three different stories about where it came from, which is true?`][i] })),
+    { title: "Zorbel fizz history", url: "https://drinks.example/zorbel-fizz-history", snippet: "Where the zorbel fizz came from and how it is served with sparkling wine." },
+    { title: "Zorbel fizz variations", url: "https://mix.example/zorbel-fizz-variations", snippet: "Ten zorbel fizz variations with sparkling wine and juice." },
+  ];
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0.6, news: 0.1, papers: 0.1, info: 0.1, answer: 0.1, web: 0.5 }, ms: 5, cut: null } };
+  const { document, errors } = await run("zorbel fizz", { res, engines: 60, bridge: { needs: { data: needs, delay: 5 } } });
+  expect(errors).toEqual([]);
+  const f = document.querySelector(".ct-forum");
+  expect(f).not.toBeNull();
+  expect(f.querySelectorAll(".ct-fi").length).toBe(3);
+});

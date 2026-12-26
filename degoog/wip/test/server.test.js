@@ -1910,3 +1910,36 @@ test("task 143: nat counts the optional degoog card extensions installed next to
   expect(srv.natCards(`${root}/clean-titles`)).toEqual({ n: 2, ext: "degoog-org-official-extensions-weather-command,math-slot" });
   expect(srv.natCards(`${root}/missing/x`)).toBe(null);
 });
+
+// ⚑ report 2026-12-11: results mostly about no listed meaning (Other) no longer make the only counted meaning "all of
+// them": shares count Other, no default meaning, Images keep the plain name
+test("server: Other outnumbering the top meaning: honest shares, no default, no Images qualifier", async () => {
+  const srv = await import("../files/index.js");
+  const alts = [{ id: "Q90", label: "Zorbels", desc: "2016 film by Ann Example" }, { id: "Q91", label: "Zorbel", desc: "genus of plants" }];
+  const K = srv.MEAN_KIND.length, row = (m0, m1, k) => [m0, m1, ...Array(K).fill(k)];
+  const film = row(0.8, 0.3, 0.4), other = row(0.3, 0.3, 0.7), plant = row(0.3, 0.8, 0.4);
+  const mixed = [film, film, ...Array(7).fill(other), plant];
+  const ms = srv.meanOtherLead(mixed, alts, srv.meanShares(mixed, alts));
+  expect(ms.other).toBeCloseTo(0.7, 5);
+  expect(ms.Q90).toBeCloseTo(0.2, 5);
+  expect(srv.meanDef(alts, ms)).toBe(-1);
+  const plain = [film, film, film, other, plant];
+  const ms2 = srv.meanOtherLead(plain, alts, srv.meanShares(plain, alts));
+  expect(ms2.other).toBeUndefined();
+  expect(ms2).toEqual(Object.fromEntries(alts.map((a, i) => [a.id, srv.meanShares(plain, alts)[i]])));
+  srv.kpSeed("zorbels", { alts });
+  srv.meanSeed("zorbels", ms);
+  expect(srv.meanQual("zorbels", "images", 1)).toBe("zorbels");
+  srv.meanSeed("zorbels", ms2);
+  expect(srv.meanQual("zorbels", "images", 1)).toBe("zorbels 2016 film by Ann Example");
+});
+
+// ⚑ report 2026-12-11 (a tap at the round ⚑'s bounding-box corner hit #results-header): the square tap area is on
+// every screen size, not only phones
+test("css: the flag button's square tap area applies on PC too", () => {
+  const css = fs.readFileSync(path.join(import.meta.dir, "../files/custom.css"), "utf8");
+  const i = css.indexOf("#ct-flag::after"), m = css.lastIndexOf("@media", i), close = css.lastIndexOf("\n}", i);
+  expect(i).toBeGreaterThan(-1);
+  expect(m < 0 || close > m).toBe(true);
+  expect(css).toMatch(/#ct-flag \{ position: relative; \}/);
+});

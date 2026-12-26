@@ -676,13 +676,15 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    gear, placed by page/06-flag.js flagPlace, in the frame after it is added). Its box opens over the results under it. */
 #ct-flag { display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; height: 2.75rem; width: 2.75rem; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 1.15rem; line-height: 1; color: var(--text-secondary); cursor: pointer; }
 #ct-flag:hover, #ct-flag[aria-expanded="true"] { background: var(--bg-hover); color: var(--text-primary); }
+/* ⚑ report 2026-12-11: a tap at the round button's corner hit #results-header (rounded corners clip hit testing): a
+   square tap area of at least 44x44 on every size; the drawn shape is unchanged */
+#ct-flag { position: relative; }
+#ct-flag::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 @media (min-width: 768px) {
   #results-header #ct-flag { margin-right: -.75rem; } /* the header's 1rem gap minus .25rem: ⚑ sits .25rem before the gear */
 }
 @media (max-width: 767px) {
   #ct-flag { position: absolute; width: 2.5rem; height: 2.5rem; }
-  /* the tap area is at least 44x44 whatever height it's drawn at (a 20 px tall ⚑ missed taps just under it: v115) */
-  #ct-flag::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 }
 #ct-flagbox { overscroll-behavior: contain; }
 #ct-flagbox { position: absolute; z-index: 401; box-sizing: border-box; width: 440px; max-width: calc(100vw - 24px); display: grid; gap: 12px; padding: 14px 16px 16px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); font-size: 13.5px; color: var(--text-secondary); }

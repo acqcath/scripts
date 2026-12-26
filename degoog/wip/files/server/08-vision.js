@@ -182,7 +182,7 @@ export const meanShares = (rows, alts) => {
 };
 // the default pill: highest share, ties = Wikipedia's primary topic, then Wikidata's order (answers.js meaningRow)
 export const meanDef = (alts, ms) => {
-  if (!ms || !alts.every((a) => typeof ms[a.id] === "number")) return -1;
+  if (!ms || ms.other || !alts.every((a) => typeof ms[a.id] === "number")) return -1;
   return alts.map((a, i) => i).sort((i, j) => ms[alts[j].id] - ms[alts[i].id] || prim(alts[j]) - prim(alts[i]) || i - j)[0];
 };
 // cosine rows of `texts` against the name's meanings + kinds (one /embed call; meanings and kinds come from memory
@@ -204,8 +204,22 @@ export const meanScores = async (kp, rs) => {
   const al = alts.slice(0, 64 - MEAN_KIND.length);
   const rows = await meanRows(kp, al, docs, 1500);
   if (!rows || rows.some((x) => !x)) return null;
-  const sh = meanShares(rows, al);
-  return Object.fromEntries(al.map((a, i) => [a.id, sh[i]]));
+  return meanOtherLead(rows, al, meanShares(rows, al));
+};
+// ⚑ report 2026-12-11 (a name whose results were nearly all about a thing Wikidata doesn't list: the listed film held 2 of
+// 10, the rest fit no meaning, yet as the only counted meaning it got share 1.0, so its card showed, the plain search kept
+// only its results and Images asked the engines for "<name> film"). When results of no listed meaning (Other) outnumber
+// the top meaning's (prior included), the shares count them too and `other: share` is set: no default meaning (meanDef
+// -1: the plain search drops nothing), no qualifier on Images (server/11 meanQual), no card (meanLead stays under 0.3).
+// Otherwise the shares are exactly meanShares' (the tuned numbers in test/means.test.js are untouched).
+export const meanOtherLead = (rows, alts, sh) => {
+  const n = alts.length, c = alts.map(() => 0);
+  let o = 0;
+  for (const r of rows) { const p = meanPlace(r, n, null); if (p >= 0) c[p]++; else o++; }
+  const pri = alts.map((a) => (prim(a) ? 1 : 0)), top = Math.max(0, ...c.map((x, i) => x + pri[i]));
+  if (!(o > top)) return Object.fromEntries(alts.map((a, i) => [a.id, sh[i]]));
+  const tot = c.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0) + o;
+  return { ...Object.fromEntries(alts.map((a, i) => [a.id, (c[i] + pri[i]) / tot])), other: o / tot };
 };
 // ⚑ 1797665350225 / task 158: each text's place (meaning index, -1 = Other, null = no vector) given the shares `ms`
 // ({id: share}); null when /embed is down or slower than `wait`
