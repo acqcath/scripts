@@ -442,6 +442,8 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const j = await vis("/rank", { q, docs: got.map((p) => [p.brand, p.name].filter(Boolean).join(" ")) }, 2000);
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
+  // task 249: the page product cards count in the feed's fill too (kind "product page": which fields the pages gave)
+  if (v && !probeKind(q)) try { fillAdd("s", "product page", [v.price && { k: "Price", v: 1 }, v.rating && { k: "Rating", v: 1 }, v.rel && { k: "Released", v: 1 }, v.brand && { k: "Made by", v: 1 }, ...v.specs.map((x) => ({ k: x[0], v: 1 }))].filter(Boolean)); } catch {}
   const two = !!v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2;
   const pk = probeKind(q), C = pk === "probe" ? PBP : PB;
   if (pk === "self") {} else if (lost) {

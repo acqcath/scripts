@@ -67,7 +67,7 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
     const agree = song || (shared ? !!(best && kp === cards[best.id] && meanLead(chips, best)) : kpAgree(kp, top5, q));
     if (!agree) return lose(shared ? "meaning" : "results disagree");
     if (!namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return lose("not named");
-    const g = pcFill(kpGlance(kp, q, []), prod && prod.ld); // task 175: a page's picture of the same thing
+    const g = priceFill(pcFill(kpGlance(kp, q, []), prod && prod.ld), prod && prod.v); // task 175: a page's picture of the same thing
     return good(g) ? g : null; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);
