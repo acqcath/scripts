@@ -13,8 +13,15 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 6. Small undoable look changes: just do them and show one before/after picture. Big ones: picture first.
 7. His complaints and ideas go into Tasks below the same turn, in his words; done = removed here, decision in SPEC.md.
 
+## State (2026-12-26, 7 PM ET)
+His PC runs exactly what is on main (checked: same size and code): 1.19.19 + clean layer with compressed code, early token, real comment counts, comments on scroll, tab names, arrow keys and seek bar. He said "great". Nothing is on trial, no PR is open.
+
 ## Tasks (best first)
-1. DESIGN, brainstorm open: the watch page under the video. Ideas in SPEC.md "Old layout ideas"; draft code on branch `materialious-layout` (tested only as a drawing: check it on the PC pane at 1280, 375 and wide mode first; the Transcript tab is drawn, not built).
-2. CHECK on his PC after he runs Update-Layer.ps1: comments, tab names, arrow keys, seek bar at 1280 and 375. Then update to 1.19.20 (new home sections and search filters) before the UI pass.
-3. UI: go through home, subscriptions, search, watch, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders, big rounded buttons under the video), then one before/after picture of the whole set.
-4. UI: TikTok boxes on other sites say "Player error" in his Zen. That is TikTok's player, not ours. Only look if he brings it up.
+1. DESIGN, brainstorm open, his turn was skipped, so bring it up first: the watch page under the video. He saw one picture (today next to the pick) and has not answered. Pick and leftover ideas: SPEC.md "Old layout ideas". The tension to talk about: an always-open description pushes the comments down, a closed one hides it; the pick shows its first two lines. Draft code: branch `materialious-layout`, up to date with main. It was only checked as a drawing: try it in the PC pane at 1280, 375 and wide mode before showing or merging. The Transcript tab is drawn, not built (the app's own transcript button works).
+2. Update to 1.19.20 (new home sections and search filters), then recheck comments, tab names, arrow keys and seek bar at 1280 and 375. Not checked at 375 so far.
+3. UI: go through home, subscriptions, search, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders), then one before/after picture of the whole set.
+4. Some videos stop after the first minute (NOTES.md "Hang past the first minute"): look only whether a newer Materialious fixes it. No workaround past YouTube's bot check.
+5. TikTok boxes on other sites say "Player error" in his Zen. That is TikTok's player, not ours. Only look if he brings it up.
+
+## Model
+Opus 5.6 for task 1 and player bugs; Sonnet 5.6 for 2 to 5, switching up only if it fails at something.
