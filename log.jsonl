@@ -241,3 +241,4 @@
 {"t":1798260905954,"k":"start","id":"253","h":"34153beb61","m":"sonnet"}
 {"t":1798261700848,"k":"end","id":"252","h":"5b250c772d","cost":0.5535,"turns":17,"refused":[],"did":"The AI's chat model now swaps from the small Qwen3-1.7B to the 4B once the graphics card has room. This happens only after degoog has been idle for 5 minutes and the card itself is idle, so a search or a game is never slowed. If the 4B fails to load, the 1.7B comes back.","more":[],"say":[],"see":"After a game ends and degoog has been idle 5 minutes, AI answers come from the bigger model. Try \"why is the sky blue\".","out":"done","v":"v492","pr":1208,"worked":true,"min":27.1,"est":40}
 {"t":1798261704509,"k":"pc","id":"pc","busy":false,"ver":"v492"}
+{"t":1798261704509,"k":"start","id":"r1796974724393","h":"5f0c064667","m":"sonnet"}
