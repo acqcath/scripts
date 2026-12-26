@@ -16,3 +16,36 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 
 /* Comments flow with the page instead of scrolling inside a 600 px box; clean.js loads more on the way down. */
 .comment-list { max-height: none !important; overflow: visible !important; }
+
+/* Watch page: no boxes, one centred column, no side menu (the layout Alex worked out earlier, on the app's own controls). */
+.app-layout:has(.video-meta) > #left-nav { display: none !important; }
+main > .grid:has(.video-meta) { max-width: 1480px; margin-inline: auto !important; }
+article.border:has(> details > :is(#description, #comment-section, #chapter-section)), .comment.border, .recommended article.border { border: 0 !important; background: none !important; box-shadow: none !important; }
+article.border:has(> details > :is(#description, #comment-section, #chapter-section)), .comment.border { padding: 0 !important; }
+article.border:has(> details > :is(#description, #chapter-section)) { margin-block: 16px 0 !important; }
+article.border:has(> details > #comment-section) { margin-block: 24px 0 !important; padding-block-start: 20px !important; border-block-start: 1px solid var(--surface-container-high) !important; border-radius: 0 !important; }
+.comment.border { margin-block: 0 24px !important; }
+details:has(> :is(#description, #comment-section)) > .space { display: none !important; }
+:is(#description, #comment-section) > nav { min-block-size: 0 !important; margin: 0 0 6px !important; }
+:is(.video-buttons, .video-likes) button.surface-container-highest, .video-likes button, details > button.surface-container-highest:has(+ *) { background: none !important; }
+:is(.video-buttons, .video-likes) button { padding-inline: 10px !important; }
+:is(.video-buttons, .video-likes) button:hover { color: var(--primary) !important; }
+#comment-section ~ button { padding: 0 !important; color: var(--on-surface-variant) !important; }
+
+/* Description: its first two lines are always visible, one click opens the rest in place. */
+.description { max-height: none !important; overflow: visible !important; }
+details:has(> #description)::details-content { display: block; content-visibility: visible; opacity: 1; transform: none; transition: none; }
+details:not([open]):has(> #description)::details-content { max-height: 3em; line-height: 1.5; overflow: hidden; }
+details:not([open]) > .description { cursor: pointer; line-height: 1.5; }
+details:not([open]) > .description > article { visibility: hidden; }
+#description nav > .max::after { content: 'more'; margin-inline-start: 10px; color: var(--primary); }
+details[open] > #description nav > .max::after { content: 'less'; }
+
+/* Long comments stop at four lines; a click opens them. */
+.comment-info > p:not([data-open]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.comment-info > p[data-long]:not([data-open]) { cursor: pointer; }
+.comment-info > p[data-long]:not([data-open]) + .comment-actions::before { content: 'more'; color: var(--primary); cursor: pointer; }
+
+/* Clicking the title copies the YouTube link. */
+h5:has(+ .video-meta) { cursor: copy; }
+h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12px; font-size: 14px; color: var(--primary); }

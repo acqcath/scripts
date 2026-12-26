@@ -55,7 +55,7 @@
   };
 })();
 
-/* Comments and tab names. */
+/* Comments, tab names and the watch page's clicks. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
   // The app reads "78K" as 78. Give it whole numbers, and YouTube's exact comment total, which is in the same answer.
@@ -104,10 +104,18 @@
     wait = 0; more(); name();
     // 78000 is YouTube's rounded 78K, so show it that way.
     document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
+      const text = p.parentElement.previousElementSibling; if (text?.scrollHeight > text?.clientHeight + 4) text.dataset.long = 1;
       p.dataset.short = 1; const x = p.lastChild, n = +x.data?.replace(/\D/g, '');
       if (n >= 1e3) x.data = ' ' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
     });
   };
+  addEventListener('click', e => {
+    const t = e.target, p = t.closest?.('.comment-info')?.querySelector(':scope > p[data-long]'), title = t.closest?.('h5:has(+ .video-meta)');
+    if (getSelection().toString() || t.closest?.('a, button')) return;
+    if (p && (p.contains(t) || t === p.nextElementSibling)) p.dataset.open = 1;
+    else if (t.closest?.('details:not([open]) > .description')) $('#description').click();
+    else if (title) navigator.clipboard?.writeText('https://www.youtube.com/watch?v=' + location.pathname.split('/')[2]).then(() => { title.dataset.copied = 1; setTimeout(() => delete title.dataset.copied, 1500); }, () => {});
+  });
   let wait = 0;
   new MutationObserver(() => { wait ||= setTimeout(tick, 100); }).observe(document, { childList: true, subtree: true });
 })();
