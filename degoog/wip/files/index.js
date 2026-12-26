@@ -5967,17 +5967,6 @@ const slipFix = async (qn, r, sl) => {
 // The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
 export const KEPT = new Set();
 export const MEANT = { n: 0, sw: 0, kept: 0, gn: 0, g: 0, gsw: 0, gk: "", loc: 0, few: 0, rd: 0 }; // g*: task 75 (Google's correction); loc/few: task 149; rd: task 163
-// v210 (NEXT task 13c, Alex: "not sure if i really need this"): related searches judged from use. n = page-1 Web
-// searches that got related searches, click = searches that came from tapping one (saved in counters.json, tag rel)
-export const REL = { n: 0, click: 0 };
-// A suggestion is related only if it shares a word with the search (prefixes of 4+ letters count): bare names Bing
-// adds ("zayah", "nina" on a song search) are someone else's searches, not this one's
-export const relKeep = (q, s) => {
-  const ws = (t) => String(t || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
-  const qw = ws(q).filter((w) => w.length >= 2), sw = ws(s);
-  if (!qw.length) return true;
-  return sw.some((w) => qw.some((x) => x === w || (Math.min(x.length, w.length) >= 4 && (x.startsWith(w) || w.startsWith(x)))));
-};
 export const keepOnce = (q) => { const qn = norm(q); if (!qn) return; KEPT.add(qn); _fix.delete(qn); READ.delete(qn); MEANT.kept++; if (KEPT.size > 300) KEPT.delete(KEPT.values().next().value); };
 const MW = (s) => String(s || "").toLowerCase().replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{N}']+/u).map((x) => x.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean);
 const nearMeant = (w, y) => {
@@ -8658,10 +8647,19 @@ const engAdd = (timings) => {
   // An engine starting or stopping to answer is news: the status feed gets it now, not at the next 6-hourly post
   if (engFailing() !== before) globalThis.__ctStatusSoon?.();
 };
+// task 250: kept with the saved counters (server/16 ctrSnap), so the last 50 answers survive an install (a release every
+// ~10 min had kept n at a handful: "always empty" could never be confirmed)
+export const engSnap = () => Object.fromEntries(ENG);
+export const engPut = (j) => {
+  if (!j || typeof j !== "object") return;
+  for (const [n, a] of Object.entries(j)) if (Array.isArray(a) && !ENG.has(n)) ENG.set(String(n).slice(0, 80), a.filter((x) => x && typeof x === "object").slice(-50).map((x) => ({ ok: !!x.ok, ms: +x.ms || 0, why: String(x.why || "").slice(0, 80) })));
+};
 export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) => [n, {
   n: a.length,
   empty: a.filter((x) => !x.ok).length,
   ms: median(a.filter((x) => x.ok).map((x) => x.ms)),
+  // task 250: the wait each engine costs a search, timeouts and empty answers included (ms above is answers only)
+  p90: Math.round(quantile(a.map((x) => x.ms), 0.9) || 0),
   ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
 }]));
 const ctResults = async (result, query, params, judge = query) => {
@@ -9178,7 +9176,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  const st = ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, exact: { ...EXACTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  const st = ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, exact: { ...EXACTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
   // here, not where the post is made: a post ntfy refuses (its daily limit) must not stop the tasks that wait for a number (2026-12-23)
   try { waitsCheck(st); } catch {}
   return st;
@@ -9524,16 +9522,8 @@ export const routes = [
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
-      const seen = new Set([norm(q), norm(fix || q)]);
-      // Several suggestions that are the same search plus a different place ("... in hull", "... in surin") are a
-      // list of other people's towns, not related searches: that whole group goes ("near me" stays)
-      const all = (await suggestions(fix || q)).map(norm).filter((x) => x && !seen.has(x) && seen.add(x));
-      const placeKey = (x) => { const m = /^(.+?) (in|at|near|from) (\S+(?: \S+){0,2})$/.exec(x); return m && m[3] !== "me" ? `${m[1]} ${m[2]}` : null; };
-      const groups = new Map();
-      for (const x of all) { const k = placeKey(x); if (k) groups.set(k, (groups.get(k) || 0) + 1); }
-      const related = all.filter((x) => { const k = placeKey(x); return (!k || groups.get(k) < 2) && relKeep(fix || q, x); }).slice(0, 8);
-      if (u.searchParams.get("w") && !probeKind(q)) { if (related.length) REL.n++; if (u.searchParams.get("rel")) REL.click++; ctrSave(); }
-      return jsonOut({ fix, words, dym, via, related });
+      // task 250: no related searches any more (the row was cut in v229; 1460 sent, 0 tapped): no suggestions fetch here
+      return jsonOut({ fix, words, dym, via });
     },
   },
   {
@@ -10483,10 +10473,10 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
+const CTR_TAGS = { pb: "v203", rk: "v211", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, sc: RKSC, rel: REL, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap() });
+export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, sc: RKSC, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap(), eng: engSnap() });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
@@ -10494,12 +10484,12 @@ export const ctrApply = (j) => {
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
   if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
   ctrPut(RKSC, j.sc); // task 248
-  if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
   measPut(j.meas); // task 70
   cxPut(j.cx); // task 170: the card exam
   pcPut(j.pc); // task 175: the picture probe
+  engPut(j.eng); // task 250: engine health
 };
 let _ctrT = null, CTR_LOADED = false;
 export const ctrWrite = () => { try { fs.writeFileSync(`${ctrFile()}.tmp`, JSON.stringify(ctrSnap())); fs.renameSync(`${ctrFile()}.tmp`, ctrFile()); } catch {} };
@@ -10625,6 +10615,21 @@ const TH = { idx: null, bytes: 0, fly: new Map(), known: new Map() }; // idx: ha
 const thDir = () => `${DIR}/thumbs`;
 const thHash = (u) => createHash("sha1").update(u).digest("hex");
 const thStat = () => SPDS.th || (SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 });
+// Task 250 (feed: fail 352 of ~1400 downloads, reason unknown): every fail is also counted by why, spd.th.why =
+// {pub: host not public, http: the host refused (h4/h5 = 4xx/5xx), type: not a picture, size: empty or over TH_ONE,
+// net: timeout or no connection}. A fail is never a lost picture: thServe answers null and degoog fetches it itself,
+// and degoog's tile falls back to the original picture when that fails too.
+const thFail = (why) => { const st = thStat(); st.fail++; const w = st.why && typeof st.why === "object" ? st.why : (st.why = {}); w[why] = (w[why] || 0) + 1; return null; };
+// A host that labels a real picture wrong (octet-stream, text/plain, none): its first bytes say what it is
+const thSniff = (b) => {
+  const at = (i, xs) => xs.every((x, j) => b[i + j] === x);
+  if (at(0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (at(0, [0x89, 0x50, 0x4e, 0x47])) return "image/png";
+  if (at(0, [0x47, 0x49, 0x46, 0x38])) return "image/gif";
+  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return "image/webp";
+  if (at(4, [0x66, 0x74, 0x79, 0x70]) && /^avi[fs]$/.test(String.fromCharCode(...b.slice(8, 12)))) return "image/avif";
+  return "";
+};
 const thIndex = () => {
   if (TH.idx) return TH.idx;
   TH.idx = new Map(); TH.bytes = 0;
@@ -10657,19 +10662,22 @@ const thFetch = (u) => {
     const t0 = Date.now();
     try {
       // audit SB24: thOk only checks the name's shape; a name that resolves to this machine or the home network is refused
-      if (!(await publicUrl(u))) { thStat().fail++; return null; }
+      if (!(await publicUrl(u))) return thFail("pub");
       let o = null; try { o = new URL(u).origin + "/"; } catch {}
       const f = _fetch || fetch;
       const r = await f(u, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", ...(o ? { Referer: o } : {}) }, signal: AbortSignal.timeout(8000), redirect: "follow" });
-      const type = String((r && r.headers && r.headers.get("content-type")) || "").split(";")[0].trim().toLowerCase();
-      if (!r || !r.ok || !TH_EXT[type]) { thStat().fail++; return null; }
+      if (!r || !r.ok) return thFail(r && r.status >= 500 ? "h5" : r && r.status >= 400 ? "h4" : "http");
+      const said = String((r.headers && r.headers.get("content-type")) || "").split(";")[0].trim().toLowerCase();
+      if (said && !TH_EXT[said] && !/^(application\/octet-stream|binary\/octet-stream|text\/plain|image\/.+)$/.test(said)) return thFail("type"); // a page, not a picture
       const data = new Uint8Array(await r.arrayBuffer());
-      if (!data.length || data.length > TH_ONE) { thStat().fail++; return null; }
+      if (!data.length || data.length > TH_ONE) return thFail("size");
+      const type = TH_EXT[said] ? said : thSniff(data);
+      if (!TH_EXT[type]) return thFail("type");
       spdPush(thStat(), "up", Date.now() - t0);
       const ext = TH_EXT[type], idx = thIndex();
       try { fs.writeFileSync(`${thDir()}/${h}.${ext}.tmp`, data); fs.renameSync(`${thDir()}/${h}.${ext}.tmp`, `${thDir()}/${h}.${ext}`); const old = idx.get(h); if (old) TH.bytes -= old.size; idx.set(h, { ext, size: data.length, at: Date.now() }); TH.bytes += data.length; thTrim(); } catch {}
       return { data, type };
-    } catch { thStat().fail++; return null; }
+    } catch { return thFail("net"); }
     finally { TH.fly.delete(h); }
   })();
   TH.fly.set(h, p);
