@@ -1,5 +1,5 @@
 // ----- answers/01-math.js: number formatting and the safe math parser (the import below is for files/answers.js, which build.py writes) -----
-import { txtWords, relDate, dayDiff, ageLong } from "./core.js"; // build.py drops this line: core and answers share one scope in ct-page.js
+import { txtWords, relDate, dayDiff, ageLong, shapeOf, filterSite } from "./core.js"; // build.py drops this line: core and answers share one scope in ct-page.js
 // ===== Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns =====
 // answer(q, now) -> null, or { kind, label, value | title + href, detail, copy, swatch? }. Pure: the page draws it in
 // the same pass that starts the search, so it never arrives late and needs no reserved space.
@@ -80,7 +80,11 @@ const parse = (toks) => {
 // Things that look like sums but aren't: phone numbers, dates, ZIP+4, course numbers, version numbers, ranges
 const NOT_MATH = /^24\/7$|^\d{2}-\d{3}$|^\d{3}-\d{3}-\d{4}$|^\d{5}-\d{4}$|^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$|^\d+(?:\.\d+){2,}$|^\d+-\d+$/;
 export const calc = (q) => {
-  let s = String(q).trim().toLowerCase().replace(/^(?:what(?:'s| is)|calculate|calc|compute|solve)\s+/, "").replace(/\s*=\s*\??$|\?$/, "").trim();
+  const low = String(q).trim().toLowerCase(), asked = /^(?:what(?:'s| is)|whats|calculate|calc|compute|solve)\s/.test(low);
+  let s = low.replace(/^(?:what(?:'s| is)|whats|calculate|calc|compute|solve)\s+/, "").replace(/\s*=\s*\??$|\?$/, "").trim();
+  // task 240: number words between numbers ("45 times 12"); a bare "9/11" or "24/7" reads as a date or a ratio, not a sum
+  s = s.replace(/(\d)\s+(?:times|multiplied by)\s+(?=[\d(])/g, "$1 * ").replace(/(\d)\s+plus\s+(?=[\d(])/g, "$1 + ").replace(/(\d)\s+minus\s+(?=[\d(])/g, "$1 - ").replace(/(\d)\s+divided by\s+(?=[\d(])/g, "$1 / ");
+  if (!asked && /^\d{1,2}\s*\/\s*\d{1,2}$/.test(s)) return null;
   if (!s || s.length > 120 || NOT_MATH.test(s)) return null;
   const toks = tokenize(s);
   // Needs an operation: a bare number or word isn't a sum

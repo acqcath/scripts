@@ -3,40 +3,40 @@
 Every section, function and route in degoog/wip/files with its line. Read the lines you need (`sed -n A,Bp file`), not whole files.
 Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN*-*.js (built into files/ct-page.js after core.js + answers.js), answers = files/answers/NN-*.js (built into files/answers.js): edit the modules.
 
-## server/01-base.js (211 lines)
-  - `braveOriginal` :15
-- **One bounded cache (audit U1: SA4, SA23, SB32; task 129)** :34
-  - `memoHit` :45
-  - `memoPut` :46
-  - `shareRun` :48
-  - `upgrade` :57
-- **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :81
-  - `plainHost` :83
-  - `sitesFromLists` :84
-  - `pagePartMissing` :100
-- **Sites in Settings: the same Show / Hide list as each result's menu** :115
-  - `cleanSite` :122
-  - `sitesOfRows` :124
-  - `rowsOfSites` :135
-  - `sameSites` :136
-  - `applySites` :142
-  - `_setDegoog` :164
-  - `degoog` :165
-  - `mirrorFile` :174
-  - `readMirror` :175
-  - `queueSites` :177
-  - `hideOnly` :179
-  - `showSites` :180
-  - `mirrorTo` :182
-  - `sitesFromSettings` :189
-  - `_sitesIdle` :206
-  - `mulberry` :210
+## server/01-base.js (214 lines)
+  - `braveOriginal` :18
+- **One bounded cache (audit U1: SA4, SA23, SB32; task 129)** :37
+  - `memoHit` :48
+  - `memoPut` :49
+  - `shareRun` :51
+  - `upgrade` :60
+- **Sites: degoog's own block/score lists, read by /sites, Settings and anti-SEO** :84
+  - `plainHost` :86
+  - `sitesFromLists` :87
+  - `pagePartMissing` :103
+- **Sites in Settings: the same Show / Hide list as each result's menu** :118
+  - `cleanSite` :125
+  - `sitesOfRows` :127
+  - `rowsOfSites` :138
+  - `sameSites` :139
+  - `applySites` :145
+  - `_setDegoog` :167
+  - `degoog` :168
+  - `mirrorFile` :177
+  - `readMirror` :178
+  - `queueSites` :180
+  - `hideOnly` :182
+  - `showSites` :183
+  - `mirrorTo` :185
+  - `sitesFromSettings` :192
+  - `_sitesIdle` :209
+  - `mulberry` :213
 
 ## server/02-net.js (39 lines)
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (693 lines)
+## server/03-data.js (695 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -93,13 +93,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fdaFacts` :521
   - `kpCard` :535
   - `kpById` :598
-  - `kpSeed` :612
-  - `kpPeek` :613
-  - `kpFor` :621
-  - `kpByTitle` :634
-  - `wdIds` :653
-  - `islandOf` :654
-  - `kpRun` :660
+  - `kpSeed` :613
+  - `kpPeek` :614
+  - `kpFor` :622
+  - `kpByTitle` :635
+  - `wdIds` :655
+  - `islandOf` :656
+  - `kpRun` :662
 
 ## server/04-pages.js (520 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -904,7 +904,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `llpHealth` :69
   - `llpSum` :70
 
-## server/21b-samples.js (194 lines)
+## server/21b-samples.js (195 lines)
   - `_smSet` :25
   - `smFile` :26
   - `smLoad` :27
@@ -914,20 +914,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smHas` :37
   - `smLeft` :39
   - `smCard` :45
-  - `smLook` :81
-  - `smOne` :94
-  - `smCapture` :103
-  - `smFacts` :121
-  - `smMsgs` :122
-  - `smDrops` :129
-  - `smPut` :134
-  - `smBase` :140
-  - `smCount` :160
-  - `smFull` :161
-  - `smState` :163
-  - `smStatus` :169
-  - `smParts` :174
-  - `smPost` :181
+  - `smLook` :82
+  - `smOne` :95
+  - `smCapture` :104
+  - `smFacts` :122
+  - `smMsgs` :123
+  - `smDrops` :130
+  - `smPut` :135
+  - `smBase` :141
+  - `smCount` :161
+  - `smFull` :162
+  - `smState` :164
+  - `smStatus` :170
+  - `smParts` :175
+  - `smPost` :182
 
 ## server/21c-reads.js (322 lines)
   - `rdParse` :224
@@ -952,21 +952,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rdProg` :319
   - `rdOut` :321
 
-## server/21d-exam.js (300 lines)
-  - `cxParse` :219
-  - `_cxSet` :231
-  - `cxSnap` :232
-  - `cxPut` :233
-  - `cxOf` :234
-  - `cxWrong` :235
-  - `cxOff` :237
-  - `cxSend` :240
-  - `cxCode` :243
-  - `cxOne` :250
-  - `cxDue` :255
-  - `cxRun` :256
-  - `cxProg` :282
-  - `cxStatus` :283
+## server/21d-exam.js (764 lines)
+  - `cxParse` :630
+  - `_cxSet` :642
+  - `cxSnap` :643
+  - `cxPut` :644
+  - `cxOf` :645
+  - `cxWrong` :646
+  - `cxOff` :648
+  - `cxSend` :652
+  - `cxCode` :655
+  - `cxWants` :677
+  - `cxLive` :678
+  - `cxOne` :685
+  - `cxDue` :698
+  - `cxRun` :699
+  - `cxProg` :726
+  - `cxStatus` :727
+  - `cxEntry` :751
+  - `cxPost` :755
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1170,27 +1174,27 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :472
   - `scan` :481
 
-## page/04-early.js (444 lines)
-  - `bangFor` :5
-  - `markDrawn` :26
-- **Speed, measured where Alex waits (v213, NEXT task 19)** :34
-  - `spdSend` :43
-  - `spdTh` :55
-  - `spdBoxBusy` :65
-  - `spdMark` :66
-  - `cmdShown` :89
-  - `glance` :90
-  - `cardCheck` :129
-  - `ask` :186
-  - `kpWith` :193
-  - `fixWith` :197
-  - `imPre` :201
-  - `ready` :208
-  - `earlyStart` :210
-  - `nearWord` :319
-  - `lower` :330
-  - `wordsOf` :331
-  - `extras` :333
+## page/04-early.js (446 lines)
+  - `bangFor` :7
+  - `markDrawn` :28
+- **Speed, measured where Alex waits (v213, NEXT task 19)** :36
+  - `spdSend` :45
+  - `spdTh` :57
+  - `spdBoxBusy` :67
+  - `spdMark` :68
+  - `cmdShown` :91
+  - `glance` :92
+  - `cardCheck` :131
+  - `ask` :188
+  - `kpWith` :195
+  - `fixWith` :199
+  - `imPre` :203
+  - `ready` :210
+  - `earlyStart` :212
+  - `nearWord` :321
+  - `lower` :332
+  - `wordsOf` :333
+  - `extras` :335
 
 ## page/05-sites-tools.js (364 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1428,11 +1432,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factsAsk` :223
   - `factsFollow` :234
 
-## page/09n-place.js (101 lines)
+## page/09n-place.js (104 lines)
   - `endOf` :7
   - `ansPass` :12
-  - `within` :89
-  - `ansCopy` :91
+  - `within` :92
+  - `ansCopy` :94
 
 ## page/09o-only.js (28 lines)
   - `onlyPass` :6
@@ -1453,7 +1457,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing** :67
   - `factCard` :72
 
-## page/10-panels.js (433 lines)
+## page/10-panels.js (434 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :68
@@ -1477,12 +1481,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `vsSide` :296
   - `vsProd` :300
   - `vsPass` :305
-  - `prodAbout` :326
-  - `prodCard` :338
-  - `picPk` :339
-  - `prodEarly` :341
-  - `productPass` :349
-  - `sideRow` :397
+  - `prodAbout` :327
+  - `prodCard` :339
+  - `picPk` :340
+  - `prodEarly` :342
+  - `productPass` :350
+  - `sideRow` :398
 
 ## page/11-init.js (212 lines)
   - `tabKind` :2
@@ -1627,7 +1631,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :902
   - `aiSize` :912
 
-## answers/01-math.js (102 lines)
+## answers/01-math.js (106 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
   - `fmtNum` :12
   - `exact` :25
@@ -1648,7 +1652,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cvUnits` :92
   - `convert` :98
 
-## answers/03-dates.js (109 lines)
+## answers/03-dates.js (112 lines)
   - `percent` :3
   - `monIdx` :37
   - `day0` :38
@@ -1669,20 +1673,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltUrl` :31
   - `pattern` :32
 
-## answers/05-currency-time.js (129 lines)
+## answers/05-currency-time.js (131 lines)
   - `money` :13
   - `curName` :21
   - `cvCurrencies` :22
   - `currency` :23
-  - `tzParts` :54
-  - `tzOff` :55
-  - `tzAbbr` :61
-  - `hm` :66
-  - `tzConvert` :67
-  - `CITY` :90
-  - `clockAnswer` :99
-  - `uuidAnswer` :115
-  - `toolLink` :122
+  - `tzParts` :56
+  - `tzOff` :57
+  - `tzAbbr` :63
+  - `hm` :68
+  - `tzConvert` :69
+  - `CITY` :92
+  - `clockAnswer` :101
+  - `uuidAnswer` :117
+  - `toolLink` :124
 
 ## answers/06-facts.js (135 lines)
   - `eolOf` :14
@@ -1696,7 +1700,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `hav` :90
   - `wdAnswer` :92
 
-## answers/07-cards.js (215 lines)
+## answers/07-cards.js (216 lines)
   - `pct` :6
   - `prettyName` :7
   - `cmuAgg` :8
@@ -1712,13 +1716,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `SNOWY` :113
   - `wxAnswer` :114
   - `stkQuery` :158
-  - `stkNum` :174
-  - `stkVol` :181
-  - `stkChg` :183
-  - `stkWhen` :189
-  - `stkAnswer` :191
+  - `stkNum` :175
+  - `stkVol` :182
+  - `stkChg` :184
+  - `stkWhen` :190
+  - `stkAnswer` :192
 
-## answers/08-kp-glance.js (494 lines)
+## answers/08-kp-glance.js (495 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
@@ -1744,25 +1748,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cmpNum` :288
   - `kpCompare` :298
   - `cmpRows` :304
-  - `prodCompare` :315
-  - `lyWords` :326
-  - `songAct` :327
-  - `svcLinks` :350
-  - `kpTrust` :375
-  - `kpGlance` :376
-  - `glMoney` :382
-  - `prodGlance` :384
-  - `srcGlance` :401
-  - `ldGlance` :406
-  - `picShape` :426
-  - `picOn` :427
-  - `picYear` :428
-  - `picScores` :430
-  - `picLines` :439
-  - `picButtons` :452
-  - `picFill` :471
-  - `factKind` :482
-  - `factRows` :489
+  - `prodCompare` :316
+  - `lyWords` :327
+  - `songAct` :328
+  - `svcLinks` :351
+  - `kpTrust` :376
+  - `kpGlance` :377
+  - `glMoney` :383
+  - `prodGlance` :385
+  - `srcGlance` :402
+  - `ldGlance` :407
+  - `picShape` :427
+  - `picOn` :428
+  - `picYear` :429
+  - `picScores` :431
+  - `picLines` :440
+  - `picButtons` :453
+  - `picFill` :472
+  - `factKind` :483
+  - `factRows` :490
 
 ## answers/09-meaning.js (151 lines)
   - `meanFold` :9
@@ -1801,6 +1805,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## answers/12-chance.js (21 lines)
   - `chance` :5
+
+## answers/13-snip.js (213 lines)
+  - `snipTypeOf` :37
+  - `wxQuery` :50
+  - `snipWord` :61
+  - `ufWords` :104
+  - `ufLev1` :105
+  - `ufNear` :115
+  - `ufAbout` :116
+  - `ufText` :124
+  - `ufDisagree` :126
+  - `ufVal` :140
+  - `ufGlance` :141
+  - `ufAnswer` :169
+  - `cardUseful` :202
 
 ## ctcheck.js (303 lines)
   - `row` :8

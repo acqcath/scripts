@@ -17,7 +17,7 @@ const WXI = {
 };
 const wxIco = (k, cls) => { const s = mk("span", `ct-wx-i ${cls}`); s.innerHTML = WXI[k] || WXI.cloud; s.setAttribute("aria-hidden", "true"); return s; };
 const wxF = () => { try { const v = localStorage.getItem("ct-wx-unit"); if (v === "F" || v === "C") return v === "F"; } catch {} return CT.wxFahr(navigator.language); };
-const wxVal = (w) => { const a = CT.wxAnswer(w, { f: wxF() }); if (a) a.raw = w; return a; };
+const wxVal = (w) => { const a = CT.wxAnswer(w, { f: wxF() }); if (a) a.raw = w; return a && !CT.cardUseful(a, curQ(), { off: liveOff }) ? a : null; }; // task 240: old or missing data = no card
 const wxBody = (box, label, a) => {
   box._wx = a;
   label.classList.add("ct-wx-head");

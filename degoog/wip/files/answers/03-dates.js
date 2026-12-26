@@ -71,6 +71,9 @@ export const dateMath = (q, nowMs = Date.now()) => {
   const now = new Date(nowMs);
   const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/[?!.]$/, "").replace(/^how many /, "");
   let m;
+  // task 240: today's date
+  if (/^(?:what(?:'s| is) (?:the |todays |today's )?date(?: today| now)?|whats (?:the )?date(?: today)?|what day is (?:it|today)(?: today)?|todays date|today's date|date today)$/.test(s))
+    return { kind: "date", label: "Today", value: now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }), detail: "", copy: now.toLocaleDateString("en-CA") };
   // "days until christmas", "days till dec 25", "weeks until 2027-01-01"
   if ((m = /^(days|weeks) (?:until|till|til|to|before) (.+)$/.exec(s))) {
     const p = parseDay(m[2], now);
