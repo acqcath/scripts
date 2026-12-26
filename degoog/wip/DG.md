@@ -17,7 +17,7 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
    new try as `from: kept/…`, never start over. Longer than ~2 min of work = a task. A "stopped" one that says Alex
    must decide or approve something is still yours, unless it is his taste, privacy, money or goal.
 2. Answer in at most 6 short lines, no headings, no task numbers, no machinery:
-   - bold first line: "all good, nothing needs you" or "N quick decisions". Something broken that he can feel comes first.
+   - bold first line: "all good, nothing needs you" or "N quick decisions". Something broken that he can feel comes first. Any reply with work still going (not only `?`) puts when all of it is done in this bold line too, e.g. "all good, all done ~11:59 PM ET".
    - what he will notice since the last `?`, at most 3 lines, each with something to try; the rest is one count ("+9 behind the scenes").
    - one line: what is running and when all of it is done.
    - one line at most: the best next thing to say yes to (from "To bring up", or something you saw that would help him).
