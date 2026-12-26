@@ -2027,39 +2027,45 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1508
 - task 221 (SPEC :1524
 
-## vision/app.py (476 lines)
+## vision/app.py (526 lines)
   - `load` :23
   - `load_chat` :60
-  - `load_chat1` :66
-  - `chat` :105
-  - `rerank` :137
-  - `embed` :160
-  - `public_only` :222
-  - `fetch` :238
-  - `embed_images` :250
-  - `embed_text` :259
-  - `ensure` :267
-  - `warm` :285
-  - `vram` :301
-  - route GET `/health` :305
-  - `health` :306
-  - `reload_chat` :315
-  - `unpark_after` :321
-  - `chat_park` :326
-  - route POST `/score` :343
-  - `score` :344
-  - route POST `/near` :360
-  - `near` :361
-  - route POST `/rank` :371
-  - `rank` :372
-  - route POST `/embed` :387
-  - `embed_route` :388
-  - route POST `/chat` :402
-  - `chat_route` :403
-  - `held_run` :426
-  - `chat_wait` :439
-  - `chat_stream` :447
-  - `err` :474
+  - `load_chat1` :67
+  - `chat` :107
+  - `rerank` :139
+  - `embed` :162
+  - `public_only` :224
+  - `fetch` :240
+  - `embed_images` :252
+  - `embed_text` :261
+  - `ensure` :269
+  - `warm` :287
+  - `gpu_busy` :313
+  - `model_bytes` :316
+  - `up_due` :319
+  - `chat_drop` :325
+  - `chat_up1` :329
+  - `chat_up` :340
+  - `vram` :346
+  - route GET `/health` :350
+  - `health` :351
+  - `reload_chat` :360
+  - `unpark_after` :366
+  - `chat_park` :371
+  - route POST `/score` :388
+  - `score` :389
+  - route POST `/near` :406
+  - `near` :407
+  - route POST `/rank` :418
+  - `rank` :419
+  - route POST `/embed` :435
+  - `embed_route` :436
+  - route POST `/chat` :451
+  - `chat_route` :452
+  - `held_run` :476
+  - `chat_wait` :489
+  - `chat_stream` :497
+  - `err` :524
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release, new tasks, a saved ⚑ or next-run.txt; installs after degoog is unused for 10 min and no game runs; sends reports (Issue() puts update problems on the server)

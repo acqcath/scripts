@@ -198,6 +198,14 @@ test("aiw task 242: a box question overtakes background asks on the GPU and wait
   expect(r.exitCode).toBe(0);
 });
 
+test("aiw task 252: the small chat model swaps up to the big one once the GPU has room and nobody is using it (vision/app.py)", () => {
+  const r = Bun.spawnSync([python(), "test/chat_queue_check.py", "files/vision/app.py"], { cwd: `${import.meta.dir}/..` });
+  expect(r.stderr.toString()).toBe("");
+  expect(r.stdout.toString()).toContain("small chat model swaps up once the GPU has room: big");
+  expect(r.stdout.toString()).toContain("a failed big load brings the small one back");
+  expect(r.exitCode).toBe(0);
+});
+
 test("aiw task 242: the feed counts box answers apart from background ones (task 234: 220 of 1028 empty, mixed)", async () => {
   const { srv } = fakeVis((n, b) => (/never shown/.test(JSON.stringify(b.messages)) ? [{ err: "Boom" }] : ["The Golden Gate Bridge opened in 1937."]));
   const s0 = S.aiwStatus();
