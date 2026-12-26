@@ -101,7 +101,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `islandOf` :656
   - `kpRun` :662
 
-## server/04-pages.js (520 lines)
+## server/04-pages.js (522 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :8
   - `archFind` :10
@@ -148,14 +148,14 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `filmRating` :397
   - `filmRatings` :407
   - `productRun` :409
-  - `starLine` :459
-  - `starsFor` :465
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :477
-  - `srcKind` :480
-  - `ago` :491
-  - `num` :492
-  - `srcCard` :493
-  - `srcFor` :503
+  - `starLine` :461
+  - `starsFor` :467
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :479
+  - `srcKind` :482
+  - `ago` :493
+  - `num` :494
+  - `srcCard` :495
+  - `srcFor` :505
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10
@@ -1050,24 +1050,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ccProbe` :98
   - `ccStatus` :110
 
-## server/24-pics.js (172 lines)
+## server/24-pics.js (183 lines)
   - `pcParse` :82
   - `_pcSet` :87
   - `pcSnap` :88
   - `pcPut` :89
   - `pcUrl` :92
   - `pcFill` :103
-  - `caaUrl` :108
-  - `commonsUrl` :109
-  - `pcCast` :111
-  - `pcOf` :121
-  - `pcCode` :123
-  - `pcOne` :132
-  - `pcCount` :136
-  - `pcOn` :138
-  - `pcRun` :139
-  - `pcProg` :160
-  - `pcStatus` :161
+  - `pcPrice` :110
+  - `caaUrl` :119
+  - `commonsUrl` :120
+  - `pcCast` :122
+  - `pcOf` :132
+  - `pcCode` :134
+  - `pcOne` :143
+  - `pcCount` :147
+  - `pcOn` :149
+  - `pcRun` :150
+  - `pcProg` :171
+  - `pcStatus` :172
 
 ## page/01-base.js (308 lines)
   - `bridgeReq` :3
@@ -1728,7 +1729,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :190
   - `stkAnswer` :192
 
-## answers/08-kp-glance.js (495 lines)
+## answers/08-kp-glance.js (506 lines)
   - `kpSongAsk` :8
   - `kpQuery` :11
   - `kpNorm` :20
@@ -1771,8 +1772,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `picLines` :440
   - `picButtons` :453
   - `picFill` :472
-  - `factKind` :483
-  - `factRows` :490
+  - `priceFill` :480
+  - `factKind` :494
+  - `factRows` :501
 
 ## answers/09-meaning.js (151 lines)
   - `meanFold` :9

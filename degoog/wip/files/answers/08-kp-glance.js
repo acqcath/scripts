@@ -474,6 +474,17 @@ export const picFill = (g, ld) => {
   const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
   return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
 };
+// Task 249 (found/245: Price on 20 of 269 product cards): a Wikidata product card with no Price takes the price the result
+// pages' shops gave (server shopPrice, in the page product j.v.price) when it is the SAME product: the card's name equals
+// the page product's name (a leading brand word aside); "iPhone 15" never takes "iPhone 15 Pro"'s price.
+export const priceFill = (g, v) => {
+  if (!g || g.kind !== "product" || !v || !v.price || !(v.price.lo > 0) || !v.name) return g;
+  if ((g.facts || []).some((f) => f.k === "Price")) return g;
+  const a = txtWords(g.name).join(" "), b = txtWords(v.name).join(" "), br = txtWords(v.brand).join(" ");
+  if (!a || !(a === b || (br && (b === `${br} ${a}` || a === `${br} ${b}`)))) return g;
+  const pr = prodGlance({ name: v.name, price: v.price, url: "" }, "").facts.find((f) => f.k === "Price");
+  return pr ? { ...g, facts: [pr, ...(g.facts || [])] } : g;
+};
 // ----- task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing -----
 // Every wiki kind (a CARD_KINDS kind) but film, show and album (they keep the picture card and its sheet): the picture
 // card's top (picture only by the 60% rule, else the same without the left part), then up to FACT_ROWS facts, always

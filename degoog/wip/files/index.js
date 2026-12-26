@@ -4199,6 +4199,8 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const j = await vis("/rank", { q, docs: got.map((p) => [p.brand, p.name].filter(Boolean).join(" ")) }, 2000);
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
+  // task 249: the page product cards count in the feed's fill too (kind "product page": which fields the pages gave)
+  if (v && !probeKind(q)) try { fillAdd("s", "product page", [v.price && { k: "Price", v: 1 }, v.rating && { k: "Rating", v: 1 }, v.rel && { k: "Released", v: 1 }, v.brand && { k: "Made by", v: 1 }, ...v.specs.map((x) => ({ k: x[0], v: 1 }))].filter(Boolean)); } catch {}
   const two = !!v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2;
   const pk = probeKind(q), C = pk === "probe" ? PBP : PB;
   if (pk === "self") {} else if (lost) {
@@ -11197,7 +11199,7 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
     const agree = song || (shared ? !!(best && kp === cards[best.id] && meanLead(chips, best)) : kpAgree(kp, top5, q));
     if (!agree) return lose(shared ? "meaning" : "results disagree");
     if (!namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return lose("not named");
-    const g = pcFill(kpGlance(kp, q, []), prod && prod.ld); // task 175: a page's picture of the same thing
+    const g = pcPrice(pcFill(kpGlance(kp, q, []), prod && prod.ld), prod && prod.v); // task 175: a page's picture of the same thing
     return good(g) ? g : null; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);
@@ -13092,6 +13094,17 @@ export const pcFill = (g, ld) => {
   if (!g || g.pic || !ld || !ld.pic || !ld.title) return g;
   const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
   return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
+};
+// The server's own copy of answers priceFill (task 249; build.py's shared list stays as it is): a Wikidata product card
+// with no Price takes the shops' price when the page product is the same product (same name, a leading brand word aside)
+export const pcPrice = (g, v) => {
+  if (!g || g.kind !== "product" || !v || !v.price || !(v.price.lo > 0) || !v.name) return g;
+  if ((g.facts || []).some((f) => f.k === "Price")) return g;
+  const a = txtWords(g.name).join(" "), b = txtWords(v.name).join(" "), br = txtWords(v.brand).join(" ");
+  if (!a || !(a === b || (br && (b === `${br} ${a}` || a === `${br} ${b}`)))) return g;
+  const m = (n) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: v.price.cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${v.price.cur}`; } };
+  const { lo, hi } = v.price;
+  return { ...g, facts: [{ k: "Price", v: hi > lo ? `${m(lo)}–${m(hi)}` : m(lo) }, ...(g.facts || [])] };
 };
 export const caaUrl = (mbid) => `https://coverartarchive.org/release-group/${mbid}/front-250`;
 export const commonsUrl = (file, w = 330) => `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(file)}&width=${w}`;
