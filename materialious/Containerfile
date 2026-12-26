@@ -1,7 +1,0 @@
-FROM docker.io/library/alpine:3.21
-RUN apk add --no-cache iptables redsocks && adduser -D -H -s /sbin/nologin redsocks
-COPY redsocks.conf /etc/redsocks.conf
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod 0755 /entrypoint.sh
-ENTRYPOINT ["/entrypoint.sh"]
-

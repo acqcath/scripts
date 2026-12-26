@@ -4,7 +4,7 @@
 - https://libre.tigon-cat.ts.net:8444 (tailscale serve) -> nginx layer -> materialious-full on network materialious-net, over the home connection. No WARP.
 - PC folder C:\Users\Alex\Materialious. On the PC: http://127.0.0.1:3010 = the app, :3011 = the app through the nginx layer.
 - nginx looks up the name `materialious-warp-gateway` with a live resolver; the app carries that name as a network alias. Never pin container IPs.
-- Containerfile, entrypoint.sh and redsocks.conf are the old WARP gateway: unused, delete once a video has played over the home connection.
+- The old WARP gateway (Containerfile, entrypoint.sh, redsocks.conf) is gone from the repo; git history has it. Its copies in the PC folder were deleted 2026-12-25 too.
 - Real `materialious.json` holds COOKIE_SECRET and `data/` holds the database: never commit either.
 - `clean-layer/assets` are served no-store: editing them takes effect at once, no reload.
 
@@ -37,4 +37,6 @@
 - The app's own /player request is answered OK for 2 videos; watch pages show 20 comments and 40+ linked videos. A playing video on the real address is still unconfirmed.
 - Setup screen inside embedded players (LibRedirect sends YouTube embeds to /embed/ID): browsers partition storage per embedding site, so setup reappeared on every site. PUBLIC_DEFAULT_SETTINGS can't fix it (the app reads it after the redirect to /setup). clean.js now picks the YouTube backend on first visit; tested with empty storage on /embed, /watch and /setup.
 - Broken picture instead of a player on sites that show a thumbnail first (Know Your Meme uses lite-youtube): LibRedirect also redirects i.ytimg.com/vi/... to Materialious, which answered 404. nginx now fetches /vi/ and /vi_webp/ from i.ytimg.com (needs an nginx reload to go live).
-- 2026-12-25: after the /vi/ fix the box on Know Your Meme stayed blank in Alex's Zen (clicking gave no player), while a browser without extensions creates the player on click. Suspect, not confirmed: his uBlock list "Block outsider intrusion into LAN" (`*$strict3p,ipaddress=lan`); uBlock's isLAN() matches IPv6 fc/fd addresses, which is Tailscale's range. Proposed exception for My filters: `@@||libre.tigon-cat.ts.net:8444^$image,subdocument`. The /vi/ 404 was real but is not proven to be what he saw: the page's own thumbnail stays empty without extensions too.
+- Theme: clean.js sets the app's own `advancedTheming` once per browser (flag `clean-theme`) and adds Dark Reader's official opt-out tag. Tested with empty storage, an existing user, and a theme changed later (it stays); phone search has no sideways overflow. PUBLIC_DEFAULT_SETTINGS alone can't do it: it only reaches new browsers.
+- Embeds on other sites blank in Zen: SOLVED 2026-12-25, seen playing on Know Your Meme. Cause: Firefox local network access (on with Strict protection; counts Tailscale's 100.64/10 and fc00::/7 as private). Fix, per computer: about:config `network.lna.skip-domains` = `libre.tigon-cat.ts.net` (done on the PC, not on the Mac). The uBlock exception did not help.
+- Embedded player filled only 80% of its frame: clean.css makes it fill (tested 732x412 and 340x191; the normal watch page is unaffected).

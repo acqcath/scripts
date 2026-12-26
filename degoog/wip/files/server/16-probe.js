@@ -89,7 +89,7 @@ export const measTypo = (q, j, want) => {
 };
 // task 193: the code a measurement's rule is made of; a saved result made by other code (hash `h` differs) is measured again.
 // The plugin version it ran on (`ver`, a number) and when (`at`) go on its status line.
-MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc];
+MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc, meantSwap, meantFrom, readMeant, meantAll, unseenRead, usedBy, numAsTyped, bingFix, slipFix]; // task 251: the whole path a search takes
 export const measHash = (id) => createHash("sha256").update((MEAS[id].rule ? MEAS[id].rule() : []).map((f) => String(f)).join(String.fromCharCode(0))).digest("hex").slice(0, 16);
 const measNew = (id) => ({ v: MEAS[id].v, h: measHash(id), n: 0, s: {} });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
