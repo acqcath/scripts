@@ -131,11 +131,17 @@ const load = () => {
   if (LEARN) readLearned();
   // Wikipedia also has titles that are common misspellings ("Teh ...", "Tommorow ..."): a name that is a common word
   // with two letters swapped or a letter doubled/undoubled is treated as the typo it looks like, not a name
-  const dbl = (w) => w.replace(/(.)\1+/g, "$1"), swaps = new Set(), dbls = new Set();
-  for (const [w, n] of WORDS) if (n >= 1000000) { dbls.add(dbl(w)); for (let i = 0; i + 1 < w.length; i++) if (w[i] !== w[i + 1]) swaps.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)); }
-  try { for (const w of fs.readFileSync(`${DIR}/names.txt`, "utf8").split("\n")) if (w && !swaps.has(w) && !dbls.has(dbl(w))) NAMES.add(w); } catch {}
+  try { addNames(fs.readFileSync(`${DIR}/names.txt`, "utf8").split("\n")); } catch {}
   const t = setInterval(save, 60000);
   if (t && t.unref) t.unref();
+};
+// Wikipedia also has titles that are common misspellings ("Teh ...", "Tommorow ...", "Recieve"): a name that is a common word
+// with two letters swapped or a letter doubled/undoubled is treated as the typo it looks like, not a name. The live
+// load and the tests' _typoSet both go through here, so the name guards read the same list
+const addNames = (list) => {
+  const dbl = (w) => w.replace(/(.)\1+/g, "$1"), swaps = new Set(), dbls = new Set();
+  for (const [w, n] of WORDS) if (n >= 1000000) { dbls.add(dbl(w)); for (let i = 0; i + 1 < w.length; i++) if (w[i] !== w[i + 1]) swaps.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)); }
+  for (const w of list) if (w && !swaps.has(w) && !dbls.has(dbl(w))) NAMES.add(w);
 };
 // Tests: a small word list in place of the downloaded one (null puts it back to read from disk); keep = kept words
 export const _typoSet = (words, pairs, keep = [], names = []) => {
@@ -143,7 +149,7 @@ export const _typoSet = (words, pairs, keep = [], names = []) => {
   for (const [w, n] of Object.entries(words || {})) { WORDS.set(w, n); TOTAL += n; }
   for (const [p, n] of Object.entries(pairs || {})) { PAIRS.set(p, n); PTOTAL += n; }
   for (const w of keep) learned.keep[w] = 1;
-  for (const w of names) NAMES.add(w);
+  addNames(names);
   if (names.length) moreWords();
 };
 export const _localFix = (q) => localFix(norm(q), new Set());
@@ -279,6 +285,9 @@ const bingFix = (qn, sl) => {
       // v276 (task 73d): a word you kept with "Search instead" (Personalized results on) is never changed, by any opinion
       if (qw.some((x) => learned.keep[x] && !cw.includes(x))) continue;
       const joined = cs === qs;
+      // task 255: a changed word that is another real word, further from the typed one than a real word one edit away
+      // ("recieve" -> "receiver" while "receive" is one swap away), never wins: the closer word is the slip's fix
+      if (!joined && cw.length === qw.length && qw.some((x, p) => x !== cw[p] && x.length >= 4 && /^[a-z]+$/.test(x) && !WORDS.has(x) && !isName(x) && dist(x, cw[p]) > 1 && WORDS.has(cw[p]) && [...edits(x)].some((z) => WORDS.has(z) && z !== cw[p] && (WORDS.get(z) || 0) >= 1000))) continue;
       const qOnly = qw.filter((x) => !cw.includes(x)), cOnly = cw.filter((x) => !qw.includes(x));
       // Missing space plus a typo in that word ("asurascxns" -> "asura scans"): all other words must match exactly
       const split = cw.length === qw.length + 1 && qw.some((x, p) => !/\d/.test(x) && x.length >= 5 && cw.slice(0, p).join(" ") === qw.slice(0, p).join(" ") && cw.slice(p + 2).join(" ") === qw.slice(p + 1).join(" ") && dist(x, cw[p] + cw[p + 1]) <= Math.max(1, Math.floor(x.length / 4)));
