@@ -28,7 +28,9 @@
 ## Testing traps (not real bugs)
 - On 127.0.0.1 the app refuses string POSTs without a content type (403 cross-site, since ORIGIN is the libre address). Set `content-type: application/json` on them or test on the real address.
 - The PC app's built-in browser cannot load https://libre.tigon-cat.ts.net:8444 (failed again 2026-12-24); use 127.0.0.1:3011.
-- Video playback CANNOT be tested on 127.0.0.1:3011: the app refuses the stream POSTs there (403 cross-site), and forcing a JSON content type onto them makes YouTube answer `sabr.malformed_config` (31 bytes). Only the real address counts.
+- ROOT CAUSE of "stuck at 0:00, spinning" (proven 2026-12-25): nginx drops headers with underscores by default. The app base64-encodes video requests and marks them `__is_base64_encoded`; without the mark the server passes base64 text on and YouTube answers `sabr.malformed_config` (31 bytes, HTTP 200). Fix: `underscores_in_headers on;` in the nginx layer. Same video: plays on :3010 (no nginx), fails on :3011, plays on :3011 when the request is sent raw.
+- Testing playback locally works: open /watch/ID in a same-origin iframe and wrap its fetch BEFORE the app loads, giving string POSTs a content type (`application/x-protobuf` for the encoded ones, JSON otherwise). A wrapper added after load does nothing.
+- Route: the bare-request bot check said nothing about the app. Over WARP the app's own request was refused at least once on 1.19.10 and accepted once. WARP with 1.19.19 and the nginx fix is untested; it is the more private route, so test it before settling on home.
 
 ## Seen on v1.19.19 over the home connection (2026-12-25)
 - The app's own /player request is answered OK for 2 videos; watch pages show 20 comments and 40+ linked videos. A playing video on the real address is still unconfirmed.
