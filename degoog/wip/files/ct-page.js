@@ -1,5 +1,5 @@
-// clean-titles v494
-const CT_VER = "v494";
+// clean-titles v495
+const CT_VER = "v495";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5972,6 +5972,9 @@ const topGap = () => {
     else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
   }
   if (g) g.classList.toggle("ct-blank", ![...g.children].some((e) => e.getClientRects().length));
+  // the side column keeps its own 16 px top margin even when nothing in it shows: that sat between the pills and the answer card as a doubled gap
+  const sc = document.getElementById("sidebar-col");
+  if (sc) sc.classList.toggle("ct-blank", ![...sc.children].some((e) => e.getClientRects().length));
   let top = Infinity;
   // Results, pictures and videos: only the first showing one of each list (or picture column) can be the highest, so
   // the rest (hundreds after a few endless-scroll pages) aren't measured

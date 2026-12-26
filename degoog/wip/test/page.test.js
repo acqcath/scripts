@@ -1787,3 +1787,14 @@ test("speed: load is reported only for a page that stayed in view", async () => 
   expect(hidden.ty).toBe("forums");
   expect(hidden.load).toBe(null);
 });
+
+// ⚑ 1798304650180: a side column with nothing showing kept its 16 px top margin: with the pills above the answer card the
+// gap read 44 px against 21 under the tabs. The empty column is marked blank on every tab and its margin dropped.
+test("r1798304650180: an empty side column takes no room above the answer card", async () => {
+  const a = await run("zorbel", { res: Array.from({ length: 4 }, (_, i) => ({ title: `Zorbel guide ${i}`, url: `https://site${i}.example.com/z`, snippet: "About zorbel counters.", sources: ["bing"] })), pre: (win, d) => { const lay = d.createElement("div"); lay.id = "results-layout"; const tb = d.createElement("div"); tb.id = "results-tabs"; d.body.append(tb, lay); const sc = d.createElement("div"); sc.id = "sidebar-col"; sc.innerHTML = '<div class="skeleton-sidebar-panel"></div>'; lay.appendChild(sc); sc.firstChild.getClientRects = () => []; } }); // nothing of it shows (degoog hides its placeholder)
+  a.fire([a.document.querySelector("#sidebar-col > *")]);
+  await new Promise((r) => setTimeout(r, 60));
+  expect(a.document.getElementById("sidebar-col").classList.contains("ct-blank")).toBe(true);
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).toMatch(/#sidebar-col\.ct-blank \{ margin: 0 !important/);
+});
