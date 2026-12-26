@@ -401,3 +401,23 @@ Done when: x`), now = Date.parse("2026-12-23T17:00:00Z"), t = mk("1");
   const s = R.status({ tasks: [t], log: [{ t: now - 1000, k: "end", id: "1", h: t.h, ...c, out: "done", v: "v1" }], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1" } } });
   expect(s).toContain("+1 he won't notice (1)"); expect(s).not.toContain("probe.m179");
 });
+
+// r1796974724393 failed with "git -c: exit 1" three days running: the kept branch clashed with main in a generated file
+const keptClash = (name, file, mine, theirs) => {
+  const d = `${T}/kc-${name}`, g = `git -c user.name=o -c user.email=o@o`;
+  sh(`rm -rf ${d} && git clone -q ${T}/remote.git ${d} && cd ${d} && git checkout -q -b kept/${name} && printf '${mine}' > ${file} && git add -A && ${g} commit -qm kept && git push -q origin kept/${name}
+    git checkout -q main && printf '${theirs}' > ${file} && git add -A && ${g} commit -qm moved && git push -q origin main`);
+  return `kept/${name}`;
+};
+test("runner: a task that goes on from a kept branch starts its chat when only a generated file, only line endings, or a real file clashes", async () => {
+  reset(); verdict = () => "Released v900 (abc).";
+  const a = keptClash("kca", "degoog/install.ps1", "mine\\n", "main\\n");
+  await add("kca", "work", `from: ${a}`); await cmd(["run"]); expect(ends("kca")[0].out).toBe("done");
+  expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/install.ps1`)).toBe("main");
+  const b0 = `${T}/kc-b0`; sh(`rm -rf ${b0} && git clone -q ${T}/remote.git ${b0} && cd ${b0} && printf 'a\\nb\\n' > degoog/wip/eol.txt && git add -A && git -c user.name=o -c user.email=o@o commit -qm eol && git push -q origin main`);
+  const b = keptClash("kcb", "degoog/wip/eol.txt", "a\\r\\nb\\r\\n", "a\\nb\\nc\\n"); // the kept side only changed the line ends, main added a line
+  await add("kcb", "work", `from: ${b}`); await cmd(["run"]); expect(ends("kcb")[0].out).toBe("done");
+  const c = keptClash("kcc", "degoog/wip/real.txt", "mine\\n", "theirs\\n");
+  await add("kcc", "work", `from: ${c}`); await cmd(["run"]);
+  expect(calls().at(-1).text).toContain("degoog/wip/real.txt");
+}, 120000);
