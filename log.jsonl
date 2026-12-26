@@ -226,3 +226,4 @@
 {"t":1798257420715,"k":"pc","id":"pc","busy":false,"ver":"v487"}
 {"t":1798257420715,"k":"start","id":"250","h":"9a1cac6d28","m":"opus"}
 {"t":1798258411769,"k":"end","id":"240","h":"35660768e5","cost":0.7287,"turns":36,"refused":[],"did":"I put build.py back exactly as it is on main. The server now gets the shared card check and the live card rules by way of cardGood, a name build.py already shares, so nothing new had to be added to build.py's list. I also removed a debug hook left over from earlier, rebuilt, and the full test run passes, 546 of 546.","more":["A search like \"guacamole recipe\" never gets the recipe card, only the AI answer, even though that is the most common way people search for a recipe."],"say":[],"see":"Two-word dictionary terms get the definition card again; try \"what is the meaning of ad hoc\".","out":"done","v":"v488","pr":1199,"worked":true,"min":40,"est":60}
+{"t":1798258415809,"k":"pc","id":"pc","busy":false,"ver":"v488"}
