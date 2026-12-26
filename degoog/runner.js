@@ -439,9 +439,19 @@ const copy = (t) => {
   // without the repo's own chat rules (CLAUDE.md, .claude) and the old pause file: they are for the system this replaces
   git(w, ["sparse-checkout", "set", "--no-cone", "/degoog/"]);
   git(w, ["checkout", "-q", "--detach", "HEAD"]);
-  if (t.from) { git(w, ["fetch", "-q", "origin", t.from]); git(w, [...ID, "merge", "-q", "--no-edit", "FETCH_HEAD"]); }
+  let clash = [];
+  if (t.from) { // generated files take main's side (the build remakes them); line endings alone never clash; real clashes stay as marks for the chat
+    git(w, ["fetch", "-q", "origin", t.from]);
+    if (git(w, [...ID, "merge", "-q", "--no-edit", "-X", "ignore-space-at-eol", "FETCH_HEAD"], { ok: true }) === null) {
+      const gen = read(path.join(w, "degoog/wip/gen.list")).split("\n").filter(Boolean), u = git(w, ["diff", "--name-only", "--diff-filter=U"]).split("\n").filter(Boolean);
+      if (!u.length) git(w, ["merge", "--abort"], { ok: true }), git(w, [...ID, "merge", "-q", "--no-edit", "FETCH_HEAD"]); // no clash: git's own words
+      for (const f of u.filter((x) => gen.includes(x))) git(w, ["checkout", "-q", "--ours", "--", f]);
+      clash = u.filter((x) => !gen.includes(x));
+      git(w, ["add", "-A"]); if (!clash.length) git(w, [...ID, "commit", "-q", "--no-edit"]);
+    }
+  }
   if (fs.existsSync(path.join(w, "degoog/wip/package.json"))) spawnSync(process.execPath, ["install"], { cwd: path.join(w, "degoog/wip"), windowsHide: true, timeout: 300000 });
-  return w;
+  return clash;
 };
 const runTask = async (t, log) => {
   const rf = path.join(cfg.home, "runs", `${t.id}.json`), save = (x) => { fs.mkdirSync(path.dirname(rf), { recursive: true }); fs.writeFileSync(rf, JSON.stringify(x)); };
@@ -463,15 +473,17 @@ const runTask = async (t, log) => {
   };
   const end = ({ answered, ...o }) => ({ ...o, ...(sum.worked && o.out !== "usage" && o.out !== "signin" ? { worked: true } : {}), cost: sum.known ? Math.round(sum.cost * 1e4) / 1e4 : null, turns: sum.turns, ...(sum.refused.length ? { refused: sum.refused.slice(0, 5).map((x) => (t.local || t.report ? `${x.split(" ")[0]} (a report's task: not shown)` : x)) } : {}) });
   try {
-    if (!again) copy(t);
+    const held = again ? [] : copy(t);
     if (t.report && !t.asked) { const j = bridge(`prompt=1&only=${t.report}`); if (!j.ids) throw new Error(`report ${t.report} is not on degoog any more`); t = { ...t, asked: true, text: `${t.text}\n\n${REPORT.replace(/\nDone when:.*$/s, "")}\n\n${await reportText(j, path.join(repDir(), t.id))}` }; }
     const w = work(t.id);
     const CUT = "You were cut off. Look at what is already done in your copy, finish only what is missing, check it, then fill in the result form.";
     if (again && run.tries >= 3) return end({ out: "failed", why: "it was cut off 3 times" });
     if (t.kind === "run") { run.tries++; run.began = true; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
-    let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t), !!again);
-    for (let refusedPr = 0, joined = false, clash = [], fixes = 0; ; ) {
+    let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t) + (held.length ? `
+
+The kept work you go on from clashes with main: ${held.join(", ")} hold${held.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks in your copy. Keep what both sides meant and remove the marks.` : ""), !!again);
+    for (let refusedPr = 0, joined = false, clash = held, fixes = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
       if (r.out !== "claims") return end(r);
