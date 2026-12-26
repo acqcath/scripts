@@ -1,5 +1,5 @@
 # NOTES.md: feature notes (grep a feature or function; the short guide is CODE.md)
-Grep, never read whole. What is still true, by module; measurements that decided something keep their numbers.
+What is still true, by module; measurements that decided something keep their numbers.
 
 Code is split by job into modules that build.py concatenates in NN order into ONE scope (no imports between them):
 - server/NN-*.js -> index.js (the server plugin; generated, never edit it). 01 setup + Sites, 02 `net()` (every

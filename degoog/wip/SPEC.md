@@ -11,7 +11,7 @@ specific rule below and a principle clash, the specific rule wins (it was made f
 Decisions are not frozen: "by the way stop tlelling me about stale deicisions and holding onto them. i gave u the formats and convos as inspiration. pretend that they were form somewhere else, let nothing persist too long. i need u to make use of imagination in order to truly better this into something useable"
 Where Alex hands a call over ("make the best calls, and build them"), Claude makes it and builds it. A design that Claude already knows is bad is
 dropped without asking him: "why would u even say some bullshit like this if u already know its a dumb idea. good creativity, im glad u came up with it, but also gotta learn when to reject your own designs without asking me"
-Designs are shown to him as comparisons, today next to each option, the pick marked: "brow aht did the old news thing look like, i want comparisons thats the whole point of this shit. im giving feedback but need compariosns"
+Designs are shown to him as a comparison, today next to the pick (one picture; DG.md): "brow aht did the old news thing look like, i want comparisons thats the whole point of this shit. im giving feedback but need compariosns"
 Design over output: "ok btw it just change.d can we stop it from changing all the time esus christ. also i dont think some of these things are even relevant at all, the general condition of it is shit right now. please stop focusing on just making shit, lets focus on designing shit better"; "idk really rethink layout choices sizing of things whether thins are necessary or useful etc"
 
 ### Justified
@@ -230,10 +230,12 @@ searches; without one it is the same look without the left part.
   who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8
   numbered lines. Then the follow-up field. Text past the size = Show more on your tap; it never closes or grows by itself.
   Compare uses the compare rows, not a size.
+- No shaped AI answers (Alex 2026-12-24, task 244): no AI compare table, timeline, bar chart or steps list. An X-vs-Y or how-to
+  search gets this checked answer (a how-to's steps stay numbered here); X vs Y with a data compare card gets that card.
 - Says it is AI at once (task 220, "its like gemini and shows instnatly its ai insetad of a fact being ther"; replaces v285's "no
   label"): the heading "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px) above the text, on a blue-tinted box (link blue mixed
   into the facts box colour, #293149 in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
-  there while the answer loads, so nothing moves. Plain and shaped answers alike; a facts search never turns into this box.
+  there while the answer loads, so nothing moves. A facts search never turns into this box.
 - Roomy, Gemini-like or better: "i like designs tho. make sure it aint cramped tho and the box has good design qualities and it shoudld feel like gemini, possibly better than it"
 - Sourced, invisibly: "i dont understand the w's or b's and h's in the ai thing. literally do not cite your sources, just have sources. idont care to see them." / "also i dont care to see the sources fior the ai shit. just have sources." / "No source line or result counts".
   Every sentence is checked against the results before it shows (names and numbers must appear in the results; a sentence that

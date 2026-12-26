@@ -21,7 +21,7 @@
   // One result as degoog's search answer has it; p = the answer AI's fit (ctRel), best = its best sentence
   const R = (title, url, snippet, o = {}) => ({ title, url, snippet, source: "Google", sources: o.sources || ["google", "bing"], score: 1, ctRel: o.p == null ? 0.8 : o.p, ...(o.best ? { ctBest: o.best } : {}), ...(o.thumb ? { thumbnail: o.thumb } : {}), ...(o.dur ? { duration: o.dur } : {}), ...(o.at ? { publishedAt: o.at } : {}) });
   // The needs call's answer (server/10-needs): f = formats, n = what the search asks, b = blocks, cut = first-screen line
-  const needs = (b, f = { video: 0, image: 0, text: 1 }, n = {}, s) => ({ n: { f, n, b: { web: 0.5, ...b }, ...(s ? { s } : {}), ms: 5, cut: 0.2 } });
+  const needs = (b, f = { video: 0, image: 0, text: 1 }, n = {}) => ({ n: { f, n, b: { web: 0.5, ...b }, ms: 5, cut: 0.2 } });
   const filler = (topic, from = 0, n = 4, p = 0.6) => Array.from({ length: n }, (_, i) => R(`${topic}: ${["a complete guide", "everything you need to know", "tips from experts", "common questions answered", "what to know before you start", "a beginner's overview"][(from + i) % 6]}`,
     `https://www.${["guidebook", "learnhub", "howtozone", "dailyexplainer", "thereference", "factfile"][(from + i) % 6]}.com/${topic.toLowerCase().replace(/\W+/g, "-")}`, `${topic} explained in plain words, with examples, pictures and answers to the questions people ask most.`, { p }));
   // ---- the sample packs: q = the search, web = its results, bridge = the plugin's answers, typed = other tabs' ----
@@ -82,10 +82,6 @@
     ai: { q: "what is the golden gate bridge", alone: "#at-a-glance > .ct-ans, #at-a-glance > .ct-ai",
       web: () => Array.from({ length: 6 }, (_, i) => R(`Golden Gate Bridge facts and history ${i + 1}`, `https://gg${i}.example.com/golden-gate-${i}`, "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco. It opened in 1937.", { p: 0.9 })),
       bridge: { needs: needs({ answer: 0.9 }), aiw: { t: "The Golden Gate Bridge is a suspension bridge in San Francisco that spans the Golden Gate strait. It opened in 1937 and was the longest suspension bridge in the world until 1964.", d: 1, x: 0, s: "medium" } } },
-    shape: { q: "how to tie a tie", alone: "#at-a-glance > .ct-ai",
-      web: () => Array.from({ length: 6 }, (_, i) => R(`How to tie a tie step by step guide ${i + 1}`, `https://tie${i}.example.com/how-to-tie-${i}`, "Drape the tie, cross the wide end over, loop it up and through, pull tight.", { p: 0.9 })),
-      bridge: { needs: needs({}, { video: 0.5, image: 0.1, text: 0.4 }, { question: 0.1, doing: 0.9, knowing: 0.2 }, { steps: 0.6, compare: 0.1, timeline: 0.1, chart: 0.1, plain: 0.1 }),
-        shape: { a: { k: "steps", steps: ["Drape the tie around your neck, wide end on the right, hanging lower", "Cross the wide end over the narrow end", "Bring it up through the neck loop", "Pass it down through the knot in front", "Hold the knot and pull the narrow end to tighten"], src: [0, 1] } } } },
     glance: { ai: "A zorbel is a small round counter used in old board games.", q: "zorbel", alone: "#at-a-glance > .ct-ans",
       web: () => [R("Zorbel - Wikipedia", "https://en.wikipedia.org/wiki/Zorbel", "A zorbel is a small round counter used in old board games."),
         R("Zorbel rules", "https://games.example.com/zorbel", "The zorbel is a small round counter used in old board games. Players move it clockwise."),

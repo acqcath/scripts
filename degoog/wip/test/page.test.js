@@ -235,23 +235,36 @@ test("the top box is always on top, whatever its worth, and never a quoted sente
   }
 });
 
-test("page M4: a shaped answer fills the AI spot (same box), falls back to ai-summary's text without one", async () => {
-  const res = Array.from({ length: 6 }, (_, i) => ({ title: `How to tie a tie step by step guide ${i + 1}`, url: `https://tie${i}.example.com/how-to-tie-${i}`, snippet: "Drape the tie, cross the wide end over, loop it up and through, pull tight." }));
-  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
-  const needs = { n: { f: { video: 0.5, image: 0.1, text: 0.4 }, n: { question: 0.1, doing: 0.9, knowing: 0.2 }, b: { web: 0.5 }, s: { steps: 0.6, compare: 0.1, timeline: 0.1, chart: 0.1, plain: 0.1 }, ms: 5, cut: 9 } };
-  const steps = { a: { k: "steps", steps: ["Drape the tie", "Cross the wide end over", "Pull tight"], src: [0] } };
-  const a = await run("how to tie a tie", { res, store, engines: 40, bridge: { needs: { data: needs, delay: 5 }, shape: { data: steps, delay: 5 } } });
-  await new Promise((r) => setTimeout(r, 40));
-  expect(a.errors).toEqual([]);
-  const box = a.document.querySelector("#at-a-glance > .ct-ai");
-  expect(box.classList.contains("ct-shaped")).toBe(true);
-  expect(box.querySelectorAll(".ct-sh-steps li").length).toBe(3);
-  expect(box.querySelector(".ct-aiw-h").textContent).toBe("✦AI answer"); // task 220: the AI box's heading
-  expect(box.getAttribute("aria-label")).toContain("Steps");
-  const b = await run("how to tie a tie", { res, store, engines: 40, bridge: { needs: { data: needs, delay: 5 }, shape: { data: { a: null }, delay: 5 } } });
-  await new Promise((r) => setTimeout(r, 40));
-  const box2 = b.document.querySelector("#at-a-glance > .ct-ai");
-  expect(box2 && box2.classList.contains("ct-shape")).toBe(false); // the plain AI spot again
+// Task 244 (Alex 2026-12-24, found/234.md section 1): the shaped AI answers (steps list, compare table, timeline, bar
+// chart) are cut: unchecked cells, a wrong shape picked, the prompt's "Option A" copied. A how-to or X-vs-Y search gets
+// the plain checked AI answer (a how-to keeps its numbered steps there), even when the needs call still sends a shape group.
+test("task 244: a how-to and an X-vs-Y search get the checked AI answer, never a shaped one", async () => {
+  const oldS = { steps: 0.05, compare: 0.05, timeline: 0.05, chart: 0.05, plain: 0.05 };
+  const cases = [
+    ["how to tie a tie", "How to tie a tie step by step guide", "Drape the tie, cross the wide end over, loop it up and through, pull tight.", { ...oldS, steps: 0.8 },
+      "Here is how:\n1. Drape the tie around your neck.\n2. Cross the wide end over.\n3. Pull it tight.", "steps", { k: "steps", steps: ["Drape the tie", "Cross the wide end over", "Pull tight"], src: [0] }],
+    ["ollama vs llama.cpp", "Ollama vs llama.cpp compared", "Ollama wraps llama.cpp with a model library; llama.cpp is the engine itself.", { ...oldS, compare: 0.8 },
+      "Ollama is a wrapper around llama.cpp that adds a model library. llama.cpp is the engine itself.", null, { k: "compare", cols: ["Option A", "Option B"], rows: [["Speed", "fast", "faster"], ["Setup", "easy", "manual"]], src: [0] }],
+  ];
+  for (const [q, title, snippet, s, t, size, shaped] of cases) {
+    const res = Array.from({ length: 6 }, (_, i) => ({ title: `${title} ${i + 1}`, url: `https://s${i}.example.com/page-${i}`, snippet }));
+    const needs = { n: { f: { video: 0.2, image: 0.1, text: 0.7 }, n: { doing: 0.9, knowing: 0.3 }, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, s, ms: 5, cut: 9 } };
+    const calls = [], store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) }; // the AI spot switched on
+    const a = await run(q, { res, calls, store, engines: 40, bridge: { needs: { data: needs, delay: 5 }, shape: { data: { a: shaped }, delay: 5 }, aiw: { data: { t, d: 1, x: 0, s: size || "medium" }, delay: 5 } } });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(a.errors).toEqual([]);
+    const g = a.document.querySelector("#at-a-glance");
+    expect(calls.some((c) => c.route === "shape")).toBe(false);
+    expect(g.querySelector(".ct-shaped, .ct-shape, .ct-sh, table")).toBe(null);
+    expect(g.textContent).not.toContain("Option A");
+    const box = g.querySelector(".ct-aiw");
+    expect(box).not.toBe(null); // the checked answer (/aiw: every sentence checked against the results)
+    expect(box.querySelector(".ct-aiw-text").textContent).toContain(q.startsWith("how") ? "Cross the wide end over." : "engine itself");
+    if (size) {
+      expect(box.dataset.size).toBe(size);
+      expect([...box.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Drape the tie around your neck.", "Cross the wide end over.", "Pull it tight."]);
+    }
+  }
 });
 
 // v188's glance formats test was removed in v282 (task 42): a search with no card now gets the streamed AI answer at
@@ -1531,7 +1544,7 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
   const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }, { k: "Platforms", v: "Tabletop" }] };
   for (const pk of [undefined, ["game"]]) { // the text card, then the picture card
     const calls = [];
-    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, p18: true, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, askai: { data: { a: "It moves clockwise, one space a turn." }, delay: 5 } } });
+    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, p18: true, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, aiw: { data: { t: "It moves clockwise, one space a turn.", d: 1, x: 0 }, delay: 5 } } });
     expect(a.errors).toEqual([]);
     const box = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
     expect(box).not.toBeNull();
@@ -1543,7 +1556,8 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
     const facts = [...box.children].filter((x) => x !== fa);
     const before = facts.map((x) => x.outerHTML).join("");
     await new Promise((r) => setTimeout(r, 30));
-    expect(calls.some((c) => c.route === "askai")).toBe(false); // no AI text until something is asked
+    const fuAsk = () => calls.find((c) => c.route === "askai" || (c.route === "aiw" && JSON.parse(c.params.get("__body")).f));
+    expect(fuAsk()).toBeUndefined(); // no AI text until something is asked
     expect(box.classList.contains("ct-aiw-on")).toBe(false);
     expect(a.document.querySelector("#at-a-glance .ct-aiw")).toBeNull();
     fa.querySelector(".ct-aiw-in").value = "how does it move";
@@ -1556,10 +1570,13 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
     expect(fa.lastElementChild.classList.contains("ct-aiw-ask")).toBe(true); // the field under the answer
     expect(facts.every((x) => x.isConnected && x.parentNode === box)).toBe(true); // the facts stay where they are
     expect(facts.map((x) => x.outerHTML).join("")).toBe(before);
-    const asked = calls.find((c) => c.route === "askai");
+    // task 242: asked through the checked /aiw route (never /askai's unchecked text), the card's facts as its base
+    expect(calls.some((c) => c.route === "askai")).toBe(false);
+    const asked = fuAsk();
     const body = JSON.parse(asked.params.get("__body"));
-    expect(body.a).toBe("how does it move");
+    expect(body.f).toBe("how does it move");
     expect(body.c.name).toBe("Zorbel");
+    expect(body.c.facts.some((x) => x.v === "1890")).toBe(true);
     expect(body.r.length).toBeGreaterThan(0); // the card's facts plus the top results
     expect(a.document.querySelector(".ct-pc-sheet")).toBeNull();
   }
