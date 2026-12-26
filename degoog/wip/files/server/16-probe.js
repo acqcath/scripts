@@ -29,13 +29,14 @@ export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), no
 const CTR_TAGS = { pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap() });
+export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, sc: RKSC, rel: REL, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap() });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
   const t = j.tags || {};
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
   if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
+  ctrPut(RKSC, j.sc); // task 248
   if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind

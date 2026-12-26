@@ -200,7 +200,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route; once, the 51 switched-off trial engines of task 126 are uninstalled (m178, task 178); on 100 public exam searches the probe counts how much of Startpage's top 10 Bing also lists and which country and language each engine returns (m179, task 212).
 - Always true: every self-check search is in ctcheck.js; probe counters survive a restart; probes are never recorded or personalized.
 - Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog` `files/server/14b-egone.js :: egRun` `files/server/21f-engsplit.js :: esRun` `files/server/12-feed.js :: `
-- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts` `test/egone.test.js :: probe m178` `test/engsplit.test.js :: probe m179`
+- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/rk.test.js :: rk task 248: which box hid a lost target, and the site-lift counter` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts` `test/egone.test.js :: probe m178` `test/engsplit.test.js :: probe m179`
 - Gap: none
 
 ## Build and process

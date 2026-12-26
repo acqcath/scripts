@@ -86,3 +86,30 @@ test("rk: item target ignores a leading 'the' on either side (v239)", () => {
   expect(S.rkTarget("quillmart band", [R("https://en.wikipedia.org/wiki/The_Quillmart_Band")]).k).toBe("item");
   expect(S.rkTarget("the quillmart band", [R("https://en.wikipedia.org/wiki/Quillmart_Band")]).k).toBe("item");
 });
+
+test("rk task 248: which box hid a lost target, and the site-lift counter", () => {
+  const sp = (i) => ({ Startpage: i });
+  const rs = () => [R("https://q.example/a", sp(1), 0.1), R("https://zq.example/x", sp(0), 0.9), R("https://zq.example/y", sp(2), 0.2), R("https://other.example/z", sp(3), 0.1)];
+  const a = { results: rs() }, pre = S.rkPre(a);
+  a.results[0].ctWhy = "scope"; a.results[1].ctWhy = "scope"; a.results[2].ctWhy = "scope";
+  a.results = [a.results[0], a.results[1], a.results[2], a.results[3]];
+  const s0 = S.rkStatus();
+  S.rkAdd(a, "how do zqs hum", {}, pre, "");
+  const sc = S.rkStatus().sc;
+  expect(sc.n).toBe((s0.sc?.n || 0) + 1);
+  expect(sc.info).toBe((s0.sc?.info || 0) + 1);
+  expect(sc.dg).toBe((s0.sc?.dg || 0) + 1); // the pick is 2nd in the server's order
+  expect(sc.sp).toBe((s0.sc?.sp || 0) + 1);
+  expect(sc.multi).toBe((s0.sc?.multi || 0) + 1); // q.example and zq.example
+  expect(sc.led).toBe((s0.sc?.led || 0) + 1); // Startpage had zq.example/x first, the lift led with q.example
+  expect(sc.all).toBeGreaterThan(sc.n - 1);
+  const n0 = S.rkStatus().info || {};
+  expect(S.rkPage("how do zqs hum", [["box:video", "https://v.example/1"], ["box:forum", "https://f.example/1"], ["https://q.example/a"], ["https://zq.example/x"]])).toBe(true);
+  const n1 = S.rkStatus().info;
+  expect(n1.by.video).toBe((n0.by?.video || 0) + 1);
+  expect(n1.by.forum).toBeUndefined();
+  // a lost target with no box above and not hidden is counted as unexplained
+  S.rkAdd({ results: rs().map((r) => ({ ...r })) }, "how do zqs hum", {}, pre, "");
+  S.rkPage("how do zqs hum", [["https://q.example/a"], ["https://o.example/1"], ["https://o.example/2"], ["https://zq.example/x"]]);
+  expect(S.rkStatus().info.unk).toBe((n1.unk || 0) + 1);
+});
