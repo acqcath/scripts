@@ -147,7 +147,7 @@
   addEventListener('pointerdown', e => { const b = e.target.closest?.('.player-slider'); bar = b && !b.closest('.volume-control') ? b : null; }, true);
   addEventListener('pointerup', () => {
     const v = bar && get(), b = bar; bar = null;
-    const t = v ? +b.querySelector('[role="slider"]')?.getAttribute('aria-valuenow') : NaN;
+    const t = v ? +b.getAttribute('aria-valuenow') : NaN;
     if (t >= 0) { at = performance.now(); sent = 0; jump(v, t); }
   }, true);
 })();
