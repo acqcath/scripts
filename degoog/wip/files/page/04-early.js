@@ -41,6 +41,14 @@ const markDrawn = () => {
 // once per search (the box filled or 30 s) to /spd; the status feed's `spd` gives p50/p90 per tab and phone/PC.
 // Nothing here waits or changes what's shown.
 let SPDN = 0; // searches drawn in this page's life (the first includes loading the page)
+// Task 250 (feed: Forums PC load p90 66.5 s while its first/net p90 were 2.2 s): `load` is ms since the page opened, so a
+// tab opened or restored in the background, or a page whose first drawn search isn't the one it opened with (a later
+// tab switch or search), counted that idle time as waiting. `load` now only counts a page that stayed in view and drew
+// the search it was opened with; the rest still send first/net/e/h.
+const SPD_AT = (() => { try { return urlId(location.href); } catch { return ""; } })();
+let SPD_HID = (() => { try { return document.visibilityState === "hidden" || !!document.prerendering; } catch { return false; } })();
+try { addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") SPD_HID = true; }); } catch {}
+const spdNavOk = () => { try { return !SPD_HID && urlId(location.href) === SPD_AT; } catch { return false; } };
 const SPD = { key: "" };
 const spdSend = () => {
   if (SPD.sent || !SPD.first) return;
@@ -74,7 +82,7 @@ const spdMark = (what) => {
       let ty = "web"; try { ty = new URL(location.href).searchParams.get("type") || "web"; } catch {}
       const t = globalThis.__ctT, q = curQ().toLowerCase();
       clearTimeout(SPD.to);
-      Object.assign(SPD, { key, ty, q, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
+      Object.assign(SPD, { key, ty, q, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0 && spdNavOk(), to: 0 });
     }
     if (what === "first" && !SPD.first) {
       SPD.first = now;
@@ -227,7 +235,7 @@ const earlyStart = () => {
   tabAdd(q); // (v232: the meaning shown is the meanings row's, not guessed from this tab's earlier searches: M2b's ctx ask is gone)
   // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
   const fixW = webTab && pageOf(key) <= 1 && !q.startsWith("!");
-  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
+  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}) });
   if (fixW) {
     ask("qs", key, { q });
     // Versions / support (endoflife.date): only the product name is sent; drawn with the results if in hand by then

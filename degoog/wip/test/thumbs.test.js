@@ -90,3 +90,30 @@ test("thumbnails: a picture host that resolves to this machine or the home netwo
   expect(await S._thFetch("https://cdn.public.test/a.jpg")).not.toBe(null);
   S._setLookup(null);
 });
+
+// task 250: a third of downloads failed with no reason on the feed; a mislabelled real picture was one of them
+test("thumbnails: each failure is counted by why, and a real picture with a wrong type label is kept", async () => {
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+  const answer = {
+    "https://a.public.test/octet.jpg": () => new Response(jpg, { status: 200, headers: { "content-type": "application/octet-stream" } }),
+    "https://a.public.test/none.jpg": () => new Response(jpg, { status: 200 }),
+    "https://a.public.test/gone.jpg": () => new Response("x", { status: 404 }),
+    "https://a.public.test/down.jpg": () => new Response("x", { status: 503 }),
+    "https://a.public.test/page.jpg": () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } }),
+    "https://a.public.test/fake.jpg": () => new Response("<html>", { status: 200, headers: { "content-type": "application/octet-stream" } }),
+    "https://a.public.test/empty.jpg": () => new Response(new Uint8Array(0), { status: 200, headers: { "content-type": "image/jpeg" } }),
+    "https://a.public.test/slow.jpg": () => { throw new Error("timeout"); },
+  };
+  S.default.init({ id: "clean-titles", dir: fs.mkdtempSync(path.join(os.tmpdir(), "ct-thw-")), fetch: async (u) => (answer[u] ? answer[u]() : new Response("", { status: 404 })) });
+  S._thReset();
+  S._setLookup(async (h) => [{ address: /inside/.test(h) ? "192.168.1.5" : "93.184.216.34" }]);
+  try {
+    expect((await S._thFetch("https://a.public.test/octet.jpg")).type).toBe("image/jpeg");
+    expect((await S._thFetch("https://a.public.test/none.jpg")).type).toBe("image/jpeg");
+    for (const k of ["gone", "down", "page", "fake", "empty", "slow"]) expect(await S._thFetch(`https://a.public.test/${k}.jpg`)).toBe(null);
+    expect(await S._thFetch("https://cdn.inside.test/a.jpg")).toBe(null);
+    const th = S.spdStatus().th;
+    expect(th.fail).toBe(7);
+    expect(th.why).toEqual({ h4: 1, h5: 1, type: 2, size: 1, net: 1, pub: 1 });
+  } finally { S._setLookup(null); }
+});
