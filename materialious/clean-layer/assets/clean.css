@@ -16,7 +16,3 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 
 /* Comments flow with the page instead of scrolling inside a 600 px box; clean.js loads more on the way down. */
 .comment-list { max-height: none !important; overflow: visible !important; }
-
-/* Arrow keys: how far this run of taps went, right above the dot. */
-.jump { position: absolute; inset-block-end: calc(100% - 2px); inset-inline-start: clamp(26px, var(--at), calc(100% - 26px)); transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
-.jump.on { opacity: 1; }
