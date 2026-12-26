@@ -7,6 +7,13 @@
     $files = 'nginx/default.conf', 'assets/clean.css', 'assets/clean.js'
     $old = @{}; $new = @{}
     try {
+        # After a restart podman and the app come up by themselves (degoog's sign-in script starts it).
+        for ($n = 0; $n -lt 60; $n++) {
+            if ("$(podman inspect --format '{{.State.Running}}' materialious-clean-layer 2>$null)".Trim() -eq 'true' -and (curl.exe -s -m 5 http://127.0.0.1:3011/ | Out-String) -match '_app/immutable') { break }
+            Write-Host "[0/3] Materialious is still starting, waiting ($($n * 5) s, up to 5 min)..."
+            Start-Sleep -Seconds 5
+        }
+        if ($n -eq 60) { throw 'Materialious did not start in 5 min' }
         Write-Host '[1/3] downloading (~3 s)...'
         foreach ($f in $files) {
             $tmp = [IO.Path]::GetTempFileName()
