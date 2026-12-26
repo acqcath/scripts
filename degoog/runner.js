@@ -446,11 +446,13 @@ const copy = (t) => {
 const runTask = async (t, log) => {
   const rf = path.join(cfg.home, "runs", `${t.id}.json`), save = (x) => { fs.mkdirSync(path.dirname(rf), { recursive: true }); fs.writeFileSync(rf, JSON.stringify(x)); };
   let run = {}; try { run = JSON.parse(read(rf)); } catch {}
-  const again = run.h === t.h && run.sid && fs.existsSync(work(t.id)); // this exact task was cut off: go on in its own chat and copy
-  if (!again) run = { h: t.h, sid: crypto.randomUUID(), tries: 0 };
+  // this exact task was cut off: go on in its own chat and copy. Held before its chat ever began (degoog or GitHub away) = there is
+  // no chat to go on in: it starts fresh (r1796974724393 failed with "No conversation found", 2026-12-26)
+  const again = run.h === t.h && run.sid && run.began && fs.existsSync(work(t.id));
+  if (!again) run = { h: t.h, sid: crypto.randomUUID(), tries: 0, away: run.h === t.h ? run.away : 0 };
   const sum = { cost: 0, turns: 0, known: true, refused: [] };
   const go = async (text, resume) => {
-    run.tries++; save(run);
+    run.tries++; run.began = true; save(run);
     const r = await chat(t, work(t.id), text, { sid: run.sid, resume, n: run.tries > 1 ? `-${run.tries}` : "", pid: (pid) => { run.pid = pid; save(run); } });
     if (r.out === "usage" || r.out === "signin") run.tries--; // not its fault: doesn't count
     if (r.answered) sum.worked = true;
@@ -466,7 +468,7 @@ const runTask = async (t, log) => {
     const w = work(t.id);
     const CUT = "You were cut off. Look at what is already done in your copy, finish only what is missing, check it, then fill in the result form.";
     if (again && run.tries >= 3) return end({ out: "failed", why: "it was cut off 3 times" });
-    if (t.kind === "run") { run.tries++; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
+    if (t.kind === "run") { run.tries++; run.began = true; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t), !!again);
     for (let refusedPr = 0, joined = false, clash = [], fixes = 0; ; ) {

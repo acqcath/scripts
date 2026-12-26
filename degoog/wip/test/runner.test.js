@@ -131,6 +131,14 @@ test("runner: a chat that dies is resumed once in its own copy; one that hangs i
   expect(ends("c3")[0].why).toContain("ran past its");
 }, 90000);
 
+test("runner: a task held before its chat began starts a new chat, not one that never existed", async () => {
+  reset(); await add("s1", "work"); const h = R.parseTask("s1", fs.readFileSync(`${T}/s1.md`, "utf8")).h;
+  fs.mkdirSync(`${T}/home/w/s1`, { recursive: true }); fs.mkdirSync(`${T}/home/runs`, { recursive: true });
+  fs.writeFileSync(`${T}/home/runs/s1.json`, JSON.stringify({ h, sid: "00000000-0000-4000-8000-000000000001", tries: 0, away: 1 })); // as the hold leaves it
+  await cmd(["run"]);
+  expect(ends("s1")[0].out).toBe("done"); expect(calls().map((x) => x.res)).toEqual([false]);
+}, 60000);
+
 test("runner: GitHub's refusal gets one repair in the same chat, then it stops", async () => {
   reset(); let k = 0; verdict = () => (k++ ? "Released v901 (x)." : "**Not released.** \ntests FAILED: one");
   await add("d1", "work\nACT2 work"); await cmd(["run"]);

@@ -82,3 +82,19 @@ test("typo 251: a fix keeps the number the word was typed in (bank acount is not
     expect(S.meantFrom("separate bank acounts", rs)).toBe("separate bank accounts");
   } finally { off(); }
 });
+
+// Task 255: a suggestion that is another real word, further from what was typed than a closer real word, never wins
+test("typo 255: Bing's 'receiver' is not offered for 'recieve' (receive is one swap away); a real further word still loses to the closer one", async () => {
+  on({ recieve: ["receiver", "recieve"], "recieve it": ["receiver it"] });
+  try {
+    for (const q of ["recieve", "recieve it"]) {
+      const c = await S._typoCheck(q);
+      expect(c.fix || "").not.toContain("receiver");
+      expect(c.dym || "").not.toContain("receiver");
+    }
+    // the closer real word itself is still taken
+    S._typoSug((q) => (q === "recieve" ? ["receive", "receiver"] : []));
+    S._gspClear();
+    expect((await S._typoCheck("recieve")).fix).toBe("receive");
+  } finally { off(); }
+});
