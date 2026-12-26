@@ -63,9 +63,11 @@ def load_chat(tries=10**6):
     for k in range(tries):
         if load_chat1() or CH["state"] != "full": return
         time.sleep(30)
-def load_chat1():
+NEED = {CHAT: 10.0e9, CHAT_SMALL: 4.5e9}  # free GPU bytes each needs: weights + room to answer
+def load_chat1(names=(CHAT, CHAT_SMALL)):
     full = False
-    for name, need in ((CHAT, 10.0e9), (CHAT_SMALL, 4.5e9)):
+    for name in names:
+        need = NEED.get(name, 4.5e9)
         try:
             if dev == "cuda" and torch.cuda.mem_get_info()[0] < need: full = True; continue
             tok = load(AutoTokenizer.from_pretrained, name)
@@ -297,6 +299,49 @@ async def warm():
         pass
     # the chat model last, in the background: everything above is already answering while it loads
     asyncio.get_running_loop().run_in_executor(None, load_chat)
+    asyncio.get_running_loop().create_task(chat_up())
+
+# task 252: the small chat model (loaded when the GPU was nearly full: a game, another model) stayed for good, so the AI
+# answered with Qwen3-1.7B for days after the room came back. Now it swaps up to the big one once the GPU has room for
+# it counting the small one's own memory, and only when nobody is using it: no search, card or answer for UP_IDLE s
+# (so a search is never slowed by the load) and the GPU itself idle (a game running holds its memory and keeps it busy,
+# so the swap never takes memory or time from one). Checked every UP_EVERY s (one memory read, no network). The swap
+# holds the chat queue: a box ask in the middle waits for the new model (chat_wait); if the big one fails to load the
+# small one comes back.
+UP_IDLE, UP_EVERY = float(os.environ.get("CT_CHAT_UP_IDLE", "300")), float(os.environ.get("CT_CHAT_UP_EVERY", "60"))
+ACT = {"t": time.time()}  # last search/card/answer (any route that uses the GPU)
+def gpu_busy():
+    try: return dev == "cuda" and torch.cuda.utilization() > 15
+    except Exception: return False  # no NVML in the container: the free memory and idle time decide
+def model_bytes(m):
+    try: return sum(p.numel() * p.element_size() for p in m.parameters())
+    except Exception: return 0
+def up_due():
+    if CH["name"] != CHAT_SMALL or CH["state"] != "ok" or CH["model"] is None or CHAT == CHAT_SMALL: return False
+    if time.time() - ACT["t"] < UP_IDLE or dev != "cuda" or gpu_busy(): return False
+    try: free = torch.cuda.mem_get_info()[0]
+    except Exception: return False
+    return free + model_bytes(CH["model"]) >= NEED[CHAT]
+def chat_drop():
+    CH.update(model=None, tok=None, state="loading")
+    import gc; gc.collect()
+    if dev == "cuda": torch.cuda.empty_cache()
+async def chat_up1():
+    if not up_due(): return False
+    await clock.acquire(0, None, 0)  # waits for a running answer; asks that come meanwhile queue behind the swap
+    try:
+        if not up_due(): return False
+        chat_drop()
+        if await asyncio.to_thread(load_chat1, (CHAT,)): return True
+        if dev == "cuda": torch.cuda.empty_cache()
+        await asyncio.to_thread(load_chat1, (CHAT_SMALL,))  # the big one did not fit after all: the small one again
+        return False
+    finally: clock.release()
+async def chat_up():
+    while True:
+        await asyncio.sleep(UP_EVERY)
+        try: await chat_up1()
+        except Exception: pass
 
 def vram():
     try: return int(torch.cuda.mem_get_info()[0] // 2**20) if dev == "cuda" else 0
@@ -313,7 +358,7 @@ async def health():
 # (the caller died mid-probe), so the AI can never stay off.
 PARK = {"at": 0.0}
 def reload_chat():
-    want = 10.0e9 if CH["name"] == CHAT else 4.5e9
+    want = NEED.get(CH["name"], 4.5e9)
     for _ in range(90):
         if dev != "cuda" or torch.cuda.mem_get_info()[0] >= want: break
         time.sleep(1)
@@ -342,6 +387,7 @@ async def chat_park(body: dict):
 
 @app.post("/score")
 async def score(body: dict):
+    ACT["t"] = time.time()
     t0 = time.perf_counter()
     q = str(body.get("q") or "")[:200]
     urls = [str(u)[:2000] for u in (body.get("urls") or [])][:300]
@@ -359,6 +405,7 @@ async def score(body: dict):
 
 @app.post("/near")
 async def near(body: dict):
+    ACT["t"] = time.time()
     t0 = time.perf_counter()
     url = str(body.get("url") or "")[:2000]
     urls = [str(u)[:2000] for u in (body.get("urls") or [])][:300]
@@ -370,6 +417,7 @@ async def near(body: dict):
 
 @app.post("/rank")
 async def rank(body: dict):
+    ACT["t"] = time.time()
     t0 = time.perf_counter()
     q = str(body.get("q") or "")[:300]
     docs = [str(d)[:1500] for d in (body.get("docs") or [])][:96]
@@ -386,6 +434,7 @@ async def rank(body: dict):
 
 @app.post("/embed")
 async def embed_route(body: dict):
+    ACT["t"] = time.time()
     # {q: [texts], task?} -> {v: [base64 of little-endian fp16 unit vectors], dim, model, ms}; cached by text
     import base64, numpy as np
     t0 = time.perf_counter()
@@ -401,6 +450,7 @@ async def embed_route(body: dict):
 
 @app.post("/chat")
 async def chat_route(body: dict):
+    ACT["t"] = time.time()
     # {messages: [{role, content}], max_tokens?, pri?, stream?} -> {text, model, ms}; 503 while loading or with no chat
     # model. stream (v282): application/x-ndjson lines {"d": new text} as it is written, then {"end": 1, model, wait,
     # gen, first, toks, lookup} or {"err": name} (the caller keeps what it got and decides)
