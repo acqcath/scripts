@@ -1,5 +1,5 @@
-// clean-titles v496
-const CT_VER = "v496";
+// clean-titles v497
+const CT_VER = "v497";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6503,6 +6503,9 @@ const scroller = () => {
 // Images row tile's width before its picture arrives (task 60): the shape pictures had on this device's Images tab
 // (frameAR, page/07: "1 / h:w"), as width / height
 const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
+// ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
+// (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
+const LIST_MAX = 3;
 const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`)); s.append(mk("h3", "ct-gh", title)); return s; };
 
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
@@ -6711,7 +6714,7 @@ const groups = () => {
     }
   }
   // 2+ of a kind become one box, placed where the first of them ranked (the top result stays a normal result, but a
-  // thread leading a content search joins, see lead above); up to 4 threads / 8 videos, all from the page it was drawn with (later pages keep theirs, see painted)
+  // thread leading a content search joins, see lead above); up to 3 threads or papers (LIST_MAX) / 8 videos, all from the page it was drawn with (later pages keep theirs, see painted)
   // extra: items from a search of that kind fetched for this page (no element; only when the box is first drawn,
   // so a box never grows after paint because of them)
   const box = (kind, test, max, build, title, tab, label, isRow, at, extra, stack) => {
@@ -6744,7 +6747,8 @@ const groups = () => {
       const m = moreBtn(label, tab); if (m) s.append(m);
     }
     const n = s.row.children.length;
-    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) {
+    // list boxes never pass their max, scores or not; sideways rows (videos) cost one slot whatever they hold
+    for (const r of c.slice(0, at && typeof at.nw === "number" && isRow ? c.length : Math.max(0, max - n))) {
       if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped");
       if (kind === "forum") { const k = CT.threadKey(r.title, r.snippet); if (k) { (s.tk ||= new Set()).add(k); for (const el of twins.get(k) || []) el.classList.add("ct-grouped"); } }
     }
@@ -6773,13 +6777,13 @@ const groups = () => {
     const fs = bShare("forums");
     let at = fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs);
     if (lead && !G.forum) at = { after: top.el, nw: at ? at.nw : null, share: at ? at.share : null };
-    box("forum", (r) => !!r.forum, 4, forumRow, "Discussions and forums", "forums", "More discussions", false, at, ex);
+    box("forum", (r) => !!r.forum, LIST_MAX, forumRow, "Discussions and forums", "forums", "More discussions", false, at, ex);
     if (lead && !used(lead.el)) endOf(top.el).after(lead.el); // too few for a box: the thread goes under the leader
   } else if (lead && SHOW.forum) endOf(top.el).after(lead.el); // no box asked for: the thread still goes under the leader
   if (SHOW.papers !== false && !G.paper) {
     const ex = fetched("papers", (u, h) => siteName(h));
     const ps = bShare("papers");
-    if (ps != null && ex.length >= 2) box("paper", () => false, 4, forumRow, "Research papers", "science", "More papers", false, place(worthOf(ps, ex.map((r) => r.ai)), ps), ex);
+    if (ps != null && ex.length >= 2) box("paper", () => false, LIST_MAX, forumRow, "Research papers", "science", "More papers", false, place(worthOf(ps, ex.map((r) => r.ai)), ps), ex);
   }
   // First-screen cutoff sample for the server (M2): the worth of the last result on screen, once per search,
   // measured after this pass is laid out, only while the page is still at the top

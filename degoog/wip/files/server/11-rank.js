@@ -849,7 +849,7 @@ export const meanQual = (q, type, page) => {
     if (!kn || kn.toLowerCase() !== s.toLowerCase()) return q;
     const ms = MEANW.get(kn.toLowerCase()), v = kpPeek(kn);
     if (!ms || !v || !Array.isArray(v.alts) || v.alts.length < 2) return q;
-    if (!v.alts.every((a) => typeof ms[a.id] === "number")) return q;
+    if (ms.other || !v.alts.every((a) => typeof ms[a.id] === "number")) return q; // results mostly of no listed meaning (server/08 meanOtherLead)
     const best = v.alts.reduce((b, a) => (ms[a.id] > ms[b.id] ? a : b), v.alts[0]);
     const t = chipText(best), sw = meanWords(s);
     if (!t || [...meanWords(t)].every((w) => sw.has(w))) return q;
